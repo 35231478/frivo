@@ -302,6 +302,20 @@ export async function arquivoDaArtDoPlano(empresaId: string, artId: string, cont
   return (item && (await arquivoDaArt(empresaId, artId, item.id))) || arquivoDaArt(empresaId, artId);
 }
 
+/** A ART do plano vencida ou perto de vencer (o prazo de Configurações); null: em dia, sem término ou encerrada */
+export async function avisoDaArtDoPlano(empresaId: string, artId: string | null, contratoId: string | null, agora = new Date()): Promise<{ artId: string; numero: string; situacao: "VENCIDA" | "VENCENDO"; dias: number; termino: string } | null> {
+  if (!artId) return null;
+  const [a, cfg] = await Promise.all([
+    prisma.art.findFirst({ where: { id: artId, empresaId }, select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { contratoId: true, termino: true } } } }),
+    configArt(empresaId),
+  ]);
+  if (!a) return null;
+  // Na múltipla, vale o término da linha do contrato do plano
+  const termino = (a.tipo === "MULTIPLA" && contratoId && a.itens.find((i) => i.contratoId === contratoId)?.termino) || a.termino;
+  const s = situacaoDoTermino(termino, !!a.encerradaEm, cfg.avisoDias, agora);
+  return termino && s.dias !== null && (s.situacao === "VENCIDA" || s.situacao === "VENCENDO") ? { artId: a.id, numero: a.numero, situacao: s.situacao, dias: s.dias, termino: termino.toISOString().slice(0, 10) } : null;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Vínculos e espelho
 

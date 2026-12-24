@@ -177,6 +177,18 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     ]);
     // 500 ÷ (780 + 20 + 40)
     expect(r.total).toEqual({ produtos: 3, valorConsumo: 500, valorEstoque: 1040, giro: 0.6 });
+
+    // O separado para OS, ainda não usado (10 − 4), soma ao valor em estoque de hoje; no período que já passou, não
+    await prisma.cliente.create({ data: { id: "cli", empresaId: "e1", nome: "Cliente Exemplo" } });
+    await prisma.ordemServico.create({ data: { id: "os1", empresaId: "e1", numero: "OS-1", clienteId: "cli", criadoPorId: "uA", descricao: "Carga de gás" } });
+    await prisma.osItemOrcamento.create({ data: { id: "it1", ordemServicoId: "os1", tipo: "PRODUTO", descricao: "Gás R-410A", quantidade: 10, valorUnitario: 0, valorTotal: 0, produtoId: "P1" } });
+    await prisma.osMaterial.create({ data: { ordemServicoId: "os1", osItemId: "it1", produtoId: "P1", descricao: "Gás R-410A", unidade: "kg", comportamento: "INCLUSO_NO_SERVICO",
+      quantidade: 10, quantidadePadrao: 10, valorVendaUnit: 0, quantidadeSeparada: 10, quantidadeConsumida: 4, estadoSeparacao: "CONSUMIDO" } });
+    const hoje = await giroDaEmpresa("e1", { mes: "2026-03" }, AGORA), fevereiro = await giroDaEmpresa("e1", { mes: "2026-02" }, AGORA);
+    expect(hoje.linhas.map((l) => l.valorEstoque)).toEqual([1060, 0, 40]);
+    expect(hoje.total).toEqual({ ...r.total, valorEstoque: 1100 });
+    expect(fevereiro.linhas.find((l) => l.produtoId === "P1")!.valorEstoque).toBe(1000);
+    await prisma.ordemServico.delete({ where: { id: "os1" } });
   });
 
   it("movimentações: o mês, o filtro, o resumo e o custo", async () => {

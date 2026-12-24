@@ -74,6 +74,20 @@ describe("Giro e curva ABC", () => {
     expect(t.linhas.find((l) => l.celulas[0] === "P7")!.celulas[k("Ajustes")]).toBe(-2);
   });
 
+  it("o separado para OS ainda é da empresa: entra no valor em estoque, sem mexer no saldo, no consumo nem no giro", () => {
+    const p = { id: "s", nome: "Suporte", codigo: 9, unidade: "un", categoria: null, custoMedio: 41.2647 };
+    const razao = [
+      { produtoId: "s", dia: "2026-01-02", tipo: "ENTRADA" as const, origem: "COMPRA" as const, quantidade: 15, saldoApos: 15 },
+      { produtoId: "s", dia: "2026-01-03", tipo: "RESERVA" as const, origem: "OS" as const, quantidade: -4, saldoApos: 11 },
+    ];
+    const d = { de: "2026-01-01", ate: "2026-12-31" };
+    const sem = giroEAbc([p], razao, d, "2026-01-10").linhas[0], com = giroEAbc([{ ...p, reservado: 4 }], razao, d, "2026-01-10").linhas[0];
+    expect([sem.valorEstoque, com.valorEstoque]).toEqual([453.91, 618.97]); // 618,97 = o Custo total da Situação de estoque
+    expect({ ...com, valorEstoque: 0 }).toEqual({ ...sem, valorEstoque: 0 });
+    // Tudo separado e sem movimento no período: o produto continua no relatório
+    expect(giroEAbc([{ ...p, reservado: 4 }], [], d, "2026-01-10").linhas.map((l) => l.valorEstoque)).toEqual([165.06]);
+  });
+
   it("o futuro não conta: o período que passa de hoje dá o mesmo; o movimento depois do fim fica fora", () => {
     const mes = giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-31" }, "2026-03-10");
     expect(mes.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura])).toEqual(r.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura]));

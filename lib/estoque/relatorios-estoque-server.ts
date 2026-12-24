@@ -15,7 +15,7 @@ import { custosMedios } from "@/lib/estoque/custo";
 import { custearRazao } from "@/lib/estoque/custo-na-data";
 import { lancamento, ORDEM_DO_RAZAO, SELECT_LANCAMENTO } from "@/lib/estoque/custo-na-data-server";
 import { origemNoExtrato } from "@/lib/estoque/regras";
-import { condOrigem } from "@/lib/estoque/servidor";
+import { condOrigem, reservadosDe } from "@/lib/estoque/servidor";
 import {
   classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl,
   type LinhaMovimentacao, type MovGiro, type ProdutoGiro,
@@ -42,13 +42,18 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
       orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
     }),
   ]);
-  const custos = await custosMedios(empresaId, produtos.map((p) => p.id));
+  const ate = periodo.dias?.ate ?? hoje;
+  // O separado para OS é o de agora: só o período que chega até hoje soma ele ao valor em estoque
+  const [custos, reservados] = await Promise.all([
+    custosMedios(empresaId, produtos.map((p) => p.id)),
+    ate >= hoje ? reservadosDe(empresaId, null) : new Map<string, number>(),
+  ]);
   const valores = custearRazao(movs.map(lancamento));
   const razao: MovGiro[] = movs.map((m) => ({ valor: valores.get(m.id)?.valor ?? null, produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
   const cadastro: ProdutoGiro[] = produtos.map((p) => ({
-    id: p.id, nome: p.nome, codigo: codigoDoProduto(p), unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null,
+    id: p.id, nome: p.nome, codigo: codigoDoProduto(p), unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null, reservado: reservados.get(p.id) ?? 0,
   }));
-  const dias = { de: periodo.dias?.de ?? razao[0]?.dia ?? hoje, ate: periodo.dias?.ate ?? hoje };
+  const dias = { de: periodo.dias?.de ?? razao[0]?.dia ?? hoje, ate };
   return { periodo: periodoTela(periodo), classe: classeDaUrl(sp.classe), ...giroEAbc(cadastro, razao, dias, hoje) };
 }
 

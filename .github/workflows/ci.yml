@@ -109,6 +109,8 @@ jobs:
       # A checagem de tipos é a do job Typecheck (tsc no projeto inteiro), exigida pelo mesmo portão: o next build
       # não a repete (eram 3,7 min). O lint continua aqui. O heap vem do scripts/build.mjs (docs/build-memoria.md).
       FRIVO_BUILD_SEM_TIPOS: 1
+      # Sem o cache do webpack, como na Vercel: com ele a compilação chega a 11,5 GB; sem ele, 7,3 (docs/build-memoria.md)
+      FRIVO_BUILD_SEM_CACHE: 1
     steps:
       # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4

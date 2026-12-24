@@ -6,6 +6,7 @@ import { ArrowLeftRight, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import type { GrupoRelatorios } from "@/lib/financeiro/relatorios";
+import { rolagemMoveAncora } from "@/lib/ui/flutuante";
 
 const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const LARGURA = 336;
@@ -30,11 +31,12 @@ export function AcessarOutroRelatorio({ atual }: { atual: string }) {
     // O Esc fecha só a lista, e não a tela cheia de trás
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); botao.current?.focus(); } };
     document.addEventListener("mousedown", fora);
-    window.addEventListener("scroll", fora, true);
+    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
+    window.addEventListener("scroll", rolar, true);
     window.addEventListener("resize", fechar);
     window.addEventListener("keydown", tecla, true);
     return () => {
-      document.removeEventListener("mousedown", fora); window.removeEventListener("scroll", fora, true);
+      document.removeEventListener("mousedown", fora); window.removeEventListener("scroll", rolar, true);
       window.removeEventListener("resize", fechar); window.removeEventListener("keydown", tecla, true);
     };
   }, [aberto]);
@@ -56,7 +58,7 @@ export function AcessarOutroRelatorio({ atual }: { atual: string }) {
   return (
     <span ref={caixa} className="relative inline-flex">
       <button ref={botao} type="button" onClick={() => (aberto ? setPos(null) : abrir())} aria-expanded={aberto} aria-haspopup="dialog"
-        className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-acessar-outro>
+        className="max-lg:min-h-11 inline-flex items-center gap-1 text-primary-700 hover:underline" data-acessar-outro>
         <ArrowLeftRight className="w-4 h-4" aria-hidden /> Acessar outro relatório
       </button>
       {pos && (

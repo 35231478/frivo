@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
-import { Prisma } from "@prisma/client";
+import { Prisma, StatusPedidoCompra } from "@prisma/client";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { auth } from "@/lib/auth";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,8 @@ import { pedidoCompraSchema } from "@/lib/validations";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
-import { MOTIVO_AVULSO_PADRAO, veValoresDoPedido } from "@/lib/compras/pedido";
+import { MOTIVO_AVULSO_PADRAO, podeVincularNf, veValoresDoPedido } from "@/lib/compras/pedido";
+import { ErroConciliacao, vincularNota } from "@/lib/compras/conciliacao-server";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
@@ -20,6 +22,9 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDaCompra, recusarCompraRepetida, respostaDaCompra } from "@/lib/compras/compra-server";
 import { modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { LABEL_MOVIMENTO } from "@/lib/compras/movimento";
+
+const MSG_NOTA_NAO_CASA = "Nenhum item desta nota corresponde aos produtos da compra.";
+const MSG_NOTA_NAO_COBRE = "A nota não tem todos os itens desta compra. Tire o que não veio nela ou salve como Pedido de compra.";
 
 const naoAutorizado = () => NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
@@ -54,7 +59,7 @@ export async function GET(req: NextRequest) {
   if (!pode(p, "compras", "visualizar", u.role) && !(await origemNoEscopo(u, ordemServicoId, orcamentoId))) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 
   const where: Prisma.PedidoCompraInternoWhereInput = { empresaId: u.empresaId };
-  const status = sp.get("status");
+  const status = daLista(sp.get("status"), StatusPedidoCompra);
   if (status) where.status = status as Prisma.PedidoCompraInternoWhereInput["status"];
   if (ordemServicoId) where.ordemServicoId = ordemServicoId;
   if (orcamentoId) where.orcamentoId = orcamentoId;
@@ -152,10 +157,18 @@ export async function POST(req: NextRequest) {
   if (escolha.marca) data.fornecedorId = null;
   // Nova compra: a tela mandou o tipo de movimento (sem ele, é o pedido da OS, do orçamento e da obra, como sempre)
   const compra = daTelaDaCompra(data) ? data : null;
+  const cancelada = compra?.movimento === "CANCELADA";
+  // A nota já lançada deu a entrada no estoque e as contas: a compra só se liga a ela
+  const notaCompraId = compra && (compra.movimento === "PEDIDO" || compra.movimento === "COMPRA") ? data.notaCompraId || null : null;
+  if (notaCompraId) {
+    if (!podeVincularNf(u)) return semPermissao();
+    const nota = await prisma.notaCompra.findFirst({ where: { id: notaCompraId, empresaId }, select: { status: true, fornecedorId: true, vinculosPedido: { select: { id: true }, take: 1 } } });
+    if (!nota || nota.status !== "LANCADA" || nota.fornecedorId !== data.fornecedorId) return erroNoCampo("notaCompraId", "Escolha uma nota lançada deste fornecedor.");
+    if (nota.vinculosPedido.length) return erroNoCampo("notaCompraId", "Esta nota já está em outra compra.", 409);
+  }
   const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
   if (compra) {
-    if (compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Uma compra nova não nasce cancelada.");
-    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId }, { modulos });
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId, ...(notaCompraId && { gerarFinanceiro: false }) }, { modulos, nova: true });
     if (recusa) return recusa;
   }
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
@@ -175,13 +188,13 @@ export async function POST(req: NextRequest) {
 
   const criar = () => prisma.$transaction(async (tx) => {
     const numero = await proximoNumeroPedido(empresaId, tx);
-    if (compra && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
+    if (compra && !cancelada && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
         empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
-        status: compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
+        status: cancelada ? "CANCELADO" : compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
         ...(compra && colunasDaCompra(compra)),
         motivo: avulso ? data.motivo?.trim() || MOTIVO_AVULSO_PADRAO : null,
         prazoNecessario: diaCivilDeChave(data.prazoNecessario),
@@ -206,10 +219,17 @@ export async function POST(req: NextRequest) {
       detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}${compra ? ` · ${LABEL_MOVIMENTO[compra.movimento]}` : ""}`,
     }, tx);
     let avisos: string[] = [];
-    if (compra) {
+    if (compra && cancelada) {
+      // Só o registro: nada entra no estoque nem nas contas, e não se repete
+      await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CANCELADO", detalhe: compra.motivoCancelamento!.trim(), usuarioId: u.id }, tx);
+    } else if (compra) {
       await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, numero, dados: compra, fornecedorId: data.fornecedorId || null });
       // Compra: entra no estoque e no financeiro junto (ou grava tudo, ou nada)
-      if (compra.movimento === "COMPRA") avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
+      const ligada = notaCompraId ? await vincularNota(tx, { empresaId, usuarioId: u.id, notaId: notaCompraId, pedidoId: pedido.id }) : null;
+      if (ligada && compra.movimento === "COMPRA" && ligada.status !== "CONCLUIDO") throw new ErroConciliacao(MSG_NOTA_NAO_COBRE, 409);
+      // Quem ligou foi a própria pessoa: o sino dela não acende
+      if (ligada) await tx.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { nfVistaEm: new Date() } });
+      if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
     }
     return { ...pedido, avisos };
   }, { timeout: 30_000 });
@@ -218,6 +238,7 @@ export async function POST(req: NextRequest) {
   for (let tentativa = 0; !pedido; tentativa++) {
     try { pedido = await criar(); }
     catch (e) {
+      if (e instanceof ErroConciliacao) return erroNoCampo("notaCompraId", e.message === MSG_NOTA_NAO_COBRE ? e.message : MSG_NOTA_NAO_CASA, e.status);
       if (tentativa < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
       return respostaDaCompra(e);
     }
@@ -235,7 +256,7 @@ export async function POST(req: NextRequest) {
     (pedido.prazoNecessario ? `Prazo: ${formatarData(pedido.prazoNecessario)}\n` : "") +
     (pedido.observacao ? `Observação: ${pedido.observacao}\n` : "") +
     `Ver detalhes: ${link}`;
-  const whatsappUrl = pedido.comprador?.telefone ? whatsappLink(pedido.comprador.telefone, mensagem) : null;
+  const whatsappUrl = pedido.comprador?.telefone && !cancelada ? whatsappLink(pedido.comprador.telefone, mensagem) : null;
 
   return NextResponse.json({ ...pedido, whatsappUrl, mensagem }, { status: 201 });
 }

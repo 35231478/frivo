@@ -377,9 +377,10 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
       await montar("/ordens/nova?clienteId=c1&descricao=Chiller%20desarmando");
       expect($("[data-e-chamado]")).toBeNull();
       await escolher(contrato(), "ct1");
-      expect($<HTMLInputElement>("[data-e-chamado]")!.checked).toBe(false);
+      expect(campo("Acordo de atendimento")!.querySelector("[data-e-chamado]")).not.toBeNull(); // o nome da OS aberta (Field, linha 158)
+      expect($<HTMLSelectElement>("[data-e-chamado]")!.value).toBe("");
       expect(abertura().data).toBeNull();
-      await clicar($("[data-e-chamado]"));
+      await escolher($("[data-e-chamado]"), "contrato");
       const { data, hora } = abertura();
       expect([data!.value, hora!.value]).toEqual(["18/11/2026", "09:17"]);
       expect([data!.disabled, hora!.disabled]).toEqual([true, true]);
@@ -395,7 +396,7 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
     Object.assign(respostas, CONTRATOS);
     await montar("/ordens/nova?clienteId=c1&descricao=Chiller%20desarmando");
     await escolher(contrato(), "ct1");
-    await clicar($("[data-e-chamado]"));
+    await escolher($("[data-e-chamado]"), "contrato");
     await executor();
     await abrirOs();
     expect(post()!.corpo).toMatchObject({ clienteId: "c1", contratoId: "ct1", chamadoDoCliente: true });
@@ -407,8 +408,8 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
     Object.assign(respostas, CONTRATOS);
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await escolher(contrato(), "ct1");
-    await clicar($("[data-e-chamado]"));
-    await clicar($("[data-e-chamado]")); // desmarcou
+    await escolher($("[data-e-chamado]"), "contrato");
+    await escolher($("[data-e-chamado]"), ""); // voltou para "Sem acordo"
     expect(abertura().data).toBeNull();
     await executor();
     await abrirOs();
@@ -418,7 +419,7 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
     act(() => root.unmount()); caixa.remove();
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await escolher(contrato(), "ct1");
-    await clicar($("[data-e-chamado]"));
+    await escolher($("[data-e-chamado]"), "contrato");
     await escolher(contrato(), ""); // voltou para "Sem contrato"
     expect($("[data-e-chamado]")).toBeNull();
     await executor();

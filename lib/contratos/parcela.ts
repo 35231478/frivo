@@ -12,14 +12,14 @@ import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 type Data = Date | string;
 const chave = (d: Data) => (typeof d === "string" ? d : d.toISOString()).slice(0, 10);
 
-export type VigenciaContrato = { dataInicio: Data; dataFim: Data | null; periodicidade: string | null };
+export type VigenciaContrato = { dataInicio: Data; dataFim: Data | null; periodicidade: string | null; intervaloMeses?: number | null };
 
 /** A parcela da competência (ano, mês 1–12) no contrato. null = antes do início ou depois do fim */
 export function parcelaDoContrato(c: VigenciaContrato, ano: number, mes: number): { numero: number; total: number | null } | null {
   const [ai, mi] = chave(c.dataInicio).split("-").map(Number);
   const desde = (ano - ai) * 12 + (mes - mi);
   if (desde < 0) return null;
-  const passo = passoCobranca(c.periodicidade);
+  const passo = passoCobranca(c);
   const numero = Math.floor(desde / passo) + 1;
   const meses = mesesDaVigencia(chave(c.dataInicio), c.dataFim ? chave(c.dataFim) : null);
   const total = meses == null ? null : Math.ceil(meses / passo);

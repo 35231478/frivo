@@ -12,6 +12,7 @@ const EMAIL = { rotulo: "E-mails ao cliente" }, COLABORADORES = { rotulo: "Colab
 export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   empresa: [ORC, RELATORIO, CONTRATOS, NFSE, PORTAL],
   "horario-comercial": [OS, CONTRATOS, { rotulo: "WhatsApp" }],
+  feriados: [OS, CONTRATOS, { rotulo: "WhatsApp" }],
   modulos: [{ rotulo: "Menu de toda a equipe" }, APP, PORTAL],
   "tela-inicial": [{ rotulo: "Entrada no sistema" }, APP],
   numeracao: [ORC, OS, CONTRATOS, FATURAS],

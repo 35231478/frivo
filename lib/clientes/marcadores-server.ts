@@ -8,19 +8,19 @@ import { registrarAlteracaoCliente, type QuemAlterou } from "@/lib/clientes/alte
 const SELECT = { id: true, nome: true, cor: true } as const;
 export interface MarcadorDoCliente { id: string; nome: string; cor: string }
 
-/** As opções do filtro da lista: os ativos e os desativados ainda em uso em algum cliente */
+/** As opções do filtro da lista: os ativos e os desativados ainda em uso em algum cadastro */
 export async function marcadoresDoFiltro(empresaId: string) {
-  const l = await prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosCliente: { some: {} } }] }, select: SELECT, orderBy: { nome: "asc" } });
+  const l = await prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosCliente: { some: {} } }, { vinculosFornecedor: { some: {} } }] }, select: SELECT, orderBy: { nome: "asc" } });
   return l.map((m) => ({ value: m.id, label: m.nome, cor: m.cor }));
 }
 
-/** Os escolhidos num cadastro novo: só os ativos da empresa (null = algum não é) */
-export async function marcadoresValidos(empresaId: string, pedidos: unknown): Promise<string[] | null> {
+/** Os escolhidos num cadastro novo: só os ativos da empresa (null = algum não é). Os que já estão no fornecedor continuam aceitos mesmo desativados */
+export async function marcadoresValidos(empresaId: string, pedidos: unknown, fornecedorId?: string | null): Promise<string[] | null> {
   if (pedidos === undefined || pedidos === null) return [];
   if (!Array.isArray(pedidos) || pedidos.length > 50 || pedidos.some((x) => typeof x !== "string" || !x)) return null;
   const ids = [...new Set(pedidos as string[])];
   if (!ids.length) return [];
-  return (await prisma.osMarcador.count({ where: { empresaId, id: { in: ids }, ativo: true } })) === ids.length ? ids : null;
+  return (await prisma.osMarcador.count({ where: { empresaId, id: { in: ids }, OR: [{ ativo: true }, ...(fornecedorId ? [{ vinculosFornecedor: { some: { fornecedorId } } }] : [])] } })) === ids.length ? ids : null;
 }
 
 type Resultado = { ok: true; marcadores: MarcadorDoCliente[] } | { ok: false; status: number; erro: string };

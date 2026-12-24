@@ -135,6 +135,20 @@ describe.skipIf(!URL_PG)("Modelos de e-mail em texto (PostgreSQL real)", () => {
     expect((await testar("m1", { assunto: "", corpo: "b" })).status).toBe(400);
   });
 
+  it("excluir o modelo inativo devolve o texto padrão ao envio; o de outra empresa responde 404", async () => {
+    const { enviarEmail } = await import("@/lib/email");
+    const mandar = () => enviarEmail("e1", { tipo: PADRAO.tipo, para: "cliente@teste.test", vars: {} } as any);
+    await prisma.emailTemplate.update({ where: { id: "m1" }, data: { ativo: false, assunto: "Só da empresa" } });
+    expect((await mandar()).ok).toBe(false);
+    logar("e2");
+    expect((await chamar("email/templates/[id]", "DELETE", "m1", {})).status).toBe(404);
+    logar();
+    expect((await chamar("email/templates/[id]", "DELETE", "m1", {})).status).toBe(200);
+    expect(await ler()).toBeNull();
+    expect((await mandar()).ok).toBe(true);
+    expect(resend.enviados.at(-1).subject).not.toBe("Só da empresa");
+  });
+
   it("multiempresa: o modelo de outra empresa responde 404 e não manda nada", async () => {
     logar("e2");
     expect((await salvar("m1", { assunto: "Invadido" })).status).toBe(404);

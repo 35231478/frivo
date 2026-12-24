@@ -32,6 +32,7 @@ export const URL_GIRO = "/estoque/relatorios/giro-abc";
 export const API_GIRO = "/api/estoque/relatorios/giro-abc";
 export const AJUDA_GIRO =
   "Consumo: as saídas e as separações para a OS, menos as devoluções. Estoque médio: a média do saldo de cada dia do período. Giro: consumo ÷ estoque médio.";
+export const AJUDA_VALOR_ESTOQUE = "Valor em estoque: o disponível mais o separado para OS, pelo custo médio.";
 export const AJUDA_ENTRADAS = "O que entrou no período, menos o que voltou ao fornecedor.";
 export const AJUDA_ABC =
   "Os produtos com consumo, do maior valor consumido (consumo × custo médio) ao menor: A até 80% do valor acumulado, B até 95%, C o resto.";
@@ -67,6 +68,8 @@ export interface ProdutoGiro {
   categoria: string | null;
   /** O custo médio de hoje (lib/estoque/custo › custosMedios); null = sem entrada com custo */
   custoMedio: number | null;
+  /** O separado para OS, ainda não usado (saiu do saldo, mas ainda é da empresa): entra no valor em estoque, como na Situação de estoque */
+  reservado?: number;
 }
 
 /** Um movimento do razão, na ordem do razão (data, criação, id) */
@@ -142,7 +145,7 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
       else if (TIPOS_CONSUMO.includes(m.tipo)) { consumo -= m.quantidade; consumido -= Math.sign(m.quantidade) * cent(m.valor ?? 0); }
     }
     const saldoFinal = ms_.length ? ms_[ms_.length - 1].saldoApos : 0;
-    if (!movNoPeriodo && arred3(saldoFinal) === 0) return [];
+    if (!movNoPeriodo && arred3(saldoFinal) === 0 && !p.reservado) return [];
     // O estoque médio: o saldo no fim de cada dia, de `de` até `fim`, pesado pelos dias
     let soma = 0, saldo = saldoInicial, desde = dias.de;
     if (nDias > 0) {
@@ -166,7 +169,7 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
       custoMedio: custo,
       // Cada saída pelo custo da hora dela: a compra seguinte não muda o que já foi consumido
       valorConsumo: c > 0 ? Math.max(0, consumido) / 100 : 0,
-      valorEstoque: custo != null && saldoFinal > 0 ? cent(saldoFinal * custo) / 100 : 0,
+      valorEstoque: custo != null ? cent(Math.max(0, saldoFinal + (p.reservado ?? 0)) * custo) / 100 : 0,
     }];
   });
   const comConsumo = base.filter((l) => l.consumo > 0)

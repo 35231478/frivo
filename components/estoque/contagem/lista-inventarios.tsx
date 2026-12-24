@@ -71,7 +71,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
         novo={gestor ? <BotaoNovo rotulo="Novo inventário" href="/estoque/contagens/nova" dados={{ "data-novo-inventario": "" }} /> : null}
       />
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Período de criação do inventário." />}
+        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Período de criação" />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
         paramBusca="q" navegar={navegar} filtros={[]}
       />
@@ -138,6 +138,13 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
   );
 }
 
+/** O Excluir fica à vista em todo inventário, como no Conta Azul; só o que ninguém começou sai de fato (excluirContagem) */
+function motivoNaoExcluir(c: LinhaInventario): string | null {
+  if (c.situacao === "APROVADA") return "O inventário concluído já ajustou o estoque e fica no histórico.";
+  if (c.situacao === "CANCELADA") return "O inventário cancelado fica no histórico, com o motivo.";
+  return c.contados > 0 ? "Já há produtos contados. Use Cancelar inventário, com o motivo." : null;
+}
+
 /** Ações da linha: abrir, o resumo, a planilha e, no inventário ainda aberto, trocar quem conta, cancelar ou excluir */
 function Acoes({ c, gestor, pessoas }: { c: LinhaInventario; gestor: boolean; pessoas: { id: string; nome: string }[] }) {
   const [janela, setJanela] = useState<"cancelar" | "trocar" | null>(null);
@@ -150,12 +157,12 @@ function Acoes({ c, gestor, pessoas }: { c: LinhaInventario; gestor: boolean; pe
         {(fechar) => (
           <>
             {contar(c) && <ItemMenu id="continuar" icone={ArrowRight} href={`/estoque/contagens/${c.id}/contar`}>{c.contados ? "Continuar" : "Contar"}</ItemMenu>}
-            {gestor && !contar(c) && aberto && <ItemMenu id="visualizar" icone={Eye} href={`/estoque/contagens/${c.id}`}>Visualizar</ItemMenu>}
-            {gestor && !(aberto && !contar(c)) && <ItemMenu id="resumo" icone={Table2} href={`/estoque/contagens/${c.id}`}>Ver resumo</ItemMenu>}
+            {gestor && <ItemMenu id="visualizar" icone={Eye} href={`/estoque/contagens/${c.id}`}>Visualizar</ItemMenu>}
+            {gestor && !aberto && <ItemMenu id="resumo" icone={Table2} href={`/estoque/contagens/${c.id}#resumo`}>Ver resumo</ItemMenu>}
             {gestor && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/estoque/contagens/${c.id}/exportar`} download>Exportar planilha</ItemMenu>}
             {gestor && aberto && <ItemMenu id="trocar" icone={UserRoundCog} onClick={() => { fechar(); setJanela("trocar"); }}>Trocar quem conta</ItemMenu>}
             {gestor && emAberto && c.contados > 0 && <ItemMenu id="cancelar" icone={X} perigo onClick={() => { fechar(); setJanela("cancelar"); }}>Cancelar inventário</ItemMenu>}
-            {gestor && emAberto && c.contados === 0 && <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }}>Excluir</ItemMenu>}
+            {gestor && <ItemMenu id="excluir" icone={Trash2} perigo desabilitado={!!motivoNaoExcluir(c)} motivo={motivoNaoExcluir(c)} onClick={() => { fechar(); void excluir(); }}>Excluir</ItemMenu>}
           </>
         )}
       </MenuAcoes>
