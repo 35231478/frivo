@@ -223,7 +223,7 @@ describe("Vistorias sem orçamento: a lista de Orçamentos com o filtro ligado",
     const d = await montarLista({});
     expect(d.querySelector("[data-cartao=os1]")?.textContent).toContain("Hotel Ipê");
     expect(d.querySelector("[data-prazo-vistoria]")?.getAttribute("data-prazo-vistoria")).toBe("vencido");
-    expect([...d.querySelectorAll("[data-fazer-orcamento=os1]")].map((a) => a.getAttribute("href"))).toEqual(["/orcamentos/novo?osId=os1", "/orcamentos/novo?osId=os1"]);
+    expect([...d.querySelectorAll("[data-fazer-orcamento=os1]")].map((a) => a.getAttribute("href"))).toEqual(["/orcamentos/novo?origemOsId=os1", "/orcamentos/novo?origemOsId=os1"]);
   });
   it("quem não cria orçamento só vê a lista; sem nenhuma, diz isso", async () => {
     expect((await montarLista({ podeCriar: false })).querySelector("[data-fazer-orcamento]")).toBeNull();

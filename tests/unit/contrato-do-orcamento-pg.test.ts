@@ -105,9 +105,18 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(await contratoDoOrcamentoNaTela("e1", "oAprovado", ANA)).toEqual({
       orcamentoId: "oAprovado", codigo: "ORC-oAprovado", clienteId: "c1", unidadeIds: ["u1"],
       descricaoServicos: "Manutenção mensal da loja (fictícia)\n\nLimpeza e medições.", valorMensal: 1350, vendedorId: "uV", jaFaturado: false,
+      // Orçamento sem linhas gravadas: o total numa linha só
+      itens: [{ servicoId: null, descricao: "Orçamento ORC-oAprovado", quantidade: 1, valorUnitario: 1350 }], desconto: null,
     });
     // O orçamento já faturado não vira mensalidade sozinho: o valor mensal vem vazio (a instalação não é cobrada de novo)
-    expect(await contratoDoOrcamentoNaTela("e1", "oFaturado", ANA)).toMatchObject({ orcamentoId: "oFaturado", valorMensal: null, jaFaturado: true });
+    expect(await contratoDoOrcamentoNaTela("e1", "oFaturado", ANA)).toMatchObject({ orcamentoId: "oFaturado", valorMensal: null, jaFaturado: true, itens: [], desconto: null });
+    // Com linhas: os serviços e os produtos de lá, e o desconto como desconto do contrato
+    await prisma.orcamentoServico.create({ data: { orcamentoId: "oSemVendedor", descricao: "Limpeza química", quantidade: 4, valorUnitario: 300, valorTotal: 1200, ordem: 0 } });
+    await prisma.orcamentoProduto.create({ data: { orcamentoId: "oSemVendedor", descricao: "Filtro G4", quantidade: 2, valorUnitario: 125, valorTotal: 250, ordem: 1 } });
+    expect(await contratoDoOrcamentoNaTela("e1", "oSemVendedor", ANA)).toMatchObject({
+      valorMensal: 1350, desconto: 100,
+      itens: [{ servicoId: null, descricao: "Limpeza química", quantidade: 4, valorUnitario: 300 }, { servicoId: null, descricao: "Filtro G4", quantidade: 2, valorUnitario: 125 }],
+    });
     for (const id of ["oEnviado", "oProposta", "oOutra", "naoExiste"]) expect(await contratoDoOrcamentoNaTela("e1", id, ANA), id).toBeNull();
     expect(await contratoDoOrcamentoNaTela("e1", undefined, ANA)).toBeNull();
     // "Ver só os próprios": o orçamento de outro vendedor não preenche

@@ -4,6 +4,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
@@ -85,6 +86,10 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
       avisos,
     };
   }
+  // A nota da mercadoria continua valendo na SEFAZ: sai antes, cancelada ou devolvida. No cancelar da própria nota
+  // (semFinanceiro) quem confere é ele
+  const nota = op.semFinanceiro ? null : await notaDaVendaEmAberto(empresaId, id);
+  if (nota) return { bloqueio: `${nota.rotulo} ${nota.emitida ? "está emitida: cancele ou devolva a nota" : "está em transmissão: espere a resposta da SEFAZ"} antes de cancelar.`, avisos };
   const osAtivas = o.ordensServico.map((v) => v.ordemServico).filter((os) => os.status !== "CANCELADA");
   if (o.status === "APROVADO" && osAtivas.length) {
     return {
@@ -99,6 +104,17 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
   if (osAtivas.length) avisos.push(`Está vinculado ${forma(osAtivas.length, "à", "às")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. O vínculo é mantido (aparece como cancelado na OS).`);
   if (o.pedidosCompra.length) avisos.push(`Tem ${plural(o.pedidosCompra.length, "pedido de compra", "pedidos de compra")} ${forma(o.pedidosCompra.length, "vinculado", "vinculados")} (${lista(o.pedidosCompra.map((p) => p.numero))}) — ${forma(o.pedidosCompra.length, "ele não é cancelado", "eles não são cancelados")} automaticamente.`);
   return { bloqueio: null, avisos, previstasACancelar: previstas.map((c) => c.id) };
+}
+
+/** A NF-e de produto da venda que ainda vale: a caminho ou emitida, sem devolução do valor inteiro. null = nenhuma */
+async function notaDaVendaEmAberto(empresaId: string, orcamentoId: string): Promise<{ rotulo: string; emitida: boolean } | null> {
+  const notas = await prisma.notaFiscalProduto.findMany({
+    where: { empresaId, entrada: false, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] }, OR: [{ orcamentoId }, { contaReceber: { orcamentoId } }] },
+    orderBy: { numero: "asc" },
+    select: { serie: true, numero: true, status: true, valorTotal: true, devolucoes: { where: { status: "CONCLUIDO" }, select: { valorTotal: true } } },
+  });
+  const n = notas.find((x) => x.status !== "CONCLUIDO" || Math.round((Number(x.valorTotal) - x.devolucoes.reduce((s, d) => s + Number(d.valorTotal), 0)) * 100) > 0);
+  return n ? { rotulo: `A NF-e ${rotuloSerieNf(n.serie, n.numero)}`, emitida: n.status === "CONCLUIDO" } : null;
 }
 
 /** Previsão antiga do orçamento: ainda PREVISTO, sem medição e sem boleto emitido (nunca foi cobrança) */
