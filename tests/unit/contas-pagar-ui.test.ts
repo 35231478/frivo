@@ -237,7 +237,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     const no = async (agora: string) => {
       vi.setSystemTime(new Date(agora));
       await montarTela({ contas: [{ ...base, dataVencimento: "2026-11-14T00:00:00.000Z", temBoleto: true }, { ...base, id: "cp2", numero: "CP-2", dataVencimento: "2026-11-14T00:00:00.000Z" }] });
-      const r = $$("[data-sem-juros-hoje]").map((e) => txt(e));
+      const r = $$("[data-sem-juros]").map((e) => txt(e));
       act(() => root.unmount()); caixa.remove();
       return r;
     };

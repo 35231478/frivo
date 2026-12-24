@@ -25,9 +25,8 @@ import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categor
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { SEM_JUROS_HOJE } from "@/components/financeiro/linha-conta";
 import { chaveHojeBR } from "@/lib/fuso";
-import { semJurosHoje } from "@/lib/financeiro/vencimento-banco";
+import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
@@ -566,7 +565,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
       id: "em-aberto", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.saldo, juros: 0, desconto: 0,
       situacao: {
         rotulo: sv.label, classe: sv.classe,
-        detalhe: [textoVencida(sv), (d.linhaDigitavel || d.formaPagamento === "BOLETO") && semJurosHoje(d.dataVencimento?.slice(0, 10), chaveHojeBR()) && SEM_JUROS_HOJE, d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
+        detalhe: [textoVencida(sv), (d.linhaDigitavel || d.formaPagamento === "BOLETO") && textoSemJuros(d.dataVencimento?.slice(0, 10), chaveHojeBR()), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
         icone: d.agendadoEm ? <Clock className="w-3.5 h-3.5 text-acento" aria-label="Agendado" data-relogio-agendado /> : undefined,
       },
       dados: { "data-linha-aberta": "" },
