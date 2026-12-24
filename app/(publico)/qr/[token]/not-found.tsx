@@ -7,7 +7,7 @@ import { QrCode } from "lucide-react";
  */
 export default function QrNaoEncontrado() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+    <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
       <QrCode className="w-12 h-12 text-ink-subtle mb-4" aria-hidden />
       <h1 className="text-xl font-bold text-ink">Etiqueta não encontrada</h1>
       <p className="text-sm text-ink-muted mt-2 max-w-sm">
@@ -16,6 +16,6 @@ export default function QrNaoEncontrado() {
       <p className="text-sm text-ink-muted mt-2 max-w-sm">
         Para atendimento, fale com a empresa responsável pela manutenção pelos canais habituais.
       </p>
-    </div>
+    </main>
   );
 }
