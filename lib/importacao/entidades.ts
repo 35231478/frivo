@@ -1824,6 +1824,10 @@ const categoriasFinanceiras: DefImportacao = {
     const rotulo = nome ?? "";
     if (tipoTxt && /^transfer/.test(chaveNome(tipoTxt)))
       return { ok: false, rotulo: rotulo || tipoTxt, erros: ["Transferência entre contas não é categoria no Frivo: use Transferir entre contas, no extrato."], fora: true };
+    // A categoria a classificar sai sem tipo na exportação: a linha intocada fica de fora e não barra as outras
+    const semTipo = (lado: string) => !!nome && !!ctx.mapas?.categoriasSemTipo?.has(ctx.existentes.get(`cat:${lado}|${chaveNome(nome)}`) ?? "");
+    if (!tipoTxt && (semTipo("RECEITA") || semTipo("DESPESA")))
+      return { ok: false, rotulo, erros: ["A classificar no Frivo: preencha o tipo (Receita ou Despesa) na planilha ou classifique em Financeiro › Categorias."], fora: true };
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > MAX_NOME_CATEGORIA) erros.push(`nome: no máximo ${MAX_NOME_CATEGORIA} caracteres.`);
     if (!tipoTxt) erros.push("tipo: obrigatório (Receita ou Despesa).");
@@ -1848,7 +1852,22 @@ const categoriasFinanceiras: DefImportacao = {
     if (!grupoTxt && tipo.valor && k && !ctx.existentes.has(`cat:${tipo.valor}|${k}`))
       avisos.push("Sem grupo: na DRE, a categoria aparece em Outras não operacionais. Preencha a coluna grupo ou organize em Financeiro › Categorias.");
     if (erros.length) return { ok: false, erros, rotulo };
-    return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId }, ...(avisos.length && { avisos }) };
+    const classificar = semTipo(tipo.valor!);
+    if (classificar) avisos.push(`Estava a classificar: passa a ser categoria de ${tipo.valor === "RECEITA" ? "receita" : "despesa"}.`);
+    return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId, ...(classificar && { classificar }) }, ...(avisos.length && { avisos }) };
+  },
+  // A mesma categoria a classificar nos dois lados: a planilha não decidiu
+  conferirPlanilha(linhas) {
+    const erros = new Map<number, string>();
+    const vista = new Map<string, number>();
+    for (const l of linhas) {
+      if (!l.dados?.classificar) continue;
+      const k = chaveNome(String(l.dados.nome));
+      const antes = vista.get(k);
+      if (antes) erros.set(l.linha, `tipo: a linha ${antes} já classifica “${l.dados.nome}” do outro lado. Deixe uma das duas.`);
+      else vista.set(k, l.linha);
+    }
+    return erros;
   },
 };
 
