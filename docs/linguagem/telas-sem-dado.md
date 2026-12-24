@@ -470,6 +470,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 |---|---|---|---|---|---|
 | Assinaturas · Custos | `components/assinatura/custos-dono.tsx` | não se aplica: os serviços aparecem sempre | sem pesquisa | sim | sim |
 | Assinaturas · Histórico | `components/assinatura/painel-assinaturas.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
+| Assinaturas · nota fiscal | `components/assinatura/nota-dono.tsx` | sim: “Nenhuma nota recusada.” | sem pesquisa | sim | sim |
 | Assinaturas · Usos | `components/assinatura/cupons-dono.tsx` | sim: “Nenhuma empresa usou este cupom.” | sem pesquisa | sim | sim |
 | Banco Inter | `components/config/bancos/gaveta-inter.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Checklists de veículo · Modelos | `components/config/checklist-templates-client.tsx` | sim: “inativos” | sim | sim | sim |
@@ -495,6 +496,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
+| Plano e faturamento · Resumo do plano | `components/assinatura/plano-e-assinatura.tsx` | não se aplica: a lista é dos recursos de cada plano | sem pesquisa | página | não se aplica: a situação vem com a página; a leitura é só da volta do pagamento |
 | Preferências do WhatsApp | `components/config/whatsapp-preferencias.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Rotinas | `app/(dashboard)/admin/rotinas/page.tsx` | não se aplica: as rotinas aparecem sempre | sem pesquisa | página | página |
 | Tabelas de preços · itens tabela preco | `components/cadastros/editores/itens-tabela-preco.tsx` | sim: “Nenhum item com preço próprio.” | sim | página | sim |

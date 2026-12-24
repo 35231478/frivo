@@ -9,9 +9,9 @@ import { guardaDaAssinatura, responderAssinatura } from "@/lib/assinatura/rotas"
 export async function POST(req: NextRequest) {
   const g = await guardaDaAssinatura();
   if (g.erro) return g.erro;
-  const corpo = (await req.json().catch(() => ({}))) as { cobranca?: unknown; resultado?: unknown };
+  const corpo = (await req.json().catch(() => ({}))) as { cobranca?: unknown; resultado?: unknown; recusarNota?: unknown };
   return responderAssinatura(async () => {
     if (typeof corpo.cobranca !== "string" || (corpo.resultado !== "PAGA" && corpo.resultado !== "VENCIDA")) throw new ErroAssinatura("Pedido inválido.", 400);
-    return simularAviso(g.session.user.empresaId, corpo.cobranca, corpo.resultado);
+    return simularAviso(g.session.user.empresaId, corpo.cobranca, corpo.resultado, new Date(), corpo.recusarNota === true);
   });
 }

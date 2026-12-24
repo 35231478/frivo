@@ -11636,10 +11636,85 @@ model CobrancaFrivo {
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
   assinatura AssinaturaFrivo @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+  nota       NotaFrivo?
 
   @@index([assinaturaId, vencimento])
   @@index([empresaId])
   @@map("cobrancas_frivo")
+}
+
+/// Nota fiscal da mensalidade, automática pelo Asaas (Admin › Assinaturas › Nota fiscal): a configuração do dono, uma
+/// linha só (id = 1). Tudo nasce em branco e desligado: nenhum valor fiscal vem do código. Em branco é diferente de zero.
+model NotaFrivoConfig {
+  id                  Int       @id @default(1)
+  ligada              Boolean   @default(false)
+  ligadaEm            DateTime? @map("ligada_em")
+  servicoNome         String?   @map("servico_nome")
+  /// O serviço pela lista da prefeitura no Asaas (municipalServiceId); sem lista, o código digitado (municipalServiceCode)
+  servicoId           String?   @map("servico_id")
+  servicoCodigo       String?   @map("servico_codigo")
+  /// Código de Tributação Nacional (Portal Nacional), 6 dígitos
+  codigoNacional      String?   @map("codigo_nacional")
+  /// SIMPLES ou NORMAL
+  regime              String?   @db.VarChar(20)
+  aliquotaIss         Decimal?  @map("aliquota_iss") @db.Decimal(7, 4)
+  issRetido           Boolean?  @map("iss_retido")
+  retencaoPis         Decimal?  @map("retencao_pis") @db.Decimal(7, 4)
+  retencaoCofins      Decimal?  @map("retencao_cofins") @db.Decimal(7, 4)
+  retencaoCsll        Decimal?  @map("retencao_csll") @db.Decimal(7, 4)
+  retencaoInss        Decimal?  @map("retencao_inss") @db.Decimal(7, 4)
+  retencaoIr          Decimal?  @map("retencao_ir") @db.Decimal(7, 4)
+  /// Só no regime normal: a situação tributária do PIS/COFINS e as alíquotas da operação
+  pisCofinsSituacao   String?   @map("pis_cofins_situacao")
+  operacaoPis         Decimal?  @map("operacao_pis") @db.Decimal(7, 4)
+  operacaoCofins      Decimal?  @map("operacao_cofins") @db.Decimal(7, 4)
+  codigoNbs           String?   @map("codigo_nbs")
+  ibsCbsSituacao      String?   @map("ibs_cbs_situacao")
+  ibsCbsClassificacao String?   @map("ibs_cbs_classificacao")
+  indicadorOperacao   String?   @map("indicador_operacao")
+  observacoes         String?
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+  atualizadoPor       String?   @map("atualizado_por")
+
+  @@map("notas_frivo_config")
+}
+
+/// A nota fiscal de cada fatura da assinatura (uma linha por fatura), como o Asaas informa. O motivo da recusa só aparece
+/// no painel do dono. SEM_NOTA = fatura paga em que o dono pediu a emissão e o Asaas ainda não tem nota.
+model NotaFrivo {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  cobrancaId   String    @unique @map("cobranca_id")
+  asaasNotaId  String?   @unique @map("asaas_nota_id")
+  situacao     String    @db.VarChar(30)
+  numero       String?
+  pdfUrl       String?   @map("pdf_url")
+  xmlUrl       String?   @map("xml_url")
+  motivo       String?
+  emitidaEm    DateTime? @map("emitida_em")
+  tentativas   Int       @default(0)
+  /// A trava contra dois cliques em "Tentar de novo" (duas notas da mesma fatura)
+  tentandoEm   DateTime? @map("tentando_em")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+
+  cobranca CobrancaFrivo @relation(fields: [cobrancaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([situacao])
+  @@map("notas_frivo")
+}
+
+/// Em quais assinaturas do Asaas a emissão automática está configurada, e com qual versão da configuração
+/// (null = sem emissão automática). O erro é o do último envio.
+model NotaFrivoAssinatura {
+  asaasAssinaturaId String   @id @map("asaas_assinatura_id")
+  empresaId         String   @map("empresa_id")
+  versao            String?
+  erro              String?
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  @@map("notas_frivo_assinaturas")
 }
 
 /// Os avisos (webhooks) do Asaas já recebidos: o id do evento é único, então o aviso repetido não é aplicado duas vezes.
