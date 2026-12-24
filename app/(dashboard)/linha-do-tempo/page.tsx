@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { chaveDiaBR } from "@/lib/fuso";
 import { atividadesDoDia, lerDia, limitesDoDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { versaoDaAgenda } from "@/lib/calendario/versao-server";
-import { nomeDoFeriado } from "@/lib/dias-uteis";
+import { nomesDeFeriadoDaEmpresa } from "@/lib/calendario/feriados-server";
 import { LinhaDoTempo } from "@/components/linha-do-tempo/linha-do-tempo";
 
 export const metadata: Metadata = { title: "Linha do tempo" };
@@ -30,6 +30,7 @@ export default async function LinhaDoTempoPage({ searchParams }: { searchParams:
   const atividades = await atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true });
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))],
     pode(u.permissoes, "conversas", "visualizar", u.role), dia);
+  const nomeDoFeriado = await nomesDeFeriadoDaEmpresa(u.empresaId);
   const tipos = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
 
   return (
