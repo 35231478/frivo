@@ -23,6 +23,7 @@ import {
   MAX_PARCELAS, descricaoParcela, motivoNaoParcelar, motivoParcialComBoleto, motivoPlanoInvalido, motivoValorRecebimento, numeroParcela,
   quitaConta, reajustarValores, saldoDaConta, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
+import { RECUPERACAO_POSTERIOR } from "@/lib/financeiro/perda-estorno";
 import { motivoRateioInvalido, principalDoRateio, rateioPorParcela, temRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
@@ -65,7 +66,7 @@ export interface NovoRecebimento {
   data: Date;
   formaPagamento?: FormaPagamento | null;
   contaBancariaId?: string | null;
-  origem: "MANUAL" | "BOLETO" | "MEDICAO" | "RECUPERACAO";
+  origem: "MANUAL" | "BOLETO" | "MEDICAO" | "RECUPERACAO" | typeof RECUPERACAO_POSTERIOR;
   /** Comentário (fica no recebimento e na linha do tempo) */
   observacao?: string | null;
   usuarioId?: string | null;
@@ -91,7 +92,8 @@ export function registrarRecebimento(tx: Prisma.TransactionClient, p: NovoRecebi
   return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => registrarRecebimentoSemTrava(tx, p));
 }
 
-async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: NovoRecebimento) {
+/** Só para quem já está dentro de comMesAberto: a recuperação de perda, em que o meio do caminho não é o resultado */
+export async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: NovoRecebimento) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({
     where: { id: p.contaId, empresaId: p.empresaId, excluidaEm: null },
@@ -105,7 +107,8 @@ async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: Nov
   const valor = p.valor ?? saldoAntes;
   const invalido = motivoValorRecebimento(conta, valor);
   if (invalido) throw new ErroConta(400, invalido);
-  if (p.origem === "MANUAL" || p.origem === "RECUPERACAO") {
+  const recuperacao = p.origem === "RECUPERACAO" || p.origem === RECUPERACAO_POSTERIOR;
+  if (p.origem === "MANUAL" || recuperacao) {
     const comBoleto = motivoParcialComBoleto(conta, valor);
     if (comBoleto) throw new ErroConta(409, comBoleto);
   }
@@ -142,7 +145,7 @@ async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: Nov
   });
 
   const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
-    : p.origem === "RECUPERACAO" ? "Recuperação de perda" : null;
+    : recuperacao ? "Recuperação de perda" : null;
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: conta.id, usuarioId: p.usuarioId ?? null,

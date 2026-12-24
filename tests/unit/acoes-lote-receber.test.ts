@@ -51,6 +51,8 @@ describe("Definir como em aberto = o estorno da linha em cada recebimento", () =
     expect(motivoNaoDefinirEmAberto(cr({ status: "CANCELADO" }))).toBe("Conta cancelada.");
     expect(motivoNaoDefinirEmAberto(cr({ status: "PARCELADO" }))).toBe("Conta parcelada: as ações ficam em cada parcela.");
     expect(motivoNaoDefinirEmAberto(cr({ status: "PERDA", valorRecebido: 100 }))).toBe("Conta em perda: reverta a perda antes de estornar.");
+    // Perda de mês fechado recuperada depois: em aberto não, porque o estorno volta para a perda
+    expect(motivoNaoDefinirEmAberto(cr({ status: "RECEBIDO", valorRecebido: 1000, recebimentos: [{ origem: "RECUPERACAO_POSTERIOR" }] }))).toBe("Perda recuperada: estorne o recebimento na conta.");
     expect(motivoNaoDefinirEmAberto(cr({ status: "RENEGOCIADO" }))).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivoNaoDefinirEmAberto(cr({ excluidaEm: new Date() }))).toBe("Esta conta foi excluída.");
     expect(motivoLoteReceber("emAberto", cr())).toBe(JA_EM_ABERTO);

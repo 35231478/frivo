@@ -20,7 +20,7 @@
 import { motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
-import { MOTIVO_MINIMO, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { MOTIVO_MINIMO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
@@ -145,6 +145,7 @@ export function motivoNaoDefinirEmAberto(c: ContaReceberLote): string | null {
   if (c.status === "PERDA" || c.status === "RENEGOCIADO") return motivoNaoEstornar(c);
   const ativos = (c.recebimentos ?? []).filter((r) => !r.estornadoEm);
   if (Number(c.valorRecebido ?? 0) > 0) {
+    if (ativos.some((r) => r.origem === RECUPERACAO_POSTERIOR)) return "Perda recuperada: estorne o recebimento na conta.";
     for (const r of ativos) { const m = motivoNaoEstornar(c, r); if (m) return m; }
     return null;
   }
