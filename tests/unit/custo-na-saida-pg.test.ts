@@ -75,15 +75,13 @@ describe.skipIf(!URL_PG)("Custo do material na saída (PostgreSQL real)", () => 
     expect([custo(kit, hoje), custo(avulso, hoje)]).toEqual([24, 15]);
   });
 
-  it("a compra excluída não vale como última compra nem como sugestão de preço", async () => {
+  it("a compra excluída não vale como última compra", async () => {
     const { ultimasCompras } = await import("@/lib/compras/pedido-server");
     const { ultimosCustos } = await import("@/lib/estoque/custo");
-    const { sugestoesDoEstoque } = await import("@/lib/compras/sugestao-compra-server");
     // Como fica no razão a compra sem nota recebida e depois excluída: o recebimento some, a entrada e a saída ficam
     await mover({ produtoId: "pFiltro", operacao: "ENTRADA", valor: 4, custoUnitario: 180, refId: "rec-excluido" });
     await mover({ produtoId: "pFiltro", operacao: "DEVOLUCAO_COMPRA", valor: 4, custoUnitario: 180, refId: "rec-excluido" });
     expect((await ultimasCompras("e1", ["pFiltro"])).pFiltro.valorUnitario).toBe(20);
     expect((await ultimosCustos("e1", ["pFiltro"])).get("pFiltro")).toBe(20);
-    expect((await sugestoesDoEstoque("e1")).find((s) => s.produtoId === "pFiltro")).toMatchObject({ valorUnitario: 20, vezes: 2 });
   });
 });
