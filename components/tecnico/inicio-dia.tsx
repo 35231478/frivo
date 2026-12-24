@@ -41,7 +41,7 @@ import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
-import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
+import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, textoNaoIniciadas, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
@@ -471,6 +471,27 @@ export function NadaMaisHoje({ vazio, naoDesceu }: { vazio: boolean; /** A lista
       <p className="text-sm text-ink-muted">{naoDesceu ? "Serviços de hoje não baixados. Abrir o app com internet." : "Nada mais agendado hoje"}</p>
       <button type="button" onClick={() => irPara({ ver: "agenda" })} className="min-h-[44px] text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>
     </div>
+  );
+}
+
+/**
+ * 24/12: a OS que ninguém iniciou, numa linha discreta no fim do dia. Uma só: tocar abre a OS. Mais de uma: a linha abre
+ * a lista ali mesmo (funciona sem sinal).
+ */
+export function NaoIniciadas({ lista, hoje, children }: { lista: CartaoTela[]; hoje: string; children: ReactNode }) {
+  const [aberta, setAberta] = useState(false);
+  const texto = textoNaoIniciadas(lista, hoje);
+  if (!texto) return null;
+  const uma = lista.length === 1;
+  return (
+    <section className="space-y-2" data-nao-iniciadas={lista.length}>
+      <button type="button" onClick={() => (uma ? irPara({ ver: "os", a: lista[0].atividadeId }) : setAberta((v) => !v))} aria-expanded={uma ? undefined : aberta}
+        className="w-full min-h-[44px] px-1 flex items-center gap-2 text-left text-sm text-ink-muted active:text-ink touch-target" data-linha-nao-iniciadas>
+        <span className="min-w-0 flex-1">{texto}</span>
+        <ChevronRight className={cn("w-4 h-4 shrink-0 text-ink-subtle transition-transform", aberta && "rotate-90")} aria-hidden />
+      </button>
+      {!uma && aberta && <ul className="space-y-2">{children}</ul>}
+    </section>
   );
 }
 

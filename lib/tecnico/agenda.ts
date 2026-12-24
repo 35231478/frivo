@@ -98,6 +98,13 @@ export function somarDias(dia: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** O último dia de semana (segunda a sexta) antes de `dia`: na segunda-feira, a sexta */
+export function diaDeSemanaAntes(dia: string): string {
+  let d = somarDias(dia, -1);
+  while ([0, 6].includes(meioDia(d).getUTCDay())) d = somarDias(d, -1);
+  return d;
+}
+
 /** Os dias de `de` até `ate` (inclusive), em ordem; vazio quando `ate` vem antes de `de` */
 export function diasEntre(de: string, ate: string): string[] {
   const dias: string[] = [];

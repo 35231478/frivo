@@ -53,5 +53,5 @@ export async function GET(req: NextRequest) {
   ]);
   // g4-02: a versão da configuração do app de agora (o app compara com a da página e, se mudou, pede a página de novo)
   const configVersao = versaoConfigApp(config);
-  return NextResponse.json({ usuarioId, tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ usuarioId, tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), naoIniciadas: (dia.naoIniciadas ?? []).map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
 }
