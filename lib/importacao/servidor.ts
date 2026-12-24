@@ -675,6 +675,7 @@ type TipoResolvido = { tipo: string; tipoEquipamentoId: string | null };
  */
 async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, tipos: Map<string, TipoResolvido>): Promise<Feito> {
   const { clienteId, tipoRef, semChave: _s, ...campos } = dados as Record<string, unknown> & { clienteId: string; tipoRef?: string };
+  for (const c of ["dataInstalacao", "garantiaInicio", "garantiaAte"]) if (campos[c]) campos[c] = new Date(String(campos[c]));
   const unidade = await tx.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
   if (!unidade) throw new ErroLinha("A unidade desta linha não foi encontrada no cliente (na sua empresa).");
   const tipo = tipoRef ? tipos.get(tipoRef) : undefined;
