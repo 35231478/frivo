@@ -1214,6 +1214,8 @@ export function lerData(v: Celula, campo: string, erros: string[]): string | und
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(t);
   if (br) r = dataValida(+br[3], +br[2], +br[1]);
   else if (iso) r = dataValida(+iso[1], +iso[2], +iso[3]);
+  // O ano com dois algarismos é a data curta do Excel ("15/02/27"). Longe de hoje, o século fica em dúvida e é erro
+  else if (curto && 2000 + +curto[3] <= anoBR(new Date()) + 10) r = dataValida(2000 + +curto[3], +curto[2], +curto[1]);
   if (r) return r;
   const certa = dataAmericana(v);
   if (certa) erros.push(`${campo}: “${t}” está em mês/dia/ano. Escreva ${certa}.`);
