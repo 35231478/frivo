@@ -10,11 +10,14 @@ import { plural } from "@/lib/texto/plural";
 import { Button } from "@/components/ui/button";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
+import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
 import { LigarColunas, textoErros } from "@/components/importacao/importar-planilha";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
 import {
   COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
+import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 import type { ResultadoLancamentos } from "@/lib/importacao/lancamentos-server";
 
 type Etapa = "arquivo" | "cadastros" | "pessoas" | "conferencia" | "feito";
@@ -51,6 +54,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
   const [ocupado, setOcupado] = useState<"" | "lendo" | "gravando" | "baixando">("");
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<ResultadoLancamentos | null>(null);
+  const { pode } = usePermissoes();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const faltam = previa?.faltam;
@@ -148,6 +152,9 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
   if (etapa === "feito" && resultado) return (
     <div className="space-y-5" data-importar-lancamentos="feito">
       <Resultado r={resultado} />
+      {resultado.loteId && pode("configuracoes", "gerenciar") && (
+        <DesfazerImportacao lote={{ id: resultado.loteId, entidade: LOTE_LANCAMENTOS, arquivo: arquivo?.name ?? "", criadoEm: new Date().toISOString() }} onDesfeito={(terminou) => { if (terminou) recomecar(); }} />
+      )}
       {avisoErro}
       <RodapeJanela className="flex-wrap">
         <Button type="button" variant="outline" onClick={onFechar} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
