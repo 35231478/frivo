@@ -10,7 +10,7 @@ import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 import { chavePersonalizado, MSG_PERSONALIZADO, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
-import { TITULO_NOVO_PERSONALIZADO, URL_NOVO_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
+import { URL_NOVO_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
 import { EstrelaDaLista } from "@/components/financeiro/estrela-da-lista";
 import { ListaPersonalizados } from "@/components/financeiro/relatorios-personalizados";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -104,8 +104,8 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
         <h1 className="page-title">Relatórios</h1>
         <div className="flex flex-wrap items-center gap-2">
         {novo && (
-          <Link href={URL_NOVO_PERSONALIZADO} className="btn-primary inline-flex items-center gap-1.5 text-sm" aria-label={TITULO_NOVO_PERSONALIZADO} data-novo-personalizado>
-            <Plus className="w-4 h-4" aria-hidden /> <span className="md:hidden">Novo</span><span className="max-md:hidden">{TITULO_NOVO_PERSONALIZADO}</span>
+          <Link href={URL_NOVO_PERSONALIZADO} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-novo-personalizado>
+            <Plus className="w-4 h-4" aria-hidden /> <span>Novo<span className="max-md:sr-only"> relatório personalizado</span></span>
           </Link>
         )}
         {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
