@@ -17,6 +17,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
@@ -351,10 +352,13 @@ export async function cobrancasDoContrato(empresaId: string, contratoId: string,
     const p = parcelaDoContrato(contrato, c.refAno, c.refMes);
     return p ? { ...c, rotulo: textoParcela(p) } : c;
   });
+  // Caçada 29ª volta: o dinheiro da conta renegociada entra na conta nova, que não é do contrato
+  const renegociado = await recebidoPelaRenegociacao(prisma, empresaId, xs);
+  const porAno = cobrancasPorAno(xs.map((c) => ({ ...c, renegociado: renegociado.get(c.id) })));
   const vence = (c: ContaResumo) => c.dataVencimento?.getTime() ?? 0;
   const abertas = xs.filter((c) => ABERTAS.has(c.status)).sort((a, b) => vence(a) - vence(b));
   const outras = xs.filter((c) => !ABERTAS.has(c.status) && c.status !== "CANCELADO").sort((a, b) => vence(b) - vence(a));
-  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno: cobrancasPorAno(xs) };
+  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno };
 }
 export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno: ResumoAno[] };
 
