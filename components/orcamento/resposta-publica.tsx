@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, MessageSquareText, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AprovacaoPublica } from "@/components/orcamento/aprovacao-publica";
+import { useRespostaRegistrada } from "@/components/orcamento/use-resposta-registrada";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { cn } from "@/lib/utils";
 import { MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN, MOTIVOS_RECUSA } from "@/lib/orcamentos/ciclo";
@@ -25,7 +25,7 @@ const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo
 
 /** PC2-13: pedir ajuste, sem recusar. O orçamento volta para a revisão do escritório, que recebe o aviso */
 export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const router = useRouter();
+  const { atualizando, mostrar } = useRespostaRegistrada();
   const [nome, setNome] = useState("");
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
@@ -44,11 +44,11 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(e)) mostrar(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste.");
         return;
       }
-      router.refresh();
+      mostrar();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -78,7 +78,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
         <textarea id="ajuste-comentario" value={comentario} onChange={(e) => setComentario(e.target.value)} rows={4} maxLength={AJUSTE_MAX} className={campo} placeholder={DICA_AJUSTE} disabled={enviando} data-ajuste-comentario />
       </div>
       <p className="text-xs text-ink-muted">{AVISO_AJUSTE}</p>
-      <Button onClick={confirmar} loading={enviando} className="w-full justify-center" data-confirmar-ajuste>
+      <Button onClick={confirmar} loading={enviando || atualizando} className="w-full justify-center" data-confirmar-ajuste>
         Enviar pedido de ajuste
       </Button>
     </div>
@@ -86,7 +86,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
 }
 
 export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const router = useRouter();
+  const { atualizando, mostrar } = useRespostaRegistrada();
   const [nome, setNome] = useState("");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
@@ -105,11 +105,11 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(e)) mostrar(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar a recusa.");
         return;
       }
-      router.refresh();
+      mostrar();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -152,7 +152,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
         <textarea id="recusa-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_RECUSA_MAX} className={campo} placeholder="O que não atendeu" disabled={enviando} data-recusa-motivo />
       </div>
       <p className="text-xs text-ink-muted">Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta resposta.</p>
-      <Button variant="danger" onClick={confirmar} loading={enviando} className="w-full justify-center" data-confirmar-recusa>
+      <Button variant="danger" onClick={confirmar} loading={enviando || atualizando} className="w-full justify-center" data-confirmar-recusa>
         Confirmar recusa
       </Button>
     </div>

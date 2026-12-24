@@ -10,6 +10,7 @@ import { pode } from "@/lib/permissoes";
 import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
+import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { orcamentoParaOFormulario } from "@/lib/orcamentos/inicial-server";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
@@ -92,6 +93,11 @@ export default async function EditarOrcamentoPage({
   const itensDosDocumentos = sp.documentos === "1" && empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)
     ? await linhasParaOEditor(empresaId, id) : [];
 
+  // O pedido do cliente à vista enquanto a pessoa edita: ele só aparecia na ficha, e era ler lá e lembrar aqui
+  const ajuste = gravado.status === "RASCUNHO"
+    ? ajusteEmAberto(gravado.status, await prisma.orcamentoEvento.findMany({ where: { orcamentoId: id, empresaId }, orderBy: { criadoEm: "desc" }, take: 60, select: { tipo: true, detalhe: true, criadoEm: true } }))
+    : null;
+
   return (
     <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm
       mode="editar"
@@ -101,6 +107,7 @@ export default async function EditarOrcamentoPage({
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}
+      ajuste={ajuste}
       criarVenda={criarVenda}
       aprovada={aprovada}
       reabre={reabre}

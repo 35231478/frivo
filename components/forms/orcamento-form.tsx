@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
+import type { AjustePedido } from "@/lib/orcamentos/ajuste";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { lerErroDaApi, type ErrosDeCampo } from "@/lib/forms/erros";
 import { Dica } from "@/components/ui/dica";
@@ -189,6 +191,8 @@ interface OrcamentoFormProps {
   /** "Levar ao orçamento" (Elaborar com a IA): as linhas da lista dos documentos entram no fim das tabelas, marcadas;
    * só ficam no orçamento se a pessoa salvar, e aí viram "levadas" na lista */
   itensDosDocumentos?: LinhaDosDocumentos[];
+  /** O que o cliente pediu pelo link e ainda não foi respondido */
+  ajuste?: AjustePedido | null;
   /** Da OS de origem: tipo, unidade e equipamento principal (prévia do nome automático) */
   contextoNome?: Omit<ContextoNomeOrcamento, "cliente" | "itens">;
   /**
@@ -348,7 +352,7 @@ function Formulario({
   issAliquota: issAliquotaEmpresa = 0,
   regraIss,
   iaDisponivel = false,
-  itensDosDocumentos,
+  itensDosDocumentos, ajuste,
   contextoNome,
   embutido,
   vendaInicial,
@@ -1150,6 +1154,8 @@ function Formulario({
           Pedido pelo WhatsApp de {conversaWhatsapp.titulo}: o orçamento fica ligado à conversa.
         </p>
       )}
+
+      {ajuste && <AvisoAjustePedido ajuste={ajuste} editando />}
 
       {mode === "novo" && retornoProgramado && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-do-retorno={retornoProgramado.id}>
