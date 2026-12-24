@@ -175,6 +175,40 @@ describe.skipIf(!URL_PG)("Linha do tempo — consulta do dia e o mover (PostgreS
       expect(h).toMatchObject({ acao: "OS reagendada", detalhes: "Movida para 15/12/2026 às 10:30 na Linha do tempo" });
     });
 
+    it("duas pessoas (24/12): a hora que outra pessoa acabou de mudar não é desfeita; sem horário na tela também confere", async () => {
+      const a = await os([{ tecnicoId: "tAna", dataAgendada: br("09:00") }]);
+      const base = { atividadeId: a.ids[0], de: "tAna", para: "tAna", dia: DIA };
+      expect((await mover({ ...base, hora: "11:00", horaNaTela: "09:00" })).status).toBe(200);
+      const segunda = await mover({ ...base, hora: "14:00", horaNaTela: "09:00" }); // a tela dela ainda mostrava 9 h
+      expect(segunda).toMatchObject({ status: 409, json: { codigo: "MUDOU" } });
+      const hora = async () => (await prisma.atividadeOs.findUnique({ where: { id: a.ids[0] } })).dataAgendada.toISOString();
+      expect(await hora()).toBe(br("11:00").toISOString());
+      expect((await mover({ ...base, hora: "14:00", horaNaTela: null })).status).toBe(409);
+      expect((await mover({ ...base, hora: "14:00", horaNaTela: "11:00" })).status).toBe(200);
+      expect(await hora()).toBe(br("14:00").toISOString());
+    });
+
+    it("duas pessoas (24/12): a visita que o técnico acabou de começar não é excluída, e a situação trocada por cima pergunta antes", async () => {
+      const rota = await import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
+      const a = await os([{ tecnicoId: "tAna", dataAgendada: br("09:00") }, { tecnicoId: "tBia", dataAgendada: br("10:00") }, { tecnicoId: "tBia", dataAgendada: br("11:00") }]);
+      const p = (atividadeId: string) => ({ params: Promise.resolve({ id: a.id, atividadeId }) });
+      const pedir = (metodo: string, corpo?: unknown) => new NextRequest("http://localhost/x", { method: metodo, headers: { "Content-Type": "application/json" }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
+      await prisma.atividadeOs.update({ where: { id: a.ids[0] }, data: { status: "EM_ANDAMENTO", iniciadaEm: br("09:05") } });
+      const r = await rota.DELETE(pedir("DELETE"), p(a.ids[0]) as any);
+      expect([r.status, (await r.json()).erro]).toEqual([409, "Atividade já iniciada não pode ser excluída. Para tirá-la do fluxo, mude a situação para Cancelada."]);
+      // O técnico já chegou ("Cheguei"), sem ter iniciado
+      await prisma.atividadeAviso.create({ data: { empresaId: "e1", atividadeId: a.ids[1], evento: "CHEGOU", dia: new Date(`${DIA}T00:00:00Z`), registradoEm: br("08:55"), usuarioId: "uA" } });
+      expect((await rota.DELETE(pedir("DELETE"), p(a.ids[1]) as any)).status).toBe(409);
+      expect((await rota.DELETE(pedir("DELETE"), p(a.ids[2]) as any)).status).toBe(200);
+      expect(await prisma.atividadeOs.count({ where: { ordemServicoId: a.id } })).toBe(2);
+      // A tela ainda mostrava "Agendada": cancelar pergunta; só grava por cima com a confirmação
+      const put = await rota.PUT(pedir("PUT", { status: "CANCELADA", antes: { status: "AGENDADA" } }), p(a.ids[0]) as any);
+      expect(put.status).toBe(409);
+      expect(await put.json()).toMatchObject({ mudou: true, erro: expect.stringContaining("Situação: Em andamento") });
+      expect((await prisma.atividadeOs.findUnique({ where: { id: a.ids[0] } })).status).toBe("EM_ANDAMENTO");
+      expect((await rota.PUT(pedir("PUT", { status: "CANCELADA", antes: { status: "AGENDADA" }, gravarPorCima: true }), p(a.ids[0]) as any)).status).toBe(200);
+    });
+
     it("para outro técnico: troca só quem estava na linha; o novo vira o responsável", async () => {
       const a = await os([{ tecnicoId: "tAna", dataAgendada: br("09:00"), equipe: ["tBia"] }]);
       // Bia sai da linha dela para a do Caio? Caio não tem competência em Preventiva

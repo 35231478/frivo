@@ -36,6 +36,8 @@ export interface PedidoMover {
   confirmarConflito?: boolean;
   /** Linha do tempo: o dia e o `de` são o que estava na tela; se a visita já mudou, recusa (VO-44) */
   conferirTela?: boolean;
+  /** O dia e a hora que a pessoa via ao escolher (hora null = sem horário): se outra já mudou, recusa em vez de desfazer */
+  naTela?: { dia: string; hora: string | null };
   /** Fim da frase do histórico: "na Linha do tempo", "pela lista de Atividades" */
   origem: string;
   /** A ação do histórico quando só o técnico mudou (padrão: "OS reagendada", como sempre foi na Linha do tempo) */
@@ -111,6 +113,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   if (p.conferirTela && telaVelha({ diaAtual: ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null, executores: atuais }, { dia, de })) {
     return falha(409, MSG_LINHA_MUDOU, { codigo: "MUDOU" });
   }
+  if (p.naTela && mudouDaTela(ativ, p.naTela)) return falha(409, p.conferirTela ? MSG_LINHA_MUDOU : MSG_VISITA_MUDOU, { codigo: "MUDOU" });
   const trocaTecnico = !!p.troca && de !== para;
   if (trocaTecnico && p.exigirDe && (!de || !atuais.includes(de))) return falha(422, MSG_NAO_E_DO_TECNICO);
   const nova = trocaTecnico && para ? trocaDeTecnico({ tecnicoIds: atuais, responsavelId: ativ.tecnicoId }, de, para) : { tecnicoIds: atuais, responsavelId: ativ.tecnicoId };

@@ -14,6 +14,8 @@ const corpoSchema = z.object({
   para: z.string().min(1).nullable(),
   dia: z.string(),
   hora: z.string().regex(/^\d{2}:\d{2}$/),
+  /** A hora em que a barra estava na tela de quem arrastou (null = sem horário) */
+  horaNaTela: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
   /** A pessoa viu o conflito na confirmação e escolheu mover mesmo assim */
   confirmarConflito: z.boolean().optional(),
 }).strict();
@@ -40,14 +42,14 @@ export async function POST(req: NextRequest) {
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  const { atividadeId, de, para, hora, confirmarConflito } = lido.data;
+  const { atividadeId, de, para, hora, horaNaTela, confirmarConflito } = lido.data;
   const dia = lerDia(lido.data.dia);
   const [hh, mm] = hora.split(":").map(Number);
   if (!dia) return NextResponse.json({ erro: "Data inválida. Confira o campo." }, { status: 400 });
   if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida. Use o formato 00:00." }, { status: 400 });
   if (!para) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 400 });
 
-  const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, conferirTela: true, origem: "na Linha do tempo" });
+  const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, conferirTela: true, ...(horaNaTela !== undefined && { naTela: { dia, hora: horaNaTela } }), origem: "na Linha do tempo" });
   if (!r.ok) {
     if (r.resposta) return r.resposta;
     return NextResponse.json({ erro: r.erro, ...(r.conflitos && { conflitos: r.conflitos }), ...(r.codigo && { codigo: r.codigo }) }, { status: r.status });

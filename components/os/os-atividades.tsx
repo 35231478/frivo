@@ -39,6 +39,7 @@ import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
 import { toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
@@ -104,6 +105,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   abrirNova?: number;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
+  // A página releu (o técnico iniciou, outra pessoa mudou): o cartão acompanha, sem fechar o que está aberto
+  useEffect(() => { setAtividades(iniciais); }, [iniciais]);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
   // Com o atendimento, as visitas que começaram abrem sozinhas; na OS grande, as concluídas vêm recolhidas (parte 6)
@@ -299,9 +302,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     setConcluindoRetorno(true);
     let res: Response;
     try {
-      res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
+      // A situação que estava na tela vai junto: o técnico iniciou ou concluiu nesse meio-tempo, a pessoa vê e decide
+      const naTela = atividades.find((a) => a.id === atividadeId)?.status;
+      res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${atividadeId}`, {
+        status: novoStatus, ...(naTela && { antes: { status: naTela } }), ...(proximaManutencao && { proximaManutencao }),
       });
     } catch {
       setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
@@ -315,6 +319,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
+      // Desistiu diante da mudança da outra pessoa: a tela relê e mostra a situação de agora
+      if (e?.mudou) onMudou?.();
       setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
@@ -421,7 +427,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </Button>
           )}
           {podeEditar && (
-            <button type="button" onClick={() => abrirEdicao(a)} title="Editar atividade"
+            <button type="button" onClick={() => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a))} title="Editar atividade"
               className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-white">
               <Pencil className="w-4 h-4" />
             </button>

@@ -12,6 +12,7 @@ import { InputHora } from "@/components/ui/input-hora";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
@@ -47,6 +48,8 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [itens, setItens] = useState<Item[] | null>(null);
+  // O dia e a hora de cada visita quando a janela abriu: a lista se relê sozinha por trás, e quem decide viu os de antes
+  const [naTela, setNaTela] = useState<Record<string, { dia: string; hora: string | null }>>({});
 
   const escolhidas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const n = escolhidas.length;
@@ -60,6 +63,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
+    setNaTela(Object.fromEntries(escolhidas.filter((l) => l.agendada).map((l) => [l.id, { dia: chaveDiaBR(l.agendada!), hora: l.semHorario ? null : horaBR(l.agendada!) }])));
     if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
   }
   function fechar() {
@@ -78,7 +82,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
       const r = await fetch("/api/atividades/lote", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
-          ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito }
+          ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito, naTela }
           : { acao, ids, de, para, confirmarConflito,
               // As que já trocaram na primeira vez entram no mesmo aviso a quem saiu
               ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
