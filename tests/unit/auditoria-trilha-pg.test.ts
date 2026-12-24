@@ -47,9 +47,9 @@ describe("o texto da trilha", () => {
   it("no Financeiro só o financeiro, com a permissão de cada assunto; evento de fora da trilha não entra", () => {
     const de = (p: Permissoes, role = "OPERADOR") => tiposDoFinanceiro((m, a) => pode(p, m, a, role)).sort();
     expect(de(permissoesTotais(), "ADMIN")).toEqual([
-      "PRECO_TABELA_FATURA", "TRILHA_CADASTRO_FINANCEIRO", "TRILHA_COMISSAO", "TRILHA_DESPESA", "TRILHA_FATURA", "TRILHA_FOLHA", "TRILHA_NOTA",
+      "PRECO_TABELA_FATURA", "TRILHA_CADASTRO_FINANCEIRO", "TRILHA_COMISSAO", "TRILHA_DESPESA", "TRILHA_FATURA", "TRILHA_FOLHA", "TRILHA_NOTA", "TRILHA_TRANSFERENCIA",
     ]);
-    expect(de({ financeiro: { visualizar: true, fluxoCaixa: true } } as Permissoes)).toEqual(["TRILHA_CADASTRO_FINANCEIRO", "TRILHA_DESPESA"]);
+    expect(de({ financeiro: { visualizar: true, fluxoCaixa: true } } as Permissoes)).toEqual(["TRILHA_CADASTRO_FINANCEIRO", "TRILHA_DESPESA", "TRILHA_TRANSFERENCIA"]);
     // Nenhum tipo nas duas páginas; acesso, cadastro e exportação só em Configurações
     const config = TIPOS_CONFIGURACOES.map((t) => t.value);
     expect(config).toEqual(expect.arrayContaining(["TRILHA_ACESSO", "TRILHA_CADASTRO", "TRILHA_EXPORTACAO"]));

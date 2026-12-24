@@ -10,7 +10,7 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { resumoDoDia } from "@/lib/notificacoes-email/avisos-financeiros-server";
 import { enviarPush, quemSao, usuariosComAparelho } from "@/lib/push/servidor";
-import { msgBoletoDeContaEncerrada, msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
+import { msgBoletoSemBaixa, msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
 
 /** O recebimento antigo, registrado agora para acertar o histórico, não é novidade para ninguém */
 const DIAS_DE_NOVIDADE = 7;
@@ -42,17 +42,17 @@ export async function notificarRecebimento(empresaId: string, recebimentoId: str
   });
 }
 
-/** O banco recebeu o boleto de uma conta que não cobra mais nada: uma vez por conta, para quem vê o Contas a receber */
-export async function notificarBoletoDeContaEncerrada(empresaId: string, contaId: string, valor: number) {
+/** O banco recebeu o boleto e a conta não baixou (encerrada ou já recebida à mão): uma vez por conta, para quem vê o Contas a receber */
+export async function notificarBoletoSemBaixa(empresaId: string, contaId: string, valor: number) {
   const c = await prisma.contaReceber.findFirst({
     where: { id: contaId, empresaId, excluidaEm: null },
-    select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, numero: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const usuarios = c ? await usuariosComAparelho(empresaId) : [];
   if (!c || !usuarios.length) return null;
   return enviarPush({
     empresaId, tipo: "PAGAMENTO_RECEBIDO", alcance: "escritorio", usuarios, chave: `boleto-encerrada:${c.id}`,
-    mensagem: msgBoletoDeContaEncerrada({ contaId: c.id, numero: c.numero, cliente: c.cliente?.nomeFantasia || c.cliente?.nome, valor }),
+    mensagem: msgBoletoSemBaixa({ contaId: c.id, numero: c.numero, status: c.status, cliente: c.cliente?.nomeFantasia || c.cliente?.nome, valor }),
   });
 }
 

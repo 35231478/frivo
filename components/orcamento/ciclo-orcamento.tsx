@@ -128,7 +128,7 @@ function LinhaDoHistorico({ ev }: { ev: EventoLinha }) {
     <li className={cn(COLUNAS, "py-2.5 space-y-1 md:space-y-0")} data-evento={ev.tipo}>
       <p className="text-xs md:text-sm text-ink-muted tabular-nums md:whitespace-nowrap">{formatarData(ev.criadoEm, "dd/MM/yyyy HH:mm")}</p>
       <p className="text-ink min-w-0 [overflow-wrap:anywhere]" data-quem>
-        {ev.usuario?.nome ?? (ev.tipo === "LEMBRETE_EMAIL" ? "Sistema" : "Cliente, pelo link")}
+        {ev.usuario?.nome ?? (ev.tipo === "LEMBRETE_EMAIL" ? "Sistema" : ev.detalhe?.includes(", no aparelho de ") ? "Cliente" : "Cliente, pelo link")}
         {ev.ip && <span className="block text-xs text-ink-subtle tabular-nums">IP {ev.ip}</span>}
       </p>
       <div className="min-w-0 space-y-2">

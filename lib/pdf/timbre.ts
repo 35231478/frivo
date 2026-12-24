@@ -15,7 +15,7 @@ export type EmpresaDoTimbre = EmpresaTimbre & { logo?: string | null };
 
 /** Os campos do cadastro que o timbre usa */
 export const SELECT_EMPRESA_TIMBRE = {
-  nome: true, nomeFantasia: true, cnpj: true, inscricaoEstadual: true, inscricaoMunicipal: true, email: true, telefone: true, celular: true,
+  nome: true, nomeFantasia: true, cnpj: true, inscricaoEstadual: true, inscricaoMunicipal: true, vendeProduto: true, vendeServico: true, email: true, telefone: true, celular: true,
   site: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, logo: true,
 } as const;
 

@@ -118,6 +118,23 @@ describe.skipIf(!URL_PG)("F3: a transferência entre contas (PostgreSQL real)", 
     expect(await srv.excluirTransferencia("e1", idV, "u1", AGORA)).toEqual({ ok: true, id: idV });
   });
 
+  it("a transferência invertida se corrige em Editar, e o Histórico guarda quem mudou e o que mudou", async () => {
+    const auto = regras.descricaoDaTransferencia;
+    const c = await srv.criarTransferencia("e1", "u1", dados({ valor: 33, descricao: auto("Itaú", "Inter"), contaOrigemId: "itau", contaDestinoId: "inter" }), AGORA);
+    const idI = (c as { id: string }).id;
+    const nomes = Object.fromEntries((await prisma.contaBancaria.findMany({ where: { id: { in: ["inter", "itau"] } } })).map((b: { id: string; nome: string }) => [b.id, b.nome]));
+    const antes = await prisma.empresaEvento.count({ where: { empresaId: "e1", tipo: "TRILHA_TRANSFERENCIA" } });
+    expect(await srv.editarTransferencia("e1", idI, dados({ valor: 33, descricao: "Reserva do mês" }), AGORA, undefined, "u1")).toEqual({ ok: true, id: idI });
+    const eventos = await prisma.empresaEvento.findMany({ where: { empresaId: "e1", tipo: "TRILHA_TRANSFERENCIA" }, orderBy: { criadoEm: "asc" } });
+    expect(eventos.length).toBe(antes + 1);
+    expect(eventos.at(-1)).toMatchObject({ usuarioId: "u1" });
+    expect(eventos.at(-1).detalhe).toContain(`Editou a transferência “Reserva do mês”\nConta de origem: ${nomes.itau} → ${nomes.inter}\nConta de destino: ${nomes.inter} → ${nomes.itau}`);
+    // Salvar sem mudar nada não cria linha
+    await srv.editarTransferencia("e1", idI, dados({ valor: 33, descricao: "Reserva do mês" }), AGORA, undefined, "u1");
+    expect(await prisma.empresaEvento.count({ where: { empresaId: "e1", tipo: "TRILHA_TRANSFERENCIA" } })).toBe(antes + 1);
+    expect(await srv.excluirTransferencia("e1", idI, "u1", AGORA)).toEqual({ ok: true, id: idI });
+  });
+
   it("excluir: outra empresa não acha; guarda quem e quando; sai do saldo; excluir de novo não acha", async () => {
     expect(await srv.excluirTransferencia("e2", id, null, AGORA)).toMatchObject({ ok: false, status: 404 });
     expect(await srv.excluirTransferencia("e1", id, "u1", AGORA)).toEqual({ ok: true, id });

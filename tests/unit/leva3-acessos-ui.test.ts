@@ -41,6 +41,13 @@ describe("I3 — menu inferior do celular filtrado por permissão", () => {
     });
     labels = Array.from(caixa.querySelectorAll("a span")).map((s) => s.textContent);
     expect(labels).toEqual(expect.arrayContaining(["Início", "OS", "Agenda", "Clientes"]));
+
+    // O vendedor (faz orçamento, só vê a OS): Orçamentos no lugar da OS (24/12)
+    await act(async () => {
+      root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ dashboard: ["visualizar"], ordens: ["visualizar"], calendario: ["visualizar"], clientes: ["visualizar"], orcamentos: ["visualizar", "criar"] }) } as any, createElement(MobileBottomNav)));
+    });
+    labels = Array.from(caixa.querySelectorAll("a span")).map((s) => s.textContent);
+    expect(labels).toEqual(["Início", "Orçamentos", "Agenda", "Clientes"]);
   });
 });
 

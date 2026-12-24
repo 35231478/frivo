@@ -9,6 +9,7 @@
  *    o técnico).
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
+import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
@@ -66,7 +67,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || podeAprovarDespesasCampo(q.permissoes, q.role ?? undefined) },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
-  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link. O vendedor também recebe quando o cliente abre a proposta.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "ORCAMENTO_DESCONTO", rotulo: "Desconto para aprovar", dica: "Orçamento acima do limite de desconto (quem aprova) e desconto aprovado ou recusado (quem pediu).", podeReceber: (q) => escritorio(q) && (["aprovarDesconto", "criar", "editar"] as const).some((a) => p(q, "orcamentos", a)) },
   { id: "FATURA_APROVADA", rotulo: "Fatura aprovada pelo cliente", dica: "O cliente aprovou a fatura pelo link ou pelo portal. O próximo passo é a nota ou o pedido de compra.", podeReceber: (q) => escritorio(q) && p(q, "financeiro", "medicoes") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
@@ -77,6 +78,11 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
+
+/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
+export const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
+  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ORCAMENTO_DESCONTO: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+};
 
 const PREVISTOS: TipoPush[] = [];
 /** Tipos que já existem na lista, mas cujo evento ainda nasce em outra leva (hoje, nenhum). */
@@ -339,6 +345,14 @@ export function msgDescontoDecidido(a: { id: string; codigo: string; cliente?: s
     url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
   };
 }
+/** O cliente abriu a proposta pela primeira vez depois do envio: a hora de ligar */
+export function msgOrcamentoAberto(a: { id: string; codigo: string; nome: string; cliente?: string | null }): MensagemPush {
+  return {
+    titulo: `Proposta aberta: ${a.codigo}`,
+    corpo: juntar(a.cliente, `O cliente abriu a proposta ${a.nome}.`),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
 
 /** PC2-13: o cliente pediu ajuste pelo link (o orçamento voltou para rascunho) */
 export function msgAjusteOrcamento(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null }): MensagemPush {
@@ -369,11 +383,14 @@ export function msgPagamentoRecebido(a: { contaId: string; numero: string; clien
   };
 }
 
-/** O boleto pago de uma conta cancelada, renegociada ou em perda: ninguém deu baixa e o dinheiro está no banco */
-export function msgBoletoDeContaEncerrada(a: { contaId: string; numero: string; cliente?: string | null; valor: number }): MensagemPush {
+/** O boleto pago de uma conta encerrada (cancelada, renegociada, perda) ou já recebida à mão: o dinheiro está no banco, sem baixa */
+export function msgBoletoSemBaixa(a: { contaId: string; numero: string; status: string; cliente?: string | null; valor: number }): MensagemPush {
+  const [titulo, acao] = a.status === "RECEBIDO" ? ["Boleto pago de conta já recebida", "veja se o cliente pagou duas vezes"]
+    : contaEncerrada(a.status) ? ["Boleto pago de conta encerrada", "reabra a conta ou devolva o valor"]
+    : ["Boleto pago sem baixa na conta", "confira o boleto no banco"];
   return {
-    titulo: `Boleto pago de conta encerrada: ${reais(a.valor)}`,
-    corpo: juntar(curto(a.cliente, 60), a.numero, "reabra a conta ou devolva o valor"),
+    titulo: `${titulo}: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, acao),
     url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `boleto-encerrada-${a.contaId}`, acao: "Ver a conta",
   };
 }

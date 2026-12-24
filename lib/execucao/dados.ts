@@ -5,6 +5,7 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { observacaoDestaVisita } from "@/lib/pausas/regras";
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
@@ -45,6 +46,8 @@ export const SELECT_EQUIP_EXECUCAO = {
   externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true, ligadaAId: true,
   // Item 12 (A30+A31): a capacidade, o fluido e a tensão da externa (as fotos vão à parte: só os endereços)
   externaCapacidade: true, externaFluido: true, externaTensao: true,
+  // Câmara fria: a faixa de temperatura do cadastro entra nas medições da temperatura interna
+  temperaturaMin: true, temperaturaMax: true,
 } as const;
 
 type EquipBanco = {
@@ -59,6 +62,7 @@ type EquipBanco = {
   externaMarca?: string | null; externaModelo?: string | null; externaNumeroSerie?: string | null; externaLocal?: string | null;
   externaCapacidade?: string | null; externaFluido?: string | null; externaTensao?: string | null;
   ligadaAId?: string | null;
+  temperaturaMin?: number | null; temperaturaMax?: number | null;
 };
 
 /** Como o equipamento aparece na execução (o mesmo critério do relatório da OS). */
@@ -284,7 +288,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       tipoResposta: tipoDoItem(r.item), unidade: r.item.unidade, grandeza: r.item.grandeza, valorMin: numero(r.item.valorMin), valorMax: numero(r.item.valorMax),
     }));
     // T2 (12): o texto longo sai como o seu tipo de resposta (no banco, o formato ao lado do enum)
-    const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos];
+    const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos]
+      .map((i) => itemNaFaixaDoEquipamento(i, e));
     const resp: Record<string, RespostaTela> = Object.fromEntries(minhas.map((r) => [r.itemId, {
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
       audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,

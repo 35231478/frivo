@@ -1,12 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { ClipboardCheck, Clock, ShieldCheck } from "lucide-react";
+import { ClipboardCheck, Clock, Hourglass, ShieldCheck } from "lucide-react";
 import { useListaUrl } from "@/components/listagem/lista-url";
 import { ContadoresLista } from "@/components/listagem/filtros-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import type { CARDS_PERIODO_ORCAMENTOS } from "@/lib/listas/filtros";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { PRAZOS_SEM_RESPOSTA, type PrazoSemResposta } from "@/lib/orcamentos/ciclo";
 import { DICA_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -30,13 +31,15 @@ export const ROTULO_CARD_ORCAMENTOS: Record<string, string> = {
  * Os atalhos no fim da linha dos filtros de Orçamentos: "Vistorias sem orçamento" (as OS que esperam orçamento, de
  * qualquer período) e "Aguardando pedido", quando a empresa usa. A lista é do servidor: isto só mexe na URL.
  */
-export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, descontos = null, vendoVistorias = false }: {
+export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, descontos = null, semResposta = null, vendoVistorias = false }: {
   /** O atalho "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number } | null;
   /** Quantas OS esperam orçamento; null = a pessoa não vê OS */
   vistorias?: number | null;
   /** Quantos esperam a aprovação do desconto, de qualquer período; null = nenhum */
   descontos?: number | null;
+  /** Quantos enviados estão sem resposta há 7 e há 15 dias ou mais, de qualquer período */
+  semResposta?: Record<PrazoSemResposta, number> | null;
   /** Com o filtro das vistorias ligado, o período e o tipo de negociação não valem: saem da linha */
   vendoVistorias?: boolean;
 }) {
@@ -54,6 +57,12 @@ export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, desco
           id: "desconto", rotulo: "Aguardando aprovação", valor: descontos, icone: ShieldCheck, dica: "Orçamentos com desconto acima do limite do perfil, de qualquer período.",
           ativo: desconto, onClick: () => navegar(desconto ? { desconto: null } : { desconto: "AGUARDANDO", mes: null, de: null, ate: null, periodo: "todos" }),
         }] : []),
+        ...(semResposta && !vendoVistorias ? PRAZOS_SEM_RESPOSTA.map((dias) => ({ dias, ativo: sp.get("semResposta") === String(dias) }))
+          .filter(({ dias, ativo }) => ativo || semResposta[dias] > 0).map(({ dias, ativo }) => ({
+            id: `sem-resposta-${dias}`, rotulo: `Sem resposta há ${dias} dias`, valor: semResposta[dias], icone: Hourglass, dica: "Enviados que o cliente ainda não respondeu, de qualquer período.",
+            // De qualquer período: quem não respondeu costuma ser do mês passado
+            ativo, onClick: () => navegar({ semResposta: ativo ? null : String(dias), mes: null, de: null, ate: null, periodo: ativo ? null : "todos" }),
+          })) : []),
         ...(resumoPedido && !vendoVistorias ? [{
           id: "pedido", rotulo: `Aguardando pedido · ${formatarMoeda(resumoPedido.total)}`, valor: resumoPedido.quantidade, icone: Clock, dica: DICA_FILTRO_AGUARDANDO,
           ativo: pedido, onClick: () => navegar({ pedido: pedido ? null : FILTRO_AGUARDANDO_PEDIDO }),

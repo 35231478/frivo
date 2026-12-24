@@ -163,6 +163,11 @@ describe.skipIf(!URL_PG)("trocar o cliente da OS (PostgreSQL real)", () => {
     const visita = await osErrada();
     await prisma.atividadeOs.update({ where: { id: visita.atividadeId }, data: { status: "CONCLUIDA" } });
     await recusada(visita.id, /visita concluída/);
+    // Concluída ou cancelada, com a visita feita: a saída aparece já, sem mandar reabrir à toa
+    await prisma.ordemServico.update({ where: { id: visita.id }, data: { status: "CONCLUIDA" } });
+    await recusada(visita.id, /^Há visita concluída neste cliente\. Para outro cliente, cancele esta OS e use Clonar OS\.$/);
+    await prisma.ordemServico.update({ where: { id: visita.id }, data: { status: "CANCELADA" } });
+    await recusada(visita.id, /^Há visita concluída neste cliente\. Para outro cliente, use Clonar OS\.$/);
     const feito = await osErrada();
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: feito.atividadeId }, data: { feito: true } });
     await recusada(feito.id, /atendimento registrado/);

@@ -119,8 +119,8 @@ export default async function OrcamentoDetalhePage({
   const aprovadorPortal = orcamento.aprovadoPorContatoId
     ? await prisma.contatoCliente.findFirst({ where: { id: orcamento.aprovadoPorContatoId, empresaId }, select: { nome: true } })
     : null;
-  // Cliente aprovou (celular): os contatos do cliente, com o principal primeiro, só para quem aprova
-  const contatos = !pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role) ? [] : await prisma.contatoCliente.findMany({
+  // Cliente aprovou e Assinar agora: os contatos do cliente, com o principal primeiro, para quem aprova ou envia
+  const contatos = !(["aprovar", "editar"] as const).some((a) => pode(session.user.permissoes, "orcamentos", a, session.user.role)) ? [] : await prisma.contatoCliente.findMany({
     where: { empresaId, clienteId: orcamento.contratante?.id ?? orcamento.clienteId, ativo: true }, select: { nome: true, principal: true },
     orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 4,
   });
@@ -475,7 +475,7 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
-          contatos, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide },
+          contatos, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(Number(orcamento.totalGeral)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
