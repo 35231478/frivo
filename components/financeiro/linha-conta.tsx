@@ -19,7 +19,7 @@ export const LINHA_VENCIDA = "[&>td:first-child]:shadow-[inset_3px_0_0_theme(col
 export const CARTAO_VENCIDO = "shadow-[inset_3px_0_0_theme(colors.atrasado.DEFAULT)]";
 
 /** O vencimento e, embaixo, há quantos dias venceu */
-export function Vencimento({ data, sv, semJuros }: { data: string | null; sv: StatusVisual; /** Contas a pagar: venceu sem banco aberto e o boleto ainda sai sem juros ("sem juros até segunda") */ semJuros?: string | null }) {
+export function Vencimento({ data, sv, semJuros }: { data: string | null; sv: StatusVisual; /** Contas a pagar: venceu sem banco aberto e o boleto ainda sai sem juros ("sem juros até 23/11") */ semJuros?: string | null }) {
   const vencida = textoVencida(sv);
   return (
     <>
