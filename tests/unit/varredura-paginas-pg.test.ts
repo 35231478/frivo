@@ -26,6 +26,7 @@ const TELAS: Tela[] = [
   { pr: 1467, pagina: "(impressao)/financeiro/contas-pagar/[id]/recibo", id: a("ContaPagar"), nega: menos("financeiro", "soVe") },
   { pr: 1466, pagina: "(impressao)/financeiro/contas-receber/[id]/recibo", id: a("ContaReceber"), nega: ["semNada", "soVe", "tecnico", "supervisor"] },
   { pr: 1466, pagina: "(impressao)/ordens/[id]/relatorio", id: a("OrdemServico"), nega: ["semNada"] },
+  { pr: 1617, pagina: "(impressao)/clientes/[id]/ficha", id: a("Cliente"), nega: ["semNada"] },
   { pr: 1466, pagina: "(impressao)/licitacoes/[id]/proposta", id: a("Licitacao"), nega: ["semNada", "tecnico"] },
   { pr: 1466, pagina: `${F}/extrato/imprimir`, busca: { mes: "2026-12" }, nega: menos("financeiro") },
   { pr: 1466, pagina: `${F}/competencia/imprimir`, busca: { mes: "2026-12" }, nega: menos("financeiro") },

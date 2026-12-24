@@ -1,3 +1,4 @@
+import { linkMapaDoLocal } from "@/lib/clientes/local";
 import type { Metadata } from "next";
 import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { notFound, redirect } from "next/navigation";
@@ -93,7 +94,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
   const locais: LocalDoContrato[] = contrato.unidades.map(({ unidade: un }) => ({
-    id: un.id, nome: un.nome, endereco: textoEndereco(un), total: total.get(un.id) ?? 0,
+    id: un.id, nome: un.nome, endereco: textoEndereco(un), mapa: linkMapaDoLocal(un), total: total.get(un.id) ?? 0,
     equipamentos: veEquipamentos
       ? equipamentos.filter((e) => e.unidadeId === un.id).slice(0, LIMITE_EQUIPAMENTOS).map((e) => ({
           id: e.id, rotulo: rotuloDoEquipamento(e), descricao: descricaoEquipamento(e),

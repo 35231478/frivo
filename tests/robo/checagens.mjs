@@ -194,13 +194,18 @@ export const LINK_PROIBIDO = /signout|logout|\/sair\b|enviar|emitir|cancelar|pag
  * o próprio robô abortou (escrita bloqueada na exploração) e o ruído conhecido não entram.
  */
 export function monitorar(page, base) {
-  const estado = { achados: [], abortadas: 0, ultimoAborto: 0, requisicoes: 0, escritas: [] };
+  const estado = { achados: [], abortadas: 0, ultimoAborto: 0, requisicoes: 0, escritas: [], documentos: new Set() };
   const recente = () => Date.now() - estado.ultimoAborto < 3000;
   page.on("console", (m) => {
     if (m.type() !== "error") return;
     const t = m.text();
+    const daRede = /^Failed to load resource/.test(t) ? m.location?.()?.url ?? "" : "";
+    // a própria tela que não existe: a varredura já a trata pela resposta (404 da rota), com a lista de exceções
+    if (daRede && estado.documentos.has(daRede)) return;
     if (ehRuidoConsole(t) || (recente() && /fetch|network|abort|Failed|carregar|salvar/i.test(t))) return;
-    estado.achados.push({ tipo: "erro-console", detalhe: t.slice(0, 400) });
+    // o navegador não diz qual pedido falhou: sem o endereço, o achado não leva a lugar nenhum
+    const caminho = daRede.startsWith(base) ? ` [${daRede.slice(base.length).split("?")[0]}]` : "";
+    estado.achados.push({ tipo: "erro-console", detalhe: t.slice(0, 400) + caminho });
   });
   page.on("pageerror", (e) => {
     const t = `${e.name}: ${e.message}`;
@@ -214,7 +219,7 @@ export function monitorar(page, base) {
     if (recente() && /fetch|network|abort|Failed/i.test(t)) return;
     estado.achados.push({ tipo: "erro-nao-tratado", detalhe: t.slice(0, 400) });
   });
-  page.on("request", () => { estado.requisicoes++; });
+  page.on("request", (r) => { estado.requisicoes++; if (r.resourceType() === "document") estado.documentos.add(r.url()); });
   page.on("response", (r) => {
     const url = r.url();
     if (!url.startsWith(base)) return;
@@ -249,7 +254,16 @@ export function monitorar(page, base) {
  * (animate-pulse) não conta: ele é a tela vazia esperando os dados, e some sozinho.
  */
 export function contarGiros() {
-  return [...document.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
+  // com uma janela aberta, só vale o que gira dentro dela: o botão que a abriu espera a resposta da pessoa
+  const janelas = [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter((d) => d.getBoundingClientRect().width > 2);
+  // a da frente é a que recebe o clique no próprio meio (a confirmação cobre a gaveta, mesmo vindo antes dela na página)
+  const naFrente = janelas.filter((d) => {
+    const r = d.getBoundingClientRect();
+    const em = document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2);
+    return !!em && d.contains(em);
+  });
+  const lugar = naFrente.at(-1) ?? janelas.at(-1) ?? document;
+  return [...lugar.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && st.opacity !== "0";

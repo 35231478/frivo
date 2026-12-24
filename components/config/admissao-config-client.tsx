@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,7 @@ export function AdmissaoConfigClient() {
   const [erro, setErro] = useState("");
   const [tentativa, setTentativa] = useState(0);
   const [novoDoc, setNovoDoc] = useState("");
+  const campoNovoDoc = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (async () => {
@@ -67,8 +68,9 @@ export function AdmissaoConfigClient() {
 
   function addDocumento() {
     const rotulo = novoDoc.trim();
-    if (!rotulo) return;
+    if (!rotulo) { campoNovoDoc.current?.focus(); return; }
     const id = idDoRotulo(rotulo);
+    if (id && c.documentos.some((d) => d.id === id)) toast("Este documento já está na lista.", "info");
     if (!id || c.documentos.some((d) => d.id === id)) { setNovoDoc(""); return; }
     set("documentos", [...c.documentos, { id, rotulo, obrigatorio: false }]);
     setNovoDoc("");
@@ -126,7 +128,7 @@ export function AdmissaoConfigClient() {
           ))}
         </ul>
         <div className="flex gap-2">
-          <Input value={novoDoc} onChange={(e) => setNovoDoc(e.target.value)} placeholder="Ex.: Certificado NR-10"
+          <Input ref={campoNovoDoc} aria-label="Novo documento" value={novoDoc} onChange={(e) => setNovoDoc(e.target.value)} placeholder="Ex.: Certificado NR-10"
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addDocumento(); } }} data-novo-doc />
           <Button type="button" variant="secondary" onClick={addDocumento} data-add-doc><Plus className="w-4 h-4" /> Adicionar</Button>
         </div>
