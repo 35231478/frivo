@@ -113,6 +113,19 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     expect(c).toMatchObject({ categoriaId: null, centroCustoId: null, contaBancariaId: null, formaPagamento: null });
   });
 
+  it("à vista sem vencimento escolhido, cliente sem dia de faturamento: vence no dia da aprovação ou no da venda; a forma com prazo segue nos 30 dias", async () => {
+    await prisma.cliente.create({ data: { id: "c-sem-dia", empresaId: "e1", nome: "Padaria", cpfCnpj: "11444777000161" } });
+    const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const vencimentos = async (d: object) => { const o = await criar({ clienteId: "c-sem-dia", ...d }); await aprovar(o.json.id); return (await contas(o.json.id)).map((c: any) => dia(c.dataVencimento)); };
+    expect(await vencimentos({ formaPagamento: "PIX" })).toEqual([hoje]);
+    expect(await vencimentos({ dataVenda: "2026-12-20" })).toEqual(["2026-12-20"]);
+    const [prazo] = await vencimentos({ formaPagamento: "Faturado 30 dias" });
+    expect(prazo! > hoje).toBe(true);
+    const tres = await vencimentos({ parcelas: 3 });
+    expect(tres).toHaveLength(3);
+    expect(tres[0]! > hoje).toBe(true);
+  });
+
   it("venda com data em mês fechado: a cobrança não nasce (nem a fatura), com o motivo; reaberto o mês, fatura", async () => {
     const v = await criar({ dataVenda: "2026-10-20", parcelasPlano: [{ vencimento: "2026-12-28", valor: 1000 }] });
     const marcar = (acao: string, criadoEm: string) => prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-10", acao, usuarioNome: "Ana", criadoEm: new Date(criadoEm) } });
