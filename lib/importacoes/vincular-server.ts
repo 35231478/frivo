@@ -7,6 +7,7 @@
  *    criada, o arquivo vira anexo dela. Se a conta não nasceu, a linha volta para Pendentes.
  */
 import { NextRequest, NextResponse } from "next/server";
+import type { ContaPagar } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
@@ -40,9 +41,10 @@ export async function anexarALancamento(empresaId: string, usuarioId: string | n
     if (pegou.count !== 1) throw new ErroFila(MSG_JA_RESOLVIDO, 409);
     await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: alvo.id, tipo: conta.tipo } });
     // O boleto da nota que já virou conta: a linha digitável vai para ela. A que já tem boleto, ou já está paga, não muda
-    const boleto = "linhaDigitavel" in alvo && !alvo.linhaDigitavel && alvo.status !== "PAGO_TOTAL" ? boletoLido(documento.leitura as unknown as LeituraDocumento | null) : null;
-    if (boleto && "formaPagamento" in alvo) {
-      await tx.contaPagar.update({ where: { id: alvo.id }, data: { ...boleto, ...(!alvo.formaPagamento && { formaPagamento: "BOLETO" }) } });
+    const despesa = conta.tipo === "RECEITA" ? null : (alvo as Pick<ContaPagar, "id" | "numero" | "status" | "linhaDigitavel" | "formaPagamento">);
+    const boleto = despesa && !despesa.linhaDigitavel && despesa.status !== "PAGO_TOTAL" ? boletoLido(documento.leitura as unknown as LeituraDocumento | null) : null;
+    if (boleto && despesa) {
+      await tx.contaPagar.update({ where: { id: alvo.id }, data: { ...boleto, ...(!despesa.formaPagamento && { formaPagamento: "BOLETO" }) } });
       await registrarEventoCP({ empresaId, contaPagarId: alvo.id, tipo: "EDITADA", detalhe: "Boleto adicionado pelo documento de Importações", usuarioId }, tx);
     }
     return { id, contaId: alvo.id, numero: alvo.numero, boleto: !!boleto };
