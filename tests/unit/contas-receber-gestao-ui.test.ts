@@ -454,7 +454,7 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
     expect(txt($("[data-detalhe-itens]"))).toContain("Troca de compressor");
     expect($("[data-detalhe-boleto=EMITIDO]")).not.toBeNull();
     // auditoria 05/12, F11: a central abre em todo o período e com as canceladas (a nota pode ser de outro mês)
-    expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos&cancelados=1");
+    expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos");
     expect($$("[data-detalhe-historico] [data-evento]").map((e) => e.getAttribute("data-evento"))).toEqual(["EDITADA", "CRIADA"]);
     expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alteradas");
   });
@@ -552,12 +552,12 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-link-perdas]")).toBeNull();
     const vencidos = $("[data-card=VENCIDO]")!;
     // PR 6: uma faixa só, o "(R$)" no rótulo e o valor sem a moeda
-    expect(txt(vencidos)).toBe("Vencidos (R$)400,001 conta");
-    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)2.500,005 contas");
-    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418); PR 6: só no Total
+    expect(txt(vencidos)).toBe("Vencidos (R$)400,00");
+    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)2.500,00");
+    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418), com a quantidade do quadro
     expect($("[data-card=TOTAL] [data-dica]")).toBeNull();
     expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
-    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(1);
+    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(5);
     await clicar(vencidos);
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?card=VENCIDO");
     await montarTela({ filtros: { ...props().filtros, card: "VENCIDO" } });

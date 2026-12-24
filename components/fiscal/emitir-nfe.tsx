@@ -263,7 +263,9 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     const t = setTimeout(async () => {
       setCarregando(true);
       try {
-        const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
+        // A 1ª proposta vai sem desconto: volta o da venda, e o campo abre preenchido
+        const corpo = { ...entrada(), ...(primeira.current && { valorDesconto: undefined }) };
+        const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
         if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota. Tente de novo."); return; }
@@ -277,6 +279,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
           setTransporte((t) => (t.modalidadeFrete === 9 ? { ...t, modalidadeFrete: 0 } : t));
           setVerTransporte(true);
         }
+        if (primeira.current && d.valores?.valorDesconto > 0) setDesconto(d.valores.valorDesconto);
         primeira.current = false;
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
       } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }

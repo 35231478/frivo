@@ -241,7 +241,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
           {visiveis.length === 0
             ? <div className="card"><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
             : (
-              <TabelaPro tela="agendador-relatorios" colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
+              <TabelaPro tela="agendador-relatorios" colunasNoCabecalho colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
                 ordenacao={{ ativa: ordem.por, dir: ordem.dir, onOrdenar: (k) => setOrdem((o) => ({ por: k as Ordem, dir: o.por === k && o.dir === "asc" ? "desc" : "asc" })) }}
                 cartoes={(
                   <ul className="space-y-3">

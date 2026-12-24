@@ -14,7 +14,7 @@
  *  - Movimentações: cada movimento do período, com o tipo, a origem, a quantidade, o saldo depois e o custo.
  * Regras PURAS; o servidor em relatorios-estoque-server.ts. Só quem pode ver custo (lib/estoque/custo-acesso) vê valores.
  */
-import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO, type OrigemExtrato, type OrigemMov, type TipoMov } from "@/lib/estoque/regras";
+import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO, type OrigemExtrato, type OrigemMov, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { totalDaConta } from "@/lib/arredondar";
 
@@ -36,7 +36,7 @@ export const AJUDA_VALOR_ESTOQUE = "Valor em estoque: o disponível mais o separ
 export const AJUDA_ENTRADAS = "O que entrou no período, menos o que voltou ao fornecedor.";
 export const AJUDA_ABC =
   "Os produtos com consumo, do maior valor consumido (consumo × custo médio) ao menor: A até 80% do valor acumulado, B até 95%, C o resto.";
-export const AJUDA_COBERTURA = "Em quantos dias o saldo de hoje acaba, no ritmo de consumo do período.";
+export const AJUDA_COBERTURA = "Em quantos dias o saldo final do período acaba, no ritmo de consumo dele.";
 
 export const TITULO_MOVIMENTACOES = "Movimentações de estoque";
 export const SUB_MOVIMENTACOES = "Cada entrada, saída, separação, devolução e ajuste do período, de todos os produtos.";
@@ -45,10 +45,10 @@ export const API_MOVIMENTACOES = "/api/estoque/relatorios/movimentacoes";
 
 /** Os tipos que são consumo (a saída, a separação para a OS e a devolução da sobra, que abate) */
 export const TIPOS_CONSUMO: readonly TipoMov[] = ["SAIDA", "RESERVA", "DEVOLUCAO"];
-export const TIPOS_MOV: readonly TipoMov[] = ["ENTRADA", "SAIDA", "RESERVA", "DEVOLUCAO", "AJUSTE"];
+export const TIPOS_MOV: readonly TipoExtrato[] = ["ENTRADA", "SAIDA", "TRANSFERENCIA", "RESERVA", "DEVOLUCAO", "AJUSTE"];
 /** As mesmas do extrato do produto: a venda sem OS aparece como Venda */
 export const ORIGENS_MOV: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
-export const tipoMovDaUrl = (v: string | null | undefined): TipoMov | null => (TIPOS_MOV as readonly string[]).includes(v ?? "") ? (v as TipoMov) : null;
+export const tipoMovDaUrl = (v: string | null | undefined): TipoExtrato | null => (TIPOS_MOV as readonly string[]).includes(v ?? "") ? (v as TipoExtrato) : null;
 export const origemMovDaUrl = (v: string | null | undefined): OrigemExtrato | null => (ORIGENS_MOV as readonly string[]).includes(v ?? "") ? (v as OrigemExtrato) : null;
 
 export const CLASSES_ABC = ["A", "B", "C", "sem"] as const;
@@ -209,9 +209,12 @@ export interface LinhaMovimentacao {
   produtoId: string;
   produto: string;
   unidade: string;
-  tipo: TipoMov;
-  origem: OrigemExtrato;
-  /** Com sinal */
+  tipo: TipoExtrato;
+  /** Vazia na transferência */
+  origem: OrigemExtrato | null;
+  /** Só na transferência: "Almoxarifado → Filial" */
+  locais: string | null;
+  /** Com sinal; sem sinal na transferência */
   quantidade: number;
   saldoApos: number;
   custoUnitario: number | null;
@@ -221,11 +224,14 @@ export interface LinhaMovimentacao {
   usuario: string | null;
 }
 
+/** A origem na coluna: na transferência, de onde saiu e para onde foi */
+export const origemDaLinha = (l: Pick<LinhaMovimentacao, "origem" | "locais">) => l.locais ?? (l.origem ? LABEL_ORIGEM_EXTRATO[l.origem] : "");
+
 /** O resumo por tipo: quantos movimentos e o valor (só os que têm custo) */
-export function resumoMovimentacoes(movs: readonly { tipo: TipoMov; quantidade: number; custoUnitario: number | null }[]) {
+export function resumoMovimentacoes(movs: readonly { tipo: TipoExtrato; quantidade: number; custoUnitario: number | null }[]) {
   return TIPOS_MOV.map((tipo) => {
     const ls = movs.filter((m) => m.tipo === tipo);
-    return { tipo, rotulo: LABEL_TIPO[tipo], movimentos: ls.length, valor: ls.reduce((t, m) => t + (m.custoUnitario != null ? cent(totalDaConta(Math.abs(m.quantidade), m.custoUnitario)) : 0), 0) / 100 };
+    return { tipo, rotulo: LABEL_TIPO_EXTRATO[tipo], movimentos: ls.length, valor: ls.reduce((t, m) => t + (m.custoUnitario != null ? cent(totalDaConta(Math.abs(m.quantidade), m.custoUnitario)) : 0), 0) / 100 };
   });
 }
 
@@ -319,11 +325,11 @@ export function tabelaGiro(r: ReturnType<typeof giroEAbc>, o: { rotuloPeriodo: s
 
 export function tabelaMovimentacoes(
   linhas: readonly LinhaMovimentacao[], resumo: ReturnType<typeof resumoMovimentacoes>,
-  o: { rotuloPeriodo: string; tipo: TipoMov | null; origem: OrigemExtrato | null; comCusto: boolean; arquivo: string },
+  o: { rotuloPeriodo: string; tipo: TipoExtrato | null; origem: OrigemExtrato | null; comCusto: boolean; arquivo: string },
 ): RelatorioTabela {
   return {
     titulo: TITULO_MOVIMENTACOES,
-    filtros: [`Período: ${o.rotuloPeriodo}`, ...(o.tipo ? [`Tipo: ${LABEL_TIPO[o.tipo]}`] : []), ...(o.origem ? [`Origem: ${LABEL_ORIGEM_EXTRATO[o.origem]}`] : [])],
+    filtros: [`Período: ${o.rotuloPeriodo}`, ...(o.tipo ? [`Tipo: ${LABEL_TIPO_EXTRATO[o.tipo]}`] : []), ...(o.origem ? [`Origem: ${LABEL_ORIGEM_EXTRATO[o.origem]}`] : [])],
     secoes: [
       {
         titulo: "Movimentações",
@@ -335,7 +341,7 @@ export function tabelaMovimentacoes(
         ],
         linhas: linhas.map((l) => ({
           celulas: [
-            l.produto, dataHoraBr(l.data), LABEL_TIPO[l.tipo], LABEL_ORIGEM_EXTRATO[l.origem], l.quantidade, l.unidade, l.saldoApos,
+            l.produto, dataHoraBr(l.data), LABEL_TIPO_EXTRATO[l.tipo], origemDaLinha(l), l.quantidade, l.unidade, l.saldoApos,
             ...(o.comCusto ? [l.custoUnitario, l.valor] : []), l.usuario ?? "", l.observacao ?? "",
           ],
         })),

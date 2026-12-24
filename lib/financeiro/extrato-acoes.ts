@@ -171,6 +171,17 @@ export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: b
   return acoes;
 }
 
+/**
+ * Por que o Excluir lançamento da linha vem apagado (null = pode): o que já foi pago ou recebido não se exclui. Antes a
+ * janela pedia o motivo e só então recusava.
+ */
+export function motivoNaoExclui(linhaId: string, conciliada?: boolean): string | null {
+  const a = alvoDaLinha(linhaId);
+  if (a?.tipo !== "pagamento" && a?.tipo !== "recebimento") return null;
+  if (conciliada) return "Conciliado com o extrato do banco: use Desfazer conciliação.";
+  return a.tipo === "pagamento" ? "Despesa paga: estorne o pagamento antes." : "Receita recebida: estorne o recebimento antes.";
+}
+
 /** Os endereços de cada ação, pela conta por trás da linha (a receita abre na lista dela; a despesa, na ficha) */
 export function enderecosDaLinha(c: { lista: "receber" | "pagar"; id: string }, linhaId: string) {
   const id = encodeURIComponent(c.id);

@@ -1,7 +1,6 @@
 "use client";
 
 import { ehFoto } from "@/lib/anexos-enviar";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
 import { useState, useRef, useEffect, KeyboardEvent, type ReactNode } from "react";
@@ -49,6 +48,7 @@ import { faixasDoColaborador, jornadaValida, problemasDaJornada, type FaixaJorna
 import { DICA_CAMPO, DICA_RT, MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, funcaoDaFicha, gravarFuncao } from "@/lib/colaborador/funcao";
 import { ehWhatsappInicial, numerosAntigos, telefonesParaGravar } from "@/lib/colaborador/telefone";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const ESPECIALIDADES_SUGERIDAS = [
   "Split", "VRF", "Chiller", "Câmara Fria",
@@ -227,6 +227,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     } catch (x) { setErroFoto(mensagemDaFoto(x)); }
   }
 
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // O que esta ficha grava, montado sempre do mesmo jeito: ao abrir, é o `antes` (lib/ao-mesmo-tempo/cadastro)
   const montarFicha = (data: TecnicoInput) => {
     // COL-13: o celular nunca vai (a rota mantém o do banco); o WhatsApp sai da chave
@@ -256,6 +257,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     // RT sem CREA: a rota recusa (MSG_RT_SEM_CREA); a ficha avisa antes, no próprio campo
     if (rt && !(data.crea ?? "").trim()) daTela.crea = MSG_RT_SEM_CREA;
     if (!erros.validar(daTela)) return;
+    if (!comecar()) return;
     try {
       const url = isEditing ? `/api/tecnicos/${initialData.id}` : "/api/tecnicos";
       // Na edição, o que outra pessoa mudou na mesma ficha continua; o que as duas mudaram, pergunta
@@ -268,13 +270,14 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
-      if (irAoAcesso.current && !isEditing && salvo?.id) { marcarFormularioSalvo(); router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
+      vaiSair();
+      if (irAoAcesso.current && !isEditing && salvo?.id) { router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
       if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
-    }
+    } finally { terminar(); }
   }
 
   // Zod recusou: os erros já estão nos campos (rhf); rola e foca o primeiro, abrindo a aba dele
@@ -624,7 +627,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-ink-muted">O convite sai na ficha, logo depois de cadastrar.</p>
-                  <Button type="submit" loading={isSubmitting} onClick={() => { irAoAcesso.current = true; }} data-cadastrar-e-liberar>Cadastrar e liberar o acesso</Button>
+                  <Button type="submit" loading={isSubmitting || salvando} onClick={() => { irAoAcesso.current = true; }} data-cadastrar-e-liberar>Cadastrar e liberar o acesso</Button>
                 </div>
               )}
             </FormSection>
@@ -653,7 +656,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
         <RodapeTelaCheia>
           <div className={cn("flex items-center justify-end gap-3", painel ? RODAPE_DO_PAINEL : "pt-1")} data-rodape-colaborador>
             <SairDaTela aoSairFora={() => (painel ? painel.fechar() : router.back())} />
-            <Button type="submit" form={idForm} loading={isSubmitting} onClick={() => { irAoAcesso.current = false; }}>
+            <Button type="submit" form={idForm} loading={isSubmitting || salvando} onClick={() => { irAoAcesso.current = false; }}>
               {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}
             </Button>
           </div>
