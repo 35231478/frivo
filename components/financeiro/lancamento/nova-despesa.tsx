@@ -90,9 +90,11 @@ export function comCamposDoDocumento(p: PreenchimentoDocumento | undefined, d: D
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar, manutencao }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
+  /** D-44: a manutenção do veículo que esta despesa paga; os campos dela vêm em `copia` e o Salvar volta para a ficha */
+  manutencao?: { id: string; veiculo: { id: string; placa: string } };
   /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
   documentoId?: string | null;
   /** Veio do atalho do ícone (?ler=1): abre com as opções do Ler documento à vista */
@@ -133,6 +135,8 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
   const chaveNfe = leitura?.leitura.chaveNfe ?? null;
   const [pedidoCompraId, setPedidoCompraId] = useState("");
+  // Salvar e clonar ou criar nova: só a primeira conta é a da manutenção
+  const [daManutencao, setDaManutencao] = useState(manutencao);
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState(importacao?.leitura?.leitura.linhaDigitavel ?? "");
   // Valor a confirmar (energia, água, cartão): só na repetição, como antes (proposta, tabela 1.3)
@@ -148,10 +152,11 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
       documento={comCamposDoDocumento(leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined, importacao)} noPainelNova={importacao?.painel}
       anexoInicial={!leitura && !anexoGrande ? arquivoLido : null}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
-      aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
-      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : undefined}
+      aoSalvar={() => { setLeitura(null); setArquivoLido(null); setDaManutencao(undefined); if (daFila) marcarLancado(daFila.id); }}
+      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : daManutencao ? `/veiculos/${daManutencao.veiculo.id}/editar?aba=manutencoes` : undefined}
       encaixes={{
         antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />
+          : daManutencao ? <p className="text-sm text-ink-muted" data-da-manutencao>Manutenção do veículo <span className="font-medium text-ink">{daManutencao.veiculo.placa}</span>. Confira o vencimento e salve.</p>
           : avisoAnexo ? <p className="text-sm text-atencao-texto" role="status" data-aviso-anexo>{avisoAnexo}</p> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
@@ -194,6 +199,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
         // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
         ...(!e.repetindo && chaveNfe && { chaveNfe }),
         ...(importacao && { documentoImportadoId: importacao.id }),
+        ...(daManutencao && { veiculoManutencaoId: daManutencao.id }),
       })}
     />
   );

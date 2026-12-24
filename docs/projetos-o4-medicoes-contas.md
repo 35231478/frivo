@@ -34,6 +34,7 @@ Prints com dados fictícios em `docs/prints/projetos-o4-medicoes-contas/`, a 390
 - **A conta nasce A receber**, ligada à obra (`projeto_id`), à medição (`projeto_medicao_id`) e ao documento.
   - O número vem do contador de sempre, e o evento "Criada" vai para a linha do tempo da conta.
 - **O vencimento** é o dia da aprovação (horário de Brasília) mais os dias da obra (Configurar › Vencimento após a aprovação). Vazio = 30 dias.
+- **A competência** é o dia da aprovação (D-36, 23/12): a receita entra na DRE no mês em que a medição foi aprovada, mesmo vencendo no seguinte.
 - **A medição fica Faturada.** A trilha registra as contas e o vencimento.
 - **Nada a faturar** (a entrada cobriu a medição inteira): a medição fica **Recebida** de uma vez, sem conta.
 

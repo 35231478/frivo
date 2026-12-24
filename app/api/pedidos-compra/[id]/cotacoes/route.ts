@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { podeVerPedido } from "@/lib/compras/pedido";
+import { podeVerPedido, veValoresDoPedido } from "@/lib/compras/pedido";
 import { carregarPedido, pedidoNoEscopo } from "@/lib/compras/pedido-server";
 import { MAX_FORNECEDORES_COTACAO, podeCotarPedido } from "@/lib/compras/cotacao";
 import { ErroCotacao, cotacoesDoPedido, pedirCotacoes } from "@/lib/compras/cotacao-server";
@@ -13,7 +13,7 @@ const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64))
 
 /**
  * Frente F, item 3: as cotações do pedido de compra.
- *   GET  → { itens, cotacoes, menorPorItem, melhor } (quem vê o pedido)
+ *   GET  → { itens, cotacoes, menorPorItem, melhor } (quem vê os valores do pedido)
  *   POST { fornecedorIds } → pede cotação a cada um (Compras › Gerenciar ou o comprador designado)
  */
 export async function GET(_req: NextRequest, { params }: Params) {
@@ -26,7 +26,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const pedido = await carregarPedido(id, u.empresaId);
   if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // O acesso pela OS ou pelo orçamento só vale com a origem no escopo de quem olha (o mesmo da tela do pedido)
-  if (!podeVerPedido(u, await pedidoNoEscopo(u, pedido))) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
+  const acesso = await pedidoNoEscopo(u, pedido);
+  if (!podeVerPedido(u, acesso) || !veValoresDoPedido(u, acesso)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   return NextResponse.json({ ...(await cotacoesDoPedido(u.empresaId, id)), podeCotar: podeCotarPedido(u, pedido) }, { headers: { "Cache-Control": "private, no-store" } });
