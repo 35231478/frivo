@@ -439,7 +439,7 @@ Toques de cada tarefa e comparação com o Conta Azul: `docs/app-gestor/um-dia-d
 | Painel do contato sob o relógio e a barra de início | Atendimento | respeita as duas barras | corrigido |
 | Trocar o técnico só dentro da OS | Agenda | Trocar técnico na gaveta da visita | corrigido |
 | Equipe hoje em tabela | Painel | um cartão por técnico | corrigido |
-| Três linhas de botões antes do mapa | Mapa | Filtros, três pontos e Nova na linha do título | corrigido |
+| Três linhas de botões antes do mapa | Mapa | Filtrar, três pontos e Nova na linha do título | corrigido |
 | Solicitações por cima do painel do sino | Agenda | fica abaixo do painel | corrigido |
 | Pendências a mais um toque | sino | abre em Pendências sem notificação nova | corrigido |
 | Conta por foto só no menu Mais | ⊕ do topo | mesma ação no ⊕ | corrigido |
