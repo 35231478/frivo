@@ -13,10 +13,11 @@ import { createRoot, type Root } from "react-dom/client";
 const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async (_o: unknown) => true) }));
 vi.mock("@/components/ui/avisos", () => ({ toast: avisos.toast, confirmar: avisos.confirmar }));
 const cat = vi.hoisted(() => ({ produtos: [] as any[] }));
+const acesso = vi.hoisted(() => ({ podeGravar: true }));
 vi.mock("@/components/tecnico/contexto", () => ({
   // T1 (19): o equipamento ganhou o chat da OS na barra do topo (o contador lê o "visto" no banco do aparelho)
   // (o equipamento lê se quem está no app pode gravar: o acesso só de consulta fica só leitura)
-  useTecnico: () => ({ usuario: { podeGravar: true }, motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }), banco: { ler: async () => null } } }),
+  useTecnico: () => ({ usuario: { podeGravar: acesso.podeGravar }, motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }), banco: { ler: async () => null } } }),
   irPara: vi.fn(),
   voltarPara: vi.fn(),
 }));
@@ -51,7 +52,7 @@ async function digitar(el: Element | null, v: string) {
   });
 }
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-beforeEach(() => { avisos.toast.mockClear(); cat.produtos = []; });
+beforeEach(() => { avisos.toast.mockClear(); cat.produtos = []; acesso.podeGravar = true; });
 afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove(); root = null; document.body.innerHTML = ""; });
 
 const tela = (extra: Record<string, unknown> = {}) => ({
@@ -135,6 +136,17 @@ describe("D4: legenda opcional nas fotos antes/depois", () => {
     await montar(createElement(TelaEquipamento, { x: tela({ equipamentos: [e], os: { id: "os1", numero: "OS-2601", status: osStatus, clienteId: "c1", unidadeId: null } }), e, registrar } as any));
     return registrar;
   }
+
+  // Cada perfil no seu dia (24/12): o Auxiliar lia "Atividade concluída" na atividade em andamento
+  it("quem só consulta a OS lê o motivo certo na atividade aberta; quem grava não tem a faixa", async () => {
+    acesso.podeGravar = false;
+    await abrir([]);
+    expect(texto($("[data-somente-leitura-faixa]"))).toBe("Somente consulta. Para registrar a execução é preciso a permissão OS › Editar ou OS › Concluir.");
+    await act(async () => root?.unmount()); caixa?.remove(); root = null;
+    acesso.podeGravar = true;
+    await abrir([]);
+    expect($("[data-somente-leitura-faixa]")).toBeNull();
+  });
 
   // T1 (defeito "+ Legenda" solto): a ação discreta com o lápis, centrada sob a foto (sem o "+")
   it("cada foto antes/depois tem 'Legenda' (alvo de 44 px); salvar grava a operação na fila e a legenda aparece", async () => {

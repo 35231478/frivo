@@ -87,12 +87,14 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
 
   // As ações gravam na OS: só no equipamento DESTA OS, com ela aberta para gravar
   const naOs = !!x?.equipamentos.some((q) => q.equipamento.id === atual.id);
-  const podeGravar = !!x && !!registrar && naOs && !x.bloqueada;
-  // "Corrigir" é uma mensagem na conversa da OS: vale também com a atividade concluída (como o chat)
+  const gravaOs = usuario.podeGravar !== false;
+  const podeGravar = !!x && !!registrar && gravaOs && naOs && !x.bloqueada;
+  // "Corrigir" é uma mensagem na conversa da OS: vale também com a atividade concluída (como o chat), para quem escreve
+  // no chat (OS › Editar ou OS › Concluir)
   // A24 (item 11): a empresa com a correção desligada (`correcao: null`, modo NAO) não tem o Corrigir; ligada, com a OS
   // aberta para gravar, ele abre a folha da correção (tipo, sala, setor, marca, modelo, capacidade, série). Retrato
   // antigo: a conversa
-  const podeCorrigir = !!x && !!registrar && r?.correcao !== null;
+  const podeCorrigir = !!x && !!registrar && gravaOs && r?.correcao !== null;
   const folhaCorrigir = podeGravar && !!r?.correcao && atual.marca !== undefined;
   // P-05: a foto do cadastro e a etiqueta são do cadastro em campo (a empresa liga e o perfil tem Equipamentos › Criar)
   const cadastroEmCampo = cadastroNoAparelho(config, usuario) && r?.modulos?.equipamentos !== false;

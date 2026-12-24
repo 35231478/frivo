@@ -753,9 +753,9 @@ export class MotorSync {
     const pedidosFotos: string[] = [];
     let falhouRede = false;
     let recusa: string | null = null;
-    // O que é da própria pessoa (primeiro acesso, assinatura) sai primeiro: quem só consulta OS tem o envio de OS recusado
+    // O que é da própria pessoa (primeiro acesso, assinatura, fotos do veículo) sai primeiro: quem só consulta OS tem o envio de OS recusado
     // por inteiro, e a recusa encerra a rodada — atrás de uma fila de OS, a ciência da LGPD e a assinatura não sairiam
-    const daPessoa = (o: OperacaoFila) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura";
+    const daPessoa = (o: OperacaoFila) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura" || o.tipo === "fotosVeiculo";
     const paraEnviar = [...fila.filter(daPessoa), ...fila.filter((o) => !daPessoa(o))].map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, ...op }) => op);
     // N5/N6/N11: o que saiu num envio sem resposta certa e já não está na fila não precisa mais ser lembrado
     const naFila = new Set(toda.map((o) => o.id));

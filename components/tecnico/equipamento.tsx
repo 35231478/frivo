@@ -10,6 +10,7 @@ import { toqueLeve } from "@/lib/haptico";
 import { FaixaDesfazer, mostrarDesfazer, useDesvincular } from "@/components/tecnico/desvincular";
 import { textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
+import { MSG_EXECUCAO_SEM_PERMISSAO } from "@/lib/tecnico/acao-os";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -570,7 +571,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       </header>
 
       {so && (() => {
-        const f = faixaSomenteLeitura(x.atividade.status);
+        // Quem só consulta a OS também lê a atividade aberta: o motivo é o acesso, não a conclusão
+        const f = x.bloqueada ? faixaSomenteLeitura(x.atividade.status) : { texto: MSG_EXECUCAO_SEM_PERMISSAO, tom: "atencao" as const };
         return <p className={cn("rounded-card border p-3 text-sm", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>{f.texto}</p>;
       })()}
       {mostrarFaltas && !e.completo && (
