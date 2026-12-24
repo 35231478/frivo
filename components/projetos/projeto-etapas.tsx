@@ -26,6 +26,7 @@ import {
 import type { EtapaTela, ModeloTela, OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
@@ -48,7 +49,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/etapas`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ordem }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível reordenar.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível reordenar. Tente de novo.", "erro"); return; }
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMovendo(false); }
   }
@@ -59,7 +60,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/etapas/${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir a etapa.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir a etapa. Tente de novo.", "erro"); return; }
       toast("Etapa excluída."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
@@ -91,10 +92,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
       </div>
 
       {!etapas.length ? (
-        <div className="card py-10 text-center space-y-1" data-etapas-vazio>
-          <p className="text-sm font-medium text-ink">Nenhuma etapa</p>
-          {podeEditar && <p className="text-xs text-ink-muted">Crie a primeira etapa ou aplique um modelo.</p>}
-        </div>
+        <div className="card"><PrimeiraVez frase="Nenhuma etapa cadastrada." texto={podeEditar ? "Crie a primeira etapa ou aplique um modelo." : undefined} data-etapas-vazio /></div>
       ) : (
         <ol className="card divide-y divide-surface-border" data-lista-etapas>
           {etapas.map((e, i) => (
@@ -196,7 +194,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
       if (!res.ok) {
         // Técnico e equipe são um campo só na tela
         if (d?.campos && (d.campos.tecnicoId || d.campos.equipeId)) d.campos.executor = d.campos.tecnicoId ?? d.campos.equipeId ?? MSG_TECNICO_E_EQUIPE;
-        erros.erroDaApi(d ?? {}, "Não foi possível salvar a etapa."); return;
+        erros.erroDaApi(d ?? {}, "Não foi possível salvar a etapa. Tente de novo."); return;
       }
       toast(existente ? (d?.mudou === false ? "Nada mudou." : `Etapa salva.${d?.osExecutor ?? ""}`) : "Etapa criada.");
       onFechar(); router.refresh();
@@ -284,7 +282,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/modelo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modeloId: escolhido }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível aplicar o modelo."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível aplicar o modelo. Tente de novo."); return; }
       toast(`${d.criadas} ${d.criadas === 1 ? "etapa criada" : "etapas criadas"}.`);
       onFechar(); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setAplicando(false); }
@@ -303,15 +301,15 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
     const sim = await confirmar({ titulo: `Excluir o modelo ${m.nome}?`, mensagem: "As obras que já usaram o modelo não mudam.", confirmarTexto: "Excluir", perigo: true });
     if (!sim) return;
     const res = await fetch(`/api/projetos/modelos/${m.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { toast("Não foi possível excluir o modelo.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível excluir o modelo. Tente de novo.", "erro"); return; }
     toast("Modelo excluído."); if (escolhido === m.id) setEscolhido(""); void carregar();
   }
 
   return (
     <Modal aberto onFechar={onFechar} titulo="Aplicar modelo de etapas" tamanho="md">
       <div className="space-y-4" data-aplicar-modelo>
-        {modelos === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !modelos.length ? (
-          <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo. Monte as etapas de uma obra e use Salvar como modelo.</p>
+        {erro && modelos === null ? <ErroAoCarregar compacto oque="os modelos" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} /> : modelos === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !modelos.length ? (
+          <PrimeiraVez compacto frase="Nenhum modelo cadastrado." texto="O modelo sai de uma obra, em Salvar como modelo." data-sem-modelos />
         ) : (
           <ul className="space-y-2" role="radiogroup" aria-label="Modelos">
             {modelos.map((m) => (
@@ -340,7 +338,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
         )}
         {projeto.etapas.length > 0 && escolhido && <p className="text-xs text-ink-muted" data-aviso-depois>As etapas do modelo entram depois das {projeto.etapas.length} atuais.</p>}
         {!projeto.dataInicio && escolhido && <p className="text-xs text-atencao-texto" data-aviso-sem-inicio>A obra não tem início previsto: as etapas entram sem datas.</p>}
-        {erro && <p className="text-sm text-atrasado-texto" role="alert" data-erro-modelo>{erro}</p>}
+        {erro && modelos !== null && <p className="text-sm text-atrasado-texto" role="alert" data-erro-modelo>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button onClick={aplicar} loading={aplicando} disabled={!modelos?.length} data-confirmar-modelo><BookCopy className="w-4 h-4" aria-hidden /> Aplicar</Button>
@@ -367,7 +365,7 @@ function SalvarModelo({ projetoId, onFechar }: { projetoId: string; onFechar: ()
         if (sim) { setSalvando(false); return salvar(true); }
         erros.erroDaApi(d, MSG_MODELO_EXISTE); return;
       }
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo. Tente de novo."); return; }
       toast(d.substituiu ? "Modelo substituído." : "Modelo salvo.");
       onFechar();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

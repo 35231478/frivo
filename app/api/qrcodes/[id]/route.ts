@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       equipamento: { select: { id: true, marca: true, modelo: true, localizacao: true, unidade: { select: { nome: true } } } },
     },
   });
-  if (!qrcode) return NextResponse.json({ erro: "QR Code não encontrado" }, { status: 404 });
+  if (!qrcode) return NextResponse.json({ erro: "QR Code não encontrado. Atualize a página." }, { status: 404 });
 
   const url = urlPublica(qrcode.tokenPublico);
   const imagem = await gerarQrDataUrl(url);
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.qrcode.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!existente) return NextResponse.json({ erro: "QR Code não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "QR Code não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

@@ -46,7 +46,7 @@ export type ResultadoLead =
 /** Primeiro erro de campo do zod, em mensagem única e clara (padrão do manifesto). */
 function primeiroErro(err: z.ZodError): { erro: string; campo?: string } {
   const issue = err.issues[0];
-  return { erro: issue?.message ?? "Dados inválidos.", campo: issue?.path?.[0] != null ? String(issue.path[0]) : undefined };
+  return { erro: issue?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: issue?.path?.[0] != null ? String(issue.path[0]) : undefined };
 }
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -216,7 +216,7 @@ export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de 
   const dest = process.env.TERMOFRIO_EMAIL_NOTIFICACAO;
   if (dest) {
     try {
-      await enviarEmailInterno(empresaId, dest, `Novo lead do site — ${data.nome} (${orcamento.codigo})`, montarEmailLead(data, orcamento.codigo));
+      await enviarEmailInterno(empresaId, dest, `Novo lead do site · ${data.nome} (${orcamento.codigo})`, montarEmailLead(data, orcamento.codigo));
     } catch (e) {
       console.error("[lead-site] Falha ao enviar notificação por e-mail:", e);
     }

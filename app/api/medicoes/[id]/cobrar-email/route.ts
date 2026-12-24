@@ -16,7 +16,7 @@ export async function POST(_req: Request, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
   const fatura = await prisma.medicao.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!fatura) return NextResponse.json({ erro: "Fatura não encontrada." }, { status: 404 });
+  if (!fatura) return NextResponse.json({ erro: "Fatura não encontrada. Atualize a página." }, { status: 404 });
   const contaId = await primeiraContaDaFatura(empresaId, fatura.id);
   if (!contaId) return NextResponse.json({ erro: "A fatura não tem conta em aberto para cobrar." }, { status: 400 });
   const r = await cobrarContaPorEmail(empresaId, contaId, guard.session.user.id);

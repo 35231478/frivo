@@ -349,7 +349,7 @@ export async function materiaisCampoDaOs(empresaId: string, osId: string): Promi
 /** OS (ou só este material, na OS de contrato) já numa medição/fatura válida: o uso em campo não muda mais. */
 async function travadaPeloFaturamento(osId: string, linhaId: string) {
   const os = await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true, medicaoItens: { select: { medicao: { select: { status: true } } } } } });
-  if (!os) return "OS não encontrada.";
+  if (!os) return "OS não encontrada. Atualize a página.";
   if (os.medicaoItens.some((mi) => medicaoValida(mi.medicao))) return "OS já está numa medição: o material usado não pode mais ser alterado.";
   const fatura = await materialJaFaturado(osId, { materialCampoId: linhaId });
   if (fatura) return `Este material já está na fatura ${fatura.numero}: não pode mais ser alterado.`;

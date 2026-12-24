@@ -73,7 +73,7 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     ]));
     expect(cli.json.criados).toBe(2);
     const ct = await importar("contratos", csv([
-      ["Nº contrato", "CPF/CNPJ do cliente", "Tipo de contrato", "Status", "Início da vigência", "Valor mensal", "Periodicidade", "Dia de vencimento", "Locais"],
+      ["Nº contrato", "CPF/CNPJ do cliente", "Tipo de contrato", "Status", "Data de início", "Valor mensal", "Periodicidade", "Dia de vencimento", "Locais"],
       ["CT-101", CNPJ_A, "Manutenção preventiva", "Ativo", "01/01/2025", "800,00", "Mensal", "10", "Principal"],
       ["CT-102", CNPJ_B, "Manutenção preventiva", "Ativo", "01/01/2025", "500,00", "Mensal", "10", "Principal"],
     ]));
@@ -262,7 +262,7 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     expect((await importar("clientes", fev, "previa")).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, fora: 6, erros: 1 });
 
     // Contratos: o CT-101 igual fica de fora; o CT-102 reajustado diz o que mudou; o CT-103 é novo
-    const CAB_CT = ["Nº contrato", "CPF/CNPJ do cliente", "Tipo de contrato", "Status", "Início da vigência", "Valor mensal", "Periodicidade", "Dia de vencimento", "Locais"];
+    const CAB_CT = ["Nº contrato", "CPF/CNPJ do cliente", "Tipo de contrato", "Status", "Data de início", "Valor mensal", "Periodicidade", "Dia de vencimento", "Locais"];
     const ct = csv([CAB_CT,
       ["CT-101", CNPJ_A, "Manutenção preventiva", "Ativo", "01/01/2025", "800,00", "Mensal", "10", "Principal"],
       ["CT-102", CNPJ_B, "Manutenção preventiva", "Ativo", "01/01/2025", "522,50", "Mensal", "10", "Principal"],

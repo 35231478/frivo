@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
 import { SombraRolagem } from "@/components/tecnico/sombra-rolagem";
-import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
+import { CAIXA_CARTAO, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
@@ -102,6 +102,7 @@ import {
   TEXTO_SEGUNDA_CONFIRMACAO, TITULO_SEGUNDA_CONFIRMACAO, motivoSegundaConfirmacao, registradosNaVisita, resumoDaVisita, semRegistroNoLocal,
   textoRegistrados, textoResumoDaVisita,
 } from "@/lib/tecnico/conferir-conclusao";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** g2-26: o extra avaliado pelo escritório, só leitura */
 export const MSG_ADICIONAL_AVALIADO = "Avaliado pelo escritório. Só leitura.";
@@ -385,8 +386,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   );
   const listaEquipamentos = (
     <>
-        {!x.equipamentos.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-sem-equipamentos>Nenhum equipamento nesta OS</p>}
-        {busca.trim() && !visiveis.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-busca-vazia>Nenhum equipamento encontrado</p>}
+        {!x.equipamentos.length && <div className={CARTAO}><PrimeiraVez compacto frase="Nenhum equipamento nesta OS." data-sem-equipamentos /></div>}
+        {busca.trim() && !visiveis.length && <div className={CARTAO}><SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-busca-vazia /></div>}
         {/* Item 17: um cartão por equipamento, agrupados por bloco com o cabeçalho preso e o progresso do bloco ("BLOCO
             ADM · 2 de 6", a mesma conta do contador da aba); a sala como título, a linha curta embaixo ("Split 9.000 ·
             Consul · QR-1522") e o chip do estado à direita (components/tecnico/cartao-equipamento, um jeito só) */}
@@ -899,7 +900,9 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
-        {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo neste local.</p>}
+        {!lista.length && ((busca.trim()
+          ? <SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />
+          : <PrimeiraVez compacto frase="Nenhum outro equipamento ativo neste local." />))}
         {lista.length > 1 && (
           <label className="flex items-center gap-3 py-1 text-sm font-semibold text-ink touch-target" data-selecionar-todos>
             <input type="checkbox" className="w-5 h-5" checked={todosMarcados} onChange={() => setMarcados((m) => alternarTodos(m, visiveis))} />

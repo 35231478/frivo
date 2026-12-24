@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   // CHAT-2: o admin vê também as do encarregado com esta OS; o resto do escritório, só a principal
   const lista = await comentariosParaEscritorio(guard.session.user.empresaId, id, guard.session.user.id, new Date(), { canais: visivelNaOs(guard.session.user, [], { atende: await setoresQueAtende(guard.session.user) }) });
-  if (!lista) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!lista) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ comentarios: lista }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const bruto = await req.json().catch(() => null);
   const parsed = comentarioSchema.safeParse(bruto && typeof bruto === "object" ? { clientId: randomUUID().replace(/-/g, ""), ...bruto } : bruto);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await comentarDoEscritorio(guard.session.user.empresaId, id, guard.session.user.id, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ comentario: r.dados.comentario }, { status: r.status });

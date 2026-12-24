@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "medicoes");
   if (guard.erro) return guard.resposta;
   const parsed = enviarMedicaoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id, medicaoId } = await params;
   return tratarMedicao(async () => NextResponse.json(await enviarMedicao(guard.session.user!.empresaId, id, medicaoId, parsed.data.canal, new URL(req.url).origin, quemDa(guard.session), new Date(), normalizarOpcoesDiario(parsed.data))));
 }
