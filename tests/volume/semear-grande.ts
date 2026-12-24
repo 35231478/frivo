@@ -1,6 +1,6 @@
 /**
- * Grava os 5 anos de `empresa-5-anos.ts` na empresa de demonstração, só em banco local de teste (nome terminado em _qa).
- *   DATABASE_URL=postgresql://…@localhost/frivo_volume_qa npm run volume:semear   (depois do seed da demonstração)
+ * Grava a empresa grande de `empresa-grande.ts` (3 anos) na empresa de demonstração, só em banco local de teste (nome terminado em _qa).
+ *   DATABASE_URL=postgresql://…@localhost/frivo_volume_qa npx vite-node --config vitest.config.ts tests/volume/semear-grande.ts   (depois do seed da demonstração)
  */
 import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
