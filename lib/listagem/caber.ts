@@ -64,6 +64,23 @@ export function larguraQueSobra(colunas: ColunaQueEncolhe[], quem: string | unde
 }
 
 /**
+ * O mesmo, com o conteúdo medido: a sobra vai antes para as colunas que cortam ou quebram linha, na proporção do que falta
+ * a cada uma, e só o resto fica com `quem`. Ninguém encolhe. Sem sobra, ou sem nada cortado, devolve vazio.
+ */
+export function sobraParaQuemCorta(colunas: { id: string; largura: number; natural: number; parada?: boolean }[], quem: string | undefined, disponivel: number): Map<string, number> {
+  const sobra = disponivel - colunas.reduce((s, c) => s + c.largura, 0);
+  const falta = new Map(colunas.filter((c) => !c.parada && c.natural > c.largura).map((c) => [c.id, Math.ceil(c.natural - c.largura)]));
+  const total = [...falta.values()].reduce((s, n) => s + n, 0);
+  const alvo = colunas.find((c) => c.id === quem);
+  if (!(disponivel > 0) || sobra <= 0 || !total || !alvo) return new Map();
+  const parte = Math.min(1, sobra / total);
+  const novas = new Map(colunas.filter((c) => falta.has(c.id)).map((c) => [c.id, c.largura + Math.floor((falta.get(c.id) as number) * parte)]));
+  const dado = [...novas].reduce((s, [id, n]) => s + n - (colunas.find((c) => c.id === id) as { largura: number }).largura, 0);
+  novas.set(alvo.id, (novas.get(alvo.id) ?? alvo.largura) + sobra - dado);
+  return novas;
+}
+
+/**
  * O piso de uma coluna que encolhe. O título quebra em até duas linhas (TabelaPro), então conta a metade dele (10 px, caixa
  * alta, espaçado: ~7 px por letra) ou a palavra mais longa, inteira; mais o respiro da célula (16 px) e a seta de ordenar
  * com o espaço dela (20 px).
