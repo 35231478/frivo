@@ -13,6 +13,7 @@ import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { DistribuirVisitas, type Destinos } from "@/components/atividades/distribuir-visitas";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
@@ -26,6 +27,7 @@ import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type 
 interface Item { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean }
 
 const DICA_AVISO = "Vai o e-mail \"Visita remarcada\" com o novo dia e a hora para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
+const DICA_AVISO_TROCA = "Vai o e-mail \"Outro técnico na visita\", com o mesmo dia e hora, para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
 
 export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   linhas: LinhaAtividade[];
@@ -43,6 +45,9 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   const [horaTexto, setHoraTexto] = useState("");
   const [de, setDe] = useState("");
   const [para, setPara] = useState("");
+  // Técnico faltou: cada visita para quem está livre e perto (o padrão) ou todas para um técnico só
+  const [umSo, setUmSo] = useState(false);
+  const [destinos, setDestinos] = useState<Destinos>({});
   const [avisar, setAvisar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
@@ -60,7 +65,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
-    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
+    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); setUmSo(false); setDestinos({}); setAvisar(false); }
   }
   function fechar() {
     if (enviando) return;
@@ -69,7 +74,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     if (mudou) { limpar(); router.refresh(); }
   }
 
-  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
+  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !umSo ? (!de ? "Escolha quem sai." : !Object.values(destinos).some(Boolean) ? "Escolha quem entra em pelo menos uma visita." : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
 
   async function enviar(ids: string[], confirmarConflito = false) {
     if (!acao || faltando) return;
@@ -79,7 +84,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
           ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito }
-          : { acao, ids, de, para, confirmarConflito,
+          : { acao, ids, de, confirmarConflito, avisarClientes: avisar, ...(umSo ? { para } : { destinos: Object.fromEntries(ids.map((i) => [i, destinos[i]])) }),
               // As que já trocaram na primeira vez entram no mesmo aviso a quem saiu
               ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
       });
@@ -127,7 +132,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
         document.body,
       )}
 
-      <Modal aberto={!!acao} onFechar={fechar} titulo={acao ? `${ROTULO_ACAO_LOTE[acao]}${acao === "trocar-tecnico" ? " de" : ""} ${n} ${n === 1 ? "visita" : "visitas"}` : ""} tamanho="sm">
+      <Modal aberto={!!acao} onFechar={fechar} titulo={acao ? `${ROTULO_ACAO_LOTE[acao]}${acao === "trocar-tecnico" ? " de" : ""} ${n} ${n === 1 ? "visita" : "visitas"}` : ""} tamanho={acao === "trocar-tecnico" ? "md" : "sm"}>
         {acao && (
           <div className="space-y-3 text-sm" data-janela-lote={acao}>
             {!itens && acao === "remarcar" && (
@@ -146,16 +151,23 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Sai
                   <BuscaSelect value={de} onChange={(v) => setDe(v || "")} options={colaboradores} placeholder="Escolha" rotulo="Sai" />
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-ink-muted">Entra
-                  <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
+                <label className="flex flex-col gap-1 text-xs text-ink-muted">Quem entra
+                  <select value={umSo ? "um" : "livres"} onChange={(e) => setUmSo(e.target.value === "um")} data-modo-troca className="h-9 max-lg:h-11 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink">
+                    <option value="livres">Quem está livre e perto</option>
+                    <option value="um">Um técnico só</option>
+                  </select>
                 </label>
+                {!umSo && <div className="col-span-2"><DistribuirVisitas linhas={escolhidas} de={de} destinos={destinos} onChange={setDestinos} /></div>}
+                {umSo && <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-muted">Entra
+                  <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
+                </label>}
                 <p className="col-span-2 text-xs text-ink-muted">O dia e a hora não mudam. Quem sai e quem entra recebem aviso no app; a visita que já começou fica.</p>
               </div>
             )}
-            {!itens && acao === "remarcar" && (
+            {!itens && (
               <label className="flex items-center gap-2 text-sm text-ink" data-lote-avisar>
                 <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} className="w-4 h-4 accent-acento" />
-                Avisar os clientes por e-mail <Dica texto={DICA_AVISO} rotulo="Avisar os clientes" />
+                Avisar os clientes por e-mail <Dica texto={acao === "remarcar" ? DICA_AVISO : DICA_AVISO_TROCA} rotulo="Avisar os clientes" />
               </label>
             )}
             {!itens && acao === "remarcar" && <p className="text-xs text-ink-muted">O técnico recebe o aviso no app. A visita que já começou não muda.</p>}
@@ -187,7 +199,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={fechar} disabled={enviando}>{itens ? "Fechar" : "Cancelar"}</Button>
               {!itens && (
-                <Button size="sm" onClick={() => enviar(escolhidas.map((l) => l.id))} disabled={enviando || !!faltando} title={faltando || undefined} data-confirmar-lote>
+                <Button size="sm" onClick={() => enviar(escolhidas.filter((l) => acao === "remarcar" || umSo || destinos[l.id]).map((l) => l.id))} disabled={enviando || !!faltando} title={faltando || undefined} data-confirmar-lote>
                   {enviando ? "Salvando…" : "Confirmar"}
                 </Button>
               )}
