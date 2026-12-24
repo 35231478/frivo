@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Pencil, Search, Unlink, Zap } from "lucide-react";
+import { ListPlus, Pencil, Search, Unlink, Zap } from "lucide-react";
 import Link from "next/link";
 import { focoDaConciliacao } from "@/components/listagem/teclas-da-lista";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -48,6 +48,7 @@ function Raio({ texto, dado, className }: { texto: string; dado?: string; classN
 const ORIGEM_DESCRICAO = { AUTOMACAO: "Sugerida pela automação", BANCO: "Descrição do banco" } as const;
 const ORIGEM_CATEGORIA = { AUTOMACAO: "Sugerida pela automação", HISTORICO: "Sugerida pela última conciliação deste lançamento do banco" } as const;
 
+const DICA_REGRA = "Nas próximas importações, a linha igual a esta entra sozinha.";
 const BORDA_GRAU = { ENCONTRAMOS: "border-ok", QUASE_LA: "border-atencao" } as const;
 const SELO_GRAU = { ENCONTRAMOS: "bg-ok-claro text-ok-texto", QUASE_LA: "bg-atencao-claro text-atencao-texto" } as const;
 
@@ -75,6 +76,8 @@ export interface ParConciliacaoProps {
   onDesvincular: (id: string) => void;
   onEditar: (c: CandidatoFrivo) => void;
   onCompletar: (linha: LinhaBanco) => void;
+  /** Criar regra: a automação que nasce desta linha */
+  onRegra: (linha: LinhaBanco) => void;
   aoMudar: () => void;
 }
 
@@ -85,7 +88,7 @@ export interface ParConciliacaoProps {
  */
 export const ParConciliacao = memo(function ParConciliacao({
   conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
-  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar,
+  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, onRegra, aoMudar,
 }: ParConciliacaoProps) {
   const entrada = tipoDaLinha(linha) === "ENTRADA";
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -275,7 +278,8 @@ export const ParConciliacao = memo(function ParConciliacao({
               )}
             </div>
             {r.aba === "novo" && !bloqueado && (
-              <div className="flex items-center justify-end border-t border-surface-border px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5">
+                <Button variant="outline" size="sm" onClick={() => onRegra(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? DICA_REGRA : SEM_PERMISSAO_CONCILIAR} data-criar-regra><ListPlus className="w-3.5 h-3.5" />Criar regra</Button>
                 <Button variant="outline" size="sm" onClick={() => onCompletar(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-completar>Completar informações</Button>
               </div>
             )}

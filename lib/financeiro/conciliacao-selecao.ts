@@ -64,6 +64,35 @@ export const rascunhoInicial = (linha: Pick<LinhaBanco, "descricao">, s: Sugesta
   contraparteId: s?.contraparteId ?? "", centroCustoId: s?.centroCustoId ?? "", outraContaId: "",
 });
 
+const MES_ABREVIADO = /^(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*$/i;
+
+/**
+ * O pedaço da descrição do banco que se repete todo mês: o trecho seguido mais comprido sem número, data nem mês
+ * ("TARIFA PACOTE SERVICOS 02/2027" vira "TARIFA PACOTE SERVICOS"). A regra procura o texto inteiro, então ele não pula
+ * palavra. Sem nenhum trecho assim, a descrição como veio.
+ */
+export function textoQueSeRepete(descricao: string): string {
+  const trechos: string[][] = [[]];
+  for (const p of descricao.replace(/,/g, " , ").split(/\s+/).filter(Boolean)) {
+    if (p === "," || /\d/.test(p) || MES_ABREVIADO.test(p) || !/[A-Za-zÀ-ú]/.test(p)) trechos.push([]);
+    else trechos.at(-1)!.push(p);
+  }
+  const textos = trechos.map((t) => t.join(" "));
+  return textos.reduce((m, t) => (t.length > m.length ? t : m), "") || descricao.replace(/,/g, " ").trim();
+}
+
+/** A regra que nasce da linha: a descrição do banco que se repete e o que a pessoa já preencheu no Novo lançamento */
+export function regraDaLinha(linha: Pick<LinhaBanco, "valor" | "descricao">, r: RascunhoLinha) {
+  const texto = textoQueSeRepete(linha.descricao);
+  return {
+    nome: descricaoSugerida(texto).slice(0, 80), tipo: tipoDaLinha(linha) === "ENTRADA" ? "RECEITA" as const : "DESPESA" as const,
+    condicoes: [{ campo: "DESCRICAO" as const, operador: "CONTEM" as const, valor: texto }],
+    // A descrição que veio do banco leva o mês dela: a regra usa a de cada linha nova
+    descricao: r.descricao === descricaoSugerida(linha.descricao) ? "" : r.descricao,
+    categoriaId: r.categoriaId, contraparteId: r.contraparteId, centroCustoId: r.centroCustoId, conciliar: true, ativo: true,
+  };
+}
+
 /** O que falta para conciliar o rascunho (campo → mensagem); vazio = pronto. O cliente e o fornecedor são opcionais */
 export function faltaNoRascunho(r: RascunhoLinha): Record<string, string> {
   const c: Record<string, string> = {};
