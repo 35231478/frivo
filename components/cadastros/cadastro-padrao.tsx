@@ -650,6 +650,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
             <TabelaPro
               tela={`cadastro-${entidade}`} quebra="sm" className={cn(moldura, "overflow-hidden")}
+              colunasNoCabecalho={padraoCa} // o ⊕ no fim do cabeçalho: a tabela encosta nos três blocos, sem a faixa do Colunas no meio
               ordenacao={{ ativa: ordem.campo, dir: ordem.dir, onOrdenar: ordenar }}
               colunas={[
                 ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
