@@ -121,7 +121,7 @@ export default async function ClientesPage({
   // Tela única: quem é só fornecedor entra na mesma ordem por nome, documento, e-mail, telefone e situação (o telefone é
   // o que aparece na linha); nas ordens que só existem no cliente, depois dos clientes.
   let clientes: Awaited<ReturnType<typeof prisma.cliente.findMany<{ where: typeof where; include: typeof incluir }>>> = [];
-  let avulsos: { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean }[] = [];
+  let avulsos: Avulso[] = [];
   let ordemPagina: { tipo: "cliente" | "fornecedor"; id: string }[] = [];
   let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
   const colunaUnica = ehColunaDaOrdemUnica(ordem.campo) ? ordem.campo : null;
