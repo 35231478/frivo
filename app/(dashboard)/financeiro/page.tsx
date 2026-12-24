@@ -18,6 +18,7 @@ import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashb
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
 import { SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
+import { SecaoInadimplentes } from "@/components/dashboard/secao-inadimplentes";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
 
@@ -44,7 +45,7 @@ export default async function FinanceiroDashboardPage() {
 
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.financeiro)?.value);
-  const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
+  const { todos, visiveis, ocultos } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
@@ -94,6 +95,7 @@ export default async function FinanceiroDashboardPage() {
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
       // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
       case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} menu={relatorios.vendas} />;
+      case "inadimplentes": return <SecaoInadimplentes d={d as DadosBloco["inadimplentes"]} />;
       default: return null;
     }
   }
@@ -107,7 +109,7 @@ export default async function FinanceiroDashboardPage() {
             {todos.length > 0 && (
               <PersonalizarDashboard painel="financeiro"
                 blocos={todos.map((b) => ({ id: b.id, titulo: b.titulo, descricao: b.descricao }))}
-                ocultosIniciais={pref.ocultos.filter((id) => todos.some((b) => b.id === id))}
+                ocultosIniciais={ocultos}
               />
             )}
             {visiveis.length > 0 && <BotaoOcultarValores />}

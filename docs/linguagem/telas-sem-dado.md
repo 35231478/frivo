@@ -108,6 +108,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Painel · Operação do dia | `components/dashboard/operacao-dia.tsx` | sim: “Nenhuma atividade neste dia.” | sem pesquisa | página | página |
 | Painel e Frivo IA · Cartões da semana | `components/ia/sua-semana.tsx` | não se aplica: sem cartão, o bloco some | sem pesquisa | sim | sim |
 | Painel e Painel financeiro · Este bloco | `components/dashboard/ui.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
+| Painel financeiro · Maiores inadimplentes | `components/dashboard/secao-inadimplentes.tsx` | sim: “Nenhuma conta vencida.” | sem pesquisa | página | página |
 | Painel e Painel financeiro · Seções | `components/dashboard/secoes.tsx` | sim: “Nenhuma conta cadastrada.” | sem pesquisa | página | página |
 | Relatório de manutenções · Contratos | `components/contratos/relatorio-contratos-client.tsx` | a mesma do período | sim | página | página |
 | Relatórios · aba climatizacao | `components/relatorios-operacional/aba-climatizacao.tsx` | a mesma do período | sim | página | página |

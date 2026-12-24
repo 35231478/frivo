@@ -7,7 +7,6 @@ import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
-import { hrefVencidasDoCliente, URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
   dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
@@ -63,37 +62,6 @@ function LinhaAFaturar({ a, verLista }: { a: { valor: number; quantidade: number
   );
 }
 
-/** Quem deve mais, embaixo do A receber: o cliente, o maior atraso e o saldo vencido, que abre as contas dele */
-function MaioresInadimplentes({ d }: { d: NonNullable<DadosBloco["receber-pagar"]["inadimplentes"]> }) {
-  return (
-    <div className="mt-3 bg-white rounded-card border border-surface-border px-4 py-3 text-sm" data-inadimplentes-painel>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-ink-muted">Maiores inadimplentes</h3>
-        <Link href={URL_INADIMPLENTES} className="text-xs text-acento hover:underline whitespace-nowrap" data-ver-inadimplentes>Ver todos ({d.clientes})</Link>
-      </div>
-      <ul className="mt-1.5 divide-y divide-surface-border">
-        {d.maiores.map((c) => {
-          const linha = (
-            <>
-              <span className="min-w-0 truncate text-ink">{c.nome}</span>
-              <span className="ml-auto shrink-0 text-xs text-ink-muted">{c.dias} {c.dias === 1 ? "dia" : "dias"}</span>
-              <Rs valor={c.valor} className="shrink-0 font-medium text-ink tabular-nums" />
-            </>
-          );
-          return (
-            <li key={c.clienteId ?? "sem-cliente"} className="py-1.5 last:pb-0">
-              {c.clienteId
-                ? <Link href={hrefVencidasDoCliente(c.clienteId)} className="flex items-baseline gap-3 hover:underline" data-numero-painel="inadimplente"
-                    title={`${c.nome}: vencido há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}`}>{linha}</Link>
-                : <span className="flex items-baseline gap-3">{linha}</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false, lado, relatorio }: {
   d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao;
   /** Abre a lista do A faturar (Orçamentos › visualizar, com o módulo ligado) */
@@ -103,12 +71,7 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos =
   /** À direita, na linha do seletor (a Relação de contas) */
   relatorio?: React.ReactNode;
 }) {
-  const rodape = (
-    <>
-      {d.aFaturar && d.aFaturar.quantidade > 0 && <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} />}
-      {d.inadimplentes && d.inadimplentes.clientes > 0 && <MaioresInadimplentes d={d.inadimplentes} />}
-    </>
-  );
+  const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
     <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)} acao={relatorio}
       receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}

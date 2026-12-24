@@ -33,7 +33,7 @@ import { FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/l
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
-import { nomeDoCliente, SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
+import { dadosInadimplentes } from "@/lib/dashboard/inadimplentes-server";
 
 type EscopoOs = Prisma.OrdemServicoWhereInput;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "—");
@@ -60,37 +60,13 @@ export async function dadosReceberPagar(empresaId: string, ver: { receber: boole
     where: { empresaId, AND: [periodo(parte) ?? {}, condCardPeriodoPagar(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
     _sum: { saldoRestante: true }, _count: { _all: true },
   }).then((a) => ({ valor: Number(a._sum.saldoRestante ?? 0), quantidade: a._count._all }));
-  const [r, p, aFaturar, inadimplentes] = await Promise.all([
+  const [r, p, aFaturar] = await Promise.all([
     ver.receber ? Promise.all(PARTES.map(receber)) : null,
     Promise.all(PARTES.map(pagar)),
     ver.receber ? totalAFaturar(empresaId, agora) : null,
-    ver.receber ? dadosInadimplentes(empresaId, agora) : null,
   ]);
   const lado = (xs: ParteValor[]) => Object.fromEntries(PARTES.map((k, i) => [k, xs[i]])) as LadoFinanceiro;
-  return { receber: r ? lado(r) : null, pagar: lado(p), aFaturar, inadimplentes };
-}
-
-/** Quantos clientes o painel mostra; os outros estão em Inadimplentes */
-export const MAX_INADIMPLENTES = 3;
-
-/**
- * Quem deve mais: os primeiros da tela Inadimplentes, na mesma ordem (o maior saldo, depois o maior atraso), pelas
- * mesmas contas do card Vencidos. A soma por cliente é do banco: só vêm os nomes dos que aparecem.
- */
-export async function dadosInadimplentes(empresaId: string, agora = new Date()) {
-  const grupos = await prisma.contaReceber.groupBy({
-    by: ["clienteId"], where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, condCardPeriodoReceber("VENCIDO", agora) ?? {}] as object[] },
-    _sum: { valor: true, valorRecebido: true }, _min: { dataVencimento: true }, _count: { _all: true },
-  });
-  const devendo = grupos.map((g) => ({
-    clienteId: g.clienteId, valor: saldoDoAgregado(g), parcelas: g._count._all,
-    dias: g._min.dataVencimento ? Math.max(0, -(diasAteDiaCivil(g._min.dataVencimento, agora) ?? 0)) : 0,
-  })).filter((g) => g.valor > 0).sort((a, b) => b.valor - a.valor || b.dias - a.dias);
-  const maiores = devendo.slice(0, MAX_INADIMPLENTES);
-  const ids = maiores.flatMap((g) => g.clienteId ?? []);
-  const clientes = ids.length ? await prisma.cliente.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, nomeFantasia: true } }) : [];
-  const nomes = new Map(clientes.map((c) => [c.id, nomeDoCliente(c)]));
-  return { clientes: devendo.length, maiores: maiores.map((g) => ({ ...g, nome: (g.clienteId && nomes.get(g.clienteId)) || SEM_CLIENTE })) };
+  return { receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
 }
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */
@@ -330,6 +306,7 @@ export type DadosBloco = {
   faturamento: Awaited<ReturnType<typeof dadosFaturamento>>;
   equipe: Awaited<ReturnType<typeof dadosEquipe>>;
   vencimentos: Awaited<ReturnType<typeof dadosVencimentos>>;
+  inadimplentes: Awaited<ReturnType<typeof dadosInadimplentes>>;
 };
 
 export interface ContextoUsuario {
@@ -355,6 +332,7 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
     saldo: () => dadosSaldo(empresaId, agora),
     fluxo: () => dadosFluxo(empresaId, agora),
     faturamento: () => dadosFaturamento(empresaId, agora),
+    inadimplentes: () => dadosInadimplentes(empresaId, agora),
     equipe: () => dadosEquipe(empresaId, agora, eo),
     vencimentos: () => dadosVencimentos(empresaId, fontes, agora),
   };

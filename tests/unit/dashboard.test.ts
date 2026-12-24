@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 import {
-  aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, PREF_PADRAO,
+  aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, ordemParaGuardar, PREF_PADRAO,
   prefPadrao, serializarPreferencia, soFinanceiro,
 } from "@/lib/dashboard/blocos";
 
@@ -48,7 +48,7 @@ describe("fuso de Brasília", () => {
 describe("dois painéis (correção do Edione, 18/12): o operacional sem R$ e o financeiro", () => {
   const ops = (p: any, role?: string) => blocosPermitidos("operacional", p, role).map((b) => b.id);
   const fins = (p: any, role?: string) => blocosPermitidos("financeiro", p, role).map((b) => b.id);
-  const R$ = ["receber-pagar", "saldo", "fluxo", "faturamento"];
+  const R$ = ["receber-pagar", "saldo", "fluxo", "faturamento", "inadimplentes"];
 
   it("cada seção é de um painel só; as de R$ são todas do financeiro", () => {
     expect(blocosDoPainel("operacional").map((b) => b.id)).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
@@ -68,6 +68,7 @@ describe("dois painéis (correção do Edione, 18/12): o operacional sem R$ e o 
   it("o fluxo pede o fluxo de caixa; o faturamento, as contas a receber", () => {
     const semCR = { ...PRESETS.FINANCEIRO, financeiro: { ...PRESETS.FINANCEIRO.financeiro, contasReceber: false } };
     expect(fins(semCR)).not.toContain("faturamento");
+    expect(fins(semCR)).not.toContain("inadimplentes");
     expect(fins(semCR)).toContain("fluxo");
     const semFluxo = { ...PRESETS.FINANCEIRO, financeiro: { ...PRESETS.FINANCEIRO.financeiro, fluxoCaixa: false } };
     expect(fins(semFluxo)).not.toContain("fluxo");
@@ -126,7 +127,7 @@ describe("preferência (cookie)", () => {
     const todos = BLOCOS.map((b) => b.id);
     const ambos = (d?: Set<string>) => [...blocosPermitidos("operacional", permissoesTotais(), undefined, d), ...blocosPermitidos("financeiro", permissoesTotais(), undefined, d)].map((b) => b.id);
     expect(ambos()).toEqual(todos);
-    // Financeiro desligado: as quatro seções de R$ saem, a operação fica
+    // Financeiro desligado: as seções de R$ saem, a operação fica
     expect(ambos(new Set(["financeiro"]))).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
     // "Vence nos próximos dias" junta cinco módulos: só some quando TODOS estão desligados
     const fontes = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos"];
@@ -144,11 +145,39 @@ describe("preferência (cookie)", () => {
   });
 });
 
+describe("seção desligada por padrão (Maiores inadimplentes)", () => {
+  const permitidos = blocosPermitidos("financeiro", permissoesTotais());
+  const R$ = ["receber-pagar", "saldo", "fluxo", "faturamento"] as const;
+  const visiveis = (cookie: string | undefined, blocos = permitidos) => aplicarPreferencia(blocos, lerPreferencia(cookie)).visiveis.map((b) => b.id);
+
+  it("sem personalizar, fica fora do painel e aparece oculta em Personalizar", () => {
+    expect(visiveis(undefined)).toEqual(R$);
+    expect(visiveis("%%%nao-e-json")).toEqual(R$);
+    const r = aplicarPreferencia(permitidos, lerPreferencia(undefined));
+    expect([r.todos.at(-1)!.id, r.ocultos]).toEqual(["inadimplentes", ["inadimplentes"]]);
+  });
+
+  it("quem já personalizou antes de ela existir não a recebe ligada, e o que ocultou continua oculto", () => {
+    const antigo = serializarPreferencia({ ordem: ["fluxo", "receber-pagar", "saldo", "faturamento"], ocultos: ["saldo"] });
+    expect(visiveis(antigo)).toEqual(["fluxo", "receber-pagar", "faturamento"]);
+    expect(aplicarPreferencia(permitidos, lerPreferencia(antigo)).ocultos).toEqual(["saldo", "inadimplentes"]);
+  });
+
+  it("ligada, fica na posição escolhida; quem salvou sem poder vê-la não a recebe ligada quando o perfil muda", () => {
+    const ligada = serializarPreferencia({ ordem: ordemParaGuardar("financeiro", ["receber-pagar", "inadimplentes", "saldo"]), ocultos: [] });
+    expect(visiveis(ligada)).toEqual(["receber-pagar", "inadimplentes", "saldo", "fluxo", "faturamento"]);
+    const semVer = serializarPreferencia({ ordem: ordemParaGuardar("financeiro", ["saldo", "receber-pagar"]), ocultos: [] });
+    expect(visiveis(semVer)).toEqual(["saldo", "receber-pagar", "fluxo", "faturamento"]);
+  });
+});
+
 describe("largura na grade de 6 colunas", () => {
   const larg = (ids: string[]) => Object.fromEntries(larguraNaGrade(BLOCOS.filter((b) => ids.includes(b.id))));
 
   it("as faixas ocupam a linha; os três painéis dividem em 2+2+2; Equipe e Vence, 4+2", () => {
-    expect(larg(prefPadrao("financeiro").ordem)).toEqual({ "receber-pagar": 6, saldo: 2, fluxo: 2, faturamento: 2 });
+    expect(larg(["receber-pagar", "saldo", "fluxo", "faturamento"])).toEqual({ "receber-pagar": 6, saldo: 2, fluxo: 2, faturamento: 2 });
+    // Com Maiores inadimplentes ligado, os quatro ficam da mesma largura (o quarto vai para a linha de baixo)
+    expect(larg(prefPadrao("financeiro").ordem)).toEqual({ "receber-pagar": 6, saldo: 2, fluxo: 2, faturamento: 2, inadimplentes: 2 });
     expect(larg(prefPadrao("operacional").ordem)).toEqual({ atencao: 6, operacao: 6, equipe: 4, vencimentos: 2 });
   });
 
@@ -236,5 +265,16 @@ describe("consultas do dashboard", () => {
     expect(dados["receber-pagar"].receber).toBeNull();
     expect(dados["receber-pagar"].pagar.vencidos).toEqual({ valor: 0, quantidade: 0 });
     expect(chamadas.some((c) => c.alvo.startsWith("contaReceber."))).toBe(false);
+  });
+
+  it("Maiores inadimplentes desligado: a soma por cliente nem é consultada", async () => {
+    const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { visiveis } = aplicarPreferencia(blocosPermitidos("financeiro", permissoesTotais()), lerPreferencia(undefined));
+    await carregarBlocos(visiveis.map((b) => b.id), ctx());
+    expect(chamadas.some((c) => c.alvo === "contaReceber.groupBy")).toBe(false);
+    await carregarBlocos(["inadimplentes"], ctx());
+    erro.mockRestore();
+    expect(chamadas.some((c) => c.alvo === "contaReceber.groupBy")).toBe(true);
   });
 });

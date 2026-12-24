@@ -55,7 +55,7 @@ const LADO = { vencidos: parte(16320), hoje: parte(0, 0), restante: parte(6200) 
 
 describe("A receber / A pagar", () => {
   it("cada número abre a lista no filtro que ele conta; verde no receber, vermelho no pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, inadimplentes: null }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
     expect(href('[data-numero-painel="receber-vencidos"]')).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
     expect(href('[data-numero-painel="receber-hoje"]')).toBe("/financeiro/contas-receber?card=VENCE_HOJE");
     expect(href('[data-numero-painel="receber-restante"]')).toBe("/financeiro/contas-receber?card=A_VENCER");
@@ -73,25 +73,8 @@ describe("A receber / A pagar", () => {
     expect($('[data-acao-secao="pagar"]')).toBeNull();
   });
 
-  it("os maiores inadimplentes embaixo do A receber: cada valor abre as vencidas do cliente; sem vencida, nada", () => {
-    const inadimplentes = { clientes: 12, maiores: [
-      { clienteId: "c1", nome: "Mercado Boa Vista", valor: 12000, dias: 45, parcelas: 2 }, { clienteId: null, nome: "—", valor: 300, dias: 1, parcelas: 1 },
-    ] };
-    const d = { receber: LADO, pagar: LADO, aFaturar: null, inadimplentes };
-    render(createElement(SecaoReceberPagar, { d, novaReceita: null, novaDespesa: null }));
-    const bloco = $("[data-inadimplentes-painel]");
-    expect(txt(bloco)).toBe("Maiores inadimplentes Ver todos ( 12 ) Mercado Boa Vista 45 dias R$ 12.000,00 — 1 dia R$ 300,00");
-    expect(href("[data-ver-inadimplentes]")).toBe("/financeiro/relatorios/inadimplentes");
-    expect([...caixa.querySelectorAll('[data-numero-painel="inadimplente"]')].map((a) => a.getAttribute("href")))
-      .toEqual(["/financeiro/contas-receber?clienteId=c1&card=VENCIDO&periodo=todos"]); // a sem cliente não vira link para a lista toda
-    render(createElement(SecaoReceberPagar, { d: { ...d, inadimplentes: { clientes: 0, maiores: [] } }, novaReceita: null, novaDespesa: null }));
-    expect(caixa.querySelector("[data-inadimplentes-painel]")).toBeNull();
-    render(createElement(SecaoReceberPagar, { d: { ...d, receber: null, inadimplentes: null }, novaReceita: null, novaDespesa: null }));
-    expect(caixa.querySelector("[data-inadimplentes-painel]")).toBeNull();
-  });
-
   it("sem contas a receber, só o A pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null, inadimplentes: null }, novaReceita: null, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }));
     expect($('[data-bloco="receber"]')).toBeNull();
     expect($('[data-bloco="pagar"]')).not.toBeNull();
   });
@@ -202,7 +185,7 @@ describe("Ocultar valores", () => {
   it("o botão esconde todo R$ da página e grava o cookie; de novo, mostra", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: false, children: createElement(Fragment, null,
       createElement(BotaoOcultarValores),
-      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, inadimplentes: null }, novaReceita: null, novaDespesa: null })) }));
+      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null })) }));
     const botao = $('[data-acao="ocultar-valores"]');
     expect(txt(botao)).toBe("Ocultar valores");
     act(() => botao.click());
@@ -218,7 +201,7 @@ describe("Ocultar valores", () => {
 
   it("a página já nasce escondida quando o cookie diz (sem piscar o número)", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: true,
-      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, inadimplentes: null }, novaReceita: null, novaDespesa: null }) }));
+      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }) }));
     expect(txt(caixa)).not.toContain("16.320");
     expect(caixa.querySelector("[data-valores-ocultos]")).not.toBeNull();
   });

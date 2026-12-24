@@ -187,24 +187,9 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(r.aPagarMes).toEqual({ valor: 1100 + 400 + 300 + 90, qtd: pagar.length });
   });
 
-  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Vencidos, Vencem hoje e Restante do mês contam as
-  // mesmas contas que a lista do link mostra, dos dois lados
-  it("o Painel financeiro: cada número de A receber e A pagar conta o que a lista do link mostra", async () => {
-    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
-    const { hrefPagar, hrefReceber } = await import("@/lib/dashboard/visao-geral");
-    const d = await dadosReceberPagar("e1", { receber: true }, AGORA);
-    for (const p of ["vencidos", "hoje", "restante"] as const) {
-      expect([p, d.receber![p].quantidade]).toEqual([p, (await listaReceber(daUrl(hrefReceber(p)))).length]);
-      expect([p, d.pagar[p].quantidade]).toEqual([p, (await listaPagar(daUrl(hrefPagar(p)))).length]);
-    }
-    // a previsão que vence hoje está em Vencem hoje, como na faixa da lista
-    expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
-    expect(d.receber!.hoje.valor).toBe(430);
-  });
-
-  // Início do dono (24/12): quem deve mais, embaixo do A receber
+  // Início do dono (24/12): quem deve mais (bloco do Personalizar)
   it("os maiores inadimplentes: os primeiros da tela Inadimplentes, e cada valor é o que a lista do cliente soma", async () => {
-    const { dadosInadimplentes, dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { dadosInadimplentes } = await import("@/lib/dashboard/inadimplentes-server");
     const { hrefVencidasDoCliente } = await import("@/lib/financeiro/inadimplentes");
     const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
     for (const id of ["m1", "m2", "m3"]) await prisma.cliente.create({ data: { id, empresaId: "e1", nome: `Cliente ${id}`, cpfCnpj: `1122233300${id.slice(1)}` } });
@@ -220,8 +205,23 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(d.clientes).toBe(tela.clientes.length);
     expect(d.maiores.map((c) => [c.nome, c.valor, c.dias, c.parcelas])).toEqual(tela.clientes.slice(0, 3).map((c) => [c.nome, c.total, c.maiorAtraso, c.parcelas.length]));
     expect(await listaReceber(daUrl(hrefVencidasDoCliente("m1")))).toEqual(["m1-a", "m1-b"]);
-    // Sem Contas a receber, nada disso é lido
-    expect((await dadosReceberPagar("e1", { receber: false }, AGORA)).inadimplentes).toBeNull();
     expect((await dadosInadimplentes("e2", AGORA)).maiores.some((c) => c.clienteId === "m1")).toBe(false);
+    // As contas daqui não entram nas provas seguintes
+    await prisma.contaReceber.deleteMany({ where: { id: { in: ["m1-a", "m1-b", "m2-a", "m2-b", "m3-a", "m3-b", "sem"] } } });
+  });
+
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Vencidos, Vencem hoje e Restante do mês contam as
+  // mesmas contas que a lista do link mostra, dos dois lados
+  it("o Painel financeiro: cada número de A receber e A pagar conta o que a lista do link mostra", async () => {
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefPagar, hrefReceber } = await import("@/lib/dashboard/visao-geral");
+    const d = await dadosReceberPagar("e1", { receber: true }, AGORA);
+    for (const p of ["vencidos", "hoje", "restante"] as const) {
+      expect([p, d.receber![p].quantidade]).toEqual([p, (await listaReceber(daUrl(hrefReceber(p)))).length]);
+      expect([p, d.pagar[p].quantidade]).toEqual([p, (await listaPagar(daUrl(hrefPagar(p)))).length]);
+    }
+    // a previsão que vence hoje está em Vencem hoje, como na faixa da lista
+    expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
+    expect(d.receber!.hoje.valor).toBe(430);
   });
 });
