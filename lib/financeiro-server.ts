@@ -25,7 +25,8 @@ import {
   type CobrancaContrato, camposDaCobranca, competenciasDoContrato, contratoCobraNaCompetencia, detalheCancelamento, mudouClassificacao, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
   descricaoDaCobranca, passoCobranca, planoSincronizacao, repeticaoDoPasso, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
-import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { categoriaDaReceitaId, categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { soDeProdutos } from "@/lib/financeiro/plano-categorias";
 import { mensalidadesDaFatura } from "@/lib/contratos/itens";
 import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -253,7 +254,7 @@ async function contaDaMedicaoSemTrava(tx: Prisma.TransactionClient, medicaoId: s
     where: { id: medicaoId },
     include: {
       cliente: { select: { cpfCnpj: true } },
-      itens: { select: { orcamentoId: true, ordemServicoId: true } },
+      itens: { select: { orcamentoId: true, ordemServicoId: true, tipo: true } },
       relatorios: { select: { ordemServicoId: true } },
     },
   });
@@ -383,7 +384,7 @@ async function contaDaMedicaoSemTrava(tx: Prisma.TransactionClient, medicaoId: s
       status,
       dataVencimento: medicao.dataVencimento,
       clienteCnpj: medicao.cliente?.cpfCnpj ?? null,
-      categoriaId: await categoriaPadraoId(tx, medicao.empresaId, "MEDICAO"),
+      categoriaId: await categoriaDaReceitaId(tx, medicao.empresaId, "MEDICAO", medicao.itens.length > 0 && medicao.itens.every((i) => i.tipo === "PRODUTO")),
     },
   });
   if (canceladaAntes) {
@@ -417,8 +418,11 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
       const existente = await tx.contaReceber.findFirst({ where: { orcamentoId } });
       if (existente) return existente;
 
-      const orcamento = await tx.orcamento.findUnique({ where: { id: orcamentoId } });
+      const orcamento = await tx.orcamento.findUnique({
+        where: { id: orcamentoId }, include: { _count: { select: { servicos: true, produtos: true, despesas: { where: { frete: false } } } } },
+      });
       if (!orcamento) return null;
+      const { servicos, produtos, despesas: outrasDespesas } = orcamento._count;
       // CO3: proposta de CONTRATO assinada não vira conta avulsa — quem fatura o contrato são as
       // previsões mensais criadas quando o contrato é gerado (senão o mesmo dinheiro entra 2×).
       if (orcamento.tipo === "PROPOSTA_CONTRATO") return null;
@@ -437,7 +441,7 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
           valor: orcamento.totalGeral,
           status: "PREVISTO",
           dataVencimento: orcamento.validadeEm,
-          categoriaId: await categoriaPadraoId(tx, orcamento.empresaId, "ORCAMENTO"),
+          categoriaId: await categoriaDaReceitaId(tx, orcamento.empresaId, "ORCAMENTO", soDeProdutos({ servicos, produtos, outrasDespesas })),
         },
       });
     }, { timeout: 20_000 });

@@ -27,6 +27,7 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco } from "@/components/orcamento/totais-bloco";
+import { soDeProdutos } from "@/lib/financeiro/plano-categorias";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
@@ -651,7 +652,7 @@ function Formulario({
   });
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
-  const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
   // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
   const noContrato = contratoDireto && ehRecorrente && podeCriarContrato && venda.situacao === "APROVADA";
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
