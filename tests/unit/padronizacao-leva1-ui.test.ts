@@ -401,12 +401,12 @@ describe("editar no contexto — Tipo de OS de dentro da OS (TIPO_OS.edicao)", (
   });
 
   it("recusa do servidor: a mensagem da API aparece no painel e a tela não é avisada", async () => {
-    respostas["PATCH /api/cadastros/tipos-os/t1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/cadastros/tipos-os/t1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const aoSalvar = await montarTipo();
     await clicar(lapis());
     await digitar(campo("Nome do tipo"), "Outro nome");
     await clicar(botao("SalvarSalvar", painel()!));
-    expect(txt(painel())).toContain("Sem permissão para esta ação");
+    expect(txt(painel())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(aoSalvar).not.toHaveBeenCalled();
     expect(await toasts()).toEqual([]);
   });
@@ -646,9 +646,9 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     await clicar($("table button[aria-label='Editar Visita técnica']"));
     await digitar(painel()!.querySelector("textarea"), "Qualquer");
-    respostas["PATCH /api/cadastros/tipos-os/t2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/cadastros/tipos-os/t2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar(botao("Salvar"));
-    expect(txt(painel()!.querySelector("[role='alert']"))).toBe("Sem permissão para esta ação");
+    expect(txt(painel()!.querySelector("[role='alert']"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
   });
 
@@ -854,7 +854,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     await clicar($("[data-alternar-grupo='g2']"));
     expect(categorias()).toEqual(["d1"]);
     await clicar($("[role='tab'][data-aba='inativas']"));
-    expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.");
+    expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.Limpar filtros");
     expect($("[data-criar-plano]")).toBeNull();
   });
 

@@ -92,8 +92,8 @@ describe("Leva 6A — seletores e tabelas são os componentes da casa", () => {
   });
 
   it("a lista vazia e o contador usam o padrão (sem 'contrato(s)')", () => {
-    expect(fonte(LISTA)).toMatch(/<ListaVazia mensagem="Nenhum resultado encontrado"/);
-    expect(fonte(REL)).toMatch(/<ListaVazia mensagem="Nenhum contrato a atender neste mês/);
+    expect(fonte(LISTA)).toMatch(/<PrimeiraVez frase="Nenhum contrato cadastrado\."/);
+    expect(fonte(REL)).toMatch(/<SemResultado periodo frase="Nenhum contrato a atender neste mês/);
     for (const p of [LISTA, REL, REAJ]) {
       expect(fonte(p), `${p}: plural escrito, não "(s)"`).not.toMatch(/contrato\(s\)/);
     }

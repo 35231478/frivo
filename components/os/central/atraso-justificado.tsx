@@ -81,7 +81,7 @@ export function AtrasoJustificado({ os, onAtualizado }: { os: any; onAtualizado:
     try {
       const r = await chamar("POST", { motivo, responsavel, observacao });
       // Recusado (sem permissão, sem atraso): a gaveta fica aberta com o que foi escolhido
-      if (!r.ok) { erros.erroDaApi(r.d ?? { erro: r.erro }, "Não foi possível justificar o atraso."); return; }
+      if (!r.ok) { erros.erroDaApi(r.d ?? { erro: r.erro }, "Não foi possível justificar o atraso. Tente de novo."); return; }
       toast(justificada ? "Justificativa alterada." : "Atraso justificado.");
       onAtualizado(r.d);
       router.refresh(); // o histórico da OS ganha a linha nova
@@ -98,7 +98,7 @@ export function AtrasoJustificado({ os, onAtualizado }: { os: any; onAtualizado:
     if (!sim) return;
     try {
       const r = await chamar("DELETE");
-      if (!r.ok) { toast(r.erro || "Não foi possível desfazer a justificativa.", "erro"); return; }
+      if (!r.ok) { toast(r.erro || "Não foi possível desfazer a justificativa. Tente de novo.", "erro"); return; }
       toast("Justificativa desfeita.");
       onAtualizado(r.d);
       router.refresh();

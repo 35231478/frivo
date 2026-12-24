@@ -29,6 +29,7 @@ import {
   aClassificar, arvoreDoTipo, contagemSituacao, deTipo, grupoPadraoDoNome, partesDoUso, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
   type CategoriaPlano, type SituacaoCategoria, type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Item = CategoriaPlano & { cor: string; ativo: boolean };
 type Aba = TipoCategoria | "CLASSIFICAR";
@@ -90,7 +91,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     try {
       const r = await fetch("/api/categorias-financeiras/plano", { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d?.itens)) { setErro(d?.erro ?? "Não foi possível carregar as categorias."); return; }
+      if (!r.ok || !Array.isArray(d?.itens)) { setErro(d?.erro ?? "Não foi possível carregar as categorias. Tente de novo."); return; }
       setItens(d.itens);
       setUso(d.uso ?? {});
       setUsadas(new Set(Array.isArray(d.usadas) ? d.usadas : []));
@@ -108,7 +109,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     try {
       const r = await fetch("/api/categorias-financeiras/plano-padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível criar o plano padrão.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível criar o plano padrão. Tente de novo.", "erro"); return; }
       toast(d.grupos || d.categorias ? `Plano padrão criado: ${pl(d.grupos, "grupo", "grupos")} e ${pl(d.categorias, "categoria", "categorias")}.` : "O plano padrão já estava completo.");
       await carregar();
     } finally { setCriandoPlano(false); }
@@ -139,7 +140,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   const reativar = async (c: Item) => {
     const r = await fetch(`/api/cadastros/categorias-financeiras/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível reativar.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível reativar. Tente de novo.", "erro"); return; }
     toast("Categoria reativada.");
     await carregar();
   };
@@ -205,14 +206,14 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         {carregando ? (
           <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
         ) : erro ? (
-          <p className="text-sm text-atrasado py-6 text-center">{erro}</p>
+          <ErroAoCarregar oque="as categorias" motivo={erro} onTentar={() => { setCarregando(true); void carregar(); }} />
         ) : aba === "CLASSIFICAR" ? (
-          <div className="pt-3"><AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} /></div>
+          <div className="pt-3"><AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} limparBusca={() => setBusca("")} /></div>
         ) : (
           <Arvore
             tipo={aba} itens={itens} busca={busca} situacao={situacao} abertos={abertos} alternar={alternar}
             podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
-            novo={(grupoId) => abrirNovo(aba, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar}
+            novo={(grupoId) => abrirNovo(aba, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} limparFiltros={() => { setBusca(""); setSituacao("ativas"); }}
           />
         )}
       </div>
@@ -241,8 +242,8 @@ function BotaoIcone({ rotulo, onClick, children, perigo, dados }: { rotulo: stri
   );
 }
 
-function Arvore({ tipo, itens, busca, situacao, abertos, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar }: {
-  tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; abertos: Set<string>; alternar: (id: string) => void;
+function Arvore({ tipo, itens, busca, situacao, abertos, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, limparFiltros }: {
+  limparFiltros: () => void; tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; abertos: Set<string>; alternar: (id: string) => void;
   podeCriar: boolean; podeEditar: boolean; semGrupos: boolean; criandoPlano: boolean; criarPlano: () => void;
   novo: (grupoId: string) => void; editar: (c: Item) => void; excluir: (c: Item) => void; reativar: (c: Item) => void;
 }) {
@@ -277,10 +278,9 @@ function Arvore({ tipo, itens, busca, situacao, abertos, alternar, podeCriar, po
   if (vazio) {
     return (
       <div className="border border-t-0 border-surface-border rounded-b-lg p-6 text-center space-y-3" data-plano-vazio>
-        <p className="text-sm text-ink-muted">
-          {busca ? `Nenhuma categoria ${deTipo(tipo)}${situacao === "inativas" ? " inativa" : ""} com “${busca}”.`
-            : situacao === "inativas" ? `Nenhuma categoria ${deTipo(tipo)} inativa.` : `Nenhuma categoria ${deTipo(tipo)} ainda.`}
-        </p>
+        {busca || situacao === "inativas"
+          ? <SemResultado compacto busca={busca} frase={busca ? undefined : `Nenhuma categoria ${deTipo(tipo)} inativa.`} onLimpar={limparFiltros} />
+          : <PrimeiraVez compacto frase={`Nenhuma categoria ${deTipo(tipo)}.`} />}
         {!busca && situacao !== "inativas" && semGrupos && podeCriar && (
           <Button onClick={criarPlano} loading={criandoPlano} data-criar-plano>
             <Sparkles className="w-4 h-4" /> Criar o plano padrão
@@ -347,7 +347,8 @@ function Arvore({ tipo, itens, busca, situacao, abertos, alternar, podeCriar, po
 
 interface Escolha { marcada: boolean; tipo: TipoCategoria | ""; grupoId: string }
 
-function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }: {
+function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar, limparBusca }: {
+  limparBusca: () => void;
   itens: Item[]; pendentes: Item[]; uso: Record<string, UsoCategoria>; busca: string; podeEditar: boolean; aoAplicar: () => Promise<void>;
 }) {
   const grupos = useMemo(() => itens.filter((c) => c.grupo && c.ativo !== false), [itens]);
@@ -378,7 +379,7 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
         body: JSON.stringify({ itens: marcadas.map((c) => ({ id: c.id, tipo: de(c).tipo, grupoId: de(c).grupoId || null })) }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível classificar.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível classificar. Tente de novo.", "erro"); return; }
       toast(`${pl(d.classificadas, "categoria classificada", "categorias classificadas")}.`);
       setEscolhas({});
       await aoAplicar();
@@ -430,7 +431,7 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
               </li>
             );
           })}
-          {!visiveis.length && <li className="p-6 text-center text-sm text-ink-muted">Nenhuma categoria com “{busca}”.</li>}
+          {!visiveis.length && <li><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={limparBusca} /></li>}
         </ul>
       </div>
       {podeEditar && (
@@ -495,7 +496,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
       body: JSON.stringify({ nome: v.nome, codigo: v.codigo || null, tipo: f.tipo, grupo: true }),
     });
     const d = await r.json().catch(() => null);
-    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o grupo.");
+    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o grupo. Tente de novo.");
     aoCriarGrupo(d);
     return { value: d.id as string, label: rotuloGrupo(d) };
   };

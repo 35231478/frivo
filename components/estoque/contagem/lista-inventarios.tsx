@@ -8,11 +8,12 @@ import { BarraFiltros } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { Dica } from "@/components/ui/dica";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { JanelaCancelar, JanelaTrocarQuemConta, useExcluirInventario } from "@/components/estoque/contagem/acoes-contagem";
 import { ABAS_INVENTARIO, ROTULO_SITUACAO_CONTAGEM, type AbaInventario, type SituacaoContagem } from "@/lib/estoque/contagem";
@@ -51,9 +52,14 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
   const { navegar, setBusca, pendente } = useListaUrl();
   const botoes: BotaoDoTopo[] = gestor ? [NOVO_PLANILHA] : [];
   const vazia = (
-    <ListaVazia mensagem={contagem.todos ? "Nenhum inventário nesta aba." : gestor ? "Nenhum inventário encontrado." : "Nenhum inventário a contar."} busca={sp.get("q") || undefined}
-      onLimpar={() => { setBusca(""); navegar({ q: null }); }}
-      acao={periodo.tipo !== "todos" ? <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button> : undefined} />
+    !contagem.todos && !sp.get("q") && periodo.tipo === "todos" ? (
+      <PrimeiraVez frase={gestor ? "Nenhum inventário feito." : "Nenhum inventário a contar."}
+        acao={gestor && <AcaoVazio rotulo="Novo inventário" href="/estoque/contagens/nova" />} />
+    ) : (
+      <SemResultado busca={sp.get("q")} frase={sp.get("q") ? undefined : contagem.todos ? "Nenhum inventário nesta aba." : gestor ? "Nenhum inventário no período." : "Nenhum inventário a contar no período."}
+        onLimpar={() => { setBusca(""); navegar({ q: null, aba: null, pagina: null }); }}
+        acao={periodo.tipo !== "todos" && <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>} />
+    )
   );
   return (
     <div className="space-y-3" data-contagens>

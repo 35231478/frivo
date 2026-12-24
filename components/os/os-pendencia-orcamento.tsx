@@ -155,7 +155,7 @@ function FormDispensa({ osId, aoCancelar, aoDispensar }: { osId: string; aoCance
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "dispensar", motivo: motivo.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível dispensar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível dispensar. Tente de novo."); return; }
       await aoDispensar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

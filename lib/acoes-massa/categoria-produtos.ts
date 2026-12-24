@@ -15,7 +15,7 @@ export function prepararDefinirCategoria(entrada: Record<string, unknown>): { ok
   if (estranhos.length) return { ok: false, erro: `Campo não permitido: ${estranhos.join(", ")}.` };
   const v = entrada.categoriaProdutoId;
   if (v === undefined) return { ok: false, erro: "Escolha a categoria (ou “Sem categoria”)." };
-  if (v !== null && (typeof v !== "string" || v.length > 40)) return { ok: false, erro: "Categoria de produto inválida." };
+  if (v !== null && (typeof v !== "string" || v.length > 40)) return { ok: false, erro: "Categoria de produto inválida. Escolha outra." };
   return { ok: true, dados: { categoriaProdutoId: typeof v === "string" && v.trim() ? v.trim() : null } };
 }
 

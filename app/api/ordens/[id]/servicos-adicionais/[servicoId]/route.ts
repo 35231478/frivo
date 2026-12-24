@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const parsed = schema.safeParse(corpo);
   if (!parsed.success) return NextResponse.json({ erro: "Situação de cobrança inválida." }, { status: 400 });
   const s = await prisma.servicoAdicional.findFirst({ where: { id: servicoId, ordemServicoId: id, empresaId: guard.session.user.empresaId }, select: { id: true, descricao: true, statusCobranca: true, valor: true } });
-  if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado" }, { status: 404 });
+  if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado. Atualize a página." }, { status: 404 });
   const { statusCobranca, valor } = parsed.data;
   if (statusCobranca === "COBRAR" && !valor && !s.valor) {
     return NextResponse.json({ erro: "Informe o preço do serviço adicional para marcar \"Cobrar\"." }, { status: 400 });
@@ -70,7 +70,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
 async function corrigirOuExcluir(u: { id: string; empresaId: string }, osId: string, servicoId: string, descricao: string | null) {
   const onde = { id: servicoId, ordemServicoId: osId, empresaId: u.empresaId };
   const s = await prisma.servicoAdicional.findFirst({ where: onde, select: { descricao: true, statusCobranca: true } });
-  if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado" }, { status: 404 });
+  if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado. Atualize a página." }, { status: 404 });
   const n = await prisma.$transaction(async (tx) => {
     const livre = { ...onde, statusCobranca: "A_AVALIAR" as const };
     const { count } = descricao === null ? await tx.servicoAdicional.deleteMany({ where: livre }) : await tx.servicoAdicional.updateMany({ where: livre, data: { descricao } });

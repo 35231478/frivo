@@ -45,7 +45,7 @@ export function EnvioRelatorioAtividade({ osId, atividadeId, concluida, envios, 
     try {
       const r = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}/envio-relatorio`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reenviar: e.id }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { janela?.fechar(); toast(d.erro ?? "Não foi possível reenviar.", "erro"); return; }
+      if (!r.ok) { janela?.fechar(); toast(d.erro ?? "Não foi possível reenviar. Tente de novo.", "erro"); return; }
       const [novo] = d.envios ?? [];
       if (novo?.whatsappUrl) janela?.ir(novo.whatsappUrl);
       else janela?.fechar();

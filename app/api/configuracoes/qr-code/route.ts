@@ -26,7 +26,7 @@ const qrConfigSchema = z.object({
 
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const empresaId = session.user!.empresaId;
 
   const config = await prisma.configuracao.findUnique({ where: { empresaId }, select: { qrConfig: true } });
@@ -35,11 +35,11 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   // Permissão, não role: quem tem "Configurações > Gerenciar" no perfil também pode (I5)
   if (!pode(session.user!.permissoes, "configuracoes", "gerenciar", session.user!.role)) {
-    return NextResponse.json({ erro: "Sem permissão para alterar configurações." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para alterar configurações. Fale com o administrador." }, { status: 403 });
   }
 
   const empresaId = session.user!.empresaId;
@@ -48,7 +48,7 @@ export async function PUT(req: NextRequest) {
   if (desligado) return desligado;
   const parsed = qrConfigSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
 
   await prisma.configuracao.upsert({

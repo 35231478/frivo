@@ -131,7 +131,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
       const r = await fetch("/api/fiscal/emitente/testar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (d.emitente) setE(d.emitente);
-      setMsg({ tipo: d.ok ? "ok" : "erro", texto: d.mensagem ?? d.erro ?? "Não foi possível testar." });
+      setMsg({ tipo: d.ok ? "ok" : "erro", texto: d.mensagem ?? d.erro ?? "Não foi possível testar. Tente de novo." });
     } catch { setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." }); } finally { setOcupado(null); }
   }
 

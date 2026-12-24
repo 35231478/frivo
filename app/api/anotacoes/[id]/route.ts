@@ -17,9 +17,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (g.erro) return g.resposta;
   const { id } = await params;
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await atualizarAnotacao(g.quem, id, parsed.data);
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.erro === "Anotação não encontrada." ? 404 : 400 });
+  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.erro?.startsWith("Anotação não encontrada") ? 404 : 400 });
   return NextResponse.json({ ok: true });
 }
 

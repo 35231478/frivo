@@ -170,13 +170,23 @@ describe("BarraFiltros", () => {
     expect($("[data-painel-filtros]")).toBeNull();
     expect(navegar).not.toHaveBeenCalled(); // sem valor na URL, só fecha
   });
-  it("filtros com valor na URL aparecem sozinhos e marcados; o botão conta os ativos (busca e período não contam); × num ativo zera os parâmetros dele", async () => {
+  it("filtros com valor na URL viram etiqueta; o botão conta os ativos (busca e período não contam); o nome abre o campo e o × zera os parâmetros dele", async () => {
     await barra("mes=2026-10&status=ABERTA&valorMin=10&q=hospital&pagina=3");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["status", "valor"]);
-    expect($$("[data-filtro-caixa][data-filtro-ativo]")).toHaveLength(2);
+    expect($$("[data-etiqueta-filtro]").map((c) => c.getAttribute("data-etiqueta-filtro"))).toEqual(["status", "valor"]);
+    expect($$("[data-filtro-caixa]")).toHaveLength(0);
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
-    await clicar($("[data-fechar-filtro=valor]"));
+    await clicar($("[data-etiqueta-filtro=valor] button"));
+    expect($$("[data-filtro-caixa][data-filtro-ativo]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["valor"]);
+    await clicar($("[data-tirar-etiqueta=valor]"));
     expect(ultimo()).toEqual({ valorMin: null, valorMax: null });
+    expect($$("[data-filtro-caixa]")).toHaveLength(0);
+  });
+  it("com um filtro só, ele fica à vista com o nome e vale na hora; o botão 'Mais filtros' não existe", async () => {
+    await barra("", [{ id: "status", label: "Status", params: ["status"], render: () => createElement("button", { "data-escolher": true, onClick: () => navegar({ status: "ABERTA" }) }, "Todos") }]);
+    expect($("[data-mais-filtros]")).toBeNull();
+    expect(txt($("[data-filtro-unico=status] > span"))).toBe("Status");
+    await clicar($("[data-escolher]"));
+    expect(ultimo()).toEqual({ status: "ABERTA" });
   });
   it("'Limpar filtros' zera todos os filtros + a busca e deixa o período; só a busca ativa também libera; sem filtros não há 'Mais filtros'", async () => {
     await barra("mes=2026-10&status=ABERTA&clienteId=c1&q=hospital");

@@ -24,6 +24,7 @@ import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/p
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
@@ -84,7 +85,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
     try {
       const res = await fetch(url, { cache: "no-store" });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar o cronograma."); return; }
+      if (!res.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar o cronograma. Tente de novo."); return; }
       setDados(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [url]);
@@ -96,12 +97,12 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
     try {
       const res = await fetch(`${url}/${item.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir o item.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir o item. Tente de novo.", "erro"); return; }
       setDados(d.cronograma); toast("Item excluído do cronograma.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
-  if (erro && !dados) return <p data-erro-cronograma className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>;
+  if (erro && !dados) return <ErroAoCarregar oque="o cronograma" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} data-erro-cronograma />;
   if (!dados) return <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando o cronograma…</p>;
 
   const pendente = temPendencia(dados.previa);
@@ -133,7 +134,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
           {!somenteLeitura && <Button type="button" size="sm" onClick={() => setEditando("novo")} data-novo-item><Plus className="w-4 h-4" /> Novo item</Button>}
         </div>
         {semItens ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-itens>Nenhum item no cronograma.{!somenteLeitura && " Crie o primeiro em “Novo item”."}</p>
+          <PrimeiraVez compacto frase="Nenhum item no cronograma." texto={somenteLeitura ? undefined : "O primeiro sai em Novo item."} data-sem-itens />
         ) : (
           <>
             <div className="hidden md:block overflow-x-auto">
@@ -212,7 +213,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
           </p>
         )}
         {dados.ordens.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-os>Nenhuma OS gerada por este cronograma.</p>
+          <PrimeiraVez compacto frase="Nenhuma OS gerada por este cronograma." data-sem-os />
         ) : (
           <ListaDeOs ordens={dados.ordens} podeAbrir={pode("ordens", "visualizar")} />
         )}
@@ -343,7 +344,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item. Tente de novo."); return; }
       const geradas = d.gerado ? textoResultado(d.gerado) : "";
       onSalvo(d.cronograma, `Item ${item ? "salvo" : "criado"}.${geradas ? ` ${geradas}.` : ""}${d.osExecutor ?? ""}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -444,7 +445,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
     try {
       const res = await fetch(`${url}/reagendar`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível reagendar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível reagendar. Tente de novo."); return; }
       const texto = textoResultado(d.resultado);
       const n = Number(d.resultado.aCancelar) || 0;
       const resta = n ? ` ${plural(n, "OS ficou", "OS ficaram")} sem equipamento, à espera de quem pode cancelar OS.` : "";

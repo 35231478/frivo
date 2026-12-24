@@ -11,7 +11,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { id } = await params, u = g.session.user!;
   const recusa = recusaRegraDeReceita(u, parsed.data.tipo) ?? recusaRegraDeReceita(u, await tipoDaRegra(u.empresaId, id));
   if (recusa) return recusa;
@@ -26,6 +26,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { id } = await params, u = g.session.user!;
   const recusa = recusaRegraDeReceita(u, await tipoDaRegra(u.empresaId, id));
   if (recusa) return recusa;
-  if (!(await excluirAutomacao(u.empresaId, id, prisma, "DOCUMENTO"))) return NextResponse.json({ erro: "Automação não encontrada." }, { status: 404 });
+  if (!(await excluirAutomacao(u.empresaId, id, prisma, "DOCUMENTO"))) return NextResponse.json({ erro: "Automação não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
