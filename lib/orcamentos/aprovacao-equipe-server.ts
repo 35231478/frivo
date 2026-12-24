@@ -31,8 +31,10 @@ export async function registrarAprovacaoDaEquipe(
     },
   });
   if (r.count !== 1) return { ok: false, status: 409, erro: "O orçamento mudou durante o registro. Atualize a página." };
-  await registrarEvento({ empresaId, orcamentoId: o.id, tipo: "APROVADO", usuarioId: quem.id, detalhe: detalheAprovacaoEquipe(d, quem.nome) });
-  // COM-1: a comissão do vendedor nasce na aprovação, congelada (regra e valor de hoje)
-  await comissoesNaAprovacao(empresaId, o.id);
+  await Promise.all([
+    registrarEvento({ empresaId, orcamentoId: o.id, tipo: "APROVADO", usuarioId: quem.id, detalhe: detalheAprovacaoEquipe(d, quem.nome) }),
+    // COM-1: a comissão do vendedor nasce na aprovação, congelada (regra e valor de hoje)
+    comissoesNaAprovacao(empresaId, o.id),
+  ]);
   return { ok: true };
 }
