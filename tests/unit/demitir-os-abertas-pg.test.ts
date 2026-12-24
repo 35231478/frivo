@@ -62,6 +62,17 @@ describe.skipIf(!URL_PG)("demitir o técnico com OS em aberto (PostgreSQL real)"
     expect(await semTecnico()).toEqual([]);
   });
 
+  it("Inativar pela ficha (PUT com a situação) e pelo botão (DELETE) seguem valendo", async () => {
+    const rota = await import("@/app/api/tecnicos/[id]/route");
+    const ativo = async () => (await prisma.tecnico.findUnique({ where: { id: "t1" } })).ativo;
+    const put = await rota.PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify({ nome: "Rui Exemplo", cpf: "52998224725", telefone: "47999990000", email: "rui@x.com", statusColaborador: "INATIVO" }) }), ctx("t1"));
+    expect(put.status, JSON.stringify(await put.clone().json())).toBe(200);
+    expect(await ativo()).toBe(false);
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { ativo: true, statusColaborador: "ATIVO" } });
+    const del = await rota.DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE", body: JSON.stringify({ inativarUsuario: true }) }), ctx("t1"));
+    expect([del.status, (await del.json()).usuarioInativado, await ativo()]).toEqual([200, true, false]);
+  });
+
   it("inativar o login junto: opcional, e só com Configurações › gerenciar (sem ela, nada muda)", async () => {
     const usuario = async () => (await prisma.usuario.findUnique({ where: { id: "uT" } })).ativo;
     const tecnico = async () => (await prisma.tecnico.findUnique({ where: { id: "t1" } })).ativo;
