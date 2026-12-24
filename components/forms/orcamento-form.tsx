@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
+import type { AjustePedido } from "@/lib/orcamentos/ajuste";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { lerErroDaApi, type ErrosDeCampo } from "@/lib/forms/erros";
 import { Dica } from "@/components/ui/dica";
@@ -30,6 +32,9 @@ import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salv
 import {
   BlocoRecolhido, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
 } from "@/components/orcamento/venda-campos";
+import type { VendaGuardada } from "@/components/orcamento/venda-campos";
+import { RascunhoRecuperado, useGuardarRascunho } from "@/components/orcamento/rascunho-do-aparelho";
+import { apagarRascunho, chaveDoRascunho, lerRascunho, type Rascunho } from "@/lib/orcamentos/rascunho-aparelho";
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
 import type { PerfilNfe } from "@/lib/nfe/natureza-sugerida";
@@ -55,7 +60,7 @@ import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salv
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
+import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { SeletorLocal } from "@/components/ui/seletor-local";
@@ -74,6 +79,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -187,6 +193,8 @@ interface OrcamentoFormProps {
   /** "Levar ao orçamento" (Elaborar com a IA): as linhas da lista dos documentos entram no fim das tabelas, marcadas;
    * só ficam no orçamento se a pessoa salvar, e aí viram "levadas" na lista */
   itensDosDocumentos?: LinhaDosDocumentos[];
+  /** O que o cliente pediu pelo link e ainda não foi respondido */
+  ajuste?: AjustePedido | null;
   /** Da OS de origem: tipo, unidade e equipamento principal (prévia do nome automático) */
   contextoNome?: Omit<ContextoNomeOrcamento, "cliente" | "itens">;
   /**
@@ -304,7 +312,35 @@ function toInputDate(d: Date | string | null | undefined): string {
   return d ? chaveDiaCivil(d) : "";
 }
 
-export function OrcamentoForm({
+/** O que o rascunho do aparelho guarda (lib/orcamentos/rascunho-aparelho): os campos digitáveis, do jeito que estão na tela */
+interface DadosDoRascunho {
+  modoVenda: ModoVenda; tipo: TipoOrcamento; parcelas: number; enviarAoSalvar: boolean; proposta: PropostaState; nome: string;
+  escolhaCliente: string; nomeEscolhido: string | null; descricao: string; prazoExecucao: string; formaPagamento: string; observacao: string;
+  garantiaServico: string; garantiaPecas: string; naoIncluso: string; normas: string[]; unidadeId: string; contatoClienteId: string;
+  validadeEm: string; frete: number; issAliquota: number; atualizarIss: boolean; servicos: ItemTabela[]; produtos: ItemTabela[]; ordensIds: string[];
+  motivoPrecoTabela: string; desconto: Desconto | null; querDetalhar: boolean; tipoPedido: TipoItemSimples; venda: VendaGuardada;
+}
+interface GuardadoNoAparelho { chave: string | null; rascunho: Rascunho<DadosDoRascunho> | null; descartar: () => void }
+
+/** O formulário com o rascunho do aparelho: a página recarregada (o celular troca de aplicativo e mata a aba) volta preenchida */
+export function OrcamentoForm(props: OrcamentoFormProps) {
+  const { empresaId, usuarioId } = usePermissoes();
+  const [guardado, setGuardado] = useState<{ vez: number; chave: string | null; rascunho: Rascunho<DadosDoRascunho> | null }>({ vez: 0, chave: null, rascunho: null });
+  // Dentro da OS (gaveta) o endereço é o da OS: ali não guarda
+  const guarda = !props.embutido;
+  const versao = props.inicial?.versao ?? null;
+  useEffect(() => {
+    const chave = guarda ? chaveDoRascunho(empresaId, usuarioId, window.location.pathname + window.location.search) : null;
+    if (!chave) return;
+    const rascunho = lerRascunho<DadosDoRascunho>(chave, versao);
+    setGuardado((g) => ({ vez: rascunho ? g.vez + 1 : g.vez, chave, rascunho }));
+  }, [guarda, empresaId, usuarioId, versao]);
+  const descartar = () => { apagarRascunho(guardado.chave); setGuardado((g) => ({ ...g, vez: g.vez + 1, rascunho: null })); };
+  return <Formulario key={guardado.vez} {...props} guardado={{ chave: guardado.chave, rascunho: guardado.rascunho, descartar }} />;
+}
+
+function Formulario({
+  guardado,
   mode,
   clientes: clientesIniciais,
   catalogoServicos: servicosIniciais,
@@ -318,7 +354,7 @@ export function OrcamentoForm({
   issAliquota: issAliquotaEmpresa = 0,
   regraIss,
   iaDisponivel = false,
-  itensDosDocumentos,
+  itensDosDocumentos, ajuste,
   contextoNome,
   embutido,
   vendaInicial,
@@ -341,7 +377,8 @@ export function OrcamentoForm({
   retornoProgramado,
   copiaDe,
   emailAtivo = false,
-}: OrcamentoFormProps) {
+}: OrcamentoFormProps & { guardado: GuardadoNoAparelho }) {
+  const r = guardado.rascunho?.dados;
   const router = useRouter();
   const idForm = useIdDoForm();
 
@@ -378,34 +415,34 @@ export function OrcamentoForm({
   // a venda avulsa sem a permissão de aprovar abre como Orçamento (a opção fica travada)
   const vendaPedida: ModoVenda | null = mode === "novo" && !embutido && vendaInicial
     ? (vendaInicial === "AVULSA" && !podeAprovarVenda ? "ORCAMENTO" : vendaInicial) : null;
-  const [tipo, setTipo] = useState<TipoOrcamento>(embutido ? "COMUM" : vendaPedida ? (vendaPedida === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM") : inicial?.tipo ?? "COMUM");
+  const [tipo, setTipo] = useState<TipoOrcamento>(r ? r.tipo : embutido ? "COMUM" : vendaPedida ? (vendaPedida === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM") : inicial?.tipo ?? "COMUM");
   // Tipo da venda (como no Conta Azul): Orçamento (aguarda o cliente), Venda avulsa (já aprovada ao salvar) ou Venda
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
-  const [modoVenda, setModoVenda] = useState<ModoVenda>(criarVenda || aprovada ? "AVULSA" : vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
+  const [modoVenda, setModoVenda] = useState<ModoVenda>(r ? r.modoVenda : criarVenda || aprovada ? "AVULSA" : vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
   const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
   const mudarModo = (m: ModoVenda) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); };
   // Contrato direto: o formulário dele, criado em Contratos (só Contratos › Criar)
   const contratoDireto = !!contrato && mode === "novo" && !embutido;
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
-  const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
+  const [parcelas, setParcelas] = useState<number>(r ? r.parcelas : inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
-  const [enviarAoSalvar, setEnviarAoSalvar] = useState(false);
+  const [enviarAoSalvar, setEnviarAoSalvar] = useState(r?.enviarAoSalvar ?? false);
   // RT/ART valem nos dois tipos; o orçamento novo nasce com o RT padrão da empresa
   const [proposta, setProposta] = useState<PropostaState>(
-    inicial ? propostaInicialToState(inicial.proposta) : { ...PROPOSTA_VAZIA, responsavelTecnicoId: padroes?.responsavelTecnicoId ?? "" },
+    r ? r.proposta : inicial ? propostaInicialToState(inicial.proposta) : { ...PROPOSTA_VAZIA, responsavelTecnicoId: padroes?.responsavelTecnicoId ?? "" },
   );
   const [equipamentos, setEquipamentos] = useState<EquipamentoOpt[]>([]);
   const [versaoEquipamentos, setVersaoEquipamentos] = useState(0); // o lote cadastrado na proposta: relê a lista
   const patchProposta = (patch: Partial<PropostaState>) => setProposta((p) => ({ ...p, ...patch }));
 
-  const [nome, setNome] = useState(inicial?.nome ?? nomeInicial ?? "");
+  const [nome, setNome] = useState(r?.nome ?? inicial?.nome ?? nomeInicial ?? "");
   // Cadastro único, fase 2: o valor do campo (pode vir com prefixo de quem ainda não é Cliente) e o cliente que já
   // existe por trás dele, para buscar locais, contatos e a tabela de preço
-  const [escolhaCliente, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  const [escolhaCliente, setClienteId] = useState(r?.escolhaCliente ?? inicial?.clienteId ?? clienteIdInicial ?? "");
   const clienteId = clienteDaEscolha(escolhaCliente);
-  const [nomeEscolhido, setNomeEscolhido] = useState<string | null>(null);
+  const [nomeEscolhido, setNomeEscolhido] = useState<string | null>(r?.nomeEscolhido ?? null);
   // Anotações 01/12 (D): trocou o cliente — a ART escolhida era do outro (o efeito fica depois do estado da proposta)
   const clienteDaArt = useRef(clienteId);
   useEffect(() => {
@@ -414,9 +451,9 @@ export function OrcamentoForm({
     // Os equipamentos cobertos também eram do outro cliente (o clone que troca de cliente começa sem eles)
     setProposta((p) => (p.artId || p.equipamentosCobertos?.length ? { ...p, artId: "", artNumero: "", equipamentosCobertos: [] } : p));
   }, [clienteId]);
-  const [descricao, setDescricao] = useState(inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
-  const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
-  const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? "");
+  const [descricao, setDescricao] = useState(r ? r.descricao : inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
+  const [prazoExecucao, setPrazoExecucao] = useState(r?.prazoExecucao ?? inicial?.prazoExecucao ?? "");
+  const [formaPagamento, setFormaPagamento] = useState(r?.formaPagamento ?? inicial?.formaPagamento ?? "");
   // A forma "Parcelado no boleto em Nx" e a condição de pagamento dizem o mesmo número, no documento e na cobrança
   const mudarForma = (t: string) => {
     setFormaPagamento(t);
@@ -426,15 +463,15 @@ export function OrcamentoForm({
     return true;
   };
   const mudarParcelas = (n: number) => { setParcelas(n); if (tipo === "COMUM") setFormaPagamento((t) => formaComParcelas(t, n)); };
-  const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
+  const [observacao, setObservacao] = useState(r?.observacao ?? inicial?.observacao ?? "");
   // Novo: garantias, não incluso e normas vêm dos padrões de Configurações; edição: os gravados
-  const [garantiaServico, setGarantiaServico] = useState((inicial ? inicial.garantiaServico : padroes?.garantiaServico) ?? "");
-  const [garantiaPecas, setGarantiaPecas] = useState((inicial ? inicial.garantiaPecas : padroes?.garantiaPecas) ?? "");
-  const [naoIncluso, setNaoIncluso] = useState((inicial ? inicial.naoIncluso : padroes?.naoIncluso) ?? "");
-  const [normas, setNormas] = useState<string[]>((inicial ? inicial.normas : padroes?.normas) ?? []);
+  const [garantiaServico, setGarantiaServico] = useState(r?.garantiaServico ?? (inicial ? inicial.garantiaServico : padroes?.garantiaServico) ?? "");
+  const [garantiaPecas, setGarantiaPecas] = useState(r?.garantiaPecas ?? (inicial ? inicial.garantiaPecas : padroes?.garantiaPecas) ?? "");
+  const [naoIncluso, setNaoIncluso] = useState(r?.naoIncluso ?? (inicial ? inicial.naoIncluso : padroes?.naoIncluso) ?? "");
+  const [normas, setNormas] = useState<string[]>(r?.normas ?? (inicial ? inicial.normas : padroes?.normas) ?? []);
   // Destinatário ("Para:"): unidade do cliente e contato A/C
-  const [unidadeId, setUnidadeId] = useState((inicial ? inicial.unidadeId : destinatarioInicial?.unidadeId) ?? "");
-  const [contatoClienteId, setContatoClienteId] = useState((inicial ? inicial.contatoClienteId : destinatarioInicial?.contatoClienteId) ?? "");
+  const [unidadeId, setUnidadeId] = useState(r?.unidadeId ?? (inicial ? inicial.unidadeId : destinatarioInicial?.unidadeId) ?? "");
+  const [contatoClienteId, setContatoClienteId] = useState(r?.contatoClienteId ?? (inicial ? inicial.contatoClienteId : destinatarioInicial?.contatoClienteId) ?? "");
   const [destinos, setDestinos] = useState<OpcoesDestinatario>({ unidades: [], contatos: [] });
   // Unidade ou contato corrigido daqui (edição no contexto): as listas do "Para:" são lidas de novo
   const [versaoDestinos, setVersaoDestinos] = useState(0);
@@ -442,12 +479,12 @@ export function OrcamentoForm({
   // Validade: no novo, a data de hoje (a do orçamento) + os dias do padrão (Configurações; 10) — editável
   const diasValidade = padroes?.validadeDias ?? DIAS_VALIDADE_PADRAO;
   const [validadeEm, setValidadeEm] = useState(
-    inicial && !copiaDe ? toInputDate(inicial.validadeEm ?? null) : validadePadrao(chaveHojeBR(), diasValidade),
+    r ? r.validadeEm : inicial && !copiaDe ? toInputDate(inicial.validadeEm ?? null) : validadePadrao(chaveHojeBR(), diasValidade),
   );
-  const [frete, setFrete] = useState(Number(inicial?.frete ?? 0));
+  const [frete, setFrete] = useState(r?.frete ?? Number(inicial?.frete ?? 0));
   // ISS: novo = a da empresa; edição = a congelada no orçamento (até alguém pedir a atual)
-  const [issAliquota, setIssAliquota] = useState(inicial ? Number(inicial.issAliquota ?? 0) : issAliquotaEmpresa);
-  const [atualizarIss, setAtualizarIss] = useState(false);
+  const [issAliquota, setIssAliquota] = useState(r ? r.issAliquota : inicial ? Number(inicial.issAliquota ?? 0) : issAliquotaEmpresa);
+  const [atualizarIss, setAtualizarIss] = useState(r?.atualizarIss ?? false);
   // IA: texto sugerido aguardando decisão (nunca substitui a descrição sem o usuário pedir)
   const [gerandoIa, setGerandoIa] = useState(false);
   const [sugestaoIa, setSugestaoIa] = useState<string | null>(null);
@@ -460,22 +497,23 @@ export function OrcamentoForm({
     return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo, observacao: s.observacao ?? null, metrosMedidos: s.metros ?? null }];
   }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
+    r ? r.servicos :
     // valorGravado: o preço já salvo (a tabela do cliente não o troca ao abrir; ver lib/precos/trava-tabela)
     // Clone: as linhas são novas (sem valorGravado), então o item que está na tabela do cliente escolhido segue a tabela
     [...(inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: copiaDe ? undefined : Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais)),
       ...linhasDosDocumentos(itensDosDocumentos ?? [], "SERVICO", catalogoServicos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [produtos, setProdutos] = useState<ItemTabela[]>(
-    [...(inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: copiaDe ? undefined : Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais)),
+    r ? r.produtos : [...(inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: copiaDe ? undefined : Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais)),
       ...linhasDosDocumentos(itensDosDocumentos ?? [], "PRODUTO", catalogoProdutos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [ordensIds, setOrdensIds] = useState<string[]>(
-    inicial?.ordensServicoIds ?? (osInicialId ? [osInicialId] : []),
+    r?.ordensIds ?? inicial?.ordensServicoIds ?? (osInicialId ? [osInicialId] : []),
   );
 
   // ERRO NO CAMPO: cada erro no campo dele (cliente, linhas da tabela, valor mensal, motivo); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // A tabela de preços do cliente (ou nenhuma = catálogo geral). Trocar o cliente busca de novo: a tabela
   // (ou a ausência dela) é sempre a do cliente escolhido agora. `tabelaInativa`: ligada mas inativa (valem os preços
   // padrão, e a tela avisa). `tabelaDoClienteId`: decide o que a busca oferece (lib/precos/catalogo-cliente)
@@ -567,12 +605,21 @@ export function OrcamentoForm({
   const verCusto = pode("orcamentos", "verCusto") && situacao?.verCusto !== false;
   // Preço que vem da tabela do cliente: travado; com "Alterar preço de tabela", editável com motivo (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = pode("orcamentos", "alterarPrecoTabela");
-  const [motivoPrecoTabela, setMotivoPrecoTabela] = useState("");
+  const [motivoPrecoTabela, setMotivoPrecoTabela] = useState(r?.motivoPrecoTabela ?? "");
   // Ao abrir um orçamento salvo (ou trocar de cliente), os itens que estão na tabela do cliente ficam marcados
   // (sem tabela — cliente novo sem tabela — os itens marcados pela tabela do cliente anterior destravam)
+  // Rascunho recuperado: o item da tabela volta com o preço que a pessoa já tinha trocado (a tabela chega depois da tela)
+  const aguardaTabela = useRef(!!r);
   useEffect(() => {
-    setServicos((prev) => marcarItensDaTabela(prev, tabelaPreco?.itens, podeAlterarPrecoTabela));
-    setProdutos((prev) => marcarItensDaTabela(prev, tabelaPreco?.itens, podeAlterarPrecoTabela));
+    if (aguardaTabela.current && !tabelaPreco) return;
+    const mantem = aguardaTabela.current && podeAlterarPrecoTabela;
+    aguardaTabela.current = false;
+    const marcar = (prev: ItemTabela[]) => {
+      const marcados = marcarItensDaTabela(prev, tabelaPreco?.itens, podeAlterarPrecoTabela);
+      return mantem ? marcados.map((m, i) => (m.origemPreco === "contrato" && prev[i].origemPreco === "contrato" ? { ...m, valorUnitario: prev[i].valorUnitario, valorTotal: prev[i].valorTotal } : m)) : marcados;
+    };
+    setServicos(marcar);
+    setProdutos(marcar);
   }, [tabelaPreco, podeAlterarPrecoTabela]);
   // O preço que o servidor compara (lib/precos/trava-tabela-server › precoComparavelDoServico): no serviço com o
   // total digitado à mão, o unitário efetivo — assim a tela pede o motivo nos mesmos casos que o servidor
@@ -595,7 +642,7 @@ export function OrcamentoForm({
     descontoServicos: Number(inicial?.descontoServicos ?? 0), tipoDescontoServicos: inicial?.tipoDescontoServicos ?? "VALOR" as TipoDesconto,
     descontoProdutos: Number(inicial?.descontoProdutos ?? 0), tipoDescontoProdutos: inicial?.tipoDescontoProdutos ?? "VALOR" as TipoDesconto,
   });
-  const [desconto, setDesconto] = useState<Desconto | null>(() => descontoUnicoDe(descontoGravado, subtotalServicos, subtotalProdutos));
+  const [desconto, setDesconto] = useState<Desconto | null>(() => r ? r.desconto : descontoUnicoDe(descontoGravado, subtotalServicos, subtotalProdutos));
   const descontos = desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
   // O frete é da venda de produto; já digitado, continua à vista mesmo sem produto na lista
   const comFrete = !embutido && tipo !== "PROPOSTA_CONTRATO" && (frete > 0 || produtos.length > 0 || pecasDerivadas.length > 0);
@@ -606,7 +653,7 @@ export function OrcamentoForm({
   });
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
-  const venda = useVenda({ modo: modoVenda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
   // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
   const noContrato = contratoDireto && ehRecorrente && podeCriarContrato && venda.situacao === "APROVADA";
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
@@ -630,8 +677,8 @@ export function OrcamentoForm({
   // Detalhar itens (Conta Azul): a venda nova começa só com a descrição e o valor (uma linha livre); com item do cadastro
   // ou mais de uma linha, os itens ficam sempre detalhados
   const linhasDigitadas = [...servicos, ...produtos].filter((l) => l.descricao.trim() || l.valorUnitario || l.catalogoId);
-  const [querDetalhar, setQuerDetalhar] = useState(linhasDigitadas.length > 0 || mode !== "novo");
-  const [tipoPedido, setTipoPedido] = useState<TipoItemSimples>(itemInicial ?? "SERVICO");
+  const [querDetalhar, setQuerDetalhar] = useState(r?.querDetalhar ?? (linhasDigitadas.length > 0 || mode !== "novo"));
+  const [tipoPedido, setTipoPedido] = useState<TipoItemSimples>(r?.tipoPedido ?? itemInicial ?? "SERVICO");
   const motivoDetalhar = linhasDigitadas.length > 1 || linhasDigitadas.some((l) => l.catalogoId || l.materiais?.length || Number(l.quantidade) !== 1)
     ? "Com item do cadastro ou mais de um item, a venda fica detalhada." : null;
   const detalhar = querDetalhar || !!motivoDetalhar;
@@ -666,7 +713,7 @@ export function OrcamentoForm({
     } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
-  const materializouSugeridos = useRef(false);
+  const materializouSugeridos = useRef(!!r);
   useEffect(() => {
     if (materializouSugeridos.current) return;
     materializouSugeridos.current = true;
@@ -677,11 +724,29 @@ export function OrcamentoForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // O que ainda não foi salvo fica no aparelho até salvar ou sair da tela
+  const esquecerRascunho = useGuardarRascunho<DadosDoRascunho>({
+    chave: guardado.chave, versao: inicial?.versao ?? null, recuperado: !!r,
+    dados: {
+      modoVenda, tipo, parcelas, enviarAoSalvar, proposta, nome, escolhaCliente, nomeEscolhido, descricao, prazoExecucao, formaPagamento, observacao,
+      garantiaServico, garantiaPecas, naoIncluso, normas, unidadeId, contatoClienteId, validadeEm, frete, issAliquota, atualizarIss, servicos, produtos,
+      ordensIds, motivoPrecoTabela, desconto, querDetalhar, tipoPedido, venda: venda.paraGuardar,
+    },
+  });
+
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
+  const nomeDoCliente = clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null;
+  const clienteDoNome = useRef(nomeDoCliente);
+  useEffect(() => {
+    if (!nomeDoCliente || nomeDoCliente === clienteDoNome.current) return;
+    const antes = clienteDoNome.current;
+    clienteDoNome.current = nomeDoCliente;
+    setNome((n) => nomeComOutroCliente(n, antes, nomeDoCliente));
+  }, [nomeDoCliente]);
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
-    cliente: clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null,
+    cliente: nomeDoCliente,
     itens: [...servicos, ...produtos].map((i) => i.descricao),
   });
 
@@ -743,6 +808,12 @@ export function OrcamentoForm({
       if (!linhaSimples?.descricao.trim()) faltando.itemDescricao = "Informe a descrição.";
       if (!(Number(linhaSimples?.valorUnitario) > 0)) faltando.itemValor = "Informe o valor.";
     } else if (servicos.length === 0 && produtos.length === 0) faltando.servicos = "Adicione ao menos um serviço ou produto.";
+    // Linha com valor ou observação e sem descrição: ela não ia para o servidor, e o valor sumia sem aviso
+    if (!simples) {
+      const semNome = (l: ItemTabela) => !l.descricao.trim() && !l.derivada && (Number(l.valorUnitario) > 0 || Number(l.valorTotal) > 0 || !!l.observacao?.trim());
+      servicos.forEach((s, i) => { if (semNome(s)) faltando[`servicos.${i}.descricao`] = "Informe a descrição."; });
+      produtos.forEach((p, i) => { if (semNome(p)) faltando[`produtos.${i}.descricao`] = "Informe a descrição."; });
+    }
     // Linha com descrição e sem quantidade: o servidor recusaria sem dizer qual
     servicos.forEach((s, i) => { if (s.descricao.trim() && !(Number(s.quantidade) > 0)) faltando[`servicos.${i}.quantidade`] = "Quantidade maior que zero."; });
     produtos.forEach((p, i) => { if (p.descricao.trim() && !p.derivada && !(Number(p.quantidade) > 0)) faltando[`produtos.${i}.quantidade`] = "Quantidade maior que zero."; });
@@ -859,10 +930,11 @@ export function OrcamentoForm({
       });
     }
 
-    setSalvando(true);
+    if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
     const seguir = (registro: string, comAviso = false) => {
+      vaiSair();
       if (!comAviso && aoImprimir) return void window.location.replace(aoImprimir);
       if (!comAviso && seguinte === "outra") return void window.location.replace(modoVenda === "ORCAMENTO" ? "/orcamentos/novo" : `/orcamentos/novo?venda=${ehAvulsa ? "avulsa" : "recorrente"}`);
       abrirFichaCriada(registro, { substituir: true });
@@ -885,6 +957,7 @@ export function OrcamentoForm({
         return;
       }
       const saved = await res.json();
+      esquecerRascunho();
       // As linhas da lista dos documentos que ficaram no orçamento salvo viram "levadas" (a falha não desfaz o salvar)
       const levadas = [...servicos, ...produtos].flatMap((l) => (l.daLista && l.descricao.trim() ? [l.daLista.iaItemId] : []));
       if (levadas.length && saved?.id) {
@@ -930,7 +1003,7 @@ export function OrcamentoForm({
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 
@@ -1045,7 +1118,7 @@ export function OrcamentoForm({
             value={escolhaCliente}
             onChange={(v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); }}
             disabled={!!embutido}
-            initialLabel={clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? (embutido ? "Cliente da OS" : undefined)}
+            initialLabel={clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? (embutido ? "Cliente da OS" : r?.nomeEscolhido ?? undefined)}
             placeholder="Selecione..."
             nome="clienteId"
           />
@@ -1058,15 +1131,22 @@ export function OrcamentoForm({
       {!embutido && clienteId && <AtalhoDoCliente clienteId={clienteId} inadimplente={!!destinos.cliente?.inadimplente} />}
     </FormField>
   );
-  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} error={validadeEm && validadeEm < chaveHojeBR() ? "Data já passou: o orçamento não será enviado nem aprovado." : undefined} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
       <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
     </FormField>;
+  const observacoesInternas = (
+    <FormField label="Observações internas" dica="Não saem no documento do cliente.">
+      <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} data-observacoes-internas />
+    </FormField>
+  );
   const formulario = (
     <ErrosDoFormulario valor={erros}>
     <form id={idForm} ref={erros.ref} onSubmit={salvar} noValidate className="space-y-6" data-orcamento-form={embutido ? "embutido" : mode}>
 
       {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
       <ResumoDeErros />
+
+      {guardado.rascunho && <RascunhoRecuperado em={guardado.rascunho.em} onDescartar={guardado.descartar} />}
 
       {mode === "novo" && copiaDe && (
         <p className="flex items-start gap-1.5 text-sm text-ink-muted" data-copia-de={copiaDe.codigo}>
@@ -1081,6 +1161,8 @@ export function OrcamentoForm({
           Pedido pelo WhatsApp de {conversaWhatsapp.titulo}: o orçamento fica ligado à conversa.
         </p>
       )}
+
+      {ajuste && <AvisoAjustePedido ajuste={ajuste} editando />}
 
       {mode === "novo" && retornoProgramado && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-do-retorno={retornoProgramado.id}>
@@ -1208,9 +1290,7 @@ export function OrcamentoForm({
             )}
           </div>
           {tipo !== "PROPOSTA_CONTRATO" && campoPrazo}
-          <FormField label="Observações internas">
-            <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} />
-          </FormField>
+          {embutido && observacoesInternas}
         </FormSection>
       </div>
 
@@ -1300,6 +1380,8 @@ export function OrcamentoForm({
             opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />
+          {/* Junto das outras observações, embaixo: em cima, empurrava os itens para fora da tela */}
+          <BlocoRecolhido titulo="Observações internas" aberto={!!observacao?.trim()} dado="observacoes-internas">{observacoesInternas}</BlocoRecolhido>
         </>
       )}
 

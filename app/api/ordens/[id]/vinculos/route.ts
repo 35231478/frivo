@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { buscaDaOs, clienteELocal } from "@/lib/listas/busca-os";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -11,13 +12,13 @@ import type { OsLigada } from "@/lib/os/ficha/vinculos-field";
 
 type Params = { params: Promise<{ id: string }> };
 
-const SELECT_OS = { id: true, numero: true, status: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } as const;
+const SELECT_OS = { id: true, numero: true, status: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } as const;
 type OsResumo = Prisma.OrdemServicoGetPayload<{ select: typeof SELECT_OS }>;
 
-const resumo = (o: OsResumo) => ({
+const resumo = (o: OsResumo, busca = "") => ({
   id: o.id, numero: o.numero, status: o.status,
   titulo: o.descricao ? o.descricao.split("\n")[0].slice(0, 80) : null,
-  cliente: o.cliente?.nomeFantasia || o.cliente?.nome || null,
+  cliente: clienteELocal(o.cliente?.nomeFantasia || o.cliente?.nome, o.unidade?.nome, busca),
 });
 
 /**
@@ -40,16 +41,10 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (buscar) {
     const where: Prisma.OrdemServicoWhereInput = {
       empresaId, id: { not: id },
-      OR: [
-        { numero: { contains: buscar, mode: "insensitive" } },
-        { chamadoNumero: { contains: buscar, mode: "insensitive" } },
-        { descricao: { contains: buscar, mode: "insensitive" } },
-        { cliente: { nome: { contains: buscar, mode: "insensitive" } } },
-        { cliente: { nomeFantasia: { contains: buscar, mode: "insensitive" } } },
-      ],
+      OR: buscaDaOs(buscar),
     };
     const achadas = await prisma.ordemServico.findMany({ where: comEscopo(await ignorarAcento("OrdemServico", empresaId, where), escopo), select: SELECT_OS, orderBy: { criadoEm: "desc" }, take: 8 });
-    return NextResponse.json({ opcoes: achadas.map(resumo) });
+    return NextResponse.json({ opcoes: achadas.map((o) => resumo(o, buscar)) });
   }
 
   const vinculos = await prisma.osVinculo.findMany({

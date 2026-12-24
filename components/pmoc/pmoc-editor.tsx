@@ -55,6 +55,7 @@ import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type Conf
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 import { temAsPalavras } from "@/lib/locais/busca";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -188,6 +189,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const equipamentosDaObra = novo && daObra && form.clienteId === daObra.clienteId ? daObra.equipamentoIds : [];
   const [removerArt, setRemoverArt] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
+  const { comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Erro fica NA TELA (perto do formulário); o que deu certo vira toast, como no resto do painel
   // Erro no campo (docs/erro-no-campo.md): os campos da Identificação são marcados, a faixa do topo é o resumo e
   // o foco vai ao primeiro (abrindo a aba Identificação, se a pessoa está em outra). O erro que não é de campo
@@ -341,7 +343,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       Object.assign(campos, { ...p.campos, ...campos });
       geral = p.geral;
     }
-    if (!validar(campos, geral)) return;
+    if (!validar(campos, geral) || !comecar()) return;
     setSalvando(statusDesejado ?? "salvar");
     try {
       const res = await fetch(novo ? "/api/pmocs" : `/api/pmocs/${pmoc!.id}`, {
@@ -355,7 +357,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           const r = await fetch(`/api/pmocs/${d.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: equipamentosDaObra }) }).catch(() => null);
           if (!r?.ok) toast((r ? (await r.json().catch(() => null))?.erro : null) ?? "Os equipamentos da obra não entraram no plano. Adicione na aba Equipamentos.", "erro");
         }
-        router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return;
+        vaiSair();
+        router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); router.refresh(); return;
       }
       const antes = pmoc!;
       setPmoc(serializar(d)); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
@@ -370,7 +373,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { if (terminar()) setSalvando(null); }
   }
 
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
@@ -441,7 +444,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                     <>
                       <SeparadorMenu />
                       {principal !== "renovar" && <ItemMenu id="renovar" icone={RefreshCw} onClick={() => { fechar(); setAcaoMenu("renovar"); }}>Renovar</ItemMenu>}
-                      <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); copiarPmoc(pmoc.id, router.push); }}>Criar cópia</ItemMenu>
+                      <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); copiarPmoc(pmoc.id, router.push); }}>Clonar</ItemMenu>
                     </>
                   )}
                   {pmoc.ativo && pode("pmoc", "excluir") && (

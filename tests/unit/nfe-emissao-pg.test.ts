@@ -178,6 +178,24 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     expect(plug.chamadas).toHaveLength(0);
   });
 
+  it("a nota soma o que a venda cobra: desconto dos produtos e linha com o total digitado, pelo orçamento e pela receita", async () => {
+    logar("u1", "e1");
+    await prisma.orcamento.create({ data: { id: "orcD", empresaId: "e1", clienteId: "c1", codigo: "ORC-D", nome: "Com desconto", criadoPorId: "u1", status: "APROVADO", tokenPublico: "tok-D", descontoProdutos: 79.56 } });
+    await prisma.orcamentoProduto.createMany({ data: [
+      { orcamentoId: "orcD", produtoId: "pComp", descricao: "Compressor rotativo (fictício)", quantidade: 2, valorUnitario: 2189.9, valorTotal: 4379.8, ordem: 0 },
+      { orcamentoId: "orcD", produtoId: "pTubo", descricao: "Tubo de cobre 1/4 (fictício)", quantidade: 3, valorUnitario: 33.33, valorTotal: 100, ordem: 1 },
+    ] });
+    await prisma.contaReceber.create({ data: { id: "crD", empresaId: "e1", clienteId: "c1", numero: "REC-D", descricao: "Venda com desconto (fictícia)", valor: 4400.24, orcamentoId: "orcD" } });
+    for (const origem of [{ tipo: "ORCAMENTO", id: "orcD" }, { tipo: "RECEITA", id: "crD" }]) {
+      const { corpo } = await pedirProposta({ origem });
+      expect(corpo.itens.map((i: any) => i.valorTotal)).toEqual([4379.8, 100]);
+      expect(corpo.valores).toMatchObject({ valorProdutos: 4479.8, valorDesconto: 79.56, valorTotal: 4400.24 });
+      expect(corpo.avisos).toEqual([]); // nada de "a nota não bate com a receita"
+      // Quem apaga o desconto na tela manda zero
+      expect((await pedirProposta({ origem, valorDesconto: 0 })).corpo.valores.valorTotal).toBe(4479.8);
+    }
+  });
+
   let notaOrc: string;
   it("emitir: número 1 da série, corpo com série e número nossos, NF-e ligada no emitente; a origem não emite duas vezes", async () => {
     logar("u1", "e1");

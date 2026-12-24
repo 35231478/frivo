@@ -56,14 +56,16 @@ describe.skipIf(!URL_PG || !chegou)("varredura: assinatura do PMOC pelo link", (
     expect(await gravados()).toEqual([]);
   });
   it("plano mudado depois de a página abrir: recusa", async () => {
-    expect((await assinar(token, "outra")).status).toBe(409);
+    const mudou = await assinar(token, "outra");
+    expect([mudou.status, JSON.parse(mudou.texto).planosMudaram]).toEqual([409, true]);
     expect(await gravados()).toEqual([]);
   });
   it("assina uma vez, só os planos do contrato do link", async () => {
     const versao = await versaoDe(token);
     const r = await assinar(token, versao);
     expect(r.status, r.texto).toBe(200);
-    expect((await assinar(token, versao)).status).toBe(409);
+    const segunda = await assinar(token, versao);
+    expect([segunda.status, JSON.parse(segunda.texto).jaRespondido]).toEqual([409, true]);
     const ids = await gravados();
     expect(ids).toContain(a("Pmoc"));
     expect(ids).not.toContain(b("Pmoc"));

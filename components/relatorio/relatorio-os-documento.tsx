@@ -74,8 +74,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <Dado rotulo={t.situacao} valor={w(d.situacao)} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo={t.abertura} valor={formatarData(d.datas.abertura)} />
-          {d.datas.inicio && <div data-data-inicio><Dado rotulo={t.inicio} valor={formatarData(d.datas.inicio, DATA_E_HORA)} /></div>}
-          {(d.datas.conclusao ?? d.datas.previsao) && <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : formatarData(d.datas.previsao!)} /></div>}
+          {d.datas.inicio && <Dado data-data-inicio rotulo={t.inicio} valor={formatarData(d.datas.inicio, DATA_E_HORA)} />}
+          {(d.datas.conclusao ?? d.datas.previsao) && <Dado data-data-conclusao rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : formatarData(d.datas.previsao!)} />}
         </dl>
       </header>
 
@@ -132,8 +132,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           <Titulo>{t.complementares}</Titulo>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
             {d.contrato && <Dado rotulo={t.contrato} valor={d.contrato.numero} />}
-            {d.pmoc && <div data-plano-pmoc><Dado rotulo="PMOC" valor={d.pmoc.nome} /></div>}
-            {d.assinaturas.responsavel?.art && <div data-art><Dado rotulo="ART" valor={d.assinaturas.responsavel.art} /></div>}
+            {d.pmoc && <Dado data-plano-pmoc rotulo="PMOC" valor={d.pmoc.nome} />}
+            {d.assinaturas.responsavel?.art && <Dado data-art rotulo="ART" valor={d.assinaturas.responsavel.art} />}
           </dl>
         </section>
       )}
@@ -402,9 +402,9 @@ function ProdutoAplicado({ h, produto, metodo, idioma }: { h: SecaoAtividadeRela
   );
 }
 
-function Dado({ rotulo, valor, destaque, largo, antes }: { rotulo: string; valor: string; destaque?: "ok" | "erro"; largo?: boolean; /** à esquerda do valor */ antes?: React.ReactNode }) {
+function Dado({ rotulo, valor, destaque, largo, antes, ...marcas }: { rotulo: string; valor: string; destaque?: "ok" | "erro"; largo?: boolean; /** à esquerda do valor */ antes?: React.ReactNode } & { [marca: `data-${string}`]: boolean }) {
   return (
-    <div className={cn("rounded-md bg-surface-alt px-2.5 py-1.5", largo && "col-span-full")}>
+    <div className={cn("rounded-md bg-surface-alt px-2.5 py-1.5", largo && "col-span-full")} {...marcas}>
       <dt className="text-[10px] uppercase tracking-wider text-ink-muted">{rotulo}</dt>
       <dd className={cn("font-semibold break-words", antes && "mt-1 flex items-center gap-2", destaque === "ok" ? "text-success-700" : destaque === "erro" ? "text-atrasado" : "text-ink")}>{antes || null}{antes ? <span className="min-w-0">{valor}</span> : valor}</dd>
     </div>

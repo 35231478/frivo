@@ -38,6 +38,8 @@ describe("auditoria padrão CA, parte 2", () => {
     expect(t).toContain("data-analise-categorias");
     expect(t).toMatch(/\/financeiro\/fluxo-caixa\/categorias\?/);
     expect(t).toMatch(/q\.set\("contas", conta\.id\)/);
+    // Linha 724: o item do menu tem o nome da janela que ele abre
+    expect(t).toMatch(/id="ver-arquivados"[^\n]*>Ver lançamentos arquivados</);
   });
 
   it("Painel: Relação de contas a receber/pagar acima de A receber e A pagar", () => {

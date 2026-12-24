@@ -2,7 +2,6 @@
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import Link from "next/link";
-import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -45,7 +44,7 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-clientes={p.visao}>
-      <CabecalhoRelatorio id="vendas-clientes" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
+      <CabecalhoRelatorio id="vendas-clientes" titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-clientes>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-visao-clientes>

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -41,7 +40,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-giro-abc>
-      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
+      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
@@ -57,7 +56,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-resumo-giro>
         <CartaoResumo rotulo="Valor consumido" valor={valorSemMoeda(p.total.valorConsumo)} sub={`${p.dias} ${p.dias === 1 ? "dia" : "dias"} no período`} forte data-cartao-giro="consumo" />
-        <CartaoResumo rotulo="Giro do estoque" valor={vezes(p.total.giro)} sub={`${valorSemMoeda(p.total.valorEstoque)} em estoque`} data-cartao-giro="giro" />
+        <CartaoResumo rotulo="Giro do estoque" dica={AJUDA_VALOR_ESTOQUE} valor={vezes(p.total.giro)} sub={`${valorSemMoeda(p.total.valorEstoque)} em estoque`} data-cartao-giro="giro" />
         {CLASSES_ABC.map((c) => (
           <CartaoResumo key={c} rotulo={ROTULO_CLASSE[c]} valor={String(p.classes[c].produtos)}
             sub={c === "sem" ? `${valor(p.classes[c].valorEstoque)} parado` : `${valor(p.classes[c].valorConsumo)} consumido`}

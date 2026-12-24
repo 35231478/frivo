@@ -23,7 +23,7 @@ import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosCom
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -128,6 +128,30 @@ export async function notificarReagendamento(empresaId: string, atividadeId: str
     quando: depois, antes, soDia: !!depois && (a.semHorario || ehDiaCivil(depois)),
   });
   return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
+}
+
+/**
+ * O cliente ou o local da OS mudou (24/12): avisa os técnicos das visitas em aberto, com o endereço de agora. A chave leva
+ * o cliente e o local: o mesmo destino não avisa duas vezes no dia, e corrigir de novo avisa de novo.
+ */
+export async function notificarTrocaDeLocal(empresaId: string, osId: string, agora: Date = new Date()) {
+  const [os, atividades] = await Promise.all([
+    prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { clienteId: true, unidadeId: true, unidade: { select: { nome: true } } } }),
+    prisma.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, arquivadaEm: null }, select: SELECT_ATIVIDADE, orderBy: { dataAgendada: "asc" } }),
+  ]);
+  if (!os) return [];
+  const enviados = [];
+  for (const a of atividades) {
+    const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
+    if (!usuarios.length) continue;
+    const msg = msgOsOutroLocal({
+      atividadeId: a.id, osId, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), local: os.unidade?.nome,
+      quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
+    });
+    enviados.push(await enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios,
+      chave: `outro-local:${a.id}:${os.clienteId}:${os.unidadeId ?? "sem-local"}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg, osId) }));
+  }
+  return enviados;
 }
 
 /**

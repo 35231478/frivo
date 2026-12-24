@@ -140,6 +140,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
       if (!r.ok) { toast(j.erro ?? "Relatórios não enviados. Tente de novo.", "erro"); return; }
       const e = j.envio as EnvioAgendadoTela;
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, envios: [e, ...x.envios].slice(0, 10) } : x)));
+      router.refresh();
       toast(e.situacao === "ENVIADO" ? "Relatórios enviados." : e.situacao === "PARCIAL" ? "Enviado em parte: veja o histórico." : e.erro ?? "Não enviado.", e.situacao === "FALHOU" ? "erro" : "sucesso");
     } finally { setOcupado(null); }
   }
@@ -150,6 +151,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
     if (!r.ok) { toast(j.erro ?? "Agendamento não alterado. Tente de novo. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
+    router.refresh();
   }
 
   async function excluir(ids: string[], limpar?: () => void) {
@@ -165,6 +167,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
       if (!r.ok) { toast(j.erro ?? "Agendamento não excluído. Tente de novo.", "erro"); return; }
       setLista((l) => l.filter((x) => !ids.includes(x.id)));
       limpar?.();
+      router.refresh();
       toast(ids.length === 1 ? "Agendamento excluído." : `${ids.length} agendamentos excluídos.`);
     } finally { setOcupado(null); }
   }
@@ -241,7 +244,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
           {visiveis.length === 0
             ? <div className="card"><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
             : (
-              <TabelaPro tela="agendador-relatorios" colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
+              <TabelaPro tela="agendador-relatorios" colunasNoCabecalho colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
                 ordenacao={{ ativa: ordem.por, dir: ordem.dir, onOrdenar: (k) => setOrdem((o) => ({ por: k as Ordem, dir: o.por === k && o.dir === "asc" ? "desc" : "asc" })) }}
                 cartoes={(
                   <ul className="space-y-3">

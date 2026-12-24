@@ -4,9 +4,10 @@ import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
+import { BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Trash2, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
@@ -24,7 +25,9 @@ import { BarraFiltros, FiltroBusca, inputFiltro, textoEtiqueta } from "@/compone
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { MenuTopoCelular } from "@/components/ui/menu-topo-celular";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
@@ -89,10 +92,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const imprimir = () => { window.open(`/financeiro/competencia/imprimir${query()}`, "_blank", "noopener"); };
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
-  const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
+  const itensExclusao = (l: LinhaCompetenciaTela): ItemExclusao[] => {
     // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
     const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
-    return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
+    if (!c || !podeAbrir(l, p)) return [];
+    // A linha "3x" é o lançamento inteiro: exclui todas as parcelas dela
+    return l.parcelas?.length ? l.parcelas.map((x) => ({ lista: c.lista, ...x })) : [{ ...c, numero: l.numero }];
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
   // (?conta=ID); a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
@@ -116,27 +121,26 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const valorTexto = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
 
   const Acoes = ({ l }: { l: LinhaCompetenciaTela }) => {
-    const item = itemExclusao(l);
-    if (!item || somenteLeitura) return null;
+    const itens = itensExclusao(l);
+    if (!itens.length || somenteLeitura) return null;
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
           <>
             <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editarLinha(l); }}>Editar lançamento</ItemMenu>
-            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao([item]); }}>Excluir lançamento</ItemMenu>
+            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao(itens); }}>Excluir lançamento</ItemMenu>
           </>
         )}
       </MenuAcoes>
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
+    <ResumoLancamento repete={l.repeticao} descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
       extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
       {l.condicao}
-      {l.repeticao && <Repeat className="w-3.5 h-3.5" aria-label="Repetição" data-repeticao />}
     </span>
   );
 
@@ -144,14 +148,14 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul): a contagem e o Excluir lançamento(s),
   // apagado sem nada que se possa excluir. No celular a barra flutua embaixo, só com algo marcado
-  const excluirMarcadas = () => setExclusao(marcadas.map(itemExclusao).filter((i): i is ItemExclusao => !!i));
+  const excluirMarcadas = () => setExclusao(marcadas.flatMap(itensExclusao));
   const barraSelecao = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-barra-selecao>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>
         {marcadas.length} {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
       </span>
       {!somenteLeitura && (
-        <button type="button" onClick={excluirMarcadas} disabled={!marcadas.some((l) => itemExclusao(l))} data-excluir-selecionados
+        <button type="button" onClick={excluirMarcadas} disabled={!marcadas.some((l) => itensExclusao(l).length)} data-excluir-selecionados
           className="font-semibold text-acento hover:underline disabled:text-ink-subtle disabled:no-underline disabled:cursor-not-allowed">
           Excluir lançamento(s)
         </button>
@@ -172,11 +176,23 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     <div className="space-y-3" data-lista-competencia>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><CalendarRange className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Competência</h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2" data-topo-botoes>
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          {/* Celular: o Nova à vista e o resto no ⋮, como no Extrato (eram cinco botões em duas linhas) */}
+          <MenuTopoCelular>
+            {(f) => (
+              <>
+                <ItemMenu id="relacao" icone={FileText} href={hrefRelacaoDaTela({ filtro: "competencia", periodo })} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Importar por planilha</ItemMenu>}
+                <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
+              </>
+            )}
+          </MenuTopoCelular>
+          <div className="hidden md:contents" data-botoes-topo>
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (a tela dela, pela competência, no
@@ -197,12 +213,14 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           )}
           <button type="button" onClick={exportar} className={botao} data-exportar-competencia><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-competencia><Printer className="w-4 h-4" /> Imprimir</button>
+          </div>
         </div>
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        periodo={<BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
         filtros={[
           { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
@@ -226,7 +244,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         ]}
       />
 
-      <FaixaResumo itens={itensFaixa} ativo={card} unidade={["lançamento", "lançamentos"]}
+      <FaixaResumo itens={itensFaixa} ativo={card || "TOTAL"} unidade={["lançamento", "lançamentos"]}
         onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       <div className="card overflow-hidden">
@@ -234,18 +252,18 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
-            tela="competencia"
+            tela="competencia" colunasNoCabecalho
             atributos={{ "data-tabela-competencia": true }}
             ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
             barra={comSelecao ? barraSelecao : null}
             colunas={[
               // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-              { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
+              { id: "competencia", titulo: "Competência", largura: 124, obrigatoria: true, ordenar: "competencia" },
               // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
-              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem", saiSemEspaco: 1 },
-              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
-              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
+              { id: "origem", titulo: "Origem do lançamento", largura: 200, ordenar: "origem", saiSemEspaco: 1, dica: "De onde o lançamento veio: venda, compra ou lançamento financeiro.", dicaVisivel: true },
+              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
+              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 96, alinhar: "direita" },
             ]}
@@ -321,6 +339,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>
+      </PainelDaLista>
 
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
       {marcadas.length > 0 && (
@@ -333,7 +352,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
               {!somenteLeitura && (
                 <button type="button" onClick={excluirMarcadas}
-                  disabled={!marcadas.some((l) => itemExclusao(l))}
+                  disabled={!marcadas.some((l) => itensExclusao(l).length)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados-celular>
                   <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
                 </button>

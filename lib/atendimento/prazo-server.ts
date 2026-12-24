@@ -16,7 +16,7 @@ import type { Prisma } from "@prisma/client";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
-import { alertaDoAtendimento, comFeriados, lerJornada, limitesDoAtendimento, regraDaPrioridade, temPrazoDeAtendimento, type FiltroAtendimento, type Jornada, type RegraAtendimento } from "./prazo";
+import { alertaDoAtendimento, comFeriados, lerJornada, limitesDoAtendimento, regraDaPrioridade, temPrazoDeAtendimento, type FeriadosDaEmpresa, type FiltroAtendimento, type Jornada, type RegraAtendimento } from "./prazo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -42,12 +42,17 @@ export async function salvarRegrasDoContrato(db: Db, empresaId: string, contrato
 
 /* ───────── o horário comercial da empresa ───────── */
 
+/** Os feriados que a empresa cadastrou (Configurações › Feriados); os nacionais entram em `ehFeriado` */
+export async function feriadosDaEmpresa(db: Db, empresaId: string): Promise<FeriadosDaEmpresa> {
+  const feriados = await db.feriado.findMany({ where: { empresaId, ativo: true }, select: { data: true, todoAno: true } });
+  const dias = (todoAno: boolean) => feriados.filter((f) => f.todoAno === todoAno).map((f) => f.data.toISOString().slice(0, 10));
+  return { datas: new Set(dias(false)), todoAno: new Set(dias(true).map((d) => d.slice(5))) };
+}
+
 /** A jornada semanal da empresa (Configurações › Horário comercial; sem configurar, a padrão), com os feriados dela. */
 export async function jornadaDaEmpresa(db: Db, empresaId: string): Promise<Jornada> {
   const config = await db.configuracao.findUnique({ where: { empresaId }, select: { horarioComercial: true } });
-  const feriados = await db.feriado.findMany({ where: { empresaId, ativo: true }, select: { data: true, todoAno: true } });
-  const dias = (todoAno: boolean) => feriados.filter((f) => f.todoAno === todoAno).map((f) => f.data.toISOString().slice(0, 10));
-  return comFeriados(lerJornada(config?.horarioComercial), { datas: new Set(dias(false)), todoAno: new Set(dias(true).map((d) => d.slice(5))) });
+  return comFeriados(lerJornada(config?.horarioComercial), await feriadosDaEmpresa(db, empresaId));
 }
 
 /* ───────── os limites na OS ───────── */

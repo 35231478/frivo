@@ -152,7 +152,7 @@ describe("POR-23 a 28 e 33: texto, poluição e ação manual", () => {
     const fin = ler(P + "financeiro/page.tsx");
     expect(fin).toContain("{medicoes.length > 0 && (");
     expect(fin).not.toContain("Nenhuma fatura aguardando aprovação");
-    expect(fin).toContain('apoio={pagos.length >= 20 ? "últimos 20" : undefined}');
+    expect(fin).toContain('apoio={pagamentos.length >= 20 ? "últimos 20" : undefined}');
     const doc = ler(P + "documentos/page.tsx");
     expect(doc).not.toContain("Nenhuma ART disponível");
     expect(doc).toContain("(planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal");

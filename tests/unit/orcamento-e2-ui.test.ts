@@ -151,7 +151,7 @@ describe("Construtor do orçamento nos dois modos", () => {
   const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
   const totalServico = () => linhasServico()[0].querySelector<HTMLInputElement>("[data-campo='total']")!.value;
   const produtos = () => linhasProduto().map((l) => [
-    l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value,
+    l.querySelector<HTMLInputElement>("[aria-label='Descrição do item']")?.value,
     l.querySelector("[data-derivada-uso]")?.getAttribute("data-derivada-uso"),
     txt(l.querySelector("[data-campo='total']")),
   ]);

@@ -154,7 +154,7 @@ export function BuscaSelect({
         )}
       >
         <span className={cn("truncate", selecionada ? "text-ink" : "text-ink-subtle")} data-valor-escolhido={selecionada?.value}>
-          {selecionada ? <ComIcone o={selecionada} /> : placeholder}
+          {selecionada ? <ComIcone o={selecionada} /> : placeholder || "\u00a0" /* em branco: a mesma altura dos outros campos */}
         </span>
         <span className="flex items-center gap-1 shrink-0">
           {selo}

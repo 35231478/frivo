@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   formaPagamentoDoDocumento, parcelasDaVenda, rotuloCondicaoPagamento, rotuloTipoDeVenda,
+  vendaAVista,
 } from "@/lib/orcamentos/condicao-pagamento";
 import { OPCOES_PARCELAS_FATURAR } from "@/components/faturamento/parcelas-da-origem";
 import { MAX_PARCELAS } from "@/lib/financeiro/parcelas";
@@ -168,5 +169,15 @@ describe("OS › Cobrança a 390: os valores cabem nos cartões", () => {
       expect(f).toMatch(new RegExp(`className="text-base sm:text-lg font-bold [^"]*tabular-nums break-words" data-total-${k}-os>`));
     }
     expect(f.match(/rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center/g)).toHaveLength(3);
+  });
+});
+
+describe("vendaAVista: a cobrança que vence no dia da venda", () => {
+  it("uma cobrança só e a forma sem prazo", () => {
+    for (const f of [null, "", "À vista", "PIX", "Boleto à vista", "Transferência / TED", "Cartão de crédito", "Dinheiro"]) expect(vendaAVista(f, null)).toBe(true);
+  });
+  it("com parcelas, ou com a forma que já diz o prazo, não é à vista", () => {
+    expect(vendaAVista("PIX", 3)).toBe(false);
+    for (const f of ["Faturado 30 dias", "30/60/90 dias", "Entrada + saldo na entrega/conclusão", "Parcelado no boleto em 3x", "Conforme contrato", "Boleto 28 dias", "2x sem juros"]) expect(vendaAVista(f, null)).toBe(false);
   });
 });

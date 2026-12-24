@@ -117,6 +117,8 @@ describe("a ficha do colaborador", () => {
     expect(gravacao().whatsapp).toBe("(11) 97777-8888");
     expect(gravacao().telefone).toBe("(11) 97777-8888");
     expect("celular" in gravacao()).toBe(false);
+    // Salvo, a tela sai: a próxima mudança é numa abertura nova
+    act(() => root!.unmount()); caixa.remove(); await ficha({ whatsapp: "(11) 98765-4321", celular: "(11) 98765-4321" });
     await clicar(chave());
     expect(chave().getAttribute("aria-checked")).toBe("false");
     await clicar(botao("Salvar alterações"));
@@ -132,6 +134,7 @@ describe("a ficha do colaborador", () => {
     expect("whatsapp" in gravacao()).toBe(false);
     expect("celular" in gravacao()).toBe(false);
     // ligar: o telefone passa a ser o WhatsApp; o celular antigo continua guardado
+    act(() => root!.unmount()); caixa.remove(); await ficha({ celular: "(11) 93333-4444", whatsapp: "(11) 91111-2222" });
     await clicar(chave());
     expect(txt($("[data-numeros-antigos]"))).toBe("Também guardado no cadastro: Celular (11) 93333-4444");
     await clicar(botao("Salvar alterações"));

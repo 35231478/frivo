@@ -102,7 +102,7 @@ export function BuscaGlobal() {
 
   return (
     // Esc fecha de qualquer ponto da busca (campo ou resultado com o foco)
-    <div ref={caixa} className="relative" data-busca-global
+    <div ref={caixa} className="relative md:basis-64 md:min-w-[4.5rem] min-[1100px]:min-w-[9rem] md:shrink md:focus-within:min-w-[16rem]" data-busca-global
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); fechar(); campo.current?.blur(); } }}>
       {/* Celular: só a lupa; o campo abre por cima do topo */}
       <button
@@ -128,7 +128,7 @@ export function BuscaGlobal() {
           onFocus={() => setAberto(true)}
           onKeyDown={onTecla}
           data-busca-global-campo
-          className="w-full md:w-64 bg-surface-page border border-surface-border rounded-lg pl-9 pr-9 py-2.5 md:py-2 text-base md:text-sm text-ink placeholder:text-ink-subtle shadow-elevated md:shadow-none focus:outline-none focus:bg-white focus:border-acento focus:ring-4 focus:ring-acento/15 transition-colors [&::-webkit-search-cancel-button]:hidden"
+          className="w-full bg-surface-page border border-surface-border rounded-lg pl-9 pr-9 placeholder-shown:pr-2 py-2.5 md:py-2 text-base md:text-sm text-ink placeholder:text-ink-subtle shadow-elevated md:shadow-none focus:outline-none focus:bg-white focus:border-acento focus:ring-4 focus:ring-acento/15 transition-colors [&::-webkit-search-cancel-button]:hidden"
         />
         <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
           {carregando ? (
@@ -158,7 +158,12 @@ export function BuscaGlobal() {
               <div role="listbox" aria-label="Resultados da pesquisa" className="py-1">
                 {grupos.map((g) => (
                   <div key={g.id} role="group" aria-label={g.titulo} data-busca-global-grupo={g.id}>
-                    <p className="px-4 pt-2 pb-1 text-xs font-semibold text-ink-subtle">{g.titulo}</p>
+                    <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-xs font-semibold">
+                      <span className="flex-1 min-w-0 text-ink-subtle">{g.titulo}</span>
+                      {g.verTudo && (
+                        <Link href={g.verTudo} onClick={() => { fechar(); setValor(""); }} className="shrink-0 py-1 text-acento hover:underline" data-busca-global-ver-tudo={g.id}>Ver tudo</Link>
+                      )}
+                    </div>
                     {g.itens.map((item) => {
                       posicao += 1;
                       const i = posicao;
