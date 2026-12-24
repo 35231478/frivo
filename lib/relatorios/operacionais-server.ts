@@ -12,6 +12,7 @@ import { painelFaturamentoContratos } from "@/lib/faturamento/painel-contratos-s
 import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
 import { competenciaDe, REGIME_LABEL, rotuloCompetencia } from "@/lib/folha/calculo";
 import { filtrarFolha } from "@/lib/folha/lista";
+import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { folhaAtual } from "@/lib/folha/server";
 import { anoBR, mesBR, partesBR } from "@/lib/fuso";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
@@ -103,7 +104,7 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
         secoes: [{
           titulo: "Por colaborador", vazio: "Nenhum colaborador ativo.",
           colunas: [texto("Colaborador", 32), texto("Função", 20), texto("Equipe", 18), texto("Contrato", 12), dinheiro("Base (R$)"), dinheiro("Adicionais (R$)"), dinheiro("Encargos (R$)"), dinheiro("Benefícios (R$)"), dinheiro("Descontos (R$)"), dinheiro("Custo total (R$)"), dinheiro("Custo-hora (R$)")],
-          linhas: linhas.length ? [...linhas.map(({ custo: c, ...l }) => ({ celulas: [l.nome, l.funcao, l.equipe, REGIME_LABEL[l.regime], ...(l.semDados ? Array(7).fill(null) : [c.base, centavos([c.adicional, c.horasExtras]), c.encargos, c.beneficios, c.descontos, c.total, c.custoHora])] })),
+          linhas: linhas.length ? [...linhas.map(({ custo: c, ...l }) => ({ celulas: [l.demitidoNoMes ? `${l.nome} (${DEMITIDO_NO_MES})` : l.nome, l.funcao, l.equipe, REGIME_LABEL[l.regime], ...(l.semDados ? Array(7).fill(null) : [c.base, centavos([c.adicional, c.horasExtras]), c.encargos, c.beneficios, c.descontos, c.total, c.custoHora])] })),
             total(["Total", null, null, null, soma((l) => l.custo.base), soma((l) => l.custo.adicional + l.custo.horasExtras), soma((l) => l.custo.encargos), soma((l) => l.custo.beneficios), soma((l) => l.custo.descontos), soma((l) => l.custo.total), null])] : [],
         }],
       };

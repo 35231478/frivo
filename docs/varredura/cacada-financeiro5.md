@@ -146,6 +146,8 @@ grava o motivo no campo próprio, e a observação fica.
 - **Recomendação:** a comissão no mês do fechamento, a medição na data em que foi aprovada e o documento do veículo no mês
   em que começa a valer.
 - Efeito: com o mês já fechado, a comissão dele só fecha depois de reabrir. Só vale para contas novas.
+- **Decidido em 23/12 pelo Edione: como na recomendação.** O documento do veículo ganhou o campo "Início da validade"; vazio, vale o
+  vencimento. As contas antigas não mudam: `prisma/sql/diagnostico/competencia-automatica-antiga.sql` lista quais contam em outro mês.
 
 ## Conferido sem defeito
 

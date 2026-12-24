@@ -4,7 +4,7 @@
  * O número interno MED-AAAA-NNNN não muda: na tela vira "Fatura AAAA-NNNN".
  */
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
-import { calcularOrcamento, repartir, round2, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
+import { calcularOrcamento, repartirNoMaior, round2, totalDoItem, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 import { PRAZO_PADRAO_DIAS } from "@/lib/financeiro/contrato-previsao";
@@ -114,8 +114,21 @@ export interface Fatura { linhas: LinhaFatura[]; valorTotal: number; descontoVal
 type ItemOrc = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem?: number | null };
 
 /**
- * Fatura do orçamento aprovado: os itens como o CLIENTE aprovou (ISS embutido nos serviços, como no
- * documento dele), o desconto dos grupos e o total = total geral do orçamento, ao centavo.
+ * Os itens de um grupo (serviços ou produtos) pelo preço aprovado: o total aprovado do grupo, com o desconto e o ISS
+ * dentro, repartido na proporção dos itens, e a diferença de centavo no maior. O grupo sem desconto nem ISS não muda.
+ */
+function peloPrecoAprovado(brutos: number[], quantidades: unknown[], grupo: { bruto: number; aprovado: number }): { valorTotal: number; valorUnitario: number }[] | null {
+  if (grupo.bruto <= 0 || grupo.aprovado === grupo.bruto || !brutos.length) return null;
+  const soma = round2(brutos.reduce((s, b) => s + b, 0));
+  const alvo = soma === grupo.bruto ? grupo.aprovado : round2((soma * grupo.aprovado) / grupo.bruto);
+  return repartirNoMaior(alvo, brutos).map((valorTotal, i) => ({ valorTotal, valorUnitario: unitarioDoTotal(valorTotal, quantidades[i]) }));
+}
+
+/**
+ * Fatura do orçamento aprovado: cada item pelo preço que o cliente aprovou, com o desconto do grupo e o ISS dentro dele
+ * (decisão do Edione, 23/12), a mesma regra da OS gerada do orçamento (precosAprovadosNaOs). A soma dos itens é o total
+ * geral, e a dos serviços é a base da NFS-e. Antes, o desconto ia solto na fatura e a nota o repartia também entre
+ * produtos e despesas, com a base do ISS diferente da do orçamento.
  */
 export function faturaDoOrcamento(o: EntradaCalculo & {
   id: string;
@@ -129,14 +142,17 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
   const produtos = ordenar(o.produtos);
   const despesas = ordenar(o.despesas ?? []);
   const v = versaoCliente({ ...o, servicos, produtos, despesas });
+  const t = calcularOrcamento({ ...o, servicos, produtos, despesas });
+  const precosServ = peloPrecoAprovado(servicos.map(totalDoItem), servicos.map((s) => s.quantidade), { bruto: t.subtotalServicos, aprovado: t.totalServicos }) ?? v.servicos;
+  const precosProd = peloPrecoAprovado(produtos.map(totalDoItem), produtos.map((p) => p.quantidade), { bruto: t.subtotalProdutos, aprovado: t.totalProdutos }) ?? v.produtos;
   const linhas: LinhaFatura[] = [
     ...servicos.map((s, i) => ({
       tipo: "SERVICO" as const, descricao: s.descricao.trim().slice(0, 500), quantidade: Number(s.quantidade),
-      valorUnitario: v.servicos[i].valorUnitario, valorTotal: v.servicos[i].valorTotal, servicoId: s.servicoId ?? null, orcamentoId: o.id,
+      valorUnitario: precosServ[i].valorUnitario, valorTotal: precosServ[i].valorTotal, servicoId: s.servicoId ?? null, orcamentoId: o.id,
     })),
     ...produtos.map((p, i) => ({
       tipo: "PRODUTO" as const, descricao: p.descricao.trim().slice(0, 500), quantidade: Number(p.quantidade),
-      valorUnitario: v.produtos[i].valorUnitario, valorTotal: v.produtos[i].valorTotal, produtoId: p.produtoId ?? null, orcamentoId: o.id,
+      valorUnitario: precosProd[i].valorUnitario, valorTotal: precosProd[i].valorTotal, produtoId: p.produtoId ?? null, orcamentoId: o.id,
     })),
     ...despesas.map((d, i) => ({
       // O frete acompanha os produtos: fica fora da base da NFS-e e vai na NF-e
@@ -144,12 +160,7 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
       valorUnitario: v.despesas[i].valorUnitario, valorTotal: v.despesas[i].valorTotal, orcamentoId: o.id,
     })),
   ];
-  return {
-    linhas,
-    valorTotal: round2(v.subtotalServicos + v.subtotalProdutos + v.totalDespesas),
-    descontoValor: round2(v.descontoServicos + v.descontoProdutos),
-    valorLiquido: v.totalGeral,
-  };
+  return { linhas, valorTotal: t.totalGeral, descontoValor: 0, valorLiquido: t.totalGeral };
 }
 
 /** O orçamento de origem da OS, como o faturamento da OS lê: os itens (o id do serviço liga ao item da OS) e as condições */
@@ -180,14 +191,9 @@ export function precosAprovadosNaOs(
     { doGrupo: (i: (typeof itens)[number]) => i.tipo === "PRODUTO" && !i.orcamentoServicoId && produtosDoOrcamento.has(chaveProduto(i)), bruto: t.subtotalProdutos, aprovado: t.totalProdutos },
   ];
   for (const g of grupos) {
-    if (g.bruto <= 0 || g.aprovado === g.bruto) continue;
     const posicoes = itens.map((it, k) => (g.doGrupo(it) ? k : -1)).filter((k) => k >= 0);
-    if (!posicoes.length) continue;
-    const pesos = posicoes.map((k) => round2(Number(itens[k].valorTotal) || 0));
-    const somaBruta = round2(pesos.reduce((s, p) => s + p, 0));
-    const alvo = somaBruta === g.bruto ? g.aprovado : round2((somaBruta * g.aprovado) / g.bruto);
-    const valores = repartir(alvo, pesos);
-    posicoes.forEach((k, n) => { saida[k] = { valorTotal: valores[n], valorUnitario: unitarioDoTotal(valores[n], itens[k].quantidade) }; });
+    const precos = peloPrecoAprovado(posicoes.map((k) => round2(Number(itens[k].valorTotal) || 0)), posicoes.map((k) => itens[k].quantidade), g);
+    posicoes.forEach((k, n) => { saida[k] = precos?.[n] ?? null; });
   }
   return saida;
 }
@@ -318,7 +324,7 @@ export const percentualDoTotal = (valor: number, total: number) => (total > 0 ? 
 
 /**
  * A fatura de UMA PARTE da origem: cada linha da fatura cheia entra proporcional (mantém serviço/produto —
- * é por eles que a NFS-e e as retenções saem, agora sobre o valor parcial), a última linha absorve o
+ * é por eles que a NFS-e e as retenções saem, agora sobre o valor parcial), a maior linha absorve o
  * arredondamento para fechar o total ao centavo. Desconto proporcional; líquido = exatamente a parte pedida.
  */
 export function faturaParcial(base: Fatura, valor: number, rotulo: string): Fatura {
@@ -336,7 +342,7 @@ export function faturaParcial(base: Fatura, valor: number, rotulo: string): Fatu
   if (linhas.length) {
     const soma = round2(linhas.reduce((s, l) => s + l.valorTotal, 0));
     const ajuste = round2(valorTotal - soma);
-    if (ajuste !== 0) { const u = linhas[linhas.length - 1]; u.valorTotal = round2(u.valorTotal + ajuste); u.valorUnitario = u.valorTotal; }
+    if (ajuste !== 0) { const u = linhas.reduce((m, l) => (l.valorTotal > m.valorTotal ? l : m)); u.valorTotal = round2(u.valorTotal + ajuste); u.valorUnitario = u.valorTotal; }
   }
   return { linhas, valorTotal, descontoValor, valorLiquido };
 }

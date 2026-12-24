@@ -3,26 +3,23 @@
 <!-- placar:inicio -->
 ## Placar das 666 linhas
 
-Conferido em 23/12/2026, 04:49 (Brasília). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
+Conferido em 23/12/2026, 21:10 (Brasília), na tela e no código da `master` (#1612). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
 
-**18 corrigidas em produção, 157 corrigidas em pacote na fila e 466 que faltam.** Das que faltam, 335 já estão prontas em PR aberto. As outras 25 não pedem correção.
+**554 iguais ao Conta Azul, 71 por corrigir e 41 que ficam como estão.**
 
 | Situação | Muda o trabalho | Incomoda | Detalhe | Total |
 |---|---:|---:|---:|---:|
-| Corrigida, em produção | 7 | 8 | 3 | 18 |
-| Corrigida, em pacote na fila | 35 | 61 | 61 | 157 |
-| Falta: pronta em PR aberto, fora dos pacotes | 74 | 136 | 125 | 335 |
-| Falta: ainda por corrigir | 26 | 63 | 36 | 125 |
-| Falta: espera a decisão dos botões do topo | 0 | 1 | 5 | 6 |
-| Fica, proposta da sessão a confirmar com o Edione | 0 | 1 | 4 | 5 |
-| Fica, por decisão do Edione | 3 | 6 | 7 | 16 |
-| Já estava igual ao Conta Azul | 0 | 1 | 3 | 4 |
+| Corrigida, conferida na tela da master | 119 | 232 | 200 | 551 |
+| Já estava igual ao Conta Azul | 0 | 1 | 2 | 3 |
+| Por corrigir | 19 | 31 | 21 | 71 |
+| Não corrigir: botões do topo à direita (Edione, 23/12) | 0 | 1 | 5 | 6 |
+| Fica, por decisão do Edione | 5 | 10 | 9 | 24 |
+| Fica, proposta da sessão a confirmar com o Edione | 2 | 2 | 7 | 11 |
 | **Total** | **145** | **277** | **244** | **666** |
 
-- **Em produção** quer dizer na `master`, que é a versão publicada.
-- **Em pacote na fila:** Pacote M e N, 104 (35231478/frivo#1554); Pacote O, 45 (ainda sem PR; traz os lotes 2 e 3 do contas a receber e a pagar); Pacote P, 8 (35231478/frivo#1557).
-- A situação segue o que cada PR declara no texto dele. As linhas das outras sessões não foram testadas de novo aqui.
-- **Onde está o que ainda é por corrigir:** Relatórios (109 a 194), 35; Painel e configurações (290 a 313), 1; Contratos (360 a 405), 38; Notas e clientes (406 a 480), 1; Produtos e serviços (481 a 570), 1; Estoque e compras (571 a 666), 49.
+- **Corrigida** só quando a tela da `master` está igual ao Conta Azul: cada linha foi aberta no servidor local, com dados fictícios, ou lida no código quando depende de banco, prefeitura ou outro serviço.
+- **Por corrigir, por tela:** Contas a receber e a pagar (lista) (7); Ações em lote (receber e pagar) (35); Editar parcela e Editar lançamento (57); Avisos e confirmações (todas as telas) (99, 101); Relatório aberto (todos) (116, 117, 118); Relatório aberto (todos menos a Relação de contas) (119, 120); Relatório aberto (Categorias, Centros, Lançamentos por centro, Posição, Impostos por nota, Vendas, Contratos, Orçamentos, Compras) (121); Relatório aberto (tabelas) (123); DRE Gerencial (136, 137); Fluxo de caixa mensal (144); Análise por categorias (155, 156); Análise por centros de custo (159); Relatórios da Análise financeira (160, 161); Relatório personalizado (180, 181); Agendador de relatórios (184); Contas financeiras (lista) (201); Configuração da conciliação (237); Importações (documentos) (251); Excluir categoria (271); Centros de custo (284); Painel financeiro (Visão Geral) (295); Configurações (297, 298); Dados da empresa (303, 304, 307); Usuários (309); Novo usuário (312); Orçamentos e vendas (lista) (314, 317, 324, 330, 332); Nova venda e Novo orçamento (formulário) (339, 352); Contratos (lista) (361, 370); Contrato aberto (385); Novo contrato (formulário) (397, 398); Notas fiscais de serviço (423, 425); Notas fiscais de produto (431, 435); Fornecedores (468); Produtos (494, 497); Produto (cadastro) (507); Serviços (546, 553, 554); Locais de estoque (572); Situação de estoque (588); Inventários (605, 610); Compras (630, 633); Nova compra (636, 641); Detalhe da compra (653); Notas de compra (660, 663); Novo registro (666).
+- **A confirmar com o Edione:** 47, 78, 89, 110, 290, 300, 302, 311, 478, 481, 609.
 <!-- placar:fim -->
 
 O pedido do Edione: achar o que **já foi feito** diferente do Conta Azul (CA) e corrigir. A referência são os 20 prints do
