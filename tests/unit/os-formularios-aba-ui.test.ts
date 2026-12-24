@@ -191,6 +191,22 @@ describe("aba Formulários (igual ao Field)", () => {
     expect(avisos.toast).toHaveBeenCalledWith("Formulário salvo.");
   });
 
+  it("equipamento sem checklist: o cartão é o formulário, responde ali e traz as fotos do equipamento", async () => {
+    lista = [{
+      chave: "feq:a1:e2:fv", origem: "formulario_equipamento", tipo: "Vistoria", nome: "Split biblioteca", detalhe: "Vistoria · Preventiva",
+      atividade: { id: "a1", titulo: "Preventiva" }, equipamentoId: "e2", situacao: "NAO_RESPONDIDO", pontos: 0, privado: false, arquivado: false, editavel: true, motivoTravado: null,
+      respondido: null, editado: null, fotosGerais: ["f1"], fotosRestantes: 39,
+      perguntas: [{ id: "c1", texto: "Estado", resposta: null, opcoes: [{ texto: "Bom", pontos: 0, marcada: false }, { texto: "Ruim", pontos: 0, marcada: false }], observacao: null, fotos: [], alerta: false, arquivo: null, numero: 1,
+        editor: { de: "campo", tipo: "SELECAO_UNICA", opcoes: ["Bom", "Ruim"], descricao: null, obrigatorio: false, condicao: null, resposta: null, arquivoUrl: null } }],
+    }];
+    await montarFormularios();
+    expect(document.body.textContent!.toLowerCase()).not.toContain("checklist");
+    expect(txt($("[data-fotos-gerais]"))).toContain("Fotos do equipamento (1)");
+    await clicar($$("[data-pergunta='1'] button").find((b) => txt(b).startsWith("Bom")) ?? null);
+    await clicar($("[data-salvar-formulario]"));
+    expect(chamadas.find((c) => c.url.endsWith("/formularios/respostas"))?.corpo).toEqual({ chave: "feq:a1:e2:fv", respostas: [{ id: "c1", resposta: "Bom" }] });
+  });
+
   it("número inválido não sai da tela: o aviso fica na pergunta e nada é gravado", async () => {
     comEditor();
     await montarFormularios();

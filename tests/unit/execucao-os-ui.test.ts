@@ -97,6 +97,10 @@ const eqTela = (id: string, titulo: string, extra: Record<string, unknown> = {})
   e.completo = completo(e.faltas);
   return e;
 };
+const FORM = { id: "fv", nome: "Vistoria", obrigatorioConcluir: false, campos: [
+  { id: "c1", label: "Há vazamento?", tipo: "SIM_NAO", obrigatorio: false, ordem: 0, opcoes: null, ativo: true },
+  { id: "c2", label: "Observação da vistoria", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1, opcoes: null, ativo: true },
+], respostas: { c1: { resposta: "Não", arquivoUrl: null } } };
 const execucao = (equipamentos: any[], extra: Record<string, unknown> = {}) => ({
   atividade: { id: "a1", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null },
   os: { id: "os1", numero: "OS-2026-0001", status: "EM_ANDAMENTO", clienteId: "c1", unidadeId: "un1" },
@@ -144,6 +148,19 @@ describe("tela de execução", () => {
     expect(card("eqA").querySelector("[data-item]")).toBeNull(); // fechado: já está completo
     expect([...card("eqB").querySelectorAll("[data-item]")].map((i) => i.textContent)).toEqual([expect.stringContaining("Limpeza dos filtros"), expect.stringContaining("Medição de corrente")]);
     expect(txt("[data-resumo-execucao]")).toContain("1 de 2 equipamentos atendido");
+  });
+
+  it("sem checklist e com formulário ligado: o formulário vem no lugar do checklist, sem o aviso de checklist", async () => {
+    respostas[`GET ${BASE}/execucao`] = { status: 200, corpo: execucao([eqTela("eqA", "Split Sala 1", { itens: [], formulario: FORM })]) };
+    await montarExecucao();
+    const card = $('[data-equipamento-card="eqA"]')!;
+    if (card.querySelector("button")!.getAttribute("aria-expanded") !== "true") await clicar(card.querySelector("button"));
+    expect(card.querySelector("[data-sem-checklist]")).toBeNull();
+    expect(card.textContent!.toLowerCase()).not.toContain("checklist");
+    expect(card.querySelector("[data-progresso]")!.textContent).toBe("1 de 2 perguntas respondidas");
+    expect(card.querySelectorAll("[data-formulario]")).toHaveLength(1);
+    // antes das fotos do equipamento
+    expect(card.querySelector("[data-formulario]")!.compareDocumentPosition(card.querySelector("[data-fotos]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("tocar OK grava SÓ o status daquele item daquele equipamento; a observação grava SÓ a observação", async () => {
@@ -324,6 +341,13 @@ describe("detalhe da OS: equipamentos atendidos", () => {
     expect(a.textContent).toContain("1 foto");
     expect(a.querySelector("[data-faltas]")!.textContent).toBe("Falta: 1 item sem resposta (“Medição de corrente”)");
     expect($('[data-equipamento-vinculado="eqB"] [data-sem-checklist]')!.textContent).toBe("Tipo sem checklist cadastrado");
+  });
+
+  it("sem checklist e com formulário ligado: mostra o andamento do formulário, sem falar em checklist", async () => {
+    await montarDetalhe([eqTela("eqB", "Cassete", { itens: [], formulario: FORM })]);
+    const b = $('[data-equipamento-vinculado="eqB"]')!;
+    expect(b.textContent).toContain("Formulário 1/2");
+    expect(b.textContent!.toLowerCase()).not.toContain("checklist");
   });
 
   it("remover com execução gravada: o servidor recusa e o motivo aparece; o equipamento continua", async () => {
