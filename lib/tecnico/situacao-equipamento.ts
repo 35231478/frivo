@@ -219,9 +219,8 @@ export function dadosDaSituacao(e: Pick<EquipamentoTela, "situacao" | "necessida
 export function trocaComDefeito(e: Pick<EquipamentoTela, "situacao" | "necessidade" | "observacao">, para: SituacaoEquipamento | null): { necessidade: string | null; observacao: string } | null {
   const obs = (e.observacao ?? "").trim(), nec = necessidadeLimpa(e.necessidade);
   if (para === "FUNCIONANDO" && pedeDescricao(situacaoValida(e.situacao))) {
-    if (nec) return { necessidade: null, observacao: [`${PREFIXO_RESOLVIDO} ${nec}`, obs].filter(Boolean).join("\n") };
-    // P-10: a caixa única era a própria observação
-    return obs && !ehResolvido(obs) ? { necessidade: null, observacao: `${PREFIXO_RESOLVIDO} ${obs}` } : null;
+    // P-10: a observação que já existia fica como está — pode não ser o defeito, e o cliente leria um conserto que não houve
+    return nec ? { necessidade: null, observacao: [`${PREFIXO_RESOLVIDO} ${nec}`, obs].filter(Boolean).join("\n") } : null;
   }
   if (pedeDescricao(para) && !nec && ehResolvido(obs)) {
     const [primeira, ...resto] = obs.split("\n");

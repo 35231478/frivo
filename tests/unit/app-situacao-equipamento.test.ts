@@ -176,8 +176,8 @@ describe("o defeito resolvido na visita (corretiva, 24/12)", () => {
     expect(trocaComDefeito(e({ situacao: "PARADO", necessidade: "compressor em curto" }), "FUNCIONANDO")).toEqual({ necessidade: null, observacao: "Resolvido: compressor em curto" });
     // a observação já escrita continua, embaixo
     expect(trocaComDefeito(e({ situacao: "COM_RESTRICAO", necessidade: "dreno entupido", observacao: "Cliente avisado" }), "FUNCIONANDO")!.observacao).toBe("Resolvido: dreno entupido\nCliente avisado");
-    // a caixa única era a própria observação (P-10)
-    expect(trocaComDefeito(e({ situacao: "PARADO", observacao: "fusível queimado" }), "FUNCIONANDO")).toEqual({ necessidade: null, observacao: "Resolvido: fusível queimado" });
+    // a observação que já existia (P-10) fica como está: pode não ser o defeito
+    expect(trocaComDefeito(e({ situacao: "PARADO", observacao: "fusível queimado" }), "FUNCIONANDO")).toBeNull();
   });
   it("toque errado: voltar para Parado devolve o texto; sem defeito escrito, só a situação muda", () => {
     expect(trocaComDefeito(e({ situacao: "FUNCIONANDO", observacao: "Resolvido: dreno entupido\nCliente avisado" }), "PARADO")).toEqual({ necessidade: "dreno entupido", observacao: "Cliente avisado" });

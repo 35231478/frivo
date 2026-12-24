@@ -102,7 +102,7 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
   });
 
   it("não atendido: o motivo escrito aparece; o da marcação em lote, não (nem para a IA)", () => {
-    const e = { servico: "Preventiva", atendidos: [eq("Sala 1")], naoAtendidos: [{ ...eq("Sala 2"), motivo: "Marcado ao concluir a atividade." }, { ...eq("Sala 3"), motivo: "Sala trancada" }] };
+    const e = { servico: "Preventiva", atendidos: [eq("Sala 1", null)], naoAtendidos: [nao("Sala 2", null, "Marcado ao concluir a atividade."), nao("Sala 3", null, "Sala trancada")] };
     expect(textoResumoCliente(e)).toContain("2 equipamentos não atendidos: Sala 2 e Sala 3 (sala trancada).");
     expect(dadosResumoClienteIA(e)).not.toMatch(/marcado ao concluir/i);
   });
