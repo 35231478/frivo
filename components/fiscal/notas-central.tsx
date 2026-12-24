@@ -30,6 +30,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CHAVES_NOTAS, totaisNotas } from "@/lib/listagem/totais-selecao";
 import { formatarDocumento } from "@/lib/documento";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -168,8 +169,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       </p>
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
-      <div className="print:hidden">
-      <BarraFiltros
+      <PainelDaLista>
+      <BarraFiltros className="print:hidden"
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
@@ -204,7 +205,6 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           ) },
         ]}
       />
-      </div>
 
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
           embaixo. "Em aberto" são as faturas ainda sem nota. O total soma o que o período tem para virar
@@ -306,6 +306,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} onNavegar={navegar} rotulo={dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      </PainelDaLista>
 
       {/* A emissão em lote das Faturas (a mesma janela, a mesma permissão no servidor), aberta para as faturas da seleção */}
       <SelecaoMassaProvider entidade="faturas" idsPagina={SEM_IDS} total={0}>

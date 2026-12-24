@@ -13,6 +13,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { EnviarNaLinha } from "@/components/compras/enviar-pedido";
@@ -241,6 +242,7 @@ function Corpo(props: ListaComprasProps) {
   return (
     <div className="space-y-3" data-lista-compras>
       <Topo total={total} podeCriar={podeCriar} podeImportar={props.podeImportar} verRecebidas={props.verRecebidas} />
+      <PainelDaLista>
       <Filtros periodo={periodo} compradores={props.compradores} />
       <FaixaQuantidade rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
         onEscolher={(id) => navegar({ mov: id === "TODOS" || id === faixa ? null : id.toLowerCase() })}
@@ -304,6 +306,7 @@ function Corpo(props: ListaComprasProps) {
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="compras" />
         </div>
       </div>
+      </PainelDaLista>
       {recorrente.janela}
     </div>
   );

@@ -24,6 +24,7 @@ import { BarraFiltros, FiltroBusca, inputFiltro, textoEtiqueta } from "@/compone
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
@@ -200,6 +201,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         </div>
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
@@ -321,6 +323,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>
+      </PainelDaLista>
 
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
       {marcadas.length > 0 && (

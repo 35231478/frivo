@@ -11,6 +11,7 @@ import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } fro
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -70,6 +71,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
         maisAcoes={gestor ? <><BotoesTopo botoes={botoes} /><MaisAcoes acoes={[]} soCelular={[{ ...NOVO_PLANILHA, icone: FileUp }]} /></> : undefined}
         novo={gestor ? <BotaoNovo rotulo="Novo inventário" href="/estoque/contagens/nova" dados={{ "data-novo-inventario": "" }} /> : null}
       />
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Período de criação do inventário." />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
@@ -134,6 +136,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40"><PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="inventários" /></div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
@@ -119,6 +120,17 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 
       <ConfiguracaoNfe passos={dados.passos} />
 
+      {dados.semNcm > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <p>
+            {dados.semNcm === 1 ? "1 produto dos orçamentos sem NF-e está sem NCM." : `${dados.semNcm} produtos dos orçamentos sem NF-e estão sem NCM.`}{" "}
+            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
+          </p>
+        </div>
+      )}
+
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
@@ -143,16 +155,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
         <CardResumo id="total" rotulo="Total do período" icone={Sigma} cor="text-acento" q={resumo.total.q} v={resumo.total.v}
           dica="Todas as notas do período, canceladas inclusive." ativo={false} onClick={filtros.situacao ? () => navegar({ situacao: null }) : undefined} />
       </GradeCards>
-
-      {dados.semNcm > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <p>
-            {dados.semNcm === 1 ? "1 produto dos orçamentos sem NF-e está sem NCM." : `${dados.semNcm} produtos dos orçamentos sem NF-e estão sem NCM.`}{" "}
-            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
-          </p>
-        </div>
-      )}
 
       <div className="card overflow-hidden">
         {emAberto ? <ListaEmAberto dados={dados} onVoltar={() => navegar({ situacao: null })} /> : dados.notas.length === 0 ? (
@@ -225,6 +227,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
             rotulo={emAberto ? (dados.total === 1 ? "orçamento" : "orçamentos") : dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      </PainelDaLista>
       {/* Fora do espaço entre os blocos: a margem dele descia o fundo da janela e deixava uma faixa clara no alto */}
       <div className="contents">
       {devolver && <DevolverNfe notaId={devolver.id} rotulo={rotuloSerieNf(devolver.serie, devolver.numero)} onFechar={() => setDevolver(null)} onPronto={() => { setDevolver(null); router.refresh(); }} />}
