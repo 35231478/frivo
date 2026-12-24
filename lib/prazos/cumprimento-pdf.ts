@@ -29,6 +29,7 @@ export interface DadosCumprimentoPdf {
   /** "1º a 30 de novembro de 2026" — o período por extenso, como a tela mostra */
   periodo: string;
   /** O recorte da tela, por extenso: sem ele o papel pareceria o período inteiro */
+  localizacao?: string | null;
   colaborador?: string | null;
   tipoOs?: string | null;
   geradoEm: string;
@@ -51,9 +52,10 @@ function capa(doc: DocumentoPadrao, dados: DadosCumprimentoPdf) {
   doc.d.campos([
     { rotulo: "Cliente", valor: dados.cliente?.nome ?? "Todos os clientes" },
     ...(dados.cliente?.documento ? [{ rotulo: rotuloDocumento(dados.cliente.documento), valor: dados.cliente.documento }] : []),
+    ...(dados.localizacao ? [{ rotulo: "Localização", valor: dados.localizacao }] : []),
     ...(dados.contratoNumero ? [{ rotulo: "Contrato", valor: dados.contratoNumero }] : []),
-    ...(dados.colaborador ? [{ rotulo: "Colaborador", valor: dados.colaborador }] : []),
-    ...(dados.tipoOs ? [{ rotulo: "Tipo de OS", valor: dados.tipoOs }] : []),
+    ...(dados.colaborador ? [{ rotulo: "Colaboradores", valor: dados.colaborador }] : []),
+    ...(dados.tipoOs ? [{ rotulo: "Tipos de OS", valor: dados.tipoOs }] : []),
   ]);
 }
 

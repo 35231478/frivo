@@ -11,7 +11,7 @@ import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { SEM_TIPO, VARIOS_TIPOS, type RecorteLista } from "./abas";
 import { faixaCortada, type Faixa } from "./atividades";
-import { faixaDoPeriodo, whereOs, whereOsDoColaborador, whereTipoDaOs, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereOs, whereOsDosColaboradores, whereTiposDaOs, type ContextoRelatorio } from "./contexto";
 import { seriesDoPeriodo, type SerieGrafico } from "./grafico";
 
 export interface PainelOrdens {
@@ -29,7 +29,7 @@ function whereOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em
   const faixa = faixaCortada(r.em, faixaDoPeriodo(ctx.filtros.periodo));
   return {
     AND: [
-      whereOs(ctx), whereTipoDaOs(ctx.filtros.tipoOsId), whereOsDoColaborador(ctx.filtros.tecnicoId),
+      whereOs(ctx), whereTiposDaOs(ctx.filtros.tipoOsIds), whereOsDosColaboradores(ctx.filtros.tecnicoIds),
       r.lista === "os-atrasadas" ? whereOsAtrasada(ctx.agora)
         : r.lista === "os-concluidas" ? { status: "CONCLUIDA", ...(faixa && { dataConclusao: faixa }) } : abertaEm(faixa),
     ],

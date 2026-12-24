@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(est.qs),
 }));
 vi.mock("@/lib/relatorios-operacional/opcoes-server", () => ({
-  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
+  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], locais: [{ value: "un1", label: "Matriz" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
   nomesDoRelatorio: vi.fn(async () => ({ cliente: null, colaborador: null, tipo: null, listaColab: "Marta Fictícia", listaTipo: null })),
 }));
 
@@ -179,9 +179,9 @@ describe("Relatórios do Operacional: a página", () => {
   });
 
   it("o técnico não escolhe colaborador; sem Relatórios › Visualizar, a página não abre", async () => {
-    expect(texto(await pagina("tecnicoId=t1"))).toContain("Colaborador: Marta Fictícia");
+    expect(texto(await pagina("tecnicoId=t1"))).toContain("Colaboradores: Marta Fictícia");
     est.user = { ...est.user, role: "OPERADOR", tecnicoId: "t1", permissoes: { ...PRESETS.TECNICO, relatorios: { visualizar: true } } };
-    expect(texto(await pagina("tecnicoId=t1"))).not.toContain("Colaborador: Marta Fictícia");
+    expect(texto(await pagina("tecnicoId=t1"))).not.toContain("Colaboradores: Marta Fictícia");
     est.user = { ...est.user, permissoes: montarPermissoes({ ordens: ["visualizar"] }) };
     await expect(pagina()).rejects.toThrow("redirect /sem-permissao");
   });
@@ -301,7 +301,7 @@ describe("Relatórios: Orçamentos, Ordens de serviço e Prazos", () => {
     expect(pontos).toEqual([["orc-aprovados", "2026-12-22"], ["orc-recusados", "2026-12-23"]]);
     const t = texto(html);
     expect(t).toContain("Vendedor: Vera Fictícia");
-    expect(t).not.toContain("Colaborador:");
+    expect(html).not.toContain('data-filtro-a-vista="tecnicoId"');
   });
 
   it("sem Orçamentos › Visualizar, ou com o módulo desligado, a aba some, e nem ela nem a lista abrem pelo endereço", async () => {
