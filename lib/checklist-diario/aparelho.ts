@@ -11,9 +11,10 @@ import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import type { HodometroFeito, SituacaoDiario } from "@/lib/checklist-diario/regras";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 
-export interface RegistroLocal { dia: string; situacao: SituacaoDiario }
+/** `veiculos` = os respondidos no dia (ausente nos guardados antigos) */
+export interface RegistroLocal { dia: string; situacao: SituacaoDiario; veiculos?: string[] }
 /** D13 — o checklist feito (o último, do dia): as respostas para corrigir até o fim do dia. A foto só "tem" (não pesa). */
-export interface FeitoLocal { dia: string; itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null; hodometro?: HodometroFeito | null }
+export interface FeitoLocal { dia: string; veiculoId?: string; itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null; hodometro?: HodometroFeito | null }
 export interface Guardado {
   /** O que ainda não subiu, na ordem do toque */
   pendentes: EnvioDiario[];
@@ -38,7 +39,7 @@ export function comEnvio(g: Guardado, envio: EnvioDiario): Guardado {
   const outros = g.registros.filter((r) => r.dia !== envio.dia);
   const anterior = g.registros.find((r) => r.dia === envio.dia);
   const situacao: SituacaoDiario = anterior?.situacao === "FEITO" ? "FEITO" : envio.situacao;
-  const registros = [...outros, { dia: envio.dia, situacao }].sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, DIAS_GUARDADOS);
+  const registros = [...outros, { dia: envio.dia, situacao, veiculos: [...new Set([...(anterior?.veiculos ?? []), envio.veiculoId])] }].sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, DIAS_GUARDADOS);
   return { ...g, pendentes: [...g.pendentes.filter((p) => p.clientId !== envio.clientId), envio], registros, feito: feitoDoEnvio(g.feito ?? null, envio) };
 }
 
@@ -50,7 +51,7 @@ export function feitoDoEnvio(anterior: FeitoLocal | null, envio: EnvioDiario): F
   if (envio.situacao !== "FEITO") return anterior;
   const tinha = new Set(envio.correcao && anterior?.dia === envio.dia ? anterior.itens.filter((i) => i.temFoto).map((i) => i.itemTemplateId) : []);
   return {
-    dia: envio.dia,
+    dia: envio.dia, veiculoId: envio.veiculoId,
     itens: envio.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor ?? null, temFoto: !!i.foto || tinha.has(i.itemTemplateId) })),
     observacaoGeral: envio.observacaoGeral ?? null,
     ...(envio.hodometro && {
@@ -61,12 +62,19 @@ export function feitoDoEnvio(anterior: FeitoLocal | null, envio: EnvioDiario): F
 
 /**
  * D13 — o checklist de HOJE que dá para corrigir: o do aparelho (o mais novo, também sem sinal) ou o que o servidor
- * mandou na página. Outro dia: nenhum (a correção vale só até o fim do dia).
+ * mandou na página. Outro dia ou outro veículo: nenhum (a correção vale só até o fim do dia).
  */
-export function feitoParaCorrigir(g: Guardado | null, servidor: FeitoLocal | null | undefined, hoje: string): FeitoLocal | null {
-  if (g?.feito?.dia === hoje) return g.feito;
+export function feitoParaCorrigir(g: Guardado | null, servidor: FeitoLocal | null | undefined, hoje: string, veiculoId?: string): FeitoLocal | null {
+  if (g?.feito?.dia === hoje) return veiculoId && g.feito.veiculoId && g.feito.veiculoId !== veiculoId ? null : g.feito;
   return servidor?.dia === hoje ? servidor : null;
 }
+
+/**
+ * Os registros que valem para o veículo de agora: o checklist feito em outro não libera o que o colaborador assumiu no
+ * meio do dia. O "não vou usar" vale para o dia, e o guardado antigo, sem o veículo, também.
+ */
+export const registrosDoVeiculo = (registros: readonly RegistroLocal[], veiculoId: string): RegistroLocal[] =>
+  registros.filter((r) => r.situacao !== "FEITO" || !r.veiculos || r.veiculos.includes(veiculoId));
 
 /** Situação registrada no aparelho para o dia (null = nada) */
 export const situacaoLocal = (g: Guardado, dia: string): SituacaoDiario | null => g.registros.find((r) => r.dia === dia)?.situacao ?? null;
