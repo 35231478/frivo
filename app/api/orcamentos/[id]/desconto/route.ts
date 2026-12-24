@@ -10,7 +10,7 @@ const corpo = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("aprovar") }),
   z.object({
     acao: z.literal("recusar"),
-    motivo: z.string({ required_error: "Informe o motivo da recusa." }).trim().min(3, "Informe o motivo da recusa.").max(MOTIVO_RECUSA_DESCONTO_MAX, "Motivo longo demais."),
+    motivo: z.string({ required_error: "Informe o motivo da recusa." }).trim().min(3, "Informe o motivo da recusa.").max(MOTIVO_RECUSA_DESCONTO_MAX, "Motivo longo demais. Encurte o texto."),
   }),
 ]);
 
