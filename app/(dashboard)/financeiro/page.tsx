@@ -81,6 +81,7 @@ export default async function FinanceiroDashboardPage() {
     const titulo = todos.find((b) => b.id === id)!.titulo;
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
+      case "inadimplentes": return <SecaoInadimplentes d={d as DadosBloco["inadimplentes"]} />;
       case "receber-pagar": return (
         <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
           // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
@@ -95,7 +96,6 @@ export default async function FinanceiroDashboardPage() {
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
       // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
       case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} menu={relatorios.vendas} />;
-      case "inadimplentes": return <SecaoInadimplentes d={d as DadosBloco["inadimplentes"]} />;
       default: return null;
     }
   }
