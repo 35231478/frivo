@@ -6,22 +6,11 @@ import { STATUS_EM_ABERTO, type StatusFinanceiroCalc } from "@/lib/clientes/stat
  * Status financeiro calculado dinamicamente a partir das contas a receber
  * vinculadas ao cliente. É um conceito de exibição (3 estados) e NÃO se confunde
  * com o enum `StatusFinanceiro` do banco (que permanece apenas como cache).
- * A regra pura (o que é "em aberto" e o filtro do banco) fica em lib/clientes/status-financeiro-regra.
+ * A regra pura (o que é "em aberto", o filtro do banco, os nomes e as cores) fica em lib/clientes/status-financeiro-regra:
+ * tela do navegador importa de lá, porque este arquivo carrega o Prisma.
  */
 export type { StatusFinanceiroCalc };
-export { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
-
-export const LABELS_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
-  SEM_HISTORICO: "Sem histórico financeiro",
-  ADIMPLENTE: "Adimplente",
-  INADIMPLENTE: "Inadimplente",
-};
-
-export const COR_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
-  SEM_HISTORICO: "bg-surface-linha text-ink-muted",
-  ADIMPLENTE: "bg-success-50 text-success-700",
-  INADIMPLENTE: "bg-atrasado-claro text-atrasado-texto",
-};
+export { whereStatusFinanceiroCliente, LABELS_STATUS_FINANCEIRO_CALC, COR_STATUS_FINANCEIRO_CALC } from "@/lib/clientes/status-financeiro-regra";
 
 /** Vencimento é dia civil: em atraso só depois do dia de Brasília (não às 21h da véspera). */
 const inicioDeHoje = () => hojeDiaCivil();

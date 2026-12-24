@@ -19,3 +19,16 @@ export function whereStatusFinanceiroCliente(status: StatusFinanceiroCalc, hoje:
   if (status === "ADIMPLENTE") return { contasReceber: { some: {}, none: vencidaEmAberto } };
   return { contasReceber: { none: {} } };
 }
+
+/** O nome e a cor de cada estado na tela */
+export const LABELS_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
+  SEM_HISTORICO: "Sem histórico financeiro",
+  ADIMPLENTE: "Adimplente",
+  INADIMPLENTE: "Inadimplente",
+};
+
+export const COR_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
+  SEM_HISTORICO: "bg-surface-linha text-ink-muted",
+  ADIMPLENTE: "bg-success-50 text-success-700",
+  INADIMPLENTE: "bg-atrasado-claro text-atrasado-texto",
+};
