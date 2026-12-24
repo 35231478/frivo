@@ -31,6 +31,7 @@ export const GRUPOS_TRILHA = {
   INTEGRACAO: { lugar: "configuracoes", rotulo: "Integrações bancárias" },
   // Conta bancária, categoria, centro de custo e grupo do DRE: a permissão é a da própria página (Fluxo de caixa)
   CADASTRO_FINANCEIRO: { lugar: "financeiro", ler: ["financeiro", "fluxoCaixa"] },
+  TRANSFERENCIA: { lugar: "financeiro", ler: ["financeiro", "fluxoCaixa"] },
   COMISSAO: { lugar: "financeiro", ler: ["desempenho", "gerenciar"] },
   FOLHA: { lugar: "financeiro", ler: ["financeiro", "folha"] },
   FATURA: { lugar: "financeiro", ler: ["financeiro", "medicoes"] },
