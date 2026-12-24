@@ -155,7 +155,7 @@ describe("Formulários", () => {
     expect($("[data-novo-formulario]")).not.toBeNull();
     expect($$("[data-menu-formulario]")).toHaveLength(4); // tabela + cartões do celular
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Duplicar", "Arquivar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Arquivar", "Excluir"]);
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
     expect(somenteLeitura()).toEqual([]);
     expect($$("[data-formulario] [data-abrir-formulario]").map((b) => b.getAttribute("aria-label"))).toEqual(["Editar Checklist de instalação", "Editar Vistoria de entrega"]);
@@ -326,7 +326,8 @@ describe("Checklists de veículo", () => {
     await clicar($("[data-novo-modelo]"));
     const g = gaveta()!;
     await clicar($("[data-salvar-modelo]", g));
-    expect(txt($("[data-erro-modelo]", g))).toBe("Informe o nome do modelo.");
+    // tudo o que falta de uma vez, cada erro no seu campo
+    expect($$("[data-erro-campo]", g).map(txt)).toEqual(["Informe o nome do modelo.", "Informe a categoria.", "Informe o item."]);
     await digitar($("[data-nome-modelo]", g), "Checklist mensal");
     await digitar($("[aria-label='Categoria do item 1']", g), "Pneus");
     await digitar($("[aria-label='Descrição do item 1']", g), "Calibragem");
@@ -562,7 +563,8 @@ describe("Dados da empresa", () => {
     await clicar($("[data-salvar-empresa]"));
     expect(gravacoes()).toHaveLength(1);
     expect(gravacoes()[0]).toMatchObject({ url: "/api/empresa", metodo: "PUT", corpo: { nome: "Clima Total", cnpj: "12345678000190" } });
-    expect(await toasts()).toEqual([["Dados da empresa salvos.", "sucesso"]]);
+    // A empresa do teste não tem endereço nem cidade: o aviso de salvo já diz o que falta (#1858)
+    expect(await toasts()).toEqual([["Dados salvos. Falta: endereço e cidade.", "info"]]);
     expect(document.body.querySelector(".bg-ok-claro")).toBeNull();
   });
 

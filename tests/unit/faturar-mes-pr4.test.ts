@@ -13,6 +13,8 @@ import {
 } from "@/lib/faturamento/faturar-mes";
 import { itemPendencia } from "@/lib/alertas/pendencias";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 const br = (iso: string) => new Date(`${iso}T12:00:00Z`); // 9h em Brasília

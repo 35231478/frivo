@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -29,6 +30,7 @@ const valorOrcamento = (r: RegraQuemTrata) =>
  * Configurações › gerenciar: só leitura. O tipo sem ninguém com a permissão avisa que cai no administrador.
  */
 export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: DadosConfigOcorrencias; podeEditar: boolean }) {
+  const router = useRouter();
   const [dados, setDados] = useState(inicial);
   const [config, setConfig] = useState(inicial.config);
   const [regras, setRegras] = useState<RegraQuemTrata[]>(inicial.regras);
@@ -63,6 +65,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDados(j); setConfig(j.config); setRegras(j.regras);
       toast("Pendências técnicas salvas.");
+      router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

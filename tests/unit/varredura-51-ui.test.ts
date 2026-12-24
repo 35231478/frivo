@@ -49,6 +49,11 @@ describe("documentos da admissão: Adicionar", () => {
     expect(quantos()).toBe(1);
     await digitar("Certificado NR-10"); await adicionar();
     expect(quantos()).toBe(2);
+
+    // Sem nenhum documento, a lista diz isso em vez de mostrar só a borda
+    expect(caixa.querySelector("[data-sem-documentos]")).toBeNull();
+    while (quantos()) await act(async () => { caixa!.querySelector<HTMLElement>("[data-tirar-doc]")!.click(); });
+    expect(caixa.querySelector("[data-sem-documentos]")?.textContent).toBe("Nenhum documento pedido.");
   });
 });
 

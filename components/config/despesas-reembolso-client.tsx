@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ const valorTexto = (v: number | null) => (v == null ? "" : v.toLocaleString("pt-
 export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: {
   inicial: ReembolsoConfig; centros: { id: string; nome: string }[]; hoje: string; podeEditar: boolean;
 }) {
+  const router = useRouter();
   const [cfg, setCfg] = useState<ReembolsoConfig>(inicial);
   const [limites, setLimites] = useState<Record<CategoriaDespesa, { porDespesa: string; porDia: string }>>(() =>
     Object.fromEntries(CATEGORIAS_DESPESA.map((c) => [c.id, { porDespesa: valorTexto(inicial.limites[c.id]?.porDespesa ?? null), porDia: valorTexto(inicial.limites[c.id]?.porDia ?? null) }])) as Record<CategoriaDespesa, { porDespesa: string; porDia: string }>);
@@ -69,6 +71,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo. Vale para as próximas despesas e aprovações.");
+      router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 

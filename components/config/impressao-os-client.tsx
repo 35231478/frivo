@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
@@ -117,6 +118,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   /** R4: o padrão da higienização da empresa */
   higienizacaoInicial?: DadosHigienizacao;
 }) {
+  const router = useRouter();
   const [cfg, setCfg] = useState<ConfigRelatorioOs>(inicial);
   // Leva J: as especialidades do técnico junto ao nome (OS, relatório e portal)
   const [especialidades, setEspecialidades] = useState(especialidadesInicial);
@@ -145,6 +147,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

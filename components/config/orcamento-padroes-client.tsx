@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ORCAMENTO } from "@/lib/config/padroes";
 import { useState } from "react";
@@ -56,6 +57,7 @@ const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento
  * nos que já existem. Salvou: toast. Sem Configurações › gerenciar: só leitura, sem o botão Salvar.
  */
 export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: PadroesOrcamentoTela; podeEditar: boolean }) {
+  const router = useRouter();
   const [validade, setValidade] = useState(String(inicial.orcamentoValidadeDias));
   const [garantiaServico, setGarantiaServico] = useState(inicial.orcamentoGarantiaServico ?? "");
   const [garantiaPecas, setGarantiaPecas] = useState(inicial.orcamentoGarantiaPecas ?? "");
@@ -109,6 +111,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
         setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return;
       }
       toast("Padrões salvos. Valem para os próximos orçamentos.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

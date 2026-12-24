@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ const lerNumero = (s: string): number | null => (s.trim() ? numeroDigitado(s) ??
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco; podeEditar: boolean }) {
+  const router = useRouter();
   const [margem, setMargem] = useState(paraTexto(inicial.margemPct));
   const [impostos, setImpostos] = useState(paraTexto(inicial.impostosPct));
   const [km, setKm] = useState(paraTexto(inicial.custoKm));
@@ -42,6 +44,7 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
       const d = await r.json().catch(() => null);
       if (!r.ok) { setMsg(typeof d?.erro === "string" ? d.erro : "Não foi possível salvar. Tente de novo."); return; }
       toast("Preço pelo custo salvo.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

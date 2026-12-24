@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
@@ -22,6 +23,7 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +55,9 @@ export default async function OrcamentoPublicoPage({
 
   if (!orcamento) notFound();
   // SEG-12: cancelado, o link mostra só "cancelado" (nada do cliente nem dos valores)
-  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
+  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
+  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length
@@ -122,15 +124,15 @@ export default async function OrcamentoPublicoPage({
             />
           )}
           {aprovado && (
-            <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
+            <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               {/* DOC-52: banner curto; quem aprovou e quando já estão no bloco de aprovação do documento */}
               <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
-            </div>
+            </ResultadoDaResposta>
           )}
 
           {recusado && (
-            <div className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>
+            <ResultadoDaResposta className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>
               <XCircle className="w-6 h-6 shrink-0 text-atrasado" aria-hidden />
               <div>
                 {/* DOC-53: tom de documento ("Proposta recusada em dd/mm."), sem o "Obrigado pelo retorno. Se mudar de ideia…" */}
@@ -139,7 +141,7 @@ export default async function OrcamentoPublicoPage({
                   {orcamento.recusadoPor && `Recusada por ${orcamento.recusadoPor}. `}Para uma nova proposta, fale com a empresa.
                 </p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
 
           {/* Varredura 23/12: o documento é longo no celular e a resposta fica no fim; daqui a pessoa vai direto */}
@@ -154,14 +156,14 @@ export default async function OrcamentoPublicoPage({
           )}
           {/* A situação sempre no topo: quem pediu ajuste vê a confirmação sem descer o documento */}
           {ajuste && (
-            <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
+            <ResultadoDaResposta className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
               <MessageSquareText className="w-6 h-6 shrink-0 text-acento" aria-hidden />
               <div className="min-w-0">
                 <p className="font-bold text-ink">Ajuste pedido em {formatarData(ajuste.em, "dd/MM/yyyy")}{ajuste.quem ? ` por ${ajuste.quem}` : ""}.</p>
                 <p className="text-sm text-ink-muted">A empresa vai revisar o orçamento e enviar de novo.</p>
                 <p className="text-sm text-ink mt-2 whitespace-pre-line" data-ajuste-comentario>“{ajuste.comentario}”</p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
           {orcamento.status === "RASCUNHO" && !ajuste && (
             <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const paraHorario = (linhas: Linha[]): HorarioComercial => ({ dias: linhas.flatM
  * Sem Configurações › gerenciar: só leitura.
  */
 export function HorarioComercialClient({ inicial, podeEditar }: { inicial: HorarioComercial; podeEditar: boolean }) {
+  const router = useRouter();
   const [linhas, setLinhas] = useState<Linha[]>(() => paraLinhas(inicial));
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

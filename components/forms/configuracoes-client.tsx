@@ -263,7 +263,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       // O erro do servidor cai no campo certo (CNPJ inválido ou de outra empresa, RT, CNAE…)
       if (!res.ok) { errosEmpresa.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
       const { avisoRegime } = await res.json().catch(() => ({})) as { avisoRegime?: string };
-      if (avisoRegime) toast(avisoRegime, "info", undefined, 9000); else toast("Dados da empresa salvos.");
+      if (avisoRegime) toast(avisoRegime, "info", undefined, 9000);
+      // O que o relatório e os Primeiros passos usam e ficou em branco: dito aqui, na hora de salvar
+      const falta = [!emp.endereco.trim() && "endereço", !emp.cidade.trim() && "cidade"].filter(Boolean);
+      if (falta.length || !avisoRegime) toast(falta.length ? `Dados salvos. Falta: ${falta.join(" e ")}.` : "Dados da empresa salvos.", falta.length ? "info" : undefined);
       marcarFormularioSalvo();
       router.refresh();
     } catch { errosEmpresa.definirGeral("Sem conexão. Tente de novo."); errosEmpresa.focar(); } finally { setSalvandoEmpresa(false); }
