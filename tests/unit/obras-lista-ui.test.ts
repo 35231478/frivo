@@ -40,7 +40,7 @@ async function abrir(busca: string, { podeCriar = true, atrasadas = 2, comAlerta
     import("@/components/projetos/projetos-barra"), import("@/components/listagem/lista-url"), import("@/components/providers/permissoes-provider"),
   ]);
   const tela: ReactElement = createElement(ListaUrl, { chave: "projetos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children: [
-    createElement(TopoListaObras, { key: "topo", total: 5, podeCriar, usuarios: [{ id: "u1", nome: "Marina" }], situacoes: [{ value: "PLANEJADA", label: "Planejada" }] }),
+    createElement(TopoListaObras, { key: "topo", total: 5, podeCriar, usuarios: [{ id: "u1", nome: "Marina", ativo: true }], situacoes: [{ value: "PLANEJADA", label: "Planejada" }] }),
     createElement("div", { key: "faixa", "data-faixa": true }, createElement(ContadoresObras, { atrasadas, comAlerta })),
   ] });
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);

@@ -32,6 +32,7 @@ import { temJornada, textoJornadaDoColaborador } from "@/lib/colaborador/jornada
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
@@ -507,7 +508,7 @@ export async function marcarEnviadoContador(
 
 /**
  * Admitido: a admissão fecha e o colaborador entra no quadro (ATIVO). A data de admissão que o RH
- * já tinha posto é respeitada; sem ela, é hoje.
+ * já tinha posto é respeitada; sem ela, é hoje (o dia de Brasília: a folha lê o mês deste campo).
  */
 export async function marcarAdmitido(
   ator: { empresaId: string; usuarioId: string }, admissaoId: string, agora: Date = new Date(),
@@ -526,7 +527,7 @@ export async function marcarAdmitido(
   const [, atualizada] = await prisma.$transaction([
     prisma.tecnico.update({
       where: { id: a.colaborador.id },
-      data: { ativo: true, statusColaborador: "ATIVO", dataAdmissao: atual?.dataAdmissao ?? agora },
+      data: { ativo: true, statusColaborador: "ATIVO", dataAdmissao: atual?.dataAdmissao ?? hojeDiaCivil(agora) },
     }),
     prisma.admissao.update({ where: { id: a.id }, data: { situacao: "ADMITIDO", admitidoEm: agora }, select: SELECT_RH }),
   ]);

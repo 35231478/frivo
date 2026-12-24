@@ -15,8 +15,10 @@ import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import { type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import { partesDoBoletoPago } from "@/lib/financeiro/boleto-problema";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { descontoCombinadoItau } from "@/lib/bancos/itau";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -86,7 +88,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   const semBaixa = conta.boletoStatus === "PAGO" && (conta.status === "A_RECEBER" || conta.status === "ATRASADO") && !conta.recebimentos.length;
   if (conferencia === "PAGO" && (conta.boletoStatus !== "PAGO" || semBaixa)) {
     // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
-    const partes = partesDoRecebimento(saldoDaConta(conta), leitura.valorRecebido);
+    const partes = partesDoBoletoPago(banco.id, saldoDaConta(conta), leitura.valorRecebido, banco.id === "ITAU" ? await descontoCombinadoItau(empresaId, conta.id) : 0);
     const contaBancariaId = await banco.contaDeRecebimento(empresaId);
     try {
       const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {
@@ -178,7 +180,9 @@ export async function conferirBoletosDeTodasEmpresas(prazo = Date.now() + 240_00
   const ligadas = new Set<string>();
   for (const a of adaptadores()) for (const e of await a.empresasLigadas()) ligadas.add(e);
   const empresas: Record<string, Awaited<ReturnType<typeof conferirBoletosEmAberto>> | { erro: string }> = {};
-  for (const empresaId of [...ligadas].sort()) {
+  // A lista começa em outra empresa a cada dia: quem ficou sem tempo ontem não fica de novo hoje
+  const ordem = [...ligadas].sort(), inicio = Math.floor(Date.now() / 86_400_000) % (ordem.length || 1);
+  for (const empresaId of [...ordem.slice(inicio), ...ordem.slice(0, inicio)]) {
     if (Date.now() >= prazo) { empresas[empresaId] = { erro: "sem tempo nesta rodada" }; continue; }
     try {
       let ativo = false;

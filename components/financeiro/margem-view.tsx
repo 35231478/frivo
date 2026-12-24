@@ -85,7 +85,8 @@ export function MargemView(p: MargemViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-margem>
-      <CabecalhoRelatorio id="margem" titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
+      <CabecalhoRelatorio id="margem" titulo={TITULO_MARGEM} sub={SUB_MARGEM}
+        acoes={<ExportarRelatorio href={(f) => hrefMargem(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-margem>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Período" dica="A receita pela competência das contas, como a DRE; os custos pela data do consumo, da atividade ou da despesa." />
@@ -97,7 +98,6 @@ export function MargemView(p: MargemViewProps) {
             </button>
           ))}
         </div>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefMargem(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-margem>

@@ -82,7 +82,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
       id, empresaId: "e1", codigo: `ORC-${String(++n).padStart(4, "0")}`, nome: `Proposta ${id}`, clienteId: "c1", criadoPorId: "uA", status, criadoEm: dia("01"), tokenPublico: `tk-${id}`,
       totalServicos: servicos, totalProdutos: produtos, totalGeral: servicos + produtos, ...extra,
     } });
-    await o("ap1", "APROVADO", 100.1, 200.2, { assinadoEm: dia("18"), vendedorId: "uV" });
+    await o("ap1", "APROVADO", 100.1, 200.2, { assinadoEm: dia("18"), vendedorId: "uV", unidadeId: "l1" });
     await o("ap2", "CONVERTIDA", 1000, 0, { assinadoEm: dia("23", "09:00"), clienteId: "c2" });
     await o("ap3", "APROVADO", 0, 33.33, { assinadoEm: dia("18", "23:30"), vendedorId: "uJ" }); // 19/12 em UTC
     await o("apAntigo", "CONVERTIDA", 10, 0, { criadoEm: dia("20") }); // sem a data da resposta: o dia em que foi criado
@@ -162,7 +162,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
 
   const FILTROS: Record<string, string>[] = [
     {}, { periodo: "todos" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC", periodo: "todos" }, { tecnicoId: "tJ" }, { tipoOsId: "corr" }, { tipoOsId: "sem" }, { tipoOsId: "corr,sem", tecnicoId: "tC,tJ", periodo: "todos" }, { tipoOsId: "prev", tecnicoId: "tC", periodo: "todos" },
-    { contratoId: "ct1" }, { unidadeId: "l1" }, { vendedorId: "uV" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
+    { contratoId: "ct1" }, { unidadeId: "l1" }, { vendedorId: "uV" }, { situacao: "APROVADO" }, { situacao: "CONVERTIDA" }, { situacao: "REPROVADO" }, { situacao: "qualquer" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);
@@ -201,6 +201,21 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     }
     expect(medidosTotal).toBe(z.resumo.geral.cumpridos + z.resumo.geral.descumpridos);
   }, 90_000);
+
+  it("Orçamentos: Situação e Localização recortam os números; o seletor só oferece local com orçamento que a pessoa vê", async () => {
+    const { opcoesDoRelatorio } = await import("@/lib/relatorios-operacional/opcoes-server");
+    const p = async (sp: Record<string, string>) => { const x = await orc.painelOrcamentos(ctx(sp)); return [x.aprovados.quantos, x.recusados.quantos]; };
+    expect(await p({})).toEqual([5, 1]);
+    expect(await p({ situacao: "APROVADO" })).toEqual([3, 0]);
+    expect(await p({ situacao: "CONVERTIDA" })).toEqual([2, 0]);
+    expect(await p({ situacao: "REPROVADO" })).toEqual([0, 1]);
+    expect(await p({ unidadeId: "l1" })).toEqual([1, 0]);
+    expect(await p({ unidadeId: "lZ" })).toEqual([0, 0]);
+    const locais = async (sp = {}, u = usuario()) => (await opcoesDoRelatorio(ctx(sp, u), "orcamentos")).locais;
+    expect(await locais()).toEqual([{ value: "l1", label: "Hospital Fictício (Bloco A)" }]);
+    expect(await locais({ clienteId: "c2" })).toEqual([]);
+    expect(await locais({}, usuario({ id: "uJ", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tJ" }))).toEqual([]);
+  });
 
   it("Prazos: a localização recorta as OS, e o seletor oferece só as da empresa e do cliente escolhido", async () => {
     const { opcoesDoRelatorio } = await import("@/lib/relatorios-operacional/opcoes-server");

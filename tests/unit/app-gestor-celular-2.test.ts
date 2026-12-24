@@ -138,11 +138,11 @@ describe("Faturar o mês no celular", () => {
     const s = c();
     expect(s).toContain('<td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">');
     expect(s).toMatch(/<span className="md:hidden block text-\[11px\] text-ink-muted" data-tipo-celular>/);
-    expect(s).toContain('<td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap max-md:hidden">');
+    expect(s).toContain('<td className="py-2.5 pr-3 md:w-36 2xl:w-48 text-right tabular-nums whitespace-nowrap max-md:hidden">');
     // 28ª volta: com o aviso do bloqueio o Valor ainda saía do card. A retenção vai para baixo do valor
     expect(s).toContain("<RetencaoNoCelular valor={linha.retencoes} />");
     expect(s).toContain("<RetencaoNoCelular valor={t.retencoes} />");
-    expect(s).toContain('<td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">');
+    expect(s).toContain('<td className="py-2.5 pr-4 md:w-36 2xl:w-[26rem] text-right tabular-nums font-medium whitespace-nowrap">');
     // sem a coluna do tipo, o nome do cliente e o resumo ocupam 1 coluna no celular e 2 no computador
     expect(s).toMatch(/<th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan=\{2\}>\{nome\}<\/th>\s*<th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">\{nome\}<\/th>/);
     expect(s).toMatch(/<td colSpan=\{2\} className="py-2\.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>\{resumoTexto\}<\/td>\s*<td className="py-2\.5 pr-3 text-xs text-ink-muted md:hidden">\{resumoTexto\}<\/td>/);

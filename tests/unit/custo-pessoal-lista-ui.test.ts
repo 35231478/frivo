@@ -53,7 +53,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(numeros(html, "tabela")).toEqual([1, 2, 3]);
     expect(numeros(html, "cartoes")).toEqual([1, 2, 3]);
     expect(texto(html.slice(html.indexOf("data-total-colaboradores="), html.indexOf("data-total-colaboradores=") + 120))).toContain("3 colaboradores");
-    expect(html).toContain('placeholder="Pesquisar colaborador, função ou equipe"');
+    expect(html).toContain('placeholder="Colaborador, função ou equipe"');
     // o atalho: o saldo do mês de quem tem lançamento; "Lançar" de quem não tem
     expect(texto(html)).toContain("+ R$ 468,30");
     expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);

@@ -122,10 +122,11 @@ describe("CabecalhoLista", () => {
 
   it("a lista se atualiza sozinha a cada minuto com a aba à vista", async () => {
     vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null))); // com internet (a queda: tela-o-dia-todo-ui)
     const { CabecalhoLista, ATUALIZAR_LISTA_MS } = await import("@/components/listagem/cabecalho-lista");
     await montar(createElement(CabecalhoLista, { titulo: "Lista" }));
     expect(nav.refresh).not.toHaveBeenCalled();
-    await act(async () => { vi.advanceTimersByTime(ATUALIZAR_LISTA_MS); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(ATUALIZAR_LISTA_MS); });
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 });

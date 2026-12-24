@@ -7,6 +7,7 @@ import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaSimplesUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 type Opcao = { value: string; label: string };
 
@@ -21,9 +22,8 @@ export function TopoListaAdmissoes({ total, ajuda, situacoes, campoSituacao, cam
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const situacao = sp.get("situacao");
-  const rotuloSituacao = situacoes.find((o) => o.value === situacao)?.label ?? situacao ?? "";
   const filtros: FiltroDef[] = [
-    { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => `Situação: ${rotuloSituacao}`, render: () => campoSituacao },
+    { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => etiquetaDeOpcao("Situação", situacao, situacoes), render: () => campoSituacao },
     // Com a situação escolhida, a caixa de concluídas não faz sentido (a fila mostra exatamente aquela situação)
     ...(situacao ? [] : [{
       id: "concluidas", label: "Admitidas e canceladas", params: ["concluidas"],

@@ -1,5 +1,7 @@
 # Boletos do Itaú: o passo a passo do Edione
 
+No dia da ligação, seguir a folha curta: [roteiro do dia](roteiro-do-dia.md). Aqui fica o detalhe de cada campo.
+
 O Itaú está pronto no Frivo e **desligado até a credencial existir**: enquanto nada for informado, o cartão do Itaú
 em Configurações › Integrações bancárias diz "Desligado até a credencial do Itaú ser informada". Nenhum boleto sai
 por ele, e o Inter continua exatamente como está.

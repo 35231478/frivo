@@ -10,7 +10,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 import {
-  avisosInativarCliente, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, motivoNaoExcluirMedicao,
+  avisosInativarCliente, motivoEdicaoContaPagar, motivoNaoAbrirEditarPagar, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, motivoNaoExcluirMedicao,
   motivoNaoInativarModeloChecklist, mostrarOpcaoInativo, textoInativar, textoReativar,
 } from "@/lib/cadastros/regras-arquivar";
 import { motivoNaoCancelarPagar } from "@/lib/financeiro/acoes-lote";
@@ -56,6 +56,17 @@ describe("conta a pagar: paga não cancela nem edita", () => {
     expect(motivoNaoEditarContaPagar({ status: "CANCELADO" })).toBe("Conta cancelada não muda.");
     expect(motivoNaoCancelarContaPagar({ status: "PAGO_PARCIAL", valorPago: 300 })).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
     for (const status of ["PENDENTE", "VENCIDO"]) expect(motivoNaoEditarContaPagar({ status })).toBeNull();
+  });
+
+  it("despesa paga: abre o Editar e aceita só categoria, competência e centro de custo (e o rateio deles)", () => {
+    const paga = { status: "PAGO_TOTAL" }, recusa = "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento.";
+    expect([motivoNaoAbrirEditarPagar(paga), motivoNaoAbrirEditarPagar({ status: "CANCELADO" })]).toEqual([null, "Conta cancelada não muda."]);
+    expect(motivoEdicaoContaPagar(paga, { categoriaId: "c", dataCompetencia: "2027-12-01", centroCustoId: null, rateio: null, descricao: undefined })).toBeNull();
+    for (const campo of ["valorTotal", "dataVencimento", "contaBancariaId", "formaPagamento", "descricao", "fornecedorId", "tecnicoId", "escopo", "boleto"]) {
+      expect(motivoEdicaoContaPagar(paga, { categoriaId: "c", [campo]: "x" }), campo).toBe(recusa);
+    }
+    expect(motivoEdicaoContaPagar({ status: "CANCELADO" }, { categoriaId: "c" })).toBe("Conta cancelada não muda.");
+    expect(motivoEdicaoContaPagar({ status: "PENDENTE" }, { valorTotal: 1 })).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { grupoDaLinha } from "@/lib/orcamentos/grupos";
 import { montarValoresOrcamento } from "@/lib/orcamento-helpers";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
@@ -58,7 +59,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
       catalogoId: s.servicoId, descricao: s.descricao, quantidade: n(s.quantidade),
       // Com materiais, o unitário editável é o BASE (antes do ajuste dos inclusos)
       valorUnitario: comMateriais && s.valorBase != null ? n(s.valorBase) / (n(s.quantidade) || 1) : n(s.valorUnitario),
-      valorTotal: n(s.valorTotal) as number | undefined, observacao: s.observacao, valorManual: s.valorManual,
+      valorTotal: n(s.valorTotal) as number | undefined, observacao: s.observacao, valorManual: s.valorManual, ...grupoDaLinha(s),
     }, s.id === linhaId);
     return comMateriais ? {
       ...l, valorTotal: s.valorManual ? n(s.valorTotal) : undefined,
@@ -70,12 +71,13 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
   });
   const doUsuario = o.produtos.filter((p) => !p.materialId);
   const produtos = doUsuario.map((p) => aplicar({
-    catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), valorTotal: n(p.valorTotal) as number | undefined, observacao: p.observacao,
+    catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), valorTotal: n(p.valorTotal) as number | undefined, observacao: p.observacao, ...grupoDaLinha(p),
   }, p.id === linhaId));
 
   const valores = montarValoresOrcamento({
     servicos, produtos, desconto: 0, tipoDesconto: "VALOR",
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos, descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
+    descontosPavimento: o.descontosPavimento,
   } as unknown as OrcamentoInput, n(o.issAliquota), o.cobrancaMateriais, o.despesas);
 
   const tipo = servico ? "SERVICO" as const : "PRODUTO" as const;

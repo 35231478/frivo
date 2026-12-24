@@ -48,7 +48,7 @@ export function ligacoesDe(alvo: Alvo): Ligacao[] {
 const q = (s: string) => `"${s.replace(/"/g, "")}"`;
 
 const ROTULO: Record<string, string> = {
-  ContatoCliente: "contatos", Unidade: "locais", Equipamento: "equipamentos", AnexoCliente: "anexos", ComunicacaoPreferencia: "preferências de e-mail", ClienteMarcadorVinculo: "marcadores",
+  ContatoCliente: "contatos", Unidade: "locais", Equipamento: "equipamentos", AnexoCliente: "anexos", ComunicacaoPreferencia: "preferências de e-mail", ClienteMarcadorVinculo: "marcadores", AcessoPortalEvento: "linhas do histórico do portal",
   FornecedorContato: "contatos do fornecedor", FornecedorAnexo: "anexos do fornecedor", FornecedorMarcadorVinculo: "marcadores do fornecedor", ProdutoConversaoCompra: "conversões de compra",
   NotaFiscalProduto: "notas fiscais de produto", PedidoClienteLembrete: "lembretes de pedido", PortalVideoEnvio: "vídeos enviados pelo portal", Licitacao: "licitações", VeiculoManutencao: "manutenções de veículo",
 };
@@ -173,11 +173,14 @@ export async function juntarCadastros(quem: QuemJunta, chaveFica: string, chaveS
     // O fornecedor: quem fica sem o dele recebe o do outro; com os dois, tudo passa para o dele
     if (sai.fornecedor) {
       if (fica.fornecedor) {
+        // sem-empresa: os dois cadastros foram lidos com a empresa em planejar()
         const principal = await tx.fornecedorContato.count({ where: { fornecedorId: fica.fornecedor.id, principal: true } });
+        // sem-empresa: os dois cadastros foram lidos com a empresa em planejar()
         if (principal) await tx.fornecedorContato.updateMany({ where: { fornecedorId: sai.fornecedor.id, principal: true }, data: { principal: false } });
         if (fica.cliente && !sai.cliente) await levarContatosEMarcadores(tx, empresaId, sai.fornecedor.id, fica.cliente.id);
         somar(await mover(tx, "Fornecedor", sai.fornecedor.id, fica.fornecedor.id));
         const documento = !fica.fornecedor.documento && sai.fornecedor.documento;
+        // sem-empresa: os dois cadastros foram lidos com a empresa em planejar()
         await tx.fornecedor.update({ where: { id: sai.fornecedor.id }, data: { ativo: false, ...(documento && { documento: null }), ...(!sai.cliente && { observacoes: rastroEmTexto(sai.fornecedor.observacoes, fica.nome, quem) }) } });
         const dados = fica.cliente ? {} : dadosDoAvulso(campos.dados);
         await tx.fornecedor.update({ where: { id: fica.fornecedor.id }, data: {
@@ -186,6 +189,7 @@ export async function juntarCadastros(quem: QuemJunta, chaveFica: string, chaveS
           ...(!fica.cliente && { observacoes: rastroDeQuemFica((dados as { observacoes?: string }).observacoes ?? fica.fornecedor.observacoes, sai, quem) }),
         } });
       } else {
+        // sem-empresa: os dois cadastros foram lidos com a empresa em planejar()
         await tx.fornecedor.update({ where: { id: sai.fornecedor.id }, data: { clienteId: fica.cliente!.id } });
         if (!sai.cliente) await levarContatosEMarcadores(tx, empresaId, sai.fornecedor.id, fica.cliente!.id);
         movidos.set("Fornecedor", [sai.fornecedor.id]);

@@ -179,16 +179,17 @@ export async function naoConcluidaParaRetrato(atividadeId: string): Promise<{ mo
   return p ? { motivo: p.motivo, em: (p.fim ?? p.inicio).toISOString() } : null;
 }
 
-/** A atividade parada por impedimento (a pausa aberta) e a visita "Não concluída" à espera de nova data: o sino e a lista */
-export const whereImpedimentoAberto = (empresaId: string) => ({ empresaId, status: "EM_ANDAMENTO" as const, pausas: { some: { fim: null, impedimento: true } } });
-export const whereNaoConcluida = (empresaId: string) => ({ empresaId, status: "AGENDADA" as const, dataAgendada: null, pausas: { some: { naoConcluida: true } } });
+/** A atividade parada por impedimento (a pausa aberta; a da OS cancelada fica fora) e a visita "Não concluída" à espera de nova data: o sino e a lista */
+const OS_DE_PE = { AND: [{ ordemServico: { status: { not: "CANCELADA" as const } } }] };
+export const whereImpedimentoAberto = (empresaId: string) => ({ ...OS_DE_PE, empresaId, status: "EM_ANDAMENTO" as const, pausas: { some: { fim: null, impedimento: true } } });
+export const whereNaoConcluida = (empresaId: string) => ({ ...OS_DE_PE, empresaId, status: "AGENDADA" as const, dataAgendada: null, pausas: { some: { naoConcluida: true } } });
 
 /**
  * Sino / Pendências (D1): impedimentos em aberto (pausa de impedimento sem retomar, atividade em andamento) e visitas
  * encerradas como "Não concluída" esperando nova data. A OS mais antiga vai no link quando é uma só.
  */
 export async function contarPausasDoSino(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}) {
-  const whereImp = { empresaId, fim: null, impedimento: true, atividade: { status: "EM_ANDAMENTO" as const, ...daOs(escopo) } };
+  const whereImp = { empresaId, fim: null, impedimento: true, atividade: { ...OS_DE_PE, status: "EM_ANDAMENTO" as const, ...daOs(escopo) } };
   const whereNc = { ...whereNaoConcluida(empresaId), ...daOs(escopo) };
   const [impedimentosAbertos, imp, visitasNaoConcluidas, nc] = await Promise.all([
     prisma.atividadePausa.count({ where: whereImp }),

@@ -36,6 +36,7 @@ export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazi
   const proprio = useCadastro("categorias-financeiras", itensProp);
   const [extras, setExtras] = useState<Item[]>([]);
   const [modal, setModal] = useState(false);
+  const [pesquisado, setPesquisado] = useState("");
   const ultimo = useRef<string | null>(null);
   const todos = useMemo(() => {
     const base = (itensProp ?? proprio.itens) as Item[];
@@ -78,13 +79,14 @@ export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazi
         placeholder={carregando ? "Carregando…" : vazio ?? placeholder ?? "Selecione…"}
         atributos={{ "data-seletor-cadastro": "categorias-financeiras", "data-seletor-categoria": tipo }}
         options={opcoes.map((o) => ({ value: o.value, label: o.label, inativo: o.inativo, secao: o.secao || undefined }))}
-        acao={comCriar && !carregando ? { rotulo: "Nova categoria…", onClick: () => setModal(true) } : undefined}
+        acao={comCriar && !carregando ? { rotulo: "Nova categoria…", onClick: (texto) => { setPesquisado(texto); setModal(true); } } : undefined}
         onChange={onChange}
       />
       {!itensProp && proprio.erro && <p className="text-xs text-atrasado mt-1">{proprio.erro}</p>}
       {comCriar && (
         <CadastroRapidoModal
           aberto={modal} onFechar={() => setModal(false)} titulo={`Nova categoria ${deTipo(tipo)}`}
+          valoresIniciais={pesquisado ? { nome: pesquisado } : undefined}
           campos={[
             { nome: "nome", label: "Nome", obrigatorio: true, maxLength: 120 },
             { nome: "grupoId", label: "Grupo", tipo: "select", opcoes: [{ value: "", label: "Sem grupo" }, ...grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))] },

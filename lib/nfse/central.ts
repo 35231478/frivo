@@ -216,6 +216,11 @@ export interface Acoes {
   descartarRascunho: boolean;
 }
 
+/** A nota emitida fora do Frivo, que entrou pelo XML (lib/nfse/importar-server): o PDF e o emissor não valem para ela */
+export const ORIGEM_IMPORTADA = "IMPORTADA";
+/** Tem arquivo para baixar: saiu pelo emissor, ou foi importada (o XML está guardado nela) */
+export const WHERE_COM_ARQUIVO = { OR: [{ plugnotasId: { not: null } }, { origem: ORIGEM_IMPORTADA }] };
+
 export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
 /** A emissão da NFS-e, na fatura */
 export const hrefEmissao = (medicaoId: string) => `${hrefMedicao(medicaoId)}?nfse=emitir#nfse`;
@@ -244,7 +249,8 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     reconsultar: aguardandoResposta(n.status),
     cancelar: autorizada,
     reemitir: falhou && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
-    excluir: falhou,
+    // A importada sem fatura sai da lista (a prefeitura não muda); com fatura, o caminho é cancelar
+    excluir: falhou || (autorizada && n.origem === ORIGEM_IMPORTADA && !n.medicaoId),
     visualizarAberta: aberta && !!n.medicaoId,
     excluirAberta: aberta && !!n.medicaoId,
     emitir: aberta && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
@@ -261,7 +267,8 @@ export function acoesDeLeitura(a: Acoes): Acoes {
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
-export function motivoSemArquivo(status: string, tipo: "pdf" | "xml") {
+export function motivoSemArquivo(status: string, tipo: "pdf" | "xml", origem?: string) {
+  if (origem === ORIGEM_IMPORTADA && tipo === "pdf") return "Nota importada: o PDF fica no portal da prefeitura.";
   if (status !== "CONCLUIDO" && status !== "CANCELADO") return "Disponível após a autorização da nota.";
   return tipo === "pdf" ? "O PlugNotas ainda não disponibilizou o PDF desta nota." : "O PlugNotas ainda não disponibilizou o XML desta nota.";
 }
@@ -310,6 +317,14 @@ export const MSG_EXCLUIR_PRONTA = {
   naoPronta: "Só a nota que ainda não foi enviada pode ser excluída aqui. Atualize a página.",
   naFatura: "Nota excluída da lista de notas a emitir. Para emitir, use Emitir NFS-e.",
   semMedicoes: "Excluir a nota requer a permissão Financeiro › Faturas.",
+} as const;
+
+/** Os textos do "Excluir nota" da nota importada pelo XML */
+export const MSG_EXCLUIR_IMPORTADA = {
+  titulo: "Excluir nota importada",
+  pergunta: "A nota sai da lista do Frivo. Na prefeitura, ela continua valendo. Excluir?",
+  feito: "Nota importada excluída.",
+  comFatura: "A nota importada está vinculada a uma fatura. Use Cancelar nota.",
 } as const;
 
 /** Os textos do "Excluir nota com falha" (fora do JSX: a régua de despoluição pede textos longos em constantes) */

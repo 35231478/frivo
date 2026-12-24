@@ -19,6 +19,7 @@ import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { Dica } from "@/components/ui/dica";
 import { ABAS_ESTOQUE, type AbaEstoque } from "@/lib/estoque/abas";
 import { temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
+import { etiquetaDeCadastro, etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export interface TopoEstoqueProps {
   total: number; podeLancar: boolean;
@@ -55,7 +56,7 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
   const sp = useSearchParams();
   const [importando, setImportando] = useState(false);
   const seletor = (param: string, label: string, vazio: string, opcoes: Opcao[]): FiltroDef => ({
-    id: param, label, params: [param], etiqueta: () => `${label}: ${opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param)}`,
+    id: param, label, params: [param], etiqueta: () => (param === "categoria" || param === "local" ? etiquetaDeCadastro : etiquetaDeOpcao)(label, sp.get(param), opcoes),
     render: () => <FiltroSelectUrl param={param} vazio={vazio} opcoes={opcoes} rotulo={label} className="w-full" />,
   });
   const filtros: FiltroDef[] = [

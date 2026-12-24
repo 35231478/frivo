@@ -20,9 +20,10 @@ import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import {
-  clientesVisiveis, dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  clientesVisiveis, dataBR, diaBR, diaOuDataBR, ehTecnico, escopoAtividades, escopoOs, filtroNumero, foraDoApp, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
 import { acharClientesIA, acharTecnicosIA, nomeRepetido } from "@/lib/ia/nomes-server";
+import { comTecnico, paraQuemPergunta } from "@/lib/ia/privacidade-app-server";
 import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
@@ -82,6 +83,7 @@ function medicoesDaOs(itens: { valorTotal: unknown; medicao: MedicaoDaOs }[]) {
 }
 
 async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
+  const fin = verFinanceiro(ctx) && !ehTecnico(ctx);
   const os = await prisma.ordemServico.findFirst({
     where: comEscopo(filtroNumero(numero, ctx.empresaId), escopoOs(ctx)),
     orderBy: { criadoEm: "desc" },
@@ -122,12 +124,11 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       itensOrcamento: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, executado: true } },
       anexos: { select: { nome: true, tipo: true, criadoEm: true } },
       // A medição chega à OS pelos itens (MedicaoItem.ordemServicoId); a relação direta "medicoes" não existe mais
-      ...(verFinanceiro(ctx) ? { medicaoItens: { select: { valorTotal: true, medicao: { select: { id: true, numero: true, status: true, valorTotal: true, valorLiquido: true, dataVencimento: true, criadoEm: true } } } } } : {}),
+      ...(fin ? { medicaoItens: { select: { valorTotal: true, medicao: { select: { id: true, numero: true, status: true, valorTotal: true, valorLiquido: true, dataVencimento: true, criadoEm: true } } } } } : {}),
     },
   });
   if (!os) return { encontrada: false, mensagem: `Nenhuma OS com o número "${numero}" nesta empresa.` };
 
-  const fin = verFinanceiro(ctx);
   const eqp = (e: { marca: string; modelo: string; numeroSerie: string | null; setor?: string | null; localizacao?: string | null } | null) =>
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
@@ -137,7 +138,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
     encontrada: true,
     numero: os.numero, chamado: os.chamadoNumero, status: os.status, prioridade: os.prioridade, origem: os.origem,
     descricao: t(os.descricao, detalhado ? 1500 : 500), observacoes: t(os.observacoes, 500),
-    cliente: nomeCli(os.cliente), documentoCliente: os.cliente?.cpfCnpj ?? null,
+    cliente: nomeCli(os.cliente), ...(podeCtx(ctx, "clientes") && { documentoCliente: os.cliente?.cpfCnpj ?? null }),
     // O endereço do cartão do app: o da unidade ou, sem ele, o do cliente
     local: { unidade: u?.nome ?? null, endereco: enderecoEmLinha(localDoAtendimento({ unidade: u, cliente: os.cliente }).endereco) || null },
     contrato: os.contrato ? `${os.contrato.numero} (${os.contrato.tipo})` : null,
@@ -260,7 +261,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       }
       const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
       const buscar = async (p: Record<string, string>) => {
-        const where = { AND: [await whereOrdensDaLista(ctx.empresaId, p, agora, quem), ...mais] };
+        // No app, só as OS com atividade da pessoa: a lista do escritório não conhece esse limite
+        const where = { AND: [await whereOrdensDaLista(ctx.empresaId, p, agora, quem), escopoOs(ctx), ...mais] };
         const [total, linhas] = await Promise.all([
           prisma.ordemServico.count({ where }),
           prisma.ordemServico.findMany({
@@ -309,8 +311,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] } }, escopoOs(ctx)) }),
         prisma.ordemServico.count({ where: whereAtrasadas }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: "CONCLUIDA", dataConclusao: { gte: ini, lt: fim } }, escopoOs(ctx)) }),
-        prisma.atividadeOs.count({ where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
-        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
+        prisma.atividadeOs.count({ where: { AND: [escopoAtividades(ctx)], empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
+        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { AND: [escopoAtividades(ctx)], empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
         prisma.ordemServico.findMany({ where: whereAtrasadas, orderBy: { criadoEm: "asc" }, take: 10, select: { id: true, numero: true, status: true, previsaoConclusao: true, prazoExecucao: true, cliente: { select: { nome: true, nomeFantasia: true } } } }),
       ]);
       const ids = [...new Set(porTecnico.map((g) => g.tecnicoId).filter((x): x is string => !!x))];
@@ -493,7 +495,7 @@ const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 export const ferramentaPorNome = (nome: string) => POR_NOME.get(nome);
 
 export function podeUsar(f: Pick<Ferramenta, "exige" | "exigeUma" | "mostraValores">, ctx: ContextoIA) {
-  if (f.mostraValores && ehTecnico(ctx)) return false;
+  if (ehTecnico(ctx) && foraDoApp(f)) return false;
   if (f.exigeUma && !f.exigeUma.some(([m, a]) => podeCtx(ctx, m, a))) return false;
   return f.exige.every(([m, a]) => podeCtx(ctx, m, a) && !permissaoDeModuloDesligado(ctx.desligados, m, a));
 }
@@ -501,9 +503,8 @@ export function podeUsar(f: Pick<Ferramenta, "exige" | "exigeUma" | "mostraValor
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
   const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
-  // Sem permissão própria (servem vários assuntos): sozinhas, não abrem o Frivo IA para o perfil. O técnico não abre relatório
-  const abrem = fs.some((f) => f.exige.length > 0);
-  return abrem ? fs.filter((f) => f.nome !== "abrir_relatorio" || !ehTecnico(ctx)) : [];
+  // Sem permissão própria (servem vários assuntos): sozinhas, não abrem o Frivo IA para o perfil
+  return fs.some((f) => f.exige.length > 0) ? fs : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */
@@ -533,7 +534,8 @@ const semNulos = (entrada: unknown) =>
  * Executa uma ferramenta pedida pela IA. Confere de novo a permissão (defesa em profundidade:
  * a IA pode "inventar" uma ferramenta que não recebeu) e valida a entrada antes de consultar.
  */
-export async function executarFerramenta(nome: string, entrada: unknown, ctx: ContextoIA): Promise<ResultadoFerramenta> {
+export async function executarFerramenta(nome: string, entrada: unknown, sessao: ContextoIA): Promise<ResultadoFerramenta> {
+  const ctx = await comTecnico(sessao);
   const f = POR_NOME.get(nome);
   if (!f) return { ok: false, erro: `Ferramenta "${nome}" não existe.` };
   if (!podeUsar(f, ctx)) return { ok: false, erro: "O perfil deste usuário não tem permissão para esta informação." };
@@ -543,9 +545,9 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
     // Nome repetido: a consulta pergunta qual em vez de somar os dois. As de ação e o histórico têm a regra delas (tipo do cadastro, lista com link)
     if (!nome.startsWith("preparar_") && nome !== "historico_cliente") {
       const repetido = await nomeRepetido(parsed.data as Record<string, unknown>, ctx.empresaId, clientesVisiveis(ctx));
-      if (repetido) return { ok: true, dados: repetido };
+      if (repetido) return { ok: true, dados: await paraQuemPergunta(repetido, ctx) };
     }
-    return { ok: true, dados: await f.executar(parsed.data, ctx) };
+    return { ok: true, dados: await paraQuemPergunta(await f.executar(parsed.data, ctx), ctx) };
   } catch (e) {
     console.error(`[frivo-ia] ferramenta ${nome} falhou:`, e);
     return { ok: false, erro: "Não foi possível consultar esta informação agora. Tente de novo em instantes." };
