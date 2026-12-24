@@ -54,7 +54,7 @@ async function escolher(rotulo: string, valor: string) {
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
-beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); push.mockClear(); window.localStorage.clear(); });
+beforeEach(async () => { (await import("@/components/listagem/usar-filtros-do-dia")).esquecerFiltrosDoDia(); caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); push.mockClear(); window.localStorage.clear(); });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
 describe("Linha do tempo — a tela", () => {
@@ -98,6 +98,23 @@ describe("Linha do tempo — a tela", () => {
     expect(barras()).toEqual(["4"]);
     await act(async () => { document.querySelector<HTMLButtonElement>("[data-limpar-gaveta]")!.click(); });
     expect(barras().sort()).toEqual(["1", "2", "4"]);
+  });
+
+  it("trocar o dia monta a tela de novo e o filtro continua; o tipo sem atividade no dia novo segue à vista", async () => {
+    await montar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
+    await escolher("Equipe", "eq1");
+    await escolher("Tipo de OS", "tp2");
+    act(() => root.unmount()); root = createRoot(caixa);
+    await montar({ dia: "2026-10-21", tiposOs: [] });
+    expect(nomes()).toEqual(["Ana Campo"]);
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
+    const tipo = document.querySelector<HTMLSelectElement>('[data-corpo-filtro] select[aria-label="Tipo de OS"]')!;
+    expect(tipo.selectedOptions[0].textContent).toBe("Sem atividade neste dia");
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-limpar-gaveta]")!.click(); });
+    act(() => root.unmount()); root = createRoot(caixa);
+    await montar();
+    expect(nomes()).toHaveLength(4);
   });
 
   it("clicar (sem arrastar) abre a OS", async () => {

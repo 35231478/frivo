@@ -23,6 +23,8 @@ export function FiltrarAtividades({ tela, filtros, onMudar, tecnicos, equipes, t
       <select aria-label={label} value={filtros[id]} onChange={(e) => navegar({ [id]: e.target.value || null })} data-filtro={id}
         className={cn("h-9 w-full rounded-lg border border-surface-border bg-white px-2 text-sm", filtros[id] ? "text-ink font-medium" : "text-ink-muted")}>
         <option value="">{vazio}</option>
+        {/* O filtro continua ao trocar o dia: o que não tem atividade no dia novo segue à vista na escolha */}
+        {filtros[id] && !opcoes.some((o) => o.value === filtros[id]) && <option value={filtros[id]}>Sem atividade neste dia</option>}
         {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     ),

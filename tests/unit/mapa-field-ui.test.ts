@@ -75,7 +75,8 @@ async function escolher(rotulo: string, valor: string) {
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("@/components/listagem/usar-filtros-do-dia")).esquecerFiltrosDoDia();
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA); refresh.mockClear();
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(resposta([])), { status: 200 })));
 });
