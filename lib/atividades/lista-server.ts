@@ -22,7 +22,7 @@ export const SELECT_ATIVIDADE_LISTA = {
   tipoOs: { select: { nome: true } },
   ordemServico: {
     select: {
-      id: true, numero: true, chamadoNumero: true, descricao: true,
+      id: true, numero: true, status: true, chamadoNumero: true, descricao: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       unidade: { select: { nome: true, logradouro: true, numero: true, cidade: true, estado: true } },
       projetoVinculo: SELECT_OBRA_DA_OS,
