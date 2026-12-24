@@ -59,6 +59,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | linha do equipamento | corrigido | "Split Sala B01 · Split 12.000" repetia a sala e o tipo |
 | Equipamento | checklist: Atenção (foto e texto), Tudo normal, fotos pedidas | ok | |
 | Equipamento | medições com vírgula (118,5) | ok | |
+| Equipamento | medição abaixo de zero (câmara a -18 °C) | corrigido | o teclado de números do iPhone não tem o sinal de menos; o botão "−" fica ao lado do campo |
 | Equipamento | fechar o app no meio da observação ou da medição | corrigido | o texto digitado se perdia |
 | Equipamento | voltar do Android com a câmera aberta | ok | fecha a câmera e fica no equipamento |
 | Equipamento | rodapé "Voltar para a atividade" (sem Concluir dentro) | ok | |
