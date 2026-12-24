@@ -134,7 +134,8 @@ describe.skipIf(!URL_PG)("Contrato, Faturar o mês e retenções: o mesmo númer
   };
   const gerar = async (comp: string, clienteId: string) =>
     (await chamar("faturar-mes", "POST", {}, { competencia: comp, clientes: [{ clienteId, chaves: (await linhasDaTela(comp, clienteId)).map((l) => l.chave) }] })).json;
-  const contas = async (medicaoId: string) => (await prisma.contaReceber.findMany({ where: { medicaoId }, orderBy: { criadoEm: "asc" } })).map((c: any) => [c.contratoId, Number(c.valor)]);
+  // O relógio deste teste é parado: as contas dos dois contratos nascem no mesmo instante, e o id desempata
+  const contas = async (medicaoId: string) => (await prisma.contaReceber.findMany({ where: { medicaoId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] })).map((c: any) => [c.contratoId, Number(c.valor)]);
   const previsao = async (contratoId: string, refAno: number, refMes: number) => Number((await prisma.contaReceber.findFirst({ where: { contratoId, refAno, refMes } })).valor);
   const relatorio = async (empresaId = "e1") =>
     (await import("@/lib/financeiro/relatorio-retencoes-server")).relatorioRetencoesDaEmpresa(empresaId, { ano: "2026", mes: "12" }, AGORA_CONFERENCIA);
