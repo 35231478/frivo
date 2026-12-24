@@ -39,7 +39,7 @@ async function moduloBarra(empresaId: string | undefined, modulo: string, acao: 
  */
 export async function exigirPermissao(modulo: string, acao: Acao = "visualizar") {
   const session = await auth();
-  if (!session) {
+  if (!session?.user) {
     return { erro: true as const, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
   }
   const user = session.user;
@@ -86,7 +86,7 @@ export async function exigirDadosPessoais(acao: "gerenciar" | "excluir" = "geren
  */
 export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][]) {
   const session = await auth();
-  if (!session) {
+  if (!session?.user) {
     return { erro: true as const, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
   }
   const user = session.user;
