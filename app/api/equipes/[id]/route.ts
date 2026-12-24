@@ -1,3 +1,4 @@
+import { trilhaDoVeiculo } from "@/lib/veiculos/trilha-server";
 import { erroEquipeRepetida } from "@/lib/equipes/nome-repetido";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { NextRequest, NextResponse } from "next/server";
@@ -99,7 +100,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     omit: { foto: true },
   });
 
+  const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: session.user!.id }, [...plano.vincular, ...plano.desvincular.map((v) => v.id)]);
   await aplicarVeiculosEquipe(empresaId, id, plano);
+  await trilha.gravar();
 
   if (virandoInativa) {
     const r = await inativarEquipe(id, ctxStatus);

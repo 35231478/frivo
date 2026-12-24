@@ -1,3 +1,4 @@
+import { trilhaDoVeiculo } from "@/lib/veiculos/trilha-server";
 import { veiculoComPlaca } from "@/lib/veiculos/placa-repetida";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -110,6 +111,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
 
+  const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: session.user!.id }, [id]);
   const veiculo = await prisma.veiculo.update({
     where: { id },
     data: {
@@ -136,6 +138,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       } }),
     },
   });
+  await trilha.gravar();
   const despesas = await sincronizarDespesasDoVeiculo(id, empresaId, contasDoVeiculo).catch((e) => { console.error("[veiculos] despesas", e); return null; });
 
   if (virandoInativo) {

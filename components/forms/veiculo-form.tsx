@@ -29,12 +29,13 @@ import { FotosVeiculo } from "@/components/veiculos/fotos-veiculo";
 import { CrlvPorFoto, type DadosCrlv } from "@/components/veiculos/crlv-por-foto";
 import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
 import { ChecklistsPreenchidos } from "@/components/veiculos/checklists-preenchidos";
+import { HistoricoVeiculo } from "@/components/veiculos/historico-veiculo";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { COMBUSTIVEIS } from "@/lib/veiculo-campos";
 import { organizarFotosVeiculo, type RotuloFotoVeiculo } from "@/lib/veiculo-fotos";
 import {
   Truck, UserCog, FileText, Wrench, ClipboardCheck, AlertCircle, Plus, Trash2, Upload, X, ChevronLeft, CheckCircle2, Circle, ChevronDown, Lock,
-  ExternalLink, Pencil, Wallet,
+  ExternalLink, Pencil, Wallet, History,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
@@ -52,7 +53,7 @@ import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
-type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
+type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists" | "historico";
 
 const TIPOS_VEICULO = [
   { v: "CARRO", l: "Carro" }, { v: "VAN", l: "Van" }, { v: "MOTO", l: "Moto" },
@@ -87,7 +88,7 @@ function formatarPlaca(v: string): string {
   return s;
 }
 
-const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
+const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists", "historico"];
 
 export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [] }: {
   initialData?: any;
@@ -382,6 +383,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     { id: "documentos", label: "Documentos", icone: FileText, badge: documentos.length },
     { id: "manutencoes", label: "Manutenções", icone: Wrench, badge: manutencoes.length },
     { id: "checklists", label: "Checklists", icone: ClipboardCheck, badge: initialData?.checklists?.length },
+    { id: "historico", label: "Histórico", icone: History },
   ];
 
   /* ───────── Cadastro novo: página única em blocos, com a leitura do CRLV em destaque ───────── */
@@ -655,6 +657,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             )}
           </div>
         </div>
+        {/* Fora do fieldset, porque quem só vê também consulta; a margem compensa o respiro do fieldset vazio logo acima */}
+        {aba === "historico" && veiculoId && <div className="-mt-5 px-5 pb-5 sm:-mt-6 sm:px-6 sm:pb-6 lg:-mt-8 lg:px-8 lg:pb-8" data-aba-historico-veiculo><HistoricoVeiculo veiculoId={veiculoId} /></div>}
       </div>
 
       {conferindo ? null : somenteLeitura ? (
