@@ -10,6 +10,7 @@ import { enderecoDoLocal, outrosTermosDoLocal, type LocalParaBuscar } from "@/li
 import { nomeComSituacao } from "@/lib/cadastros/manter";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
+import { toast } from "@/components/ui/avisos";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { cnpjCompleto, digitosDoDocumento, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
 import { ContatosNoContexto } from "@/components/cadastro-rapido/contatos-no-contexto";
@@ -23,6 +24,12 @@ async function postar<T = any>(url: string, corpo: unknown, erroPadrao: string):
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.erro ?? erroPadrao);
   return data as T;
+}
+
+/** Formulário comprido: a recusa sai também no aviso do topo; a frase da janela fica fora da vista no celular */
+function recusarNoTopo(e: Error): never {
+  toast(e.message, "erro");
+  throw e;
 }
 
 /** PATCH JSON (edição parcial): manda só o que mudou; devolve o registro ou lança Error com a mensagem da API. */
@@ -99,7 +106,7 @@ export const CLIENTE = {
     const deFora = estrangeira(v);
     const digitos = deFora ? "" : (v.cpfCnpj ?? "").replace(/\D/g, "");
     const tipoPessoa = tipoPeloDocumento(digitos) ?? (v.tipoPessoa || "JURIDICA");
-    if (digitos && !tipoPeloDocumento(digitos)) throw new Error("O CPF tem 11 dígitos e o CNPJ, 14.");
+    if (digitos && !tipoPeloDocumento(digitos)) recusarNoTopo(new Error("O CPF tem 11 dígitos e o CNPJ, 14."));
     return postar("/api/clientes", {
       tipoPessoa,
       nome: v.nome,
@@ -113,7 +120,7 @@ export const CLIENTE = {
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
       bairro: v.bairro || undefined, cidade: v.cidade || undefined, estado: v.estado || undefined,
-    }, "Não foi possível cadastrar o cliente. Tente de novo.");
+    }, "Não foi possível cadastrar o cliente. Tente de novo.").catch(recusarNoTopo);
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
     // Fantasia em branco ("", de cadastro antigo) não vira opção sem nome

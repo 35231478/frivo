@@ -72,6 +72,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### AU
 
 - **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313, #2314, #2270, #2315, #2296 e #2316.
+- **Correção já junta:** no cadastro rápido de cliente, a recusa do servidor aparece no aviso do topo, à vista no celular.
 - **Assumir visita (#2296 com #2258):** a visita não iniciada ontem segue na linha discreta, e a devolvida sai do dia na hora. Vem desligado.
   - Com os dados do cliente desligados no app, o aviso ao colega sai sem o nome do cliente, como os outros avisos da visita.
 - **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
