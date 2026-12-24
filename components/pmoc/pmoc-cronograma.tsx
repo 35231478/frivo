@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { aVista } from "@/components/ui/a-vista";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -31,7 +32,7 @@ import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-d
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
-  if (i.equipamento) return [i.equipamento.patrimonio, i.equipamento.nome || `${i.equipamento.marca} ${i.equipamento.modelo}`.trim()].filter(Boolean).join(" · ");
+  if (i.equipamento) return [i.equipamento.patrimonio, nomeOuFabricante(i.equipamento)].filter(Boolean).join(" · ");
   return i.tipoEquipamento ? i.tipoEquipamento.nome : "Todos os equipamentos";
 }
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);

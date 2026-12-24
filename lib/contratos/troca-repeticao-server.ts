@@ -14,6 +14,7 @@ export async function contasDaTroca(db: Db, contratos: readonly (ContratoDaTroca
   const mensais = contratos.filter((c) => passoCobranca(c) === 1).map((c) => c.id);
   const outros = contratos.filter((c) => passoCobranca(c) > 1).map((c) => c.id);
   if (!mensais.length && !outros.length) return saida;
+  // sem-empresa: quem chama passa os contratos já lidos da empresa
   const contas = await db.contaReceber.findMany({
     where: {
       refAno: { not: null }, refMes: { not: null }, excluidaEm: null,

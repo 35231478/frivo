@@ -204,7 +204,7 @@ export async function respostaItauSimulada(
     if (!o.form?.client_id || !String(o.form.client_secret ?? "").startsWith(PREFIXO_SECRET)) return { status: 401, json: { error: "invalid_client" } };
     return { status: 200, json: { access_token: `sim.${randomBytes(16).toString("hex")}`, token_type: "Bearer", expires_in: 300 } };
   }
-  if (host === HOSTS_ITAU.token && rota === "/seguranca/v1/certificado/solicitacao" && metodo === "POST") return solicitarCertificado(o.texto ?? "", o.token);
+  if (host === HOSTS_ITAU.token && /^\/seguranca\/v1\/certificado\/(solicitacao|renovacao)$/.test(rota) && metodo === "POST") return solicitarCertificado(o.texto ?? "", o.token);
   if (!o.token?.startsWith("sim.")) return { status: 401, json: { mensagem: "Token de acesso inválido." } };
   const comPix = host === HOSTS_ITAU.pix && rota === CAMINHO_BOLECODE;
   if (metodo === "POST" && (comPix || host === HOSTS_ITAU.emissao && rota === "/cash_management/v2/boletos")) {

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { isValidElement, type ReactElement } from "react";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -33,7 +34,7 @@ function comProp(no: unknown, prop: string): Record<string, any> | null {
 describe.skipIf(!URL_PG)("a faixa da lista acompanha a pesquisa (PostgreSQL real)", () => {
   let prisma: any;
   const abrir = async (Pagina: (p: any) => Promise<unknown>, sp: Record<string, string>) => Pagina({ searchParams: Promise.resolve(sp) });
-  const ontem = new Date(Date.now() - 86_400_000);
+  const ontem = hojeDiaCivil(new Date(), -1); // o dia de Brasília: das 21h à meia-noite, "24 h atrás" no servidor ainda é hoje
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;

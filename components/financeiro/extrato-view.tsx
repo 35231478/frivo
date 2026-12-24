@@ -190,7 +190,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   );
   const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
   const [desfazer, setDesfazer] = useState<string | null>(null);
-  const [conciliado, setConciliado] = useState<(LancamentoConciliado & { linhaId: string }) | null>(null);
+  const [conciliado, setConciliado] = useState<LancamentoConciliado | null>(null);
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima do extrato, no endereço
   // (?conta=ID), como no Contas a receber; a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ param: PARAM_DETALHE });
@@ -267,10 +267,11 @@ function ExtratoTela(p: ExtratoViewProps) {
       );
     }
     const end = enderecosDaLinha(conta, l.id);
-    // Conciliada: o Editar só deixa a descrição e os anexos, com o aviso e o Desfazer a conciliação (como no CA)
+    // Conciliada: Editar pagamento (ou recebimento) em tela cheia, com o aviso, o Desfazer a conciliação e só a descrição e
+    // os anexos livres (como no Conta Azul)
     // A receita e a despesa abrem o painel comum por cima do extrato: Ver detalhes, o detalhe; Editar, o Editar empilhado
     const editar = () => (l.conciliada
-      ? setConciliado({ lista: conta.lista, id: conta.id, numero: l.numero, descricao: l.descricao, hrefAnexos: end.detalhes, linhaId: l.id })
+      ? setConciliado({ lista: conta.lista, id: conta.id, numero: l.numero, descricao: l.descricao, linhaId: l.id })
       : editarNoPainel(conta));
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-60">
@@ -431,7 +432,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             </MenuAcoes>
           </div>
           <div className="hidden md:contents" data-botoes-topo>
-          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
             {() => (
@@ -447,7 +448,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               única de receitas e despesas (voltando para cá); o "Com ajuda da IA" ainda não existe. Entra quem lança um dos
               dois lados */}
           {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
-            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+            <MenuAcoes rotulo="Importar" semIcones largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>
@@ -611,12 +612,12 @@ function ExtratoTela(p: ExtratoViewProps) {
       <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
         painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
 
-      <Modal aberto={!!conciliado} onFechar={() => setConciliado(null)} titulo={conciliado ? `Editar ${conciliado.numero || "lançamento"}` : "Editar lançamento"}>
-        {conciliado && (
-          <EditarLancamentoConciliado l={conciliado} onFechar={() => setConciliado(null)}
-            onSalvo={() => { setConciliado(null); router.refresh(); }} onDesfazer={async () => { desfazerConciliacao({ id: conciliado.linhaId }); return true; }} />
-        )}
-      </Modal>
+      {conciliado && (
+        <EditarLancamentoConciliado l={conciliado} fundo="[data-lista-extrato]" onFechar={() => setConciliado(null)} onSalvo={() => router.refresh()}
+          onDesfazer={() => { setConciliado(null); desfazerConciliacao({ id: conciliado.linhaId }); }}
+          onDetalhes={() => { setConciliado(null); abrirNoPainel({ lista: conciliado.lista, id: conciliado.id }); }}
+          onClonar={() => router.push(enderecosDaLinha(conciliado, conciliado.linhaId).clonar)} />
+      )}
 
       <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação" tamanho="grande">
         {desfazer && <DesfazerConciliacao movimento={desfazer} onFechar={(feito) => { setDesfazer(null); if (feito) router.refresh(); }} />}

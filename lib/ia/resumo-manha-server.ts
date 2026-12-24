@@ -10,9 +10,12 @@
  *  - A entrega é injetável (`Entregador`). Nos testes (NODE_ENV=test) ou com FRIVO_MENSAGEM_SIMULADA=1, a entrega
  *    padrão não chama a Meta nem o Resend: grava SIMULADO. Nenhuma mensagem real sai de um teste.
  *  - Um por pessoa e dia: a chave única (usuario_id, dia) segura a rotina que roda mais de uma vez.
+ *  - O que não saiu (o provedor fora do ar, a rotina que caiu no meio) é tentado de novo na rodada da hora seguinte. O que
+ *    pode ter saído não se repete: o e-mail leva a mesma chave; o WhatsApp sem resposta da Meta conta como enviado.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { ehTecnico, escopoOs, podeCtx, verFinanceiro, type ContextoIA } from "@/lib/ia/base";
@@ -32,7 +35,7 @@ import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { emailConfigAtiva, enviarEmailInterno } from "@/lib/email";
 import { contaDaEmpresa, credenciaisDa } from "@/lib/whatsapp/conta-server";
-import { enviarModelo } from "@/lib/whatsapp/meta";
+import { ErroMeta, enviarModelo } from "@/lib/whatsapp/meta";
 import { telefoneParaWhatsapp } from "@/lib/whatsapp/telefone";
 import {
   HORA_PADRAO, MODELO_WHATSAPP, brl, deveSair, htmlDoResumo, montarResumo, plural,
@@ -172,20 +175,21 @@ export async function salvarConfig(usuarioId: string, empresaId: string, c: Conf
 
 /* ───────────────────────── A entrega ───────────────────────── */
 
-export type ResultadoEntrega = { situacao: "ENVIADO" | "SIMULADO" } | { situacao: "FALHOU"; erro: string };
-export type Entregador = (p: { pessoa: Pessoa; canal: Canal; telefone: string | null; resumo: Resumo }) => Promise<ResultadoEntrega>;
+export type ResultadoEntrega = { situacao: "ENVIADO" | "SIMULADO"; aviso?: string } | { situacao: "FALHOU"; erro: string };
+export type Entregador = (p: { pessoa: Pessoa; canal: Canal; telefone: string | null; resumo: Resumo; /** A mesma em toda tentativa do dia */ chave: string }) => Promise<ResultadoEntrega>;
 
 /** Teste ou modo simulado: nenhuma mensagem real sai */
 export const modoSimulado = () => process.env.NODE_ENV === "test" || process.env.FRIVO_MENSAGEM_SIMULADA === "1";
 
 export const MSG_SEM_WHATSAPP = "O WhatsApp da empresa não está conectado (Configurações › WhatsApp).";
+export const MSG_SEM_CONFIRMACAO = "sem confirmação do WhatsApp";
 export const MSG_SEM_MODELO = `Falta o modelo ${MODELO_WHATSAPP.nome} aprovado na Meta e cadastrado em Configurações › WhatsApp.`;
 
 /** A entrega de verdade: e-mail pelo Resend da empresa (Configurações › E-mail), WhatsApp pelo número da empresa com o modelo aprovado */
-export const entregaPadrao: Entregador = async ({ pessoa, canal, telefone, resumo }) => {
+export const entregaPadrao: Entregador = async ({ pessoa, canal, telefone, resumo, chave }) => {
   if (modoSimulado()) return { situacao: "SIMULADO" };
   if (canal === "email") {
-    const r = await enviarEmailInterno(pessoa.ctx.empresaId, pessoa.email, resumo.linhas[0], htmlDoResumo(resumo.linhas));
+    const r = await enviarEmailInterno(pessoa.ctx.empresaId, pessoa.email, resumo.linhas[0], htmlDoResumo(resumo.linhas), chave);
     return r.ok ? { situacao: "ENVIADO" } : { situacao: "FALHOU", erro: (r.erro ?? "O e-mail não saiu agora.").slice(0, 300) };
   }
   const conta = await contaDaEmpresa(pessoa.ctx.empresaId);
@@ -198,9 +202,14 @@ export const entregaPadrao: Entregador = async ({ pessoa, canal, telefone, resum
     await enviarModelo(cred, telefone, MODELO_WHATSAPP.nome, modelo.idioma, resumo.variaveis);
     return { situacao: "ENVIADO" };
   } catch (e) {
+    // A Meta não respondeu: a mensagem pode ter saído, e tentar de novo mandaria a segunda
+    if (e instanceof ErroMeta && (e.status === 0 || e.status === 200)) return { situacao: "ENVIADO", aviso: MSG_SEM_CONFIRMACAO };
     return { situacao: "FALHOU", erro: (e instanceof Error ? e.message : "Falha no WhatsApp.").slice(0, 300) };
   }
 };
+
+/** Depois deste tempo, o que não saiu (ou ficou em ENVIANDO numa rodada que caiu) é tentado de novo na rodada seguinte */
+export const TENTA_DE_NOVO_MS = 20 * 60_000;
 
 /**
  * A rotina: quem ligou o resumo, já passou da hora escolhida e ainda não recebeu hoje. Reserva o dia (a chave única)
@@ -211,22 +220,30 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
   if (!(await tabelaPronta())) return conta;
   const dia = hojeDiaCivil(agora);
   const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true } });
-  const ja = new Set((await prisma.resumoManhaEnvio.findMany({ where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { usuarioId: true } })).map((e) => e.usuarioId));
-  for (const c of ligados) {
-    if (ja.has(c.usuarioId) || !deveSair(c.hora, agora)) { conta.pulados++; continue; }
+  const doDia = new Map((await prisma.resumoManhaEnvio.findMany({
+    where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { id: true, usuarioId: true, situacao: true, canal: true, criadoEm: true, linhas: true },
+  })).map((e) => [e.usuarioId, e]));
+  const limite = new Date(agora.getTime() - TENTA_DE_NOVO_MS);
+  for (const c of enquantoDerTempo(ligados)) {
+    const antes = doDia.get(c.usuarioId);
+    // O WhatsApp que ficou em ENVIANDO pode ter saído: não se repete
+    const deNovo = !!antes && antes.criadoEm < limite && (antes.situacao === "FALHOU" || (antes.situacao === "ENVIANDO" && antes.canal === "email" && c.canal === "email"));
+    if ((antes && !deNovo) || !deveSair(c.hora, agora)) { conta.pulados++; continue; }
     try {
       const pessoa = await pessoaDoResumo(c.usuarioId, c.empresaId, agora);
       if (!pessoa || !iaLigada(pessoa.ctx)) { conta.pulados++; continue; }
-      const resumo = montarResumo(await dadosDoResumo(pessoa, agora));
       const canal = c.canal as Canal;
+      const montado = montarResumo(await dadosDoResumo(pessoa, agora));
+      // A nova tentativa do e-mail leva o texto da primeira: com a mesma chave, o provedor pede a mesma mensagem
+      const resumo = antes && canal === "email" && antes.canal === "email" ? { ...montado, linhas: antes.linhas.split("\n") } : montado;
       // Reserva o dia: se outra rotina já reservou, a chave única recusa e esta pula
-      const reserva = await prisma.resumoManhaEnvio.create({
-        data: { empresaId: c.empresaId, usuarioId: c.usuarioId, dia, canal, situacao: "ENVIANDO", linhas: resumo.linhas.join("\n") },
+      const reserva = antes ? await assumirDeNovo(antes, { canal, linhas: resumo.linhas.join("\n"), agora }) : await prisma.resumoManhaEnvio.create({
+        data: { empresaId: c.empresaId, usuarioId: c.usuarioId, dia, canal, situacao: "ENVIANDO", linhas: resumo.linhas.join("\n"), criadoEm: agora },
         select: { id: true },
       }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return null; throw e; });
       if (!reserva) { conta.pulados++; continue; }
-      const r = await entregar({ pessoa, canal, telefone: c.telefone, resumo }).catch((e): ResultadoEntrega => ({ situacao: "FALHOU", erro: String(e?.message ?? e).slice(0, 300) }));
-      await prisma.resumoManhaEnvio.update({ where: { id: reserva.id }, data: { situacao: r.situacao, erro: r.situacao === "FALHOU" ? r.erro : null } });
+      const r = await entregar({ pessoa, canal, telefone: c.telefone, resumo, chave: `resumo-manha:${reserva.id}` }).catch((e): ResultadoEntrega => ({ situacao: "FALHOU", erro: String(e?.message ?? e).slice(0, 300) }));
+      await prisma.resumoManhaEnvio.update({ where: { id: reserva.id }, data: { situacao: r.situacao, erro: r.situacao === "FALHOU" ? r.erro : r.aviso ?? null } });
       if (r.situacao === "ENVIADO") conta.enviados++; else if (r.situacao === "SIMULADO") conta.simulados++; else conta.falhas++;
     } catch (e) {
       console.error("[resumo-manha] falhou para uma pessoa:", e);
@@ -234,6 +251,15 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
     }
   }
   return conta;
+}
+
+/** Só uma rodada assume a nova tentativa: a troca vale se o registro ainda está como foi lido */
+async function assumirDeNovo(antes: { id: string; situacao: string; criadoEm: Date }, p: { canal: Canal; linhas: string; agora: Date }) {
+  const r = await prisma.resumoManhaEnvio.updateMany({
+    where: { id: antes.id, situacao: antes.situacao, criadoEm: antes.criadoEm },
+    data: { situacao: "ENVIANDO", erro: null, canal: p.canal, linhas: p.linhas, criadoEm: p.agora },
+  });
+  return r.count ? { id: antes.id } : null;
 }
 
 /* ───────────────────────── A tela ───────────────────────── */

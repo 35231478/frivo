@@ -22,6 +22,8 @@ import { Dica } from "@/components/ui/dica";
 import { VisoesCentros } from "@/components/financeiro/centros-lancamentos-view";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDaAnalise } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface CentrosAnaliseViewProps extends AnaliseCentros {
@@ -48,6 +50,9 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
   const alternar = (id: string) => setAbertos((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
   const niveis = { algumAberto: abertos.size > 0, expandir: () => setAbertos(new Set(p.linhas.map((l) => l.id))), recolher: () => setAbertos(new Set()) };
   const quadro = useQuadroRelatorio({ titulo: TITULO_CENTROS, niveis });
+  /** Os lançamentos de um centro de custo (sem ele, de todos), de uma categoria dele ou de um mês */
+  const lancamentos = (l: { id: string } | null, o: { categoria?: string | null; mes?: string } = {}) => (tipo: "receitas" | "despesas" | null) =>
+    hrefDaAnalise({ periodo: p.periodo, base: p.base, filtros: p.filtros, tipo, ...o, ...(l && { centro: l.id === SEM_CENTRO_ID ? null : l.id }) });
   const perda = p.linhas.some((l) => l.situacao.perda !== 0);
   const situacoes = SITUACOES.filter((k) => k !== "perda" || perda);
   const vazio = p.linhas.length === 0;
@@ -55,13 +60,13 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros>
-      <CabecalhoRelatorio id="analise-centros" titulo={TITULO_CENTROS} sub={SUB_CENTROS} />
+      <CabecalhoRelatorio id="analise-centros" titulo={TITULO_CENTROS} sub={SUB_CENTROS}
+        acoes={<ExportarRelatorio href={(f) => hrefCentros(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="resumo" navegar={navegar} />
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
         <FiltrarPeriodoPor base={p.base} padrao={BASE_CENTROS} navegar={navegar} />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCentros(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={p.filtros} navegar={navegar} />
@@ -118,12 +123,12 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                             {l.nome}{!l.ativo && <span className="ml-1.5 text-xs font-normal text-ink-muted">inativo</span>}
                           </AbrirNivel>
                         </th>
-                        <Celulas v={l} situacoes={situacoes} />
+                        <Celulas v={l} situacoes={situacoes} href={lancamentos(l)} />
                       </tr>
                       {abertos.has(l.id) && l.categorias.map((c) => (
                         <tr key={c.id ?? c.nome} className="hover:bg-surface-alt/40" data-categoria-centro={c.nome}>
                           <th scope="row" className="sticky left-0 z-10 bg-white text-left pl-9 pr-3 py-2 font-normal text-ink-muted max-sm:text-xs">{c.nome}</th>
-                          <Celulas v={c} situacoes={situacoes} />
+                          <Celulas v={c} situacoes={situacoes} href={lancamentos(l, { categoria: c.id })} />
                         </tr>
                       ))}
                     </Fragment>
@@ -131,7 +136,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                   {p.linhas.length > 1 && (
                     <tr className="bg-surface-alt/60 font-semibold" data-centro-total>
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2">Total</th>
-                      <Celulas v={{ ...p.total, situacao: p.situacao }} situacoes={situacoes} />
+                      <Celulas v={{ ...p.total, situacao: p.situacao }} situacoes={situacoes} href={lancamentos(null)} />
                     </tr>
                   )}
                 </tbody>
@@ -155,15 +160,15 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                   {p.linhas.map((l) => (
                     <tr key={l.id} data-saldo-centro={l.id}>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink sm:whitespace-nowrap">{l.nome}</th>
-                      {l.saldoMes.map((v, i) => <td key={i} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", v < 0 && "text-atrasado")}>{valor(v)}</td>)}
-                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold", l.saldo < 0 && "text-atrasado")} data-total-preso="">{valor(l.saldo)}</td>
+                      {l.saldoMes.map((v, i) => <td key={i} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", v < 0 && "text-atrasado")}><NumeroRegistros href={lancamentos(l, { mes: p.meses[i].mes })(null)} valor={v} texto={valor(v)} /></td>)}
+                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold", l.saldo < 0 && "text-atrasado")} data-total-preso=""><NumeroRegistros href={lancamentos(l)(null)} valor={l.saldo} texto={valor(l.saldo)} /></td>
                     </tr>
                   ))}
                   {p.linhas.length > 1 && (
                     <tr className="bg-surface-alt/60 font-semibold">
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2">Total</th>
-                      {p.meses.map((m) => <td key={m.mes} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", m.saldo < 0 && "text-atrasado")}>{valor(m.saldo)}</td>)}
-                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", p.total.saldo < 0 && "text-atrasado")} data-total-preso="">{valor(p.total.saldo)}</td>
+                      {p.meses.map((m) => <td key={m.mes} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", m.saldo < 0 && "text-atrasado")}><NumeroRegistros href={lancamentos(null, { mes: m.mes })(null)} valor={m.saldo} texto={valor(m.saldo)} /></td>)}
+                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", p.total.saldo < 0 && "text-atrasado")} data-total-preso=""><NumeroRegistros href={lancamentos(null)(null)} valor={p.total.saldo} texto={valor(p.total.saldo)} /></td>
                     </tr>
                   )}
                 </tbody>
@@ -176,13 +181,13 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
   );
 }
 
-function Celulas({ v, situacoes }: { v: ValoresLinha; situacoes: readonly (keyof ValoresSituacao)[] }) {
+function Celulas({ v, situacoes, href }: { v: ValoresLinha; situacoes: readonly (keyof ValoresSituacao)[]; href: (tipo: "receitas" | "despesas" | null) => string }) {
   const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
   return (
     <>
-      <td className={td} data-valor="receitas">{valor(v.receitas)}</td>
-      <td className={cn(td, "text-ink-muted")} data-valor="despesas">{valorSemMoeda(-v.despesas || 0)}</td>
-      <td className={cn(td, "font-semibold", v.saldo < 0 && "text-atrasado")} data-valor="saldo">{valor(v.saldo)}</td>
+      <td className={td} data-valor="receitas"><NumeroRegistros href={href("receitas")} valor={v.receitas} texto={valor(v.receitas)} /></td>
+      <td className={cn(td, "text-ink-muted")} data-valor="despesas"><NumeroRegistros href={href("despesas")} valor={v.despesas} texto={valorSemMoeda(-v.despesas || 0)} /></td>
+      <td className={cn(td, "font-semibold", v.saldo < 0 && "text-atrasado")} data-valor="saldo"><NumeroRegistros href={href(null)} valor={v.saldo} texto={valor(v.saldo)} /></td>
       <td className={cn(td, (v.margem ?? 0) < 0 && "text-atrasado")} data-valor="margem">{pct(v.margem)}</td>
       {situacoes.map((k) => <td key={k} className={cn(td, "text-ink-muted")} data-valor={k}>{valor(v.situacao[k])}</td>)}
     </>

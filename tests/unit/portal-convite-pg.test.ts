@@ -116,7 +116,7 @@ describe.skipIf(!URL_PG)("CLI-07: convite do portal (PostgreSQL real)", () => {
     const conviteVencido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - (rec.VALIDADE_CONVITE_PORTAL_HORAS + 1) * h, true);
     expect(await rec.verificarTokenPortal(conviteVencido)).toEqual({ ok: false, erro: "convite_expirado" });
     expect(rec.MENSAGEM_ERRO_TOKEN_PORTAL.convite_expirado).toContain(`${rec.VALIDADE_CONVITE_PORTAL_HORAS} horas`);
-    expect(rec.MENSAGEM_ERRO_TOKEN_PORTAL.convite_expirado).toContain("Esqueci minha senha");
+    expect(rec.aceitaNovoConvite("convite_expirado")).toBe(true); // a tela oferece "Pedir novo convite"
   });
 
   it("sem e-mail configurado: o acesso fica liberado e a resposta diz por que o convite não saiu", async () => {
@@ -143,6 +143,55 @@ describe.skipIf(!URL_PG)("CLI-07: convite do portal (PostgreSQL real)", () => {
     expect((await prisma.cliente.findUnique({ where: { id: "c1" } })).portalAtivo).toBe(true);
     expect(emails.enviados.map((e) => e.tipo)).toEqual(["PORTAL_CONVITE"]);
     expect((await rec.verificarTokenPortal(tokenDoLink(emails.enviados[0].variaveis.link_definir_senha))).ok).toBe(true);
+  });
+
+  it("Pedir novo convite: vencido ou trocado, sai outro para o mesmo e-mail; quem perdeu o acesso ou já tem senha não recebe", async () => {
+    const pedir = async (token: string, ip = "10.0.0.1") => {
+      const { POST } = await import("@/app/api/portal/definir-senha/novo-convite/route");
+      const r = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ token }) }));
+      return { status: r.status, json: await r.json() };
+    };
+    await prisma.contatoCliente.create({ data: { id: "ct9", empresaId: "e1", clienteId: "c1", nome: "Nina", email: "nina@clinica.test", ativo: true } });
+    await liberar("ct9", "nina@clinica.test");
+    const ler = () => prisma.contatoCliente.findUnique({ where: { id: "ct9" } });
+    const convite = async (horas: number) => { const c = await ler(); return rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - horas * 3600_000, true); };
+    const vencido = await convite(rec.VALIDADE_CONVITE_PORTAL_HORAS + 1), aberto = await convite(1);
+
+    emails.enviados.length = 0;
+    expect(await pedir(vencido)).toEqual({ status: 200, json: { ok: true, mensagem: `Novo convite enviado ao mesmo e-mail. O link vale ${rec.VALIDADE_CONVITE_PORTAL_HORAS} horas.` } });
+    expect(emails.enviados.map((e) => [e.tipo, e.para])).toEqual([["PORTAL_CONVITE", "nina@clinica.test"]]);
+    const novo = tokenDoLink(emails.enviados[0].variaveis.link_definir_senha);
+    expect(await rec.verificarTokenPortal(novo)).toMatchObject({ ok: true, convite: true });
+
+    // A senha provisória foi refeita antes do primeiro acesso: o link anterior diz que há outro mais novo, não "usado"
+    await prisma.contatoCliente.update({ where: { id: "ct9" }, data: { senha: "$2a$04$outra" } });
+    expect(await rec.verificarTokenPortal(aberto)).toEqual({ ok: false, erro: "convite_trocado" });
+    expect(rec.aceitaNovoConvite("usado")).toBe(false);
+
+    // Bloqueado, inativado e e-mail trocado na ficha: nada sai
+    for (const [antes, depois] of [
+      [{ acessoBloqueadoEm: new Date() }, { acessoBloqueadoEm: null }],
+      [{ senha: null }, { senha: "$2a$04$outra" }],
+      [{ email: "outra@clinica.test" }, { email: "nina@clinica.test" }],
+    ]) {
+      await prisma.contatoCliente.update({ where: { id: "ct9" }, data: antes });
+      expect((await pedir(vencido, "10.0.0.2")).status).toBe(409);
+      await prisma.contatoCliente.update({ where: { id: "ct9" }, data: depois });
+    }
+    // Link de "Esqueci minha senha" e link adulterado não pedem convite
+    const c = await ler();
+    expect((await pedir(rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }), "10.0.0.3")).status).toBe(400);
+    expect((await pedir(`${vencido}x`, "10.0.0.3")).status).toBe(400);
+    expect(emails.enviados).toHaveLength(1);
+
+    // O limite por e-mail é o do "Esqueci minha senha": 3 por hora
+    expect((await pedir(vencido, "10.0.0.4")).status).toBe(200);
+    expect((await pedir(vencido, "10.0.0.5")).status).toBe(200);
+    expect((await pedir(vencido, "10.0.0.6")).status).toBe(429);
+    // Já criou a senha: entra com ela
+    await prisma.contatoCliente.update({ where: { id: "ct9" }, data: { trocarSenha: false } });
+    const r = await pedir(vencido, "10.0.0.7");
+    expect([r.status, r.json.erro]).toEqual([409, expect.stringContaining("já foi criada")]);
   });
 
   it("a edição do cadastro do cliente não grava portal_ativo (a chave saiu da tela e do schema)", async () => {

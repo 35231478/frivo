@@ -30,7 +30,7 @@ import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import {
   ALCANCES, ROTULO_ALCANCE, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink,
-  travasDaConta, type Alcance,
+  travaDaBaixa, travasDaConta, type Alcance,
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
@@ -653,6 +653,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
 }) {
   const regra = { ...conta, notas: conta.notas ?? [], semCliente: !conta.clienteId };
   const travas = travasDaConta(regra);
+  const daBaixa = travaDaBaixa(conta);
   const naoTrocarCliente = motivoNaoTrocarCliente(regra);
   const origem = origemComLink(conta);
   const [clienteId, setClienteId] = useState(conta.clienteId);
@@ -727,7 +728,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
       descricao: descricao.trim(),
       ...(!travas.valor && { valor: Number(valor) }),
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
-      formaPagamento: forma || null,
+      ...(!daBaixa && { formaPagamento: forma || null }),
       observacao: observacao.trim() || null,
       // Competência, código e NSU: só se mudaram (como os vínculos abaixo)
       ...(competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "") && { dataCompetencia: competencia || null }),
@@ -763,7 +764,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
         <>
           <Button variant="secondary" onClick={sair} disabled={salvando} data-voltar-editar>Voltar</Button>
           <div className="flex items-center justify-end gap-2 min-w-0">
-            <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
+            <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
               gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
               {(f) => (
                 <ItemMenu icone={CheckCircle2} onClick={() => { f(); void salvar(true); }} desabilitado={!!naoReceber || salvando} motivo={naoReceber === "fechada" ? "Esta conta não tem o que receber." : naoReceber} id="salvar-informar">
@@ -858,6 +859,9 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
             <FormField label="Previsão de recebimento" dica="A data em que o cliente disse que paga. Não muda o vencimento, a situação da conta nem os juros do boleto.">
               <div data-editar-previsao><InputData value={previsao} onChange={setPrevisao} aria-label="Previsão de recebimento" /></div>
             </FormField>
+            {daBaixa ? (
+              <p className="text-sm text-ink-muted sm:col-span-2 self-center" data-trava-baixa>{daBaixa}</p>
+            ) : (<>
             <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
                 <option value=""></option>
@@ -868,6 +872,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : ""} onChange={setContaBancariaId} nome="contaBancariaId" />
               {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
             </FormField>
+            </>)}
             {comNsu && (
               <FormField label="NSU">
                 <Input value={nsu} onChange={(e) => setNsu(e.target.value)} maxLength={40} data-editar-nsu />
@@ -1276,6 +1281,8 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  /** Itaú em modo teste: o banco conferiu e aprovou, sem registrar */
+  const [aprovado, setAprovado] = useState("");
 
   useEffect(() => {
     fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d: Encargos | null) => {
@@ -1285,14 +1292,14 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   }, []);
 
   async function emitir() {
-    setErro(""); setSalvando(true);
+    setErro(""); setAprovado(""); setSalvando(true);
     const encargos = podeMudarEncargos ? { multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined } : {};
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
+      if (!res.ok) { const e = await res.json(); if (e.teste) setAprovado(e.erro); else setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
       const d = await res.json();
       if (d.emEspera) { toast(d.texto, "info"); onEspera?.(); return; }
       onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null }, vencimento);
@@ -1316,6 +1323,7 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   return (
     <div className="space-y-4">
       {situacaoDoPedido}
+      {aprovado && <p role="status" className="rounded-lg p-3 text-sm bg-primary-50 text-primary-700" data-boleto-teste>{aprovado}</p>}
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
         <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />

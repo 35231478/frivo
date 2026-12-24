@@ -14,6 +14,7 @@ import {
 } from "@/lib/financeiro/plano-categorias";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
+import { categoriaDeProduto } from "@/lib/financeiro/lancamento";
 import { principalDoRateio, rateioEmPercentual, trocarCategoriaNoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
 import { gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
@@ -309,6 +310,19 @@ export async function categoriaPadraoId(db: Db, empresaId: string, operacao: str
   });
   if (p) return p.categoria.ativo && !p.categoria.grupo ? p.categoria.id : null;
   return operacao === "CONTRATO" && !(await db.categoriaPadrao.count({ where: { empresaId } })) ? contratoDeAntes(db, empresaId) : null;
+}
+
+/**
+ * A categoria da receita que nasce de um orçamento ou de uma medição. Só com produtos, é a de "Venda só de produtos": a
+ * configurada ou, na empresa que ainda não configurou, a categoria de venda de produtos do plano. Sem nenhuma das duas, a da operação.
+ */
+export async function categoriaDaReceitaId(db: Db, empresaId: string, operacao: "ORCAMENTO" | "MEDICAO", soProdutos: boolean): Promise<string | null> {
+  if (soProdutos) {
+    const produto = await categoriaPadraoId(db, empresaId, "VENDA_PRODUTO")
+      ?? categoriaDeProduto(await db.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false }, select: { id: true, nome: true, tipo: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }))?.id;
+    if (produto) return produto;
+  }
+  return categoriaPadraoId(db, empresaId, operacao);
 }
 
 /**

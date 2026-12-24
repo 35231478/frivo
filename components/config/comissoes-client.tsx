@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -108,18 +109,19 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     router.refresh();
   }
 
+  const paraGravar = (c: typeof config) => ({
+    quando: c.quando, liquidaImpostos: c.liquidaImpostos, vencimentoTipo: c.vencimento.tipo, vencimentoDia: c.vencimento.dia,
+    executorQuando: c.executorQuando, tiposRetorno: [...c.tiposRetorno].sort(), renovacaoGera: c.renovacaoGera,
+  });
   async function salvarConfig() {
     setSalvandoConfig(true);
     try {
       const vencimento = { tipo: config.vencimento.tipo, dia: diaNum };
-      const r = await fetch("/api/comissoes", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          quando: config.quando, liquidaImpostos: config.liquidaImpostos, vencimentoTipo: vencimento.tipo, vencimentoDia: vencimento.dia,
-          executorQuando: config.executorQuando, tiposRetorno: config.tiposRetorno, renovacaoGera: config.renovacaoGera,
-          // CF-10: o prazo é o mesmo do Desempenho; só vai quando mudou (um 0 antigo não trava o resto)
-          ...(config.retornoDias !== dados.config.retornoDias ? { retornoDias: config.retornoDias } : {}),
-        }),
+      // CF-10: o prazo é o mesmo do Desempenho; só vai quando mudou (um 0 antigo não trava o resto)
+      const mudouRetorno = config.retornoDias !== dados.config.retornoDias;
+      const r = await gravarConferindoMudanca("/api/comissoes", {
+        ...paraGravar({ ...config, vencimento }), ...(mudouRetorno && { retornoDias: config.retornoDias }),
+        antes: { ...paraGravar(dados.config), ...(mudouRetorno && { retornoDias: dados.config.retornoDias }) },
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }

@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, CLASSE_JANELA, tamanhoDaJanela, type TamanhoJanela, type TamanhoModalAntigo } from "@/lib/ui/janela";
-import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
+import { focarPrimeiroCampo, teclaDeConfirmar, useFocoQueSumiu, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 interface ModalProps {
   aberto: boolean;
@@ -26,9 +26,11 @@ interface ModalProps {
    */
   folha?: boolean;
   /**
-   * Ocupa a tela inteira, com o conteúdo na largura das páginas (as configurações que o Conta Azul abre em página própria)
+   * Ocupa a tela inteira, com o conteúdo numa coluna no meio (as configurações que o Conta Azul abre em página própria).
+   * "cartao": o conteúdo na largura toda, sobre o fundo da página: quem usa põe os cartões brancos, e o RodapeJanela
+   * depois deles fica preso embaixo mesmo com pouco conteúdo (Cadastrar conta financeira, Conciliação automática)
    */
-  telaCheia?: boolean;
+  telaCheia?: boolean | "cartao";
 }
 
 /**
@@ -116,6 +118,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
   const corpoRef = useRef<HTMLDivElement>(null);
   const fechar = useCamadaModal(aberto, onFechar, painelRef);
   usePadraoRodape(aberto, corpoRef);
+  useFocoQueSumiu(painelRef, aberto);
 
   if (!aberto) return null;
 
@@ -138,7 +141,11 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
           <button type="button" onClick={fechar} aria-label="Fechar" className="p-1 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page relative before:absolute before:-inset-2 before:content-['']"><X className="w-5 h-5" /></button>
         </div>
         {/* Só o meio rola (sem levar a página junto). scroll-pb: o campo levado à vista fica acima do rodapé preso */}
-        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className={CLASSE_CORPO_TELA_CHEIA}>{children}</div> : children}</div>
+        <div ref={corpoRef} className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24", telaCheia === "cartao" && "bg-surface-page flex flex-col")} data-corpo-janela>
+          {telaCheia === "cartao"
+            ? <div className="mx-auto w-full flex-1 flex flex-col [&>[data-rodape-janela]]:mt-auto" /* largura-propria: diálogo: os cartões na largura da janela em tela cheia */>{children}</div>
+            : telaCheia ? <div className={CLASSE_CORPO_TELA_CHEIA}>{children}</div> : children}
+        </div>
       </div>
     </div>
   );

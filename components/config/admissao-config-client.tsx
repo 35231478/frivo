@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,10 @@ interface Config {
   camposDesconhecidos: string[];
 }
 
+const paraGravar = (c: Config) => ({
+  contratoModelo: c.contratoModelo, orientacoes: c.orientacoes, documentos: c.documentos,
+  validadeDias: c.validadeDias, experienciaDias: c.experienciaDias, experienciaProrrogacaoDias: c.experienciaProrrogacaoDias,
+});
 const idDoRotulo = (rotulo: string) =>
   rotulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 
@@ -53,6 +58,7 @@ export function AdmissaoConfigClient() {
     })();
   }, [tentativa]);
 
+  const gravar = useGravarConfig("/api/admissoes/config", cfg && paraGravar(cfg));
   if (erro && !cfg) {
     return (
       <ErroAoCarregar oque="a configuração" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-config-erro />
@@ -88,14 +94,7 @@ export function AdmissaoConfigClient() {
     })) return;
     setSalvando(true);
     try {
-      const res = await fetch("/api/admissoes/config", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contratoModelo: c.contratoModelo, orientacoes: c.orientacoes, documentos: c.documentos,
-          validadeDias: c.validadeDias, experienciaDias: c.experienciaDias,
-          experienciaProrrogacaoDias: c.experienciaProrrogacaoDias,
-        }),
-      });
+      const res = await gravar(paraGravar(c));
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar. Tente de novo."); return; }
       setCfg(d);

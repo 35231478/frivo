@@ -1,3 +1,4 @@
+import { juntarConfig, lerEnvio } from "@/lib/ao-mesmo-tempo/config";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -66,6 +67,13 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(r);
 }
 
+const ROTULOS = {
+  regime: "Tipo de contrato", salario: "Salário", valorDiaria: "Diária", diasMes: "Dias no mês", horasMes: "Horas no mês",
+  adicionalTipo: "Adicional", adicionalPercent: "Percentual do adicional", adicionalValor: "Valor do adicional", horasExtrasValor: "Horas extras",
+  valeTransporte: "Vale-transporte", valeAlimentacao: "VA/VR", planoSaude: "Plano de saúde", outrosBeneficios: "Outros benefícios",
+  descontos: "Descontos", descontosDescricao: "Descrição dos descontos", modeloEncargosId: "Modelo de encargos", observacoes: "Observações",
+};
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "folha");
   if (guard.erro) return guard.resposta;
@@ -75,12 +83,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const existe = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true } });
   if (!existe) return NextResponse.json({ erro: "Colaborador não encontrado. Atualize a página." }, { status: 404 });
 
-  const parsed = folhaColaboradorSchema.safeParse(await req.json().catch(() => null));
+  const envio = lerEnvio(await req.json().catch(() => null));
+  const parsed = folhaColaboradorSchema.safeParse(envio.corpo);
   if (!parsed.success) {
     const primeiro = parsed.error.issues[0];
     return NextResponse.json({ erro: primeiro?.message ?? "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
-  const { salario, modeloEncargosId, ...d } = parsed.data;
+  const antes = await carregar(id, empresaId);
+  // 41ª volta: duas pessoas na mesma ficha: o que esta não mexeu fica como está gravado; o que as duas mudaram pergunta
+  const { dados: conferido, mudou } = juntarConfig({
+    envio, lido: parsed.data, antesLido: folhaColaboradorSchema.safeParse(envio.antes).data, gravado: antes?.folha ?? {}, rotulos: ROTULOS,
+    juntos: [["regime", "modeloEncargosId"], ["adicionalTipo", "adicionalPercent", "adicionalValor"]],
+  });
+  if (mudou) return NextResponse.json(mudou, { status: 409 });
+  const { salario, modeloEncargosId, ...d } = conferido;
 
   // Modelo de encargos escolhido: precisa ser da mesma empresa e do mesmo regime
   if (modeloEncargosId) {
@@ -109,7 +125,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     modeloEncargosId: modeloEncargosId || null,
     observacoes: d.observacoes || null,
   };
-  const antes = await carregar(id, empresaId);
   await prisma.$transaction([
     prisma.tecnico.update({ where: { id }, data: { salario: salario ?? null } }),
     prisma.colaboradorFolha.upsert({

@@ -20,7 +20,7 @@ import { contaReceberUpdateSchema, diaQueExiste } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
-  ALCANCES, descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
+  ALCANCES, descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travaDaBaixa, travasDaConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { contextoDasAcoes, detalhesDaConta, excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
@@ -153,6 +153,12 @@ async function editar(req: NextRequest, { params }: Params) {
   if (d.valor !== undefined && Number(d.valor) !== Number(existente.valor) && travas.valor) return NextResponse.json({ erro: travas.valor }, { status: 409 });
   if (d.dataVencimento && travas.vencimento && (!existente.dataVencimento || chaveDiaCivil(existente.dataVencimento) !== d.dataVencimento.slice(0, 10)))
     return NextResponse.json({ erro: travas.vencimento }, { status: 409 });
+
+  // Recebida: a conta e a forma são as da baixa (o dinheiro já entrou lá)
+  const trocaConta = d.contaBancariaId !== undefined && (d.contaBancariaId || null) !== existente.contaBancariaId;
+  const trocaForma = d.formaPagamento !== undefined && (d.formaPagamento ?? null) !== existente.formaPagamento;
+  const daBaixa = travaDaBaixa(existente);
+  if (daBaixa && (trocaConta || trocaForma)) return erroNoCampo(trocaConta ? "contaBancariaId" : "formaPagamento", daBaixa, 409);
 
   // Cliente: só na conta manual sem boleto/nota; precisa ser da empresa
   let novoCliente: { id: string; cpfCnpj: string | null } | null = null;

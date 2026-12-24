@@ -101,16 +101,15 @@ describe("cards e cabeçalho", () => {
     const card = (id: string) => [txt($(`[data-card="${id}"] [data-card-valor]`)), txt($(`[data-card="${id}"] [data-card-qtd]`))];
     // a ordem do Conta Azul: Em aberto, Em transmissão, Emitidas, Com falha, Canceladas e Total do período
     expect($$("[data-cards] [data-card]").map((c) => [c.getAttribute("data-card"), txt($("[data-card-rotulo]", c))])).toEqual([
-      ["aberto", "Em aberto (2)"], ["transmissao", "Em transmissão (1)"], ["emitidas", "Emitidas (2)"], ["falha", "Com falha (1)"], ["canceladas", "Canceladas (1)"], ["periodo", "Total do período (5)"],
+      ["aberto", "Em aberto (2)"], ["transmissao", "Em transmissão (1)"], ["emitidas", "Emitidas (2)"], ["falha", "Com falha (1)"], ["canceladas", "Canceladas (1)"], ["periodo", "Total do período (7)"],
     ]);
     expect(card("aberto")).toEqual(["R$ 1.500,00", "(2)"]);
     expect(card("transmissao")).toEqual(["R$ 70,00", "(1)"]);
     expect(card("emitidas")).toEqual(["R$ 1.630,00", "(2)"]);
     expect(card("falha")).toEqual(["R$ 300,00", "(1)"]);
     expect(card("canceladas")).toEqual(["R$ 40,00", "(1)"]);
-    // Total do período: em aberto + transmissão + emitidas (não repete "Emitidas"; sem as canceladas e sem as com falha:
-    // a fatura da nota com falha continua em aberto ou foi emitida de novo, e contava duas vezes — caçada fiscal F-1)
-    expect(card("periodo")).toEqual(["R$ 3.200,00", "(5)"]);
+    // Total do período: a soma das cinco partes, como no Conta Azul
+    expect(card("periodo")).toEqual(["R$ 3.540,00", "(7)"]);
     expect($('[data-card="periodo"]')!.getAttribute("aria-pressed")).toBe("true"); // sem filtro de situação, é a parte marcada
     // FIN-70: sem o card "Total emitido", que repetia "Emitidas"
     expect($('[data-card="total"]')).toBeNull();
@@ -588,6 +587,19 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
+  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para o Mais ações", async () => {
+    await telaNota({ ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null });
+    const classe = (k: string) => $(`[data-gaveta-acoes] [data-gaveta="${k}"]`, document.body)!.className.split(" ");
+    expect(classe("pdf")).not.toContain("hidden");
+    for (const k of ["xml", "origem"]) expect(classe(k)).toEqual(expect.arrayContaining(["hidden", "sm:inline-flex"]));
+    const mais = $("[data-nota-mais-acoes]", document.body)!;
+    expect(mais.className).toContain("sm:hidden");
+    await clicar($("button", mais));
+    const itens = $$("[data-menu-acoes] [data-item]", document.body);
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["xml", "XML"], ["origem", "Abrir origem"]]);
+    expect(itens[1].getAttribute("href")).toMatch(/^\/financeiro\//);
+  });
+
   it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
     const emitida = { ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122" }), motivo: null };
     respostas["GET /api/fiscal/notas/nA/cancelamento"] = { status: 409, corpo: { erro: "Sem dados." } };
@@ -682,16 +694,13 @@ describe("seleção de linhas + painel de totais", () => {
   });
 });
 
-describe("Total do período sem conta em dobro (caçada fiscal F-1)", () => {
-  it("fatura de 1.000 com a nota rejeitada e reemitida: o total é 1.000, não 2.000", async () => {
+describe("Total do período (como no Conta Azul)", () => {
+  it("soma as cinco partes, com falha e canceladas inclusive, no centavo", async () => {
     const { totalDoPeriodo } = await import("@/components/fiscal/notas-central");
     const zero = { q: 0, v: 0 };
-    // a primeira NFS-e falhou (1.000 em "Com falha") e a segunda saiu (1.000 em "Emitidas")
-    const r = { aberto: zero, transmissao: zero, emitidas: { q: 1, v: 1000 }, falha: { q: 1, v: 1000 }, canceladas: zero, total: { q: 1, v: 1000 } };
-    expect(totalDoPeriodo(r)).toEqual({ v: 1000, q: 1, legenda: "0 faturas · 1 nota" });
-    // só a falha, sem reemitir: a fatura continua "Em aberto" (só nota viva a tira de lá) e conta uma vez
-    const s = { ...r, aberto: { q: 1, v: 1000 }, emitidas: zero, total: zero };
-    expect(totalDoPeriodo(s)).toEqual({ v: 1000, q: 1, legenda: "1 fatura · 0 notas" });
+    const r = { aberto: zero, transmissao: zero, emitidas: { q: 50, v: 1000.1 }, falha: { q: 1, v: 200.2 }, canceladas: { q: 3, v: 0.03 }, total: zero };
+    expect(totalDoPeriodo(r)).toEqual({ v: 1200.33, q: 54, legenda: "0 faturas · 54 notas" });
+    expect(totalDoPeriodo({ ...r, aberto: { q: 2, v: 10 } })).toEqual({ v: 1210.33, q: 56, legenda: "2 faturas · 54 notas" });
   });
 });
 

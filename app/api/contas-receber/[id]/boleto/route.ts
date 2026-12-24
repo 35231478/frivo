@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { TEXTO_VALIDACAO_ITAU } from "@/lib/bancos/itau-regras";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   } catch (e) {
     // Só com a chave do pedido confirmado: o banco não respondeu (ou a fila está cheia) e a rotina segue sozinha
     if (e instanceof BoletoEmEspera) return NextResponse.json({ emEspera: true, situacao: e.situacao, texto: e.message }, { status: 202 });
+    // Itaú em modo teste: o banco conferiu e aprovou; nada foi registrado. A janela mostra como aviso; quem chama não conta como emitido
+    if ((e as Error)?.message === TEXTO_VALIDACAO_ITAU) return NextResponse.json({ erro: TEXTO_VALIDACAO_ITAU, teste: true }, { status: 409 });
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
     return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }

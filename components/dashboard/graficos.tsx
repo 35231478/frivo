@@ -134,8 +134,8 @@ export function GraficoFluxoPainel({ dias }: { dias: DiaFluxo[] }) {
   );
 }
 
-/** Faturamento: uma barra por mês do ano corrente; cada barra abre as receitas do mês na Visão de competência */
-export function GraficoFaturamento({ meses, mesAtual, naCompetencia = false }: { meses: { mes: string; valor: number }[]; mesAtual: string; naCompetencia?: boolean }) {
+/** Gráfico de vendas: uma barra por mês do ano corrente; cada barra abre a Relação de vendas do mês, que soma o mesmo */
+export function GraficoFaturamento({ meses, mesAtual }: { meses: { mes: string; valor: number }[]; mesAtual: string }) {
   const ocultos = useValoresOcultos();
   const [ativo, setAtivo] = useState<number | null>(null);
   const { topo, marcas } = escalaEixo(Math.max(0, ...meses.map((m) => m.valor)));
@@ -152,11 +152,10 @@ export function GraficoFaturamento({ meses, mesAtual, naCompetencia = false }: {
             <div className="absolute inset-0 flex">
               {meses.map((m, i) => {
                 const nome = MESES[Number(m.mes.slice(5, 7)) - 1];
-                const destino = naCompetencia ? "abrir as vendas do mês" : "abrir as contas a receber do mês";
                 return (
-                  <Link key={m.mes} href={hrefFaturamentoMes(m.mes, naCompetencia)} className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
+                  <Link key={m.mes} href={hrefFaturamentoMes(m.mes)} className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
                     onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)} data-mes-painel={m.mes}
-                    aria-label={ocultos ? `${nome}: ${destino}` : `${nome}: ${formatarMoeda(m.valor)}. ${destino[0].toUpperCase()}${destino.slice(1)}`}>
+                    aria-label={ocultos ? `${nome}: abrir as vendas do mês` : `${nome}: ${formatarMoeda(m.valor)}. Abrir as vendas do mês`}>
                     {ativo === i && <span className="absolute inset-0 bg-acento/5 rounded pointer-events-none" />}
                     <span className="absolute inset-x-[18%] bottom-0 rounded-t-[2px]" style={{ height: `${100 - y(m.valor)}%`, background: ENTRADA }} data-barra="faturamento" />
                   </Link>

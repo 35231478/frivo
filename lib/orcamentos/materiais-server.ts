@@ -68,7 +68,7 @@ export async function produtoComoMaterial(empresaId: string, produtoId: string, 
 }
 
 type Tx = Prisma.TransactionClient;
-export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number }
+export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number; pavimento?: string | null; ambiente?: string | null }
 export interface ServicoParaGravar extends ItemParaGravar {
   valorBase: number | null; ajusteMateriais: number; valorManual: boolean;
   materiais: (MaterialOrcamento & { ordem: number })[];
@@ -87,25 +87,27 @@ export async function validarMateriaisDoOrcamento(empresaId: string, servicos: {
 /**
  * Grava as linhas do orçamento em ordem: serviço → materiais dele → produtos do usuário → peças (linhas de produto
  * derivadas, apontando para o material). Chamado dentro da transação que cria/atualiza o orçamento.
+ *
+ * Em lote, um pedido ao banco por lista: item a item, o orçamento de 120 itens passava dos 5 s da transação com o banco
+ * mais lento, e nada era salvo. A posição (`ordem`) liga cada linha gravada à de origem.
  */
 export async function gravarItensOrcamento(tx: Tx, orcamentoId: string, v: ItensParaGravar) {
-  const materialIds: string[][] = [];
-  for (const s of v.servicos) {
-    const { materiais, ...linha } = s;
-    const criado = await tx.orcamentoServico.create({ data: { ...linha, orcamentoId } });
-    const ids: string[] = [];
-    for (const m of materiais) {
-      const { id: _id, ...dados } = m;
-      const mat = await tx.orcamentoMaterial.create({ data: { ...dados, kitNome: m.kitNome ?? null, orcamentoId, orcamentoServicoId: criado.id } });
-      ids.push(mat.id);
-    }
-    materialIds.push(ids);
-  }
-  for (const p of v.produtos) await tx.orcamentoProduto.create({ data: { ...p, orcamentoId } });
-  for (const p of v.pecas) {
-    const { idxServico, idxMaterial, ...linha } = p;
-    await tx.orcamentoProduto.create({ data: { ...linha, orcamentoId, materialId: materialIds[idxServico]?.[idxMaterial] ?? null } });
-  }
+  const servicos = v.servicos.length ? await tx.orcamentoServico.createManyAndReturn({
+    data: v.servicos.map(({ materiais: _m, ...linha }) => ({ ...linha, orcamentoId })), select: { id: true, ordem: true },
+  }) : [];
+  const servicoId = new Map(servicos.map((s) => [s.ordem, s.id]));
+  const linhasMaterial = v.servicos.flatMap((s) => s.materiais.map(({ id: _id, ...m }) => ({ ...m, kitNome: m.kitNome ?? null, orcamentoId, orcamentoServicoId: servicoId.get(s.ordem)! })));
+  const materiais = linhasMaterial.length ? await tx.orcamentoMaterial.createManyAndReturn({ data: linhasMaterial, select: { id: true, ordem: true, orcamentoServicoId: true } }) : [];
+  const materialId = new Map(materiais.map((m) => [`${m.orcamentoServicoId}:${m.ordem}`, m.id]));
+  const daPeca = (p: PecaParaGravar) => {
+    const s = v.servicos[p.idxServico], m = s?.materiais[p.idxMaterial];
+    return m ? materialId.get(`${servicoId.get(s.ordem)}:${m.ordem}`) ?? null : null;
+  };
+  const produtos = [
+    ...v.produtos.map((p) => ({ ...p, orcamentoId })),
+    ...v.pecas.map((p) => { const { idxServico: _s, idxMaterial: _m, ...linha } = p; return { ...linha, orcamentoId, materialId: daPeca(p) }; }),
+  ];
+  if (produtos.length) await tx.orcamentoProduto.createMany({ data: produtos });
 }
 
 /** Apaga as linhas (materiais e peças derivadas caem em cascata) antes de regravar na edição. */

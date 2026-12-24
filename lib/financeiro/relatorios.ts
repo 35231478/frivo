@@ -122,8 +122,8 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
   return [
     {
       id: "dre", nome: "DRE", relatorios: [
-        { id: "dre", nome: "DRE Gerencial", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
-          descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
+        { id: "dre", nome: "DRE Gerencial", href: "/financeiro/relatorios/dre", modo: "pagina", exige: FLUXO,
+          descricao: "O resultado do mês ou do ano pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
         // 21/12, item 1: o resultado de cada centro de custo (a empresa que usa um centro por obra vê cada obra)
         { id: "dre-centro-custo", nome: TITULO_DRE_CENTROS, href: URL_DRE_CENTROS, modo: "pagina", exige: FLUXO,
           descricao: "A DRE do período com um centro de custo (ou obra) por coluna: receita, custos, lucro bruto, despesas, resultado e margem, com o rateio das contas." },
@@ -276,6 +276,19 @@ const PORTA_DO_LIVRE: Record<string, { grupo: string; exige: Exige }> = {
 };
 export function catalogoComLivres(ano: number): ReturnType<typeof catalogoRelatorios> {
   return catalogoRelatorios(ano).map((g) => ({ ...g, relatorios: [...g.relatorios, ...LIVRES.filter((m) => PORTA_DO_LIVRE[m.id].grupo === g.id).map((m) => doModelo(m.id, PORTA_DO_LIVRE[m.id].exige))] }));
+}
+
+/**
+ * O link do relatório no catálogo em partes: `fixos` diz qual relatório é (o lado das Baixas, o modelo do montador) e
+ * `padrao` é o filtro que o link já traz (o ano de hoje). Os filtros lembrados separam os dois do que a pessoa escolheu.
+ */
+export function padraoDoRelatorio(id: string, ano: number): { caminho: string; fixos: Record<string, string>; chavesFixas: string[]; padrao: Record<string, string> } | null {
+  const r = catalogoComLivres(ano).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  if (!r) return null;
+  const [caminho, q = ""] = r.href.split("?");
+  const fixos: Record<string, string> = {}, padrao: Record<string, string> = {};
+  for (const [k, v] of new URLSearchParams(q)) { if (k === "voltar") continue; if (k === "ano") padrao[k] = v; else fixos[k] = v; }
+  return { caminho, fixos, chavesFixas: Object.keys(fixos), padrao };
 }
 
 /**

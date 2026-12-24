@@ -165,7 +165,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
 
   /* ───────── Ligar colunas (planilha de outro sistema) ───────── */
   const OUTRO: Planilha = [
-    ["Denominação", "CPF/CNPJ", "Logradouro", "Cidade", "UF", "Telefone principal"],
+    ["Denominação", "CPF/CNPJ", "Logradouro", "Cidade", "UF", "Fone da casa"],
     ["Hospital Vale Verde", fmt(CNPJ_NOVO1), "Rua das Acácias", "Belo Horizonte", "MG", "(31) 3222-1000"],
     ["Supermercado Bom Preço", fmt(CNPJ_NOVO2), "Av. Amazonas", "Contagem", "MG", "(31) 3333-2000"],
   ];
@@ -179,11 +179,11 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     // o que o motor já ligou sozinho vem junto (CPF/CNPJ, Logradouro, Cidade, UF)
     expect(sem.json.ligar.ligadas).toMatchObject({ nome: null, cnpj_cpf: "CPF/CNPJ", endereco: "Logradouro", cidade: "Cidade", estado: "UF", telefone: null });
 
-    const lig = { nome: "Denominação", telefone: "Telefone principal" };
+    const lig = { nome: "Denominação", telefone: "Fone da casa" };
     const p = await previa("clientes", csv(OUTRO), lig);
     expect(p.status).toBe(200);
     expect(p.json.analise.resumo).toMatchObject({ criar: 2, erros: 0 });
-    expect(p.json.analise.colunas.ligadas).toMatchObject({ nome: "Denominação", telefone: "Telefone principal", cnpj_cpf: "CPF/CNPJ" });
+    expect(p.json.analise.colunas.ligadas).toMatchObject({ nome: "Denominação", telefone: "Fone da casa", cnpj_cpf: "CPF/CNPJ" });
     expect(p.json.analise.colunasIgnoradas).toEqual([]);
     expect(await prisma.cliente.count({ where: { empresaId: "e1" } })).toBe(2);
 

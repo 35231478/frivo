@@ -246,6 +246,31 @@ describe("lista de OS igual ao Field", () => {
     await clicar($("[data-remover-salvo]"));
     expect($("[data-sem-salvos]")).toBeTruthy();
   });
+
+  it("Salvos: o período vai junto (Este mês continua sendo o mês corrente) e o filtro pode ser o de abertura da lista", async () => {
+    const { mesAtual, doFiltroSalvo } = await import("@/lib/periodo");
+    const { queryDoAbrirCom, chaveLocalFiltros } = await import("@/lib/preferencias");
+    const mes = mesAtual();
+    await montar(`descricao=compressor&mes=${mes}`);
+    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-salvar-filtros]"));
+    await digitar($("[data-campo-nome-filtros]"), "Compressores do mês");
+    await clicar($("[data-confirmar-salvar-filtros]"));
+    const ultimo = () => JSON.parse(String(chamadas.filter((c) => c.init?.method === "PUT").at(-1)!.init!.body));
+    const salvo = { nome: "Compressores do mês", params: { descricao: "compressor", periodo: "mes" } };
+    expect(ultimo()).toEqual({ favoritos: [], salvos: [salvo] });
+    expect(doFiltroSalvo(salvo.params, new Date("2027-01-10T12:00:00Z"))).toEqual({ descricao: "compressor", mes: "2027-01" });
+    const alfinete = () => $("[data-abrir-com]")!;
+    expect(alfinete().getAttribute("aria-pressed")).toBe("false");
+    await clicar(alfinete());
+    expect(ultimo()).toEqual({ favoritos: [], salvos: [salvo], abrirCom: "Compressores do mês" });
+    expect(alfinete().getAttribute("aria-pressed")).toBe("true");
+    const local = Object.keys(localStorage).find((k) => k.startsWith(chaveLocalFiltros("ordens")))!;
+    expect(queryDoAbrirCom(localStorage.getItem(local))).toBe(`descricao=compressor&mes=${mes}`);
+    // Removido o filtro, a lista volta a abrir no padrão
+    await clicar($("[data-remover-salvo]"));
+    expect(ultimo()).toEqual({ favoritos: [], salvos: [] });
+  });
 });
 
 describe("filtros novos no servidor e a chave dos favoritos", () => {

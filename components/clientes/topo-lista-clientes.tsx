@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
+import { CadastrosRepetidos } from "@/components/clientes/cadastros-repetidos";
+import { Copy, FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
@@ -24,6 +25,7 @@ import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcado
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
@@ -64,6 +66,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const sp = useSearchParams();
   const { pode } = usePermissoes();
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [repetidos, setRepetidos] = useState(false);
   const [importando, setImportando] = useState(false);
   const [importandoNota, setImportandoNota] = useState(false);
   // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
@@ -115,7 +118,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const marcadorId = sp.get("marcadorId") ?? "";
   const filtros: FiltroDef[] = [
     {
-      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
+      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => etiquetaDeOpcao("Segmento", segmento, LABELS_SEGMENTO),
       render: () => (
         <select value={segmento} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
           className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
@@ -135,6 +138,10 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
+    },
+    {
+      id: "pendencia", label: "Pendência", params: ["pendencia"], etiqueta: () => "Com pendência",
+      render: () => opcao("pendencia", "1", "Com contrato em vigor, OS em aberto ou conta vencida"),
     },
     ...doCadastro,
     // Só pelo link das Pendências: aparece para dar para tirar
@@ -156,6 +163,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
     })) } satisfies BotaoDoTopo] : []),
   ];
   const maisAcoes: AcaoLista[] = [
+    ...(pode("clientes", "visualizar") ? [{ id: "repetidos", rotulo: "Cadastros repetidos", icone: Copy, onClick: () => setRepetidos(true), dados: { "data-cadastros-repetidos": "" } } satisfies AcaoLista] : []),
     // O mapa pede Clientes no servidor: quem vê só fornecedores não o abre
     ...(podeMapa ? [{ id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } } satisfies AcaoLista] : []),
   ];
@@ -184,6 +192,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       </PainelDaLista>
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
+      {repetidos && <CadastrosRepetidos onFechar={() => setRepetidos(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />
     </>
   );

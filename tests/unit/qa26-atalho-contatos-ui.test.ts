@@ -75,8 +75,9 @@ describe("QA-26: Cadastrar contatos sem beco na ficha em consulta", () => {
       expect(a.getAttribute("data-atalho-contatos")).toBe("editar");
       expect(a.getAttribute("href")).toBe("/clientes/cl1/editar#contatos");
       expect(a.textContent?.trim()).toBe("Cadastrar contatos");
-      // um link não é desativado pelo fieldset da consulta (o botão era)
-      expect(a.closest("fieldset[disabled]")).not.toBeNull();
+      // Portal: a trava da consulta fica só em volta dos acessos. Comunicação: dentro da trava, e um link não é desativado por ela
+      if (aba === "portal") expect(a.closest("fieldset[disabled]")).toBeNull();
+      else expect(a.closest("fieldset[disabled]")).not.toBeNull();
       expect((a as any).disabled).toBeUndefined();
     });
 

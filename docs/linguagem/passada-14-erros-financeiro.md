@@ -2,7 +2,7 @@
 
 Cada erro diz o que houve e o próximo passo, em até duas frases curtas, sem código nem termo técnico. Só o texto exibido mudou. "…" marca o dado que entra na frase.
 
-187 textos, em 231 lugares.
+188 textos, em 232 lugares.
 
 | Antes | Depois | Lugares |
 |---|---|---|
@@ -93,8 +93,8 @@ Cada erro diz o que houve e o próximo passo, em até duas frases curtas, sem c�
 | Opção inválida. | Opção inválida. Escolha outra. | 1 |
 | Quantidade a mais inválida. | Informe a quantidade a mais. | 1 |
 | Desconto inválido. | Desconto inválido. Confira o campo. | 1 |
-| Referência inválida. | Referência inválida. Atualize a página e tente de novo. | 1 |
 | Pedido recorrente não encontrado. | Pedido recorrente não encontrado. Atualize a página. | 1 |
+| Referência inválida. | Referência inválida. Atualize a página e tente de novo. | 1 |
 | Quantidade inválida. | Quantidade inválida. Confira o campo. | 3 |
 | A margem não pode ser negativa. | A margem não pode ser negativa. Informe zero ou mais. | 2 |
 | Vencimento inválido. | Vencimento inválido. Confira a data. | 1 |
@@ -116,6 +116,7 @@ Cada erro diz o que houve e o próximo passo, em até duas frases curtas, sem c�
 | O saldo informado não pode ser negativo. | O saldo informado não pode ser negativo. Informe zero ou mais. | 1 |
 | Erro inesperado. | Não foi possível concluir. Tente de novo. | 1 |
 | Esta conta já foi paga. | Esta conta já foi paga. Atualize a página. | 1 |
+| Página não encontrada no arquivo. | Página não encontrada no arquivo. Envie o PDF de novo. | 1 |
 | Sem permissão para marcar o tipo do cadastro. | Sem permissão para marcar o tipo do cadastro. Fale com o administrador. | 1 |
 | Este lançamento do banco já foi conciliado. | Este lançamento do banco já foi conciliado. Atualize a página. | 1 |
 | Este lançamento do Frivo já está conciliado com outro lançamento do banco. | Este lançamento já está conciliado com outro do banco. Desfaça a conciliação para trocar. | 1 |

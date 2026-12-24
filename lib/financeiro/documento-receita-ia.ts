@@ -10,7 +10,7 @@
  * resposta não tem campo livre por onde elas voltem (a descrição é curta e só preenche o campo Descrição, editável).
  */
 import { z } from "zod";
-import { chamarClaudeArquivo, texto, umDe, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
+import { chamarClaudeArquivo, conferirLeitura, texto, umDe, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
 import { chaveValida } from "@/lib/compras/nfe";
 import { cnpjValido, cpfValido } from "@/lib/documento";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -182,5 +182,5 @@ export async function lerDocumentoReceitaComIa(
   const base64 = Buffer.from(bytes).toString("base64");
   const arquivo: ArquivoOcr = tipo === "pdf" ? { tipo: "pdf", base64 } : { tipo: "imagem", mediaType: tipoImagem(bytes), base64 };
   const r = await chamarClaudeArquivo(PROMPT_RECEITA, SCHEMA_RECEITA, arquivo, { cliente: opts.cliente, timeoutMs: 25_000 });
-  return { leitura: sanearLeituraReceitaIa(r.dados, opts.hoje), uso: r.uso, modelo: r.modelo };
+  return { leitura: conferirLeitura(r, () => sanearLeituraReceitaIa(r.dados, opts.hoje)), uso: r.uso, modelo: r.modelo };
 }

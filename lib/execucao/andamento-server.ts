@@ -54,6 +54,8 @@ export async function whereAtividadesEsquecidas(empresaId: string, agora: Date =
   const corte = new Date(agora.getTime() - horas * 3_600_000);
   return {
     empresaId, status: "EM_ANDAMENTO",
+    // A OS cancelada com a visita ainda em andamento não tem o que cobrar: ninguém consegue encerrá-la pelo app
+    AND: [{ ordemServico: { status: { not: "CANCELADA" } } }],
     // D1: pausada não está "esquecida" (o relógio está parado; o impedimento tem aviso próprio)
     pausas: { none: { fim: null } },
     OR: [{ iniciadaEm: { lt: corte } }, { iniciadaEm: null, dataAgendada: { lt: corte } }],

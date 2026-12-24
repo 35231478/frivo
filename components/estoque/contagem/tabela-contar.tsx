@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Stepper } from "@/components/ui/stepper";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { toast } from "@/components/ui/avisos";
 import { PASSOS_INVENTARIO } from "@/lib/estoque/contagem";
@@ -154,6 +155,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
           </div>
         </RodapeTelaCheia>
       )}
+      {!aberta && <RodapeTelaCheia><RodapeAcoes>{null}</RodapeAcoes></RodapeTelaCheia>}
     </div>
   );
 }

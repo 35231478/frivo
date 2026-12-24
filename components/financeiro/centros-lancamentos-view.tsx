@@ -71,7 +71,8 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros-lancamentos>
-      <CabecalhoRelatorio id="lancamentos-centros" titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
+      <CabecalhoRelatorio id="lancamentos-centros" titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS}
+        acoes={<ExportarRelatorio href={(f) => hrefLancamentosCentros(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="lancamentos" navegar={navegar} />
@@ -84,7 +85,6 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
             {TIPOS_LANCAMENTO.map((x) => <option key={x} value={x}>{ROTULO_TIPO_LANCAMENTO[x]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefLancamentosCentros(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={p.pilulas} navegar={(m) => navegar({ ...m, centro: null, categoria: null })} />

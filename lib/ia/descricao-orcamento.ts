@@ -14,7 +14,8 @@ import { ErroIA, MODELO_IA, custoUsd, type ClienteIA, type RespostaIA, type Uso 
  * - A OS é sempre buscada pela empresa da sessão; o cliente da API é injetável nos testes.
  */
 
-const TIMEOUT_MS = 40_000;
+/** Duas tentativas cabem no minuto da rota */
+const TIMEOUT_MS = 25_000;
 const MAX_FOTOS = 4;
 /** Foto grande demais fica de fora (data URL em base64 ≈ 1,33× o arquivo) */
 const MAX_BYTES_FOTO_B64 = 3_500_000;
@@ -231,12 +232,13 @@ export async function gerarDescricaoOrcamento(opts: { entrada: EntradaDescricao;
     cacheEscrita: resp.usage.cache_creation_input_tokens ?? 0,
   };
   const modelo = resp.model || MODELO_IA;
-  if (resp.stop_reason === "refusal") throw new ErroIA("A IA não conseguiu redigir esta descrição. Escreva manualmente.", 422);
+  const gasto = { uso, modelo, custoUsd: custoUsd(uso, modelo) };
+  if (resp.stop_reason === "refusal") throw new ErroIA("A IA não conseguiu redigir esta descrição. Escreva manualmente.", 422, gasto);
   const texto = resp.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
     .map((b) => b.text)
     .join("\n")
     .trim();
-  if (!texto) throw new ErroIA("A IA não devolveu texto. Tente de novo.", 502);
-  return { resposta: texto, ferramentas: [], uso, modelo, custoUsd: custoUsd(uso, modelo) };
+  if (!texto) throw new ErroIA("A IA não devolveu texto. Tente de novo.", 502, gasto);
+  return { resposta: texto, ferramentas: [], ...gasto };
 }

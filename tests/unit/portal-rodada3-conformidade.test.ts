@@ -141,6 +141,39 @@ describe("o relatório mensal do contrato (regra pura)", () => {
     expect(montarRelatorioMensal({ ...base, toleranciaDias: 5 }).legenda[0].valor).toContain("mais 5 dias (05/12/2026");
   });
 
+  it("a rede de lojas: o contrato inteiro abre com uma linha por local; o relatório de um local só traz o CNPJ dele e nenhum resumo", () => {
+    const p = (localId: string, equipamentoId: string, extra = {}) => ({ ...prev(extra), equipamentoId, equipamento: equipamentoId, localId, local: localId, servico: "Preventiva", osNumero: null });
+    const chamado = (localId: string, conclusao: string | null) => ({ numero: `CHM-${localId}`, abertura: "2026-11-03", servico: "Corretiva", situacao: "x", conclusao, localId, local: `Loja ${localId}` });
+    const base: DadosRelatorioMensal = {
+      empresa: { nome: "Clima Fictício", documento: "" }, cliente: { nome: "Rede", documento: "" },
+      contrato: { numero: "CT-1", inicio: "2026-01-01", fim: null }, mes: "2026-11", hoje: HOJE, geradoEm: "05/12/2026 12:00", toleranciaDias: 0,
+      planos: Array.from({ length: 6 }, (_, i) => `Plano ${i}`), prazos: null,
+      locais: [{ id: "l10", nome: "Loja 10" }, { id: "l2", nome: "Loja 2" }, { id: "l3", nome: "Loja 3" }],
+      preventivas: [p("l2", "a", { feita: true, feitaEm: "2026-11-10" }), p("l2", "b"), p("l10", "c", { dia: "2026-12-12" })],
+      chamados: [chamado("l2", "2026-11-04"), chamado("l2", null)],
+    };
+    const r = montarRelatorioMensal(base);
+    expect(r.resumoPorLocal).toEqual([
+      { local: "Loja 2", pmocEmDia: "1 de 2", preventivasFeitas: "1 de 2", chamados: "1 de 2 concluídos", proximaPreventiva: "A agendar" },
+      { local: "Loja 3", pmocEmDia: "Sem PMOC", preventivasFeitas: "Nenhuma", chamados: "Nenhum", proximaPreventiva: "Sem PMOC" },
+      { local: "Loja 10", pmocEmDia: "0 de 1", preventivasFeitas: "0 de 1", chamados: "Nenhum", proximaPreventiva: "12/12/2026" },
+    ]);
+    expect(r.numeros).toMatchObject({ pmocEmDia: "1 de 3", preventivasFeitas: "1 de 3" });
+    expect(r.chamados[0].servico).toBe("Corretiva\nLoja l2");
+    // 6 planos (um por loja) não viram 6 linhas na identificação
+    expect(r.identificacao.find((c) => c.rotulo.startsWith("Plano"))!.valor).toBe("6 planos");
+    const loja = montarRelatorioMensal({ ...base, local: { nome: "Loja 2", documento: "99.888.777/0002-00" }, planos: ["Plano 1"], preventivas: base.preventivas.slice(0, 2) });
+    expect(loja.resumoPorLocal).toEqual([]);
+    expect(loja.identificacao.find((c) => c.rotulo === "Local")!.valor).toBe("Loja 2\n99.888.777/0002-00");
+    expect(loja.chamados[0].servico).toBe("Corretiva");
+    expect(loja.nomeArquivo).toBe("Contrato CT-1 - Loja 2 - relatorio 2026-11.pdf");
+    // o chamado sem local do contrato fica à vista, para a soma fechar
+    expect(montarRelatorioMensal({ ...base, chamados: [{ ...chamado("l2", null), localId: null }] }).resumoPorLocal.at(-1)).toEqual({ local: "Outros locais", pmocEmDia: "Sem PMOC", preventivasFeitas: "Nenhuma", chamados: "0 de 1 concluídos", proximaPreventiva: "Sem PMOC" });
+    // um local só: como era
+    expect(montarRelatorioMensal({ ...base, locais: base.locais!.slice(0, 1) }).resumoPorLocal).toEqual([]);
+    expect(nomeArquivoRelatorioMensal("CT-1", "2026-11")).toBe("Contrato CT-1 - relatorio 2026-11.pdf");
+  });
+
   it("com ART ligada: o responsável técnico (nome e registro) e a ART (número e validade) na identificação", () => {
     const base: DadosRelatorioMensal = {
       empresa: { nome: "Clima Fictício", documento: "" }, cliente: { nome: "Clínica", documento: "" },

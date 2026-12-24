@@ -5,6 +5,7 @@
  *  - O equipamento conta só se o plano o cobre (ativo e do mesmo cliente: lib/pmoc › cobertoPeloPlano).
  *  - Dois planos no mesmo local são permitidos (há clientes com um plano por sistema): a tela avisa, não barra.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { prisma } from "@/lib/prisma";
 import { dataBR } from "@/lib/pmoc";
 import { plural } from "@/lib/texto/plural";
@@ -13,7 +14,7 @@ export interface Vigencia { dataInicio: Date; dataExpiracao: Date }
 export interface Conflito { equipamento: string; plano: string; ate: string }
 
 const rotulo = (e: { nome: string | null; marca: string; modelo: string; patrimonio: string | null }) =>
-  [e.patrimonio, e.nome || `${e.marca} ${e.modelo}`.trim()].filter(Boolean).join(" · ");
+  [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · ");
 
 /** Os planos publicados e ativos da empresa, fora este, cuja vigência cruza a dada */
 const cruzando = (empresaId: string, pmocId: string | null, v: Vigencia) => ({

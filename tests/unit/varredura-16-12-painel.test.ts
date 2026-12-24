@@ -64,7 +64,7 @@ describe("item 6: o card de cada conta a receber em aberto (regra única)", () =
   it("no banco: Vencem hoje inclui a previsão; A vencer a deixa de fora no dia; Em aberto é a soma dos três", () => {
     const hoje = new Date(D("2026-12-16")), amanha = new Date(D("2026-12-17"));
     expect(condCardPeriodoReceber("VENCE_HOJE", AGORA)).toEqual({ status: { in: ["PREVISTO", "A_RECEBER"] }, dataVencimento: { gte: hoje, lt: amanha } });
-    expect(JSON.stringify(condCardPeriodoReceber("A_VENCER", AGORA))).toContain('"status":"PREVISTO","OR":[{"dataVencimento":null}');
+    expect(JSON.stringify(condCardPeriodoReceber("A_VENCER", AGORA))).toContain('"status":"PREVISTO","AND":[{"OR":[{"dataVencimento":null}');
     expect(condCardPeriodoReceber("EM_ABERTO", AGORA)).toEqual({ status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } });
     expect(condCardPeriodoPagar("EM_ABERTO", AGORA)).toEqual({ status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } });
     expect([...CARDS_EM_ABERTO]).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER"]);

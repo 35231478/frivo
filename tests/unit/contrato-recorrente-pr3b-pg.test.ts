@@ -49,6 +49,7 @@ vi.mock("@/lib/email", () => ({
   }),
 }));
 vi.mock("@/lib/inter-api", () => ({
+  situacaoCertificadoInter: vi.fn(async () => null),
   carregarConfigInter: vi.fn(async () => ({ ativo: inter.ativo, config: inter.ativo ? {} : null })),
   emitirBoletoInter: vi.fn(async () => {
     if (inter.atraso) await new Promise((r) => setTimeout(r, inter.atraso));

@@ -9,7 +9,7 @@
  * registro é guardado no aparelho e LIBERA na hora; o envio sobe sozinho quando o sinal volta (lib/checklist-diario/
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
-import { agoraAcertado } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraMs } from "@/lib/tecnico/relogio";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +25,7 @@ import { novoId } from "@/lib/tecnico/offline/motor";
 import { itemGeraAlerta, itemObrigatorioFaltando, primeiroObrigatorioFaltando, type RespostaDoItem } from "@/lib/veiculos/checklist";
 import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type ResumoPorteiro, type SituacaoDiario } from "@/lib/checklist-diario/regras";
 import { fimDoPeriodo, frequenciaValida, textoPrazoChecklist } from "@/lib/veiculos/frequencia-checklist";
-import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
+import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, registrosDoVeiculo, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import { BotaoDitar } from "@/components/tecnico/captura";
 import { PassoFotosVeiculo, registrarFotosVeiculo, type FotosPorAngulo } from "@/components/tecnico/fotos-veiculo-app";
@@ -58,7 +58,7 @@ export interface EstadoPorteiro {
 /** Liga o porteiro ao aparelho: lê o que foi guardado, decide se abre, envia a fila quando há sinal. */
 export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: { fila?: FilaDiario; agora?: () => number } = {}): EstadoPorteiro {
   const { motor, semBanco } = useTecnico();
-  const agora = opcoes.agora ?? Date.now;
+  const agora = opcoes.agora ?? agoraMs;
   const fila = useMemo(() => opcoes.fila ?? (motor ? new FilaDiario(armazemDoBanco(motor.banco)) : semBanco ? new FilaDiario(armazemNaMemoria()) : null),
     [opcoes.fila, motor, semBanco]);
   const [guardado, setGuardado] = useState<Guardado | null>(null);
@@ -89,7 +89,7 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
       setGuardado(await fila.registrar(envio));
       // Depois do envio (subiu, ficou para depois ou foi recusado), a tela mostra o que ficou guardado
       void fila.enviar().then(() => fila.ler()).then(setGuardado).catch(() => {});
-    } catch { /* nunca prende: segue liberado */ setGuardado((g) => ({ ...(g ?? { pendentes: [], erro: null }), registros: [...(g?.registros ?? []), { dia: envio.dia, situacao: envio.situacao }] })); }
+    } catch { /* nunca prende: segue liberado */ setGuardado((g) => ({ ...(g ?? { pendentes: [], erro: null }), registros: [...(g?.registros ?? []), { dia: envio.dia, situacao: envio.situacao, veiculos: [envio.veiculoId] }] })); }
     setReaberto(false); setCorrigindo(false);
   }, [fila]);
   const dispensarErro = useCallback(() => {
@@ -97,14 +97,16 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
     void fila.dispensarErro().then(setGuardado).catch(() => setGuardado((g) => (g ? { ...g, erro: null } : g)));
   }, [fila]);
 
-  const local = guardado ? situacaoLocal(guardado, hoje) : null;
+  const veiculoId = resumo?.veiculo.id;
+  const registros = useMemo(() => (veiculoId ? registrosDoVeiculo(guardado?.registros ?? [], veiculoId) : []), [guardado, veiculoId]);
+  const local = guardado ? situacaoLocal({ ...guardado, registros }, hoje) : null;
   const servidor = resumo?.registro?.dia === hoje ? resumo.registro.situacao : null;
   const situacaoHoje: SituacaoDiario | null = local === "FEITO" || servidor === "FEITO" ? "FEITO" : local ?? servidor;
   // Enquanto o banco do aparelho abre (ou a fila é lida), nem trava nem libera às cegas; sem banco, segue sem esperar
   const carregando = !!resumo && !guardado && (fila ? true : !semBanco);
-  const abertoPelaRegra = !!resumo && porteiroAberto(resumo, hoje, guardado?.registros ?? []);
+  const abertoPelaRegra = !!resumo && porteiroAberto(resumo, hoje, registros);
   const servidorFeito = resumo?.feitoHoje && resumo.diaServidor === hoje ? { dia: hoje, ...resumo.feitoHoje } : null;
-  const feitoHoje = situacaoHoje === "FEITO" ? feitoParaCorrigir(guardado, servidorFeito, hoje) : null;
+  const feitoHoje = situacaoHoje === "FEITO" ? feitoParaCorrigir(guardado, servidorFeito, hoje, veiculoId) : null;
   return {
     aberto: !carregando && (abertoPelaRegra || (reaberto && situacaoHoje === "NAO_VAI_USAR") || (corrigindo && !!feitoHoje)),
     carregando, hoje, situacaoHoje, erro: guardado?.erro ?? null, pendentes: guardado?.pendentes.length ?? 0, dispensarErro,
@@ -199,6 +201,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <span className="text-base font-semibold text-ink-muted">{veiculo.modelo}</span>
         </h1>
         <p className="text-sm text-ink-muted" data-porteiro-dia>{dataPorExtenso(porteiro.hoje)}</p>
+        {resumo.trocouDe && resumo.diaServidor === porteiro.hoje && !corrigir && (
+          <p className="text-sm text-ink-muted" data-porteiro-troca>Veículo trocado hoje. O checklist do {resumo.trocouDe} continua registrado.</p>
+        )}
         {/* FR 4: semanal, quinzenal ou mensal, o prazo do checklist (um por período; feito, o app libera até o fim dele) */}
         {frequencia !== "DIARIO" && !corrigir && (
           <p className="text-sm text-ink-muted" data-porteiro-prazo>
@@ -220,7 +225,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
       )}
 
       {resumo.hodometro && (
-        <CampoHodometro valor={hodometro} anterior={resumo.hodometro.anterior} fotoEnviada={!!corrigir?.hodometro?.temFoto} reduzirFoto={reduzir} onErro={setErro}
+        <CampoHodometro valor={hodometro} anterior={resumo.hodometro.anterior} anteriorDia={resumo.hodometro.anteriorDia} dia={porteiro.hoje} fotoEnviada={!!corrigir?.hodometro?.temFoto} reduzirFoto={reduzir} onErro={setErro}
           onChange={(v) => { setErro(""); setErroEnvio(""); setHodometro(v); }} />
       )}
 

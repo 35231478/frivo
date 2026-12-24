@@ -456,9 +456,8 @@ describe("lista e gaveta", () => {
     const renegociar = () => $("[data-barra-selecao] [data-abrir-renegociar]");
     expect(["a", "b", "x", "bol", "r"].map((id) => !!caixa(id))).toEqual([true, true, true, true, true]);
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
-    // Sem nenhuma marcada, o link diz o que fazer
-    await clicar(renegociar());
-    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Selecione as contas que vão para a renegociação.");
+    // Sem nenhuma marcada, apagado, com o que fazer na dica (como no Conta Azul)
+    expect([renegociar()!.hasAttribute("disabled"), renegociar()!.getAttribute("title")]).toEqual([true, "Selecione as contas"]);
     await clicar(caixa("a"));
     expect($("[data-motivo-escolha]")).toBeNull(); // mudou a seleção: o aviso sai
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true); // a linha marcada ganha o realce

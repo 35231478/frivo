@@ -94,6 +94,17 @@ describe("D14 na lista /contratos", () => {
     expect([...document.querySelectorAll("option")].some((o) => o.value === "VENCIDO" && txt(o) === "Vencido")).toBe(true);
   });
 
+  it("a soma dos vencidos aparece ao lado do link, e a explicação do quadro diz o que fica fora dela", async () => {
+    const z = { q: 0, v: 0 };
+    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], {
+      ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2, diasAviso: 60,
+      cartoes: { encerrados: z, vencidos: { q: 2, v: 850 }, vencendo: z, ativos: { q: 7, v: 2000 }, todos: { q: 7, v: 2850 } }, porComecar: { q: 1, v: 300 },
+    } as never);
+    expect(txt($("[data-ver-vencidos]"))).toBe("2 contratos ativos com a vigência vencida: R$ 850,00 por mês, fora da soma");
+    const cheio = document.body.innerHTML.replace(/&nbsp;|\u00a0/g, " ");
+    expect(cheio).toContain("Cobram R$ 2.000,00 por mês, R$ 24.000,00 por ano. Fora da soma, porque não cobram neste mês: 2 com a vigência vencida. 1 começa depois deste mês (R$ 300,00 por mês).");
+  });
+
   it("a ajuda do título explica a regra: ativos, vencido e nada de encerramento automático", async () => {
     await abrirLista([linha("ct-a", "ATIVO", null)]);
     const b = $(`[data-dica][aria-label="Ajuda: Contratos"]`);
@@ -114,12 +125,12 @@ describe("Contratos item 4 na lista: Término, Restam, Progresso e Próximo venc
     expect($("[data-contrato='ct-longe'] [data-progresso]")).toBeNull();
   });
 
-  it("término com 'Restam X meses' (amarelo perto do fim), barra de progresso e a próxima cobrança (vencida em vermelho)", async () => {
+  it("término com 'Restam X meses' (amarelo perto do fim), barra de progresso a próxima cobrança e as vencidas em vermelho", async () => {
     localStorage.setItem("frivo:tabela:contratos", JSON.stringify({ larguras: {}, ocultas: [] })); // todas as colunas ligadas
     await abrirLista([
       // 01/12/2025 a 01/06/2027, hoje 05/12/2026: restam 5 meses; 370 de 548 dias = 68%
-      { ...linha("ct-longe", "ATIVO", "2027-06-01T00:00:00.000Z"), proximoVencimento: { id: "cr1", data: "2026-12-10T00:00:00.000Z", valor: 1000, status: "PREVISTO" } },
-      { ...linha("ct-perto", "ATIVO", "2026-12-20T00:00:00.000Z"), vencendo: true, proximoVencimento: { id: "cr2", data: "2026-12-01T00:00:00.000Z", valor: 1000, status: "ATRASADO" } },
+      { ...linha("ct-longe", "ATIVO", "2027-06-01T00:00:00.000Z"), vencimentos: { proximo: { id: "cr1", data: "2026-12-10", valor: 1000 }, vencidas: null } },
+      { ...linha("ct-perto", "ATIVO", "2026-12-20T00:00:00.000Z"), vencendo: true, vencimentos: { proximo: null, vencidas: { quantidade: 2, desde: "2026-12-01", valor: 2000 } } },
       linha("ct-sem-fim", "ATIVO", null),
       linha("ct-encerrado", "ENCERRADO", "2026-11-30T00:00:00.000Z"),
     ], undefined, "2026-12-05");
@@ -133,7 +144,11 @@ describe("Contratos item 4 na lista: Término, Restam, Progresso e Próximo venc
 
     expect(txt(cel("ct-perto", "[data-restam]"))).toBe("Restam 15 dias");
     expect(cel("ct-perto", "[data-restam]")!.getAttribute("class")).toContain("atencao");
-    expect(cel("ct-perto", "[data-proximo-vencimento]")!.getAttribute("class")).toContain("atrasado");
+    // sem próxima cobrança: o traço; a vencida não passa por próximo vencimento, aparece embaixo em vermelho
+    expect(cel("ct-perto", "[data-proximo-vencimento]")).toBeNull();
+    expect(txt(cel("ct-perto", "[data-cobrancas-vencidas]"))).toBe("2 vencidas");
+    expect(cel("ct-perto", "[data-cobrancas-vencidas]")!.getAttribute("class")).toContain("atrasado");
+    expect(cel("ct-longe", "[data-cobrancas-vencidas]")).toBeNull();
 
     expect(txt(cel("ct-sem-fim", "[data-termino]"))).toBe("Indeterminado");
     expect(cel("ct-sem-fim", "[data-progresso]")).toBeNull();

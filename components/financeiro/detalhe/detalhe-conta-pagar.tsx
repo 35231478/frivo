@@ -1,10 +1,11 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { motivoNaoAbrirEditarPagar } from "@/lib/cadastros/regras-arquivar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
+  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Receipt, Repeat,
   ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -24,9 +25,12 @@ import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categor
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { chaveHojeBR } from "@/lib/fuso";
+import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
+import { hrefReciboPagar } from "@/lib/financeiro/recibo-pagamento";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { temRateio } from "@/lib/financeiro/rateio";
@@ -61,7 +65,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
 }
 
 /** Os blocos do "Informar pagamento" */
-function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
+export function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
   return {
     tipo: "despesa", id: d.id, pessoa: d.reembolso?.tecnico.nome ?? d.fornecedor.nome, codigoReferencia: d.codigoReferencia, competencia: d.dataCompetencia,
     categoriaId: d.categoriaId, categoria: d.categoria ? `${d.categoria.nome}${d.categoria.ativo ? "" : " (inativa)"}` : "—",
@@ -180,7 +184,7 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
     <>
       <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       <div className="flex items-center justify-end gap-2 min-w-0" data-acoes-detalhes>
-        <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
+        <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
           gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
           {(f) => (
             <>
@@ -195,6 +199,12 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
         {/* No celular o Editar fica no Mais: os quatro não cabem numa linha */}
         {aberta && acoes.podeMexer && !d.naoEditar && !d.lancamentoId && (
           <Button variant="secondary" onClick={() => acoes.abrir("editar")} className="hidden sm:inline-flex" data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
+        )}
+        {/* Paga: o recibo vira a ação principal, como no Conta Azul (e na receita) */}
+        {d.status === "PAGO_TOTAL" && (
+          <a href={hrefReciboPagar(d.id)} target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2" data-detalhes-recibo>
+            <Receipt className="w-4 h-4" /> Emitir recibo
+          </a>
         )}
         {aberta && acoes.podeMexer && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>
@@ -227,8 +237,10 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   registrarAbrirSecao(abrirSecao);
   useEffect(() => { setAbertas(new Set()); setEditandoObs(false); setGerindoAnexos(false); }, [d.id]);
 
-  // O lápis: as mesmas travas do Editar (paga ou cancelada não muda; o servidor confere)
+  // O lápis: as mesmas travas do Editar (o servidor confere)
   const podeLapis = podeEditar && !d.naoEditar;
+  // A paga ainda corrige a categoria e o centro de custo
+  const podeClassificar = podeEditar && !motivoNaoAbrirEditarPagar(d);
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
       const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
@@ -261,15 +273,15 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
         : nomeCategoria}
       aoAbrir={() => setCatRascunho(d.categoriaId ?? "")}
       // Com rateio, a categoria muda nas linhas do rateio (no Editar), como o servidor exige
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
       campo={<SeletorCategoria tipo="DESPESA" itens={cad.itens as unknown as ItemCadastro[]} valor={catRascunho} vazio="Sem categoria" onChange={setCatRascunho} />} />
   );
   const centro = (
     <EditorInline rotulo="Centro de custo" dados={{ "data-campo-centro": "" }} valor={nomeCentro}
       aoAbrir={() => setCentroRascunho(d.centroCustoId ?? "")}
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
       campo={<SeletorCadastro entidade="centros-custo" valor={centroRascunho} vazio="Sem centro de custo" onChange={setCentroRascunho} nome="centroCustoId" />} />
   );
   const descricao = (
@@ -529,7 +541,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
   const sv = situacaoNaTela(statusVisualPagar(d.status, d.dataVencimento));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : "—";
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
-    <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
+    <MenuAcoes rotulo="Ações" semIcones largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
       {itens}
     </MenuAcoes>
   );
@@ -563,7 +575,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
       id: "em-aberto", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.saldo, juros: 0, desconto: 0,
       situacao: {
         rotulo: sv.label, classe: sv.classe,
-        detalhe: [textoVencida(sv), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
+        detalhe: [textoVencida(sv), (d.linhaDigitavel || d.formaPagamento === "BOLETO") && textoSemJuros(d.dataVencimento?.slice(0, 10), chaveHojeBR()), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
         icone: d.agendadoEm ? <Clock className="w-3.5 h-3.5 text-acento" aria-label="Agendado" data-relogio-agendado /> : undefined,
       },
       dados: { "data-linha-aberta": "" },

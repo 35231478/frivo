@@ -1,5 +1,5 @@
 /**
- * O "Editar" de várias contas (Ações em lote de Contas a receber e a pagar), como no Conta Azul: cada conta passa pela
+ * O "Editar" de várias contas (Ações em lote de Contas a receber e a pagar, e a Competência, que junta as duas), como no Conta Azul: cada conta passa pela
  * gravação do Editar dela (PUT com SÓ os campos preenchidos), então valem as mesmas travas, permissões e histórico.
  * O que não gravou volta com o motivo do servidor.
  */
@@ -70,6 +70,25 @@ export async function editarContas(tipo: TipoLista, contas: readonly { id: strin
     mudou: saida.some((s) => s.mudou),
   };
 }
+
+/** As contas de um lado. A Competência manda os dois; Contas a receber e a pagar, só o delas */
+export interface ParteEditarLote { tipo: TipoLista; contas: readonly { id: string; numero: string }[] }
+
+/** Cada lado com os campos dele; o lado em que nada foi preenchido fica fora (e não conta como editado) */
+export async function editarPartes(partes: readonly ParteEditarLote[], campos: Record<TipoLista, CamposEditarLote>, arquivos: readonly File[], aoAndar?: (feitas: number) => void): Promise<ResultadoEditarLote> {
+  const saida: ResultadoEditarLote = { feitas: [], ignoradas: [], mudou: false };
+  let antes = 0;
+  for (const p of partesComMudanca(partes, campos, arquivos.length)) {
+    const r = await editarContas(p.tipo, p.contas, campos[p.tipo], arquivos, (n) => aoAndar?.(antes + n));
+    antes += p.contas.length;
+    saida.feitas.push(...r.feitas);
+    saida.ignoradas.push(...r.ignoradas);
+    saida.mudou ||= r.mudou;
+  }
+  return saida;
+}
+export const partesComMudanca = (partes: readonly ParteEditarLote[], campos: Record<TipoLista, CamposEditarLote>, arquivos: number) =>
+  partes.filter((p) => p.contas.length && (arquivos || Object.keys(camposDoEditarLote(p.tipo, campos[p.tipo])).length));
 
 /** O aviso do canto depois do Editar em lote (sem janela para fechar): quantas mudaram e quantas ficaram com aviso, e por quê */
 export function avisoDoEditarLote(r: ResultadoEditarLote): { texto: string; tipo: "sucesso" | "info"; temIgnoradas: boolean } {

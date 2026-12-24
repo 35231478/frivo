@@ -12,7 +12,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { TipoLancamentoFila } from "@/lib/importacoes/lancamentos";
 
-export type MotivoParecido = "chave" | "boleto" | "numero" | "valor" | "busca";
+export type MotivoParecido = "chave" | "boleto" | "numero" | "valor" | "diferente" | "busca";
 
 export interface LancamentoParecido {
   id: string;
@@ -25,6 +25,8 @@ export interface LancamentoParecido {
   emAberto: number;
   vencimento: string | null;
   motivo: MotivoParecido;
+  /** O boleto lido é de outro valor (tarifa, desconto, frete): o que ele tem a mais (ou a menos) que a conta em aberto */
+  diferenca?: number;
 }
 
 const dia = (d: Date | null) => (d ? chaveDiaCivil(d) : null);
@@ -34,6 +36,9 @@ export const DIAS_PARECIDO = 10;
 const DIAS_SEM_CADASTRO = 3;
 const MAX_PARECIDOS = 3;
 const TETO_BUSCA = 50;
+/** O boleto de valor diferente da conta: até 10% com o vencimento perto; com o número da nota batendo, qualquer diferença */
+const DIAS_DIFERENTE = 3;
+const PARTE_DIFERENTE = 0.1;
 
 const SELECT_PAGAR = {
   id: true, numero: true, descricao: true, fornecedor: true, valorTotal: true, saldoRestante: true, dataVencimento: true, status: true,
@@ -62,13 +67,44 @@ function faixaDoVencimento(vencimento: string, dias: number) {
   return { gte: new Date(meio - (dias + 1) * UM_DIA), lte: new Date(meio + (dias + 1) * UM_DIA) };
 }
 
+/** "NF 5209/1" → "5209": o número da nota no documento do boleto */
+const numeroDaNota = (s: string | null | undefined) => /\d{3,}/.exec(s ?? "")?.[0].replace(/^0+/, "") || null;
+
+/**
+ * O boleto que chega com valor diferente da nota: a conta em aberto do mesmo fornecedor, ainda sem boleto, com o número
+ * da nota ou com o vencimento perto e o valor até 10% diferente. Sem isto, ele viraria uma segunda conta.
+ */
+async function deValorDiferente(empresaId: string, p: { fornecedorId: string; valor: number; vencimento: string | null; numero: string | null }): Promise<LancamentoParecido[]> {
+  const nota = numeroDaNota(p.numero);
+  const perto = p.vencimento ? {
+    dataVencimento: faixaDoVencimento(p.vencimento, DIAS_DIFERENTE), saldoRestante: { gte: reais(p.valor / (1 + PARTE_DIFERENTE)), lte: reais(p.valor / (1 - PARTE_DIFERENTE)) },
+  } : null;
+  const porNumero = nota ? [{ codigoReferencia: nota }, { notaCompra: { numero: nota } }] : [];
+  if (!perto && !porNumero.length) return [];
+  const { semFolha } = await condicoesDaFolha(empresaId);
+  const cs = await prisma.contaPagar.findMany({
+    where: {
+      empresaId, fornecedorId: p.fornecedorId, linhaDigitavel: null, status: { in: [...STATUS_PAGAR_ABERTA] },
+      AND: [semFolha, { OR: [...porNumero, ...(perto ? [perto] : [])] }],
+    },
+    select: { ...SELECT_PAGAR, codigoReferencia: true, notaCompra: { select: { numero: true } } }, orderBy: { dataVencimento: "asc" }, take: 9,
+  });
+  // O número da nota vale mais que a data perto; nas parcelas da mesma nota, a de vencimento mais próximo primeiro
+  const daNota = (c: (typeof cs)[number]) => (nota && (c.codigoReferencia === nota || c.notaCompra?.numero === nota) ? 0 : 1);
+  const longe = (d: Date | null) => (d && p.vencimento ? Math.abs(d.getTime() - new Date(`${p.vencimento}T00:00:00Z`).getTime()) : 0);
+  return cs.sort((a, b) => daNota(a) - daNota(b) || longe(a.dataVencimento) - longe(b.dataVencimento)).map((c) => daPagar(c, "diferente"));
+}
+
 /**
  * "Encontramos": os que a leitura já reconheceu (a mesma chave, boleto ou número: `certos`) e, depois, os em aberto de
- * mesmo valor, do mesmo fornecedor ou cliente, com vencimento perto. No máximo 3.
+ * mesmo valor, do mesmo fornecedor ou cliente, com vencimento perto. No boleto, sem nenhum desses, a conta de valor
+ * diferente (`deValorDiferente`). No máximo 3.
  */
 export async function parecidos(empresaId: string, p: {
   tipo: TipoLancamentoFila; contraparteId: string | null; valor: number | null; vencimento: string | null;
   certos: { id: string; motivo: MotivoParecido }[];
+  /** O documento é um boleto: o número lido nele */
+  boleto?: { numero: string | null } | null;
 }): Promise<LancamentoParecido[]> {
   const ids = p.certos.map((c) => c.id);
   const porValor = p.valor != null && p.valor > 0 && (p.contraparteId || p.vencimento);
@@ -104,6 +140,13 @@ export async function parecidos(empresaId: string, p: {
       select: SELECT_PAGAR, orderBy: { dataVencimento: "asc" }, take: 9,
     });
     achados = cs.map((c) => daPagar(c, motivoDe(c.id)));
+    if (p.boleto && p.valor != null) {
+      if (!achados.length && p.contraparteId) achados = await deValorDiferente(empresaId, { fornecedorId: p.contraparteId, valor: p.valor, vencimento: p.vencimento, numero: p.boleto.numero });
+      const valor = p.valor;
+      achados = achados.map((c) => (c.emAberto > 0 && c.emAberto === c.valor && Math.abs(valor - c.emAberto) > 0.005 ? { ...c, diferenca: reais(valor - c.emAberto) } : c));
+      // Já na ordem: o número da nota e o vencimento mais próximo primeiro
+      if (achados[0]?.motivo === "diferente") return achados.slice(0, MAX_PARECIDOS);
+    }
   }
   const peso = (l: LancamentoParecido) => (l.motivo === "valor" ? 1 : 0);
   return achados.sort((a, b) => peso(a) - peso(b)).slice(0, MAX_PARECIDOS);

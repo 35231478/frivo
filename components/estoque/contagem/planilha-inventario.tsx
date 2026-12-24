@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Download, FileUp } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
@@ -55,7 +56,7 @@ export function PlanilhaInventario({ local, categorias, categoriaId, onCategoria
         <Button type="button" variant="secondary" onClick={() => entrada.current?.click()} loading={lendo} data-escolher-planilha>
           <FileUp className="w-4 h-4" aria-hidden /> {arquivo ? "Trocar planilha" : "Enviar planilha"}
         </Button>
-        <input ref={entrada} type="file" accept=".xlsx,.csv" className="sr-only" data-arquivo-inventario aria-label="Planilha do inventário"
+        <input ref={entrada} type="file" accept={ACEITA_PLANILHA} className="sr-only" data-arquivo-inventario aria-label="Planilha do inventário"
           onChange={(e) => { void ler(e.target.files?.[0] ?? null); e.target.value = ""; }} />
       </div>
       {arquivo && <p className="text-xs text-ink-muted truncate">{arquivo.name}</p>}

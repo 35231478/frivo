@@ -187,13 +187,15 @@ function orcamentos(empresaId: string, conta: Contagem) {
 /** Itens do orçamento: os serviços, os produtos e as despesas (cada um com o seu tipo); a soma é a do cabeçalho. */
 async function* itensOrcamentoLotes(empresaId: string): Lotes {
   const sel = { id: true, ordem: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, orcamento: { select: { codigo: true } } } as const;
-  type Item = { id: string; ordem: number; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; orcamento: { codigo: string } };
+  type Item = { id: string; ordem: number; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; pavimento?: string | null; ambiente?: string | null; orcamento: { codigo: string } };
+  // A despesa não tem pavimento
+  const comGrupo = { ...sel, pavimento: true, ambiente: true } as const;
   const linha = (tipo: string) => (i: Item): Linha => [
-    i.orcamento.codigo, i.ordem, tipo, i.descricao, numero(n(i.quantidade)), dinheiro(n(i.valorUnitario)), dinheiro(n(i.valorTotal)), i.observacao ?? "", i.id,
+    i.orcamento.codigo, i.ordem, tipo, i.pavimento ?? "", i.ambiente ?? "", i.descricao, numero(n(i.quantidade)), dinheiro(n(i.valorUnitario)), dinheiro(n(i.valorTotal)), i.observacao ?? "", i.id,
   ];
-  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoServico.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
+  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoServico.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: comGrupo })))
     yield l.map(linha("Serviço"));
-  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoProduto.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
+  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoProduto.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: comGrupo })))
     yield l.map(linha("Produto"));
   for await (const l of emLotes((depoisDe, take) => prisma.orcamentoDespesa.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
     yield l.map(linha("Despesa"));

@@ -14,6 +14,8 @@ import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { URL_NFE_NA_FATURA } from "@/lib/nfe/fatura-da-nfe-server";
 import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
+import { Bloco } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
@@ -26,7 +28,7 @@ import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { municipiosDasLinhas } from "@/lib/fiscal/iss-municipio-server";
-import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
+import { ArrowLeftRight, Building2 } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
@@ -164,14 +166,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={rotuloFatura(medicao.numero)}
-        description={subtituloDaFatura(medicao, conteudo)}
-        dica={AJUDA}
-        backHref={voltar}
-      />
-
+    <TelaCheia titulo={rotuloFatura(medicao.numero)} dica={AJUDA} lista={voltar} aoLadoDoTitulo={<span>{subtituloDaFatura(medicao, conteudo)}</span>} dados={{ "data-tela-fatura": medicao.id }}>
+    <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2 empty:hidden" data-origens>
       {/* Origem: volta ao orçamento/OS que gerou a venda (ponto 2 do detalhe consolidado) */}
       {hrefOrigem && rotuloOrigem && (
@@ -189,13 +185,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       {/* "Faturas desta venda": a origem faturada em partes (P5) — leitura; destaca a fatura atual */}
       {faturasDaVenda && (
-        <div className="card-padded" data-secao-faturas-da-venda>
-          <h2 className="card-title mb-3 flex items-center gap-2">
-            <Layers className="w-4 h-4 text-primary-600" /> Faturas desta venda
-          </h2>
+        <Bloco titulo="Faturas desta venda" dados={{ "data-secao-faturas-da-venda": "" }}>
           <FaturasDaVenda faturamento={faturasDaVenda} atualId={medicao.id}
             podeVer={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)} />
-        </div>
+        </Bloco>
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
@@ -258,16 +251,14 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       </div>
 
       {contas && (
-        <div className="card-padded">
-          <h2 className="card-title mb-3 flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-primary-600" /> Contas a receber
-          </h2>
+        <Bloco titulo="Contas a receber">
           <ContasReceberVinculadas
             contas={contas}
             podeAbrir={pode(session.user.permissoes, "financeiro", "contasReceber", session.user.role)}
           />
-        </div>
+        </Bloco>
       )}
     </div>
+    </TelaCheia>
   );
 }

@@ -1,24 +1,36 @@
 /**
  * IMPORTAÇÕES — ligar o documento da fila a um lançamento:
- *  - `anexarALancamento`: o arquivo vai para uma conta que já existe (Encontramos e Pesquisar lançamento), sem criar outra;
+ *  - `anexarALancamento`: o arquivo vai para uma conta que já existe (Encontramos e Pesquisar lançamento), sem criar outra. O
+ *    boleto lido vai junto (linha digitável e código de barras), se a conta em aberto ainda não tem um;
  *  - `comDocumento`: o formulário inteiro de Nova despesa ou Nova receita salvo a partir de um documento
  *    (`documentoImportadoId` no corpo): a linha é pega antes, para dois cliques não criarem duas contas; com a conta
  *    criada, o arquivo vira anexo dela. Se a conta não nasceu, a linha volta para Pendentes.
  */
 import { NextRequest, NextResponse } from "next/server";
+import type { ContaPagar } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
+import { executarLotePagar } from "@/lib/financeiro/lote-server";
+import { boletoLido } from "@/lib/importacoes/boleto-lido";
 import { ErroFila, anexarArquivo } from "@/lib/importacoes/servidor";
 import type { TipoLancamentoFila } from "@/lib/importacoes/lancamentos";
 
 export const MSG_JA_RESOLVIDO = "Este documento já foi lançado ou descartado. Atualize a página.";
 
-export async function anexarALancamento(empresaId: string, usuarioId: string | null, id: string, conta: { id: string; tipo: TipoLancamentoFila }): Promise<{ id: string; contaId: string; numero: string }> {
-  return prisma.$transaction(async (tx) => {
+/** `valor`: a conta ficou com o valor do boleto; `motivoValor`: por que ela ficou como estava */
+export interface Anexado { id: string; contaId: string; numero: string; boleto: boolean; valor?: number; motivoValor?: string }
+
+export async function anexarALancamento(empresaId: string, usuarioId: string | null, id: string, conta: { id: string; tipo: TipoLancamentoFila }, usarValor = false): Promise<Anexado> {
+  let valor: number | null = null;
+  const feito = await prisma.$transaction(async (tx) => {
     const alvo = conta.tipo === "RECEITA"
       ? await tx.contaReceber.findFirst({ where: { id: conta.id, empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, select: { id: true, numero: true } })
-      : await tx.contaPagar.findFirst({ where: { id: conta.id, empresaId, status: { not: "CANCELADO" } }, select: { id: true, numero: true } });
+      : await tx.contaPagar.findFirst({ where: { id: conta.id, empresaId, status: { not: "CANCELADO" } }, select: { id: true, numero: true, status: true, linhaDigitavel: true, formaPagamento: true } });
     if (!alvo) throw new ErroFila("Lançamento não encontrado. Atualize a página.", 404);
-    if (!(await tx.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
+    const documento = await tx.documentoImportado.findFirst({ where: { id, empresaId }, select: { leitura: true } });
+    valor = (documento?.leitura as unknown as LeituraDocumento | null)?.valor ?? null;
+    if (!documento) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
     const pegou = await tx.documentoImportado.updateMany({
       where: { id, empresaId, situacao: "PENDENTE" },
       data: {
@@ -28,8 +40,19 @@ export async function anexarALancamento(empresaId: string, usuarioId: string | n
     });
     if (pegou.count !== 1) throw new ErroFila(MSG_JA_RESOLVIDO, 409);
     await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: alvo.id, tipo: conta.tipo } });
-    return { id, contaId: alvo.id, numero: alvo.numero };
+    // O boleto da nota que já virou conta: a linha digitável vai para ela. A que já tem boleto, ou já está paga, não muda
+    const despesa = conta.tipo === "RECEITA" ? null : (alvo as Pick<ContaPagar, "id" | "numero" | "status" | "linhaDigitavel" | "formaPagamento">);
+    const boleto = despesa && !despesa.linhaDigitavel && despesa.status !== "PAGO_TOTAL" ? boletoLido(documento.leitura as unknown as LeituraDocumento | null) : null;
+    if (boleto && despesa) {
+      await tx.contaPagar.update({ where: { id: alvo.id }, data: { ...boleto, ...(!despesa.formaPagamento && { formaPagamento: "BOLETO" }) } });
+      await registrarEventoCP({ empresaId, contaPagarId: alvo.id, tipo: "EDITADA", detalhe: "Boleto adicionado pelo documento de Importações", usuarioId }, tx);
+    }
+    return { id, contaId: alvo.id, numero: alvo.numero, boleto: !!boleto };
   }, { timeout: 20_000 });
+  if (!usarValor || conta.tipo !== "DESPESA" || valor == null) return feito;
+  // O valor do boleto na conta: a mesma regra do Alterar valor (em aberto, sem pagamento, mês aberto, rateio na proporção)
+  const r = await executarLotePagar({ empresaId, usuarioId: usuarioId ?? "", acao: "valor", ids: [feito.contaId], valor });
+  return { ...feito, ...(r.ignoradas[0] ? { motivoValor: r.ignoradas[0].motivo } : { valor }) };
 }
 
 /** O id da conta na resposta da criação: a 1ª parcela ou a 1ª repetição, ou a conta única */

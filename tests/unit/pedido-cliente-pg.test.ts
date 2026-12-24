@@ -290,6 +290,10 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     ] });
     const agora = DIA(27);
     expect(await srv.contarPedidosAtrasados("e1", agora)).toEqual({ pedidosAtrasados: 2, pedidoAtrasadoOsId: "sFatVelha", diasAlertaPedido: 7 });
+    // A lista que o aviso abre tem as mesmas OS do número (antes abria todas as que esperam, também as de ontem)
+    const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
+    const daLista = await prisma.ordemServico.findMany({ where: await whereOrdensDaLista("e1", { aviso: "pedido-parado", periodo: "todos" }, agora), select: { id: true }, orderBy: { criadoEm: "asc" } });
+    expect(daLista.map((o: any) => o.id)).toEqual(["sFatVelha", "sExe"]);
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { pedidoClienteDiasAlerta: 20 } });
     expect((await srv.contarPedidosAtrasados("e1", agora)).pedidosAtrasados).toBe(1); // só a de 22 dias
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { pedidoClienteDiasAlerta: 22 } });

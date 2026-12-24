@@ -10,17 +10,18 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { spDaListaContratos, whereContratos } from "@/lib/listas/filtros";
 import { DIAS_APLICADOS } from "@/lib/contratos/reajuste-server";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoAtivo, condContratoCobrando, condContratoPorComecar, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
+import { ConfigurarCobrancaSelecionados } from "@/components/contratos/configurar-cobranca";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
+import { vencimentosDosContratos } from "@/lib/contratos/proximo-vencimento-server";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -60,6 +61,8 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const veOs = pode(u.permissoes, "ordens", "visualizar", u.role);
 
   const where = await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, spDaListaContratos(sp), agora, diasAviso));
+  // A lista em Ativos soma o mesmo que o quadro Ativos: só quem está cobrando (os vencidos têm a soma deles, à parte)
+  const naSoma = spDaListaContratos(sp).status === "ATIVOS" ? { AND: [where, condContratoCobrando(agora)] } : where;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -68,20 +71,13 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   // neles; o que a lista filtrada soma fica na faixa da tabela). Mesmas regras de lib/contratos/vigencia
   const somaDe = (cond: object) =>
     prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
-  const ABERTAS = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 
-  const [contratos, agregadoFiltrado, gAtivos, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
+  const [contratos, agregadoFiltrado, gAtivos, gCobrando, gPorComecar, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
     prisma.contrato.findMany({
       where,
       include: {
         cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
-        // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
-        contasReceber: {
-          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
-          orderBy: [{ dataVencimento: "asc" }, { id: "asc" }], take: 1,
-          select: { id: true, dataVencimento: true, valor: true, valorRecebido: true, status: true },
-        },
         // O cifrão da linha: o reajuste aplicado há pouco (os mesmos dias da tela de Reajustes)
         reajustes: {
           where: { situacao: "APLICADO", desfeitoEm: null, data: { gte: new Date(agora.getTime() - DIAS_APLICADOS * 86_400_000) } },
@@ -92,9 +88,11 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
       ...janela(pagina, porPagina),
     }),
-    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where, _sum: { valorMensal: true } }),
+    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: naSoma, _sum: { valorMensal: true } }),
     // D14: ativos = Ativo e Em renovação; vencido = ativo com o fim antes de hoje (lib/contratos/vigencia)
     somaDe(condContratoAtivo()),
+    somaDe(condContratoCobrando(agora)),
+    somaDe(condContratoPorComecar(agora)),
     somaDe(condContratoVencendo(diasAviso, agora)),
     somaDe(condContratoVencido(agora)),
     somaDe({ status: "ENCERRADO" }),
@@ -108,7 +106,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
 
   const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
   const qtd = (grupos: { _count: { _all: number } }[]) => grupos.reduce((a, g) => a + g._count._all, 0);
-  const valorMensalAtivos = porMes(gAtivos);
+  const valorMensalAtivos = porMes(gCobrando);
   const cartoes = {
     encerrados: { q: qtd(gEncerrados), v: porMes(gEncerrados) },
     vencidos: { q: qtd(gVencidos), v: porMes(gVencidos) },
@@ -117,6 +115,8 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     todos: { q: qtd(gTodos), v: porMes(gTodos) },
   };
 
+  // Próximo vencimento: a mesma regra do contrato aberto
+  const vencimentos = veCobrancas ? await vencimentosDosContratos(empresaId, contratos.map((c) => c.id), agora) : null;
   const view = contratos.map((c) => {
     const fim = c.dataFim;
     const vencido = contratoVencido(c, agora);
@@ -137,9 +137,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       reajusteRecente: c.reajustes[0]
         ? { em: c.reajustes[0].data.toISOString(), percentual: Number(c.reajustes[0].percentual), de: Number(c.reajustes[0].valorAnterior), para: Number(c.reajustes[0].valorNovo) }
         : null,
-      proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
-        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
-        : null,
+      vencimentos: vencimentos?.get(c.id) ?? null,
       proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }
         : null,
@@ -156,7 +154,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       somaMensalFiltrada={porMes(agregadoFiltrado)}
       somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
-        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
+        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gCobrando, 12), porComecar: { q: qtd(gPorComecar), v: porMes(gPorComecar) },
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}
@@ -165,7 +163,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       opcoesServicos={servicos.map((s) => ({ value: s.id, label: s.nome }))}
       opcoesContas={contas.map((c) => ({ value: c.id, label: c.nome }))}
     />
-    <BarraAcoesMassa lugar="celular" extra={<AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} />} />
+    <BarraAcoesMassa lugar="celular" extra={<><AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} /><ConfigurarCobrancaSelecionados /></>} />
     </SelecaoMassaProvider>
   );
 }

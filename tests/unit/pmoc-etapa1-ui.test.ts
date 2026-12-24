@@ -218,7 +218,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["acompanhamento", "identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; D-28: a aprovação do mês; a relação dos ambientes; D-19: a contagem do novo executor
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "devolucao", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "locais", "mes", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]);
     // O cronograma (regras e geração de OS) continua sem saber de envio ao cliente nem de PDF. A exceção é o push ao
     // colaborador escalado, quando a OS dele muda de dia ou é cancelada (docs/varredura/cacada-avisos.md)
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
@@ -348,7 +348,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   it("equipamentos cobertos: TAG, equipamento, tipo, capacidade e ambiente, do cadastro real; sugere os da unidade", async () => {
     const outro = equip("q2", { patrimonio: "TAG-002" });
     const deOutraUnidade = equip("q3", { patrimonio: "TAG-003", unidadeId: "u9", unidade: { nome: "Anexo" } });
-    respostas["GET /api/equipamentos?clienteId=c1"] = { status: 200, corpo: [Q1, outro, deOutraUnidade] };
+    respostas["GET /api/equipamentos?resumo=1&clienteId=c1"] = { status: 200, corpo: [Q1, outro, deOutraUnidade] };
     await abrirEditor({ inicial: plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }] }), abaInicial: "equipamentos" });
     const linha = $$("[data-coberto='q1'] td").map((td) => texto(td));
     expect(linha.slice(0, 5)).toEqual(["TAG-001", "Split da recepção", "Split Piso Teto", "48.000 BTU/h", "Térreo › Recepção"]);
@@ -361,7 +361,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
 
   it("adicionar e excluir do plano chamam as rotas certas e a tela mostra o que o servidor devolveu", async () => {
     const outro = equip("q2", { patrimonio: "TAG-002" });
-    respostas["GET /api/equipamentos?clienteId=c1"] = { status: 200, corpo: [Q1, outro] };
+    respostas["GET /api/equipamentos?resumo=1&clienteId=c1"] = { status: 200, corpo: [Q1, outro] };
     const comUm = plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }] });
     respostas["POST /api/pmocs/p1/equipamentos"] = { status: 200, corpo: { ...comUm, equipamentos: [...comUm.equipamentos, { id: "v2", equipamento: outro }] } };
     respostas["DELETE /api/pmocs/p1/equipamentos?equipamentoId=q1"] = { status: 409, corpo: { erro: "Um PMOC publicado precisa de pelo menos 1 equipamento. Volte para Rascunho antes de excluir o último." } };
@@ -381,7 +381,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("quem só visualiza: campos travados, sem Salvar, Publicar, Criar cópia, Inativar nem a área de adicionar equipamentos", async () => {
-    respostas["GET /api/equipamentos?clienteId=c1"] = { status: 200, corpo: [Q1] };
+    respostas["GET /api/equipamentos?resumo=1&clienteId=c1"] = { status: 200, corpo: [Q1] };
     await abrirEditor({ inicial: plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }] }) }, montarPermissoes({ pmoc: ["visualizar"] }));
     expect(($("fieldset") as HTMLFieldSetElement).disabled).toBe(true);
     for (const rotulo of ["Salvar", "Publicar", "Criar cópia", "Inativar"]) expect(botao(rotulo), rotulo).toBeUndefined();

@@ -1,3 +1,4 @@
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { prisma } from "@/lib/prisma";
 import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { mensalidadesDaFatura } from "@/lib/contratos/itens";
@@ -117,7 +118,7 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
   const ossDoMes: ResumoOsDoMes[] = oss.map((os) => {
     const equipamentos = Array.from(new Set(
       os.atividades
-        .flatMap((a) => a.equipamentos.map((e) => e.equipamento ? (e.equipamento.nome || `${e.equipamento.marca} ${e.equipamento.modelo}`.trim()) : ""))
+        .flatMap((a) => a.equipamentos.map((e) => e.equipamento ? (nomeOuFabricante(e.equipamento)) : ""))
         .filter(Boolean),
     ));
     const linhas: LinhaResumoOs[] = [

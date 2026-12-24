@@ -13,6 +13,7 @@
  *  - G14: "Nova Cobrança" só aparece para quem pode criar cobrança.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
@@ -265,6 +266,32 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     expect(vezes()).toBe(0);
     expect($("[data-campo-nome='execucao'] [data-erro-campo]")).toBeNull();
   });
+
+  it("equipe em que ninguém tem a competência: o aviso diz isso, o atalho abre com o integrante, e habilitar resolve", async () => {
+    respostas["/api/equipes"] = { status: 200, corpo: [{ id: "e1", nome: "Equipe Corretiva", cor: "#0f766e", liderId: "t2", membroIds: ["t2"] }] };
+    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }, { id: "t2", nome: "Maria Souza", competencias: [] }] };
+    respostas["POST /api/tecnicos/t2/competencias"] = { status: 200, corpo: { ok: true } };
+    respostas["POST /api/ordens"] = { status: 201, corpo: { id: "os9" } };
+    await montarNova();
+    await escolherTipo("Preventiva");
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($("[data-opcao-equipe='e1']"));
+    const abrir = () => clicar($$("button").find((b) => b.textContent?.trim() === "Abrir ordem de serviço"));
+    const erro = () => $("[data-campo-nome='execucao'] [data-erro-campo]")?.textContent ?? "";
+    await abrir();
+    expect(erro()).toContain("A equipe escolhida está sem colaborador");
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens")).toBe(false);
+    // a saída já está aberta, com o integrante da equipe em primeiro
+    expect(opcoesDaBusca(await abrirBusca($("[data-habilitar-competencia]"), "habilitar competência"))[0]).toBe("Maria Souza (da equipe escolhida)");
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    // habilitado, o integrante entra na atividade e a OS abre com ele e com a equipe
+    await escolherNaBusca($("[data-habilitar-competencia]"), "t2");
+    expect(erro()).toBe("");
+    await abrir();
+    const corpo = JSON.stringify(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/ordens")?.corpo);
+    expect(corpo).toContain('"tecnicoIds":["t2"]');
+    expect(corpo).toContain('"equipeId":"e1"');
+  });
 });
 
 /* ───────── G1: InputData ───────── */
@@ -349,6 +376,42 @@ describe("G1: data que não existe não vale calada (32ª volta)", () => {
     expect(aviso()).toContain("Ficou 10/01/2026");
     await clicar();
     expect(salvou).toHaveBeenCalledTimes(1);
+  });
+
+  it("o aviso fica no lugar dele e empurra o que vem abaixo; não some sozinho (43ª volta)", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    await montar(createElement(InputData, { defaultValue: "2026-01-10" }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026"); await sair(campo);
+    const p = $("[data-aviso-data]")!;
+    expect(p.className).not.toMatch(/absolute|fixed|z-/);
+    // Fora da caixa do campo: o calendário, que se guia pela altura dela, não sai do lugar
+    expect($("[data-abrir-calendario]")!.parentElement!.contains(p)).toBe(false);
+    expect(readFileSync("components/ui/input-data.tsx", "utf8")).not.toMatch(/setTimeout\(\(\) => setAviso\(""\)/);
+  });
+
+  it("quem sai do campo clicando só vê o aviso ao soltar: o botão não foge do clique", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    await montar(createElement(InputData, { defaultValue: "2026-01-10" }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    const mouse = async (tipo: string) => act(async () => { document.body.dispatchEvent(new MouseEvent(tipo, { bubbles: true })); await new Promise((r) => setTimeout(r, 5)); });
+    await digitar(campo, "31022026");
+    await mouse("mousedown"); await sair(campo);
+    expect([campo.value, aviso()]).toEqual(["10/01/2026", null]);
+    await mouse("mouseup");
+    expect(aviso()).toContain("Ficou 10/01/2026");
+  });
+
+  it("o formulário acusou o campo: fica só a mensagem dele", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const { FormField } = await import("@/components/ui/form-field");
+    const tela = (error?: string) => createElement(FormField, { label: "Vencimento", required: true, error, children: createElement(InputData, { defaultValue: "2026-01-10" }) });
+    await montar(tela());
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026"); await sair(campo);
+    expect(aviso()).not.toBeNull();
+    await montar(tela("Informe o vencimento."));
+    expect([aviso(), $("[data-erro-campo]")?.textContent]).toEqual([null, "Informe o vencimento."]);
   });
 
   it("a data antiga gravada com ano errado não some de quem só passa pelo campo", async () => {

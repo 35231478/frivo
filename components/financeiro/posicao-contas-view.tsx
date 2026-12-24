@@ -19,6 +19,8 @@ import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface PosicaoContasViewProps {
@@ -52,6 +54,11 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
   const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, base, valor: escolha, filtros: filtrosParaUrl(filtros), ...paramsDoPeriodo(p.periodo) };
   const pessoa = rotuloPessoa(p.lado);
   const { visiveis, rodape } = useAosPoucos(p.linhas, `${p.lado}|${p.busca ?? ""}|${p.periodo.rotulo}`);
+  /** As contas de um cliente ou fornecedor (sem ele, as de todos). A busca pelo nome e o valor bruto não existem na lista */
+  const contas = (l: LinhaPosicao | null, medida: string | undefined, v: number, texto: string) => (
+    <NumeroRegistros valor={v} texto={texto} href={(!l && p.busca) || (medida === "baixado" && escolha === "bruto") ? null
+      : hrefDosRegistros({ fonte: "lancamentos", periodo: p.periodo, base, filtros, medida, valor: receber ? v : -v, campos: { lado: p.lado, ...(l && { pessoa: l.chave }) } })} />
+  );
   const cards = [
     { k: "emAberto", rotulo: "Em aberto", v: valor(p.total.emAberto), sub: `${p.total.emAbertoQtd} ${p.total.emAbertoQtd === 1 ? "conta" : "contas"}`, forte: true },
     { k: "vencido", rotulo: "Vencido", v: valor(p.total.vencido) },
@@ -61,7 +68,8 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-posicao={p.lado}>
-      <CabecalhoRelatorio id="posicao-contas" titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
+      <CabecalhoRelatorio id="posicao-contas" titulo={TITULO_POSICAO} sub={SUB_POSICAO}
+        acoes={<ExportarRelatorio href={(f) => hrefPosicao(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} />
@@ -90,7 +98,6 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
             </select>
           </label>
         )}
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefPosicao(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={filtros} navegar={navegar} />
@@ -134,24 +141,24 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
                 {(p.pagina ? p.linhas : visiveis).map((l) => (
                   <tr key={l.chave || "sem"} className="hover:bg-surface-alt/40" data-pessoa-posicao={l.chave || "sem"}>
                     <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium max-sm:text-xs", l.chave ? "text-ink" : "text-ink-muted italic")}>{l.nome}</th>
-                    <td className={cn(celula, "text-ink-muted")}>{l.contas}</td>
-                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{contas(l, undefined, l.contas, String(l.contas))}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{contas(l, "vencido", l.vencido, valor(l.vencido))}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.aVencer)}</td>
-                    <td className={cn(celula, "bg-surface-alt/40 font-medium text-ink")}>{valor(l.emAberto)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.baixado)}</td>
-                    {receber && <td className={cn(celula, "text-ink-muted")}>{valor(l.perda)}</td>}
+                    <td className={cn(celula, "bg-surface-alt/40 font-medium text-ink")}>{contas(l, "aberto", l.emAberto, valor(l.emAberto))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{contas(l, "baixado", l.baixado, valor(l.baixado))}</td>
+                    {receber && <td className={cn(celula, "text-ink-muted")}>{contas(l, "perda", l.perda, valor(l.perda))}</td>}
                     <td className={cn(celula, "text-ink-muted")}>{l.maiorAtraso == null ? "–" : `${l.maiorAtraso} ${l.maiorAtraso === 1 ? "dia" : "dias"}`}</td>
                     <td className={cn(celula, "text-ink-muted")}>{dataCurta(l.proximo) ?? "–"}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-pessoa-posicao="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className={celula}>{p.total.contas}</td>
-                  <td className={celula}>{valor(p.total.vencido)}</td>
+                  <td className={celula}>{contas(null, undefined, p.total.contas, String(p.total.contas))}</td>
+                  <td className={celula}>{contas(null, "vencido", p.total.vencido, valor(p.total.vencido))}</td>
                   <td className={celula}>{valor(p.total.aVencer)}</td>
-                  <td className={celula}>{valor(p.total.emAberto)}</td>
-                  <td className={celula}>{valor(p.total.baixado)}</td>
-                  {receber && <td className={celula}>{valor(p.total.perda)}</td>}
+                  <td className={celula}>{contas(null, "aberto", p.total.emAberto, valor(p.total.emAberto))}</td>
+                  <td className={celula}>{contas(null, "baixado", p.total.baixado, valor(p.total.baixado))}</td>
+                  {receber && <td className={celula}>{contas(null, "perda", p.total.perda, valor(p.total.perda))}</td>}
                   <td className={celula} />
                   <td className={celula} />
                 </tr>

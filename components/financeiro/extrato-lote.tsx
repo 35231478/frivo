@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronUp, Layers, Loader2, RotateCcw, XCircle } from "lucide-react";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -10,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
+import { ContextoItemSimples, ItemMenu } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import {
   ACOES_LOTE_EXTRATO, ROTULO_LOTE_EXTRATO, motivoPedidoExtratoInvalido, resumoLoteExtrato, type AcaoLoteExtrato,
@@ -31,12 +33,14 @@ const unidade = (n: number) => (n === 1 ? "lançamento" : "lançamentos");
 
 /**
  * `paraBaixo`: na barra do topo da tabela (como no Conta Azul) o menu abre para baixo; na barra que flutua embaixo
- * (celular), para cima. Sem nada marcado o botão fica apagado, com o motivo.
+ * (celular), para cima. Sem nada marcado o menu abre com os itens apagados, com o motivo, como no Conta Azul.
  */
 export function ExtratoLote({ linhas, podeReceber, onConcluido, paraBaixo }: { linhas: LinhaLote[]; podeReceber: boolean; onConcluido: () => void; paraBaixo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLoteExtrato | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  useMenuTeclado(caixa, botao, aberto, () => setAberto(false));
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
@@ -47,23 +51,22 @@ export function ExtratoLote({ linhas, podeReceber, onConcluido, paraBaixo }: { l
   const n = linhas.length;
   return (
     <div ref={caixa} className="relative">
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
-        disabled={n === 0} title={n === 0 ? "Selecione os lançamentos" : undefined}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+      <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg">
         <Layers className="w-4 h-4" /> Ações em lote <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto !== !!paraBaixo && "rotate-180")} />
       </button>
-      {aberto && n > 0 && (
+      {aberto && (
         <div role="menu" data-menu-lote
           className={cn("absolute w-60 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", paraBaixo ? "top-full mt-2 left-0" : "bottom-full mb-2 right-0")}>
+          <ContextoItemSimples.Provider value>
           {ACOES_LOTE_EXTRATO.map((a) => {
             const Icone = ICONE[a];
             return (
-              <button key={a} type="button" role="menuitem" onClick={() => { setAberto(false); setAcao(a); }} data-acao-lote={a}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-ink hover:bg-surface-alt">
-                <Icone className="w-3.5 h-3.5" /> {ROTULO_LOTE_EXTRATO[a].rotulo}
-              </button>
+              <ItemMenu key={a} id={a} dados={{ "data-acao-lote": a }} icone={Icone} desabilitado={n === 0} motivo={n === 0 ? "Selecione os lançamentos." : null}
+                onClick={() => { setAberto(false); setAcao(a); }}>{ROTULO_LOTE_EXTRATO[a].rotulo}</ItemMenu>
             );
           })}
+          </ContextoItemSimples.Provider>
         </div>
       )}
       <Modal aberto={!!acao} onFechar={() => setAcao(null)} titulo={acao ? `${ROTULO_LOTE_EXTRATO[acao].rotulo}: ${n} ${unidade(n)}` : ""}>

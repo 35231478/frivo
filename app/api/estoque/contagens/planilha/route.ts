@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (!podeAprovarContagem(s.ator)) return NextResponse.json({ erro: "Sem permissão para criar inventário. Fale com o administrador." }, { status: 403 });
   const form = await req.formData().catch(() => null);
   const arquivo = form?.get("arquivo");
-  if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie a planilha do inventário (.xlsx ou .csv)." }, { status: 400 });
+  if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie a planilha do inventário (.xlsx, .xls ou .csv)." }, { status: 400 });
   if (arquivo.size > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: "Arquivo maior que 5 MB. Envie um arquivo menor." }, { status: 400 });
   const txt = (k: string) => { const v = form.get(k); return typeof v === "string" && v.trim() ? v.trim().slice(0, 500) : null; };
   const escopo = { localTipo: localDoParametro(txt("local")), veiculoId: txt("veiculoId"), categoriaProdutoId: txt("categoriaProdutoId") };

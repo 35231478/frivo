@@ -13,6 +13,7 @@ import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { toast } from "@/components/ui/avisos";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -103,9 +104,11 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
     if (exigeMotivo(tipo) && observacao.trim().length < 3) e.observacao = "Informe o motivo.";
     return e;
   }
+  // A linha em branco no fim (o Tab da última linha cria uma) não conta; a primeira, sim: ela diz o que falta
+  const usadas = linhas.filter((l, i) => i === 0 || l.produtoId || l.quantidade.trim() || l.custo != null);
   function errosDosProdutos(): Record<string, string> {
     const e: Record<string, string> = {}, vistos = new Set<string>();
-    linhas.forEach((l) => {
+    usadas.forEach((l) => {
       if (!l.produtoId) e[`${l._k}.produto`] = "Escolha o produto.";
       else if (vistos.has(l.produtoId)) e[`${l._k}.produto`] = "Este produto já está na lista.";
       else if (saldos[l.produtoId] && !saldos[l.produtoId].controlaEstoque) e[`${l._k}.produto`] = "Este produto não controla estoque.";
@@ -131,7 +134,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
     });
     const corpo = {
       tipo, ...(mexeuNaData && { data: dia, hora }), ...(!soCusto && { localId: local }), ...(transferencia && { paraLocalId: para }),
-      observacao: observacao.trim() || null, ...(edicao ? item(linhas[0]) : { itens: linhas.map((l) => ({ produtoId: l.produtoId, ...item(l) })) }),
+      observacao: observacao.trim() || null, ...(edicao ? item(linhas[0]) : { itens: usadas.map((l) => ({ produtoId: l.produtoId, ...item(l) })) }),
     };
     if (!comecar()) return;
     try {
@@ -139,7 +142,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a movimentação. Tente de novo."); return; }
       vaiSair();
-      toast(edicao ? "Movimentação alterada" : linhas.length > 1 ? `${FEITA[tipo]}: ${linhas.length} produtos` : FEITA[tipo]);
+      toast(edicao ? "Movimentação alterada" : usadas.length > 1 ? `${FEITA[tipo]}: ${usadas.length} produtos` : FEITA[tipo]);
       for (const a of (d.avisos ?? []) as string[]) toast(a, "erro");
       if (tela) tela.voltar({ salvo: true }); else { router.push("/estoque/movimentacoes"); router.refresh(); }
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
@@ -194,7 +197,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
     const q = lerNumeroCampo(l.quantidade);
     const falta = !edicao && (tipo === "SAIDA" || transferencia) && saldo != null && q != null && q > saldo;
     return (
-      <div key={l._k} className={cn("grid grid-cols-2 gap-3 items-start py-3 lg:py-2", soCusto ? GRADE.custo : comCusto ? GRADE.entrada : GRADE.simples)} data-linha-produto={n}>
+      <div key={l._k} className={cn("grid grid-cols-2 gap-3 items-start py-3 lg:py-2", soCusto ? GRADE.custo : comCusto ? GRADE.entrada : GRADE.simples)} data-linha-produto={n} {...linhaDoTeclado(!!l.produtoId)}>
         <FormField label="Produto" name={`${l._k}.produto`} valor={l.produtoId} className={cn("col-span-2 lg:col-span-1 min-w-0", semRotulo)}>
           {edicao ? <p className="py-2 text-sm font-medium text-ink truncate" title={edicao.produto.nome}>{edicao.produto.nome}</p> : (
             <SeletorCadastro entidade="produtos" itens={produtos} valor={l.produtoId} placeholder="Selecione…" onChange={(v) => patch(l._k, { produtoId: v })} />
@@ -227,7 +230,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
   };
   const titulos = soCusto ? ["Produto", "Saldo", "Custo médio atual", "Novo custo médio", ""] : comCusto ? ["Produto", "Saldo no local", "Quantidade", "Custo unitário", "Total", ""] : ["Produto", "Saldo no local", tipo === "AJUSTE" ? "Saldo correto" : "Quantidade", ""];
   const lista = (
-    <section className={CARD} data-etapa-produtos>
+    <section className={CARD} data-etapa-produtos {...LINHAS_TECLADO}>
       {!edicao && (
         <p className="text-sm text-ink-muted" data-resumo-dados>
           {LABEL_TIPO_MANUAL[tipo]}{!soCusto && <> · {nomeLocal(local)}{transferencia && <> → {nomeLocal(para)}</>}</>}{tipo !== "AJUSTE" && <> · {dia.split("-").reverse().join("/")} {hora}</>}
@@ -239,7 +242,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
         </div>
         <div className="divide-y divide-surface-border">{linhas.map(linhaProduto)}</div>
       </div>
-      {!edicao && <Button type="button" variant="secondary" onClick={() => setLinhas((ls) => [...ls, nova()])} data-adicionar-produto><Plus className="w-4 h-4" aria-hidden /> Adicionar produto</Button>}
+      {!edicao && <Button type="button" variant="secondary" onClick={() => setLinhas((ls) => [...ls, nova()])} data-adicionar-produto data-nova-linha><Plus className="w-4 h-4" aria-hidden /> Adicionar produto</Button>}
     </section>
   );
 
