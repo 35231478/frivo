@@ -22,7 +22,7 @@ export const SERIE_MIN = 3;
 export const UNIDADES_CAPACIDADE = ["BTU/h", "TR"] as const;
 
 export const MSG_CADASTRO_DESLIGADO = "O cadastro de equipamento pelo app está desligado nesta empresa.";
-export const MSG_SEM_UNIDADE = "Esta OS não tem unidade: peça ao escritório.";
+export const MSG_SEM_UNIDADE = "Esta OS não tem local: peça ao escritório.";
 export const MSG_TIPO_OBRIGATORIO = "Escolha o tipo do equipamento.";
 /**
  * No app, a marca e o modelo são obrigatórios: quem cadastra está na frente da etiqueta, e o PMOC usa os dois. No

@@ -150,11 +150,11 @@ const DEFINICOES = [
   {
     id: "clientes", titulo: "Clientes, locais e contatos", descricao: "Uma planilha de cada, ligadas pelo CNPJ/CPF do cliente.",
     feita: (c) => c.clientes > 0,
-    itens: (c) => [{ rotulo: "Clientes", valor: c.clientes }, { rotulo: "Unidades", valor: c.unidades }, { rotulo: "Contatos", valor: c.contatos }],
+    itens: (c) => [{ rotulo: "Clientes", valor: c.clientes }, { rotulo: "Locais", valor: c.unidades }, { rotulo: "Contatos", valor: c.contatos }],
     importacoes: ["clientes", "unidades", "contatos"], href: "/clientes", novo: { href: "/clientes/novo", rotulo: "Novo cliente" },
   },
   {
-    id: "equipamentos", titulo: "Equipamentos", descricao: "O parque de cada cliente, na unidade certa.", modulos: ["equipamentos"],
+    id: "equipamentos", titulo: "Equipamentos", descricao: "Os equipamentos de cada cliente, no local certo.", modulos: ["equipamentos"],
     feita: (c) => c.equipamentos > 0, itens: (c) => [{ rotulo: "Equipamentos", valor: c.equipamentos }],
     importacoes: ["equipamentos"], href: "/equipamentos", novo: { href: "/equipamentos/novo", rotulo: "Novo equipamento" },
   },

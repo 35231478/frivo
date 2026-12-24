@@ -58,7 +58,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const unidade = await prisma.unidade.findFirst({ where: { id: parsed.data.unidadeId, empresaId } });
-  if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada. Atualize a página." }, { status: 404 });
+  if (!unidade) return NextResponse.json({ erro: "Local não encontrado. Atualize a página." }, { status: 404 });
 
 
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;

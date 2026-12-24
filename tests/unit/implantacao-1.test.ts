@@ -92,7 +92,7 @@ describe("ligar colunas (motor)", () => {
   });
 
   it("descreverChave: chave de dentro do cliente não mostra o id do cliente", () => {
-    expect(descreverChave("un:c1|loja centro")).toBe("o nome de unidade no mesmo cliente loja centro");
+    expect(descreverChave("un:c1|loja centro")).toBe("o nome de local no mesmo cliente loja centro");
     expect(descreverChave("ctmail:c1|a@b.com")).toBe("o e-mail no mesmo cliente a@b.com");
     expect(descreverChave("doc:123")).toBe("o CNPJ/CPF 123");
   });

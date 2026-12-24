@@ -126,7 +126,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
       situacao: "ABERTA", origem: "MANUAL", ativo: true, criadoPorId: "uA", resolvidaPorId: null, resolvidaEm: null, resolucao: null, anexo: null,
     });
     expect(iso((await gravada(r.json.id)).data)).toBe("2026-11-10");
-    expect(await historico(id)).toEqual([`Ocorrência registrada | Alta · Geral da unidade — ${VAZAMENTO.descricao} | uA`]);
+    expect(await historico(id)).toEqual([`Ocorrência registrada | Alta · Geral do local — ${VAZAMENTO.descricao} | uA`]);
   });
 
   it("REGISTRAR completo: equipamento do plano, OS do cliente, já resolvida (data e o que foi feito) e foto anexada", async () => {
@@ -272,8 +272,8 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(await gravada(o.id)).toMatchObject({ anexo: null, anexoNome: null, anexoTipo: null, anexoTamanho: null });
     expect((await historico(id)).slice(1)).toEqual([
       "Ocorrência alterada | Crítica · AC-002 · Split UTI 1 — Vazamento de gás na linha de sucção | uA",
-      "Ocorrência alterada | Crítica · Geral da unidade — Vazamento de gás na linha de sucção | uA",
-      "Ocorrência alterada | Crítica · Geral da unidade — Vazamento de gás na linha de sucção | uA",
+      "Ocorrência alterada | Crítica · Geral do local — Vazamento de gás na linha de sucção | uA",
+      "Ocorrência alterada | Crítica · Geral do local — Vazamento de gás na linha de sucção | uA",
     ]);
     // Edição inválida não muda nada
     const antes = JSON.stringify(await gravada(o.id));
@@ -313,7 +313,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     // Sem data: hoje. Sem observação: a linha do histórico fica sem ela.
     const outra = await criar(id, { descricao: "Filtro rasgado" });
     expect((await chamar("uma", "PATCH", { id, oc: outra.id, corpo: { situacao: "RESOLVIDA" } })).json).toMatchObject({ situacao: "RESOLVIDA", resolvidaEm: HOJE, resolucao: null });
-    expect((await historico(id)).at(-1)).toBe("Ocorrência resolvida | Alta · Geral da unidade — Filtro rasgado | uC");
+    expect((await historico(id)).at(-1)).toBe("Ocorrência resolvida | Alta · Geral do local — Filtro rasgado | uC");
     // Editar a resolvida (outra pessoa) não troca quem resolveu
     como();
     await chamar("uma", "PUT", { id, oc: o.id, corpo: { ...VAZAMENTO, equipamentoId: "q1", situacao: "RESOLVIDA", resolvidaEm: "2026-11-12", resolucao: "Dreno desobstruído" } });
@@ -469,7 +469,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     for (const r of [await chamar("documento", "GET", { id }), await chamar("publico", "GET", { token: "token-publico-do-plano-de-teste-0001" })]) {
       expect(r).toMatchObject({ status: 200, tipo: "application/pdf" });
       const texto = await textoDoPdf(r.bytes!);
-      for (const trecho of ["6. Ocorrências", "3 ocorrências: 1 aberta, 1 em andamento e 1 resolvida.", "23/10/2026", "Geral da unidade", "Corrosão na base do chiller", "Resolução: Base lixada e pintada", "Média", "Resolvida em", "04/11/2026",
+      for (const trecho of ["6. Ocorrências", "3 ocorrências: 1 aberta, 1 em andamento e 1 resolvida.", "23/10/2026", "Geral do local", "Corrosão na base do chiller", "Resolução: Base lixada e pintada", "Média", "Resolvida em", "04/11/2026",
         "07/11/2026", "AC-002 · Split UTI 1", "Ruído anormal no compressor", "Crítica", "Em andamento", "10/11/2026", "AC-001 · Split da recepção", "Alta", "Aberta"]) expect(texto.replace(/\n/g, " "), trecho).toContain(trecho);
       expect(texto).not.toContain("registrada por engano");
       expect(texto).not.toContain("Ocorrência de outro plano");

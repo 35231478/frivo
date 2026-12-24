@@ -169,7 +169,7 @@ describe("PMOC › Renovar: o diálogo", () => {
   it("O QUE VAI: cliente/unidade/RT/texto, os equipamentos ATIVOS e cada item do cronograma com o início na nova vigência", async () => {
     await abrirDialogo();
     const vai = texto($("[data-vai]"));
-    expect(vai).toContain("Cliente, unidade, responsável técnico e texto técnico.");
+    expect(vai).toContain("Cliente, local, responsável técnico e texto técnico.");
     expect(texto($("[data-equipamentos-vao]"))).toBe("2 equipamentos ativos.");
     expect(texto($("[data-itens-vao]"))).toBe("2 itens do cronograma, com o início na nova vigência:");
     expect($$("[data-item-renovado]").map((l) => texto(l))).toEqual([

@@ -1271,7 +1271,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         // Item 4 (2ª rodada do app): "Acompanhado por" no Concluir (lib/tecnico/acompanhante)
         key: "acompanhanteAoConcluir", label: "Acompanhado por, ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
         opcoes: MODOS_ACOMPANHANTE.map((v) => ({ value: v, label: ROTULO_MODO_ACOMPANHANTE[v] })),
-        ajuda: "Sugerido: no Concluir do app, o campo já vem com quem acompanhou a última visita na unidade (sem ela, o contato do cliente) e o técnico confirma com um toque ou troca. Em branco: o campo vem vazio. Não usa: o campo não aparece no app. O nome confirmado sai no relatório e já preenche a assinatura do cliente.",
+        ajuda: "Sugerido: no Concluir do app, o campo já vem com quem acompanhou a última visita no local (sem ela, o contato do cliente) e o técnico confirma com um toque ou troca. Em branco: o campo vem vazio. Não usa: o campo não aparece no app. O nome confirmado sai no relatório e já preenche a assinatura do cliente.",
       },
       {
         // Item 4: "Precisa de orçamento" já marcado pela situação dos equipamentos (lib/tecnico/orcamento-situacao)

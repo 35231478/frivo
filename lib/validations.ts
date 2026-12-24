@@ -266,7 +266,7 @@ export const clienteSchema = z.object({
 export const unidadeSchema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
   // Nome do local ("C.E. Dom Pedro II", "Bloco JK"): a regra do endereço, que preserva siglas e o digitado
-  nome: z.string().min(1, "Nome da unidade é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaEndereco),
+  nome: z.string().min(1, "Informe o nome do local.").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaEndereco),
   principal: z.boolean().default(false),
   logradouro: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional().transform(caixaEndereco),
   numero: z.string().optional(),

@@ -1241,7 +1241,7 @@ function Formulario({
           {clienteId && (
             <div data-destinatario>
               <FormGrid cols={2}>
-                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Unidade (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
+                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Local (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
                   ? "Com equipamentos marcados, o contrato cobre os locais deles. Sem nenhum marcado, cobre este local."
                   : osOrigem
                   ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
@@ -1252,7 +1252,7 @@ function Formulario({
                       <SeletorLocal value={unidadeId} onChange={setUnidadeId} locais={destinos.unidades} vazio="Endereço do cliente" disabled={!!osOrigem}
                         atributos={{ "data-unidade-orcamento": "", "data-unidade-da-os": osOrigem ? "" : undefined }} />
                     </div>
-                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
+                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar o local selecionado" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>
                 </FormField>
                 <FormField label="A/C (aos cuidados de)" dica="Contato do cliente que recebe a proposta.">

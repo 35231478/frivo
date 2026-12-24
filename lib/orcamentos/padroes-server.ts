@@ -61,7 +61,7 @@ export async function validarDestinatario(
     unidadeId ? prisma.unidade.count({ where: { id: unidadeId, empresaId, clienteId } }) : Promise.resolve(1),
     contatoClienteId ? prisma.contatoCliente.count({ where: { id: contatoClienteId, empresaId, clienteId } }) : Promise.resolve(1),
   ]);
-  if (!u) throw new ErroRefEmpresa("Unidade inválida: escolha uma unidade deste cliente.");
+  if (!u) throw new ErroRefEmpresa("Local inválido. Escolha um local deste cliente.");
   if (!c) throw new ErroRefEmpresa("Contato inválido: escolha um contato deste cliente.");
 }
 

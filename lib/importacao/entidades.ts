@@ -451,7 +451,7 @@ const unidades: DefImportacao = {
   colunas: [
     COLUNA_CLIENTE,
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do local. Mesmo nome no mesmo cliente = atualiza. O local criado junto com o cliente se chama “Principal”.", exemplo: "Bloco Cirúrgico", apelidos: ["unidade", "nome_unidade", "local", "filial", "nome_do_local"] },
-    { chave: "principal", titulo: "principal", ajuda: "Sim = vira o endereço principal do cliente (só um por cliente; o anterior deixa de ser). Não ou vazio = não muda — o cliente nunca fica sem endereço principal.", exemplo: "Não", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["e_principal", "endereco_principal"] },
+    { chave: "principal", titulo: "principal", ajuda: "Sim = vira o endereço principal do cliente (só um por cliente). Não ou vazio = não muda.", exemplo: "Não", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["e_principal", "endereco_principal"] },
     { chave: "cep", titulo: "cep", ajuda: "CEP (8 dígitos)", exemplo: "30140-000" },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "Rua das Acácias", apelidos: ["logradouro", "rua"] },
     { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "140", apelidos: ["n", "num"] },
@@ -597,7 +597,7 @@ const formatarTr = (n: number) => `${String(Math.round(n * 100) / 100).replace("
  */
 export function lerCapacidade(v: Celula): { valor?: string; erro?: string } {
   if (v == null || (typeof v === "string" && !v.trim())) return {};
-  if (typeof v === "number") return v >= 1000 ? { valor: formatarBtu(v) } : { erro: `capacidade: “${v}” sem unidade — escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
+  if (typeof v === "number") return v >= 1000 ? { valor: formatarBtu(v) } : { erro: `capacidade: “${v}” sem unidade. Escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
   const t = String(v).trim();
   const m = t.match(/^([\d.,\s]+?)\s*(btu\/?h?|btus|tr|ton|toneladas?|hp)?\.?$/i);
   const n = m ? numero(m[1].replace(/\s/g, "")) : undefined;
@@ -607,7 +607,7 @@ export function lerCapacidade(v: Celula): { valor?: string; erro?: string } {
   // VRF: a etiqueta traz a potência em HP, e o cadastro guarda como veio (não há conversão única para BTU)
   if (un === "hp") return { valor: `${String(n).replace(".", ",")} HP` };
   if (un) return { valor: formatarTr(n) };
-  return n >= 1000 ? { valor: formatarBtu(n) } : { erro: `capacidade: “${t}” sem unidade — escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
+  return n >= 1000 ? { valor: formatarBtu(n) } : { erro: `capacidade: “${t}” sem unidade. Escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
 }
 /** Série e patrimônio/TAG comparados sem espaços, hífens, pontos, barras e maiúsculas ("LGX-0001" = "lgx 0001") */
 export const chaveCodigo = (t: string) => t.replace(/[\s\-./_]+/g, "").toUpperCase();
@@ -621,10 +621,10 @@ const diaBR = (v: unknown) => (v ? new Date(v as string | Date).toISOString().sl
 
 const equipamentos: DefImportacao = {
   entidade: "equipamentos", singular: "equipamento", plural: "equipamentos", chaveDescricao: "id_sistema, nº de série ou patrimônio/TAG",
-  avisoPrevia: "Sem nº de série nem patrimônio/TAG, a linha entra com aviso: reimportar a mesma planilha criaria de novo. Os possíveis duplicados (mesmo cliente, unidade, marca, modelo e capacidade) aparecem para revisão.",
+  avisoPrevia: "Sem nº de série nem patrimônio/TAG, a linha entra com aviso: reimportar a mesma planilha criaria de novo. Os possíveis duplicados (mesmo cliente, local, marca, modelo e capacidade) aparecem para revisão.",
   colunas: [
     COLUNA_CLIENTE,
-    { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial", "nome_do_local", "local"] },
+    { chave: "unidade", titulo: "unidade", ajuda: "Nome do local do cliente. Vazio = o local principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe os locais antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial", "nome_do_local", "local"] },
     { chave: "tipo", titulo: "tipo", ajuda: "Tipo do equipamento (split, cassete, piso-teto, VRF…). Vazio = Outro, ao criar.", exemplo: "Split Hi-Wall (parede)", apelidos: ["tipo_equipamento", "categoria", "tipo_de_equipamento", "tipo_do_equipamento"] },
     { chave: "marca", titulo: "marca", ajuda: "Marca / fabricante. Vazia no equipamento novo: completar na visita", exemplo: "LG", apelidos: ["fabricante"] },
     { chave: "modelo", titulo: "modelo", ajuda: "Modelo. Vazio no equipamento novo: completar na visita", exemplo: "S4-Q12JA3WF" },
@@ -653,7 +653,7 @@ const equipamentos: DefImportacao = {
       const d = l.dados;
       if (!d || d.semChave !== true) continue;
       const k = chaveParecido(String(d.clienteId), String(d.unidadeId), String(d.marca ?? ""), String(d.modelo ?? ""), d.capacidade as string | undefined);
-      if (vistos.has(k)) avisos.set(l.linha, `Igual à linha ${vistos.get(k)} (mesmo cliente, unidade, marca, modelo e capacidade): confira se não é o mesmo equipamento.`);
+      if (vistos.has(k)) avisos.set(l.linha, `Igual à linha ${vistos.get(k)} (mesmo cliente, local, marca, modelo e capacidade): confira se não é o mesmo equipamento.`);
       else vistos.set(k, l.linha);
     }
     return avisos;
@@ -689,8 +689,8 @@ const equipamentos: DefImportacao = {
       unidadeId = ctx.mapas?.unidades?.get(nomeUnidade ? `${clienteId}|${chaveNome(nomeUnidade)}` : `${clienteId}|*principal`);
       if (!unidadeId)
         erros.push(nomeUnidade
-          ? `unidade: “${nomeUnidade}” não existe neste cliente. Importe a planilha de unidades antes (ou deixe vazio para a unidade principal).`
-          : "unidade: este cliente não tem unidade principal. Informe o nome da unidade.");
+          ? `unidade: “${nomeUnidade}” não existe neste cliente. Importe a planilha de locais antes (ou deixe vazio para o local principal).`
+          : "unidade: este cliente não tem local principal. Informe o nome do local.");
     }
     const tipo = opcao(v.tipo, ctx.refs.tipo ?? [], "tipo");
     if (tipo.erro) erros.push(`${tipo.erro} Outro tipo se cadastra em Configurações › Tipos de equipamento.`);
@@ -729,7 +729,7 @@ const equipamentos: DefImportacao = {
     if (semChave) {
       avisos.push("Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento.");
       const parecidos = ctx.mapas?.parecidos?.get(chaveParecido(clienteId!, unidadeId!, marca ?? "", modelo ?? "", cap.valor));
-      if (parecidos) avisos.push(`Possível duplicado — já cadastrado nesta unidade: ${parecidos}.`);
+      if (parecidos) avisos.push(`Possível repetido, já cadastrado neste local: ${parecidos}.`);
     }
     return {
       ok: true, rotulo, chaves, avisos,
@@ -1486,7 +1486,7 @@ const contratos: DefImportacao = {
     { chave: "dia_geracao", titulo: "dia_geracao", ajuda: "Dia em que a cobrança é gerada (1 a 31; 31 = último dia do mês). Vazio = o dia do vencimento", exemplo: "1", apelidos: ["dia_da_geracao", "dia_de_geracao", "dia_da_geracao_das_vendas", "dia_faturamento", "dia_de_faturamento", "dia_do_faturamento"] },
     { chave: "servico", titulo: "servico", ajuda: "Serviço do catálogo que sai na nota, pelo código ou nome (já cadastrado)", exemplo: "", apelidos: ["servico_da_nota", "servico_do_catalogo", "codigo_do_servico"] },
     { chave: "forma_pagamento", titulo: "forma_pagamento", ajuda: "Boleto, PIX, Transferência, Dinheiro, Cartão ou Cheque", exemplo: "Boleto", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_de_pagamento", "forma_de_recebimento"] },
-    { chave: "unidades", titulo: "unidades", ajuda: "Unidades do cliente cobertas, separadas por ; (vazio = a unidade Principal)", exemplo: "Principal", apelidos: ["locais", "unidade", "local"] },
+    { chave: "unidades", titulo: "unidades", ajuda: "Locais do cliente cobertos, separados por ; (vazio = o local Principal)", exemplo: "Principal", apelidos: ["locais", "unidade", "local"] },
     { chave: "descricao_servicos", titulo: "descricao_servicos", ajuda: "O que o contrato cobre", exemplo: "Manutenção preventiva mensal dos aparelhos", apelidos: ["escopo", "servicos", "descricao"] },
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART do contrato", exemplo: "", apelidos: ["art"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
@@ -1543,7 +1543,7 @@ const contratos: DefImportacao = {
         const u = ctx.mapas?.unidades?.get(`${clienteId}|${chaveNome(n)}`);
         if (u) { if (!unidadeIds.includes(u)) unidadeIds.push(u); }
         // Linha exportada com um local inativado depois: não é erro da planilha
-        else if (!mudou || mudou.includes("unidades")) erros.push(`unidades: “${n}” não é uma unidade ativa deste cliente.`);
+        else if (!mudou || mudou.includes("unidades")) erros.push(`unidades: “${n}” não é um local ativo deste cliente.`);
       }
       if (!nomes.length) { const pr = ctx.mapas?.unidades?.get(`${clienteId}|*principal`); if (pr) unidadeIds.push(pr); }
     }
@@ -1593,12 +1593,12 @@ const contratos: DefImportacao = {
  * nem aviso ao cliente; quem revisa publica pela tela. Só cadastra (o mesmo nome na mesma unidade é erro).
  */
 const pmocs: DefImportacao = {
-  entidade: "pmocs", singular: "plano PMOC", plural: "planos PMOC", chaveDescricao: "nome do plano na unidade",
-  soCadastra: "A planilha só cadastra planos novos. O que já existe (mesmo nome na mesma unidade) fica de fora se está igual; se mudou, vira erro na prévia, e a alteração se faz na tela do PMOC.",
+  entidade: "pmocs", singular: "plano PMOC", plural: "planos PMOC", chaveDescricao: "nome do plano no local",
+  soCadastra: "A planilha só cadastra planos novos. O que já existe (mesmo nome no mesmo local) fica de fora se está igual; se mudou, vira erro na prévia, e a alteração se faz na tela do PMOC.",
   avisoPrevia: "Cada plano entra como RASCUNHO: não gera cronograma, OS nem aviso ao cliente até alguém revisar e publicar pela tela.",
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
-    { chave: "unidade", titulo: "unidade", ajuda: "Unidade do cliente (vazio = a Principal)", exemplo: "Principal", apelidos: ["local", "unidade_nome"] },
+    { chave: "unidade", titulo: "unidade", ajuda: "Local do cliente (vazio = o Principal)", exemplo: "Principal", apelidos: ["local", "unidade_nome"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do plano", exemplo: "PMOC 2026 — Sede", apelidos: ["plano", "nome_plano", "pmoc"] },
     { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "início"] },
     { chave: "data_expiracao", tipo: "data", titulo: "data_expiracao", ajuda: "Validade (dd/mm/aaaa). Vazio = 12 meses depois do início", exemplo: "31/01/2027", apelidos: ["validade", "vencimento", "data_fim", "fim"] },
@@ -1637,10 +1637,10 @@ const pmocs: DefImportacao = {
     let unidadeId: string | undefined;
     if (clienteId) {
       unidadeId = ctx.mapas?.unidades?.get(unidadeTxt ? `${clienteId}|${chaveNome(unidadeTxt)}` : `${clienteId}|*principal`);
-      if (!unidadeId) erros.push(unidadeTxt ? `unidade: “${unidadeTxt}” não é uma unidade ativa deste cliente.` : "unidade: o cliente não tem unidade Principal; informe a unidade.");
+      if (!unidadeId) erros.push(unidadeTxt ? `unidade: “${unidadeTxt}” não é um local ativo deste cliente.` : "unidade: o cliente não tem local Principal; informe o local.");
     }
     if (unidadeId && nome && ctx.existentes.has(`pmoc:${unidadeId}|${chaveNome(nome)}`))
-      erros.push(mudou?.length ? msgMudouNaPlanilha(`O plano “${nome}”`, mudou, "do PMOC") : `nome: já existe um plano “${nome}” nesta unidade. A planilha só cadastra planos novos — para alterar, use a tela do PMOC.`);
+      erros.push(mudou?.length ? msgMudouNaPlanilha(`O plano “${nome}”`, mudou, "do PMOC") : `nome: já existe um plano “${nome}” neste local. A planilha só cadastra planos novos. Para alterar, use a tela do PMOC.`);
     const inicio = lerData(v.data_inicio, "data_inicio", erros);
     if (!texto(v.data_inicio)) erros.push("data_inicio: obrigatória.");
     const expiracaoInformada = lerData(v.data_expiracao, "data_expiracao", erros);
@@ -1675,7 +1675,7 @@ const pmocs: DefImportacao = {
     for (const l of linhas) {
       if (l.status === "erro" || !l.dados?.unidadeId) continue;
       const k = `${l.dados.unidadeId}|${chaveNome(String(l.dados.nome))}`;
-      if (vistos.has(k)) r.set(l.linha, `nome: o mesmo plano na mesma unidade já está na linha ${vistos.get(k)}.`);
+      if (vistos.has(k)) r.set(l.linha, `nome: o mesmo plano no mesmo local já está na linha ${vistos.get(k)}.`);
       else vistos.set(k, l.linha);
     }
     return r;

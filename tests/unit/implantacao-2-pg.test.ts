@@ -132,8 +132,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({ criados: 6, atualizados: 0, comErro: 4 });
     const erro = (n: number) => r.json.erros.find((e: any) => e.linha === n).erros.join(" ");
-    expect(erro(7)).toMatch(/unidade: “Filial Norte” não existe neste cliente\. Importe a planilha de unidades antes/);
-    expect(erro(8)).toMatch(/capacidade: “60” sem unidade — escreva BTU ou TR/);
+    expect(erro(7)).toMatch(/unidade: “Filial Norte” não existe neste cliente\. Importe a planilha de locais antes/);
+    expect(erro(8)).toMatch(/capacidade: “60” sem unidade. Escreva BTU ou TR/);
     expect(erro(9)).toMatch(/tipo “Tipo antigo” não existe/);
     expect(erro(11)).toMatch(/nenhum cliente com o CPF/);
 
@@ -194,9 +194,9 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     ]);
     const p = await previa(planilha);
     expect(p.json.analise.resumo).toMatchObject({ criar: 4, erros: 0, avisos: 3 });
-    expect(linhaDa(p, 2).avisos.join(" ")).toMatch(/Sem nº de série nem patrimônio\/TAG: reimportar esta linha cria outro equipamento\..*Possível duplicado — já cadastrado nesta unidade: Midea MPT-60 5 TR \(Auditório\), sem série/);
+    expect(linhaDa(p, 2).avisos.join(" ")).toMatch(/Sem nº de série nem patrimônio\/TAG: reimportar esta linha cria outro equipamento\..*Possível repetido, já cadastrado neste local: Midea MPT-60 5 TR \(Auditório\), sem série/);
     expect(linhaDa(p, 3).avisos).toEqual(["Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento."]);
-    expect(linhaDa(p, 4).avisos.join(" ")).toMatch(/Igual à linha 3 \(mesmo cliente, unidade, marca, modelo e capacidade\)/);
+    expect(linhaDa(p, 4).avisos.join(" ")).toMatch(/Igual à linha 3 \(mesmo cliente, local, marca, modelo e capacidade\)/);
     expect(linhaDa(p, 5).avisos).toBeUndefined();
 
     const r = await confirmar(planilha);
@@ -212,12 +212,12 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(res.headers.get("Content-Disposition")).toMatch(/avisos-importacao-equipamentos\.xlsx/);
     const [cab, l1] = lerXlsx(Buffer.from(await res.arrayBuffer()));
     expect(cab.slice(-2)).toEqual(["linha_original", "aviso"]);
-    expect(String(l1[l1.length - 1])).toMatch(/Possível duplicado/);
+    expect(String(l1[l1.length - 1])).toMatch(/Possível repetido/);
 
     // reimportar: a linha COM série atualiza; as sem chave avisam que já existem iguais
     const p2 = await previa(planilha);
     expect(linhaDa(p2, 5).status).toBe("atualizar");
-    expect(linhaDa(p2, 3).avisos.join(" ")).toMatch(/Possível duplicado — já cadastrado nesta unidade: LG S4-Q9 9.000 BTU\/h \(Sala 1\), sem série; LG S4-Q9 9.000 BTU\/h \(Sala 2\), sem série; LG S4-Q9 9.000 BTU\/h \(Sala 3\), série SER-1/);
+    expect(linhaDa(p2, 3).avisos.join(" ")).toMatch(/Possível repetido, já cadastrado neste local: LG S4-Q9 9.000 BTU\/h \(Sala 1\), sem série; LG S4-Q9 9.000 BTU\/h \(Sala 2\), sem série; LG S4-Q9 9.000 BTU\/h \(Sala 3\), série SER-1/);
   });
 
   it("baixar → editar → subir de novo: tudo atualiza pelo id_sistema (inclusive os sem série), nada duplica", async () => {
@@ -290,7 +290,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
       { id: "p-inativo", empresaId: "e1", unidadeId: "u2p", tipo: "OUTRO", marca: "Gree", modelo: "GW", capacidade: "9.000 BTU/h", localizacao: "Sala Velha", ativo: false },
     ] });
     const p = await previa(csv([CAB, [CNPJ_B, "", "", "Gree", "GW", "9000", "", "", "Sala C", "", "", ""]]));
-    expect(linhaDa(p, 2).avisos.find((a: string) => a.startsWith("Possível duplicado"))).toBe("Possível duplicado — já cadastrado nesta unidade: Gree GW 9.000 BTU/h (Sala A), sem série; Gree GW 9.000 BTU/h (Sala B), sem série.");
+    expect(linhaDa(p, 2).avisos.find((a: string) => a.startsWith("Possível repetido"))).toBe("Possível repetido, já cadastrado neste local: Gree GW 9.000 BTU/h (Sala A), sem série; Gree GW 9.000 BTU/h (Sala B), sem série.");
   });
 
   it("tipos da planilha: cada rótulo uma vez — o personalizado que representa um tipo do sistema toma o lugar dele; inativo fica de fora", async () => {
@@ -308,7 +308,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
   it("a gravação confere a unidade de novo no cliente e na empresa", async () => {
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = (n: number, unidadeId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId: "c1", unidadeId, marca: "Z", modelo: "Z", tipoRef: "e:OUTRO" } });
-    await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): A unidade desta linha não foi encontrada no cliente (na sua empresa). Nada foi gravado.");
+    await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): O local desta linha não foi encontrado no cliente. Nada foi gravado.");
     expect(await prisma.equipamento.count({ where: { marca: "Z" } })).toBe(0);
   });
 

@@ -693,7 +693,7 @@ async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string
   const { clienteId, tipoRef, semChave: _s, ...campos } = dados as Record<string, unknown> & { clienteId: string; tipoRef?: string };
   for (const c of ["dataInstalacao", "garantiaInicio", "garantiaAte"]) if (campos[c]) campos[c] = new Date(String(campos[c]));
   const unidade = await tx.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
-  if (!unidade) throw new ErroLinha("A unidade desta linha não foi encontrada no cliente (na sua empresa).");
+  if (!unidade) throw new ErroLinha("O local desta linha não foi encontrado no cliente.");
   const tipo = tipoRef ? tipos.get(tipoRef) : undefined;
   if (tipoRef && !tipo) throw new ErroLinha("Tipo de equipamento não encontrado (ou inativo).");
   if (l.status === "criar") {
@@ -816,7 +816,7 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
   await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
   const unidadeIds = (dados.unidadeIds as string[] | undefined) ?? [];
   if (unidadeIds.length && (await tx.unidade.count({ where: { id: { in: unidadeIds }, empresaId, clienteId } })) !== unidadeIds.length)
-    throw new ErroLinha("unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo.");
+    throw new ErroLinha("unidades: um dos locais não é mais deste cliente. Gere a prévia de novo.");
   const situacao = String(dados.situacao ?? "ATIVO");
   const status = statusImportado(situacao) as "SUSPENSO" | "ENCERRADO" | "CANCELADO";
   const autor = usuarioId && (await tx.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
@@ -865,7 +865,7 @@ async function gravarPmoc(tx: Tx, dados: Record<string, unknown>, empresaId: str
   const unidadeId = dados.unidadeId as string;
   await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
   if (!(await tx.unidade.count({ where: { id: unidadeId, empresaId, clienteId, ativo: true } })))
-    throw new ErroLinha("unidade: não é mais uma unidade ativa deste cliente. Gere a prévia de novo.");
+    throw new ErroLinha("unidade: não é mais um local ativo deste cliente. Gere a prévia de novo.");
   const equipamentoIds = (dados.equipamentoIds as string[] | undefined) ?? [];
   if (equipamentoIds.length && (await tx.equipamento.count({ where: { id: { in: equipamentoIds }, empresaId, ativo: true, unidade: { clienteId } } })) !== equipamentoIds.length)
     throw new ErroLinha("equipamentos: algum equipamento foi inativado ou não é mais deste cliente. Gere a prévia de novo.");
