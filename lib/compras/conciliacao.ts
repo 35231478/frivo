@@ -19,6 +19,7 @@
  * pelo produto + quantidades iguais + nenhum item da NF sobrando + pedido ainda sem NF — e só se
  * houver UM pedido idêntico (dois = ambíguo, só sugere).
  */
+import { formatarMoeda } from "@/lib/utils";
 import { round2 as arredondar } from "@/lib/arredondar";
 import { LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 import { statusDoMovimento } from "@/lib/compras/movimento";
@@ -37,9 +38,10 @@ export const arred4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "para", "com", "sem", "em", "no", "na", "por", "um", "uma", "e", "o", "a"]);
 
-/** "Filtro Secador 1/4\" (Danfoss)" → ["filtro", "secador", "1", "4", "danfoss"] */
+/** "Filtro Secador 1/4\" (Danfoss)" → ["filtro", "secador", "1", "4", "danfoss"]; o número solta da unidade: "35UF" = "35 uF" */
 export function palavras(texto: string): string[] {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/(\d)(?=[a-z])|([a-z])(?=\d)/g, "$1$2 ")
     .split(/[^a-z0-9]+/).filter((p) => p && (p.length > 1 || /\d/.test(p)) && !PALAVRAS_VAZIAS.has(p));
 }
 
@@ -50,6 +52,22 @@ export function semelhanca(a: string, b: string): number {
   let comuns = 0;
   for (const p of A) if (B.has(p)) comuns++;
   return (2 * comuns) / (A.size + B.size);
+}
+
+const soNumeros = (texto: string) => palavras(texto).filter((p) => /^\d+$/.test(p));
+
+/**
+ * O produto do cadastro que parece ser o item da nota: o mesmo código de barras ou o nome mais parecido (≥ 50%), desde
+ * que todo número do nome esteja na descrição ("Capacitor 45 uF" não é o "CAPACITOR 35UF"). Empate não sugere.
+ */
+export function produtoParecido<P extends { id: string; nome: string; gtin?: string | null }>(item: { descricao: string; gtin?: string | null }, produtos: readonly P[]): P | null {
+  const porCodigo = item.gtin ? produtos.filter((p) => p.gtin === item.gtin) : [];
+  if (porCodigo.length === 1) return porCodigo[0];
+  const numeros = new Set(soNumeros(item.descricao));
+  const notas = produtos.map((p) => ({ p, sem: semelhanca(item.descricao, p.nome) }))
+    .filter((x) => x.sem >= LIMIAR_DESCRICAO && soNumeros(x.p.nome).every((n) => numeros.has(n)))
+    .sort((a, b) => b.sem - a.sem);
+  return notas.length && notas[0].sem > (notas[1]?.sem ?? 0) + EPS ? notas[0].p : null;
 }
 
 // ───────────────────────── Casamento por item ─────────────────────────
@@ -118,10 +136,27 @@ export interface Avaliacao {
   itensAbertos: number; itensCasados: number; itensCobertos: number;
   /** por que sugeriu, em frases curtas (mostradas ao usuário) */
   motivos: string[];
+  /** o que não confere entre a NF e o pedido: quantidade a mais, preço diferente e item fora do pedido */
+  divergencias: string[];
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const qtdTexto = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+
+/** Um item do pedido com o que a NF trouxe para ele: `pedido` = o que ele esperava, `sobra` = o que veio além */
+export interface LinhaConferida { descricao: string; unidade: string; pedido: number; sobra: number; precoNota: number; precoPedido: number | null }
+
+/** As divergências em frases curtas. Entrega menor não é divergência: o pedido fica Parcial e espera o resto. */
+export function divergenciasDaNota(linhas: readonly LinhaConferida[], foraDoPedido: readonly string[] = []): string[] {
+  return [
+    ...linhas.flatMap((l) => [
+      ...(l.sobra > EPS ? [`${l.descricao}: a NF traz ${qtdTexto(arred4(l.pedido + l.sobra))} ${l.unidade} e o pedido espera ${qtdTexto(l.pedido)} ${l.unidade}`] : []),
+      ...(l.precoPedido != null && Math.abs(l.precoNota - l.precoPedido) >= 0.005
+        ? [`${l.descricao}: ${formatarMoeda(l.precoNota)} por ${l.unidade} na NF e ${formatarMoeda(l.precoPedido)} no pedido`] : []),
+    ]),
+    ...(foraDoPedido.length ? [`Fora do pedido: ${foraDoPedido.join("; ")}`] : []),
+  ];
+}
 
 /** Avalia um pedido para esta NF; null = não é candidato (NF antes do pedido, nada em aberto ou nada casa) */
 export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | null {
@@ -181,8 +216,19 @@ export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | n
       : Math.abs(dif) < 0.005 ? "Valor da NF igual ao estimado"
         : `Valor da NF ${pct(Math.abs(dif))} ${dif > 0 ? "acima" : "abaixo"} do estimado`,
   ];
+  const itemDoPedido = new Map(pedido.itens.map((i) => [i.id, i]));
+  // A sobra do item da NF vai na última linha do pedido que ele atendeu (não se repete)
+  const ultimoPar = new Map(pares.map((p) => [p.notaItemId, p]));
+  const divergencias = divergenciasDaNota([...porItem.entries()].map(([id, ps]) => {
+    const i = itemDoPedido.get(id)!, q = ps.reduce((s, p) => s + p.quantidade, 0);
+    return {
+      descricao: i.descricao, unidade: i.unidade, pedido: arred4(q), precoPedido: i.valorEstimado,
+      sobra: arred4(ps.reduce((s, p) => s + (ultimoPar.get(p.notaItemId) === p ? nota.itens.find((n) => n.id === p.notaItemId)!.disponivel - usadoDaNota.get(p.notaItemId)! : 0), 0)),
+      precoNota: ps.reduce((s, p) => s + p.quantidade * p.valorUnitario, 0) / q,
+    };
+  }), nota.itens.filter((n) => n.disponivel > EPS && !usadoDaNota.has(n.id)).map((n) => n.produtoNome ?? n.descricao));
   return {
-    pedidoId: pedido.id, numero: pedido.numero, pontos, identico, pares,
+    pedidoId: pedido.id, numero: pedido.numero, pontos, identico, pares, divergencias,
     itensAbertos: abertos.length, itensCasados: porItem.size, itensCobertos: cobertos.length, motivos,
   };
 }
@@ -200,6 +246,11 @@ export function sugerirPedidos(pedidos: PedidoConc[], nota: NotaConc): { sugesto
     .slice(0, MAX_SUGESTOES);
   return { sugestoes, automatico: identicos.length === 1 ? identicos[0] : null };
 }
+
+/** Pedido que combina com a NF e por quê, como a tela da nota mostra */
+export type SugestaoPedidoTela = Pick<Avaliacao, "pedidoId" | "numero" | "pontos" | "identico" | "motivos" | "divergencias">;
+export const sugestoesParaTela = (as: readonly Avaliacao[]): SugestaoPedidoTela[] =>
+  as.map(({ pedidoId, numero, pontos, identico, motivos, divergencias }) => ({ pedidoId, numero, pontos, identico, motivos, divergencias }));
 
 // ───────────────────────── Status e valor real ─────────────────────────
 

@@ -167,7 +167,7 @@ describe("o portal e o escritório", () => {
 describe("as amarras: cron, limite, SQL", () => {
   it("o cron: no vercel.json, liberado no middleware (valida o CRON_SECRET na rota)", () => {
     const v = JSON.parse(ler("vercel.json"));
-    expect(v.crons).toContainEqual({ path: "/api/cron/lembretes-pedido", schedule: "41 11 * * *" });
+    expect(v.crons).toContainEqual({ path: "/api/cron/lembretes-pedido", schedule: "41 11 * * 1-6" });
     expect(ler("middleware.ts")).toContain('"/api/cron/lembretes-pedido",');
     // SEG-31: a mesma conferência do Bearer <CRON_SECRET>, em tempo constante
     expect(ler("app/api/cron/lembretes-pedido/route.ts")).toContain("segredoDoCronConfere(req.headers.get(\"authorization\"), secret)");

@@ -47,6 +47,41 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     }
   });
 
+  it("nome repetido sem o acento também é recusado, em todo cadastro de nome único", async () => {
+    const cadastros: [string, object][] = [
+      ["cargos", {}], ["marcas", {}], ["tipos-os", {}], ["tabelas-preco", {}], ["perfis-acesso", {}], ["tipos-equipamento", {}], ["categorias-produto", {}],
+      ["centros-custo", {}], ["contas-bancarias", {}], ["locais-estoque", {}], ["os-marcadores", {}], ["classificacoes-atividade", {}],
+      ["naturezas-operacao", { tipo: "VENDA", cfopDentroEstado: "5102", cfopForaEstado: "6102" }],
+    ];
+    for (const [e, extra] of cadastros) {
+      const a = await criar(e, { nome: "Elétrica São João", ...extra });
+      expect(a.s, `${e} ${JSON.stringify(a.j)}`).toBeLessThan(300);
+      expect((await criar(e, { nome: "eletrica sao joao", ...extra })).s, e).toBe(409);
+      expect((await criar(e, { nome: "Elétrica São José", ...extra })).s, e).toBeLessThan(300);
+    }
+    // A categoria financeira tem rota própria (o plano); o mesmo nome no outro lado continua valendo
+    const categoria = (nome: string, tipo: string) => chamar("categorias-financeiras/plano", "POST", {}, { nome, tipo, grupo: false });
+    expect((await categoria("Manutenção avulsa", "RECEITA")).s).toBe(201);
+    expect((await categoria("manutencao avulsa", "RECEITA")).s).toBe(409);
+    expect((await categoria("manutencao avulsa", "DESPESA")).s).toBe(201);
+    // De outra empresa não conta
+    await prisma.marca.create({ data: { empresaId: "e2", nome: "Fábrica Única" } });
+    expect((await criar("marcas", { nome: "Fabrica Unica" })).s).toBeLessThan(300);
+  }, 60_000);
+
+  it("natureza de operação: sem uso se exclui; com nota emitida fica, com o motivo", async () => {
+    const nova = async (nome: string) => idDe((await criar("naturezas-operacao", { nome, tipo: "VENDA", cfopDentroEstado: "5102", cfopForaEstado: "6102" })).j);
+    const livre = await nova("Venda livre"), usada = await nova("Venda usada");
+    await prisma.cliente.create({ data: { id: "cNat", empresaId: "e1", nome: "Cliente fictício" } });
+    await prisma.notaFiscalProduto.create({ data: {
+      empresaId: "e1", clienteId: "cNat", origem: "RECEITA", naturezaId: usada, naturezaNome: "Venda usada", serie: 1, numero: 1,
+      destCpfCnpj: "11222333000181", destNome: "Cliente fictício", destIndicadorIe: 9, destUf: "SP", valorProdutos: 10, valorTotal: 10,
+    } });
+    expect((await excluir("naturezas-operacao", livre)).s).toBe(200);
+    const r = await excluir("naturezas-operacao", usada);
+    expect([r.s, r.j.erro]).toEqual([409, expect.stringContaining("1 nota fiscal de produto")]);
+  });
+
   it("“1.500” grava mil e quinhentos, e “1.234,56” vale", async () => {
     const a = await criar("produtos", { nome: "Bomba A", valorPadrao: "1.500" });
     const b = await criar("produtos", { nome: "Bomba B", valorPadrao: "1.234,56" });
@@ -126,6 +161,35 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     expect(erros.map((r) => r.s)).toEqual([400, 400, 400, 400, 400]);
     const v = await chamar("veiculos", "POST", {}, { placa: "XYZ-0002", modelo: "Furgão", quilometragemAtual: "45.000" });
     expect((await prisma.veiculo.findUnique({ where: { id: v.j.id } })).quilometragemAtual).toBe(45000);
+  });
+
+  it("ações em lote nos cadastros simples: inativa, reativa e respeita a trava do local padrão", async () => {
+    const lote = (entidade: string, acao: string, ids: string[]) => chamar("acoes-massa", "POST", {}, { entidade, acao, ids });
+    for (const [e, corpo] of [["tipos-os", {}], ["motivos-pausa", { tipo: "INTERVALO" }], ["unidades-medida", { sigla: "lt9" }], ["locais-estoque", {}], ["os-marcadores", { cor: "#112233" }], ["classificacoes-atividade", {}]] as const) {
+      const r = await criar(e, { nome: `Lote ${e}`, ...corpo });
+      expect(r.s, `${e} ${JSON.stringify(r.j)}`).toBe(201);
+      for (const acao of ["inativar", "reativar"]) {
+        const l = await lote(e, acao, [idDe(r.j)]);
+        expect(l.j?.resumo?.feitas, `${e} ${acao} ${JSON.stringify(l.j)}`).toBe(1);
+      }
+    }
+    const padrao = await prisma.localEstoque.findFirst({ where: { empresaId: "e1", padrao: true } });
+    expect((await lote("locais-estoque", "inativar", [padrao.id])).j.resumo.feitas).toBe(0);
+    const equipe = await prisma.equipe.create({ data: { empresaId: "e1", nome: "Equipe do lote" } });
+    for (const [acao, status] of [["inativar", "INATIVA"], ["reativar", "ATIVA"]]) {
+      expect((await lote("equipes", acao, [equipe.id])).j?.resumo?.feitas, acao).toBe(1);
+      expect((await prisma.equipe.findUnique({ where: { id: equipe.id } })).status).toBe(status);
+    }
+    const equipeDeFora = await prisma.equipe.create({ data: { empresaId: "e2", nome: "Equipe de fora" } });
+    await lote("equipes", "inativar", [equipeDeFora.id]);
+    expect((await prisma.equipe.findUnique({ where: { id: equipeDeFora.id } })).status).toBe("ATIVA");
+    const { linhasExportacao, idsDoFiltro } = await import("@/lib/acoes-massa/server");
+    expect((await linhasExportacao("equipes", [equipe.id, equipeDeFora.id], "e1")).slice(1).map((l: string[]) => l[0])).toEqual(["Equipe do lote"]);
+    expect((await idsDoFiltro("equipes", "q=do lote", "e1")).ids).toEqual([equipe.id]);
+    // Outra empresa: o id não é encontrado
+    const deFora = await prisma.osMarcador.create({ data: { empresaId: "e2", nome: "De fora", cor: "#000000" } });
+    await lote("os-marcadores", "inativar", [deFora.id]);
+    expect((await prisma.osMarcador.findUnique({ where: { id: deFora.id } })).ativo).toBe(true);
   });
 });
 

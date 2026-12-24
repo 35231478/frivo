@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ALVO_INVISIVEL } from "@/lib/listas/alvo-toque";
 import { hrefDadosIbsCbs } from "@/lib/navegacao/configuracoes";
 import { cookieAvisoIbsCbsFechado } from "@/lib/nfse/aviso-ibscbs-fechado";
 
@@ -24,11 +26,11 @@ export function FaixaIbsCbs() {
       <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate sm:hidden" title={TEXTO_AVISO_IBSCBS} data-aviso-ibscbs-curto>{TEXTO_AVISO_IBSCBS_CURTO}</span>
       <span className="hidden min-w-0 flex-1 sm:inline">{TEXTO_AVISO_IBSCBS}</span>
-      <Link href={hrefDadosIbsCbs()} className="shrink-0 font-semibold underline-offset-2 hover:underline" data-aviso-ibscbs-link>
+      <Link href={hrefDadosIbsCbs()} className={cn("shrink-0 font-semibold underline-offset-2 hover:underline max-sm:min-w-11 max-sm:text-center", ALVO_INVISIVEL)} data-aviso-ibscbs-link>
         <span className="sm:hidden">Ver</span><span className="hidden sm:inline">Preencher agora</span>
       </Link>
       <button type="button" onClick={fechar} aria-label="Fechar por 7 dias" title="Fechar por 7 dias" data-fechar-aviso-ibscbs
-        className="shrink-0 rounded p-1 hover:bg-atencao/10 focus-visible:ring-2 focus-visible:ring-acento">
+        className={cn("shrink-0 rounded p-1 hover:bg-atencao/10 focus-visible:ring-2 focus-visible:ring-acento max-lg:min-w-11 max-lg:inline-flex max-lg:justify-center", ALVO_INVISIVEL)}>
         <X className="w-3.5 h-3.5" aria-hidden />
       </button>
     </div>

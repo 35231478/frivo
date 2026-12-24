@@ -5,18 +5,23 @@
 import { emLotesDeIds } from "@/lib/lotes-ids";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { compararTexto } from "@/lib/ordem-texto";
 import { diaMais, hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { abrirContas, ehTransferencia, movimentosRealizados, type AberturaEmBranco } from "@/lib/financeiro/movimentos";
-import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, movimentosSomadosPorDia, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerContasPagar, lerContasReceber } from "@/lib/financeiro/leitura-direta";
+import { fontesDoRealizado, movimentosSomadosPorDia, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
+import { posicaoDaLinha, posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
+import { rateiosPorConta, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { chaveDaCategoria } from "@/lib/financeiro/categoria";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
@@ -50,6 +55,8 @@ export interface ExtratoDaEmpresa extends Extrato {
   /** As linhas que passam nos filtros da lista, na ordem pedida (o saldo de cada uma é o da conta) */
   visiveis: Extrato["linhas"];
   filtros: FiltrosExtrato;
+  /** As linhas já vêm com parcela, conciliação, comprovante e rateio? Só falta com `marcasDepois` */
+  marcadas: boolean;
   ordem: "asc" | "desc";
   /** Os clientes e fornecedores das linhas do período (o filtro Cliente/Fornecedor) */
   pessoas: string[];
@@ -66,7 +73,7 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
  * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
  * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; /** Só o Fluxo de caixa: as parcelas dos Pedidos de compra em aberto como previsão */ comPedidosDeCompra?: boolean } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; /** Só o Fluxo de caixa: as parcelas dos Pedidos de compra em aberto como previsão */ comPedidosDeCompra?: boolean; /** Quem chama não usa as marcas das linhas, ou marca só as que mostra (marcarLinhas) */ marcasDepois?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -87,21 +94,15 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     fontesDoRealizado(empresaId, faixaDetalhe, db),
     ultimoInicio ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(ultimoInicio, -1) }, db) : [],
     dias.de ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(dias.de, -1) }, db) : [],
-    db.contaReceber.findMany({
+    idsDe(db.contaReceber.findMany({
       // A cobrança em aberto: o lançamento parcelado fica fora (as parcelas entram); excluída também
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_EM_ABERTO] }, dataVencimento: { not: null } },
-      select: {
-        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, previsaoRecebimento: true, excluidaEm: true,
-        contaBancariaId: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } },
-      },
-    }),
-    db.contaPagar.findMany({
+      select: { id: true },
+    })).then((ids) => lerContasReceber(empresaId, ids, db)),
+    idsDe(db.contaPagar.findMany({
       where: { empresaId, status: { in: [...PAGAR_EM_ABERTO] }, saldoRestante: { gt: 0 }, dataVencimento: { not: null } },
-      select: {
-        id: true, numero: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true, previsaoPagamento: true,
-        categoriaId: true, centroCustoId: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA,
-      },
-    }),
+      select: { id: true },
+    })).then((ids) => lerContasPagar(empresaId, ids, db)),
     opts.comPedidosDeCompra ? previsoesDeCompra(empresaId, dias.ate, db) : [],
   ]);
   const { contas, emBranco: aberturaEmBranco }: { contas: ContaDoExtrato[]; emBranco: AberturaEmBranco | null } = abrirContas(contasDb, antesDoSaldo);
@@ -110,8 +111,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const doFiltro = { categoria: um(sp.categoria), centro: um(sp.centro) };
   const rateiosDaFolha = folha.size && temFiltroDeClassificacao(doFiltro)
     ? await rateiosPorConta(empresaId, [...folha].map((id) => ({ lista: "pagar" as const, id })), db) : new Map<string, never>();
+  const posicoesDaFolha = await posicoesNoRateio(empresaId, [...rateiosDaFolha.keys()].map((k) => ({ lista: "pagar" as const, id: k.slice("pagar:".length) })), db);
   const juntar = <T extends Parameters<typeof juntarFolhaDoCaixa>[0][number]>(linhas: readonly T[]): T[] => juntarFolhaDoCaixa(
-    separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro),
+    separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro,
+      (l) => (l.origem === "PAGAMENTO" ? posicoesDaFolha.daBaixa(l.id) : posicoesDaFolha.doAberto({ lista: "pagar", id: l.contaId }))),
     folha, !!doFiltro.centro);
   // A folha junta por dia, conta e categoria somando os valores: o saldo anterior somado no banco continua o mesmo
   const realizados = juntar(movimentosRealizados(fontes, faixaDetalhe.dias));
@@ -129,41 +132,63 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
     : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas, anteriores, aberturaEmBranco });
-  // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
-  await numerarDespesas(empresaId, extrato.linhas, db);
-  // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
-  const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
-  for (const l of extrato.linhas) { const tipo = conciliados.get(l.id); if (tipo) { l.conciliada = true; l.conciliacao = tipo; } }
-  // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
-  const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
-  if (idsPagamento.length) {
-    const comComprovante = await emLotesDeIds(idsPagamento, (lote) => db.pagamentoContaPagar.findMany({
-      where: { id: { in: lote }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
-    }));
-    const ids = new Set(comComprovante.map((p) => `p-${p.id}`));
-    for (const l of extrato.linhas) if (ids.has(l.id)) l.comprovante = true;
-  }
   const filtros = filtrosDaUrl(sp);
   // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
   // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
   if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
-  // As categorias e os centros do rateio: o filtro, a etiqueta da linha e os arquivos
-  const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
-  const rateios = await rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db);
-  // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
-  const comParte = temFiltroDeClassificacao(filtros);
-  extrato.linhas.forEach((l, i) => {
-    const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
-    if (!r) return;
-    l.rateio = classificacaoDoRateio(r);
-    const parte = comParte ? parteFiltrada(l.valor, r, filtros) : l.valor;
-    if (parte !== l.valor) l.parte = parte;
-  });
+  // As marcas de cada linha: de todas quando quem chama usa todas ou o filtro depende delas; a página marca só as que mostra
+  const marcadas = !opts.marcasDepois || !!filtros.conciliacao;
+  if (marcadas) await marcarLinhas(empresaId, extrato.linhas, filtros, db);
+  // Categoria e centro dependem só do rateio: a numeração, a conciliação e o comprovante continuam só da página
+  else if (temFiltroDeClassificacao(filtros)) await marcarRateios(empresaId, extrato.linhas, filtros, db);
+  // A conta antiga guarda a categoria só no texto: o filtro a acha pela categoria do cadastro com o mesmo nome
+  if (filtros.categoria && extrato.linhas.some((l) => !l.categoriaId && l.categoria)) {
+    const categorias = await db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } });
+    for (const l of extrato.linhas) if (!l.categoriaId && l.categoria) l.chaveCategoria = chaveDaCategoria(l, categorias);
+  }
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
-  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas: contasDb, escolhidas, visiveis, filtros, ordem, pessoas };
+  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort(compararTexto);
+  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas: contasDb, escolhidas, visiveis, filtros, ordem, pessoas, marcadas };
+}
+
+/** O número da parcela, a conciliação, o comprovante e o rateio das linhas (com filtro de categoria ou centro, a parte filtrada) */
+export async function marcarLinhas(empresaId: string, linhas: Extrato["linhas"], filtros: FiltrosExtrato, db: Db = prisma): Promise<void> {
+  const idsPagamento = linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
+  const [, conciliados, comComprovante] = await Promise.all([
+    // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
+    numerarDespesas(empresaId, linhas, db),
+    // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
+    movimentosConciliados(empresaId, linhas.filter((l) => l.realizada).map((l) => l.id), db),
+    // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
+    emLotesDeIds(idsPagamento, (lote) => db.pagamentoContaPagar.findMany({
+      where: { id: { in: lote }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
+    })),
+    marcarRateios(empresaId, linhas, filtros, db),
+  ]);
+  const idsComComprovante = new Set(comComprovante.map((p) => `p-${p.id}`));
+  for (const l of linhas) {
+    const tipo = conciliados.get(l.id);
+    if (tipo) { l.conciliada = true; l.conciliacao = tipo; }
+    if (idsComComprovante.has(l.id)) l.comprovante = true;
+  }
+}
+
+/** As categorias e os centros do rateio de cada linha: o filtro, a etiqueta e os arquivos */
+async function marcarRateios(empresaId: string, linhas: Extrato["linhas"], filtros: FiltrosExtrato, db: Db): Promise<void> {
+  const contasDasLinhas = linhas.map((l) => contaDaLinha(l));
+  const rateios = await rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db);
+  // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
+  const comParte = temFiltroDeClassificacao(filtros);
+  const posicoes = comParte ? await posicoesNoRateio(empresaId, contasDasLinhas.filter((c) => !!c && rateios.has(`${c.lista}:${c.id}`)) as ContaDoValor[], db) : null;
+  linhas.forEach((l, i) => {
+    const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
+    if (!r) return;
+    l.rateio = classificacaoDoRateio(r);
+    const parte = posicoes ? parteFiltrada(l.valor, r, filtros, false, posicaoDaLinha(posicoes, l, c)) : l.valor;
+    if (parte !== l.valor) l.parte = parte;
+  });
 }
 
 /**

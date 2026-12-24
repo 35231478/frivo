@@ -22,6 +22,8 @@ Ao confirmar, o plano novo abre em **Rascunho**. Nenhuma OS é gerada até ele s
 | O quê | Como |
 |---|---|
 | Cliente, unidade, responsável técnico (nome e CREA) e texto técnico | Como estão no plano de origem. |
+| Quem executa | O técnico ou a equipe do plano e a troca de cada item, se estiverem **ativos**. |
+| Ambientes climatizados | Todos, com área, ocupação, atividade e carga térmica. |
 | Equipamentos cobertos | Só os **ativos** no momento da renovação. |
 | Cronograma | Todos os itens: tipo de OS, a quem se aplica, intervalo, dia de execução e opção de fim de semana. |
 
@@ -34,6 +36,7 @@ Ao confirmar, o plano novo abre em **Rascunho**. Nenhuma OS é gerada até ele s
 | Ocorrências | São o registro do que foi achado na vigência antiga; ficam no plano antigo. |
 | OS já geradas | Continuam no plano antigo. |
 | Equipamento inativo | E o item do cronograma que era só dele. |
+| Técnico ou equipe inativos | A OS nasceria sem técnico. O diálogo mostra o nome, para escolher outro antes de publicar. |
 | Item excluído do cronograma | Já não fazia parte do plano. |
 | Item que começaria depois da nova expiração | Só acontece quando a vigência é encurtada no diálogo. |
 

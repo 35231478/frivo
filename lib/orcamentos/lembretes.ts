@@ -10,6 +10,11 @@ export interface ConfigLembretes {
 }
 export interface OrcamentoDoLembrete { totalLembretes: number; lembretesAtivos: boolean; visualizadoEm: Date | null; lembreteEnviadoEm: Date | null }
 
+/** O que a linha do tempo do orçamento diz de cada lembrete */
+export const TEXTO_LEMBRETE = {
+  nao_respondido: "Sem resposta", vencendo: "Perto da validade", vencido: "Validade encerrada", aprovado_sem_os: "Aprovado, falta agendar",
+} as const;
+
 /** Dias do calendário de Brasília desde o instante */
 export const diasDesde = (d: Date, agora: Date) => Math.round((Date.parse(chaveDiaBR(agora)) - Date.parse(chaveDiaBR(d))) / 86_400_000);
 
@@ -23,10 +28,24 @@ export function podeLembrar(cfg: Pick<ConfigLembretes, "maxLembretesOrcamento" |
   return !o.lembreteEnviadoEm || diasDesde(o.lembreteEnviadoEm, agora) >= 1;
 }
 
-export function lembreteDoEnviado(cfg: ConfigLembretes, o: { validadeEm: Date | null; enviadoEm: Date | null }, agora: Date): "nao_respondido" | "vencendo" | "vencido" | null {
+/** Já se passaram os dias pedidos desde o último contato (o envio, a aprovação ou o lembrete anterior)? */
+export const passouIntervalo = (dias: number, desde: Date, ultimoLembrete: Date | null | undefined, agora: Date) =>
+  diasDesde(ultimoLembrete && ultimoLembrete > desde ? ultimoLembrete : desde, agora) >= dias;
+
+/**
+ * O lembrete de hoje do orçamento enviado. O mesmo assunto não se repete em dias seguidos:
+ *  - "vencendo" e "vencido" saem uma vez por validade (o último lembrete já saiu dentro do prazo do aviso ou depois do
+ *    vencimento); a validade nova recomeça;
+ *  - "não respondido" sai a cada `diasLembreteOrcamento` dias, contados do envio ou do lembrete anterior.
+ */
+export function lembreteDoEnviado(cfg: ConfigLembretes, o: { validadeEm: Date | null; enviadoEm: Date | null; lembreteEnviadoEm?: Date | null }, agora: Date): "nao_respondido" | "vencendo" | "vencido" | null {
   const validade = diasAteDiaCivil(o.validadeEm, agora);
-  if (validade !== null && validade < 0) return cfg.lembreteOrcVencido ? "vencido" : null;
-  if (cfg.lembreteOrcVencendo && validade !== null && validade <= cfg.diasLembreteOrcamentoVencendo) return "vencendo";
-  if (cfg.lembreteOrcNaoRespondido && o.enviadoEm && diasDesde(o.enviadoEm, agora) >= cfg.diasLembreteOrcamento) return "nao_respondido";
+  // Quantos dias faltavam para a validade quando saiu o último lembrete
+  const noUltimo = o.lembreteEnviadoEm ? diasAteDiaCivil(o.validadeEm, o.lembreteEnviadoEm) : null;
+  if (validade !== null && validade < 0) return cfg.lembreteOrcVencido && !(noUltimo !== null && noUltimo < 0) ? "vencido" : null;
+  if (cfg.lembreteOrcVencendo && validade !== null && validade <= cfg.diasLembreteOrcamentoVencendo) {
+    return noUltimo !== null && noUltimo <= cfg.diasLembreteOrcamentoVencendo ? null : "vencendo";
+  }
+  if (cfg.lembreteOrcNaoRespondido && o.enviadoEm && passouIntervalo(cfg.diasLembreteOrcamento, o.enviadoEm, o.lembreteEnviadoEm, agora)) return "nao_respondido";
   return null;
 }

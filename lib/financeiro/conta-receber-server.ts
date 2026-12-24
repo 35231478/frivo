@@ -110,7 +110,7 @@ const INCLUDE_ORIGEM = {
         },
       },
       // Número da parcela (18/12): a vigência do contrato dá o "7/12" da cobrança da competência
-      contrato: { select: { id: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
+      contrato: { select: { id: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
       projetoMedicao: { select: { numero: true } },
       notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
@@ -344,7 +344,7 @@ const ABERTAS = new Set(["PREVISTO", "A_RECEBER", "ATRASADO"]);
 export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<CobrancasDoContrato> {
   const [linhas, contrato] = await Promise.all([
     prisma.contaReceber.findMany({ where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" } }),
-    prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { dataInicio: true, dataFim: true, periodicidade: true } }),
+    prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } }),
   ]);
   // Contratos PR3: "Parcela X de N" na cobrança da competência (a parcela de uma conta parcelada mantém o "Parcela x/y" dela)
   const xs = (await resumir(linhas)).map((c) => {

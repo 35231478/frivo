@@ -62,13 +62,16 @@ describe("Impostos por cidade de prestação (cadastro do serviço)", () => {
     await escolher($("[data-campo-uf-servico]"), "GO");
     await digitar($("[data-campo-aliquota-servico]"), "2,5");
     await digitar($("[data-campo-codigo-servico]"), "14.01");
-    await clicar($("[data-campo-retido-servico]"));
+    // Como no Conta Azul: quem recolhe o ISS e se o INSS é retido nesta cidade
+    expect(txt($("[data-campo-retido-servico]"))).toBe("PrestadorTomador (ISS retido)");
+    await escolher($("[data-campo-retido-servico]"), "tomador");
+    await escolher($("[data-campo-inss-servico]"), "sim");
     respostaGravar = { status: 409, corpo: { erro: "Goiânia/GO já está neste serviço: edite a linha dela." } };
     await clicar($("[data-salvar-cidade-servico]"));
     expect(txt($("[data-erro-cidade-servico]"))).toBe("Goiânia/GO já está neste serviço: edite a linha dela.");
     const post = chamadas.find((c) => c.metodo === "POST")!;
     expect(post.url).toBe("/api/servicos/s1/municipios");
-    expect(post.corpo).toMatchObject({ cidade: "Goiânia", uf: "GO", aliquotaISS: "2,5", codigoMunicipal: "14.01", issRetido: true, issDevidoNoLocal: false });
+    expect(post.corpo).toMatchObject({ cidade: "Goiânia", uf: "GO", aliquotaISS: "2,5", codigoMunicipal: "14.01", issRetido: true, retInss: true, issDevidoNoLocal: false });
 
     respostaGravar = { status: 201, corpo: { id: "r1" } };
     lista = [{ id: "r1", cidade: "Goiânia", uf: "GO", chave: "GO|goiania", aliquotaISS: 2.5, issRetido: true, issDevidoNoLocal: false, codigoMunicipal: "14.01", observacao: null }];

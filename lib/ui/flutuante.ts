@@ -19,3 +19,13 @@ export function posicaoFlutuante(ancora: Retangulo, janela: Janela, alturaDeseja
   }
   return { bottom: janela.altura - ancora.top + 4, right, maxHeight: Math.max(120, acima - 4) };
 }
+
+/**
+ * A rolagem mexeu no botão que abriu o menu? Só a página ou uma área em volta dele fecham o flutuante. A captura da
+ * janela também recebe a rolagem do próprio menu e a de um campo: ao sair de uma busca com texto longo, o navegador
+ * rola o texto de volta ao começo, e o menu recém-aberto fechava sozinho.
+ */
+export function rolagemMoveAncora(evento: Event, ancora: Node | null | undefined): boolean {
+  const alvo = evento.target;
+  return !(alvo instanceof Node) || !ancora || alvo.contains(ancora);
+}

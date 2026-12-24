@@ -100,7 +100,7 @@ describe("relatórios: Tela cheia e textos inteiros no celular", () => {
   });
 
   it.each([
-    [`${FIN}analise-categorias-view.tsx`, /"([^"]*)" title=\{i\.nome\}/], [`${FIN}despesas-duplicadas.tsx`, /"([^"]*)" title=\{c\.descricao\}/],
+    [`${FIN}analise-categorias-view.tsx`, /const nome = "([^"]*)"/], [`${FIN}despesas-duplicadas.tsx`, /"([^"]*)" title=\{c\.descricao\}/],
     [`${FIN}despesas-duplicadas.tsx`, /"([^"]*)" data-grupo-fornecedor/], [`${FIN}situacao-contratos-view.tsx`, /"([^"]*)">\{l\.cliente\}/],
     ["components/listagem/periodo-cards.tsx", /<p className="([^"]*)">\{rotulo\}/], ["app/(dashboard)/financeiro/custo-pessoal/page.tsx", /"([^"]*)">\{l\.funcao\} · \{REGIME/],
   ])("%s: o texto não corta no celular", (arquivo, re) => {

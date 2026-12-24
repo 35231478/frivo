@@ -13,7 +13,7 @@ import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contr
 
 /**
  * "Outras ações" do contrato aberto (pedido do Edione, 23/12, como no Conta Azul): Atualizar contrato (o reajuste anual),
- * Encerrar contrato, Cancelar contrato e Excluir (só o criado por engano, sem uso: CE-01). Duplicar, Enviar documentação
+ * Encerrar contrato, Cancelar contrato e Excluir (sem OS, fatura nem recebimento: CE-01). Duplicar, Enviar documentação
  * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
  */
 export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null }: {

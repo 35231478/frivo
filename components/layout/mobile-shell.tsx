@@ -85,6 +85,7 @@ export function MobileShell({ session, avatarUrl }: { session: Session; avatarUr
       />
       {/* Painel deslizante */}
       <div
+        data-menu-celular
         onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setAberto(false); }}
         className={cn(
           "fixed inset-y-0 left-0 z-50 transition-transform duration-200 ease-out",

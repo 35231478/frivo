@@ -58,11 +58,11 @@ import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
-import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, repeticaoDoPasso, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } from "@/lib/orcamentos/recorrencia";
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
 import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
@@ -118,6 +118,8 @@ export interface ContratoNaVenda {
   itens: ItemTabela[];
   onItens: React.Dispatch<React.SetStateAction<ItemTabela[]>>;
   venda: VendaNaTela;
+  /** Mandar antes ao cliente, como proposta (Opções avançadas); ausente = quem só cria contratos */
+  onProposta?: () => void;
 }
 
 interface ContratoFormProps {
@@ -175,6 +177,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // Editar só a próxima cobrança: a tela mostra só os itens e o valor dela (o contrato fica como está)
   const soProxima = isEditing && aplicar === "PROXIMA" && !!proximaParcela;
   const versaoAberta = useRef(versao);
+  // Gravou: a tela só troca quando a página do contrato chega. Até lá o Salvar fica travado (o número é automático: outro
+  // clique criava um segundo contrato)
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
@@ -289,6 +294,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           status: base.status,
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
           periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
+          intervaloMeses: base.intervaloMeses ?? null,
           valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
           valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
           dataInicio: toDateInput(base.dataInicio),
@@ -327,7 +333,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
+          // Sem ajuste gravado (contrato vindo de orçamento ou de planilha), a data não muda: o seletor não pode abrir em "Antecipar"
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? "MANTER",
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
           nome: base.nome ?? "",
@@ -367,6 +374,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
           periodicidade: "MENSAL",
+          intervaloMeses: null,
           unidadeIds: [],
           numero: numeroSugerido,
           dataInicio: daLicitacao?.dataInicio ?? hoje,
@@ -419,7 +427,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const servicoIdVal = servicoPrincipal(itensContrato);
   const descricaoVal = watch("descricaoServicos") ?? "";
   const numeroVal = watch("numero") ?? "";
-  const periodicidadeVal = watch("periodicidade") ?? "MENSAL";
+  const repeticao = { periodicidade: watch("periodicidade") ?? "MENSAL", intervaloMeses: (watch("intervaloMeses") as number | null | undefined) ?? null };
   const diaFaturamentoVal = watch("diaFaturamento");
   const numeroAutomatico = !isEditing && numeroVal === numeroSugerido;
 
@@ -498,9 +506,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // e da renovação (lib/contratos/renovacao)
   const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
   const valorMensalNum = valorMensalVal;
-  const passo = passoCobranca(watch("periodicidade"));
+  const passo = passoCobranca(repeticao);
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, watch("periodicidade") ?? "MENSAL") : null;
+  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, repeticao) : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -531,10 +539,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || PRAZO_PADRAO_DIAS) : fixo ? null : 0, mudou);
   }
   const vencimentos = vencimentosPrevistos({
-    inicio: dataInicioVal, fim: dataFimVal, periodicidade: periodicidadeVal, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
+    inicio: dataInicioVal, fim: dataFimVal, ...repeticao, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
     diasAposVencimento: diasAposVal, diaFixoMes: diaFixoVal, diaVencimento: base?.diaVencimento ?? null, ajusteFinsDeSemana: watch("ajusteFinsDeSemana"),
     primeiroVencimento: (watch("primeiroVencimento") as string) || null,
-  }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null });
+  }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null, doMesAtual: !isEditing });
   const primeiraVenda = dataPrimeiraVenda(dataInicioVal, diaFaturamentoVal ? Number(diaFaturamentoVal) : null);
   const venceAntes = !isEditing && !!vencimentos[0] && !!primeiraVenda && vencimentos[0] < primeiraVenda
     || isEditing && vencimentoFixoAntesDaGeracao(tipoVencimentoVal, diaFixoVal, diaFaturamentoVal);
@@ -546,6 +554,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   }
 
   async function onSubmit(data: ContratoInput, escolhido?: AplicarValor) {
+    if (!comecar()) return;
+    try { await gravar(data, escolhido); } finally { terminar(); }
+  }
+  async function gravar(data: ContratoInput, escolhido?: AplicarValor) {
     erros.limparTudo(); setErroPrazos("");
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
@@ -615,10 +627,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         setPerguntaValor(null);
         return;
       }
+      // Trava o Salvar até a tela sair; e sem isto, "Sair sem salvar?" perguntava depois de salvar (FX-17)
+      vaiSair();
       const saved = await res.json().catch(() => ({}));
       if (saved?.versao) versaoAberta.current = saved.versao;
-      // FX-17: o botão Salvar não é o envio do formulário; sem isto, "Sair sem salvar?" perguntava depois de salvar
-      marcarFormularioSalvo();
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também)
       const id = isEditing ? initialData!.id : saved?.id;
       setPerguntaValor(null);
@@ -655,7 +667,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <ProximoReajuste
       c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
-      comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
+      podeDecidir={isEditing && podePerm("contratos", "editar")}
     />
   );
 
@@ -707,7 +719,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   );
   const observacaoDaOrigem = doOrcamento ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
-      Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+      Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. {doOrcamento.jaFaturado ? "O valor já foi faturado: informe os itens e o valor mensal do contrato." : "Confira valor e periodicidade antes de salvar."}
     </p>
   ) : daLicitacao ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
@@ -813,9 +825,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
 
       <div className="card-padded" data-recorrencia>
         <RecorrenciaCampos
-          valor={{ frequencia: periodicidadeVal, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
+          valor={{ passo, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
           onChange={(p) => {
-            if (p.frequencia !== undefined) setValue("periodicidade", p.frequencia as ContratoInput["periodicidade"], mudou);
+            if (p.passo !== undefined) {
+              const r = repeticaoDoPasso(p.passo);
+              setValue("periodicidade", r.periodicidade as ContratoInput["periodicidade"], mudou);
+              setValue("intervaloMeses", r.intervaloMeses, mudou);
+            }
             if (p.inicio !== undefined) setValue("dataInicio", p.inicio, mudou);
             if (p.diaGeracao !== undefined) setValue("diaFaturamento", p.diaGeracao ? Number(p.diaGeracao) : null, mudou);
             if (p.meses !== undefined) setTermino({ emData: false, meses: p.meses });
@@ -828,7 +844,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           inicioTravado={isEditing ? DICA_INICIO_TRAVADO : undefined}
           diaObrigatorio
           vazioDoDia={isEditing && !initialData?.diaFaturamento ? "Dia de faturamento do cliente" : undefined}
-          nomes={{ frequencia: "periodicidade", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
+          nomes={{ frequencia: "intervaloMeses", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
         />
       </div>
 
@@ -861,9 +877,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </FormField>
           </FormGrid>
           <p className="text-sm text-ink-muted" data-vencimentos={vencimentos.join(",")}>
-            {vencimentos.length === 0 ? "Escolha a data de início para ver os vencimentos." : (<>
+            {vencimentos.length === 0 ? (dataInicioVal ? "Nenhuma cobrança do mês atual em diante." : "Escolha a data de início para ver os vencimentos.") : (<>
               {isEditing ? "Próximo vencimento" : "Primeiro vencimento"}: <strong className="text-ink">{formatarData(vencimentos[0])}</strong>
-              {vencimentos.length > 1 && <>. Depois: {vencimentos.slice(1).map((v) => formatarData(v)).join(", ")}{cobrancasNaVigencia == null || cobrancasNaVigencia > vencimentos.length ? "…" : ""}</>}
+              {vencimentos.length > 1 && <>. Depois: {vencimentos.slice(1).map((v) => formatarData(v)).join(", ")}{!dataFimVal || (vencimentos.length === 4 && (cobrancasNaVigencia ?? 0) > 4) ? "…" : ""}</>}
             </>)}
           </p>
           {venceAntes && (
@@ -1225,13 +1241,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
         </FormGrid>
         {!isEditing && (
-          <div className="rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
+          <div className="divide-y divide-surface-border rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
             <ToggleSwitch
               label="Aguardar a assinatura"
               description="As cobranças começam quando o contrato for ativado."
               checked={statusVal === "AGUARDANDO_ASSINATURA"}
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
+            {naVenda?.onProposta && (
+              <ToggleSwitch label="Mandar antes como proposta" description="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
+            )}
           </div>
         )}
         <div className="space-y-2" data-faturamento-adicionais>
@@ -1316,7 +1335,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {observacaoDaOrigem}
           {soProxima && (
             <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-so-proxima>
-              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData?.periodicidade, initialData?.nfseReferencia)}</strong>
+              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData, initialData?.nfseReferencia)}</strong>
               {proximaParcela!.vencimento ? `, que vence em ${formatarData(proximaParcela!.vencimento)}` : ""}. O contrato e as outras cobranças continuam iguais.
             </p>
           )}
@@ -1325,7 +1344,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           <RodapeTelaCheia>
             <div className="flex items-center justify-between gap-3" data-botoes-contrato="rodape">
               <SairDaTela aoSairFora={() => router.push(isEditing ? `/contratos/${initialData!.id}` : "/contratos")} />
-              <Button type="submit" form={idForm} loading={isSubmitting} data-salvar-contrato>Salvar</Button>
+              <Button type="submit" form={idForm} loading={isSubmitting || salvando} data-salvar-contrato>Salvar</Button>
             </div>
           </RodapeTelaCheia>
         </form>
@@ -1333,7 +1352,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       {perguntaValor && proximaParcela && (
         <DialogoAplicarValor
           aberto proxima={proximaParcela} valorAntes={Number(initialData?.valorMensal ?? 0)} valorDepois={valorMensalVal ?? 0}
-          periodicidade={initialData?.periodicidade} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
+          repeticao={initialData} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
           onEscolher={async (onde) => { setSalvandoValor(true); try { await onSubmit(perguntaValor, onde); } finally { setSalvandoValor(false); } }}
           onFechar={() => setPerguntaValor(null)}
         />

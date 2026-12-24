@@ -255,6 +255,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   ENVIADO_EMAIL: "Enviado por e-mail",
   ENVIADO_WHATSAPP: "Link enviado por WhatsApp",
   LINK_COPIADO: "Link copiado",
+  LEMBRETE_EMAIL: "Lembrete enviado por e-mail",
   VISUALIZADO: "Cliente abriu o link",
   APROVADO: "Aprovado pelo cliente",
   RECUSADO: "Recusado pelo cliente",

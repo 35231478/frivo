@@ -37,7 +37,7 @@ const SELECT_EXECUCAO = {
       id: true, numero: true, status: true, empresaId: true, clienteId: true, dataConclusao: true, ...SELECT_CAUSA_DO_CLIENTE,
       atividades: {
         where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
-        select: { dataAgendada: true, equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true } } },
+        select: { dataAgendada: true, equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, observacao: true } } },
       },
     },
   },
@@ -58,7 +58,9 @@ export async function carregarPreventivas(onde: Prisma.PmocExecucaoWhereInput, c
     // As atividades (não canceladas) com este equipamento: a marcação de feito e a data que vale
     const doEquip = (o?.atividades ?? []).map((a) => ({ a, v: a.equipamentos.find((e) => e.equipamentoId === x.equipamentoId) })).filter((y) => !!y.v);
     const marcadas = doEquip.filter((y) => y.v!.feito);
-    const concluidaCom = o?.status === "CONCLUIDA" && doEquip.length > 0;
+    // O "não atendido" do técnico (sem o feito e com o motivo) não vira manutenção feita (a regra de lib/pmoc-cumprimento)
+    const naoAtendido = doEquip.some((y) => !y.v!.feito && !!y.v!.observacao?.trim());
+    const concluidaCom = o?.status === "CONCLUIDA" && doEquip.length > 0 && !naoAtendido;
     const feita = marcadas.length > 0 || concluidaCom;
     const feitoEm = marcadas.map((y) => y.v!.feitoEm).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? (concluidaCom ? o!.dataConclusao : null);
     // O dia: a agenda da atividade que ainda falta (a mais cedo); senão a da primeira atividade; senão o previsto

@@ -40,7 +40,10 @@ export async function GET(req: NextRequest) {
 
   const ordens = await lerListaInteira((janela) => prisma.ordemServico.findMany({
     where,
-    include: {
+    // só as colunas que a planilha usa: a OS inteira tem textos longos (velocidade, 24/12)
+    select: {
+      id: true, numero: true, chamadoNumero: true, status: true, prioridade: true, criadoEm: true, previsaoConclusao: true, prazoExecucao: true,
+      dataConclusao: true, atrasoJustificadoMotivo: true, atrasoJustificadoObs: true, atrasoResponsavel: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       responsavel: { select: { nome: true } },
       atividades: { select: { ...SELECT_COMECOU, tipoOs: { select: { nome: true } } } },

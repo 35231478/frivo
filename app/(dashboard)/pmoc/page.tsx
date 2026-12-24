@@ -101,13 +101,13 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <Link prefetch={false} href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
+                  <Link prefetch={false} href={`/pmoc/${p.id}`} className="min-w-0 font-semibold text-ink">{p.nome}</Link>
                   {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
                 <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
               </div>
               <p className="text-sm text-ink-muted">{nomeExibido(p.cliente)}</p>
-              <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {local(p.unidade)}</p>
+              <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3 shrink-0" aria-hidden /> <span className="min-w-0">{local(p.unidade)}</span></p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-ink-subtle">
                   Validade {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)} · {cobertos(p)} {cobertos(p) === 1 ? "equipamento" : "equipamentos"}

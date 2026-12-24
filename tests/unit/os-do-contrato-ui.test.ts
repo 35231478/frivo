@@ -8,7 +8,7 @@ import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FiltrosDasOs, PainelAcompanhamento, PainelAgendamentos, PainelOcorrencias } from "@/components/contratos/os-do-contrato";
 import { montarPermissoes } from "@/lib/permissoes";
-import { acompanhamentoDoContrato, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
+import { acompanhamentoDoContrato, maisRecentePrimeiro, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
 import type { OsDaLista } from "@/lib/contratos/acompanhamento-server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/contratos/ct", useSearchParams: () => new URLSearchParams() }));
@@ -63,6 +63,14 @@ describe("os números abrem a lista filtrada", () => {
     await clicar(d.querySelector('[data-numero="previstas-concluidas"]'));
     expect(linhas(d, "agendamentos")).toEqual(["o1", "o2", "o3", "o4"]);
     expect(d.textContent).toContain("Agendamentos (4)");
+  });
+  it("Ocorrências: sem nenhum prazo na lista, a coluna Prazo não aparece; a ordem é a da data mostrada", async () => {
+    const ocorrencias = (oss: OsDaLista[]) => createElement(FiltrosDasOs, null, createElement(PainelOcorrencias, { oss, cortada: false }));
+    const cabecalhos = (d: Element) => todos(d, "th").map((t) => t.textContent);
+    expect(cabecalhos(await montar(ocorrencias(CHAMADOS)))).toContain("Prazo");
+    expect(cabecalhos(await montar(ocorrencias([os(1), os(2)])))).not.toContain("Prazo");
+    const lista = [os(1, { data: "2026-12-01T13:00:00.000Z" }), os(3, { data: null }), os(2, { data: "2026-12-04T12:30:00.000Z" })];
+    expect(lista.sort(maisRecentePrimeiro).map((o) => o.numero)).toEqual(["OS-3", "OS-2", "OS-1"]);
   });
   it("Ocorrências por tipo de OS; sem data nem técnico, dito com palavras; a cancelada só quando é pedida", async () => {
     const d = await montar(pagina());

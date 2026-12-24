@@ -5,7 +5,7 @@
  * Lê só o que a emissão já grava em `notas_fiscais` / `notas_fiscais_eventos` (sem coluna nova).
  */
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { aguardandoResposta, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
+import { aguardandoResposta, STATUS_FALHA, STATUS_VIVOS, whereFalhaResolvida, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
 import { lerPaginacao, literalNaBusca, um, variantesDocumento, type ParamsUrl } from "@/lib/listagem";
 
 /* ───────── Situação (grupos dos cards e do filtro) ───────── */
@@ -56,8 +56,6 @@ export interface FiltrosCentral {
   /** O número do RPS */
   rps: string;
   negociacao: Negociacao | null;
-  /** "Mostrar cancelados" (padrão da casa): por padrão as canceladas ficam fora da lista */
-  cancelados: boolean;
   /** A coluna que ordena (Data ou Valor, como no Conta Azul) e o sentido: por padrão a data, da mais nova para a mais antiga */
   ordem: OrdemNotas;
   dir: "asc" | "desc";
@@ -76,7 +74,6 @@ export function lerFiltros(sp: ParamsUrl, agora = new Date()): FiltrosCentral {
     clienteId: texto(sp.clienteId, 40), servicoId: texto(sp.servicoId, 40),
     venda: texto(sp.venda), numero: texto(sp.numero), rps: texto(sp.rps),
     negociacao: um(sp.negociacao) === "avulsa" || um(sp.negociacao) === "contrato" ? (um(sp.negociacao) as Negociacao) : null,
-    cancelados: um(sp.cancelados) === "1",
     ordem: um(sp.ordem) === "valor" ? "valor" : "data",
     dir: um(sp.dir) === "asc" ? "asc" : "desc",
     ...lerPaginacao(sp),
@@ -126,8 +123,14 @@ function whereMaisFiltros(f: FiltrosDaLista): object[] {
   return e;
 }
 
-/** A fatura liberada para a nota (aprovada, com o pedido do cliente quando ele exige) e ainda sem NFS-e nem NF registrada */
-export const whereFaturaEmAberto = (empresaId: string) => ({ empresaId, status: "PC_RECEBIDO" as const, ...whereMedicaoSemNota() });
+/**
+ * A fatura liberada para a nota (aprovada, com o pedido do cliente quando ele exige) e ainda sem NFS-e nem NF registrada.
+ * A que teve a nota recusada está em "Com falha", não aqui: antes contava nos dois quadros e aparecia em duas linhas.
+ */
+export const whereFaturaEmAberto = (empresaId: string) => ({
+  empresaId, status: "PC_RECEBIDO" as const, ...whereMedicaoSemNota(),
+  notasFiscais: { none: { status: { in: [...STATUS_VIVOS, ...STATUS_FALHA] } } },
+});
 
 /**
  * As faturas em aberto que entram na lista com os mesmos filtros das notas; null = nenhuma entra. O ambiente não vale
@@ -154,7 +157,10 @@ export function whereAbertas(empresaId: string, f: FiltrosDaLista) {
   return { ...whereFaturaEmAberto(empresaId), AND: e };
 }
 
-/** O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa) */
+/**
+ * O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa). Sem situação escolhida vêm todas as notas
+ * do período, a cancelada inclusive, com o selo dela: como na nota de produto e no Conta Azul.
+ */
 export function whereNotas(empresaId: string, f: FiltrosDaLista) {
   return {
     empresaId,
@@ -162,10 +168,10 @@ export function whereNotas(empresaId: string, f: FiltrosDaLista) {
       wherePeriodo(f.periodo),
       whereBusca(f.q),
       f.situacao && f.situacao !== "aberto" ? { status: { in: [...GRUPOS_SITUACAO[f.situacao].status] } } : {},
-      // Canceladas fora da lista padrão (continuam existindo); o grupo "Canceladas" ou "Mostrar cancelados" as traz
-      !f.situacao && !f.cancelados ? { status: { notIn: [...GRUPOS_SITUACAO.canceladas.status] } } : {},
       f.ambiente ? { ambiente: f.ambiente } : {},
       ...whereMaisFiltros(f),
+      // A nota com falha já reemitida (ou de fatura cancelada) não pede mais nada: fica no histórico da fatura
+      ...(f.situacao === "falha" || !f.situacao ? [{ NOT: whereFalhaResolvida() }] : []),
     ],
   };
 }
@@ -200,6 +206,10 @@ export interface Acoes {
    * autorizada), então sai da lista; os serviços dela já estão livres para uma nota nova (lib/nfse/excluir-nota-server)
    */
   excluir: boolean;
+  /** Em aberto (pronta para envio): "Visualizar NFS-e" mostra como a nota vai sair, sem enviar nada */
+  visualizarAberta: boolean;
+  /** Em aberto (pronta para envio): "Excluir nota" tira da lista; a fatura e a conta a receber continuam */
+  excluirAberta: boolean;
   /** Em aberto: abre a emissão da fatura */
   emitir: string | null;
   /** Em aberto com rascunho salvo: "Descartar rascunho" */
@@ -235,6 +245,8 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     cancelar: autorizada,
     reemitir: falhou && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     excluir: falhou,
+    visualizarAberta: aberta && !!n.medicaoId,
+    excluirAberta: aberta && !!n.medicaoId,
     emitir: aberta && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     descartarRascunho: aberta && !!n.temRascunho,
   };
@@ -245,7 +257,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
  * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false };
+  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, excluirAberta: false };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
@@ -286,6 +298,18 @@ export const MSG_DESCARTAR_RASCUNHO = {
   pergunta: "A descrição e os e-mails guardados saem. A fatura continua em aberto. Descartar?",
   confirmar: "Descartar",
   feito: "Rascunho descartado.",
+} as const;
+
+/** "Excluir nota" da linha pronta para envio, como no Conta Azul: sai só a nota; a fatura e a conta a receber continuam */
+export const MSG_EXCLUIR_PRONTA = {
+  item: "Excluir nota",
+  titulo: "Excluir a nota não enviada",
+  pergunta: "A nota sai da lista. A fatura e a conta a receber continuam. Para emitir depois, abra a fatura. Excluir?",
+  confirmar: "Excluir",
+  feito: "Nota excluída. A conta a receber continua.",
+  naoPronta: "Só a nota que ainda não foi enviada pode ser excluída aqui. Atualize a página.",
+  naFatura: "Nota excluída da lista de notas a emitir. Para emitir, use Emitir NFS-e.",
+  semMedicoes: "Excluir a nota requer a permissão Financeiro › Faturas.",
 } as const;
 
 /** Os textos do "Excluir nota com falha" (fora do JSX: a régua de despoluição pede textos longos em constantes) */

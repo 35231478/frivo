@@ -29,7 +29,8 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
   const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
-  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [], quitados);
+  const semAcento = f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [];
+  const where = montarWhereVeiculos(empresaId, f, {}, dias, semAcento, quitados);
   const { inicioHoje, limite } = datasAviso(new Date(), dias);
   const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias, quitados);
 
@@ -70,8 +71,8 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const checklistHoje = new Map<string, string>();
   for (const c of checklistsHoje) if (!checklistHoje.has(c.veiculoId)) checklistHoje.set(c.veiculoId, c.status);
 
-  // ── Indicadores (chips clicáveis): no escopo do filtro de tipo, sem o próprio status/aviso ──
-  const escopo = montarWhereVeiculos(empresaId, { ...f, q: "" }, { status: true, aviso: true }, dias);
+  // ── Indicadores (chips clicáveis): no escopo da pesquisa e do filtro de tipo, sem o próprio status/aviso ──
+  const escopo = montarWhereVeiculos(empresaId, f, { status: true, aviso: true }, dias, semAcento);
   const emUso = { AND: [escopo, { status: { not: "INATIVO" as const } }] };
   const contar = (extra: object | null) => prisma.veiculo.count({ where: { AND: [emUso, extra ?? {}] } });
   const [ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([

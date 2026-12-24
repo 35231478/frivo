@@ -19,7 +19,8 @@
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
-import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
+import { compararTexto } from "@/lib/ordem-texto";
+import { compararDia, hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
 import type { MudancaDeCompetencia } from "@/lib/financeiro/renegociacao-competencia";
 import { juntarFolhaDaCompetencia, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
@@ -254,11 +255,11 @@ export function ordenarCompetencia(linhas: LinhaCompetencia[], ordem: OrdemCompe
   const chave = (a: LinhaCompetencia, b: LinhaCompetencia) => {
     if (ordem === "origem") return ROTULO_ORIGEM_COMPETENCIA[a.origem].localeCompare(ROTULO_ORIGEM_COMPETENCIA[b.origem], "pt-BR");
     if (ordem === "valor") return valorComSinal(a) - valorComSinal(b);
-    return a.dia.localeCompare(b.dia);
+    return compararDia(a.dia, b.dia);
   };
   // Empate: a data, depois a receita antes da despesa e o número (a ordem não muda de uma carga para outra)
   const desempate = (a: LinhaCompetencia, b: LinhaCompetencia) =>
-    a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || compararNumero(a.numero, b.numero);
+    compararDia(a.dia, b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || compararNumero(a.numero, b.numero);
   const s = dir === "desc" ? -1 : 1;
   return [...linhas].sort((a, b) => s * chave(a, b) || desempate(a, b));
 }
@@ -312,7 +313,7 @@ export function montarCompetencia(p: {
   });
   const lado = p.filtros.card === "RECEITAS" ? "ENTRADA" : p.filtros.card === "DESPESAS" ? "SAIDA" : null;
   const visiveis = ordenarCompetencia(lado ? filtradas.filter((l) => l.tipo === lado) : filtradas, p.ordem ?? "competencia", p.dir ?? "asc");
-  const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort(compararTexto);
   return { todas, visiveis, totais: totaisCompetencia(filtradas), pessoas };
 }
 

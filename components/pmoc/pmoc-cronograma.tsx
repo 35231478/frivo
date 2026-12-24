@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, Info, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Info, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { cn, LABELS_STATUS_OS, LABELS_TRATAMENTO_FIM_SEMANA } from "@/lib/utils";
 import { chaveDiaBR } from "@/lib/fuso";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
+import { SelectFiltro } from "@/components/listagem/listagem-ui";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -20,11 +21,12 @@ import {
   DIA_EXECUCAO_MAX, FIM_SEMANA_CURTO, FIM_SEMANA_PADRAO, FINS_DE_SEMANA, FREQUENCIAS, INTERVALO_MESES_MAX, TEXTO_SEM_GERAR, escopoDoItem,
   ocorrenciasDoItem, rotuloFrequencia, textoResultado, type EscopoItem, type FimSemana, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
+import { ROTULO_VISITA, situacaoDaVisita, type SituacaoVisita } from "@/lib/pmoc-cumprimento";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
@@ -53,6 +55,25 @@ const temPendencia = (p: ResumoPlano) => p.criar + p.incluir + p.mover + p.retir
 
 interface FormItem { escopo: EscopoItem; tipoEquipamentoId: string; equipamentoId: string; tipoOsId: string; dataInicio: string; intervaloMeses: string; diaExecucao: string; fimSemana: FimSemana; executor: string }
 
+/** O que se muda na própria linha da tabela, como no Field (o resto abre em Editar item) */
+interface Rascunho { dataInicio: string; intervaloMeses: string; diaExecucao: string }
+const doItem = (i: ItemCronogramaTela): Rascunho => ({ dataInicio: i.dataInicio, intervaloMeses: String(i.intervaloMeses), diaExecucao: String(i.diaExecucao) });
+const igualAoItem = (r: Rascunho, i: ItemCronogramaTela) => { const g = doItem(i); return r.dataInicio === g.dataInicio && r.intervaloMeses === g.intervaloMeses && r.diaExecucao === g.diaExecucao; };
+/** A altura dos campos dentro da tabela */
+const CAMPO_LINHA = "py-1.5";
+const numeroOuNada = (v: string) => (v === "" ? NaN : Number(v));
+
+/** A frequência e o "A cada" são o mesmo dado: escolher num acerta o outro */
+function SeletorFrequencia({ meses, onChange, rotulo = "Frequência", ...props }: { meses: string; onChange: (meses: string) => void; rotulo?: string; className?: string; disabled?: boolean }) {
+  const valor = FREQUENCIAS.some((x) => x.meses === Number(meses)) ? String(Number(meses)) : "outro";
+  return (
+    <Select aria-label={rotulo} {...props} value={valor} onChange={(e) => { if (e.target.value !== "outro") onChange(e.target.value); else if (valor !== "outro") onChange("4"); }}>
+      {FREQUENCIAS.map((x) => <option key={x.meses} value={x.meses}>{x.rotulo}</option>)}
+      <option value="outro">Outro intervalo</option>
+    </Select>
+  );
+}
+
 /** A regra da substituição, na dica da lista de itens */
 const AJUDA_SUBSTITUICAO = (
   <>
@@ -68,14 +89,25 @@ const AJUDA_TIPO_OS = (
   </>
 );
 
+/** Leva a página até o bloco, uma vez, quando ele aparece */
+const irPara = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "start" }); };
+
+/** O recorte das atividades geradas ("" = todas) */
+export type FiltroAtividades = "" | SituacaoVisita;
+const FILTROS_ATIVIDADES = Object.entries(ROTULO_VISITA).map(([value, label]) => ({ value, label }));
+const visitaDaOs = (o: OsDoCronograma, hoje: string) => situacaoDaVisita(o.status, o.data ? chaveDiaBR(o.data) : null, hoje);
+
 /**
  * Aba "Cronograma" do PMOC (Etapa 2): os itens que dizem o que fazer, em quem e de quanto em quanto
  * tempo — e as OS que o cronograma gerou. As regras ficam em lib/pmoc-cronograma.
  */
-export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtividades = false, onMudou }: {
+export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtividades = false, filtroInicial = "", irParaAtividades = false, onMudou }: {
   pmocId: string; dataExpiracao: string; somenteLeitura: boolean;
   /** Dentro do contrato: a lista das OS geradas já está em Agendamentos, e o Reagendar sobe para os itens */
   semAtividades?: boolean;
+  /** Vindo dos números do Acompanhamento: as atividades geradas já abrem filtradas */
+  filtroInicial?: FiltroAtividades;
+  irParaAtividades?: boolean;
   /** O cronograma ou a agenda mudou (a página em volta relê o que mostra) */
   onMudou?: () => void;
 }) {
@@ -84,7 +116,11 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
   const [erro, setErro] = useState("");
   const [editando, setEditando] = useState<ItemCronogramaTela | "novo" | null>(null);
   const [reagendando, setReagendando] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroAtividades>(filtroInicial);
   const [ocupado, setOcupado] = useState(false);
+  /** As linhas mudadas e ainda não salvas, pelo id do item */
+  const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
+  const [erroLinha, setErroLinha] = useState<{ id: string; texto: string } | null>(null);
   const url = `/api/pmocs/${pmocId}/cronograma`;
 
   const carregar = useCallback(async () => {
@@ -108,6 +144,35 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
+  function descartar(id: string) {
+    setRascunhos(({ [id]: _, ...resto }) => resto);
+    setErroLinha((e) => (e?.id === id ? null : e));
+  }
+  function mudar(item: ItemCronogramaTela, parte: Partial<Rascunho>) {
+    const novo = { ...(rascunhos[item.id] ?? doItem(item)), ...parte };
+    if (igualAoItem(novo, item)) descartar(item.id);
+    else setRascunhos((x) => ({ ...x, [item.id]: novo }));
+  }
+  /** Salva a linha: o resto do item segue como está (quem executa não vai no pedido: fica o que estava) */
+  async function salvarLinha(item: ItemCronogramaTela) {
+    const r = rascunhos[item.id];
+    if (!r || ocupado) return;
+    setOcupado(true); setErroLinha(null);
+    try {
+      const res = await fetch(`${url}/${item.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tipoEquipamentoId: item.tipoEquipamentoId, equipamentoId: item.equipamentoId, tipoOsId: item.tipoOsId, fimSemana: item.fimSemana,
+          dataInicio: r.dataInicio, intervaloMeses: numeroOuNada(r.intervaloMeses), diaExecucao: numeroOuNada(r.diaExecucao),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErroLinha({ id: item.id, texto: d.erro ?? "Não foi possível salvar o item. Tente de novo." }); return; }
+      const geradas = d.gerado ? textoResultado(d.gerado) : "";
+      setDados(d.cronograma); descartar(item.id); onMudou?.(); toast(`Item salvo.${geradas ? ` ${geradas}.` : ""}`);
+    } catch { setErroLinha({ id: item.id, texto: "Sem conexão. Tente de novo." }); } finally { setOcupado(false); }
+  }
+
   if (erro && !dados) return <ErroAoCarregar oque="o cronograma" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} data-erro-cronograma />;
   if (!dados) return <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando o cronograma…</p>;
 
@@ -121,13 +186,29 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
     </div>
   );
 
+  const acoesDaLinha = (i: ItemCronogramaTela) => (rascunhos[i.id] ? (
+    <div className="flex items-center justify-end gap-1" data-linha-mudada>
+      <Button type="button" size="sm" disabled={ocupado} onClick={() => salvarLinha(i)} data-salvar-linha><Check className="w-4 h-4" /> Salvar</Button>
+      <button type="button" title="Descartar" aria-label="Descartar a mudança" disabled={ocupado} onClick={() => descartar(i.id)} className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt disabled:opacity-50"><X className="w-4 h-4" /></button>
+    </div>
+  ) : acoes(i));
+  const hoje = hojeISO();
+  const atividades = dados.ordens.filter((o) => !filtro || visitaDaOs(o, hoje) === filtro);
+  const mudadas = Object.keys(rascunhos).length;
+
   const reagendar = !somenteLeitura && (
-    <Button type="button" size="sm" variant={pendente ? "primary" : "secondary"} disabled={!!dados.motivo || semItens && !pendente} onClick={() => setReagendando(true)} data-reagendar
+    <Button type="button" size="sm" variant={pendente ? "primary" : "secondary"} disabled={!!dados.motivo || semItens && !pendente} data-reagendar
+      onClick={() => (mudadas ? toast("Salve ou descarte a mudança do item antes de reagendar.", "info") : setReagendando(true))}
       title={dados.motivo ? TEXTO_SEM_GERAR[dados.motivo] : undefined}>
       <RefreshCw className="w-4 h-4" /> Reagendar atividades
     </Button>
   );
-  const aviso = pendente && (
+  const aviso = !pendente ? !somenteLeitura && !semItens && (
+    <p data-aviso-cronograma className="flex items-start gap-2 text-sm text-previsto-texto bg-previsto-claro px-4 py-2 border-b border-surface-border">
+      <Info className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>As mudanças no cronograma não alteram as OS já agendadas. Para atualizá-las, use “Reagendar atividades”.</span>
+    </p>
+  ) : (
     <p data-pendencias className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro px-4 py-2 border-b border-atencao/20">
       <CalendarClock className="w-4 h-4 shrink-0 mt-0.5" />
       <span>A agenda está diferente do cronograma. {somenteLeitura ? "Falta reagendar as atividades." : "Use “Reagendar atividades” para acertar."}</span>
@@ -152,12 +233,12 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
           </div>
           {!somenteLeitura && (
             <div className="flex flex-wrap items-center gap-2">
-              {semAtividades && reagendar}
-              <Button type="button" size="sm" variant={semAtividades ? "secondary" : "primary"} onClick={() => setEditando("novo")} data-novo-item><Plus className="w-4 h-4" /> Novo item</Button>
+              {reagendar}
+              <Button type="button" size="sm" variant={pendente ? "secondary" : "primary"} onClick={() => setEditando("novo")} data-novo-item><Plus className="w-4 h-4" /> Novo item</Button>
             </div>
           )}
         </div>
-        {semAtividades && aviso}
+        {aviso}
         {semItens ? (
           <PrimeiraVez compacto frase="Nenhum item no cronograma." texto={somenteLeitura ? undefined : "O primeiro sai em Novo item."} data-sem-itens />
         ) : (
@@ -166,30 +247,54 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
               <table className="w-full text-sm" data-tabela-itens>
                 <thead className="bg-surface-alt text-xs uppercase tracking-wider text-ink-muted text-left">
                   <tr>
-                    <th className="px-4 py-2.5 font-semibold">Aplica-se a</th><th className="px-4 py-2.5 font-semibold">Tipo de OS</th>
-                    <th className="px-4 py-2.5 font-semibold">Início</th><th className="px-4 py-2.5 font-semibold">Frequência</th>
-                    <th className="px-4 py-2.5 font-semibold">Dia</th><th className="px-4 py-2.5 font-semibold">Próxima execução</th><th className="w-20" />
+                    <th className="px-4 py-2.5 font-semibold">Nome</th><th className="px-2 py-2.5 font-semibold">Inicia em</th>
+                    <th className="px-2 py-2.5 font-semibold whitespace-nowrap">Termina em</th><th className="px-2 py-2.5 font-semibold">Frequência</th>
+                    <th className="px-2 py-2.5 font-semibold whitespace-nowrap">A cada</th><th className="px-2 py-2.5 font-semibold">Dia de execução</th>
+                    <th className="px-2 py-2.5 font-semibold">Próxima execução</th><th className="w-20" />
                   </tr>
                 </thead>
                 <tbody>
-                  {dados.itens.map((i) => (
-                    <tr key={i.id} data-item={i.id} className="border-t border-surface-border">
-                      <td className="px-4 py-2.5">
-                        <span className="font-medium text-ink">{rotuloEscopo(i)}</span>
-                        <span className="block text-xs text-ink-muted">{plural(i.equipamentos, "equipamento", "equipamentos")}</span>
-                        {i.substituidas > 0 && <span className="block text-xs text-ink-muted" data-substituidas>{cedidas(i)}</span>}
-                      </td>
-                      <td className="px-4 py-2.5 text-ink-muted">{i.tipoOs.nome}</td>
-                      <td className="px-4 py-2.5 text-ink-muted whitespace-nowrap">{dataBR(i.dataInicio)}</td>
-                      <td className="px-4 py-2.5 text-ink-muted whitespace-nowrap">{rotuloFrequencia(i.intervaloMeses)}</td>
-                      <td className="px-4 py-2.5 text-ink-muted">{i.diaExecucao}</td>
-                      <td className="px-4 py-2.5 text-ink-muted whitespace-nowrap">
-                        {i.proxima ? dataBR(i.proxima) : "—"}
-                        {i.fimSemana !== "MANTER" && <span className="block text-xs" data-fim-semana={i.fimSemana}>{FIM_SEMANA_CURTO[i.fimSemana]}</span>}
-                      </td>
-                      <td className="px-2">{acoes(i)}</td>
-                    </tr>
-                  ))}
+                  {dados.itens.map((i) => {
+                    const r = rascunhos[i.id] ?? doItem(i);
+                    return (
+                      <Fragment key={i.id}>
+                        <tr data-item={i.id} className="border-t border-surface-border"
+                          onKeyDown={(e) => { if (!rascunhos[i.id] || !(e.target instanceof HTMLInputElement)) return; if (e.key === "Enter") { e.preventDefault(); void salvarLinha(i); } else if (e.key === "Escape") { e.stopPropagation(); descartar(i.id); } }}>
+                          <td className="px-4 py-2.5 min-w-[11rem]">
+                            <span className="font-medium text-ink">{i.tipoOs.nome}</span>
+                            <span className="block text-xs text-ink-muted">{rotuloEscopo(i)} · {plural(i.equipamentos, "equipamento", "equipamentos")}</span>
+                            {i.substituidas > 0 && <span className="block text-xs text-ink-muted" data-substituidas>{cedidas(i)}</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-ink-muted whitespace-nowrap">
+                            {somenteLeitura ? dataBR(i.dataInicio) : <div className="w-36"><InputData aria-label={`Início de ${i.tipoOs.nome}`} className="[&_input]:py-1.5" value={r.dataInicio} disabled={ocupado} onChange={(dataInicio) => mudar(i, { dataInicio })} /></div>}
+                          </td>
+                          <td className="px-2 py-2.5 text-ink-muted whitespace-nowrap" title="A expiração do plano" data-termina>{dataBR(dataExpiracao)}</td>
+                          <td className="px-2 py-2.5 text-ink-muted whitespace-nowrap">
+                            {somenteLeitura ? rotuloFrequencia(i.intervaloMeses) : <div className="w-36"><SeletorFrequencia rotulo={`Frequência de ${i.tipoOs.nome}`} disabled={ocupado} className={CAMPO_LINHA} meses={r.intervaloMeses} onChange={(intervaloMeses) => mudar(i, { intervaloMeses })} /></div>}
+                          </td>
+                          <td className="px-2 py-2.5 text-ink-muted whitespace-nowrap">
+                            {somenteLeitura ? plural(i.intervaloMeses, "mês", "meses") : (
+                              <span className="flex items-center gap-1.5">
+                                <span className="w-16"><Input aria-label={`Intervalo em meses de ${i.tipoOs.nome}`} type="number" inputMode="numeric" min={1} max={INTERVALO_MESES_MAX} step={1} className={CAMPO_LINHA} value={r.intervaloMeses} disabled={ocupado} onChange={(e) => mudar(i, { intervaloMeses: e.target.value })} /></span>
+                                {Number(r.intervaloMeses) === 1 ? "mês" : "meses"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-2 py-2.5 text-ink-muted">
+                            {somenteLeitura ? i.diaExecucao : <div className="w-16"><Input aria-label={`Dia de execução de ${i.tipoOs.nome}`} title="De 1 a 28" type="number" inputMode="numeric" min={1} max={DIA_EXECUCAO_MAX} step={1} className={CAMPO_LINHA} value={r.diaExecucao} disabled={ocupado} onChange={(e) => mudar(i, { diaExecucao: e.target.value })} /></div>}
+                          </td>
+                          <td className="px-2 py-2.5 text-ink-muted whitespace-nowrap">
+                            {i.proxima ? dataBR(i.proxima) : "—"}
+                            {i.fimSemana !== "MANTER" && <span className="block text-xs" data-fim-semana={i.fimSemana}>{FIM_SEMANA_CURTO[i.fimSemana]}</span>}
+                          </td>
+                          <td className="px-2">{acoesDaLinha(i)}</td>
+                        </tr>
+                        {erroLinha?.id === i.id && (
+                          <tr><td colSpan={8} className="px-4 pb-2.5"><p role="alert" data-erro-linha className="text-sm text-atrasado-texto">{erroLinha.texto}</p></td></tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -197,9 +302,10 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
               {dados.itens.map((i) => (
                 <li key={i.id} data-item-card={i.id} className="px-4 py-3 flex items-start gap-2">
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-sm font-medium text-ink">{rotuloEscopo(i)} <span className="font-normal text-ink-muted">· {plural(i.equipamentos, "equipamento", "equipamentos")}</span></p>
-                    <p className="text-xs text-ink-muted">{i.tipoOs.nome} · {rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}{i.fimSemana !== "MANTER" ? ` (${FIM_SEMANA_CURTO[i.fimSemana]})` : ""}</p>
-                    <p className="text-xs text-ink-muted">Início {dataBR(i.dataInicio)} · Próxima {i.proxima ? dataBR(i.proxima) : "—"}</p>
+                    <p className="text-sm font-medium text-ink">{i.tipoOs.nome}</p>
+                    <p className="text-xs text-ink-muted">{rotuloEscopo(i)} · {plural(i.equipamentos, "equipamento", "equipamentos")}</p>
+                    <p className="text-xs text-ink-muted">{rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}{i.fimSemana !== "MANTER" ? ` (${FIM_SEMANA_CURTO[i.fimSemana]})` : ""}</p>
+                    <p className="text-xs text-ink-muted">De {dataBR(i.dataInicio)} a {dataBR(dataExpiracao)} · Próxima {i.proxima ? dataBR(i.proxima) : "—"}</p>
                     {i.substituidas > 0 && <p className="text-xs text-ink-muted" data-substituidas>{cedidas(i)}</p>}
                   </div>
                   {acoes(i)}
@@ -218,19 +324,21 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
       )}
 
       {/* OS geradas */}
-      {!semAtividades && <div className="bg-white border border-surface-border rounded-xl overflow-hidden" data-atividades-geradas>
+      {!semAtividades && <div className="bg-white border border-surface-border rounded-xl overflow-hidden scroll-mt-24" data-atividades-geradas
+        ref={irParaAtividades ? irPara : undefined}>
         <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-semibold text-ink">Atividades geradas</h2>
             <p className="text-xs text-ink-muted" data-totais>{plural(dados.totais.futuras, "OS por vir", "OS por vir")} · {plural(dados.totais.passadas, "anterior", "anteriores")}</p>
           </div>
-          {reagendar}
+          {dados.ordens.length > 0 && <SelectFiltro rotulo="Situação das atividades" vazio="Situação: todas" valor={filtro} onChange={(v) => setFiltro(v as FiltroAtividades)} opcoes={FILTROS_ATIVIDADES} />}
         </div>
-        {aviso}
         {dados.ordens.length === 0 ? (
           <PrimeiraVez compacto frase="Nenhuma OS gerada por este cronograma." data-sem-os />
+        ) : atividades.length === 0 ? (
+          <SemResultado compacto onLimpar={() => setFiltro("")} data-sem-atividades />
         ) : (
-          <ListaDeOs ordens={dados.ordens} podeAbrir={pode("ordens", "visualizar")} />
+          <ListaDeOs ordens={atividades} podeAbrir={pode("ordens", "visualizar")} />
         )}
       </div>}
     </div>
@@ -261,6 +369,10 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
     : <span className="font-medium text-ink">{o.numero}</span>);
   const data = (o: OsDoCronograma) => (o.data ? dataBR(chaveDiaBR(o.data)) : "—");
   const passada = (o: OsDoCronograma) => !!o.data && chaveDiaBR(o.data) < hoje;
+  // O dia passou e a visita não começou: atrasada, como na lista de PMOCs e no relatório (antes, seguia "Agendada")
+  const situacao = (o: OsDoCronograma) => (visitaDaOs(o, hoje) === "ATRASADA"
+    ? <StatusPill tom="atrasado" tamanho="sm">Atrasada</StatusPill>
+    : <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>);
   return (
     <>
       <div className="hidden md:block overflow-x-auto max-h-[28rem] overflow-y-auto">
@@ -279,7 +391,7 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
                 <td className="px-4 py-2.5 text-ink-muted">{o.tipoOs}</td>
                 <td className="px-4 py-2.5 text-ink-muted">{o.local ?? "—"}</td>
                 <td className="px-4 py-2.5 text-ink-muted">{o.equipamentos}</td>
-                <td className="px-4 py-2.5"><StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill></td>
+                <td className="px-4 py-2.5">{situacao(o)}</td>
               </tr>
             ))}
           </tbody>
@@ -292,7 +404,7 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
               <p className="text-sm text-ink">{data(o)} · {numero(o)}</p>
               <p className="text-xs text-ink-muted">{o.tipoOs} · {o.local ?? "—"} · {plural(o.equipamentos, "equipamento", "equipamentos")}</p>
             </div>
-            <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>
+            {situacao(o)}
           </li>
         ))}
       </ul>
@@ -336,7 +448,6 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
 
   const intervalo = Number(f.intervaloMeses);
   const dia = Number(f.diaExecucao);
-  const frequencia = FREQUENCIAS.some((x) => x.meses === intervalo) ? String(intervalo) : "outro";
   const proximas = useMemo(() => {
     if (!f.dataInicio || !Number.isInteger(intervalo) || intervalo < 1 || !Number.isInteger(dia) || dia < 1 || dia > DIA_EXECUCAO_MAX) return [];
     const hoje = hojeISO();
@@ -404,10 +515,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
         </FormGrid>
         <FormGrid cols={3}>
           <FormField label="Frequência" required>
-            <Select aria-label="Frequência" value={frequencia} onChange={(e) => { if (e.target.value !== "outro") set("intervaloMeses", e.target.value); else if (frequencia !== "outro") set("intervaloMeses", "4"); }}>
-              {FREQUENCIAS.map((x) => <option key={x.meses} value={x.meses}>{x.rotulo}</option>)}
-              <option value="outro">Outro intervalo</option>
-            </Select>
+            <SeletorFrequencia meses={f.intervaloMeses} onChange={(v) => set("intervaloMeses", v)} />
           </FormField>
           <FormField label="A cada (meses)" required>
             <Input aria-label="A cada quantos meses" type="number" inputMode="numeric" min={1} max={INTERVALO_MESES_MAX} step={1} value={f.intervaloMeses} onChange={(e) => set("intervaloMeses", e.target.value)} />

@@ -46,8 +46,8 @@ const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 
 /** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
-const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
-  equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
+const equivalente = (c: { periodicidade: string | null; intervaloMeses: number | null; valorMensal: unknown }, meses: number) =>
+  equivalenteEmMeses([{ periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses, _sum: { valorMensal: c.valorMensal } }], meses);
 
 /** A lista de OS com link, para a resposta que cita OS (todo número traz o registro) */
 const listaDeOs = (titulo: string, href: string, total: number, os: { id: string; numero: string; status: string; cliente: { nome: string; nomeFantasia: string | null } | null; previsaoConclusao?: Date | null; prazoExecucao?: Date | null }[], max: number) =>
@@ -421,7 +421,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
-          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
+          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidades: { take: 5, select: { unidade: { select: { nome: true } } } },
         },
@@ -432,7 +432,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         contratos: lista.map((x) => ({
           numero: x.numero, cliente: nomeCli(x.cliente), tipo: LABELS_TIPO_CONTRATO[x.tipo] ?? x.tipo,
           status: contratoVencido(x, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[x.status] ?? x.status,
-          inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x.periodicidade)), valorDaCobranca: num(x.valorMensal),
+          inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x)), valorDaCobranca: num(x.valorMensal),
           ...(x.valorMensal != null ? { valorPorMes: equivalente(x, 1), valorPorAno: equivalente(x, 12) } : {}), visitas: x.qtdVisitas,
           art: x.artNumero, artVencimento: diaBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
         })),

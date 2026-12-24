@@ -14,6 +14,7 @@
  *     a empresa que agenda, não há chamado para contar.
  */
 import { z } from "zod";
+import { feriadosNacionais } from "@/lib/dias-uteis";
 import { instanteBR, partesBR } from "@/lib/fuso";
 
 /* ───────── o que o contrato promete ───────── */
@@ -84,10 +85,30 @@ export function regraDaPrioridade(regras: RegraAtendimento[], prioridade: string
 export interface Expediente { inicio: number; fim: number }
 /**
  * A JORNADA SEMANAL da empresa: um expediente por dia da semana (0 = domingo … 6 = sábado); null =
- * dia sem expediente. É configuração de cada empresa (Configurações › Horário comercial); feriados
- * ficam para o cadastro de feriados.
+ * dia sem expediente. É configuração de cada empresa (Configurações › Horário comercial). `feriados`: os da
+ * empresa (Configurações › Feriados); com eles, o feriado (os nacionais também) é dia sem expediente. A jornada
+ * lida sem os feriados só olha o dia da semana.
  */
-export type Jornada = readonly (Expediente | null)[];
+export type Jornada = readonly (Expediente | null)[] & { readonly feriados?: FeriadosDaEmpresa };
+/** Os feriados que a empresa cadastrou: os de uma data só ("2027-02-09") e os de todo ano ("06-13") */
+export interface FeriadosDaEmpresa { datas: ReadonlySet<string>; todoAno: ReadonlySet<string> }
+
+/** A jornada com os feriados junto. Fora do JSON de propósito: quem recebe a jornada no aparelho só usa os dias da semana */
+export function comFeriados(jornada: Jornada, feriados: FeriadosDaEmpresa): Jornada {
+  return Object.defineProperty([...jornada], "feriados", { value: feriados, enumerable: false }) as Jornada;
+}
+/** O dia ("AAAA-MM-DD") é feriado para a empresa: nacional ou cadastrado por ela */
+export const ehFeriado = (dia: string, f: FeriadosDaEmpresa) =>
+  feriadosNacionais(Number(dia.slice(0, 4))).has(dia) || f.datas.has(dia) || f.todoAno.has(dia.slice(5));
+/** O expediente do dia ("AAAA-MM-DD"); null = dia da semana sem expediente, ou feriado */
+export function expedienteDoDia(jornada: Jornada, dia: string): Expediente | null {
+  if (jornada.feriados && ehFeriado(dia, jornada.feriados)) return null;
+  const [ano, mes, d] = dia.split("-").map(Number);
+  return jornada[new Date(Date.UTC(ano, mes - 1, d)).getUTCDay()] ?? null;
+}
+const chaveDe = (p: { ano: number; mes: number; dia: number }) => new Date(Date.UTC(p.ano, p.mes, p.dia)).toISOString().slice(0, 10);
+/** Até onde procurar o próximo dia de expediente: uma sequência de feriados não passa disso */
+const DIAS_DE_BUSCA = 60;
 
 const das = (inicioH: number, fimH: number): Expediente => ({ inicio: inicioH * 60, fim: fimH * 60 });
 /** O que vale enquanto a empresa não configura a sua: segunda a sexta, das 8h às 18h */
@@ -162,8 +183,8 @@ const temExpediente = (jornada: Jornada) => jornada.some((e) => !!e && e.fim > e
 /** O início do próximo expediente a partir de `d` (o próprio `d` se já estiver dentro de um). */
 export function inicioDoExpediente(d: Date, jornada: Jornada): Date {
   let p = partesBR(d);
-  for (let i = 0; i < 8; i++) {
-    const e = jornada[p.diaSemana];
+  for (let i = 0; i < DIAS_DE_BUSCA; i++) {
+    const e = expedienteDoDia(jornada, chaveDe(p));
     const agora = p.hora * 60 + p.minuto;
     if (e && agora < e.inicio) return instanteBR(p.ano, p.mes, p.dia, Math.floor(e.inicio / 60), e.inicio % 60);
     if (e && agora < e.fim) return d;
@@ -186,7 +207,8 @@ export function somarHoras(inicio: Date, horas: number, soHorarioComercial = fal
   let cursor = inicioDoExpediente(inicio, j);
   for (let i = 0; i < 4000; i++) {
     const p = partesBR(cursor);
-    const e = j[p.diaSemana]!;
+    const e = expedienteDoDia(j, chaveDe(p));
+    if (!e) return cursor;
     const fim = instanteBR(p.ano, p.mes, p.dia, Math.floor(e.fim / 60), e.fim % 60);
     const disponivel = fim.getTime() - cursor.getTime();
     if (restante <= disponivel) return new Date(cursor.getTime() + restante);
@@ -205,17 +227,16 @@ export const somarMinutosUteis = (inicio: Date, minutos: number, jornada: Jornad
 /**
  * `n` DIAS ÚTEIS depois de `inicio`: o fim do expediente do n-ésimo dia com expediente na jornada da empresa,
  * contando do dia SEGUINTE (concluída segunda, 2 dias úteis = quarta, no fim do expediente; sexta = terça na
- * jornada padrão). O mesmo relógio dos prazos (a jornada de Configurações › Horário comercial). Feriados não
- * entram: o sistema não tem cadastro de feriados.
+ * jornada padrão). O mesmo relógio dos prazos (a jornada de Configurações › Horário comercial, sem os feriados).
  */
 export function fimDoDiaUtil(inicio: Date, n: number, jornada: Jornada = JORNADA_PADRAO): Date {
   const j = temExpediente(jornada) ? jornada : JORNADA_PADRAO;
   const p = partesBR(inicio);
   const alvo = Math.max(1, Math.floor(n));
   let contados = 0;
-  for (let i = 1; i <= 7 * (alvo + 1); i++) {
+  for (let i = 1; i <= 7 * (alvo + 1) + DIAS_DE_BUSCA; i++) {
     const d = partesBR(instanteBR(p.ano, p.mes, p.dia + i, 12));
-    const e = j[d.diaSemana];
+    const e = expedienteDoDia(j, chaveDe(d));
     if (!e || e.fim <= e.inicio) continue;
     contados++;
     if (contados === alvo) return instanteBR(d.ano, d.mes, d.dia, Math.floor(e.fim / 60), e.fim % 60);

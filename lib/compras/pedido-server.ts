@@ -3,9 +3,9 @@
  * MAIOR sequencial, histórico (eventos), última compra de cada produto e quem pode ser comprador.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
-import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
+import { custosDe, itemComRecebido, recebidoDoItem, recebimentosParaCustos } from "@/lib/compras/recebimento-calc";
 import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
-import { lerParcelas, movimentoDoPedido, totaisDaCompra, type CustosCompra, type TipoCompra } from "@/lib/compras/movimento";
+import { custosLevados, custosQueFaltam, lerParcelas, movimentoDoPedido, parcelasQueFaltam, resumoDaCompra, totaisDaCompra, type TipoCompra } from "@/lib/compras/movimento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
@@ -118,7 +118,7 @@ export async function compradorValido(empresaId: string, compradorId: string | n
 
 /** O que a tela e o PDF precisam do pedido (empresa da sessão) */
 export const INCLUDE_PEDIDO = {
-  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
   // Lacunas de Compras e Estoque: os recebimentos sem NF, com os itens e as contas a pagar
   recebimentos: {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
@@ -143,7 +143,7 @@ export const INCLUDE_PEDIDO = {
   vinculos: {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
-      pedidoItemId: true, quantidade: true, automatico: true,
+      pedidoItemId: true, quantidade: true, valorUnitario: true, automatico: true,
       nota: { select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true } },
       pedidoItem: { select: { descricao: true, unidade: true } },
     },
@@ -190,9 +190,8 @@ export function origemDoPedidoCompleto(p: {
   });
 }
 
-const custosDe = (r: Record<keyof CustosCompra, unknown>): CustosCompra => ({
-  frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos), outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto),
-});
+/** Cada item com o que já chegou, das NFs vinculadas e dos recebimentos sem NF */
+const itensRecebidos = (p: PedidoCompleto) => p.itens.map((i) => itemComRecebido({ ...i, vinculos: p.vinculos.filter((v) => v.pedidoItemId === i.id) }));
 
 /** O único recebimento sem NF que vale (nada devolvido). Mais de um, ou com devolução: null */
 export function recebimentoUnico(p: Pick<PedidoCompleto, "recebimentos">) {
@@ -221,13 +220,16 @@ export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
   const { itens: totalItens, total } = totaisDaCompra(itens, custos);
   const contas = rec?.contasPagar.filter((c) => c.status !== "CANCELADO") ?? [];
   const naoAlterar = impedimentoAlterar(p);
+  const recebidos = itensRecebidos(p), levados = custosLevados(recebimentosParaCustos(p.recebimentos)), combinado = custosDe(p);
   return {
     tipoCompra: p.tipoCompra as TipoCompra, movimento: movimentoDoPedido(p),
     dataCompra: p.dataCompra ? chaveDiaCivil(p.dataCompra) : null, codigoReferencia: p.codigoReferencia,
     categoria: p.categoria, centroCusto: p.centroCusto, conta: p.contaBancaria, formaPagamento: p.formaPagamento, custos,
     parcelas: rec ? contas.map((c) => ({ vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : "", valor: Number(c.valorTotal) })) : lerParcelas(p.parcelas),
     gerarFinanceiro: rec ? contas.length > 0 || (total <= 0 && p.gerarFinanceiro) : p.gerarFinanceiro,
-    totalItens, total, recorrencia: p.recorrencia,
+    totalItens, total, resumo: resumoDaCompra(recebidos, combinado, levados), recorrencia: p.recorrencia,
+    faltaCustos: custosQueFaltam(combinado, levados),
+    previstas: pedidoEditavel(p.status) && p.gerarFinanceiro ? parcelasQueFaltam({ itens: recebidos, custos: combinado, levados, parcelas: p.parcelas, prazo: null }) : [],
     recebidaEm: rec ? { data: chaveDiaBR(rec.data), hora: horaBR(rec.data) } : null,
     podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || podeVincularNf(u)), naoAlterar,
     anexos: p.anexos.map((a) => ({ ...a, criadoEm: a.criadoEm.toISOString() })),
@@ -245,10 +247,9 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
   return veValoresDoPedido(u, acesso) ? tela : pedidoSemValores(tela);
 }
 function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso): PedidoTela {
-  const recebido = new Map<string, number>();
+  const recebidos = itensRecebidos(p);
   const notas = new Map<string, NotaDoPedidoTela>();
   for (const v of p.vinculos) {
-    recebido.set(v.pedidoItemId, (recebido.get(v.pedidoItemId) ?? 0) + Number(v.quantidade));
     const n = notas.get(v.nota.id) ?? {
       notaId: v.nota.id, numero: `${v.nota.numero}/${v.nota.serie}`, emitente: v.nota.emitenteNome,
       dataEmissao: v.nota.dataEmissao.toISOString(), automatico: v.automatico, itens: [],
@@ -264,10 +265,11 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
     solicitante: p.solicitante, comprador: p.comprador ? { id: p.comprador.id, nome: p.comprador.nome } : null,
     fornecedor: p.fornecedor,
     origem: origemDoPedidoCompleto(p),
-    itens: p.itens.map((i) => ({
+    itens: p.itens.map((i, k) => ({
       id: i.id, produtoId: i.produtoId, produtoNome: i.produto?.nome ?? null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
       valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), valorReal: i.valorReal == null ? null : Number(i.valorReal),
-      recebido: recebidoDoItem({ vinculos: [{ quantidade: recebido.get(i.id) ?? 0 }], recebimentos: i.recebimentos }),
+      recebido: recebidos[k].recebido,
+      valorPago: recebidos[k].recebido > 0 ? recebidos[k].valorRecebido / recebidos[k].recebido : recebidos[k].valorReal,
       valorCompra: precoDaCompra(p, i),
     })),
     compra: compraDoPedido(p, u, acesso),

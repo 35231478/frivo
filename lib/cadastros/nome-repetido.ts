@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { mesmoNome } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import type { DefCadastro, EntidadeCadastro } from "@/lib/cadastros/registro";
 
@@ -6,7 +7,7 @@ type Tx = Prisma.TransactionClient;
 
 /**
  * Nome repetido nas listas de escolha: dois "Instalador" na mesma lista não dá para distinguir. Igual sem diferença de
- * maiúsculas, ativo ou inativo, como já era em centros de custo e contas. `escopo`: o que também precisa ser igual
+ * maiúsculas nem de acento, ativo ou inativo, como já era em centros de custo e contas. `escopo`: o que também precisa ser igual
  * (o motivo de urgência pode ter o mesmo nome em Urgente e em Crítico).
  * De fora: produto, serviço e fornecedor (o código e o documento identificam), regra fiscal, e quem já confere em especificos.ts.
  */
@@ -25,7 +26,7 @@ export async function erroNomeRepetido(def: DefCadastro, empresaId: string, dado
   const valorEscopo = escopo ? dados[escopo] ?? existente?.[escopo] : undefined;
   if (existente && nome === String(existente.nome).trim() && (!escopo || valorEscopo === existente[escopo])) return null;
   const outro = await (db as unknown as Record<string, Leitor>)[def.modelo].findFirst({
-    where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(escopo && { [escopo]: valorEscopo }), ...(existente && { id: { not: existente.id } }) },
+    where: { empresaId, ...(await mesmoNome(def.modelo, empresaId, nome, db)), ...(escopo && { [escopo]: valorEscopo }), ...(existente && { id: { not: existente.id } }) },
     select: { nome: true, ativo: true },
   });
   if (!outro) return null;

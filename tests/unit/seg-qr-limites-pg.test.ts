@@ -18,6 +18,13 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessaoPortal = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessaoPortal.atual) }));
+// O chamado agenda o aviso para depois da resposta (after). Aqui ele fica guardado, para a limpeza esperar: apagar o
+// schema com um aviso ainda gravando dá deadlock no PostgreSQL
+const depoisDaResposta = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (fn: () => Promise<unknown>) => { depoisDaResposta.push(fn()); },
+}));
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -57,6 +64,7 @@ describe.skipIf(!URL_PG)("SEG-14: chamado pelo QR com teto de corpo e limite por
   }, 240_000);
 
   afterAll(async () => {
+    await Promise.allSettled(depoisDaResposta);
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });
@@ -96,6 +104,8 @@ describe.skipIf(!URL_PG)("SEG-14: chamado pelo QR com teto de corpo e limite por
     expect(r21.status).toBe(429);
     expect(r21.json.erro).toMatch(/muitos chamados hoje/);
     expect(await osDoEquip("eq1")).toBe(20);
+    // Um aviso por chamado criado: é o que a limpeza espera
+    expect(depoisDaResposta.length).toBeGreaterThanOrEqual(20);
 
     // A outra etiqueta não é afetada
     expect((await chamar("tok-corpo", { ...base, descricao: "Outro problema no aparelho" }, "10.4.1.2")).status).toBe(201);

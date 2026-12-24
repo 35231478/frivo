@@ -33,6 +33,7 @@ import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { ehRegraContrato, numeroENome, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
 import { AnexosNovaOs, useAnexosDaNovaOs } from "@/components/os/nova/anexos-nova-os";
+import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 import { SituacaoDoEnvio } from "@/components/anexos/envio";
 import { CartaoVisita, DETALHES_VAZIOS, DetalhesDaVisita, corpoDetalhes, corpoVisita, erroDaVisita, useClassificacoes, visitaNova, type DetalhesVisita, type VisitaNova } from "@/components/os/nova/visita-nova-os";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
@@ -40,6 +41,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
 import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
@@ -70,7 +72,7 @@ export default function NovaOrdemPage() {
   const [carregandoUnidades, setCarregandoUnidades] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (cliente, data/hora, quem executa, descrição); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [form, setForm] = useState({
     prioridade: "NORMAL", descricao: "", unidadeId: "", contratoId: "",
     prazoExecucao: "", observacoes: "",
@@ -252,7 +254,7 @@ export default function NovaOrdemPage() {
 
   // Como no orçamento: a OS criada entra no lugar do formulário, carregando a página. Pelo router, a entrada que o
   // "Sair sem salvar?" guarda no histórico ficava por baixo, e fechar a OS levava a um formulário em branco
-  const abrirCriada = (id: string) => abrirFichaCriada(`/ordens/${id}`, { substituir: true });
+  const abrirCriada = (id: string) => { vaiSair(); abrirFichaCriada(`/ordens/${id}`, { substituir: true }); };
 
   async function salvar() {
     if (criada) { abrirCriada(criada.id); return; }
@@ -280,7 +282,7 @@ export default function NovaOrdemPage() {
       raizRef.current?.querySelector(`[data-visita-nova="${primeiraComErro + 2}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const res = await fetch("/api/ordens", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -308,7 +310,7 @@ export default function NovaOrdemPage() {
         if (await enviarPara(os.id, arquivos)) return;
       }
       abrirCriada(os.id);
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam
@@ -438,23 +440,21 @@ export default function NovaOrdemPage() {
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
             <div className="space-y-3" data-chamado-do-cliente>
-              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-                <input type="checkbox" checked={chamado} data-e-chamado
-                  onChange={(e) => setChamado(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-                <span>
-                  Chamado do cliente
-                  <span className="block text-xs text-ink-muted">O cliente pediu este atendimento. O prazo de atendimento do contrato conta a partir de agora.</span>
-                </span>
-              </label>
-              {chamado && (
-                <FormGrid>
+              <FormGrid>
+                {/* O mesmo nome da OS aberta (Field, linha 158) */}
+                <FormField label="Acordo de atendimento" hint={chamado ? "Chamado do cliente: o prazo conta a partir de agora." : undefined}>
+                  <Select value={chamado ? "contrato" : ""} onChange={(e) => setChamado(e.target.value === "contrato")} data-e-chamado>
+                    <option value="">Sem acordo</option>
+                    <option value="contrato">Prazo do contrato</option>
+                  </Select>
+                </FormField>
+                {chamado && (
                   <FormField label="Chamado aberto em" hint="Preenchido pelo sistema ao salvar. Não pode ser alterado.">
                     {/* Travado: quem preenche é o sistema, então não há hora inválida para avisar ao formulário */}
                     <InputDataHora aria-label="Chamado aberto em" disabled value={new Date(agora).toISOString()} onChange={() => {}} onProblema={() => {}} />
                   </FormField>
-                </FormGrid>
-              )}
+                )}
+              </FormGrid>
             </div>
           )}
         </FormSection>
@@ -527,7 +527,7 @@ export default function NovaOrdemPage() {
           <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
             <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
           </FormField>
-          <FormField label="Observações">
+          <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
             <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
           </FormField>
         </FormSection>
@@ -563,11 +563,11 @@ export default function NovaOrdemPage() {
                 <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
                   onChange={mudarAgenda} onProblema={aoProblemaHora} />
                 {agendarPara && (
-                  <button type="button" onClick={() => mudarAgenda("")} className="text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
+                  <button type="button" onClick={() => mudarAgenda("")} className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
                 )}
                 {!agendarPara && (
                   <button type="button" onClick={() => mudarAgenda(agendaDeHoje(new Date(), horaPadrao))}
-                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
                     Agendar para hoje
                   </button>
                 )}
@@ -576,12 +576,13 @@ export default function NovaOrdemPage() {
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
             valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
             )}
           </FormField>
+            <AvisoConflito quando={agendarPara} tecnicoIds={execucao.tecnicoIds} duracaoMin={detalhes.duracaoMin} />
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (

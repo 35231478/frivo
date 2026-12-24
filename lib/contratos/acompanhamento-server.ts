@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { CAMPOS_PRAZO_ATENDIMENTO_OS } from "@/lib/atendimento/prazo-server";
-import { acompanhamentoDoContrato, situacaoDoPrazo, visitaDaLista, type Acompanhamento, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
+import { acompanhamentoDoContrato, maisRecentePrimeiro, situacaoDoPrazo, visitaDaLista, type Acompanhamento, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
 
 /** Uma linha das listas "Agendamentos" e "Ocorrências" do contrato */
 export interface OsDaLista {
@@ -76,7 +76,7 @@ export async function osDoContrato(
     .sort((a, b) => (a.data ?? "9").localeCompare(b.data ?? "9") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
   return {
     ...acompanhamentoDoContrato(contagem.map((o) => ({ ...o, prevista: o.pmocExecucoes.length > 0 })), agora),
-    listas: { previstas, ocorrencias: avulsas.map((o) => linha(o, false)) },
+    listas: { previstas, ocorrencias: avulsas.map((o) => linha(o, false)).sort(maisRecentePrimeiro) },
     cortada: porVir.length + passadas.length > LIMITE_OS_CONTRATO || avulsas.length >= LIMITE_OS_CONTRATO,
   };
 }

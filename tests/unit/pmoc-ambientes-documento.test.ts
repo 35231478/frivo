@@ -61,6 +61,13 @@ describe("o modelo dos ambientes", () => {
     expect(a.linhas.map((l) => l.ambiente)).toEqual(["Sala 2\nConsultório", "Recepção\nBloco A\nAtendimento ao público"]);
   });
 
+  it("plano de mais de um local: o ambiente vai com o local dos equipamentos dele, em ordem de local", () => {
+    const equipamentos = [{ ...EQUIPAMENTOS[0], id: "x1", patrimonio: "AC-90", setor: null, localizacao: "Copa", unidadeNome: "Matriz" }, { ...EQUIPAMENTOS[0], id: "x2", patrimonio: "AC-91", setor: null, localizacao: "Sala 9", unidadeNome: "Anexo" }];
+    const a = montarAmbientes([amb("a1", "Copa", ""), amb("a2", "Sala 9", ""), amb("a3", "Vazio", "")], equipamentos)!;
+    expect(a.linhas.map((l) => [l.local, l.ambiente, l.equipamentos])).toEqual([["Anexo", "Sala 9", "AC-91"], ["Matriz", "Copa", "AC-90"], ["Sem equipamento no plano", "Vazio", "—"]]);
+    expect(montarAmbientes([amb("a1", "Copa", "")], [equipamentos[0]])!.linhas[0].local).toBeUndefined();
+  });
+
   it("o documento usa só os equipamentos ativos do plano", () => {
     const m = montarDocumento(dados(AMBIENTES));
     expect(m.ambientes!.linhas[0].equipamentos).toBe("AC-03, AC-04");

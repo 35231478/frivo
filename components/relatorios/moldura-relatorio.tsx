@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronsDownUp, ChevronsUpDown, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
+import { MaisDoRelatorio, RECOLHIDO, TITULO_RECOLHIDO, VoltaDoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
@@ -66,25 +67,28 @@ export const TOTAL_PRESO = { "data-total-preso": "" } as const;
 export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, editar, estrela, children }: MolduraRelatorioProps) {
   const quadro = useRef<HTMLElement>(null);
   const { cheia, alternar } = useTelaCheia(() => quadro.current);
-  const icone = "p-2 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
+  const [mais, setMais] = useState(false);
+  const icone = "p-2 max-lg:p-3.5 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
   return (
     <section ref={quadro} className={cn("card flex flex-col", cheia && cn("fixed inset-0 !m-0 rounded-none border-0 bg-white pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]", CAMADA.painelPagina))}
       data-quadro-relatorio={cheia ? "tela-cheia" : "pagina"} {...(cheia && { role: "dialog", "aria-modal": true, "aria-label": titulo })}>
       <header className="flex items-start justify-between gap-3 flex-wrap px-4 pt-3 pb-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className={cn("min-w-0 max-md:w-full", !mais && TITULO_RECOLHIDO)}>
+          <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap">
+            <VoltaDoRelatorio />
             <TituloComEstrela id={estrela ?? id} nome={titulo} editar={editar}><h1 className="text-lg font-semibold text-ink">{titulo}</h1></TituloComEstrela>
-            <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-grupo-relatorio>{grupo}</span>
+            <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted max-md:hidden" data-grupo-relatorio>{grupo}</span>
+            <span className="md:hidden ml-auto"><MaisDoRelatorio aberto={mais} alternar={() => setMais((v) => !v)} /></span>
           </div>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}
-          <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden">
-            <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+          <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", !mais && RECOLHIDO)}>
+            <Link prefetch={false} href={URL_RELATORIOS} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
               <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
             </Link>
             <AcessarOutroRelatorio atual={id} />
           </div>
         </div>
-        <div className="flex items-center gap-1 flex-wrap print:hidden" data-acoes-relatorio>
+        <div className={cn("flex items-center gap-1 flex-wrap print:hidden", !mais && RECOLHIDO)} data-acoes-relatorio>
           {acoes}
           {exportar && <ExportarRelatorio href={exportar} />}
           {niveis && (
@@ -100,7 +104,7 @@ export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, aco
         </div>
       </header>
       {grafico && !cheia && <div className="px-4 py-3 border-t border-surface-border">{grafico}</div>}
-      {pilulas && <div className="flex items-center gap-2 flex-wrap max-md:flex-col max-md:items-start px-4 py-2 bg-surface-alt border-y border-surface-border print:hidden" data-pilulas-relatorio>{pilulas}</div>}
+      {pilulas && <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:[&>*]:shrink-0 px-4 py-2 bg-surface-alt border-y border-surface-border print:hidden" data-pilulas-relatorio>{pilulas}</div>}
       <div className={cn("overflow-auto print:overflow-visible print:max-h-none", !pilulas && "border-t border-surface-border", cheia ? "flex-1 min-h-0 overscroll-contain" : "max-h-[72dvh] rounded-b-xl", carregando && "opacity-60")}
         aria-busy={carregando || undefined} data-rolagem-relatorio>
         {children}

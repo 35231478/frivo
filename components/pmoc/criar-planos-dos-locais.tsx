@@ -39,7 +39,7 @@ export function CriarPlanosDosLocais({ contratoId, nomes }: { contratoId: string
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2" data-locais-sem-plano={nomes.length}>
       <p className="text-sm flex items-center gap-1.5 min-w-0">
-        {textoLocaisSemPlano(nomes)}
+        <span className="min-w-0">{textoLocaisSemPlano(nomes)}</span>
         <Dica rotulo="Planos em rascunho" texto="Um plano por local, já com o cliente, o contrato, a vigência, a frequência, o RT, a ART e os equipamentos ativos do local. Fica em rascunho: confira e publique." />
       </p>
       <Button type="button" size="sm" variant="secondary" loading={criando} onClick={() => void criar()} data-criar-planos-dos-locais>

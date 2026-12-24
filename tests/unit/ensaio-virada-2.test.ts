@@ -3,6 +3,7 @@
  * O que a linha muda num cadastro que já existe, o aviso do cadastro mexido no Frivo depois da importação e o contrato
  * que já existe comparado com a planilha.
  */
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@prisma/client";
 import {
@@ -44,17 +45,17 @@ describe("o que a linha muda num cadastro que já existe", () => {
 });
 
 describe("o contrato que já existe, comparado com a planilha", () => {
-  const rotulo = { tipo: (v: string) => ({ PREVENTIVA: "Manutenção Preventiva", INSTALACAO: "Instalação" }[v] ?? v), periodicidade: (v: string) => ({ MENSAL: "Mensal", TRIMESTRAL: "Trimestral" }[v] ?? v), situacao: (v: string) => ({ ATIVO: "Ativo", ENCERRADO: "Encerrado", SUSPENSO: "Suspenso" }[v] ?? v) };
+  const rotulo = { tipo: (v: string) => ({ PREVENTIVA: "Manutenção Preventiva", INSTALACAO: "Instalação" }[v] ?? v), periodicidade: rotuloPeriodicidade, situacao: (v: string) => ({ ATIVO: "Ativo", ENCERRADO: "Encerrado", SUSPENSO: "Suspenso" }[v] ?? v) };
   const noFrivo = { clienteId: "c1", tipo: "PREVENTIVA", status: "SUSPENSO", periodicidade: "MENSAL", valorMensal: 760, dataInicio: "2025-01-01", dataFim: null, diaVencimento: 10 };
 
   it("Ativo na planilha é o Suspenso que a importação deixou; vazio não compara: igual", () => {
-    expect(diferencasDoContrato(noFrivo, { clienteId: "c1", tipo: "PREVENTIVA", situacao: "ATIVO", periodicidade: "MENSAL", valorMensal: 760, dataInicio: "2025-01-01", diaVencimento: 10 }, rotulo)).toEqual([]);
+    expect(diferencasDoContrato(noFrivo, { clienteId: "c1", tipo: "PREVENTIVA", situacao: "ATIVO", repeticao: { periodicidade: "MENSAL" }, valorMensal: 760, dataInicio: "2025-01-01", diaVencimento: 10 }, rotulo)).toEqual([]);
     expect(diferencasDoContrato(noFrivo, { clienteId: "c1" }, rotulo)).toEqual([]);
     expect(msgContratoIgual("CT-104")).toBe("Já está no Frivo, igual (CT-104): nada a fazer.");
   });
 
   it("reajuste, encerramento e outro cliente: diz o que mudou e onde ajustar", () => {
-    const ds = diferencasDoContrato(noFrivo, { clienteId: "c2", situacao: "ENCERRADO", valorMensal: 794.2, dataFim: "2027-01-31", periodicidade: "TRIMESTRAL", diaVencimento: 5 }, rotulo);
+    const ds = diferencasDoContrato(noFrivo, { clienteId: "c2", situacao: "ENCERRADO", valorMensal: 794.2, dataFim: "2027-01-31", repeticao: { periodicidade: "TRIMESTRAL" }, diaVencimento: 5 }, rotulo);
     expect(ds).toEqual([
       "cliente: é outro CNPJ/CPF na planilha",
       "situação: Suspenso no Frivo, Encerrado na planilha",

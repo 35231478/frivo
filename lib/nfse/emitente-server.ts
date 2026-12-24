@@ -218,6 +218,18 @@ export async function salvarEmitente(p: {
 }
 
 /**
+ * Só o regime tributário (Configurações › Dados da empresa): grava pela mesma rotina dos Dados fiscais, com o resto como
+ * está, então é um dado só e o emissor de NFS-e também é atualizado. Igual ao gravado: não faz nada.
+ */
+export async function salvarRegimeTributario(p: { empresaId: string; usuarioId: string; regime: Regime }) {
+  const { empresa, fiscal } = await carregarTudo(p.empresaId);
+  if (fiscal?.regimeTributario === p.regime) return null;
+  return salvarEmitente({
+    empresaId: p.empresaId, usuarioId: p.usuarioId, inscricaoMunicipal: empresa.inscricaoMunicipal ?? "", dados: { ...dadosDe(fiscal), regimeTributario: p.regime },
+  });
+}
+
+/**
  * Liga no emitente do PlugNotas a busca das NFS-e recebidas (lib/notas-recebidas). Reenvia o cadastro COMPLETO do
  * emitente (com a credencial da prefeitura guardada), como o salvar faz, mais as opções da busca: um PATCH só com elas
  * poderia apagar o que já está lá. Erro do PlugNotas = ErroPlugNotas (quem chama grava e mostra).

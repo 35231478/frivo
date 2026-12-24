@@ -11,7 +11,8 @@ import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { whereListaReceber } from "@/lib/listas/filtros";
-import { parteDaContaReceber, SELECT_RATEIO_PARTE, somaDasPartesReceber, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
+import { categoriaDaConta, chaveDaCategoria } from "@/lib/financeiro/categoria";
+import { idsDoFiltro, parteDaContaReceber, SELECT_RATEIO_PARTE, somaDasPartesReceber, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { posicaoNoConjunto } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
@@ -27,10 +28,25 @@ export interface FiltroListaReceber {
   parte: FiltroClassificacao;
 }
 
+/**
+ * As contas antigas guardam a categoria só no texto, e a tela mostra a do cadastro com o mesmo nome: os textos que valem
+ * pelas categorias do filtro, para a lista filtrada trazer também essas contas.
+ */
+async function textosDaCategoria(empresaId: string, filtro: string | undefined): Promise<string[]> {
+  if (!filtro) return [];
+  const [textos, categorias] = await Promise.all([
+    prisma.contaReceber.groupBy({ by: ["categoria"], where: { empresaId, excluidaEm: null, categoriaId: null, categoria: { not: null } } }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+  ]);
+  const pedidas = new Set(idsDoFiltro(filtro));
+  return textos.flatMap(({ categoria }) => (categoria && categoriaDaConta({ categoria }, categorias) && pedidas.has(chaveDaCategoria({ categoria }, categorias)) ? [categoria] : []));
+}
+
 /** O filtro da tela a partir da URL: período pelo vencimento (com "todo o período"), where e ordem */
 export async function filtroListaReceber(empresaId: string, sp: SP, agora = new Date()): Promise<FiltroListaReceber> {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  return { periodo, where: await ignorarAcento("ContaReceber", empresaId, whereListaReceber(empresaId, sp, periodo, agora) as Prisma.ContaReceberWhereInput), ordem: lerOrdemReceber(sp), parte: { categoria: sp.categoria, centro: sp.centro } };
+  const extras = { textosCategoria: await textosDaCategoria(empresaId, sp.categoria) };
+  return { periodo, where: await ignorarAcento("ContaReceber", empresaId, whereListaReceber(empresaId, sp, periodo, agora, extras) as Prisma.ContaReceberWhereInput), ordem: lerOrdemReceber(sp), parte: { categoria: sp.categoria, centro: sp.centro } };
 }
 
 export interface ConsultaNaOrdem {

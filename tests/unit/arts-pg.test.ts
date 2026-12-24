@@ -276,6 +276,14 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     await prisma.pmoc.create({ data: { id: "p1", empresaId: "e1", clienteId: "c1", unidadeId: "u1", nome: "Plano (fictício)", dataInicio: new Date("2027-01-01"), dataExpiracao: new Date("2027-12-31"), artId: a, artNumero: "SP-40" } });
     const l = await srv.arquivoDaArtDoPlano("e1", a, null);
     expect(l?.nome).toBe("art-sp40.pdf");
+    // O aviso na ficha do plano: em dia, nada; perto de vencer e vencida, com os dias; outra empresa, nada
+    const em = (dias: number) => new Date(`${emDias(dias)}T00:00:00Z`);
+    const aviso = async (termino: Date | null) => { await prisma.art.update({ where: { id: a }, data: { termino } }); return srv.avisoDaArtDoPlano("e1", a, null); };
+    expect(await aviso(em(200))).toBeNull();
+    expect(await aviso(null)).toBeNull();
+    expect(await aviso(em(10))).toMatchObject({ artId: a, situacao: "VENCENDO", dias: 10, termino: emDias(10) });
+    expect(await aviso(em(-84))).toMatchObject({ situacao: "VENCIDA", dias: -84 });
+    expect([await srv.avisoDaArtDoPlano("e2", a, null), await srv.avisoDaArtDoPlano("e1", null, null)]).toEqual([null, null]);
     // Editar o número no cadastro atualiza o espelho do plano
     como();
     expect((await chamar("art", "PUT", { id: a, form: formulario({ clienteId: "c1", numero: "SP-40A", termino: emDias(100) }) })).status).toBe(200);

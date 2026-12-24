@@ -8,6 +8,7 @@
  *  - a célula: os lançamentos que formam um valor da tabela (a linha e a coluna). Somados, dão o próprio valor, porque
  *    saem dos mesmos movimentos e da mesma classificação da tabela (lib/financeiro/dre › classificarMovimentoDre).
  */
+import { compararSemAcento } from "@/lib/ordem-texto";
 import {
   ESTRUTURA_PADRAO, SEM_CATEGORIA_DRE, SEM_GRUPO_DRE, classificarMovimentoDre, estruturaCompleta, linhasDoTotal,
   type BaseDre, type CategoriaDre, type ItemEstruturaDre, type MovimentoDre,
@@ -195,7 +196,7 @@ export function filtrarMovimentosDre<T extends MovimentoComOrigem>(movimentos: r
   });
 }
 
-const alfabeto = (a: OpcaoChip, b: OpcaoChip) => a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" });
+const alfabeto = (a: OpcaoChip, b: OpcaoChip) => compararSemAcento(a.rotulo, b.rotulo);
 
 /** A lista de cada pílula e de cada engrenagem: os valores que os movimentos do ano têm, com o "sem" no fim */
 export function opcoesDaDre(movimentos: readonly MovimentoComOrigem[], categorias: readonly CategoriaDre[], centros: readonly { id: string; nome: string }[],

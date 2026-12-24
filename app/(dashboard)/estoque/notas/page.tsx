@@ -17,14 +17,14 @@ import { Dica } from "@/components/ui/dica";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Notas de compra" };
+export const metadata: Metadata = { title: "Notas de compras" };
 
 const AJUDA = "As NF-e e as NFS-e dos fornecedores: as que chegam da SEFAZ e as importadas pelo XML. Ao lançar, a NF-e vira entrada no estoque e conta a pagar e não se apaga mais.";
 /** `importar` abre a gaveta de importação (o botão Importar NF de compra do Estoque): é da tela, não é filtro */
 const NAVEGACAO = ["importar"] as const;
 
 /**
- * Estoque › Notas de compra, uma lista só (linha 660 das diferenças do Conta Azul): as NF-e que chegam da SEFAZ e as
+ * Estoque › Notas de compras, uma lista só (linha 660 das diferenças do Conta Azul): as NF-e que chegam da SEFAZ e as
  * importadas pelo XML, e as NFS-e tomadas na outra aba (rota: Estoque › visualizar). /financeiro/notas-recebidas traz
  * para cá quem abre esta tela.
  * Também é a tela do atalho "Lançar a partir de NF" de Financeiro › Contas a pagar (`?de=contas-pagar`).
@@ -61,7 +61,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
             ? <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>
             // Quem chega pelo fiscal, sem o Estoque (o contador): o Voltar leva ao Financeiro
             : <Link href="/financeiro" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="financeiro"><ArrowLeft className="w-4 h-4" /> Financeiro</Link>}
-        <TopoListaNotas total={lista.total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} tipo={lista.tipo} ajuda={<Dica texto={AJUDA} rotulo="Notas de compra" lado="direita" />}
+        <TopoListaNotas total={lista.total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} tipo={lista.tipo} ajuda={<Dica texto={AJUDA} rotulo="Notas de compras" lado="direita" />}
           podeAtualizar={cuidaDoFiscal && !!automatica?.busca.ativa} podeReprocessar={cuidaDoFiscal && !!automatica?.busca.ativa && automatica.nfeLigada}
           podeContador={grava && comRecebidas && pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
         {automatica && !doFinanceiro && <PainelBusca busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}

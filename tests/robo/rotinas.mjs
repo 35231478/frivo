@@ -54,6 +54,7 @@ export const CENARIOS = [
 export const ROTINAS = [
   { url: "/api/cron/faturar-contratos" },
   { url: "/api/cron/lembretes-pedido" },
+  { url: "/api/cron/relatorios-em-espera" },
   { url: "/api/cron/arts" },
   { url: "/api/cron/orcamentos-a-fazer" },
   { url: "/api/cron/ocorrencias" },

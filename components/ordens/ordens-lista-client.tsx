@@ -17,6 +17,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
+import { FILTRO_AVISO_CHEGADA, ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { DICA_MATERIAIS_A_CONFERIR, FILTRO_MATERIAIS_A_CONFERIR, ROTULO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { DICA_OS_A_FATURAR, FILTRO_A_FATURAR, ROTULO_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { cn, formatarData, formatarMoeda, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
@@ -117,7 +118,7 @@ function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: st
       {primeira.foto
         ? <img src={primeira.foto} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover shrink-0 border border-surface-border" data-foto-equipe-os />
         : <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />}
-      <span className="line-clamp-2 break-words">{primeira.nome}</span>
+      <span className="truncate">{primeira.nome}</span>
       {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
     </span>
   );
@@ -130,7 +131,7 @@ const CLASSE_PRIORIDADE: Record<string, string> = {
 
 /** Os filtros do painel "Mais filtros" (o período e a busca ficam fora) */
 const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero", "projetoId",
-  "descricao", "marcadorId", "marcadorClienteId", "criadoDe", "criadoAte", "uf", "localizacao", "cep", "chamadoDe", "chamadoAte", "bairro", "cidade", "prazoDe", "prazoAte", "criadorId", "colaboradorId"];
+  "descricao", "marcadorId", "marcadorClienteId", "criadoDe", "criadoAte", "uf", "localizacao", "cep", "chamadoDe", "chamadoAte", "bairro", "cidade", "prazoDe", "prazoAte", "criadorId", "colaboradorId", "aviso"];
 /** A ordem dos filtros na gaveta: primeiro os do Field, na ordem dele; depois os que só o Frivo tem */
 const ORDEM_FILTROS_OS = ["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "solicitacao", "status", "clienteId", "marcadorClienteId", "localizacao", "cep", "bairro", "cidade", "prazoData", "criadorId", "uf", "contratoId",
   "atendimento", "prazo", "colaboradorId"];
@@ -410,6 +411,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <option value={FILTRO_SEM_TECNICO}>Sem técnico</option>
             </select>
           ) },
+          // Só pelo link das Pendências: aparece para dar para tirar
+          ...(get("aviso") === FILTRO_AVISO_CHEGADA ? [{ id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => ROTULO_PENDENCIA_AVISO_CHEGADA, render: () => <span className="text-sm text-ink-muted">{ROTULO_PENDENCIA_AVISO_CHEGADA}</span> }] : []),
           { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDasOrigens(get("origem"))}`, render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
@@ -458,7 +461,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           dica="Atalhos: ← → mudam o período, T volta para hoje." />
       )}
       {!semAgenda && periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
+        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="alvo-44 text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
       )}
       <ContadoresLista contadores={contadores} />
     </div>
@@ -544,14 +547,14 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               // rola para o lado (nenhuma coluna some por falta de espaço), com o número e o Editar presos nas pontas
               { id: "numero", titulo: "Identificador", largura: 140, ordenar: "numero", obrigatoria: true },
               // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
-              { id: "tipo", titulo: "Tipo de OS", largura: 190, ordenar: "tipo" },
+              { id: "tipo", titulo: "Tipo de OS", largura: 170, ordenar: "tipo" },
               { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente" },
               // O local de atendimento (a unidade do cliente); o endereço dele e a descrição ligam em "Colunas"
-              { id: "localizacao", titulo: "Localização", largura: 200, ordenar: "localizacao" },
+              { id: "localizacao", titulo: "Localização", largura: 170, ordenar: "localizacao" },
               { id: "endereco", titulo: "Endereço", largura: 240, oculta: true, classe: "truncate" },
               { id: "descricao", titulo: "Descrição", largura: 240, oculta: true, classe: "truncate" },
               { id: "status", titulo: "Status", largura: 150, ordenar: "status" },
-              { id: "equipe", titulo: "Equipe", largura: 170 },
+              { id: "equipe", titulo: "Equipe", largura: 220 },
               { id: "abertura", titulo: "Abertura", largura: 104, ordenar: "criadoEm" },
               { id: "previsao", titulo: "Prevista", largura: 104, ordenar: "previsaoConclusao" },
               // Escondida por padrão: quase sempre é a própria data prevista (quem liga em Colunas vê a diferença explicada)

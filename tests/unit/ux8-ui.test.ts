@@ -164,6 +164,11 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await montarNova();
     await escolherTipo("Higienização");
     expect(await colaboradores()).not.toContain("Maria Souza");
+    // Nova OS (Field, linha 159): uma linha curta; o atalho só aparece ao pedir
+    expect($("[data-ocultos-competencia]")!.textContent).toContain("sem competência neste tipo de OS");
+    expect($("[data-dica-quem-executa]")).toBeNull();
+    expect($("[data-habilitar-competencia]")).toBeNull();
+    await clicar($("[data-abrir-habilitar]"));
     // o atalho virou o campo COM BUSCA: abrir a lista e clicar no colaborador
     const habilitar = $("[data-habilitar-competencia]");
     expect(habilitar).not.toBeNull();
@@ -185,7 +190,7 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await montarNova(p);
     await escolherTipo("Higienização");
     expect($("[data-ocultos-competencia]")).not.toBeNull();
-    expect($("[data-habilitar-competencia]")).toBeNull();
+    expect($("[data-habilitar-competencia], [data-abrir-habilitar]")).toBeNull();
   });
 
   it("Y3: tipo de OS novo nasce na própria Nova OS e já fica escolhido", async () => {
@@ -270,6 +275,7 @@ describe("G1: data sempre dd/mm/aaaa", () => {
     expect(mascararData("2a5/1")).toBe("25/1");
     expect(brParaIso("31/02/2026")).toBeNull();
     expect(brParaIso("29/02/2028")).toBe("2028-02-29");
+    expect(brParaIso("10/01/0206")).toBeNull();
     expect(isoParaBr("2026-10-23")).toBe("23/10/2026");
 
     const mudou = vi.fn();
@@ -289,6 +295,70 @@ describe("G1: data sempre dd/mm/aaaa", () => {
 
     await digitar(campo, "");
     expect(mudou).toHaveBeenLastCalledWith("");
+  });
+});
+
+describe("G1: data que não existe não vale calada (32ª volta)", () => {
+  const sair = async (c: HTMLInputElement) => act(async () => { c.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+  const aviso = () => $("[data-aviso-data]")?.textContent ?? null;
+
+  it("opcional: volta a última data certa e diz o que houve; o aviso sai ao digitar de novo", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const mudou = vi.fn();
+    await montar(createElement(InputData, { defaultValue: "2026-01-10", onChange: mudou }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    for (const [digitado, mostra] of [["31022026", "31/02/2026"], ["10010206", "10/01/0206"], ["10012", "10/01/2"]]) {
+      await digitar(campo, digitado); await sair(campo);
+      expect(campo.value).toBe("10/01/2026");
+      expect(aviso()).toBe(`${mostra} não é uma data. Ficou 10/01/2026.`);
+    }
+    expect(mudou).not.toHaveBeenCalled();
+    await digitar(campo, "12012026");
+    expect(aviso()).toBeNull();
+    expect(mudou).toHaveBeenLastCalledWith("2026-01-12");
+  });
+
+  it("obrigatória: esvazia, e o formulário recusa em vez de salvar a data de antes; Enter não envia", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const { FormField } = await import("@/components/ui/form-field");
+    const mudou = vi.fn();
+    await montar(createElement(FormField, { label: "Vencimento", required: true, children: createElement(InputData, { defaultValue: "2026-01-10", onChange: mudou }) }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026");
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => { campo.dispatchEvent(enter); });
+    expect(enter.defaultPrevented).toBe(true);
+    expect(mudou).toHaveBeenLastCalledWith("");
+    expect([campo.value, campo.getAttribute("aria-invalid"), aviso()]).toEqual(["", "true", "31/02/2026 não é uma data."]);
+  });
+
+  it("o clique no Salvar que tirou o foco da data errada não grava; o seguinte grava", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const salvou = vi.fn();
+    await montar(createElement("div", null, createElement(InputData, { defaultValue: "2026-01-10" }), createElement("button", { type: "button", onClick: salvou }, "Salvar")));
+    const botao = [...document.querySelectorAll("button")].find((b) => b.textContent === "Salvar")!;
+    const clicar = async (antes?: () => Promise<unknown>) => {
+      await act(async () => { botao.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      await antes?.();
+      await act(async () => { botao.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+    };
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026");
+    await clicar(() => sair(campo));
+    expect(salvou).not.toHaveBeenCalled();
+    expect(aviso()).toContain("Ficou 10/01/2026");
+    await clicar();
+    expect(salvou).toHaveBeenCalledTimes(1);
+  });
+
+  it("a data antiga gravada com ano errado não some de quem só passa pelo campo", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const mudou = vi.fn();
+    await montar(createElement(InputData, { defaultValue: "0206-01-10", onChange: mudou }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await sair(campo);
+    expect([campo.value, aviso()]).toEqual(["10/01/0206", null]);
+    expect(mudou).not.toHaveBeenCalled();
   });
 });
 

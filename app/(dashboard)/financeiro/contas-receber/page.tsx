@@ -9,7 +9,7 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
-import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
+import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoDosCards, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { periodoTela } from "@/lib/periodo";
@@ -44,8 +44,8 @@ export default async function ContasReceberPage({
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (os outros filtros não mexem nos cards)
-  const noPeriodo = condPeriodoVencimento(periodo);
-  const whereCard = (card: string) => ({ empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, noPeriodo ?? {}, condCardPeriodoReceber(card, agora) ?? {}] as object[] });
+  const noPeriodo = condPeriodoDosCards(periodo, sp, "receber");
+  const whereCard = (card: string) => ({ empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, ...noPeriodo, condCardPeriodoReceber(card, agora) ?? {}] as object[] });
   const soma = (card: string) =>
     prisma.contaReceber.aggregate({
       where: whereCard(card),
@@ -89,7 +89,7 @@ export default async function ContasReceberPage({
   // sabe calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
   const consulta = total ? await consultaNaOrdemReceber({ where, ordem, parte }, janela(pagina, porPagina), agora) : null;
   // O período sem nenhuma conta diz quantas há fora dele (a 1ª conta da empresa nova vence no mês seguinte)
-  const noutroPeriodo = total || !noPeriodo ? 0
+  const noutroPeriodo = total || periodo.tipo === "todos" ? 0
     : await prisma.contaReceber.count({ where: (await filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora)).where });
   const doBanco = consulta
     ? await prisma.contaReceber.findMany({
@@ -104,7 +104,7 @@ export default async function ContasReceberPage({
           medicao: { select: { numero: true, avulsa: true, status: true } },
           orcamento: { select: { codigo: true } },
           // Número da parcela (18/12): a vigência do contrato dá o "7/12" da cobrança da competência
-          contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
+          contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true, numero: true } },
@@ -229,7 +229,7 @@ export default async function ContasReceberPage({
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
         aviso: sp.aviso ?? "", boleto: sp.boleto ?? "",
         // PR 6: a Conta da barra, a origem, a data do lançamento, a previsão e a ordem das colunas
-        contas: sp.contas ?? "", origem: sp.origem ?? "", fatura: sp.fatura ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
+        contas: sp.contas ?? "", origem: sp.origem ?? "", fatura: sp.fatura ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "", previsto: sp.previsto === "1" ? "1" : "",
         recDe: sp.recDe ?? "", recAte: sp.recAte ?? "", recorrencia: sp.recorrencia ?? "", cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
         ordem: ordem.chave, dir: ordem.dir,
       }}

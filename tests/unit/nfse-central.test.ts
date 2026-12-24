@@ -5,9 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  acoesDaNota, AMBIENTES_FILTRO, faturasParaEmitir, whereAbertas, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
+  acoesDaNota, acoesDeLeitura, AMBIENTES_FILTRO, faturasParaEmitir, whereAbertas, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
   motivoSemArquivo, rotuloMes, TOM_STATUS_NOTA, whereBusca, whereNotas, wherePeriodo,
 } from "@/lib/nfse/central";
+import { whereFalhaResolvida } from "@/lib/nfse/nota";
 
 const agora = new Date("2026-10-29T12:00:00Z");
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -97,19 +98,17 @@ describe("where", () => {
     ]);
   });
 
-  it("where completo: empresa + período + busca + situação + ambiente (a situação escolhida manda, sem excluir canceladas de novo)", () => {
+  it("where completo: empresa + período + busca + situação + ambiente (sem situação, a cancelada vem junto)", () => {
     const f = lerFiltros({ situacao: "falha", ambiente: "HOMOLOGACAO", q: "x" }, agora);
     const w = whereNotas("e1", f);
     expect(w.empresaId).toBe("e1");
     expect(w.AND[2]).toEqual({ status: { in: ["REJEITADO", "INTERROMPIDO"] } });
-    // Com uma situação escolhida, o corte de canceladas não entra (fica {}); o ambiente vem depois
-    expect(w.AND[3]).toEqual({});
-    expect(w.AND[4]).toEqual({ ambiente: "HOMOLOGACAO" });
-    // Sem situação e sem "Mostrar cancelados": a lista esconde as canceladas por padrão
-    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, { status: { notIn: ["CANCELADO"] } }, {}]);
-    // "Canceladas" (grupo) ou cancelados=1 trazem as canceladas de volta (sem o corte)
-    expect(whereNotas("e1", lerFiltros({ situacao: "canceladas" }, agora)).AND.slice(1)).toEqual([{}, { status: { in: ["CANCELADO"] } }, {}, {}]);
-    expect(whereNotas("e1", lerFiltros({ cancelados: "1" }, agora)).AND.slice(1)).toEqual([{}, {}, {}, {}]);
+    expect(w.AND[3]).toEqual({ ambiente: "HOMOLOGACAO" });
+    // A com falha já reemitida não conta como falha
+    expect(w.AND.at(-1)).toEqual({ NOT: whereFalhaResolvida() });
+    // Linha 722: ao abrir (sem situação), nenhum corte de status; só a falha já resolvida sai
+    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, {}, { NOT: whereFalhaResolvida() }]);
+    expect(whereNotas("e1", lerFiltros({ situacao: "canceladas" }, agora)).AND.slice(1)).toEqual([{}, { status: { in: ["CANCELADO"] } }, {}]);
   });
 
   it("faturas em aberto: só na lista padrão ou na situação delas; ambiente, nº da NFS-e e RPS tiram", () => {
@@ -128,7 +127,7 @@ describe("ações por nota", () => {
 
   it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar (abre a janela de cancelamento); sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false, emitir: null, descartarRascunho: false,
+      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, visualizarAberta: false, excluirAberta: false,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
@@ -147,13 +146,16 @@ describe("ações por nota", () => {
   });
 
   it("cancelada: o PDF e o XML continuam para baixar; de resto, só ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: false, reemitir: null, excluir: false, visualizarAberta: false, excluirAberta: false, emitir: null, descartarRascunho: false });
   });
 
   it("em aberto: emitir pela fatura; com rascunho, descartar; a seleção emite as em aberto e as com falha, uma vez por fatura", () => {
     const aberta = { ...base, status: "EM_ABERTO", temPdf: false, temXml: false };
     expect(acoesDaNota(aberta)).toMatchObject({ emitir: "/financeiro/faturas/m1?nfse=emitir#nfse", descartarRascunho: false, excluir: false, reemitir: null, pdf: false });
     expect(acoesDaNota({ ...aberta, temRascunho: true }).descartarRascunho).toBe(true);
+    // Como no Conta Azul (linha 425): a pronta para envio tem Visualizar e Excluir; o somente leitura não exclui
+    expect(acoesDaNota(aberta)).toMatchObject({ visualizarAberta: true, excluirAberta: true });
+    expect(acoesDeLeitura(acoesDaNota(aberta)).excluirAberta).toBe(false);
     expect(faturasParaEmitir([
       { status: "EM_ABERTO", medicaoId: "m1" }, { status: "REJEITADO", medicaoId: "m1" }, { status: "INTERROMPIDO", medicaoId: "m2" },
       { status: "CONCLUIDO", medicaoId: "m3" }, { status: "CANCELADO", medicaoId: "m4" }, { status: "REJEITADO", medicaoId: null },

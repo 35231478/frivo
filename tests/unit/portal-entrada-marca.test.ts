@@ -114,4 +114,29 @@ describe("os formulários", () => {
     await montar(createElement(PortalLoginForm));
     expect(($("input[name='email']") as HTMLInputElement).value).toBe("vera@colegio.exemplo");
   });
+  it("o e-mail digitado na entrada segue para 'Esqueci minha senha' e volta para a entrada", async () => {
+    const { PortalLoginForm } = await import("@/components/portal/portal-login-form");
+    const { PortalEsqueciSenhaForm } = await import("@/components/portal/portal-esqueci-senha-form");
+    await montar(createElement(PortalLoginForm));
+    ($("input[name='email']") as HTMLInputElement).value = " joana@casa.exemplo ";
+    const link = $("[data-esqueci-senha]")!;
+    link.addEventListener("click", (e) => e.preventDefault());
+    await act(async () => { link.click(); });
+    await act(async () => root.unmount());
+    await montar(createElement(PortalEsqueciSenhaForm));
+    expect(($("input[type='email']") as HTMLInputElement).value).toBe("joana@casa.exemplo");
+    await act(async () => root.unmount());
+    await montar(createElement(PortalLoginForm));
+    expect(($("input[name='email']") as HTMLInputElement).value).toBe("joana@casa.exemplo");
+  });
+});
+
+describe("sem sessão, a entrada volta ao endereço pedido", () => {
+  it("só tela do portal, sem a busca; Início, outro site e telas de entrada ficam com o login puro", async () => {
+    const { loginComDestino } = await import("@/lib/portal/senha-provisoria");
+    expect(loginComDestino("/portal/equipamentos/eq1?_rsc=abc")).toBe("/portal/login?destino=%2Fportal%2Fequipamentos%2Feq1");
+    for (const v of [null, undefined, "", "/portal/dashboard", "/portal/login?destino=x", "/portal/trocar-senha", "//mal.exemplo/portal/x", "/portal//mal.exemplo", "https://mal.exemplo", "/clientes"]) {
+      expect(loginComDestino(v), String(v)).toBe("/portal/login");
+    }
+  });
 });

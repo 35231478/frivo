@@ -166,8 +166,8 @@ export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMen
   return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d, naCompetencia = false, novaFatura = null, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; novaFatura?: { rotulo: string; href: string } | null; menu?: ItemMenuPainel[] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} link={novaFatura} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
+export function SecaoFaturamento({ d, naCompetencia = false, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; menu?: ItemMenuPainel[] }) {
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
@@ -175,7 +175,28 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
     <Painel id="equipe" titulo="Equipe hoje" className={className}>
       {d.linhas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma atividade hoje." /> : (
         <div className="-mx-5 -my-5 overflow-x-auto">
-          <table className="w-full text-sm" data-tabela-equipe>
+          {/* No celular, um cartão por técnico: o nome e o andamento em cima, a atividade atual embaixo */}
+          <ul className="sm:hidden divide-y divide-surface-linha text-sm" data-cartoes-equipe>
+            {d.linhas.map((l) => {
+              const horario = l.atual ? (l.atual.emAndamento ? `Em execução${l.atual.hora ? ` desde ${l.atual.hora}` : ""}` : l.atual.hora ?? "Sem horário") : null;
+              const conteudo = (
+                <>
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium text-ink min-w-0 break-words">{l.nome}</span>
+                    <span className="shrink-0 text-xs text-ink-muted tabular-nums">{l.concluidas} de {l.total} concluídas</span>
+                  </span>
+                  {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
+                  {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                </>
+              );
+              return (
+                <li key={l.chave} data-cartao-equipe={l.chave}>
+                  {l.atual ? <Link href={`/ordens/${l.atual.osId}`} className="block px-5 py-3 active:bg-surface-alt">{conteudo}</Link> : <div className="px-5 py-3">{conteudo}</div>}
+                </li>
+              );
+            })}
+          </ul>
+          <table className="w-full text-sm max-sm:hidden" data-tabela-equipe>
             <thead>
               <tr className="text-left text-xs text-ink-muted border-b border-surface-linha">
                 <th className="font-medium px-5 py-2.5">Técnico</th>

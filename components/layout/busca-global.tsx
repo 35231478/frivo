@@ -158,7 +158,12 @@ export function BuscaGlobal() {
               <div role="listbox" aria-label="Resultados da pesquisa" className="py-1">
                 {grupos.map((g) => (
                   <div key={g.id} role="group" aria-label={g.titulo} data-busca-global-grupo={g.id}>
-                    <p className="px-4 pt-2 pb-1 text-xs font-semibold text-ink-subtle">{g.titulo}</p>
+                    <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-xs font-semibold">
+                      <span className="flex-1 min-w-0 text-ink-subtle">{g.titulo}</span>
+                      {g.verTudo && (
+                        <Link href={g.verTudo} onClick={() => { fechar(); setValor(""); }} className="shrink-0 py-1 text-acento hover:underline" data-busca-global-ver-tudo={g.id}>Ver tudo</Link>
+                      )}
+                    </div>
                     {g.itens.map((item) => {
                       posicao += 1;
                       const i = posicao;

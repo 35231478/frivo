@@ -10,7 +10,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
-import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, produtosSemSaldo, tituloTelaMaterial } from "@/lib/estoque/separacao";
+import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, origemDoMaterial, produtosSemSaldo, tituloTelaMaterial } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -136,7 +136,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       ) : (
         <div className="card overflow-hidden">
           <TabelaPro
-            tela="separacao-os" colunas={COLUNAS_SEPARACAO} atributos={{ "data-tabela-separacao": true }}
+            tela="separacao-os" colunasNoCabecalho colunas={COLUNAS_SEPARACAO} atributos={{ "data-tabela-separacao": true }}
             barra={<span>{materiais.length === 1 ? "1 material" : `${materiais.length} materiais`}</span>}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes>
@@ -147,7 +147,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold text-ink">{m.descricao}</p>
-                          <p className="text-xs text-ink-subtle truncate">{m.item}{m.kitNome ? ` · Kit ${m.kitNome}` : ""}</p>
+                          <p className="text-xs text-ink-subtle truncate">{origemDoMaterial(m.item, m.kitNome)}</p>
                         </div>
                         <StatusPill tom={TOM_SITUACAO_MATERIAL[m.situacao]} tamanho="sm">{LABEL_SITUACAO_MATERIAL[m.situacao]}</StatusPill>
                       </div>
@@ -186,7 +186,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                   material: (
                     <span className="block min-w-0">
                       <span className="block font-medium text-ink truncate">{m.descricao}</span>
-                      <span className="block text-xs text-ink-subtle truncate">{m.item}{m.kitNome ? ` · Kit ${m.kitNome}` : ""}</span>
+                      <span className="block text-xs text-ink-subtle truncate">{origemDoMaterial(m.item, m.kitNome)}</span>
                       {aviso && <span className="text-xs text-atrasado-texto flex items-center gap-1 mt-0.5" data-falta-saldo><AlertTriangle className="w-3.5 h-3.5" /> {aviso}</span>}
                     </span>
                   ),

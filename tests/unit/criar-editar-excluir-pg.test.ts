@@ -88,7 +88,7 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
   /** Cria o registro sem uso, e o uso que segura a exclusão (null = a trava é a situação dele) */
   const CASOS: Record<TipoExcluivel, { tabela: string; criar: () => Promise<any>; usar: (id: string) => Promise<unknown>; motivo: RegExp }> = {
     contrato: { tabela: "contrato", criar: () => prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CT-${++n}`, tipo: "LOCACAO", dataInicio: hoje } }), usar: (id) => os({ contratoId: id }), motivo: /^Em uso: 1 OS\./ },
-    orcamento: { tabela: "orcamento", criar: () => prisma.orcamento.create({ data: { empresaId: "e1", clienteId: "c1", codigo: `ORC-${++n}`, nome: "Split", criadoPorId: "u1", tokenPublico: `t${n}` } }), usar: (id) => prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: hoje } }), motivo: /cancele/ },
+    orcamento: { tabela: "orcamento", criar: () => prisma.orcamento.create({ data: { empresaId: "e1", clienteId: "c1", codigo: `ORC-${++n}`, nome: "Split", criadoPorId: "u1", tokenPublico: `t${n}` } }), usar: (id) => prisma.orcamento.update({ where: { id }, data: { status: "APROVADO", assinadoEm: hoje } }), motivo: /cancele/ },
     obra: { tabela: "projeto", criar: () => prisma.projeto.create({ data: { empresaId: "e1", clienteId: "c1", numero: `OB-${++n}`, titulo: "Obra" } }), usar: async (id) => prisma.projetoOs.create({ data: { empresaId: "e1", projetoId: id, ordemServicoId: (await os({})).id } }), motivo: /^Em uso/ },
     pmoc: { tabela: "pmoc", criar: () => prisma.pmoc.create({ data: { empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: `P${++n}`, dataInicio: hoje, dataExpiracao: hoje } }), usar: (id) => prisma.pmocHistorico.create({ data: { pmocId: id, acao: "Plano publicado" } }), motivo: /publicado/ },
     equipamento: { tabela: "equipamento", criar: () => prisma.equipamento.create({ data: { empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "X" } }), usar: (id) => os({ equipamentoId: id }), motivo: /^Em uso/ },
@@ -104,6 +104,44 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
 
   it("todo tipo que a tela exclui está coberto aqui", () => {
     expect(Object.keys(CASOS).sort()).toEqual(Object.keys(TIPOS_EXCLUIVEIS).sort());
+  });
+
+  it("orçamento enviado, visualizado, recusado ou cancelado sai com o link; o aprovado que foi cancelado fica", async () => {
+    comoGestao();
+    for (const dados of [{ status: "ENVIADO", enviadoEm: hoje }, { status: "ENVIADO", enviadoEm: hoje, visualizadoEm: hoje }, { status: "REPROVADO", enviadoEm: hoje }, { status: "CANCELADO", enviadoEm: hoje }]) {
+      const o = await CASOS.orcamento.criar();
+      await prisma.orcamento.update({ where: { id: o.id }, data: dados });
+      await prisma.orcamentoEvento.create({ data: { empresaId: "e1", orcamentoId: o.id, tipo: "ENVIADO_EMAIL" } });
+      expect((await chamar(R.exclusao, "GET", { tipo: "orcamento", id: o.id })).json).toEqual({ podeExcluir: true, motivo: null, leva: "o link que o cliente recebeu" });
+      expect((await chamar(R.exclusao, "DELETE", { tipo: "orcamento", id: o.id })).status).toBe(200);
+      expect(await prisma.orcamento.count({ where: { id: o.id } })).toBe(0);
+    }
+    const aceito = await CASOS.orcamento.criar();
+    await prisma.orcamento.update({ where: { id: aceito.id }, data: { status: "CANCELADO", assinadoEm: hoje } });
+    expect((await chamar(R.exclusao, "DELETE", { tipo: "orcamento", id: aceito.id })).status).toBe(409);
+  });
+
+  it("contrato recém-salvo sai com as cobranças previstas, que ficam no histórico como excluídas; com boleto, recebimento ou aviso, não", async () => {
+    comoGestao();
+    const conta = (contratoId: string, dados: object = {}) => prisma.contaReceber.create({ data: {
+      empresaId: "e1", clienteId: "c1", contratoId, numero: `CR-${++n}`, descricao: "Mensalidade", valor: 500, status: "PREVISTO", dataVencimento: hoje, ...dados } });
+    const c = await CASOS.contrato.criar();
+    const [a, b] = [await conta(c.id), await conta(c.id, { status: "CANCELADO", canceladaEm: hoje })];
+    expect((await chamar(R.exclusao, "GET", { tipo: "contrato", id: c.id })).json).toEqual({ podeExcluir: true, motivo: null, leva: "as cobranças previstas" });
+    expect((await chamar(R.exclusao, "DELETE", { tipo: "contrato", id: c.id })).status).toBe(200);
+    expect(await prisma.contrato.count({ where: { id: c.id } })).toBe(0);
+    for (const x of [a, b]) {
+      expect(await prisma.contaReceber.findUnique({ where: { id: x.id }, select: { status: true, contratoId: true, excluidaEm: true } })).toEqual({ status: "CANCELADO", contratoId: null, excluidaEm: expect.any(Date) });
+      expect((await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: x.id, tipo: "EXCLUIDA" } }))?.detalhe).toContain(`Contrato ${c.numero} excluído`);
+    }
+    for (const dados of [{ status: "A_RECEBER" }, { valorRecebido: 10 }, { boletoEmitidoEm: hoje }, { notificacaoEnviadaEm: hoje }, { status: "RECEBIDO" }]) {
+      const usado = await CASOS.contrato.criar();
+      await conta(usado.id); await conta(usado.id, dados);
+      const r = await chamar(R.exclusao, "DELETE", { tipo: "contrato", id: usado.id });
+      expect(r.status).toBe(409);
+      expect(r.json.erro).toMatch(/^Em uso/);
+      expect(await prisma.contaReceber.count({ where: { contratoId: usado.id, excluidaEm: null } })).toBe(2);
+    }
   });
 
   for (const tipo of Object.keys(CASOS) as TipoExcluivel[]) {
@@ -287,6 +325,22 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
     expect((await prisma.despesaCampo.findUnique({ where: { id: d.id } })).status).toBe("PENDENTE");
     expect((await prisma.despesaCampoHistorico.findFirst({ where: { despesaId: d.id } })).detalhes).toContain("sem cupom");
     expect((await chamar(R.despesaReabrir, "POST", { id: d.id })).status).toBe(409);
+  });
+
+  it("orçamento aprovado: a OS gerada (duas ligações) e a fatura (uma por item) contam uma vez; a OS ligada só pela origem também segura", async () => {
+    comoGestao();
+    const previa = async (id: string) => (await chamar(R.exclusao, "GET", { tipo: "orcamento", id })).json;
+    const o = await CASOS.orcamento.criar();
+    await os({ orcamentoOrigemId: o.id, orcamentos: { create: { orcamentoId: o.id } } });
+    const linha = { descricao: "Instalação", tipo: "SERVICO", quantidade: 1, valorUnitario: 10, valorTotal: 10, orcamentoId: o.id };
+    await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: "FT-EX", tokenPublico: "tk-ex", itens: { create: [linha, linha] } } });
+    expect((await previa(o.id)).motivo).toBe("Em uso: 1 OS e 1 fatura. Para tirar da rotina, cancele.");
+    await os({ orcamentos: { create: { orcamentoId: o.id } } });
+    expect((await previa(o.id)).motivo).toMatch(/^Em uso: 2 OS e 1 fatura\./);
+
+    const soOrigem = await CASOS.orcamento.criar();
+    await os({ orcamentoOrigemId: soOrigem.id });
+    expect((await previa(soOrigem.id)).motivo).toMatch(/^Em uso: 1 OS\./);
   });
 
   it("modelo de etapas muda de nome (sem repetir), a legenda da foto do orçamento se corrige no rascunho e a foto do perfil sai", async () => {

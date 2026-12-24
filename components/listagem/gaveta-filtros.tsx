@@ -123,13 +123,13 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
     setAberta(false);
   }
   const porQueNaoSalva = nadaLigado ? "Nenhum filtro aplicado" : cheio ? `Limite de ${MAX_FILTROS_SALVOS} filtros salvos` : null;
-  const botaoDoCartao = "p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt";
+  const botaoDoCartao = "p-1.5 max-lg:p-3.5 max-lg:-my-2 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt";
 
   return (
     <>
       <button
         type="button" onClick={() => setAberta(true)} aria-haspopup="dialog" aria-expanded={aberta} data-abrir-filtros
-        className={cn("shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap",
+        className={cn("shrink-0 inline-flex items-center gap-1.5 h-9 max-lg:min-h-11 px-3 rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap",
           ativos ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-primary-200 text-primary-700 hover:bg-primary-50", className)}
       >
         <Filter className="w-4 h-4" aria-hidden /> Filtrar
@@ -150,7 +150,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
         rodape={
           <div className="flex items-center justify-between gap-2 w-full">
             <button type="button" onClick={limparTodos} disabled={nadaLigado} title={nadaLigado ? "Nenhum filtro aplicado" : undefined} data-limpar-gaveta
-              className="text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline">
+              className="max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline">
               Limpar filtros
             </button>
             <button type="button" onClick={() => setAberta(false)} className="btn-primary" data-fechar-gaveta-filtros>Ver a lista</button>

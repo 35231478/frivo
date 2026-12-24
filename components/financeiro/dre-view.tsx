@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
+import { chaveHojeBR } from "@/lib/fuso";
 import { analiseHorizontal, analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
   PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre, tituloColunaDre,
@@ -57,6 +58,17 @@ export function DreView(p: DreViewProps) {
   const [av, setAv] = useState(false);
   const [ah, setAh] = useState(false);
   const [fechados, setFechados] = useState<Set<string>>(new Set());
+  const [maisFiltros, setMaisFiltros] = useState(false);
+  // Celular: cabem dois períodos ao lado da primeira coluna. A tabela abre no de hoje, não no primeiro do ano
+  const tela = useRef<HTMLDivElement>(null);
+  const periodoDeHoje = p.colunas.find((c) => c.de <= chaveHojeBR() && chaveHojeBR() <= c.ate)?.de;
+  useEffect(() => {
+    if (!periodoDeHoje || !window.matchMedia("(max-width: 767.98px)").matches) return;
+    const rolagem = tela.current?.querySelector<HTMLElement>("[data-rolagem-relatorio]");
+    const coluna = rolagem?.querySelector<HTMLElement>(`[data-coluna-periodo="${periodoDeHoje}"]`);
+    const primeira = rolagem?.querySelector<HTMLElement>("thead th");
+    if (rolagem && coluna && primeira) rolagem.scrollLeft = coluna.offsetLeft - primeira.offsetWidth;
+  }, [periodoDeHoje]);
   const [celula, setCelula] = useState<string | null>(null);
   const ir = (m: Partial<ParamsDre>) => iniciar(() => router.push(hrefDreFiltrada(p.base, { ...p.params, ...m })));
   const alternar = (k: string) => setFechados((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -107,23 +119,33 @@ export function DreView(p: DreViewProps) {
   };
 
   return (
-    <div className="space-y-3" data-relatorio-dre={p.base}>
-      <div className="flex flex-wrap items-end gap-3 print:hidden" data-barra-dre>
+    <div ref={tela} className="space-y-3" data-relatorio-dre={p.base}>
+      <div className={cn("flex flex-wrap items-end gap-3 max-md:gap-x-1.5 print:hidden", !maisFiltros && "max-md:[&_[data-filtro-extra]]:hidden")} data-barra-dre>
+        <div className="contents" data-filtro-extra>
         <EscolhaRelatorio rotulo="Filtrar período por" dado="por" valor={p.params.por} travado={p.base === "caixa"} aoEscolher={(por) => ir({ por })}
           opcoes={POR.map((valor) => ({ valor, rotulo: ROTULO_FILTRO_PERIODO[valor] }))} />
+        </div>
         <AnoComSetas ano={p.params.ano} ir={(ano) => ir({ ano })} />
+        <div className="contents" data-filtro-extra>
         <EscolhaRelatorio rotulo="Periodicidade" dado="periodicidade" valor={p.params.periodicidade} aoEscolher={(periodicidade) => ir({ periodicidade, meses: null })}
           opcoes={PERIODICIDADES.map((valor) => ({ valor, rotulo: ROTULO_PERIODICIDADE[valor] }))} />
+        </div>
         <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
-        <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
+        <button type="button" onClick={() => setMaisFiltros((v) => !v)} aria-expanded={maisFiltros} data-mais-filtros-dre
+          className="md:hidden inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-surface-border bg-white text-sm font-semibold text-ink">
+          Mais filtros <ChevronDown className={cn("w-4 h-4", maisFiltros && "rotate-180")} aria-hidden />
+        </button>
+        <div className="contents" data-filtro-extra>
+        <label className="inline-flex items-center gap-2 text-sm text-ink h-9 max-lg:min-h-11">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>
-        <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
+        <label className="inline-flex items-center gap-2 text-sm text-ink h-9 max-lg:min-h-11">
           <input type="checkbox" checked={ah} onChange={(e) => setAh(e.target.checked)} data-analise-horizontal /> Análise horizontal
         </label>
+        </div>
       </div>
 
-      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Fluxo de caixa"} carregando={carregando}
+      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Visão de caixa"} carregando={carregando}
         sub={<span className="inline-flex items-center gap-1.5" data-legenda-dre>{SUB[p.params.por]} <Dica rotulo="De onde vem cada seção" texto={AJUDA_SECOES} /></span>}
         exportar={(formato) => hrefExportarDre(p.base, p.params, formato)}
         niveis={{ tudoAberto, alternar: () => setFechados(tudoAberto ? new Set(queAbrem) : new Set()), vazio: !queAbrem.length }}

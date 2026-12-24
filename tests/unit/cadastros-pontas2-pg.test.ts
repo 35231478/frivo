@@ -234,8 +234,8 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     expect((await lista("?q=11.222.333")).total).toBe(3);
     expect((await lista("?q=55666777")).total).toBe(0); // o CNPJ da outra empresa não atravessa
 
-    expect(await rota("api/compras/notas/[id]/impacto", "GET", undefined, { id: "nfLanc" })).toEqual({ status: 200, json: { bloqueio: "Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque.", avisos: [] } });
-    expect(await rota("api/compras/notas/[id]", "DELETE", { motivo: "x" }, { id: "nfLanc" })).toEqual({ status: 409, json: { erro: "Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque." } });
+    expect(await rota("api/compras/notas/[id]/impacto", "GET", undefined, { id: "nfLanc" })).toEqual({ status: 200, json: { bloqueio: "Nota já lançada não se descarta: use Devolver ao fornecedor, na nota.", avisos: [] } });
+    expect(await rota("api/compras/notas/[id]", "DELETE", { motivo: "x" }, { id: "nfLanc" })).toEqual({ status: 409, json: { erro: "Nota já lançada não se descarta: use Devolver ao fornecedor, na nota." } });
     expect((await rota("api/compras/notas/[id]", "DELETE", {}, { id: "nfE2" })).status).toBe(404);
     expect(await prisma.notaCompraDescarte.count()).toBe(0);
 

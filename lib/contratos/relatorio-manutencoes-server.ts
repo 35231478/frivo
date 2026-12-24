@@ -4,6 +4,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { periodoDaOs } from "@/lib/pmoc-cronograma";
 import { SELECT_COMECOU } from "@/lib/os/comecou";
 import { osAtrasada } from "@/lib/os/prazo-execucao";
+import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 
 /**
  * Contratos › Relatório de manutenções: um item por contrato ATIVO com manutenção prevista no mês.
@@ -47,7 +48,7 @@ export async function manutencoesDoMes(empresaId: string, ano: number, mes: numb
     doPlano.set(cid, g);
   }
 
-  const doMes = contratos.filter((c) => doPlano.has(c.id) || (c.recorrencia && ehOcorrencia(c.dataInicio, ano, mes, intervaloMeses(c.frequenciaRecorrencia ?? c.periodicidade))));
+  const doMes = contratos.filter((c) => doPlano.has(c.id) || (c.recorrencia && ehOcorrencia(c.dataInicio, ano, mes, c.frequenciaRecorrencia ? intervaloMeses(c.frequenciaRecorrencia) : passoCobranca(c))));
   const ids = doMes.map((c) => c.id);
   const osDoPlano = [...new Set([...doPlano.values()].flatMap((g) => [...g.osIds]))];
 
@@ -100,7 +101,7 @@ export async function manutencoesDoMes(empresaId: string, ano: number, mes: numb
     const ultima = ultimaPorContrato.get(c.id);
     return {
       contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente), clienteId: c.cliente.id,
-      periodicidade: c.periodicidade, valorMensal: c.valorMensal ? Number(c.valorMensal) : null,
+      periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses, valorMensal: c.valorMensal ? Number(c.valorMensal) : null,
       /** De onde vem a manutenção do mês: o plano ligado ou a recorrência antiga (que não gera mais OS) */
       origem: plano ? ("PLANO" as const) : ("RECORRENCIA_ANTIGA" as const),
       statusMes, progresso,

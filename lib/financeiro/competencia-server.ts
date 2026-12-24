@@ -24,6 +24,8 @@ import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type En
 import { noPeriodo } from "@/lib/financeiro/movimentos";
 import { mudancasDaEmpresa } from "@/lib/financeiro/renegociacao-competencia-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerDespesas, lerParcelasPagar, lerParcelasReceber, lerRateios, lerReceitas } from "@/lib/financeiro/leitura-direta";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 const somaCentavos = (valores: readonly unknown[]) => valores.reduce<number>((t, v) => t + Math.round(Number(v) * 100), 0) / 100;
@@ -32,9 +34,6 @@ export const filtrosCompetenciaDaUrl = (sp: ParamsUrl): FiltrosCompetencia => ({
   busca: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem),
   card: cardCompetencia(um(sp.card)),
 });
-
-/** Os pagamentos que valem, com o que mudaram no total da conta */
-const BAIXAS_PAGAR = { where: PAGAMENTO_VALENDO, select: { jurosMulta: true, desconto: true } } as const;
 
 const TEM_ENCARGO_RECEBER = { OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }, { tarifa: { gt: 0 } }] };
 const TEM_ENCARGO_PAGAR = { OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }] };
@@ -101,25 +100,17 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const mudancas = await mudancasDaEmpresa(empresaId, db);
   const renegociadasNoPeriodo = [...mudancas].filter(([, m]) => m.partes.some((x) => noPeriodo(x.dia, dias))).map(([id]) => id);
 
-  const [receber, pagar, encargos] = await Promise.all([
-    db.contaReceber.findMany({
+  // Só os ids pelo filtro; as colunas, as parcelas e o rateio vêm em leituras diretas (leitura-direta)
+  const [idsReceber, idsPagar, encargos] = await Promise.all([
+    idsDe(db.contaReceber.findMany({
       where: {
         // O OR da renegociação e o da data, cada um no seu AND
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
         AND: [NAO_E_RENEGOCIACAO, renegociadasNoPeriodo.length ? { OR: [ondeCompetenciaDaReceita(periodo), { id: { in: renegociadasNoPeriodo } }] } : ondeCompetenciaDaReceita(periodo)],
       },
-      select: {
-        id: true, numero: true, descricao: true, valor: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
-        parcelaTotal: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, refAno: true, refMes: true,
-        projetoMedicaoId: true, projetoRetencao: true, categoriaId: true, categoria: true, centroCustoId: true,
-        cliente: { select: { nome: true, nomeFantasia: true } },
-        medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
-        projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
-        rateios: SELECT_RATEIO_PARTE,
-        parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: { valor: true } },
-      },
-    }),
-    db.contaPagar.findMany({
+      select: { id: true },
+    })),
+    idsDe(db.contaPagar.findMany({
       where: {
         empresaId,
         // O parcelado entra pela 1ª parcela (o lançamento); as outras não (lib/financeiro/competencia.ts). Com a 1ª
@@ -140,15 +131,15 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
           },
         ],
       },
-      select: {
-        id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
-        lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }, pagamentos: BAIXAS_PAGAR,
-        recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, categoriaId: true, centroCustoId: true,
-        rateios: SELECT_RATEIO_PARTE,
-        ...FORNECEDOR_DA_CONTA,
-      },
-    }),
+      select: { id: true },
+    })),
     encargosDasBaixas(empresaId, periodo, db),
+  ]);
+  const [receber, pagar, parcelasReceber, parcelasPagar, rateiosReceber, rateiosPagar, folha] = await Promise.all([
+    lerReceitas(empresaId, idsReceber, db), lerDespesas(empresaId, idsPagar, db),
+    lerParcelasReceber(empresaId, idsReceber, db), lerParcelasPagar(empresaId, idsPagar, db),
+    lerRateios(empresaId, "receber", idsReceber, db), lerRateios(empresaId, "pagar", idsPagar, db),
+    folhaOculta(empresaId, opts.semFolha, db),
   ]);
 
   const filtros = filtrosCompetenciaDaUrl(sp);
@@ -156,25 +147,21 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const dir = um(sp.dir) === "desc" ? "desc" : "asc";
   // O rateio de cada conta (com filtro de categoria ou centro, a linha mostra e soma só a parte filtrada)
   const rateioDe = new Map<string, LinhaRateio[]>(encargos.rateios);
-  for (const r of receber) rateioDe.set(`receber:${r.id}`, linhasDoRateio(r.rateios));
-  for (const d of pagar) rateioDe.set(`pagar:${d.id}`, linhasDoRateio(d.rateios));
+  for (const [id, r] of rateiosReceber) rateioDe.set(`receber:${id}`, r);
+  for (const [id, r] of rateiosPagar) rateioDe.set(`pagar:${id}`, r);
   const c = montarCompetencia({
-    receitas: receber.filter((r) => r.status !== "PARCELADO" || r.parcelas.length > 0).map(({ parcelas, rateios, ...r }) => ({
-      ...r, rateio: classificacaoDoRateio(rateios), nome: nomeDoCliente(r.cliente),
-      origemFrivo: origemComLink({
-        ...r, medicaoNumero: r.medicao?.numero, medicaoAvulsa: r.medicao?.avulsa, orcamentoCodigo: r.orcamento?.codigo,
-        contratoNumero: r.contrato?.numero, projetoNumero: r.projeto?.numero, projetoMedicaoNumero: r.projetoMedicao?.numero ?? null,
-      }),
-      valorLancamento: r.status === "PARCELADO" ? somaCentavos(parcelas.map((p) => p.valor)) : null,
+    receitas: receber.filter((r) => r.status !== "PARCELADO" || parcelasReceber.has(r.id)).map((r) => ({
+      ...r, rateio: classificacaoDoRateio(rateiosReceber.get(r.id) ?? []), nome: nomeDoCliente(r.cliente), origemFrivo: origemComLink(r),
+      valorLancamento: r.status === "PARCELADO" ? somaCentavos(parcelasReceber.get(r.id) ?? []) : null,
     })),
     mudancas,
     // O pagamento com juros ou desconto muda o total da conta: a competência fica com o valor do lançamento
-    despesas: pagar.map(({ parcelas, pagamentos, rateios, ...d }) => ({
-      ...d, rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
-      valorLancamento: parcelas.length ? somaCentavos(parcelas.map(valorDoLancamentoPagar)) : null,
+    despesas: pagar.map(({ pagamentos, ...d }) => ({
+      ...d, rateio: classificacaoDoRateio(rateiosPagar.get(d.id) ?? []), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
+      valorLancamento: parcelasPagar.has(d.id) ? somaCentavos(parcelasPagar.get(d.id)!.map(valorDoLancamentoPagar)) : null,
     })),
     encargos: encargos.itens,
-    dias, filtros, ordem, dir, folha: await folhaOculta(empresaId, opts.semFolha, db),
+    dias, filtros, ordem, dir, folha,
     rateioDaLinha: (l) => rateioDe.get(`${l.lista}:${l.contaId}`),
     parte: (l) => parteFiltrada(l.valor, rateioDe.get(`${l.lista}:${l.contaId}`), filtros, !!l.encargo),
   });

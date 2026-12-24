@@ -4,9 +4,10 @@ import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
+import { BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Trash2, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
@@ -24,6 +25,7 @@ import { BarraFiltros, FiltroBusca, inputFiltro, textoEtiqueta } from "@/compone
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
@@ -130,13 +132,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
+    <ResumoLancamento repete={l.repeticao} descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
       extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
       {l.condicao}
-      {l.repeticao && <Repeat className="w-3.5 h-3.5" aria-label="Repetição" data-repeticao />}
     </span>
   );
 
@@ -172,7 +173,6 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     <div className="space-y-3" data-lista-competencia>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><CalendarRange className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Competência</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -200,9 +200,10 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         </div>
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        periodo={<BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
         filtros={[
           { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
@@ -226,7 +227,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         ]}
       />
 
-      <FaixaResumo itens={itensFaixa} ativo={card} unidade={["lançamento", "lançamentos"]}
+      <FaixaResumo itens={itensFaixa} ativo={card || "TOTAL"} unidade={["lançamento", "lançamentos"]}
         onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       <div className="card overflow-hidden">
@@ -234,18 +235,18 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
-            tela="competencia"
+            tela="competencia" colunasNoCabecalho
             atributos={{ "data-tabela-competencia": true }}
             ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
             barra={comSelecao ? barraSelecao : null}
             colunas={[
               // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-              { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
+              { id: "competencia", titulo: "Competência", largura: 124, obrigatoria: true, ordenar: "competencia" },
               // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
-              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem", saiSemEspaco: 1 },
-              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
-              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
+              { id: "origem", titulo: "Origem do lançamento", largura: 200, ordenar: "origem", saiSemEspaco: 1, dica: "De onde o lançamento veio: venda, compra ou lançamento financeiro.", dicaVisivel: true },
+              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
+              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 96, alinhar: "direita" },
             ]}
@@ -321,6 +322,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>
+      </PainelDaLista>
 
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
       {marcadas.length > 0 && (

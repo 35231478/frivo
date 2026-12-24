@@ -18,7 +18,7 @@ import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { lerNfe } from "@/lib/compras/nfe";
-import { avisoCusto, converterItem, formatarPct, margemSobreVenda, markupSobreCusto, precoPorMargem } from "@/lib/estoque/preco";
+import { avisoCusto, converterItem, unidadeTributavelDoProduto, formatarPct, margemSobreVenda, markupSobreCusto, precoPorMargem } from "@/lib/estoque/preco";
 import type { Banco } from "./helpers/banco-memoria";
 
 const db = vi.hoisted(() => ({ t: {}, escritas: [], seq: 0 }) as unknown as Banco);
@@ -412,5 +412,16 @@ describe("empresa e permissão", () => {
     logar(permissoesTotais(), "e2");
     expect((await conciliarApi(id, [{ itemId: gas.id, produtoId: "pB", fator: 13.6 }])).status).toBe(404);
     expect(gas).toMatchObject({ produtoId: null, fatorConversao: 1 });
+  });
+});
+
+describe("unidade tributável da nota → produto", () => {
+  it("a embalagem do fornecedor (CX, PC) não vai para o produto em outra unidade; a de verdade vai", () => {
+    expect(unidadeTributavelDoProduto("CX", "CX", "un")).toBeNull();
+    expect(unidadeTributavelDoProduto("PC", "pc", "un")).toBeNull();
+    expect(unidadeTributavelDoProduto("UN", "CX", "un")).toBe("UN");
+    expect(unidadeTributavelDoProduto("KG", "UN", "kg")).toBe("KG");
+    expect(unidadeTributavelDoProduto("PC", "PC", "PC")).toBe("PC");
+    expect(unidadeTributavelDoProduto(null, "CX", "un")).toBeNull();
   });
 });

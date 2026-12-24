@@ -136,6 +136,31 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
     expect((contratos as any[]).filter((c) => c.reajusteRecente).map((c) => [c.id, c.reajusteRecente.de, c.reajusteRecente.para, c.reajusteRecente.percentual])).toEqual([["ct-ativo", 950, 1000, 4.5]]);
   });
 
+  it("filtro Serviço (361): acha pelo serviço da nota ou por qualquer item, e as opções são os serviços dos contratos da empresa, também o inativo", async () => {
+    logarComo(sessao);
+    await prisma.servico.createMany({ data: [
+      { id: "sv-nota", empresaId: "e1", nome: "Só na nota" },
+      { id: "sv-segundo", empresaId: "e1", nome: "Segundo item", ativo: false },
+      { id: "sv-solto", empresaId: "e1", nome: "Sem contrato" },
+      { id: "sv-vizinha", empresaId: "e2", nome: "Da vizinha" },
+    ] });
+    await prisma.contrato.update({ where: { id: "ct-vencendo" }, data: { servicoId: "sv-nota" } });
+    await prisma.contrato.update({ where: { id: "ct-vizinha" }, data: { servicoId: "sv-vizinha" } });
+    await prisma.contratoItem.createMany({ data: [
+      { contratoId: "ct-trimestral", servicoId: "sv-nota", descricao: "Primeiro", quantidade: 1, valorUnitario: 600, ordem: 0 },
+      { contratoId: "ct-trimestral", servicoId: "sv-segundo", descricao: "Segundo", quantidade: 1, valorUnitario: 300, ordem: 1 },
+    ] });
+    const lista = async (servicoId: string) => { const r: any = await abrirLista({ servicoId }); return { ids: r.contratos.map((c: any) => c.id).sort(), total: r.total }; };
+    expect(await lista("sv-nota")).toEqual({ ids: ["ct-trimestral", "ct-vencendo"], total: 2 });
+    expect(await lista("sv-segundo")).toEqual({ ids: ["ct-trimestral"], total: 1 });
+    expect(await lista("sv-solto")).toEqual({ ids: [], total: 0 });
+    expect(await lista("sv-vizinha")).toEqual({ ids: [], total: 0 });
+    const opcoes = ((await abrirLista()) as any).opcoesServicos.map((o: any) => o.value);
+    expect(opcoes).toEqual(expect.arrayContaining(["sv-nota", "sv-segundo"]));
+    expect(opcoes).not.toContain("sv-solto");
+    expect(opcoes).not.toContain("sv-vizinha");
+  });
+
   it("Atualizar contratos: a vigência dos escolhidos, só da empresa; mais de 100 é recusado", async () => {
     logarComo(sessao);
     const { GET } = await import("@/app/api/contratos/renovacao/route");

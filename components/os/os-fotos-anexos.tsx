@@ -33,6 +33,7 @@ import { conferirAnexoDaOs, MAX_IMAGEM_VIDEO, MSG_IMAGEM_GRANDE, MSG_VIDEO_NAO_E
 import { enviarAnexoDaOs, novoEnvioDeAnexo, type EnvioDeAnexo } from "@/lib/os/enviar-anexo";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
+const ACCEPT_FOTO = "image/*,.heic,.heif";
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 const ACCEPT_VIDEO = "video/*,.mp4,.m4v,.mov,.3gp,.webm";
 
@@ -81,7 +82,16 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const router = useRouter();
   const podeEditar = pode("ordens", "editar");
   const [galeria, setGaleria] = useState<Galeria>(inicial);
-  const [enviarFoto, setEnviarFoto] = useState<{ referencia: string } | null>(null);
+  const [enviarFoto, setEnviarFoto] = useState<{ referencia: string; arquivos: File[] } | null>(null);
+  // "Foto do serviço" abre direto a escolha do arquivo; a janela vem depois, já com as fotos (24/12: eram duas telas)
+  const inputFoto = useRef<HTMLInputElement>(null);
+  const referenciaDaFoto = useRef("");
+  function pedirFoto(referencia: string) { referenciaDaFoto.current = referencia; inputFoto.current?.click(); }
+  function escolherFotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const arquivos = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (arquivos.length) setEnviarFoto({ referencia: referenciaDaFoto.current, arquivos });
+  }
   const [legendaDe, setLegendaDe] = useState<FotoGaleria | null>(null);
   const [lightbox, setLightbox] = useState<{ secao: string; indice: number } | null>(null);
   const [excluidos, setExcluidos] = useState(0);
@@ -176,6 +186,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   // Os campos de arquivo e o andamento, nos dois desenhos da aba
   const envioDeAnexo = podeEditar ? (
     <>
+      <input ref={inputFoto} type="file" multiple accept={ACCEPT_FOTO} onChange={escolherFotos} className="hidden" aria-label="Arquivo da foto" data-escolher-foto />
       <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={escolherAnexos} className="hidden" aria-label="Arquivo do documento" />
       <input ref={inputVideo} type="file" multiple accept={ACCEPT_VIDEO} onChange={escolherAnexos} className="hidden" aria-label="Arquivo do vídeo" />
       <SituacaoDoEnvio envio={envioDoc} />
@@ -198,7 +209,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
         </div>
         {podeEditar && (
           <div className="flex flex-col sm:flex-row gap-2">
-            <Button onClick={() => setEnviarFoto({ referencia: "" })} data-adicionar-foto><Camera className="w-4 h-4" aria-hidden="true" /> Adicionar foto</Button>
+            <Button onClick={() => pedirFoto("")} data-adicionar-foto><Camera className="w-4 h-4" aria-hidden="true" /> Adicionar foto</Button>
             <Button variant="secondary" onClick={() => inputDoc.current?.click()} loading={envioDoc.enviando} data-adicionar-documento>
               <Upload className="w-4 h-4" aria-hidden="true" /> Adicionar anexo
             </Button>
@@ -218,7 +229,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
           <SecaoFotos
             key={s.chave} secao={s} podeEditar={podeEditar}
             onAbrir={(indice) => setLightbox({ secao: s.chave, indice })}
-            onAdicionar={() => setEnviarFoto({ referencia: s.chave })}
+            onAdicionar={() => pedirFoto(s.chave)}
             onExcluir={excluirFoto}
             onEditarLegenda={setLegendaDe}
             onNoRelatorio={marcarNoRelatorio}
@@ -272,7 +283,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
       )}
       {enviarFoto && (
         <ModalEnviarFoto
-          osId={osId} equipamentos={galeria.equipamentos} referenciaInicial={enviarFoto.referencia}
+          osId={osId} equipamentos={galeria.equipamentos} referenciaInicial={enviarFoto.referencia} arquivosIniciais={enviarFoto.arquivos}
           onFechar={() => setEnviarFoto(null)}
           onEnviadas={(fs, fechar) => {
             setGaleria((g) => ({ ...g, fotos: [...g.fotos, ...fs.filter((f) => !g.fotos.some((x) => x.chave === f.chave))] }));
@@ -308,7 +319,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     <div className="space-y-4" data-fotos-anexos data-anexos-field>
       <ListaDeAnexos galeria={galeria} secoes={secoes} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={envioDoc.enviando} envio={envioDeAnexo}
         relatorios={relatorios} abrirRelatorios={abrirRelatorios}
-        onFoto={(referencia) => setEnviarFoto({ referencia })} onDocumento={() => inputDoc.current?.click()} onVideo={() => inputVideo.current?.click()}
+        onFoto={pedirFoto} onDocumento={() => inputDoc.current?.click()} onVideo={() => inputVideo.current?.click()}
         onAbrirFoto={(f) => { const s = secoes.find((x) => x.fotos.some((y) => y.chave === f.chave)); if (s) setLightbox({ secao: s.chave, indice: s.fotos.findIndex((y) => y.chave === f.chave) }); }}
         onExcluirDocumento={excluirDocumento} onExcluir={excluirFoto} onEditarLegenda={setLegendaDe} onNoRelatorio={marcarNoRelatorio} />
       {podeEditar && <AnexosExcluidos origem="OS" donoId={osId} versao={excluidos} aoRecuperar={recuperado} />}
@@ -436,14 +447,15 @@ function NoRelatorio({ foto: f, podeEditar, onMudar }: { foto: FotoGaleria; pode
 
 interface FotoEscolhida { nome: string; dataUrl: string }
 /** Foto nova (uma ou várias): escolher a imagem (comprimida no navegador), a QUE SE REFERE e a legenda — os três obrigatórios. */
-function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEnviadas }: {
-  osId: string; equipamentos: Galeria["equipamentos"]; referenciaInicial: string;
+function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, arquivosIniciais, onFechar, onEnviadas }: {
+  osId: string; equipamentos: Galeria["equipamentos"]; referenciaInicial: string; arquivosIniciais: File[];
   onFechar: () => void; onEnviadas: (fotos: FotoGaleria[], fechar: boolean) => void;
 }) {
   const [imagens, setImagens] = useState<FotoEscolhida[]>([]);
   const trocar = useRef(false);
   const [lendo, setLendo] = useState(false);
-  const [referencia, setReferencia] = useState(referenciaInicial);
+  // Sem equipamento na OS só existe uma resposta: ela já vem escolhida
+  const [referencia, setReferencia] = useState(referenciaInicial || (equipamentos.length ? "" : REFERENCIA_GERAL));
   const [legenda, setLegenda] = useState("");
   const [enviando, setEnviando] = useState(0);
   const [tentou, setTentou] = useState(false);
@@ -453,9 +465,25 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
   const legendaOk = !!limparLegenda(legenda);
   const faltas = [!imagens.length && "Escolha a foto.", !referencia && MSG_REFERENCIA, !legendaOk && MSG_LEGENDA].filter(Boolean) as string[];
 
-  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+  // O que foi escolhido antes de a janela abrir; o cursor vai ao que falta preencher
+  const campoReferencia = useRef<HTMLSelectElement>(null), campoLegenda = useRef<HTMLInputElement>(null);
+  const iniciou = useRef(false);
+  /** Janela fechada enquanto a foto é preparada: nada mais entra nela */
+  const aberta = useRef(true);
+  useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
+  useEffect(() => {
+    if (iniciou.current) return;
+    iniciou.current = true;
+    void preparar(arquivosIniciais).then(() => { if (aberta.current) (referencia ? campoLegenda : campoReferencia).current?.focus(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = [...(e.target.files ?? [])];
     e.target.value = "";
+    void preparar(arquivos);
+  }
+  async function preparar(arquivos: File[]) {
     if (!arquivos.length) return;
     setLendo(true); setErro("");
     const novas: FotoEscolhida[] = [], recusadas: string[] = [];
@@ -466,6 +494,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
       try { novas.push({ nome: f.name, dataUrl: (await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl }); }
       catch (x) { recusadas.push(`“${f.name}”: ${mensagemDaFoto(x)}`); }
     }
+    if (!aberta.current) return;
     if (novas.length) setImagens((xs) => (trocar.current ? novas : [...xs, ...novas]));
     setErro(recusadas.join(" "));
     setLendo(false);
@@ -499,7 +528,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
     <Modal aberto titulo="Adicionar foto do serviço" onFechar={onFechar}>
       <div className="space-y-4" data-modal-foto>
         <div>
-          <input ref={input} type="file" multiple accept="image/*,.heic,.heif" onChange={escolher} className="hidden" aria-label="Foto" data-input-foto />
+          <input ref={input} type="file" multiple accept={ACCEPT_FOTO} onChange={escolher} className="hidden" aria-label="Foto" data-input-foto />
           {imagens.length === 1 ? (
             <div className="relative rounded-lg overflow-hidden border border-surface-border bg-surface-page">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -539,7 +568,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
 
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-ink">A que esta foto se refere? <span className="text-atrasado" aria-hidden="true">*</span></span>
-          <Select value={referencia} onChange={(e) => setReferencia(e.target.value)} required aria-required="true" error={tentou && !referencia}
+          <Select ref={campoReferencia} value={referencia} onChange={(e) => setReferencia(e.target.value)} required aria-required="true" error={tentou && !referencia}
             placeholder="Escolha o equipamento ou “Geral da OS”" data-referencia-foto>
             {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.titulo}{e.unidade || e.detalhe ? ` — ${[e.unidade, e.detalhe].filter(Boolean).join(" · ")}` : ""}</option>)}
             <option value={REFERENCIA_GERAL}>Geral da OS (não é de um equipamento)</option>
@@ -549,7 +578,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
 
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-ink">Legenda <span className="text-atrasado" aria-hidden="true">*</span></span>
-          <Input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} required aria-required="true"
+          <Input ref={campoLegenda} value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} required aria-required="true"
             placeholder="Ex.: Dreno desobstruído, placa da condensadora" error={tentou && !legendaOk} data-legenda-foto />
           <span className="block text-xs text-ink-muted text-right tabular-nums">{legenda.length}/{LEGENDA_MAX}</span>
         </label>
@@ -610,7 +639,7 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-ink">Legenda <span className="text-atrasado" aria-hidden="true">*</span></span>
           <Input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} required aria-required="true" autoFocus
-            error={tentou && !valida} data-legenda-nova onKeyDown={(e) => { if (e.key === "Enter") salvar(); }} />
+            error={tentou && !valida} data-legenda-nova onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); salvar(); } }} />
           <span className="block text-xs text-ink-muted text-right tabular-nums">{legenda.length}/{LEGENDA_MAX}</span>
         </label>
         {(erro || (tentou && !valida)) && (

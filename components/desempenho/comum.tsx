@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export interface PodeDesempenho { revisar: boolean; gerenciar: boolean }
 
 /** Título do módulo e as abas (cada uma é uma rota; só aparecem as que a pessoa pode abrir). */
 export function CabecalhoDesempenho({ ativa, pode, aRevisar, acoes }: { ativa: AbaDesempenho; pode: PodeDesempenho; aRevisar?: number; acoes?: React.ReactNode }) {
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(ativa);
   const abas: { id: AbaDesempenho; href: string; rotulo: string; mostrar: boolean; selo?: number }[] = [
     { id: "painel", href: "/desempenho", rotulo: "Painel", mostrar: true },
     { id: "revisao", href: "/desempenho/revisao", rotulo: "A revisar", mostrar: pode.revisar, selo: aRevisar },
@@ -35,7 +37,7 @@ export function CabecalhoDesempenho({ ativa, pode, aRevisar, acoes }: { ativa: A
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
-      <nav className="flex gap-1 border-b border-surface-border overflow-x-auto" aria-label="Seções do módulo">
+      <nav ref={faixaDeAbas} className="flex gap-1 border-b border-surface-border overflow-x-auto" aria-label="Seções do módulo">
         {abas.filter((a) => a.mostrar).map((a) => (
           <Link key={a.id} href={a.href} data-aba={a.id} aria-current={a.id === ativa ? "page" : undefined}
             className={cn("px-3 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap inline-flex items-center gap-1.5",

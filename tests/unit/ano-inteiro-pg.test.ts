@@ -41,9 +41,11 @@ const certo = (r: { status: number; json: any }) => { expect(r.status, JSON.stri
 
 /** As rotinas do vercel.json, na hora de cada uma (UTC). Ficam de fora as que só falam com serviço externo */
 const ROTINAS: [string, string][] = [
-  ["09:00", "email/processar-lembretes"], ["09:51", "cron/relatorios-agendados"], ["11:23", "cron/faturar-contratos"], ["11:37", "cron/ocorrencias"],
+  ["09:51", "cron/relatorios-agendados"], ["11:05", "cron/relatorios-em-espera"], ["11:12", "email/processar-lembretes"], ["11:23", "cron/faturar-contratos"], ["11:37", "cron/ocorrencias"],
   ["11:41", "cron/lembretes-pedido"], ["11:47", "cron/orcamentos-a-fazer"], ["11:53", "cron/arts"], ["12:31", "cron/regua-cobranca"],
 ];
+/** De segunda a sábado (vercel.json, "* * 1-6"): o que só manda mensagem ao cliente */
+const SEM_DOMINGO = new Set(["cron/relatorios-em-espera", "email/processar-lembretes", "cron/lembretes-pedido", "cron/regua-cobranca"]);
 /** Os dias em que nenhuma rotina rodou: sempre um dia em que algo tinha de acontecer */
 const FALHOU = ["2027-02-05", "2027-03-31", "2027-05-01", "2027-07-01", "2027-07-20", "2027-10-05", "2027-12-31"];
 const dobrado = (dia: string) => FALHOU.includes(new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
@@ -107,7 +109,9 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
   };
 
   const rodar = async (dia: string) => {
+    const domingo = new Date(`${dia}T12:00:00Z`).getUTCDay() === 0;
     for (const [hora, rota] of ROTINAS) {
+      if (domingo && SEM_DOMINGO.has(rota)) continue;
       await relogio(`${dia}T${hora}:00Z`);
       const uma = () => chamar(rota, "GET", {}, undefined, { authorization: `Bearer ${SEGREDO}` })
         .then((r) => { if (r.status !== 200) erros.push(`${dia} ${rota}: ${r.status}`); }).catch((e) => { erros.push(`${dia} ${rota}: ${e.message.slice(-200)}`); });
@@ -226,7 +230,7 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     const vence = new Map(contas.map((c: any) => [c.id, c.dataVencimento.toISOString().slice(0, 10)]));
     expect.soft(logs.filter((l: any) => /vence hoje/.test(l.assunto) && vence.get(l.referenciaId) !== l.enviadoEm.toISOString().slice(0, 10))).toEqual([]);
     // Os detalhes no dia 20: a cobrança de setembro do c2, em atraso, uma vez por mês
-    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(" · ")[0]}`))
+    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(": ")[0]}`))
       .toEqual(["10", "11", "12"].map((m) => `2027-${m}-20 Cobrança em atraso`));
     // ART que vence em 31/07: um aviso por etapa. A repetição da rodada dobrada é corrigida no PR 1325; aqui, só que nenhum faltou
     expect.soft([...new Set(correio.enviados.filter((e) => /^ART/.test(e.assunto)).map((e) => e.dia))]).toEqual(["2027-07-02", "2027-07-24"]);

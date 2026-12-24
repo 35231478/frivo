@@ -22,7 +22,8 @@ import { pode } from "@/lib/permissoes";
 import { alvoDoRelatorio, relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO, textoPercentual } from "@/lib/prazos/cumprimento";
 import type { ColunaTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
-import { formatarData, LABELS_PERIODICIDADE, nomeMes } from "@/lib/utils";
+import { formatarData, nomeMes } from "@/lib/utils";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 type Usuario = NonNullable<Session["user"]>;
 type Params = Record<string, string | undefined>;
@@ -126,7 +127,7 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
         secoes: [{
           titulo: "Contratos", vazio: "Nenhum contrato a atender neste mês.",
           colunas: [texto("Cliente", 34), texto("Contrato", 14), texto("Frequência", 14), dinheiro("Valor mensal (R$)"), texto("Situação", 14), { titulo: "Progresso", tipo: "percentual", largura: 12 }, texto("Agendada", 12), texto("OS", 12), texto("Técnico", 22), texto("Última manutenção", 16)],
-          linhas: linhas.length ? [...linhas.map((i) => ({ celulas: [i.cliente, i.numero, LABELS_PERIODICIDADE[i.periodicidade] ?? i.periodicidade, i.valorMensal, LABEL_MANUTENCAO[i.statusMes], i.progresso, formatarData(i.os?.previsaoConclusao ?? i.dataAgendada), i.os?.numero ?? null, i.os?.tecnicoNome ?? null, i.ultimaManutencao ? formatarData(i.ultimaManutencao) : null] })),
+          linhas: linhas.length ? [...linhas.map((i) => ({ celulas: [i.cliente, i.numero, rotuloPeriodicidade(i), i.valorMensal, LABEL_MANUTENCAO[i.statusMes], i.progresso, formatarData(i.os?.previsaoConclusao ?? i.dataAgendada), i.os?.numero ?? null, i.os?.tecnicoNome ?? null, i.ultimaManutencao ? formatarData(i.ultimaManutencao) : null] })),
             total(["Total", null, null, centavos(linhas.map((i) => i.valorMensal)), null, null, null, null, null, null])] : [],
         }],
       };

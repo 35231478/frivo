@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { COOKIE_RENOVOU, renovarDoApp } from "@/lib/acesso/renovar";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { pode } from "@/lib/permissoes";
+import { comMarcaDoCampo, pode } from "@/lib/permissoes";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { versaoConfigApp } from "@/lib/tecnico/config-app-versao";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
@@ -32,7 +32,8 @@ const ROLE_LABELS: Record<string, string> = { ADMIN: "Administrador", GESTOR: "G
 export default async function TecnicoPage({ searchParams }: { searchParams: Promise<{ de?: string | string[] }> }) {
   const session = await auth();
   if (!session) redirect("/sessao-encerrada");
-  const u = session.user;
+  // Assinatura do Frivo em atraso: a OS em andamento continua valendo no app (lib/permissoes › comMarcaDoCampo)
+  const u = { ...session.user, permissoes: comMarcaDoCampo(session.user.permissoes) ?? {} };
   // O portão (só o cookie, o acesso do login) trouxe para cá quem pediu o escritório. Se o acesso de AGORA já não é o do
   // modo técnico, renova o cookie e volta ao endereço pedido, sem sair e entrar (lib/acesso/renovar)
   const { de } = (await searchParams) ?? {};
@@ -98,6 +99,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
+            assinaturaPendente: u.assinaturaBloqueada === true,
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,

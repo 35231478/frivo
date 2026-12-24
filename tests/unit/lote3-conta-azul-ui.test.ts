@@ -108,7 +108,7 @@ describe("a lista", () => {
     expect(paginasDoMenu(500, 1000).at(-1)).toBe(600);
   });
 
-  it("colunas: o ⊕ no fim do cabeçalho, sem o botão Colunas em cima; sem coluna de serviço no fim, o botão continua", async () => {
+  it("colunas: o ⊕ no fim do cabeçalho, sem o botão Colunas em cima; sem coluna de serviço no fim, entra uma só para ele", async () => {
     const texto = (id: string) => ({ id, titulo: id, largura: 160, celula: () => id }) as unknown as ColunaPro;
     const acoes = { id: "acoes", titulo: "Ações", largura: 120, fixa: true, celula: () => null } as unknown as ColunaPro;
     const tabela = (colunas: ColunaPro[]) => createElement(TabelaPro as any, { tela: "teste-lote3", colunas, linhas: [{ id: "1", celulas: { Cliente: "Clínica", Valor: "10", acoes: null } }], colunasNoCabecalho: true });
@@ -116,8 +116,32 @@ describe("a lista", () => {
     expect($$("[data-colunas-menu]")).toHaveLength(1);
     expect($("thead [data-colunas-menu]")!.getAttribute("aria-label")).toBe("Colunas");
     await desenhar(tabela([texto("Cliente"), texto("Valor")]));
-    expect($("thead [data-colunas-menu]")).toBeNull();
-    expect(txt($("[data-colunas-menu]"))).toBe("Colunas");
+    expect($$("[data-colunas-menu]")).toHaveLength(1);
+    expect($("thead th:last-child [data-colunas-menu]")).not.toBeNull();
+    expect($$("tbody tr:first-child td")).toHaveLength(3); // a coluna do ⊕ vai até o pé da tabela
+    await clicar($("[data-colunas-menu]"));
+    expect($$("[data-item-coluna]").map((e) => e.getAttribute("data-item-coluna"))).toEqual(["Cliente", "Valor"]); // ela não entra no menu
+  });
+});
+
+describe("cabeçalho da tabela (auditoria, linhas 683 e 685)", () => {
+  it("financeiro e comercial: título em letra normal, com a ⓘ onde o Conta Azul tem; a lista operacional segue em maiúsculas", async () => {
+    const ordenou = vi.fn();
+    const colunas = [{ id: "resumo", titulo: "Resumo do lançamento", ordenar: "resumo", dica: "A descrição.", dicaVisivel: true }, { id: "situacao", titulo: "Situação", dica: "Só no passar do mouse." }] as ColunaPro[];
+    const tabela = (financeiro: boolean) => createElement(TabelaPro as any, { tela: "teste-titulos", colunas, linhas: [], ordenacao: { ativa: null, dir: "asc", onOrdenar: ordenou }, colunasNoCabecalho: financeiro });
+    await desenhar(tabela(true));
+    const resumo = $("th[data-coluna=resumo]")!;
+    expect(resumo.className).toContain("normal-case");
+    expect(resumo.className).not.toContain("uppercase");
+    expect(resumo.querySelector("[data-ordenar]")!.className).not.toContain("uppercase");
+    const ajuda = resumo.querySelector('button[aria-label^="Ajuda"]')!;
+    expect(ajuda.closest("[data-ordenar]")).toBeNull(); // um botão nunca dentro do outro
+    await clicar(ajuda);
+    expect(ordenou).not.toHaveBeenCalled(); // a ⓘ não ordena
+    expect($("th[data-coluna=situacao]")!.querySelector('button[aria-label^="Ajuda"]')).toBeNull();
+    expect($("th[data-coluna=situacao]")!.getAttribute("title")).toBe("Só no passar do mouse.");
+    await desenhar(tabela(false));
+    expect($("th[data-coluna=resumo]")!.className).toContain("uppercase");
   });
 });
 

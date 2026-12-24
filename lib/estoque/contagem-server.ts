@@ -17,8 +17,8 @@ import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
-import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
-import { contasDoAlmoxarifado } from "@/lib/estoque/contagem-almoxarifado";
+import { controlaEstoqueVeiculo, primeiroSaldoDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { contasDoAlmoxarifado, registradoNoVeiculo } from "@/lib/estoque/contagem-almoxarifado";
 import { movimentosDosLocais } from "@/lib/estoque/locais-movimentos";
 import { hojeDiaCivil } from "@/lib/fuso";
 import {
@@ -77,11 +77,13 @@ export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produto
 /**
  * A17: o "saldo do sistema" de um produto numa contagem de veículo (com o estoque do veículo ligado): o saldo do
  * veículo naquele momento (lib/estoque/veiculo). Sem contagem aprovada anterior (a PRIMEIRA contagem do veículo):
- * a própria quantidade contada, sem diferença; a contagem vira a base e o saldo da empresa não muda.
+ * a contagem vira a base. O que já estava no veículo antes de o sistema saber não é sobra (vale a quantidade contada, sem
+ * diferença), mas o que foi registrado nele e não foi achado é falta: o saldo é o registrado, e a diferença vira ajuste.
  */
 async function saldoSistemaDoVeiculo(db: Tx | typeof prisma, empresaId: string, veiculoId: string, produtoId: string, contado: number, quando: Date): Promise<number> {
   const s = (await saldosDoVeiculo(empresaId, veiculoId, [produtoId], db, quando)).get(produtoId);
-  return s ?? arred(contado);
+  if (s !== undefined) return s;
+  return primeiroSaldoDoVeiculo(contado, (await registradoNoVeiculo(db, empresaId, veiculoId, [produtoId], quando)).get(produtoId));
 }
 
 /**

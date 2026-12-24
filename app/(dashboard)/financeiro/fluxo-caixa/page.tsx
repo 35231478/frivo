@@ -33,6 +33,8 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
         gruposRecebimento={m.gruposRecebimento} gruposPagamento={m.gruposPagamento}
         contas={m.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
         escolhidas={[...m.escolhidas]} contasParam={m.contasParam}
+        filtroDaCategoria={m.filtroDaCategoria}
+        podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)} podePagar={pode(u.permissoes, "financeiro", "visualizar", u.role)}
         mesDoDiario={m.ano === m.anoAtual ? mesAtual(agora) : `${m.ano}-01`}
       />
     );
@@ -42,7 +44,7 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
   return (
     <FluxoDiarioView
       mes={f.mes} periodo={periodoTela(f.periodo)} dias={f.dias} totais={f.totais}
-      saldoAnterior={f.saldoAnterior} saldoFinal={f.saldoFinal} vazio={f.vazio}
+      saldoAnterior={f.saldoAnterior} saldoInicial={f.saldoInicial} saldoFinal={f.saldoFinal} vazio={f.vazio}
       contas={f.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
       escolhidas={[...f.escolhidas]} contasParam={f.contasParam}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}

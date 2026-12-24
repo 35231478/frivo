@@ -150,6 +150,8 @@ describe("F8, com o P1 do pagar: a despesa pela competência e o parcelado uma v
     const s = ler("lib/financeiro/competencia-server.ts");
     expect(s).toContain('{ parcelaNumero: 1, parcelas: { some: { status: { not: "CANCELADO" } } } }');
     expect(s).toContain('faixa("dataCompetencia")');
-    expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }');
+    // As parcelas vêm da leitura direta (velocidade, 24/12; a igualdade com o Prisma: leitura-direta-pg)
+    expect(s).toContain("lerParcelasPagar(empresaId, idsPagar, db)");
+    expect(s).toContain("somaCentavos(parcelasPagar.get(d.id)!.map(valorDoLancamentoPagar))");
   });
 });

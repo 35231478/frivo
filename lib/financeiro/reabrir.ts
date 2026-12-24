@@ -37,16 +37,19 @@ export interface ReceberReabrir {
   medicaoId?: string | null; contratoId?: string | null; orcamentoId?: string | null; projetoId?: string | null;
   lancamentoId?: string | null; renegociadaEmId?: string | null; renegociacao?: boolean;
   boletoStatus?: string | null;
+  /** A fatura (ou o lançamento, na parcela) segue de pé e está sem esta cobrança: cancelaram só a cobrança */
+  origemDePe?: boolean;
 }
 export function motivoNaoReabrirReceber(c: ReceberReabrir): string | null {
   if (c.status !== "CANCELADO") return NAO_CANCELADA;
   if (c.excluidaEm) return "A conta foi excluída.";
+  if (c.boletoStatus === "EMITIDO") return "Há boleto em aberto no banco. Cancele o boleto antes.";
+  if (c.origemDePe && !c.renegociadaEmId && !c.renegociacao) return null;
   if (c.medicaoId) return "A conta vem de fatura. Emita a fatura de novo.";
   if (c.contratoId) return "A conta vem de contrato. Fature o mês pelo contrato.";
   if (c.orcamentoId) return "A conta vem de orçamento. Reabra o orçamento.";
   if (c.projetoId) return "A conta vem de obra. Gere a cobrança pela obra.";
   if (c.lancamentoId) return "É parcela de um lançamento. Lance a cobrança de novo.";
   if (c.renegociadaEmId || c.renegociacao) return "A conta vem de renegociação desfeita. Renegocie de novo.";
-  if (c.boletoStatus === "EMITIDO") return "Há boleto em aberto no banco. Cancele o boleto antes.";
   return null;
 }

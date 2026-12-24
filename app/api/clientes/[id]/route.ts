@@ -20,6 +20,10 @@ import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { erroCodigoRepetido } from "@/lib/clientes/codigo-server";
+import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouCliente } from "@/lib/ao-mesmo-tempo/quem-server";
+import { CAMPOS_DO_CLIENTE, ENDERECO_JUNTO } from "@/lib/clientes/edicao-simultanea";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -73,11 +77,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) vem à parte; sem o campo, fica como está
   // Tela única (22/12): a etiqueta Cliente (perfilCliente) também vem à parte; tirar uma etiqueta com conta em aberto
   // pede `confirmarPerfil` (a tela pergunta antes)
-  const { atualizarLocalPrincipal, perfilFornecedor, perfilCliente, confirmarPerfil, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const { atualizarLocalPrincipal, perfilFornecedor: fornecedorPedido, perfilCliente: clientePedido, confirmarPerfil, antes, gravarPorCima, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const parsed = clienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+  // 35ª volta: duas pessoas no mesmo cadastro. O que esta tela não mexeu fica como a outra deixou; o que as duas mudaram, pergunta
+  const gravado = { ...existente, faturaComAprovacao: existente.tipoFaturamento === "COM_APROVACAO" };
+  const lido = antes && typeof antes === "object" ? clienteSchema.safeParse(antes) : null;
+  const juntas = conferirCadastro({ antes, antesLido: lido?.success ? lido.data : null, enviado: parsed.data, gravado, campos: CAMPOS_DO_CLIENTE, juntos: ENDERECO_JUNTO });
+  if (gravarPorCima !== true && juntas.conflitos.length) {
+    const rt = juntas.conflitos.find((c) => c.campo === "responsavelTecnicoId");
+    if (rt && existente.responsavelTecnicoId) rt.agora = (await prisma.tecnico.findFirst({ where: { id: existente.responsavelTecnicoId, empresaId }, select: { nome: true } }))?.nome ?? rt.agora;
+    return NextResponse.json(corpoMudou(await quemEditouCliente(id), juntas.conflitos), { status: 409 });
+  }
+  parsed.data = comOQueFica(parsed.data, gravado, juntas.fica);
+  // As etiquetas que esta tela não mexeu também ficam como estão
+  const aberto = (antes ?? {}) as Record<string, unknown>;
+  const perfilFornecedor = aberto.perfilFornecedor === fornecedorPedido ? undefined : fornecedorPedido;
+  const perfilCliente = aberto.perfilCliente === clientePedido ? undefined : clientePedido;
   const fornecedorLigado = await prisma.fornecedor.findFirst({ where: { empresaId, clienteId: id }, select: { id: true, perfilFornecedor: true } });
   const ligadoAntes = !!fornecedorLigado?.perfilFornecedor;
   const mudaPerfil = typeof perfilFornecedor === "boolean" && perfilFornecedor !== ligadoAntes;

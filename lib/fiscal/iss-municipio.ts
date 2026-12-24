@@ -91,7 +91,7 @@ export interface FiscalDoServico {
  * do município de incidência: a regra do serviço na cidade → a cidade em ISS por município → o cadastro do serviço.
  * Alíquota vazia cai na regra de baixo; o ISS retido da regra do serviço vale como está (a regra é completa, como a da
  * cidade). Código municipal vazio = o do serviço. "ISS devido no local" na regra do serviço vale só para ele e só lá.
- * As retenções federais continuam as da cidade do local (ISS por município).
+ * As retenções federais continuam as da cidade do local (ISS por município); só o INSS tem escolha também na regra do serviço.
  */
 export interface RegraServicoMunicipio {
   id?: string;
@@ -103,6 +103,8 @@ export interface RegraServicoMunicipio {
   issRetido: boolean;
   issDevidoNoLocal: boolean;
   codigoMunicipal: string | null;
+  /** Reter o INSS quando a cidade é o local da prestação; null = a cidade em ISS por município, senão o serviço */
+  retInss?: boolean | null;
   observacao?: string | null;
 }
 /** Como vem do banco (alíquota Decimal) */
@@ -111,7 +113,7 @@ export type RegraServicoBruta = Omit<RegraServicoMunicipio, "aliquotaISS"> & { a
 /** O que ler da regra do serviço junto com o serviço (`municipios: { select: SELECT_REGRA_SERVICO }`) */
 export const SELECT_REGRA_SERVICO = {
   id: true, uf: true, cidade: true, chave: true, codigoIbge: true, aliquotaISS: true, issRetido: true, issDevidoNoLocal: true,
-  codigoMunicipal: true, observacao: true,
+  codigoMunicipal: true, retInss: true, observacao: true,
 } as const;
 
 const numeroOuNulo = (v: unknown): number | null => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
@@ -119,7 +121,7 @@ const numeroOuNulo = (v: unknown): number | null => (v == null || v === "" ? nul
 /** Banco → regra do serviço */
 export const regraServicoDoBanco = (r: RegraServicoBruta): RegraServicoMunicipio => ({
   id: r.id, uf: r.uf, cidade: r.cidade, chave: r.chave, codigoIbge: r.codigoIbge ?? null, aliquotaISS: numeroOuNulo(r.aliquotaISS),
-  issRetido: !!r.issRetido, issDevidoNoLocal: !!r.issDevidoNoLocal, codigoMunicipal: r.codigoMunicipal ?? null, observacao: r.observacao ?? null,
+  issRetido: !!r.issRetido, issDevidoNoLocal: !!r.issDevidoNoLocal, codigoMunicipal: r.codigoMunicipal ?? null, retInss: r.retInss ?? null, observacao: r.observacao ?? null,
 });
 
 /** A regra deste serviço na cidade (null = o serviço não tem regra própria lá) */
@@ -196,6 +198,8 @@ export function servicoNaIncidencia<T extends FiscalDoServico>(servico: T, m: Mu
   // Frente F, item 7: a regra do próprio serviço no município de incidência vale por cima da cidade
   const doServico = incidencia ? regraDoServicoNa(servico, incidencia.chave) : null;
   const federais = m.regraLocal ? Object.fromEntries(RETENCOES_FEDERAIS_MUNICIPIO.map((d) => [d.campo, !!m.regraLocal![d.campo]])) : {};
+  // O INSS olha a cidade do local da prestação, como as outras federais
+  const inssDoServico = regraDoServicoNa(servico, m.local?.chave)?.retInss;
   const iss = doServico
     ? {
         aliquotaISS: numeroOuNulo(doServico.aliquotaISS) ?? regraIss?.aliquotaISS ?? servico.aliquotaISS ?? null,
@@ -207,6 +211,7 @@ export function servicoNaIncidencia<T extends FiscalDoServico>(servico: T, m: Mu
     ...servico,
     ...iss,
     ...federais,
+    ...(inssDoServico != null && { retInss: inssDoServico }),
     incidencia,
     localPrestacao: m.local ? rotuloMunicipio(m.local) : null,
   };
@@ -266,7 +271,7 @@ export function validarRegraServico(e: Record<string, unknown>): { ok: true; dad
   const codigo = typeof e.codigoMunicipal === "string" ? e.codigoMunicipal.trim() : "";
   if (codigo.length > 20 || (codigo && !/^[\w.\-/]+$/.test(codigo))) return { ok: false, erro: "Código municipal inválido: até 20 letras, números, ponto, hífen ou barra." };
   const { cidade, uf, chave, codigoIbge, aliquotaISS, issRetido, issDevidoNoLocal, observacao } = v.dados;
-  return { ok: true, dados: { cidade, uf, chave, codigoIbge, aliquotaISS, issRetido, issDevidoNoLocal: !!issDevidoNoLocal, codigoMunicipal: codigo || null, observacao: observacao ?? null } };
+  return { ok: true, dados: { cidade, uf, chave, codigoIbge, aliquotaISS, issRetido, issDevidoNoLocal: !!issDevidoNoLocal, codigoMunicipal: codigo || null, retInss: typeof e.retInss === "boolean" ? e.retInss : null, observacao: observacao ?? null } };
 }
 
 /** "ISS 2% retido · código 14.01 · ISS devido no local" — o resumo de uma cidade no cadastro do serviço */
@@ -274,6 +279,7 @@ export function resumoRegraServico(r: RegraServicoMunicipio): string {
   const iss = r.aliquotaISS != null ? `ISS ${String(r.aliquotaISS).replace(".", ",")}%` : "ISS da cidade ou do serviço";
   return [
     `${iss}${r.issRetido ? " retido" : ""}`,
+    ...(r.retInss != null ? [r.retInss ? "retém INSS" : "não retém INSS"] : []),
     ...(r.codigoMunicipal ? [`código ${r.codigoMunicipal}`] : []),
     ...(r.issDevidoNoLocal ? ["ISS devido no local"] : []),
   ].join(" · ");

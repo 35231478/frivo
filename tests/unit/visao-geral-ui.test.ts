@@ -309,6 +309,19 @@ describe("Faturamento", () => {
 describe("Equipe hoje", () => {
   const linha = (extra: object) => ({ chave: "t1", nome: "Lucas Pereira", equipe: "Alfa", concluidas: 1, total: 3, aoVivoDesde: null, atual: null, ...extra });
 
+  it("no celular a tabela dá lugar a um cartão por técnico, que abre a OS atual", () => {
+    render(createElement(SecaoEquipe, { d: { total: 2, outros: 0, linhas: [
+      linha({ atual: { osId: "os1", numero: "OS-1242", cliente: "Hospital", emAndamento: true, hora: "08:00" } }),
+      linha({ chave: "t2", nome: "Thiago Barros" }),
+    ] } } as any));
+    expect($("[data-tabela-equipe]")!.className).toContain("max-sm:hidden");
+    expect($("[data-cartoes-equipe]")!.className).toContain("sm:hidden");
+    const [c1, c2] = [...caixa.querySelectorAll("[data-cartao-equipe]")];
+    expect(c1.querySelector("a")!.getAttribute("href")).toBe("/ordens/os1");
+    for (const t of ["Lucas Pereira", "1 de 3 concluídas", "OS-1242", "Hospital", "Em execução desde 08:00"]) expect(txt(c1)).toContain(t);
+    expect(c2.querySelector("a")).toBeNull();
+  });
+
   it("técnico, equipe, concluídas/total, a atividade atual (abre a OS) e o horário", () => {
     render(createElement(SecaoEquipe, { d: { total: 4, outros: 2, linhas: [
       linha({ atual: { osId: "os1", numero: "OS-1244", cliente: "Edifício Aurora", emAndamento: true, hora: "08:10" } }),
@@ -410,12 +423,12 @@ describe("Topo", () => {
     expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
   });
 
-  it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {
+  it("o título do gráfico de vendas fica só com o nome e o ⋮; a Nova fatura vai no menu, só para quem pode faturar", () => {
     const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
-    render(createElement(SecaoFaturamento, { d, novaFatura: { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } }));
-    expect(href('[data-link-secao="faturamento"]')).toBe("/financeiro/faturas/nova");
-    render(createElement(SecaoFaturamento, { d }));
+    render(createElement(SecaoFaturamento, { d, menu: [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] } as any));
     expect($('[data-link-secao="faturamento"]')).toBeNull();
+    expect(txt(caixa)).not.toContain("Nova fatura");
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toMatch(/podeVer\("financeiro", "medicoes"\) && gravaAqui \? \[\{ id: "nova-fatura"/);
   });
 
   it("a implantação é uma faixa fina, sem barra de progresso", () => {

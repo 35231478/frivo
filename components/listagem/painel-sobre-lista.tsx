@@ -46,6 +46,12 @@ export function abrirFichaCriada(destino: string, { substituir = false }: { subs
   else window.location.assign(destino);
 }
 
+/**
+ * O Salvar preso no pé do painel, como no Field: salvar sem rolar até o fim. As margens descontam as do painel (p-4
+ * sm:p-6 e a área segura, abaixo) para encostar na borda.
+ */
+export const RODAPE_DO_PAINEL = "sticky bottom-[calc(-1rem-var(--area-segura-baixo))] sm:bottom-[calc(-1.5rem-var(--area-segura-baixo))] z-20 -mx-4 sm:-mx-6 -mb-[calc(1rem+var(--area-segura-baixo))] sm:-mb-[calc(1.5rem+var(--area-segura-baixo))] px-4 sm:px-6 pt-3 pb-[calc(0.75rem+var(--area-segura-baixo))] bg-white border-t border-surface-border";
+
 /** A rolagem e o endereço da lista no momento do clique que abriu o registro (o X volta para os dois) */
 let rolagemDaLista: number | null = null;
 let enderecoDaLista: string | null = null;

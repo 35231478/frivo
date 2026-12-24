@@ -7,6 +7,18 @@
  */
 export const ALVO_TOQUE = "inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0";
 
+/**
+ * O mesmo alvo de 44 px nas peças que mudam junto com o menu e a tela cheia (abaixo de lg): setas do período, ícones do
+ * topo, ligado/desligado. No computador, o tamanho de sempre.
+ */
+export const ALVO_TOQUE_LG = "max-lg:inline-flex max-lg:items-center max-lg:justify-center max-lg:min-h-11 max-lg:min-w-11";
+
+/**
+ * Área invisível de 44 px em volta de um link ou ícone pequeno, só nas telas do escritório abaixo de lg (app/globals.css):
+ * o desenho não muda. Só em elemento que já não é `absolute` nem `fixed`, e longe de outro alvo.
+ */
+export const ALVO_INVISIVEL = "alvo-44";
+
 /** Espaço entre ícones vizinhos da mesma linha: com o alvo de 44 px, os ícones ficam a mais de 28 px um do outro. */
 export const ENTRE_ALVOS = "gap-1 md:gap-0.5";
 

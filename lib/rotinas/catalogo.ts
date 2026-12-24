@@ -29,7 +29,7 @@ export interface DefRotina {
 export const ROTINAS = {
   "notas-recebidas": {
     nome: "Notas recebidas", origem: "AGENDADA", caminho: "/api/cron/notas-recebidas", cron: "7 10 * * *",
-    acao: "Confira o certificado e a busca automática em Notas recebidas.", href: "/financeiro/notas-recebidas",
+    acao: "Confira o certificado e a busca automática em Notas de compras.", href: "/financeiro/notas-recebidas",
   },
   "fiscal-reconciliar": {
     nome: "Conferência das NFS-e", origem: "AGENDADA", caminho: "/api/fiscal/reconciliar", cron: "17 10 * * *",
@@ -40,7 +40,11 @@ export const ROTINAS = {
     acao: "Rotina do Frivo, sem ação da empresa.", href: "/",
   },
   "email-lembretes": {
-    nome: "Lembretes de orçamento por e-mail", origem: "AGENDADA", caminho: "/api/email/processar-lembretes", cron: "0 9 * * *",
+    nome: "Lembretes de orçamento por e-mail", origem: "AGENDADA", caminho: "/api/email/processar-lembretes", cron: "12 11 * * 1-6",
+    acao: "Confira o envio em Configurações › E-mail.", href: "/configuracoes/email",
+  },
+  "relatorios-em-espera": {
+    nome: "Relatórios de serviço em espera", origem: "AGENDADA", caminho: "/api/cron/relatorios-em-espera", cron: "5 11 * * 1-6",
     acao: "Confira o envio em Configurações › E-mail.", href: "/configuracoes/email",
   },
   "relatorios-agendados": {
@@ -60,7 +64,7 @@ export const ROTINAS = {
     acao: "Confira as regras em Configurações › Pendências técnicas.", href: hrefSecaoConfig("ocorrencias"),
   },
   "lembretes-pedido": {
-    nome: "Lembretes dos pedidos do cliente", origem: "AGENDADA", caminho: "/api/cron/lembretes-pedido", cron: "41 11 * * *",
+    nome: "Lembretes dos pedidos do cliente", origem: "AGENDADA", caminho: "/api/cron/lembretes-pedido", cron: "41 11 * * 1-6",
     acao: "Confira o e-mail da empresa e o do cliente.", href: "/configuracoes/email",
   },
   "orcamentos-a-fazer": {
@@ -82,7 +86,7 @@ export const ROTINAS = {
     observacao: "De 15 em 15 minutos, das 6h à meia-noite. Só as empresas com o pedido confirmado do Inter ligado.",
   },
   "regua-cobranca": {
-    nome: "Régua de cobrança", origem: "AGENDADA", caminho: "/api/cron/regua-cobranca", cron: "31 12 * * *",
+    nome: "Régua de cobrança", origem: "AGENDADA", caminho: "/api/cron/regua-cobranca", cron: "31 12 * * 1-6",
     acao: "Confira o e-mail e o WhatsApp em Configurações › Régua de cobrança.", href: hrefSecaoConfig("regua-cobranca"),
   },
   push: {
@@ -145,9 +149,9 @@ export function horarioDaRotina(d: Pick<DefRotina, "cron">): string | null {
   return h.length ? h.join(", ") : null;
 }
 
-/** "7 10 * * *" (UTC) → "07:07" em Brasília (UTC-3, sem horário de verão desde 2019) */
+/** "7 10 * * *" (UTC) → "07:07" em Brasília (UTC-3, sem horário de verão desde 2019). "1-6": de segunda a sábado */
 export function horarioBrasilia(cron?: string): string | null {
-  const m = cron?.match(/^(\d{1,2}) (\d{1,2}) \* \* \*$/);
+  const m = cron?.match(/^(\d{1,2}) (\d{1,2}) \* \* (?:\*|1-6)$/);
   if (!m) return null;
   const h = (Number(m[2]) - 3 + 24) % 24;
   return `${String(h).padStart(2, "0")}:${m[1].padStart(2, "0")}`;

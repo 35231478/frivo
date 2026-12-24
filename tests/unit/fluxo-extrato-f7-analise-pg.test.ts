@@ -33,7 +33,7 @@ const sp = (t: string) => t.replace(/ /g, " ");
 
 describe.skipIf(!URL_PG)("F7: a análise por categorias (PostgreSQL real)", () => {
   let prisma: any;
-  let fc: typeof import("@/lib/financeiro/fluxo-caixa-server");
+  let fc: typeof import("@/lib/financeiro/analise-categorias-server");
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
@@ -43,7 +43,7 @@ describe.skipIf(!URL_PG)("F7: a análise por categorias (PostgreSQL real)", () =
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    fc = await import("@/lib/financeiro/fluxo-caixa-server");
+    fc = await import("@/lib/financeiro/analise-categorias-server");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(AGORA);
 
@@ -125,10 +125,10 @@ describe.skipIf(!URL_PG)("F7: a análise por categorias (PostgreSQL real)", () =
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("analise-por-categorias-2026-12-01-a-2026-12-31.csv");
     const csv = await res.text();
-    expect(csv).toContain("Serviços;600,00;100,0;1");
-    expect(csv).toContain("Aluguel;-250,00;100,0;1");
+    expect(csv).toContain("Serviços;0,00;0,00;600,00;600,00;100,0;1");
+    expect(csv).toContain("Aluguel;0,00;0,00;-250,00;-250,00;100,0;1");
     expect(csv).toContain("Receitas menos despesas;350,00");
-    expect(csv).toContain("Total;600,00;100,0;1");
+    expect(csv).toContain("Total;0,00;0,00;600,00;600,00;100,0;1");
     expect(csv).not.toContain("7777");
   });
 

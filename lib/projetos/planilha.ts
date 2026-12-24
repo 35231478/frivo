@@ -38,7 +38,8 @@ export function lerNumero(v: unknown): number | null {
   const virgula = t.lastIndexOf(","), ponto = t.lastIndexOf(".");
   if (virgula >= 0 && ponto >= 0) t = virgula > ponto ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
   else if (virgula >= 0) t = t.replace(/\./g, "").replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  // Milhar nunca começa com zero: "0.369" é 0,369 (virava 369)
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;

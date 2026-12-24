@@ -11,6 +11,7 @@ import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
 import { rotuloPermissao, type Acao } from "@/lib/permissoes";
 import { digitos, formatarDocumento, tipoDocumento } from "@/lib/documento";
+import { PASSO_COBRANCA_MAX, repeticaoDoPasso, rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { formatarMoeda, LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { formatarNcm, ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
@@ -1356,7 +1357,17 @@ export const OPCOES_SITUACAO_CONTRATO: OpcaoRef[] = [
   { valor: "ENCERRADO", rotulo: "Encerrado", aceitos: ["finalizado", "concluido", "vencido", "encerrado"] },
   { valor: "CANCELADO", rotulo: "Cancelado", aceitos: ["rescindido", "cancelado"] },
 ];
-export const OPCOES_PERIODICIDADE: OpcaoRef[] = opcoesDeLabels(LABELS_PERIODICIDADE);
+const OPCOES_PERIODICIDADE: OpcaoRef[] = opcoesDeLabels(LABELS_PERIODICIDADE);
+/** "Trimestral", "A cada 4 meses", "18 meses", "2 anos": o nome próprio ou o número com a unidade, como na tela (de 1 mês a 5 anos) */
+export function lerPeriodicidade(v: Parameters<typeof opcao>[0]): { valor?: { periodicidade: string; intervaloMeses: number | null }; erro?: string } {
+  const o = opcao(v, OPCOES_PERIODICIDADE, "periodicidade");
+  if (o.valor) return { valor: { periodicidade: o.valor, intervaloMeses: null } };
+  if (!o.erro) return {};
+  const m = /^(?:a cada )?(\d{1,3}) (mes|meses|ano|anos)$/.exec(chaveNome(texto(v)!));
+  const meses = m ? Number(m[1]) * (m[2].startsWith("ano") ? 12 : 1) : 0;
+  if (meses >= 1 && meses <= PASSO_COBRANCA_MAX) return { valor: repeticaoDoPasso(meses) };
+  return { erro: m ? "periodicidade: de 1 a 60 meses ou de 1 a 5 anos." : `${o.erro} Ou o intervalo: “a cada 4 meses”, “a cada 2 anos”.` };
+}
 /** O status que o contrato GRAVA: o "ativo" da planilha entra Suspenso até alguém revisar */
 export const statusImportado = (situacao: string) => (situacao === "ATIVO" ? "SUSPENSO" : situacao);
 export const AVISO_CONTRATO_SUSPENSO =
@@ -1376,7 +1387,7 @@ const contratos: DefImportacao = {
     { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Data de início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
     { chave: "data_fim", tipo: "data", titulo: "data_fim", ajuda: "Data de término (dd/mm/aaaa). Vazio = sem data de fim", exemplo: "31/01/2027", apelidos: ["fim", "termino", "data_termino", "vigencia_fim", "vencimento_contrato", "fim_da_vigencia", "fim_vigencia", "data_fim_vigencia", "data_de_fim", "data_de_termino"] },
     { chave: "valor_mensal", tipo: "valor", titulo: "valor_mensal", ajuda: "Valor mensal (fica gravado; a cobrança só começa quando o contrato for ativado)", exemplo: "1.250,00", apelidos: ["valor", "mensalidade", "valor_contrato"] },
-    { chave: "periodicidade", titulo: "periodicidade", ajuda: "Mensal, Bimestral, Trimestral, Semestral, Anual… Vazio = Mensal", exemplo: "Mensal", opcoes: OPCOES_PERIODICIDADE.map((o) => o.rotulo), apelidos: ["periodicidade_cobranca", "frequencia_cobranca"] },
+    { chave: "periodicidade", titulo: "periodicidade", ajuda: "Mensal, Bimestral, Trimestral, Semestral, Anual ou o intervalo (a cada 4 meses, a cada 2 anos). Vazio = Mensal", exemplo: "Mensal", opcoes: OPCOES_PERIODICIDADE.map((o) => o.rotulo), apelidos: ["periodicidade_cobranca", "frequencia_cobranca"] },
     { chave: "dia_vencimento", titulo: "dia_vencimento", ajuda: "Dia do vencimento da mensalidade (1 a 31)", exemplo: "10", apelidos: ["vencimento", "dia_pagamento", "dia_de_vencimento", "dia_do_vencimento", "dia_de_pagamento"] },
     { chave: "dia_geracao", titulo: "dia_geracao", ajuda: "Dia em que a cobrança é gerada (1 a 31; 31 = último dia do mês). Vazio = o dia do vencimento", exemplo: "1", apelidos: ["dia_da_geracao", "dia_de_geracao", "dia_da_geracao_das_vendas", "dia_faturamento", "dia_de_faturamento", "dia_do_faturamento"] },
     { chave: "servico", titulo: "servico", ajuda: "Serviço do catálogo que sai na nota, pelo código ou nome (já cadastrado)", exemplo: "", apelidos: ["servico_da_nota", "servico_do_catalogo", "codigo_do_servico"] },
@@ -1410,7 +1421,7 @@ const contratos: DefImportacao = {
     if (inicio && fim && fim < inicio) erros.push("data_fim: antes da data de início.");
     const valor = lerNumero(v.valor_mensal, "valor_mensal", erros);
     if (valor !== undefined && valor < 0) erros.push("valor_mensal: não pode ser negativo.");
-    const periodicidade = opcao(v.periodicidade, OPCOES_PERIODICIDADE, "periodicidade");
+    const periodicidade = lerPeriodicidade(v.periodicidade);
     if (periodicidade.erro) erros.push(periodicidade.erro);
     const dia = lerNumero(v.dia_vencimento, "dia_vencimento", erros, { inteiro: true });
     if (dia !== undefined && (dia < 1 || dia > 31)) erros.push("dia_vencimento: de 1 a 31.");
@@ -1434,9 +1445,9 @@ const contratos: DefImportacao = {
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
     if (noFrivo && !erros.length) {
       const ds = diferencasDoContrato(JSON.parse(noFrivo) as ContratoNoFrivo, {
-        clienteId, tipo: tipo.valor, situacao: situacao.valor, periodicidade: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
+        clienteId, tipo: tipo.valor, situacao: situacao.valor, repeticao: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
       }, {
-        tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: (x) => LABELS_PERIODICIDADE[x] ?? x,
+        tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: rotuloPeriodicidade,
         situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
       });
       return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
@@ -1453,7 +1464,7 @@ const contratos: DefImportacao = {
       ...(avisos.length > 0 && { avisos }),
       dados: {
         numero: numeroTxt, clienteId, tipo: tipo.valor, situacao: situacao.valor ?? "ATIVO", dataInicio: inicio, dataFim: fim,
-        valorMensal: valor, periodicidade: periodicidade.valor ?? "MENSAL", diaVencimento: dia, unidadeIds,
+        valorMensal: valor, periodicidade: periodicidade.valor?.periodicidade ?? "MENSAL", intervaloMeses: periodicidade.valor?.intervaloMeses ?? null, diaVencimento: dia, unidadeIds,
         diaFaturamento: geracao, servicoId: servico.valor, formaPagamento: forma.valor,
         descricaoServicos: descricao, artNumero: texto(v.art_numero), observacoes: pLivre(texto(v.observacoes)),
       },

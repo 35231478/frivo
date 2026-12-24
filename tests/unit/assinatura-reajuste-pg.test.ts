@@ -97,7 +97,7 @@ describe.skipIf(!URL_PG)("reajuste de preço da assinatura (PostgreSQL real)", (
     await fatura(a, "pay_g_abr", "2028-04-01");
     for (const d of ["2028-03-20", "2028-03-31", "2028-04-01", "2028-04-02", "2028-05-15"]) {
       const agora = quando(d);
-      expect(await rj.reajustesDoDia(agora, enviar)).toEqual({ reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 });
+      expect(await rj.reajustesDoDia(agora, enviar)).toMatchObject({ reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 });
       await fim.avisarFimDoDesconto(agora, enviar);
     }
     expect(enviar).not.toHaveBeenCalled();
@@ -149,8 +149,8 @@ describe.skipIf(!URL_PG)("reajuste de preço da assinatura (PostgreSQL real)", (
     let agora = quando("2028-03-01"); // 31 dias antes: ainda não
     expect(await rj.reajustesDoDia(agora, enviar)).toMatchObject({ reajustesAvisados: 0 });
     agora = quando("2028-03-02");
-    expect(await rj.reajustesDoDia(agora, enviar)).toEqual({ reajustesAvisados: 1, reajustesAplicados: 0, falhasReajuste: 0 });
-    expect(await Promise.all([rj.reajustesDoDia(agora, enviar), rj.reajustesDoDia(agora, enviar)])).toEqual([
+    expect(await rj.reajustesDoDia(agora, enviar)).toMatchObject({ reajustesAvisados: 1, reajustesAplicados: 0, falhasReajuste: 0 });
+    expect(await Promise.all([rj.reajustesDoDia(agora, enviar), rj.reajustesDoDia(agora, enviar)])).toMatchObject([
       { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 }, { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 },
     ]);
     expect(enviar).toHaveBeenCalledTimes(1);

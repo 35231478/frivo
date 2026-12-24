@@ -19,3 +19,22 @@ export function compararPorTipo(dir: "asc" | "desc") {
     return c || b.criadoEm.getTime() - a.criadoEm.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   };
 }
+
+/**
+ * O mesmo que `sort(compararPorTipo(dir))`, para a lista inteira: são poucos textos diferentes para muitas OS, então o
+ * texto é comparado uma vez entre os diferentes e as OS se ordenam pela posição dele.
+ */
+export function ordenarPorTipo(lista: readonly OsPorTipo[], dir: "asc" | "desc"): OsPorTipo[] {
+  const texto = new Map(lista.map((o) => [o.id, o.tipos.join(", ")]));
+  const posicao = new Map<string, number>();
+  let anterior: string | null = null, n = 0;
+  for (const t of [...new Set(texto.values())].filter(Boolean).sort(comparaNatural)) {
+    if (anterior !== null && comparaNatural(anterior, t) !== 0) n++;
+    posicao.set(t, dir === "asc" ? n : -n);
+    anterior = t;
+  }
+  const chave = (o: OsPorTipo) => posicao.get(texto.get(o.id)!) ?? Infinity; // sem tipo: no fim nas duas direções
+  return lista.map((o) => ({ o, k: chave(o), t: o.criadoEm.getTime() }))
+    .sort((a, b) => (a.k === b.k ? 0 : a.k < b.k ? -1 : 1) || b.t - a.t || (a.o.id < b.o.id ? -1 : a.o.id > b.o.id ? 1 : 0))
+    .map((x) => x.o);
+}

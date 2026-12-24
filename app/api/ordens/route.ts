@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
@@ -12,6 +13,8 @@ import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib/retornos/pendencia-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
+import { Prioridade, StatusOS } from "@prisma/client";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
@@ -69,8 +72,8 @@ export async function GET(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status");
-  const prioridade = searchParams.get("prioridade");
+  const status = daLista(searchParams.get("status"), StatusOS);
+  const prioridade = daLista(searchParams.get("prioridade"), Prioridade);
   const clienteId = searchParams.get("clienteId");
   const origem = searchParams.get("origem");
   const busca = searchParams.get("busca") ?? "";
@@ -82,12 +85,7 @@ export async function GET(req: NextRequest) {
   // Uma origem, ou várias separadas por vírgula (as Solicitações: "PORTAL_CLIENTE,WHATSAPP")
   if (origem) where.origem = whereOrigemOs(origem);
   if (busca) {
-    where.OR = [
-      { numero: { contains: busca, mode: "insensitive" } },
-      { descricao: { contains: busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: busca, mode: "insensitive" } } },
-      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(busca);
   }
 
   const ordens = await prisma.ordemServico.findMany({

@@ -112,11 +112,11 @@ describe("Banco e rotas da parte 7", () => {
 
   it("marcadores e classificações: criar e marcar pedem Editar; só os da empresa contam; o Histórico guarda antes e depois", () => {
     const lista = fonte("app/api/os-marcadores/route.ts");
-    // 23/12: a lista é uma só para OS e clientes; entra quem tem a permissão num dos dois
+    // A lista é uma só para OS, clientes e fornecedores; entra quem tem uma das permissões
     expect(lista).toContain('exigirPermissao("ordens", acao)');
-    expect(lista).toContain('exigirPermissao("clientes", acao)');
-    expect(lista).toMatch(/function GET\(\) \{\s*const guard = await exigirOsOuCliente\("visualizar"\)/);
-    expect(lista).toMatch(/function POST\(req: NextRequest\) \{\s*const guard = await exigirOsOuCliente\("editar"\)/);
+    expect(lista).toContain('["clientes", acao]');
+    expect(lista).toMatch(/function GET\(\) \{\s*const guard = await exigirOsOuCadastro\("visualizar"\)/);
+    expect(lista).toMatch(/function POST\(req: NextRequest\) \{\s*const guard = await exigirOsOuCadastro\("editar"\)/);
     expect(lista).toContain("bloqueioPainelTecnico");
     const os = fonte("app/api/ordens/[id]/marcadores/route.ts");
     expect(os).toContain('escopoBarra("ordem", id)');

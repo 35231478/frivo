@@ -2,7 +2,6 @@
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { useState } from "react";
-import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -62,7 +61,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-posicao={p.lado}>
-      <CabecalhoRelatorio id="posicao-contas" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
+      <CabecalhoRelatorio id="posicao-contas" titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} />
