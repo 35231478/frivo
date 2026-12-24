@@ -9,6 +9,9 @@ import { giroDaEmpresa } from "@/lib/estoque/relatorios-estoque-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar do Giro de estoque e curva ABC (lib/estoque/relatorios-estoque.ts) em PDF, planilha ou CSV, com o período e a
  * classe da tela. A permissão é a da tela (Estoque › visualizar, quem vê custo); só a empresa de quem chama.

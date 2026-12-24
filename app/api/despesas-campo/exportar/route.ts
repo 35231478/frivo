@@ -7,6 +7,10 @@ import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { formatarData } from "@/lib/utils";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 /**
  * Exportar das despesas de campo: a lista inteira do recorte da tela (situação, colaborador, busca, período, categoria e
@@ -34,7 +38,7 @@ export async function GET(req: NextRequest) {
   }
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   await registrarExportacao(guard.session.user, "Despesas de campo", { linhas: linhas.length - 1, formato: "csv" });
-  return new NextResponse("\uFEFF" + csv, {
+  return new NextResponse(corpoDoTexto("\uFEFF" + csv), {
     status: 200,
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="despesas-de-campo.csv"', "Cache-Control": "private, no-store" },
   });

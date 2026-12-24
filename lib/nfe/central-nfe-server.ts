@@ -174,18 +174,14 @@ async function idsEmOrdem(where: ReturnType<typeof whereNotas>) {
     .map((n) => n.id);
 }
 
-/** Acima disto a planilha corta (o período "Todos" de uma empresa grande): a linha final avisa */
-export const EXPORTAR_MAX = 5000;
-
-/** PR7: a planilha da lista com os filtros da tela (período, busca, situação), sem paginar */
+/** PR7: a planilha da lista com os filtros da tela (período, busca, situação), sem paginar nem cortar */
 export async function notasParaExportar(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const f = lerFiltrosNfe(sp, agora);
-  const ordem = await idsEmOrdem(await ignorarAcento("NotaFiscalProduto", empresaId, whereNotas(empresaId, { ...f, situacao: f.situacao === "aberto" ? null : f.situacao })));
-  const ids = ordem.slice(0, EXPORTAR_MAX);
+  const ids = await idsEmOrdem(await ignorarAcento("NotaFiscalProduto", empresaId, whereNotas(empresaId, { ...f, situacao: f.situacao === "aberto" ? null : f.situacao })));
   const porId = new Map<string, LinhaBanco>();
   for (let i = 0; i < ids.length; i += 500) for (const n of await buscarLinhas(ids.slice(i, i + 500))) porId.set(n.id, n);
   const notas = ids.map((id) => porId.get(id)).filter((n): n is LinhaBanco => !!n).map(paraTela);
-  return { notas, cortadas: ordem.length - ids.length, periodo: f.periodo.rotulo };
+  return { notas, periodo: f.periodo.rotulo };
 }
 
 /** A aba NF-e inteira: cartões, lista da página (notas ou, em "Em aberto", os orçamentos sem nota), filtros e passos */

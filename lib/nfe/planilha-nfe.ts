@@ -13,7 +13,7 @@ export const CABECALHO_PLANILHA_NFE = [
 
 type Nota = Pick<NfeLinha, "serie" | "numero" | "autorizadaEm" | "criadoEm" | "destNome" | "destCpfCnpj" | "tipo" | "naturezaNome" | "statusLabel" | "valorTotal" | "chave" | "origem">;
 
-export function linhasPlanilhaNfe(notas: readonly Nota[], cortadas = 0): (string | number)[][] {
+export function linhasPlanilhaNfe(notas: readonly Nota[]): (string | number)[][] {
   const linhas: (string | number)[][] = [[...CABECALHO_PLANILHA_NFE]];
   for (const n of notas) {
     linhas.push([
@@ -21,6 +21,5 @@ export function linhasPlanilhaNfe(notas: readonly Nota[], cortadas = 0): (string
       n.tipo, n.naturezaNome, n.statusLabel, Math.round(n.valorTotal * 100) / 100, n.chave ?? "", n.origem?.rotulo ?? "",
     ]);
   }
-  if (cortadas > 0) linhas.push([`E mais ${cortadas} ${cortadas === 1 ? "nota" : "notas"}: escolha um período menor.`]);
   return linhas;
 }

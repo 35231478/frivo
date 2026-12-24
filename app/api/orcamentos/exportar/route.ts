@@ -19,6 +19,10 @@ import { lerOrdem, ordemPrisma } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
 import type { Prisma } from "@prisma/client";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 function csvCampo(v: string | number | null | undefined): string {
   return `"${String(protegerFormula(String(v ?? ""))).replace(/"/g, '""')}"`;
@@ -84,7 +88,7 @@ export async function GET(req: NextRequest) {
 
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...corpo].join("\r\n");
   await registrarExportacao(u, "Orçamentos", { linhas: linhas.length, formato: "csv" });
-  return new Response(csv, {
+  return new Response(corpoDoTexto(csv), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="orcamentos-${chaveHojeBR()}.csv"`,

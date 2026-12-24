@@ -46,9 +46,8 @@ describe("planilha da aba NF-e", () => {
     expect(l[0]).toEqual([...CABECALHO_PLANILHA_NFE]);
     expect(l[1]).toEqual(["001", 250, "10/12/2026", "Escola Exemplo (fictícia)", "11.222.333/0001-81", "Saída", "Venda de mercadoria", "Emitida", 297, nota.chave, "ORC-2410"]);
   });
-  it("cortada: a última linha avisa quantas ficaram de fora", () => {
-    expect(linhasPlanilhaNfe([nota], 3).at(-1)).toEqual(["E mais 3 notas: escolha um período menor."]);
-    expect(linhasPlanilhaNfe([], 1).at(-1)).toEqual(["E mais 1 nota: escolha um período menor."]);
+  it("todas as notas do filtro saem: a planilha não corta em 5.000", () => {
+    expect(linhasPlanilhaNfe(Array.from({ length: 6000 }, () => nota))).toHaveLength(6001);
   });
   it("Série - NF como na referência", () => {
     expect(rotuloSerieNf(1, 250)).toBe("001 - 250");

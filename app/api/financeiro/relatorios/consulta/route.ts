@@ -8,6 +8,9 @@ import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-serv
 import { exportarTabela } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar dos relatórios do montador (lib/relatorios/modelos.ts) em PDF, planilha ou CSV, com o período, as pílulas e a
  * ordem da tela, sem a página. A permissão é a do relatório no catálogo; só a empresa de quem chama.

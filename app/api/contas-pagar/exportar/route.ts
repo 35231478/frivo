@@ -20,6 +20,10 @@ import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { conjuntoCsv, dia, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 /**
  * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
@@ -118,7 +122,7 @@ export async function GET(req: NextRequest) {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   await registrarExportacao(session.user!, "Contas a pagar", { linhas: contas.length, formato: "csv" });
-  return new NextResponse("﻿" + csv, {
+  return new NextResponse(corpoDoTexto("﻿" + csv), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

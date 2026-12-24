@@ -160,7 +160,6 @@ const GERADORES: Record<string, Gerador> = {
     const t = tabelaMovimentacoes(r.linhas, r.resumo, {
       rotuloPeriodo: r.periodo.rotulo, tipo: r.tipo, origem: r.origem, comCusto, arquivo: arquivoEstoque("movimentacoes-de-estoque", r.periodo.dias, r.periodo.mes),
     });
-    if (r.truncado) t.filtros.push(`As ${r.linhas.length.toLocaleString("pt-BR")} mais recentes de ${r.total.toLocaleString("pt-BR")}`);
     return [t];
   },
 };

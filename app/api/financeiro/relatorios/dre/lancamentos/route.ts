@@ -7,6 +7,9 @@ import { tabelaDoValor } from "@/lib/relatorios/lancamentos-valor";
 import { exportarTabela, quemAbreRelatorio } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Os lançamentos que formam um valor da DRE Gerencial ou da Visão de caixa: os parâmetros da tela, a linha e o período
  * (o primeiro dia da coluna, ou "total"). Com `formato`, exporta a lista.

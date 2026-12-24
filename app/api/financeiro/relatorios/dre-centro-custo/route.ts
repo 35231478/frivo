@@ -10,6 +10,9 @@ import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da DRE por centro de custo (lib/financeiro/dre-centros.ts): o resumo por centro e a DRE, em PDF (abre no
  * navegador), planilha ou CSV, com o período da tela. A permissão é a da tela; só a empresa de quem chama.

@@ -8,6 +8,9 @@ import { impostosNotasDaEmpresa } from "@/lib/financeiro/impostos-notas-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar dos Impostos por nota fiscal (lib/financeiro/impostos-notas.ts) em PDF, planilha ou CSV, com o período e o
  * filtro do ISS da tela. A permissão é a da tela (Financeiro › Fiscal, módulo Fiscal); só a empresa de quem chama.

@@ -10,6 +10,9 @@ import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar do Gráfico de receitas e despesas por categoria (lib/financeiro/categorias-mensal.ts): a tabela categoria ×
  * mês, em PDF, planilha ou CSV, com o período, o tipo, a data e as pílulas da tela. Só a empresa de quem chama.
