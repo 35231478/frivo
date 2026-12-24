@@ -149,9 +149,23 @@ describe("o editor em texto", () => {
     expect(variaveisMalEscritas("{{ valor }} {{valor}} {{}}")).toEqual(["{{}}"]);
   });
 
+  it("Excluir pergunta antes, avisa que o modelo inativo volta a sair e tira da lista; quem só vê não tem o botão", async () => {
+    await abrir([modelo("c", "BOLETO_EMITIDO", { ativo: false }), modelo("d", "COBRANCA_ATRASO")]);
+    await editar("c");
+    await clicar($("[data-excluir-modelo-email]"));
+    expect(txt($("[data-confirmacao]"))).toContain("o e-mail volta a ser enviado, com o texto padrão");
+    expect(gravacoes()).toEqual([]);
+    respostas["DELETE /api/email/templates/c"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-confirmar-sim]"));
+    expect(gravacoes().map((g) => `${g.metodo} ${g.url}`)).toEqual(["DELETE /api/email/templates/c"]);
+    expect($$("[data-modelo-email]").map((l) => l.getAttribute("data-modelo-email"))).toEqual(["d"]);
+    expect($("[data-editor-modelo]")).toBeNull();
+  });
+
   it("quem só vê: a gaveta abre para consulta, sem inserir", async () => {
     await abrir([modelo("c", "BOLETO_EMITIDO")], SO_VE);
     await editar("c");
+    expect($("[data-excluir-modelo-email]")).toBeNull();
     await clicar($("[data-ver-variaveis]"));
     expect($$("[data-variavel]").length).toBeGreaterThan(5);
     expect($$("[data-inserir-variavel]")).toEqual([]);

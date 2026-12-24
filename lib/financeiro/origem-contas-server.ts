@@ -11,7 +11,7 @@ import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server
 import type { ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import type { MovimentoDaConta } from "@/lib/financeiro/dre-centros-server";
 import type { MovimentoComOrigem, OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
-import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-caixa-server";
+import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 const DA_CONTA = { id: true, numero: true, descricao: true, dataVencimento: true, categoriaId: true, centroCustoId: true } as const;

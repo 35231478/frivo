@@ -120,6 +120,13 @@ describe("aba Cronograma: o que mostra", () => {
     expect($("[data-sem-gerar]")).toBeNull();
   });
 
+  it("a visita que passou sem começar é Atrasada, na tabela e no cartão; a concluída e a que ainda vem, não", async () => {
+    respostas[`GET ${URL_CRON}`].corpo = tela({ ordens: [osTela("103", "2026-11-25"), osTela("102", "2026-10-25"), osTela("101", "2026-09-25", { status: "CONCLUIDA" })], totais: { futuras: 1, passadas: 2 } });
+    await abrirAba();
+    expect($$("[data-os] td:last-child").map((td) => texto(td))).toEqual(["Agendada", "Atrasada", "Concluída"]);
+    expect($$("[data-os-card]").map((li) => /Atrasada/.test(texto(li)))).toEqual([false, true, false]);
+  });
+
   it("por que não gera: rascunho, expirado e inativo têm a sua frase, e 'Reagendar atividades' fica desabilitado", async () => {
     for (const [motivo, frase] of [
       ["RASCUNHO", "Plano em rascunho: as OS são geradas quando ele for publicado."],

@@ -36,10 +36,10 @@ export const WhatsAppInput = forwardRef<HTMLInputElement, WhatsAppInputProps>(
           {...props}
           {...aria}
           className={cn(
-            "w-full border rounded-lg px-3 py-2 pr-10 text-sm bg-white transition-colors",
-            "focus:outline-none focus:ring-2 focus:ring-acento focus:border-acento",
-            "disabled:opacity-50 disabled:bg-surface-page placeholder:text-ink-muted",
-            error ? "border-atrasado focus:ring-atrasado/30" : "border-surface-campo",
+            "w-full border rounded-lg px-3 py-2.5 pr-10 text-sm text-ink bg-white transition-colors",
+            "focus:outline-none focus:ring-4 focus:ring-acento/15 focus:border-acento",
+            "disabled:bg-surface-page disabled:text-ink-muted disabled:cursor-not-allowed placeholder:text-ink-subtle",
+            error ? "border-atrasado focus:border-atrasado focus:ring-atrasado/15" : "border-surface-campo",
             className
           )}
         />

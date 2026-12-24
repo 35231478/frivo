@@ -14,7 +14,7 @@ import { formatarData } from "@/lib/utils";
  * administrador; ninguém altera o próprio perfil; quem não é administrador não mexe em quem tem
  * mais acesso. Usuário inativado perde o acesso na hora (sessão conferida a cada requisição).
  */
-export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioAtualId: string; emailsTecnicos?: string[] }) {
+export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [], titulo }: { titulo?: string; usuarioAtualId: string; emailsTecnicos?: string[] }) {
   const Editor = useMemo(() => criarEditorUsuario(usuarioAtualId), [usuarioAtualId]);
   // O acesso (convite) de quem a linha mostra: o mesmo componente do Acesso ao app do colaborador
   const [acesso, setAcesso] = useState<{ id: string; nome: string; email: string; telefone?: string | null } | null>(null);
@@ -24,7 +24,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
   return (
     <>
       <CadastroPadrao
-        entidade="usuarios"
+        entidade="usuarios" titulo={titulo}
         Editor={Editor}
         ajuda="Cada pessoa cria a própria senha pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; mudanças valem no próximo acesso."
         celula={(col, u) => {

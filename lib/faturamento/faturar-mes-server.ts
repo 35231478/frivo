@@ -100,7 +100,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const ids = oss.map((o) => o.id);
 
   // ── Contratos: os mesmos do "Gerar medições do mês" (vigência, período de cobrança; o automático é da rotina) ──
-  const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
+  const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   const contratosNaFatura: (Contrato & { cliente: Cliente })[] = [];
   const consolidadoAuto = new Set<string>();
   // Tudo dos contratos de uma vez: a empresa com centenas deles não espera uma ida ao banco por contrato
@@ -123,7 +123,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     if (jaCobrados.has(ct.id)) continue;
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
-      detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
+      detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct))}`,
       valor: valorMensalDe(ct) > 0 ? previstos.get(ct.id) ?? vigente(ct.id, ano, mes) : 0, retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
     };
     clientesIds.add(ct.clienteId);
@@ -239,7 +239,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       const v = await valorDe(`contrato:${ct.id}`, ct.id);
       const linha: LinhaAFaturar = {
         chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
-        detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
+        detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct))}`,
         valor: v?.valor ?? 0, retencoes: v?.retencoes ?? 0, bloqueio: null, href: `/contratos/${ct.id}`,
       };
       // Contrato sem mensalidade (só as OS do mês): a linha dele fica, para as OS de dentro terem onde entrar

@@ -72,7 +72,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
 
   const abrirCompleta = (
     <Link href={`/ordens/${card.id}`} data-abrir-os-completa
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:text-acento-hover">
+      className="alvo-44 inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:text-acento-hover">
       <ExternalLink className="w-4 h-4" aria-hidden /> Abrir a OS
     </Link>
   );
