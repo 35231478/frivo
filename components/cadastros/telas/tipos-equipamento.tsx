@@ -1,7 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import { ListChecks } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorTipoEquipamento } from "@/components/cadastros/editores/editor-tipo-equipamento";
+import { ListasProntasEmTodos } from "@/components/cadastros/editores/listas-prontas-em-todos";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { IconeEquipamento } from "@/components/equipamento/icone-equipamento";
 import { iconeDoTipo } from "@/lib/equipamento/icones";
 
@@ -9,9 +13,15 @@ const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : var
 
 /** Tipos de equipamento no padrão: inativar/reativar de verdade (antes “Excluir” não sumia), impacto antes de inativar. */
 export function TiposEquipamentoTela({ titulo }: { titulo?: string } = {}) {
+  const { pode } = usePermissoes();
+  const [listas, setListas] = useState(false);
+  const [versao, setVersao] = useState(0);
   return (
+    <>
+    {listas && <ListasProntasEmTodos onFechar={() => setListas(false)} onAplicado={() => { setListas(false); setVersao((v) => v + 1); }} />}
     <CadastroPadrao
-      entidade="tipos-equipamento" titulo={titulo}
+      entidade="tipos-equipamento" titulo={titulo} recarregarQuando={versao}
+      maisOpcoes={pode("configuracoes", "gerenciar") ? [{ id: "listas-prontas", rotulo: "Aplicar listas prontas", icone: ListChecks, onClick: () => setListas(true), dados: { "data-abrir-listas-prontas": "" } }] : undefined}
       Editor={EditorTipoEquipamento}
       ajuda="Tipos de equipamento, o checklist respondido por equipamento na OS e os formulários por tipo de OS. Inativar um tipo o retira das novas seleções; os equipamentos já vinculados permanecem inalterados."
       celula={(col, t) => {
@@ -29,5 +39,6 @@ export function TiposEquipamentoTela({ titulo }: { titulo?: string } = {}) {
         return undefined;
       }}
     />
+    </>
   );
 }
