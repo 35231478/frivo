@@ -6,14 +6,15 @@ import Link from "next/link";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { agrupar, MESMO_LUGAR_PX, RAIO_GRUPO_PX, ZOOM_SEM_GRUPOS } from "@/lib/mapa/agrupar";
-import { acento } from "@/lib/ui/tokens";
+import { escalaCalor } from "@/lib/ui/tokens";
+import { pintarCalor } from "@/lib/mapa/escala-calor";
 import type { LocalNoMapa } from "@/lib/relatorios-operacional/mapa-server";
 
 const BRASIL: L.LatLngTuple = [-14.2, -51.9];
 const RAIO_PX = 46;
 
 /**
- * As manchas de calor: uma por local, na cor da casa, mais forte onde há mais atividades; as próximas se somam. Um canvas
+ * As manchas de calor: uma por local, do azul (poucas atividades) ao vermelho (muitas); as próximas se somam. Um canvas
  * por cima do mapa, refeito quando ele para de se mover.
  */
 function Manchas({ locais }: { locais: LocalNoMapa[] }) {
@@ -26,24 +27,28 @@ function Manchas({ locais }: { locais: LocalNoMapa[] }) {
     const maior = Math.max(1, ...locais.map((l) => l.quantas));
     const desenhar = () => {
       const { x: w, y: h } = mapa.getSize();
-      const dpr = window.devicePixelRatio || 1;
+      if (!w || !h) return;
+      const dpr = 1; // a mancha é borrada: a resolução da tela só custaria tempo
       L.DomUtil.setPosition(canvas, mapa.containerPointToLayerPoint([0, 0]));
       canvas.width = w * dpr; canvas.height = h * dpr;
       canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-      const g = canvas.getContext("2d");
+      const g = canvas.getContext("2d", { willReadFrequently: true });
       if (!g) return;
       g.scale(dpr, dpr);
       for (const l of locais) {
         const p = mapa.latLngToContainerPoint([l.lat, l.lng]);
         if (p.x < -RAIO_PX || p.y < -RAIO_PX || p.x > w + RAIO_PX || p.y > h + RAIO_PX) continue;
         // A raiz deixa visível o local com poucas atividades ao lado de um com muitas
-        const forca = Math.round((0.3 + 0.6 * Math.sqrt(l.quantas / maior)) * 255).toString(16).padStart(2, "0");
+        const forca = 0.3 + 0.7 * Math.sqrt(l.quantas / maior);
         const mancha = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, RAIO_PX);
-        mancha.addColorStop(0, `${acento.DEFAULT}${forca}`);
-        mancha.addColorStop(1, `${acento.DEFAULT}00`);
+        mancha.addColorStop(0, `rgba(0,0,0,${forca})`);
+        mancha.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = mancha;
         g.fillRect(p.x - RAIO_PX, p.y - RAIO_PX, RAIO_PX * 2, RAIO_PX * 2);
       }
+      const imagem = g.getImageData(0, 0, canvas.width, canvas.height);
+      pintarCalor(imagem.data);
+      g.putImageData(imagem, 0, 0);
     };
     desenhar();
     mapa.on("moveend zoomend resize viewreset", desenhar);
@@ -114,6 +119,12 @@ function Enquadrar({ locais, tamanho }: { locais: LocalNoMapa[]; tamanho: number
 
 export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; hrefDe: (local: string) => string; /** Muda quando a área muda (tela cheia) */ tamanho: number }) {
   return (
+    <>
+    <div className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs text-ink-muted shadow-sm" data-legenda-calor>
+      <span className="block">Atividades</span>
+      <span className="block h-2 w-32 my-1 rounded-sm" style={{ background: `linear-gradient(to right, ${escalaCalor.join(", ")})` }} aria-hidden />
+      <span className="flex justify-between"><span>Menos</span><span>Mais</span></span>
+    </div>
     <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Manchas locais={locais} />
@@ -121,5 +132,6 @@ export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; 
       {/* Por último: as manchas e os números já ouvem o mapa quando ele se enquadra */}
       <Enquadrar locais={locais} tamanho={tamanho} />
     </MapContainer>
+    </>
   );
 }
