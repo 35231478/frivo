@@ -248,6 +248,7 @@ describe("andamento da proposta", () => {
       assinadoEm: "2026-10-04T15:30:00Z", assinadoPor: "Juliana Ramos", aprovadoIp: "200.1.2.3",
     }, [
       { id: "e2", tipo: "APROVADO", detalhe: "Juliana Ramos", ip: "200.1.2.3", criadoEm: "2026-10-04T15:30:00Z", usuario: null },
+      { id: "e3", tipo: "LEMBRETE_EMAIL", detalhe: "Sem resposta · compras@hsc.com.br", ip: null, criadoEm: "2026-10-03T11:12:00Z", usuario: null },
       { id: "e1", tipo: "ENVIADO_EMAIL", detalhe: "compras@hsc.com.br", ip: null, criadoEm: "2026-10-02T13:00:00Z", usuario: { nome: "Ana" } },
     ]);
     expect([...d.querySelectorAll("[data-marco]")].map((x) => x.getAttribute("data-marco"))).toEqual(["RASCUNHO", "ENVIADO", "VISUALIZADO", "APROVADO"]);
@@ -258,13 +259,15 @@ describe("andamento da proposta", () => {
     expect(marco(d, "APROVADO").getAttribute("aria-current")).toBe("step");
     expect(marco(d, "ENVIADO").getAttribute("aria-current")).toBeNull();
     const ev = [...d.querySelectorAll("[data-evento]")];
-    expect(ev.map((x) => x.getAttribute("data-evento"))).toEqual(["APROVADO", "ENVIADO_EMAIL"]);
+    expect(ev.map((x) => x.getAttribute("data-evento"))).toEqual(["APROVADO", "LEMBRETE_EMAIL", "ENVIADO_EMAIL"]);
     expect(ev[0].textContent).toContain("Aprovado pelo cliente: Juliana Ramos");
+    // o lembrete sai pela rotina: não é ação do cliente
+    expect(ev[1].querySelector("[data-quem]")?.textContent).toBe("Sistema");
     expect(ev[0].textContent).toContain("04/10/2026 12:30");
     expect(ev[0].querySelector("[data-quem]")?.textContent).toBe("Cliente, pelo linkIP 200.1.2.3");
-    expect(ev[1].textContent).toContain("Enviado por e-mail: compras@hsc.com.br");
-    expect(ev[1].querySelector("[data-quem]")?.textContent).toBe("Ana");
-    expect(ev[1].textContent).not.toContain("IP");
+    expect(ev[2].textContent).toContain("Enviado por e-mail: compras@hsc.com.br");
+    expect(ev[2].querySelector("[data-quem]")?.textContent).toBe("Ana");
+    expect(ev[2].textContent).not.toContain("IP");
     expect(d.querySelector("[data-etapa='APROVADO']")).toBeTruthy();
   });
 

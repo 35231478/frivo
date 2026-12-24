@@ -2,8 +2,9 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { enviarLembreteOrcamento } from "@/lib/email";
-import { diasDesde, lembreteDoEnviado, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
+import { enviarLembreteOrcamento, type ResultadoEmail } from "@/lib/email";
+import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { TEXTO_LEMBRETE, lembreteDoEnviado, passouIntervalo, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
 import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
 
 /**
@@ -40,8 +41,13 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
         data: { lembreteEnviadoEm: agora, totalLembretes: o.totalLembretes + 1 },
       });
       if (!reserva.count) return;
-      const r = await enviarLembreteOrcamento(o.id, tipo).catch(() => ({ ok: false }));
-      if (r.ok) det[tipo]++;
+      const r: ResultadoEmail = await enviarLembreteOrcamento(o.id, tipo).catch(() => ({ ok: false }));
+      if (r.ok) {
+        det[tipo]++;
+        // Na linha do tempo do orçamento: qual lembrete saiu e para quem
+        await registrarEvento({ empresaId, orcamentoId: o.id, tipo: "LEMBRETE_EMAIL", detalhe: [TEXTO_LEMBRETE[tipo], r.para, r.cc?.length ? `cópia: ${r.cc.join(", ")}` : null].filter(Boolean).join(" · ") })
+          .catch((e) => console.error("[lembrete de orçamento] linha do tempo", o.id, e));
+      }
       else await prisma.orcamento.updateMany({ where: { id: o.id, empresaId }, data: { lembreteEnviadoEm: o.lembreteEnviadoEm, totalLembretes: o.totalLembretes } });
     };
 
@@ -65,7 +71,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
       for (const o of aprovados) {
         if (o._count.ordensServico > 0) continue;
         if (!podeLembrar(cfg, o, agora, true)) continue;
-        if (diasDesde(o.assinadoEm ?? o.atualizadoEm, agora) < cfg.diasAposAprovacaoSemOs) continue;
+        if (!passouIntervalo(cfg.diasAposAprovacaoSemOs, o.assinadoEm ?? o.atualizadoEm, o.lembreteEnviadoEm, agora)) continue;
         await mandar(o, "aprovado_sem_os");
       }
     }

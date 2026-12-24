@@ -3,20 +3,22 @@
  * despesas de cada categoria mês a mês no período, em barras empilhadas (as seis maiores e "Outras categorias"), com a
  * tabela categoria × mês.
  *
- * - Os lançamentos são os da Análise por categorias (lib/financeiro/analise-categorias.ts): o realizado do extrato ou
- *   o previsto das contas, com as contas escolhidas. O total de cada categoria é o mesmo da análise (há teste).
+ * - Os lançamentos são os da Análise por categorias (lib/financeiro/analise-categorias.ts): pela mesma
+ *   data ("Filtrar período por") e com as mesmas pílulas. O total de cada categoria é o mesmo da análise (há teste).
  * - Transferência e saldo inicial não entram (não são receita nem despesa).
  * Regras PURAS; o servidor busca só da empresa.
  */
 import { nomeDaCategoria, SEM_CATEGORIA, type LancamentoMensal } from "@/lib/financeiro/fluxo-mensal";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { ROTULO_LADO, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
+import { BASE_ANALISE } from "@/lib/financeiro/analise-categorias";
+import { FILTRO_BASE } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
 import { rotuloMesMargem } from "@/lib/financeiro/margem";
 import { seriesDoGrafico, type SerieComCor } from "@/lib/relatorios/grafico-mensal";
 import type { FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_CATEGORIAS_MES = "Gráfico de receitas e despesas por categoria";
-export const SUB_CATEGORIAS_MES = "Quanto entrou ou saiu em cada categoria mês a mês, realizado ou previsto.";
+export const SUB_CATEGORIAS_MES = "As receitas ou as despesas de cada categoria, mês a mês.";
 export const URL_CATEGORIAS_MES = "/financeiro/relatorios/categorias-mensal";
 export const API_CATEGORIAS_MES = "/api/financeiro/relatorios/categorias-mensal";
 
@@ -86,7 +88,7 @@ export const seriesCategoriasMes = (c: CategoriasMensal): SerieComCor[] =>
 /* ───────── A URL ───────── */
 
 export interface ParamsCategoriasMes {
-  tipo?: TipoCategoriasMes | null; lado?: LadoAnalise | null; contas?: string | null;
+  tipo?: TipoCategoriasMes | null; base?: Base | null; filtros?: Record<string, string | null>;
   mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null;
 }
 
@@ -94,8 +96,9 @@ export function hrefCategoriasMes(p: ParamsCategoriasMes = {}, formato?: Formato
   const q = new URLSearchParams();
   if (formato) q.set("formato", formato);
   if (p.tipo === "despesas") q.set("tipo", "despesas");
-  if (p.lado === "previsto") q.set("lado", "previsto");
-  for (const k of ["contas", "mes", "de", "ate", "periodo", "ref"] as const) if (p[k]) q.set(k, p[k]!);
+  if (p.base && p.base !== BASE_ANALISE) q.set("base", p.base);
+  for (const [k, v] of Object.entries(p.filtros ?? {})) if (v) q.set(k, v);
+  for (const k of ["mes", "de", "ate", "periodo", "ref"] as const) if (p[k]) q.set(k, p[k]!);
   const s = q.toString();
   return `${formato ? API_CATEGORIAS_MES : URL_CATEGORIAS_MES}${s ? `?${s}` : ""}`;
 }
@@ -107,12 +110,12 @@ export function arquivoCategoriasMes(tipo: TipoCategoriasMes, dias: { de: string
 
 /* ───────── O Exportar ───────── */
 
-export function tabelaCategoriasMes(c: CategoriasMensal, o: { rotuloPeriodo: string; lado: LadoAnalise; contas: string | null; arquivo: string }): RelatorioTabela {
+export function tabelaCategoriasMes(c: CategoriasMensal, o: { rotuloPeriodo: string; base: Base; filtros: string[]; arquivo: string }): RelatorioTabela {
   const linhas: LinhaTabela[] = c.linhas.map((l) => ({ celulas: [l.nome, ...l.valores, l.total, l.percentual] }));
   if (c.linhas.length > 1) linhas.push({ celulas: ["Total", ...c.meses.map((m) => m.total), c.total, 100], estilo: "total" });
   return {
     titulo: `${ROTULO_TIPO_CATEGORIAS[c.tipo]} por categoria`,
-    filtros: [`Período: ${o.rotuloPeriodo}`, ROTULO_LADO[o.lado], ...(o.contas ? [`Contas: ${o.contas}`] : [])],
+    filtros: [`Período: ${o.rotuloPeriodo}`, FILTRO_BASE[o.base], ...o.filtros],
     secoes: [{
       titulo: `${ROTULO_TIPO_CATEGORIAS[c.tipo]} por categoria, mês a mês`,
       colunas: [{ titulo: "Categoria", largura: 28 }, ...c.meses.map((m) => ({ titulo: m.rotulo, tipo: "valor" as const })), { titulo: "Total", tipo: "valor" }, { titulo: "%", tipo: "percentual" }],

@@ -105,7 +105,7 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
     // Lançamentos por categoria e centro de custo mostram; a DRE só soma os valores
     ...c.todas.map((l) => ({
       m: {
-        tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId,
+        tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId,
         origem: { lista: l.lista, contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor },
       } as MovimentoComOrigem,
       conta: { lista: l.lista, id: l.contaId },
@@ -134,7 +134,7 @@ export async function movimentosDoCaixa(empresaId: string, faixa: { de: string; 
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
   const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
+    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
   return dividirPelosRateios(empresaId, itens, db);
 }
 

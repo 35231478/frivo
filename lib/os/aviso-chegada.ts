@@ -31,6 +31,9 @@ export function causaDoAvisoNaoSaiu(a: { evento: string; avisoStatus: string; av
 
 export const TITULO_AVISO_CHEGADA = "Cliente não avisado da chegada do técnico";
 export const ROTULO_PENDENCIA_AVISO_CHEGADA = "Cliente não avisado da chegada";
+/** A lista de OS só com as que têm o aviso esperando o "Ciente" (o toque das Pendências, com mais de uma) */
+export const FILTRO_AVISO_CHEGADA = "chegada";
+export const URL_AVISOS_CHEGADA = `/ordens?aviso=${FILTRO_AVISO_CHEGADA}&periodo=todos`;
 
 /** Por que não saiu e onde se resolve (o link a tela monta: cadastro do cliente ou Configurações › E-mail) */
 export const CAUSA_AVISO: Record<CausaAvisoNaoSaiu, { texto: string; acao: string; onde: "cliente" | "email" }> = {

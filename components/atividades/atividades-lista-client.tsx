@@ -8,6 +8,7 @@ import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
+import { ROTULO_PENDENCIA_ATIVIDADE, ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -167,12 +168,15 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   // "Atrasadas": chega pelo "Precisa da sua atenção" do Painel (lib/atividades/lista › condAtividadeAtrasada)
   const atrasadas = get("atrasadas") === "1";
   const passouHorario = get("passouHorario") === "1";
-  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario;
+  // Um item das Pendências: a lista só com as visitas dele
+  const pendencia = get("pendencia");
+  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario || ehPendenciaAtividade(pendencia);
   // "Limpar filtros" tira tudo, menos a busca (o texto fica no campo)
-  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "busca"), "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])));
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "busca"), "hoje", "atrasadas", "passouHorario", "pendencia"].map((k) => [k, null])));
   const etiquetasExtras: EtiquetaFiltro[] = [
     ...(hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : []),
     ...(atrasadas ? [{ id: "atrasadas", texto: "Atrasadas", remover: () => setParams({ atrasadas: null }) }] : []),
+    ...(ehPendenciaAtividade(pendencia) ? [{ id: "pendencia", texto: ROTULO_PENDENCIA_ATIVIDADE[pendencia], remover: () => setParams({ pendencia: null }) }] : []),
     ...(passouHorario ? [{ id: "passouHorario", texto: "Passou do horário", remover: () => setParams({ passouHorario: null }) }] : []),
   ];
   // As atividades de um dia (como no Field): o dia à vista, com o anterior e o próximo a um clique
@@ -237,7 +241,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
             <>
             <BarraDaLista esquerda={verHoje} />
             {ligados
-              ? <SemResultado onLimpar={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])))} />
+              ? <SemResultado onLimpar={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas", "passouHorario", "pendencia"].map((k) => [k, null])))} />
               : <PrimeiraVez frase="Nenhuma atividade agendada." texto="As atividades aparecem aqui quando uma OS é agendada." acao={pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />} />}
             </>
           ) : (

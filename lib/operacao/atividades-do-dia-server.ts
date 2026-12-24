@@ -15,6 +15,7 @@ import { chaveDiaBR, diaCivilDeChave, inicioDiaBR } from "@/lib/fuso";
 import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { situacaoDaAtividade, type Situacao } from "@/lib/operacao/situacao";
+import { SELECT_AUSENCIA, motivoDaAusencia } from "@/lib/operacao/ausencia";
 
 export interface AtividadeDoDia {
   id: string;
@@ -48,6 +49,8 @@ export interface TecnicoDaOperacao {
   id: string; nome: string; foto: string | null; equipeIds: string[];
   /** O último contato do app dele (ISO), para o ponto verde. Só vem para quem vê Conversas, como na lista Pessoas */
   contatoEm?: string | null;
+  /** Fora no dia pedido: "férias", "afastado" ou "não trabalha no dia" (lib/operacao/ausencia) */
+  ausencia?: string | null;
 }
 export interface EquipeDaOperacao { id: string; nome: string }
 
@@ -135,13 +138,13 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
 /**
  * Os técnicos das linhas: os de CAMPO ativos e quem mais tiver atividade no dia (`extras`), com a foto (endereço,
  * não o base64) e as equipes de que faz parte (membro ou líder) para o filtro por equipe. `presenca`: também o último
- * contato do app (o ponto verde); quem chama só pede com a permissão Conversas.
+ * contato do app (o ponto verde); quem chama só pede com a permissão Conversas. `dia`: também quem está fora nesse dia.
  */
-export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [], presenca = false): Promise<{ tecnicos: TecnicoDaOperacao[]; equipes: EquipeDaOperacao[] }> {
+export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [], presenca = false, dia?: string): Promise<{ tecnicos: TecnicoDaOperacao[]; equipes: EquipeDaOperacao[] }> {
   const [tecnicos, equipes] = await Promise.all([
     prisma.tecnico.findMany({
       where: { empresaId, OR: [{ ativo: true, tipoEquipe: "CAMPO" }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
-      select: { id: true, nome: true, equipesMembro: { select: { id: true } } },
+      select: { id: true, nome: true, equipesMembro: { select: { id: true } }, ...SELECT_AUSENCIA },
       orderBy: { nome: "asc" },
     }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, liderId: true }, orderBy: { nome: "asc" } }),
@@ -156,6 +159,7 @@ export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [
       id: t.id, nome: t.nome, foto: fotos.get(t.id) ?? null,
       equipeIds: [...new Set([...t.equipesMembro.map((e) => e.id), ...equipes.filter((e) => e.liderId === t.id).map((e) => e.id)])],
       ...(presenca ? { contatoEm: contatos.get(t.id)?.toISOString() ?? null } : {}),
+      ...(dia ? { ausencia: motivoDaAusencia(t, dia) } : {}),
     })),
     equipes: equipes.map((e) => ({ id: e.id, nome: e.nome })),
   };
