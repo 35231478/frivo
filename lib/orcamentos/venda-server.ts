@@ -3,7 +3,7 @@
  * que a fatura leva para a conta a receber. Vazio em tudo = o orçamento de sempre.
  */
 import { Prisma } from "@prisma/client";
-import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { categoriaDaReceitaId } from "@/lib/financeiro/plano-categorias-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { garantirNaturezas } from "@/lib/nfe/fiscal-produto-server";
@@ -79,7 +79,7 @@ export function faturamentoDoContrato(o: VendaDoOrcamento & { observacaoNota: st
 
 /** O que o formulário mostra da venda: o próximo número (não reserva) e o vendedor (a lista só para quem pode trocar) */
 export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: string | null; podeTrocar: boolean; codigo?: string | null }) {
-  const [codigo, vendedores, { financeiro, naturezas, categoriaPadrao }] = await Promise.all([
+  const [codigo, vendedores, { financeiro, naturezas, categoriaPadrao, categoriaProduto }] = await Promise.all([
     p.codigo ?? espiarProximo(empresaId, "orcamento"),
     prisma.usuario.findMany({
       where: { empresaId, ...(p.podeTrocar ? { OR: [{ ativo: true }, ...(p.vendedorId ? [{ id: p.vendedorId }] : [])] } : { id: p.vendedorId ?? "" }) },
@@ -87,17 +87,18 @@ export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: s
     }),
     // As naturezas da NF-e de produto (as de fábrica nascem na primeira leitura), só com o Financeiro ligado
     temModulo(empresaId, "financeiro").then(async (tem) => {
-      if (!tem) return { financeiro: false, naturezas: [], categoriaPadrao: null };
+      if (!tem) return { financeiro: false, naturezas: [], categoriaPadrao: null, categoriaProduto: null };
       await garantirNaturezas(empresaId);
       // A mesma categoria que a cobrança usaria com o campo em branco: o formulário novo já abre com ela
-      const padrao = await categoriaPadraoId(prisma, empresaId, "ORCAMENTO");
-      const categoriaPadrao = padrao ? await prisma.categoriaFinanceira.findFirst({ where: { id: padrao, empresaId }, select: { id: true, nome: true } }) : null;
-      return { financeiro: true, categoriaPadrao, naturezas: await prisma.naturezaOperacao.findMany({
+      const [padrao, produto] = await Promise.all([false, true].map((so) => categoriaDaReceitaId(prisma, empresaId, "ORCAMENTO", so)));
+      const cats = await prisma.categoriaFinanceira.findMany({ where: { id: { in: [padrao, produto].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } });
+      const [categoriaPadrao, categoriaProduto] = [padrao, produto].map((id) => cats.find((c) => c.id === id) ?? null);
+      return { financeiro: true, categoriaPadrao, categoriaProduto, naturezas: await prisma.naturezaOperacao.findMany({
         where: { empresaId, ativo: true }, select: { id: true, nome: true, tipo: true, destinatario: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
       }) };
     }),
   ]);
-  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar, naturezas, financeiro, categoriaPadrao };
+  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar, naturezas, financeiro, categoriaPadrao, categoriaProduto };
 }
 export type VendaDoFormulario = Awaited<ReturnType<typeof vendaParaOFormulario>>;
 

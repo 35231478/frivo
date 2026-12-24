@@ -53,9 +53,11 @@ export interface DadosDaVenda {
   financeiro?: boolean;
   /** A categoria que a cobrança usa com o campo em branco (Categorias financeiras › Configurar categorias padrão) */
   categoriaPadrao?: { id: string; nome: string } | null;
+  /** A mesma, quando a venda só tem produtos */
+  categoriaProduto?: { id: string; nome: string } | null;
 }
 
-export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, total, parcelas, diaFaturamento }: {
+export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, soProdutos = false, total, parcelas, diaFaturamento }: {
   /** O tipo da venda escolhido agora: decide a situação com que abre e se o vencimento é obrigatório */
   modo?: ModoVenda;
   inicial?: VendaInicial;
@@ -67,6 +69,8 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
   aprovada?: boolean;
   /** "Criar venda" a partir do orçamento: a data da venda é a de hoje, não a do orçamento */
   criarVenda?: boolean;
+  /** Só peças na lista: a categoria sugerida é a de venda de produtos, até a pessoa escolher outra */
+  soProdutos?: boolean;
   total: number;
   parcelas: number;
   diaFaturamento?: number | null;
@@ -79,7 +83,7 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
   const [naturezaId, setNaturezaId] = useState(inicial?.naturezaId ?? "");
   // Como no Conta Azul, o registro novo já abre com a categoria padrão. O contrato tem a dele, e o registro que já existe fica como está
   const [categoriaEscolhida, setCategoriaId] = useState<string | null>(inicial?.categoriaId ?? (retomar ? "" : null));
-  const categoriaPadrao = modo === "RECORRENTE" ? null : dados?.categoriaPadrao ?? null;
+  const categoriaPadrao = modo === "RECORRENTE" ? null : (soProdutos ? dados?.categoriaProduto : dados?.categoriaPadrao) ?? null;
   const categoriaId = categoriaEscolhida ?? categoriaPadrao?.id ?? "";
   const [centroCustoId, setCentroCustoId] = useState(inicial?.centroCustoId ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(inicial?.contaBancariaId ?? "");

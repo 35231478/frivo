@@ -136,6 +136,7 @@ export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança que o contrato gera a cada período, quando o contrato não tem categoria própria." },
   { id: "MEDICAO", rotulo: "Medição aprovada", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando a medição é aprovada." },
   { id: "ORCAMENTO", rotulo: "Orçamento aprovado", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando o orçamento é aprovado." },
+  { id: "VENDA_PRODUTO", rotulo: "Venda só de produtos", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança do orçamento, da venda ou da medição sem nenhum serviço. O frete acompanha.", sugestao: "Receita de Produtos" },
   { id: "OBRA", rotulo: "Recebimento de obra", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber das etapas de uma obra." },
   { id: "NOTA_COMPRA", rotulo: "Nota de compra", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "A conta a pagar da nota lançada em Compras, quando o fornecedor não tem categoria." },
   { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "O gasto do técnico aprovado para reembolso, sem categoria escolhida." },
@@ -155,6 +156,8 @@ export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "TARIFAS", rotulo: "Tarifas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "A tarifa do banco, do boleto ou do cartão descontada na baixa.", sugestao: "Tarifas / Taxas" },
   { id: "PERDAS", rotulo: "Perdas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O valor a receber marcado como perdido.", sugestao: "Perdas" },
 ];
+/** Só peças: tem produto e nenhum serviço nem despesa (o frete acompanha o produto) */
+export const soDeProdutos = (v: { servicos: number; produtos: number; outrasDespesas: number }) => v.produtos > 0 && v.servicos === 0 && v.outrasDespesas === 0;
 export type IdOperacao = (typeof OPERACOES_PADRAO)[number]["id"];
 export const operacaoPadrao = (id: string) => OPERACOES_PADRAO.find((o) => o.id === id) ?? null;
 
