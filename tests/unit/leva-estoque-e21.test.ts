@@ -651,7 +651,6 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(h).toMatch(/name="valor-1"[^>]*value="583,10"|value="583,10"[^>]*name="valor-1"/);
     expect(h).toContain('name="boleto-1"');
     expect(h.match(/data-preco-item="/g)).toHaveLength(3); // o tubo (criado no rascunho) também
-    expect(h).toContain("Salvar rascunho");
     // (o campo de nome do produto novo é da interação: estoque-e21-ui.test.ts)
   });
 

@@ -2,7 +2,7 @@
 
 import { PERMISSOES_VER_PRODUTOS } from "@/lib/estoque/produtos-acesso";
 import { PERMISSOES_MAPA } from "@/lib/operacao/mapa-acesso";
-import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, type FixacaoMenu } from "@/lib/layout/menu-lateral";
+import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, TELA_SEM_MOUSE, type FixacaoMenu } from "@/lib/layout/menu-lateral";
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
@@ -348,6 +348,20 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
     esperaHover.current = setTimeout(() => setHover(v), v ? ESPERA_ABRIR_MENU : ESPERA_FECHAR_MENU);
   };
   useEffect(() => () => { if (esperaHover.current) clearTimeout(esperaHover.current); }, []);
+  // Tablet deitado (tela larga, sem mouse): o navegador imita o mouse no toque, e o menu abria por cima da tela depois de o
+  // ícone já ter trocado de página, sem o nome à vista, e ficava aberto. No toque a faixa recolhida é um botão só, que abre o
+  // menu com os nomes; escolher uma tela ou tocar fora fecha
+  const [toque, setToque] = useState(false);
+  useEffect(() => {
+    if (variant !== "desktop") return;
+    const mq = window.matchMedia?.(TELA_SEM_MOUSE);
+    if (!mq) return;
+    const aplicar = () => setToque(mq.matches);
+    aplicar();
+    mq.addEventListener?.("change", aplicar);
+    return () => mq.removeEventListener?.("change", aplicar);
+  }, [variant]);
+  const comMouse = variant === "desktop" && !toque;
   const [montado, setMontado] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -507,14 +521,16 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   return (
     <div
       className={cn(variant === "mobile" ? "contents" : cn("hidden lg:block relative shrink-0", montado && "transition-[width] duration-200 ease-in-out", estado.recolhido ? "lg:w-16" : "lg:w-[280px]"))}
-      onMouseEnter={variant === "desktop" ? () => hoverDepois(true) : undefined}
-      onMouseLeave={variant === "desktop" ? () => hoverDepois(false) : undefined}
+      onMouseEnter={comMouse ? () => hoverDepois(true) : undefined}
+      onMouseLeave={comMouse ? () => hoverDepois(false) : undefined}
       // Teclado: navegar com Tab pelos itens abre o menu; sair dele (foco fora) fecha
-      onFocus={variant === "desktop" ? () => hoverDepois(true) : undefined}
-      onBlur={variant === "desktop" ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hoverDepois(false); } : undefined}
+      onFocus={comMouse ? () => hoverDepois(true) : undefined}
+      onBlur={comMouse ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hoverDepois(false); } : undefined}
       data-menu-lateral={variant === "desktop" ? (flutuando ? "hover" : colapsada ? "recolhido" : "aberto") : undefined}
       data-menu-preferencia={variant === "desktop" ? fixacao : undefined}
+      onClick={toque && flutuando ? (e) => { if ((e.target as HTMLElement).closest("a")) setHover(false); } : undefined}
     >
+    {toque && flutuando && <div className="fixed inset-0 z-30 bg-ink/20 print:hidden" onClick={() => setHover(false)} aria-hidden data-fundo-menu />}
     <aside
       aria-label="Menu principal"
       className={cn(
@@ -523,6 +539,10 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         variant === "mobile" ? "w-72 h-full safe-top safe-bottom" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}
     >
+      {toque && colapsada && (
+        <button type="button" onClick={() => setHover(true)} aria-label="Abrir menu" aria-expanded={false} data-abrir-menu-toque
+          className="absolute inset-0 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento/40" />
+      )}
       {/* Perfil do usuário */}
       <div className="px-3 pt-3 pb-3 border-b border-surface-linha relative">
         <div className="flex items-center gap-1">

@@ -900,7 +900,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
-    clonavel: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
+    clonavel: true, padraoContaAzul: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
     modulo: "financeiro",
     permissoes: { listar: SO_FOLHA, criar: SO_FOLHA, editar: SO_FOLHA, inativar: SO_FOLHA, reativar: SO_FOLHA },
     chave: "id", editorProprio: true,
@@ -1087,7 +1087,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true, padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1106,7 +1106,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "unidades-medida": {
     entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/unidades", acoesComNome: true, padraoContaAzul: true,
     busca: ["nome", "sigla"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
@@ -1125,7 +1125,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, padraoContaAzul: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
@@ -1142,7 +1142,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
-    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/marcas", acoesComNome: true, padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],

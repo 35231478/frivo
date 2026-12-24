@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronLeft, ChevronRight, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw, Route } from "lucide-react";
+import { conferirConexao } from "@/lib/ui/conexao";
 import { cn, iniciais } from "@/lib/utils";
 import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
 import { MaisAcoes } from "@/components/listagem/cabecalho-lista";
@@ -109,8 +110,11 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const atualizar = useCallback(async () => {
     setAtualizando(true);
     // As atividades do dia vêm com a página: buscar de novo é o mesmo que recarregar os dados dela
-    if (dia) router.refresh();
+    // (sem internet, não: a página inteira virava uma cópia antiga ou a tela "Sem conexão")
+    const conectado = await conferirConexao();
+    if (dia && conectado) router.refresh();
     try {
+      if (!conectado) throw new Error("sem conexão");
       const r = await fetch("/api/mapa/posicoes", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       setDados(await r.json());
@@ -224,7 +228,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               <span className="ml-auto flex items-center gap-1.5">
                 <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
                 <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
-                <Link href={`?dia=${hoje ?? dia}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-surface-border text-sm font-semibold text-ink hover:bg-surface-alt" data-hoje>Hoje</Link>
+                <Link href="?" className="inline-flex items-center px-3 py-1 rounded-lg border border-surface-border text-sm font-semibold text-ink hover:bg-surface-alt" data-hoje>Hoje</Link>
               </span>
             </div>
           )}

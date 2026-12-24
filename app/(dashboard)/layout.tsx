@@ -1,3 +1,4 @@
+import { EntrarDeNovo } from "@/components/acesso/entrar-de-novo";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { cookies } from "next/headers";
@@ -15,7 +16,7 @@ import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { AvisoSomenteLeitura } from "@/components/acesso/aviso-somente-leitura";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
-import { RecarregarAoVoltar } from "@/components/pwa/recarregar-ao-voltar";
+import { FaixaConexao } from "@/components/pwa/faixa-conexao";
 import { CascaTecnico } from "@/components/tecnico/casca-tecnico";
 import { Avisos } from "@/components/ui/avisos";
 import { emModoTecnico } from "@/lib/tecnico/modo";
@@ -130,7 +131,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
           {/* iPhone instalado: a barra de status é translúcida e o relógio é sempre branco; sobre o cabeçalho branco ele
               sumia. A faixa na cor do Frivo fica por cima de tudo, só na altura da área segura (0 fora do iPhone) */}
           <div aria-hidden className="fixed inset-x-0 top-0 h-[var(--area-segura-topo)] bg-acento pointer-events-none z-[110] lg:hidden print:hidden" data-faixa-relogio />
-          <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
@@ -139,6 +139,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} testeAcabou={assinatura.estado.testeAcabou === true} />}
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura empresa={sessao.user.empresaNome} />}
             {avisoIbsCbs && <AvisoIbsCbs />}
+            <FaixaConexao />
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
@@ -150,6 +151,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </main>
           </div>
           <MobileBottomNav />
+          {/* Sessão vencida no meio de um formulário: a entrada por cima da tela, sem perder o que foi digitado */}
+          <EntrarDeNovo email={session.user.email ?? ""} usuarioId={session.user.id} />
           {/* ANOTAÇÕES INTERNAS — ferramenta de construção do DONO do Frivo (role SUPER_ADMIN), não
               recurso do cliente. Esta é a 1ª das três travas: quem não é o dono não recebe nem a
               tag no HTML, e por isso nem chega a baixar o chunk da ferramenta (a 2ª trava está em

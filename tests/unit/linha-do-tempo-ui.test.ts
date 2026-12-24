@@ -16,7 +16,8 @@ import type { AtividadeDoDia, TecnicoDaOperacao } from "@/lib/operacao/atividade
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push, replace: vi.fn() }), usePathname: () => "/linha-do-tempo", useSearchParams: () => new URLSearchParams() }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push, replace: vi.fn() }), usePathname: () => "/linha-do-tempo", useSearchParams: () => new URLSearchParams() }));
 
 const DIA = "2026-12-15";
 const br = (hhmm: string) => new Date(`${DIA}T${hhmm}:00.000-03:00`).toISOString();
@@ -122,16 +123,132 @@ describe("Linha do tempo — a tela", () => {
   });
 });
 
+describe("D-58: a obra na Linha do tempo", () => {
+  const OBRA = { id: "p1", numero: "OBR-6", titulo: "Edifício Mirante", etapa: "3º andar: evaporadoras" };
+  const DA_OBRA = ativ("5", { tecnicoIds: ["tAna"], responsavelId: "tAna", inicio: br("14:00"), obra: OBRA });
+  const LIGADA = ativ("6", { tecnicoIds: ["tBia"], responsavelId: "tBia", inicio: br("15:00"), obra: { ...OBRA, etapa: null } });
+
+  it("a barra mostra a etapa antes do cliente; a ligada sem etapa fica só com o cliente e a obra ao passar o mouse", async () => {
+    await montar({ atividades: [...ATIVIDADES, DA_OBRA, LIGADA] });
+    const barra = (id: string) => caixa.querySelector<HTMLElement>(`[data-atividade="${id}"][data-situacao]`)!;
+    expect(barra("5").textContent).toBe("3º andar: evaporadoras · Cliente 5");
+    expect(barra("5").title).toContain("OBR-6 Edifício Mirante · 3º andar: evaporadoras");
+    expect(barra("6").textContent).toBe("Cliente 6");
+    expect(barra("6").title).toContain("OBR-6 Edifício Mirante");
+    expect(barra("1").textContent).toBe("Cliente 1");
+  });
+
+  it("o filtro Obra só existe no dia com visita de obra e deixa só as dela", async () => {
+    const campo = () => document.querySelector('[data-corpo-filtro] select[aria-label="Obra"]');
+    await montar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
+    expect(campo()).toBeNull();
+    await montar({ atividades: [...ATIVIDADES, DA_OBRA, LIGADA] });
+    await escolher("Obra", "p1");
+    expect(barras().sort()).toEqual(["5", "6"]);
+    expect(caixa.querySelector("[data-total-atividades]")!.textContent).toBe("2 atividades em 15/12/2026");
+  });
+});
+
 describe("Linha do tempo — menu e permissão", () => {
   it("a rota usa a permissão da Agenda e está na lista de páginas", () => {
     expect(moduloDaRota("/linha-do-tempo")).toBe("calendario");
     expect(PAGINAS_DO_PAINEL).toContain("/linha-do-tempo");
   });
+  it("monitor de parede: virou o dia, a tela em Hoje passa sozinha para o dia novo; num dia escolhido, fica", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-16T02:59:00Z") }); // 23h59 de 15/12
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+    try {
+      await montar({ agoraIso: "2026-12-16T02:59:00Z" });
+      expect(caixa.querySelector("[data-hoje]")!.getAttribute("href")).toBe("?"); // sem dia no endereço: a tela acompanha
+      refresh.mockClear();
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(refresh).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(refresh).toHaveBeenCalled();
+      refresh.mockClear();
+      window.history.replaceState(null, "", `?dia=${DIA}`);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(refresh).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "?"); vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
+
   it("no menu, entre a Agenda e o Mapa", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync("components/layout/sidebar.tsx", "utf8");
     const i = (s: string) => src.indexOf(s);
     expect(i('href: "/calendario"')).toBeLessThan(i('href: "/linha-do-tempo"'));
     expect(i('href: "/linha-do-tempo"')).toBeLessThan(i('href: "/mapa"'));
+  });
+});
+
+describe("D-65: horário ao arrastar sem hora marcada e pesquisa por colaborador", () => {
+  const chave = () => caixa.querySelector<HTMLButtonElement>("[data-aplicar-horario]")!;
+  // O happy-dom não mede a tela: a linha de baixo do ponteiro e a largura do eixo vêm prontas (6h às 18h em 1200 px)
+  async function arrastar(id: string, para: string, clientX: number) {
+    const alvo = caixa.querySelector<HTMLElement>(`[data-atividade="${id}"]`)!;
+    (document as any).elementFromPoint = () => caixa.querySelector(`[data-linha-tecnico="${para}"]`);
+    caixa.querySelector<HTMLElement>("[data-eixo]")!.getBoundingClientRect = () => ({ left: 0, width: 1200 }) as DOMRect;
+    alvo.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+    const ev = (tipo: string, x: number) => act(async () => { alvo.dispatchEvent(new PointerEvent(tipo, { bubbles: true, button: 0, clientX: x, clientY: 10, pointerId: 1 })); });
+    await ev("pointerdown", 0);
+    await ev("pointermove", clientX);
+    const fantasma = caixa.querySelector("[data-fantasma]")?.textContent;
+    await ev("pointerup", clientX);
+    return fantasma;
+  }
+  const enviado = async () => {
+    const pedidos: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, o?: RequestInit) => { if (o?.body) pedidos.push(JSON.parse(String(o.body))); return new Response("{}", { status: 200 }); }));
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-confirmar]")!.click(); });
+    vi.unstubAllGlobals();
+    return pedidos.find((p) => p.atividadeId);
+  };
+
+  it("ligada (padrão): a atividade sem hora ganha a hora de onde foi solta", async () => {
+    await montar();
+    expect(chave().getAttribute("aria-checked")).toBe("true");
+    expect(await arrastar("3", "tCaio", 400)).toBe("10:00");
+    expect(document.querySelector("[data-mover-para]")!.textContent).toBe("Caio Livre, 10:00 de 15/12/2026");
+    expect(await enviado()).toMatchObject({ atividadeId: "3", de: "tBia", para: "tCaio", hora: "10:00" });
+  });
+
+  it("desligada: troca de linha e segue sem hora; na mesma linha explica o que ativar; a escolha fica no navegador", async () => {
+    await montar();
+    await act(async () => { chave().click(); });
+    expect(JSON.parse(window.localStorage.getItem("frivo:linha-do-tempo:prefs")!).aplicarHora).toBe(false);
+    // A atividade com hora marcada continua mudando de hora
+    expect(await arrastar("1", "tAna", 400)).toBe("10:00");
+    expect(await arrastar("3", "tCaio", 400)).toBe("Sem horário");
+    expect(document.querySelector("[data-mover-para]")!.textContent).toBe("Caio Livre, sem horário em 15/12/2026");
+    expect((await enviado()).hora).toBeNull();
+    await arrastar("3", "tBia", 400);
+    expect(document.querySelector("[data-confirmar-mover]")).toBeNull();
+  });
+
+  it("sem Permitir arrastar a chave não atende; sem ordens › editar ela não aparece", async () => {
+    await montar();
+    await act(async () => { caixa.querySelector<HTMLInputElement>("[data-permitir-arrastar]")!.click(); });
+    expect(chave().disabled).toBe(true);
+    await montar({ podeMover: false });
+    expect(chave()).toBeNull();
+  });
+
+  it("pesquisa por colaborador sem acento; o total acompanha; sem resultado, Limpar volta tudo", async () => {
+    await montar({ tecnicos: [...TECNICOS, { id: "tJo", nome: "José Antônio", foto: null, equipeIds: [] }] });
+    const campo = caixa.querySelector<HTMLInputElement>("[data-pesquisar-colaborador]")!;
+    const digitar = (v: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, v);
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await digitar("jose ant");
+    expect(nomes()).toEqual(["José Antônio"]);
+    await digitar("BIA");
+    expect(nomes()).toEqual(["Bia Campo"]);
+    expect(caixa.querySelector("[data-total-atividades]")!.textContent).toBe("2 atividades em 15/12/2026");
+    await digitar("zzz");
+    expect(caixa.querySelector("[data-sem-linhas]")).not.toBeNull();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-limpar-pesquisa]")!.click(); });
+    expect(nomes()).toHaveLength(5);
   });
 });

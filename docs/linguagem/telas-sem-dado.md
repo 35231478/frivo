@@ -82,6 +82,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Chamados | `components/portal/chamados-portal.tsx` | sim: “Nenhum chamado registrado.” | sim | página | página |
 | Portal · Equipamentos (detalhe) | `app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx` | sim: “Nenhum atendimento registrado.” | sem pesquisa | página | página |
 | Portal · Equipamentos | `components/portal/equipamentos-portal.tsx` | sim: “Nenhum equipamento cadastrado.” | sim | página | página |
+| Portal · Locais | `components/portal/locais-portal.tsx` | sim: “Nenhum local.” | sim | página | página |
 | Portal · Financeiro | `app/(portal)/portal/(protegido)/financeiro/page.tsx` | sim: “Nenhuma fatura em aberto.” | sem pesquisa | página | página |
 | Portal · Início | `app/(portal)/portal/(protegido)/dashboard/page.tsx` | sim: “Nenhuma pendência.” | sem pesquisa | página | página |
 | Portal · Notas fiscais | `components/portal/notas-fiscais-portal.tsx` | sim | sem pesquisa | página | página |
@@ -89,7 +90,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Orçamentos | `app/(portal)/portal/(protegido)/orcamentos/page.tsx` | sim: “Nenhum orçamento.” | sim | página | página |
 | Portal · Pedido compra | `components/portal/pedido-compra-portal.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
 | Portal · Pedidos de compra | `app/(portal)/portal/(protegido)/pedidos-compra/page.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
-| Portal · Pessoas | `components/portal/pessoas-portal.tsx` | sim: “Nenhum usuário de local.” | sem pesquisa | página | não se aplica: a lista vem com a página; a leitura é só depois de gravar |
+| Portal · Pessoas | `components/portal/pessoas-portal.tsx` | sim: “Nenhum usuário de local.” | sim | página | não se aplica: a lista vem com a página; a leitura é só depois de gravar |
 | Portal · PMOC | `components/portal/pmoc-portal.tsx` | sim: “Nenhum plano de manutenção (PMOC) publicado para os seus locais.” | sem pesquisa | página | página |
 | Portal · Relatórios e documentos | `app/(portal)/portal/(protegido)/documentos/page.tsx` | sim: “Nenhum relatório de ….” | sem pesquisa | página | página |
 | Portal · Sem acesso | `components/portal/sem-acesso.tsx` | não se aplica: não é lista | sem pesquisa | sim | página |
@@ -109,6 +110,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Painel · Operação do dia | `components/dashboard/operacao-dia.tsx` | sim: “Nenhuma atividade neste dia.” | sem pesquisa | página | página |
 | Painel e Frivo IA · Cartões da semana | `components/ia/sua-semana.tsx` | não se aplica: sem cartão, o bloco some | sem pesquisa | sim | sim |
 | Painel e Painel financeiro · Este bloco | `components/dashboard/ui.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
+| Painel financeiro · Maiores inadimplentes | `components/dashboard/secao-inadimplentes.tsx` | sim: “Nenhuma conta vencida.” | sem pesquisa | página | página |
 | Painel e Painel financeiro · Seções | `components/dashboard/secoes.tsx` | sim: “Nenhuma conta cadastrada.” | sem pesquisa | página | página |
 | Relatório de manutenções · Contratos | `components/contratos/relatorio-contratos-client.tsx` | a mesma do período | sim | página | página |
 | Relatórios · aba climatizacao | `components/relatorios-operacional/aba-climatizacao.tsx` | a mesma do período | sim | página | página |
@@ -221,6 +223,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Contratos · Desconto por alguns meses | `components/contratos/desconto-meses.tsx` | não se aplica: a janela diz que não há cobrança prevista para dar desconto | sem pesquisa | página | não se aplica: o erro aparece no lugar da janela, e abrir de novo lê outra vez |
 | Contrato · Visualização | `components/contratos/contrato-visualizacao.tsx` | sim: “Nenhum local neste contrato.” | sem pesquisa | página | página |
 | Contratos · Atualizar contratos | `components/contratos/atualizar-contratos.tsx` | não se aplica: a janela abre com contratos escolhidos | sem pesquisa | sim | sim |
+| Contratos · Configurar cobrança | `components/contratos/configurar-cobranca.tsx` | não se aplica: a janela abre com contratos escolhidos | sem pesquisa | página | sim |
 | Contratos | `components/contratos/contratos-lista-client.tsx` | sim: “Nenhum contrato cadastrado.” | sim | página | página |
 | Desempenho · Estornos a revisar | `components/comissoes/revisoes-comissao.tsx` | não se aplica: o bloco só aparece com estorno a revisar | sem pesquisa | sim | sim |
 | Editar contrato e Contrato · PMOC do contrato | `components/pmoc/pmoc-do-contrato.tsx` | sim: “Nenhum plano de manutenção ligado a este contrato.” | sem pesquisa | página | página |
@@ -401,16 +404,18 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · PMOC futuras | `components/pmoc/pmoc-futuras.tsx` | não se aplica: o aviso só aparece com OS futura | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · pmoc prorrogar | `components/pmoc/pmoc-prorrogar.tsx` | não se aplica: sem visita nova, a janela diz que nenhuma entra na agenda | sem pesquisa | página | não se aplica: a prévia que falha mostra o motivo na própria janela |
 | PMOC e Novo PMOC · Renovação | `components/pmoc/pmoc-renovar.tsx` | não se aplica: o plano renovado sempre tem item | sem pesquisa | sim | sim |
+| PMOC e Novo PMOC · visitas não feitas | `components/pmoc/pmoc-mes.tsx` | não se aplica: sem visita por fazer, o quadro não aparece | sem pesquisa | sim | sim |
 | QR Codes | `app/(dashboard)/qrcodes/qrcodes-client.tsx` | sim: “Nenhum QR Code gerado.” | sim | página | página |
 | Tabela de preço · Clientes | `components/cadastros/editores/clientes-da-tabela.tsx` | sim: “Nenhum cliente para adicionar.” | sim | página | sim |
 | Tipo de equipamento | `components/cadastros/editores/editor-tipo-equipamento.tsx` | sim: “Nenhum formulário vinculado.” | sem pesquisa | página | sim |
 | Várias telas · Aviso de série repetida | `components/equipamentos/aviso-serie-duplicada.tsx` | não se aplica: o aviso só aparece com série repetida | sem pesquisa | página | não se aplica: aviso de série repetida: sem ele, o cadastro continua |
 | Várias telas · Contatos | `components/forms/contatos-manager.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | não se aplica: a lista vem com a página; o quadro de quem parou de receber só aparece quando a leitura responde |
-| Várias telas · Contatos | `components/forms/portal-contatos.tsx` | sim: “Nenhum contato cadastrado para conceder acesso.” | sem pesquisa | página | sim |
+| Várias telas · Contatos | `components/forms/portal-contatos.tsx` | sim: “Nenhum contato cadastrado para conceder acesso.” | sim | página | sim |
 | Várias telas · Contatos do cliente | `components/cadastro-rapido/contatos-no-contexto.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | sim | sim |
 | Várias telas · Contatos do local | `components/forms/contatos-local.tsx` | sim: “Nenhum contato adicionado.” | sem pesquisa | página | página |
 | Várias telas · Ficha do cliente | `components/clientes/ficha-cliente.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | página |
 | Várias telas · Histórico | `components/clientes/historico-cadastro.tsx` | sim: “Nenhuma alteração registrada.” | sem pesquisa | página | sim |
+| Cliente · Portal · Histórico do acesso | `components/forms/portal-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | página | sim |
 | Várias telas · Histórico | `components/clientes/historico-cliente.tsx` | sim: “Nada registrado para este cliente.” | sim | página | sim |
 | Várias telas · Locais | `components/forms/unidades-manager.tsx` | sim: “Nenhum local cadastrado.” | sim | página | não se aplica: os locais vêm com a página; a leitura é do endereço da empresa |
 | Várias telas · Locais do cliente | `components/forms/unidades-local.tsx` | sim: “Nenhum outro local.” | sem pesquisa | página | página |
@@ -429,13 +434,18 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Obra · Diário para o cliente | `components/projetos/diario-cliente.tsx` | sim: “Nenhum registro no período.” | sem pesquisa | página | página |
 | Obra · Documentos | `components/projetos/projeto-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | sim |
 | Obra · Entrega | `components/projetos/projeto-entrega.tsx` | sim: “Nenhum equipamento na obra.” | sem pesquisa | sim | sim |
+| Obra · hoje na obra | `components/projetos/hoje-na-obra.tsx` | sim: “Nenhuma etapa.” | sem pesquisa | página | página |
 | Obra · Materiais | `components/projetos/projeto-materiais.tsx` | sim: “Nenhum material previsto nesta etapa.” | sim | sim | sim |
+| Obra · Trazer do orçamento | `components/projetos/planilha-orcamento.tsx` | sim: “Nenhum item no orçamento.” | sem pesquisa | sim | sim |
 | Obra · Medições | `components/projetos/projeto-medicoes.tsx` | sim: “Nenhuma medição cadastrada.” | sem pesquisa | página | sim |
+| Obra · Separar material da etapa | `components/projetos/separar-etapa.tsx` | sim: “Nenhum material previsto nesta etapa.” | sem pesquisa | sim | sim |
 | Obra · Modelos | `components/projetos/projeto-etapas.tsx` | sim: “Nenhuma etapa cadastrada.” | sem pesquisa | sim | sim |
 | Obra · Modelos de composição | `components/projetos/planilha-custo.tsx` | sim: “Nenhum modelo de composição.” | sem pesquisa | página | sim |
+| Obra · Repetir etapa por andar | `components/projetos/repetir-etapa.tsx` | não se aplica: a prévia nasce do andar informado | sem pesquisa | página | não se aplica: sem os feriados da empresa valem os nacionais, e a data se corrige na linha |
 | Obra · Orçado e realizado | `components/projetos/orcado-realizado.tsx` | não se aplica: as linhas do orçado aparecem sempre | sem pesquisa | página | página |
 | Obra · OS | `components/projetos/projeto-os.tsx` | sim: “Nenhuma OS gerada.” | sim | sim | sim |
 | Obra · Planilha | `components/projetos/planilha-grade.tsx` | sim: “Nenhuma outra obra tem esta planilha.” | sem pesquisa | sim | sim |
+| Obra · Teste de pressão e vácuo | `components/projetos/teste-pressao.tsx` | sim: “Nenhum equipamento na obra.” | sem pesquisa | sim | sim |
 | Obras | `app/(dashboard)/projetos/page.tsx` | sim: “Nenhuma obra cadastrada.” | sim | página | página |
 | Régua de cobrança | `components/config/regua-cobranca-config.tsx` | sim | sem pesquisa | página | sim |
 
@@ -502,6 +512,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Formulários · Biblioteca | `components/config/formularios/biblioteca.tsx` | não se aplica: os modelos vêm com o sistema | sim | página | sim |
 | Formulários | `components/config/telas/formularios.tsx` | sim: “inativos” | sim | sim | sim |
 | Histórico dos vínculos | `components/config/formularios/vinculos-historico.tsx` | sim: “Nenhum tipo de equipamento vinculado.” | sem pesquisa | sim | sim |
+| Juntar locais em dobro | `components/localizacoes/juntar-locais.tsx` | sim: “Nenhum local em dobro.” | sem pesquisa | sim | sim |
 | Importações · Lotes | `components/implantacao/importacoes-lotes.tsx` | sim: “Nenhuma importação feita.” | sem pesquisa | página | página |
 | Impressão da OS | `components/config/impressao-os-client.tsx` | sim: “Nenhum tipo de OS ativo.” | sem pesquisa | página | página |
 | Integrações bancárias | `components/config/integracoes-bancarias.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |

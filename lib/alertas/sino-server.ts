@@ -42,7 +42,7 @@ import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { pendenciasDaMesa } from "@/lib/pmoc-mesa-rt-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
-import { situacaoCertificadoInter } from "@/lib/inter-api";
+import { situacaoCertificadoDosBancos } from "@/lib/bancos/certificados-server";
 import { diasParaVencer } from "@/lib/nfse/regras";
 import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
 import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/lib/licitacoes/datas-servidor";
@@ -213,7 +213,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
     // Boletos A5: o certificado da integração bancária ligada (dias até vencer); nunca derruba o painel
     painel && e.certificadoBanco && temFinanceiro
-      ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
+      ? situacaoCertificadoDosBancos(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
       : null,
     // O certificado digital A1 (o da nota fiscal, em Dados fiscais): dias até vencer; sem certificado enviado, nada
     painel && e.certificadoDigital && temFiscal

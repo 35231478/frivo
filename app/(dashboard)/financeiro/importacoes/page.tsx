@@ -37,6 +37,6 @@ export default async function ImportacoesPage({ searchParams }: { searchParams: 
   ]);
   return (
     <FilaImportacoes tela={tela} ajuste={ajuste} podeLancar={podeLancar} podeReceber={podeReceber} abertoNoCelular={!!sp.doc && !!tela.selecionado} caixaEmail={caixaEmail} whatsapp={whatsapp > 0}
-      contaPadraoId={contaPadraoId} ajuda={<Dica texto={AJUDA} rotulo="Importações" lado="direita" />} />
+      contaPadraoId={contaPadraoId} podePlanilha={!u.somenteLeitura} ajuda={<Dica texto={AJUDA} rotulo="Importações" lado="direita" />} />
   );
 }

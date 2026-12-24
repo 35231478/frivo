@@ -530,14 +530,16 @@ describe("telas", () => {
     // o pedido virou campo com busca (lista no cliente): o que a página mostra é o campo,
     // com a ordem em que os pedidos chegaram do servidor
     expect(h).toMatch(/data-pedidos="[^"]+"/);
-    expect(h).toContain("Confirmar e lançar");
+    // Salvar rascunho e Confirmar e lançar ficam no rodapé da tela cheia, que só existe no navegador (estoque-e21-ui)
+    expect(h).toContain("data-financeiro-nota");
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const sem = await detalhe(id2);
     expect(sem).toContain("data-sem-lancar");
     expect(sem).not.toMatch(/data-pedidos="[^"]+"/);
     logar(so({ estoque: { visualizar: true } }));
     const leitura = await detalhe(id2);
-    expect(leitura).not.toContain("Confirmar e lançar");
+    expect(leitura).not.toContain("data-financeiro-nota");
+    expect(leitura).not.toContain("data-vinculo=");
     // ES-16 (varredura 16/12): sem o aviso fixo de permissão embaixo dos itens
     expect(leitura).not.toContain("Só quem gerencia o Estoque");
   });

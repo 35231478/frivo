@@ -113,7 +113,7 @@ describe("Mapa no padrão do Field", () => {
     expect(texto($("[data-dia-extenso]"))).toBe("15 de dezembro de 2026");
     expect($("[data-dia-anterior]")!.getAttribute("href")).toBe("?dia=2026-12-14");
     expect($("[data-dia-seguinte]")!.getAttribute("href")).toBe("?dia=2026-12-16");
-    expect($("[data-hoje]")!.getAttribute("href")).toBe(`?dia=${DIA}`);
+    expect($("[data-hoje]")!.getAttribute("href")).toBe("?");
     const legenda = $("[data-legenda-situacoes]")!;
     expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Pausada", "Impedida", "Concluída", "Cancelada"]);
     const bolinhas = [...legenda.querySelectorAll("span[style]")].map((e) => e.getAttribute("style") ?? "");

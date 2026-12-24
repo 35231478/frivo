@@ -39,6 +39,8 @@ import { descricaoDaLeituraReceita } from "@/lib/financeiro/documento-receita";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { instrucoesNosDados } from "@/lib/ia/falhas";
+import { AVISO_TEXTO_SUSPEITO_DOCUMENTO } from "@/lib/ia/falhas-mensagens";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, MAX_LOTE_LINHAS, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
@@ -444,7 +446,8 @@ export async function detalheDoDocumento(empresaId: string, id: string, o: { reg
     fornecedor: fornecedor ? { id: fornecedor.id, nome: fornecedor.nome } : null, cliente: cliente ? { id: cliente.id, nome: cliente.nome } : null,
     regra: regra ? { id: regra.id, texto: regra.texto, sozinha: regra.sozinha, contraparteId: regra.contraparteId, centroCustoId: regra.centroCustoId } : null,
     dados, encontrados, duplicadas: pendente ? contaPagar.filter((x) => x.tipo === "nota") : [],
-    avisos: despesaLida?.avisos ?? receitaLida?.avisos ?? [],
+    // O documento é dado de terceiro: texto com cara de comando segura a regra que grava sozinha (motivoNaoGravarSozinha)
+    avisos: [...(despesaLida?.avisos ?? receitaLida?.avisos ?? []), ...(pendente && instrucoesNosDados(leitura).length ? [AVISO_TEXTO_SUSPEITO_DOCUMENTO] : [])],
     conta: d.contaPagar ? { ...d.contaPagar, tipo: "DESPESA" } : d.contaReceber ? { ...d.contaReceber, tipo: "RECEITA" } : null,
     anexado: d.anexado, gravadoPorRegra: d.gravadoPorRegra,
     bloqueio: motivoNaoLancar({ situacao, tipoLancamento, contraparteId: receita ? cliente?.id ?? regra?.contraparteId ?? null : undefined, ...dados }),

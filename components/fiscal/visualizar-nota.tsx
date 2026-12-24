@@ -18,7 +18,7 @@ import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
 import { formatarDocumento } from "@/lib/documento";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
-import { acoesDaNota, acoesDeLeitura, MSG_EXCLUIR_NOTA, notaComFalha, TOM_STATUS_NOTA } from "@/lib/nfse/central";
+import { acoesDaNota, acoesDeLeitura, MSG_EXCLUIR_IMPORTADA, MSG_EXCLUIR_NOTA, notaComFalha, ORIGEM_IMPORTADA, TOM_STATUS_NOTA } from "@/lib/nfse/central";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { DetalheNota } from "@/lib/nfse/central-server";
@@ -29,7 +29,7 @@ import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
  * Reconsultar e excluir uma nota: as mesmas chamadas na lista e na tela da nota. `ocupado` = o id da nota em andamento.
  * `aoExcluir`: o que vem depois de excluir (a lista recarrega; a tela da nota volta para ela).
  */
-export function useAcoesNota({ aoExcluir }: { aoExcluir?: () => void } = {}) {
+export function useAcoesNota({ aoExcluir, origemDaNota }: { aoExcluir?: () => void; /** Na tela de uma nota só; na lista, a origem vai em cada clique */ origemDaNota?: string } = {}) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState<string | null>(null);
 
@@ -45,17 +45,18 @@ export function useAcoesNota({ aoExcluir }: { aoExcluir?: () => void } = {}) {
   }, [router]);
 
   // "Excluir nota com falha" (lib/nfse/excluir-nota-server): confirma, exclui e recarrega a lista
-  const excluir = useCallback(async (id: string) => {
-    if (!(await confirmar({ titulo: MSG_EXCLUIR_NOTA.titulo, mensagem: MSG_EXCLUIR_NOTA.pergunta, confirmarTexto: MSG_EXCLUIR_NOTA.confirmar, perigo: true }))) return;
+  const excluir = useCallback(async (id: string, origem = origemDaNota) => {
+    const t = origem === ORIGEM_IMPORTADA ? MSG_EXCLUIR_IMPORTADA : MSG_EXCLUIR_NOTA;
+    if (!(await confirmar({ titulo: t.titulo, mensagem: t.pergunta, confirmarTexto: MSG_EXCLUIR_NOTA.confirmar, perigo: true }))) return;
     setOcupado(id);
     try {
       const r = await fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota. Tente de novo.", "erro"); return; }
-      toast(MSG_EXCLUIR_NOTA.feito);
+      toast(t.feito);
       if (aoExcluir) aoExcluir(); else router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
-  }, [router, aoExcluir]);
+  }, [router, aoExcluir, origemDaNota]);
 
   return { reconsultar, excluir, ocupado };
 }
@@ -97,7 +98,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
   const tela = useTelaCheia();
   const router = useRouter();
   const voltar = useCallback(() => (tela ? tela.voltar({ salvo: true }) : router.push("/financeiro/notas-fiscais")), [tela, router]);
-  const { reconsultar, excluir, ocupado } = useAcoesNota({ aoExcluir: voltar });
+  const { reconsultar, excluir, ocupado } = useAcoesNota({ aoExcluir: voltar, origemDaNota: n.origem });
   const { somenteLeitura, pode, permissoes, role } = usePermissoes();
   // Quem não abre a tela de destino não vê o botão (o mesmo cuidado do LinkSePode)
   const abre = (href: string) => !permissoes || abreTela(href, { permissoes, role, somenteLeitura });

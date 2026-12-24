@@ -207,27 +207,27 @@
 206,"Clientes, lista, 390",Texto da pesquisa,Curto,Cortado no celular (Pesquisar cadastrc),detalhe,"no master desde 24/12: #1791, pelo Pacote AC (#1933), da sessão da barra de filtros"
 207,"Cliente aberto, 390",X de fechar,"No alto, à direita",Caía na linha das ações,incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
 208,Cliente aberto,Exportar e Arquivar,Botões no alto,Dentro de Mais ações,detalhe,"fica: uso raro, e o alto da tela fica igual ao das outras fichas"
-209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,em PR: #1863
-210,"Relatórios, todas as abas",Colaborador e Tipo de OS,Vários de uma vez,Um só,muda o trabalho,em PR: #1863
-211,"Relatórios, Prazos",Filtro Localização,Tem,Não tinha,incomoda,em PR: #1863
-212,"Relatórios, Atividades",Cor dos números,Cada situação na sua cor,Todos na mesma cor,detalhe,em PR: #1864
-213,"Relatórios, Atividades e Ordens de serviço",Período de cada número,Escrito embaixo do número,Só na explicação,incomoda,em PR: #1864
-214,"Relatórios, Colaboradores",OS atendidas,Coluna na tabela,Só atividades concluídas e horas,muda o trabalho,em PR: #1865: coluna com a lista das OS de cada um
-215,"Relatórios, Prazos",Situação do prazo,Gráfico ao lado dos quadros,Só os quadros,incomoda,em PR: #1866
-216,"Relatórios, Prazos",OS sem prazo definido,Não mostra,Número sem lista,incomoda,em PR: #1866
-217,"Relatórios, Prazos",Período vazio,Uma linha,Um quadro alto e vazio para cada prazo,incomoda,em PR: #1866
-218,"Relatórios, Veículos",Km rodados,Falta print,Número sem lista na tabela,detalhe,em PR: #1867
-219,Histórico de viagens,Exportar,"À vista, no alto",Dentro de Mais ações,incomoda,em PR: #1867
-220,Histórico de viagens,Filtros,Falta print dos filtros,Só Veículo,incomoda,em PR: #1867: Colaboradores e Cliente a mais
+209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,no master desde 24/12: #1863, pelo Pacote AD (#1969)
+210,"Relatórios, todas as abas",Colaborador e Tipo de OS,Vários de uma vez,Um só,muda o trabalho,no master desde 24/12: #1863, pelo Pacote AD (#1969)
+211,"Relatórios, Prazos",Filtro Localização,Tem,Não tinha,incomoda,no master desde 24/12: #1863, pelo Pacote AD (#1969)
+212,"Relatórios, Atividades",Cor dos números,Cada situação na sua cor,Todos na mesma cor,detalhe,no master desde 24/12: #1864, pelo Pacote AD (#1969)
+213,"Relatórios, Atividades e Ordens de serviço",Período de cada número,Escrito embaixo do número,Só na explicação,incomoda,no master desde 24/12: #1864, pelo Pacote AD (#1969)
+214,"Relatórios, Colaboradores",OS atendidas,Coluna na tabela,Só atividades concluídas e horas,muda o trabalho,no master desde 24/12: #1865, pelo Pacote AD (#1969): coluna com a lista das OS de cada um
+215,"Relatórios, Prazos",Situação do prazo,Gráfico ao lado dos quadros,Só os quadros,incomoda,no master desde 24/12: #1866, pelo Pacote AD (#1969)
+216,"Relatórios, Prazos",OS sem prazo definido,Não mostra,Número sem lista,incomoda,no master desde 24/12: #1866, pelo Pacote AD (#1969)
+217,"Relatórios, Prazos",Período vazio,Uma linha,Um quadro alto e vazio para cada prazo,incomoda,no master desde 24/12: #1866, pelo Pacote AD (#1969)
+218,"Relatórios, Veículos",Km rodados,Falta print,Número sem lista na tabela,detalhe,no master desde 24/12: #1867, pelo Pacote AD (#1969)
+219,Histórico de viagens,Exportar,"À vista, no alto",Dentro de Mais ações,incomoda,no master desde 24/12: #1867, pelo Pacote AD (#1969)
+220,Histórico de viagens,Filtros,Falta print dos filtros,Só Veículo,incomoda,no master desde 24/12: #1867, pelo Pacote AD (#1969): Colaboradores e Cliente a mais
 221,Histórico de viagens,Atualizar,Botão no alto,A lista se atualiza sozinha a cada minuto,detalhe,fica: regra de todas as listas do Frivo
-222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,em PR: #1868
-223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,em PR: #1868
+222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,no master desde 24/12: #1868, pelo Pacote AD (#1969)
+223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,no master desde 24/12: #1868, pelo Pacote AD (#1969)
 224,"Relatórios, Avaliações, Orçamentos, Pontuação e Mapa de calor",Números e gráficos,Falta print,Todo número abre a lista dele,detalhe,fica: conferida com os prints de 24/12; o que faltava virou as linhas 227 a 233
 225,Relatórios,Climatização,Não tem,"Aba a mais, com PMOC, retornos e garantias",detalhe,fica: o Frivo tem a mais
 226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,em PR: #1919
 227,"Relatórios, Despesas",Ordem e cor dos cartões,"Total, em orçamentos, pendente e reembolsado, cada um com a sua cor",Outra ordem e todos da mesma cor,detalhe,em PR: #1937
 228,"Relatórios, Orçamentos",Cor dos cartões,"Aprovado, recusado, produtos e serviços com cores diferentes",Todos da mesma cor,detalhe,em PR: #1937
-229,"Relatórios, Orçamentos",Filtros,"Situação, localização, tipo de equipamento e equipamento",Só cliente e vendedor,incomoda,corrigir: Situação e Localização entram depois do Pacote AD (mesmas linhas do #1863); equipamento pede coluna nova no item do orçamento
+229,"Relatórios, Orçamentos",Filtros,"Situação, localização, tipo de equipamento e equipamento",Só cliente e vendedor,incomoda,corrigir: Situação e Localização entram depois do #1937 e do #1978 (mesmos arquivos); equipamento pede coluna nova no item do orçamento
 230,"Relatórios, Avaliações",Média,Nota grande em um terço da largura; gráfico nos outros dois,"Metade e metade, nota menor",detalhe,em PR: #1937
 231,"Relatórios, Pontuação",Pódio,O primeiro no centro e maior,"Os três iguais, em fila",detalhe,em PR: #1937
 232,"Relatórios, Mapa de calor",Fundo do mapa,"Claro, para a mancha aparecer","Cores fortes, que disputam com a mancha",detalhe,em PR: #1937
@@ -260,3 +260,26 @@
 259,"OS, quando dá errado",Cancelar com material reservado,Falta print,A janela não dizia que o material continua reservado,incomoda,"em PR: #1946, da sessão do almoxarifado"
 260,"OS, quando dá errado",Reabrir,Falta print,Pede o motivo e diz o que impede e onde resolver,detalhe,fica: já resolvido
 261,"OS, quando dá errado",Duas pessoas editando a mesma OS,Falta print,Mostra o que a outra pessoa mudou e pergunta antes de gravar,detalhe,fica: já resolvido
+262,Início,Atualização com a tela aberta,Falta print,Só ao recarregar a página,muda o trabalho,"em PR: #2107, a cada 30 segundos"
+263,Início,Precisa da sua atenção,Atividades atrasadas e solicitações a triar,"Os mesmos dois; faltavam não iniciada, parada, cliente esperando e prazo de hoje",muda o trabalho,em PR: #2107: a mais que o Field
+264,Início,Operação do dia com muitas atividades,"Lista por hora, com início e fim","A mesma, sempre aberta na primeira hora do dia",incomoda,em PR: #2107
+265,Início,Atividade não iniciada,Só a situação,"Só a situação, sem dizer há quanto tempo",incomoda,em PR: #2107: a mais que o Field
+266,Início,Técnico sem sinal,Falta print,Não aparecia,muda o trabalho,em PR: #2107: a mais que o Field
+267,Início,Acessados recentemente,Falta print,"No fim da página, com Ver todas",detalhe,fica: já existe
+268,Notificações,Aviso já resolvido,Falta print,"Continuava não lido, mesmo com o registro aberto ou resolvido",muda o trabalho,em PR: #2109
+269,Notificações,Aviso repetido,Falta print,Atividade esquecida somava um aviso por dia; vídeo na abertura e ocorrência avisavam em dobro,incomoda,em PR: #2109
+270,Notificações,OS cancelada,Falta print,Continuava nas pendências e nos prazos,incomoda,em PR: #2109
+271,Notificações,Item com várias OS,Falta print,"Abria uma OS só, e as outras ficavam sem caminho",muda o trabalho,em PR: #2110
+272,Notificações,"Todas, Favoritas, dias e central","Duas abas, agrupado por dia, com estrela e a central no rodapé","O mesmo, com a aba Pendências a mais",detalhe,fica: já resolvido
+273,"Ordens de serviço, lista",Pesquisa por telefone e série,Falta print,Não achava,muda o trabalho,em PR: #2108
+274,"Ordens de serviço, lista",Pesquisa por endereço,Falta print,Achava a rua; não achava com o número nem pelo bairro,incomoda,em PR: #2108
+275,"Ordens de serviço, filtros",Por estado,"Todos, Ativas e Arquivadas","Filtro Status; a OS não se arquiva, e a cancelada fica fora da lista",detalhe,"fica: arquivar OS pede coluna nova, e Status já separa"
+276,"Ordens de serviço, filtros",Datas de criação e de abertura da solicitação,"Dois filtros, com de e até",Os mesmos dois,detalhe,fica: já resolvido
+277,Filtros das listas,Filtro salvo,Falta print,"Perdia o período, e era preciso reaplicar todo dia",incomoda,em PR: #2113: a lista de OS abre com o filtro escolhido
+278,"Relatórios, Prazos","Quadros, situação e motivos","Cinco quadros por prazo, com o gráfico da situação e os motivos","Os mesmos, com a lista de OS e o PDF do cliente a mais",detalhe,"fica: já resolvido, com #1866"
+279,Todas as telas,Queda da conexão,Falta print,"Nada indicava, e a lista podia trocar por uma cópia antiga",muda o trabalho,em PR: #2111
+280,Todas as telas,Volta da conexão,Falta print,Recarregava a página e apagava o que estava sendo preenchido,muda o trabalho,em PR: #2111
+281,Todas as telas,Tela aberta de um dia para o outro,Falta print,Mapa e Linha do tempo ficavam no dia anterior; página com erro ficava parada,incomoda,em PR: #2111
+282,Linha do tempo,Duas pessoas movendo a mesma atividade,Falta print,"A segunda desfazia a hora da primeira, sem aviso",muda o trabalho,em PR: #2112
+283,"Atividades, lista","Remarcar várias, já mudadas por outra pessoa",Falta print,"Gravava por cima, sem aviso",muda o trabalho,em PR: #2112
+284,"OS aberta, atividades",Cancelar ou excluir o que o técnico acabou de iniciar,Falta print,"Gravava por cima ou excluía, sem aviso",muda o trabalho,em PR: #2112

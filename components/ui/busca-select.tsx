@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { filtrarPorBusca } from "@/lib/locais/busca";
 import { cn } from "@/lib/utils";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
 
@@ -79,6 +80,8 @@ export function BuscaSelect({
   const ref = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  useCaberNaTela(caixaRef, aberto);
   const reactId = useId();
   const idLista = `busca-${reactId}`;
 
@@ -170,7 +173,7 @@ export function BuscaSelect({
       </button>
 
       {aberto && !disabled && (
-        <div className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover" data-lista-busca>
+        <div className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover" data-lista-busca ref={caixaRef}>
           <div className="p-2 border-b border-surface-border relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
             <input

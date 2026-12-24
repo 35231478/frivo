@@ -3,8 +3,10 @@ import { podeLancarNotaDeCompra } from "@/lib/compras/lancar-acesso";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Barcode, CheckCircle2, FileText, Package, Tag, Undo2, Wallet } from "lucide-react";
-import { Dica } from "@/components/ui/dica";
+import { AlertTriangle, Barcode, CheckCircle2, Package, Tag, Undo2, Wallet } from "lucide-react";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia, TelaCheia } from "@/components/ui/tela-cheia";
+import { Bloco, Campo, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { DevolverNota } from "@/components/compras/devolver-nota";
 import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -79,32 +81,19 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const devolucao = lancada ? (await devolucoesDasNotas(u.empresaId, [nota])).get(nota.id) : undefined;
 
   return (
-    <div className="space-y-5">
-      {doFinanceiro
-        ? <Link href="/financeiro/contas-pagar" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="contas-pagar"><ArrowLeft className="w-4 h-4" /> Contas a pagar</Link>
-        : <Link href="/estoque/notas" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Notas de compras</Link>}
-
-      <div className="card p-4 sm:p-5" data-cabecalho-nota>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2 bg-surface-alt rounded-lg shrink-0"><FileText className="w-5 h-5 text-ink-muted" /></div>
-            <div className="min-w-0">
-              <h1 className="page-title flex items-center gap-1.5">NF {nota.numero}/{nota.serie} <Dica texto={AJUDA} rotulo="Nota de compra" lado="direita" /></h1>
-              <p className="text-sm text-ink">{nota.fornecedor.nome}</p>
-              <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(nota.emitenteCnpj)} · emitida em {diaBr(nota.dataEmissao)}</p>
-            </div>
-          </div>
-          <div className="sm:text-right space-y-2">
-            <p className="text-xl font-bold tabular-nums text-ink">{formatarMoeda(Number(nota.valorTotal))}</p>
-            <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[nota.status])} data-status-nota={nota.status}>{LABEL_STATUS_NOTA[nota.status]}</span>
-            {/* Importada por engano: descarta (a lançada segue pelo estorno) */}
-            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} jaAberto={sp.devolver === "1"} /></div>}
-            {!lancada && gerencia && <div><DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} /></div>}
-          </div>
-        </div>
-        <p className="mt-3 text-[11px] text-ink-muted">Chave de acesso <ChaveCopiavel chave={nota.chaveAcesso} /></p>
-        <p className="text-[11px] text-ink-subtle">Importada em {dataHoraBr(nota.criadoEm)}{nota.usuario && ` por ${nota.usuario.nome}`}{nota.lancadaEm && ` · lançada em ${dataHoraBr(nota.lancadaEm)}`}</p>
-      </div>
+    <TelaCheia titulo={`NF ${nota.numero}/${nota.serie}`} dica={AJUDA} lista={doFinanceiro ? "/financeiro/contas-pagar" : "/estoque/notas"} dados={{ "data-tela-nota": nota.id, "data-voltar": doFinanceiro ? "contas-pagar" : "notas" }}>
+    <div className="space-y-4">
+      <Bloco titulo="Informações da nota" dados={{ "data-cabecalho-nota": "" }}>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+          <Campo rotulo="Fornecedor" className="max-sm:col-span-2">{nota.fornecedor.nome}<span className="block text-xs text-ink-muted">CNPJ {formatarCpfCnpj(nota.emitenteCnpj)}</span></Campo>
+          <Campo rotulo="Emissão">{diaBr(nota.dataEmissao)}</Campo>
+          <Campo rotulo="Situação"><span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[nota.status])} data-status-nota={nota.status}>{LABEL_STATUS_NOTA[nota.status]}</span></Campo>
+          <div className="max-lg:col-span-2"><ValorGrande rotulo="Valor da nota" valor={Number(nota.valorTotal)} /></div>
+          <Campo rotulo="Chave de acesso" className="col-span-2"><ChaveCopiavel chave={nota.chaveAcesso} /></Campo>
+          <Campo rotulo="Importada em">{dataHoraBr(nota.criadoEm)}{nota.usuario && ` por ${nota.usuario.nome}`}</Campo>
+          {nota.lancadaEm && <Campo rotulo="Lançada em">{dataHoraBr(nota.lancadaEm)}</Campo>}
+        </dl>
+      </Bloco>
 
       {!!devolucao?.devolvido && (
         <p className="flex items-center gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-devolvido-nota={devolucao.devolvido}>
@@ -135,6 +124,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           motivoSemLancar={lanca ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Compras › Lançar notas de compra."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
+          outrasAcoes={<DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} />}
         />
       ) : (
         <ItensSomenteLeitura nota={nota} />
@@ -142,6 +132,15 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
 
       {verObras && <ObraDaNota notaId={nota.id} itens={await obraDosItensDaNota(u.empresaId, nota.id)} obras={await obrasDaTela(u.empresaId, nota.id, ligaObra)} podeEditar={ligaObra} />}
     </div>
+    {/* A nota a lançar tem o rodapé da conciliação (Descartar, Salvar rascunho e Confirmar e lançar) */}
+    {(lancada || !gerencia) && (
+      <RodapeTelaCheia>
+        <RodapeAcoes>
+          {devolucao && gerencia && financeiro && !u.somenteLeitura && <DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} jaAberto={sp.devolver === "1"} />}
+        </RodapeAcoes>
+      </RodapeTelaCheia>
+    )}
+    </TelaCheia>
   );
 }
 
