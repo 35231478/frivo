@@ -36,7 +36,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
           // Sem quebra: a bola da cor e o nome ficam sempre na mesma linha
           <span className="flex min-w-0 items-center gap-2">
             <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: p.cor }} />
-            <span className="min-w-0 truncate font-medium" title={p.nome}>{p.nome}</span>
+            <span className="min-w-0 font-medium sm:truncate" title={p.nome}>{p.nome}</span>
             {p.padraoSistema && <span className="shrink-0 text-[10px] font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full">Padrão</span>}
           </span>
         );
