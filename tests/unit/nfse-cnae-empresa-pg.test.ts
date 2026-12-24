@@ -123,9 +123,11 @@ describe.skipIf(!URL_PG)("NFS-e: CNAE principal da empresa + apoio da seção fi
     expect(await cnae()).toBe("4321500");
   });
 
-  it("apoio da seção fiscal: só a empresa da sessão; sem sessão = 401", async () => {
+  it("apoio da seção fiscal: só a empresa da sessão; sem sessão = 401, sem permissão = 403", async () => {
     await prisma.empresa.update({ where: { id: "e1" }, data: { cnaePrincipal: "4322302" } });
-    logar(montarPermissoes({}));
+    logar(montarPermissoes({ ordens: ["visualizar"] }));
+    expect((await apoio()).status).toBe(403);
+    logar(montarPermissoes({ configuracoes: ["visualizar"] }));
     const r = await apoio();
     expect(r.status).toBe(200);
     expect(r.json).toEqual({

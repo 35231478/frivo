@@ -97,7 +97,9 @@ describe.skipIf(!URL_PG)("Classificação do IBS/CBS: padrão da empresa e servi
     logar("e1", montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR");
     expect((await padrao()).status).toBe(403);
     expect((await padrao({ classTrib: null, indOp: null })).status).toBe(403);
-    // o apoio do cadastro de serviço continua aberto a quem vê serviços (mostra o que o serviço herda)
+    expect((await chamar("fiscal/apoio-servico", "GET")).status).toBe(403);
+    // o apoio do cadastro de serviço abre para quem vê o cadastro (mostra o que o serviço herda)
+    logar("e1", montarPermissoes({ configuracoes: ["visualizar"] }), "OPERADOR");
     expect((await chamar("fiscal/apoio-servico", "GET")).json.ibscbsPadrao.classTrib).toBe("000001");
     logar();
     expect(await fiscal("e1")).toEqual({ ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" });

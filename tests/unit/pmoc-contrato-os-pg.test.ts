@@ -151,6 +151,23 @@ describe.skipIf(!URL_PG)("Decisão C.2: o plano ligado a um contrato passa o con
     expect(os.every((o: any) => o.contratoId === "k1")).toBe(true);
   });
 
+  it("como no Field: com a chave ligada, a OS gerada leva a descrição do contrato; desligada ou sem descrição, sai como sempre", async () => {
+    const descricoes = async (dados: Record<string, unknown>) => {
+      await prisma.pmoc.deleteMany({}); await prisma.ordemServico.deleteMany({});
+      await prisma.contrato.update({ where: { id: "k1" }, data: dados });
+      const id = await planoPublicado({ contratoId: "k1" });
+      const ids = (await osDoPlano(id)).map((o: any) => o.id);
+      return (await prisma.ordemServico.findMany({ where: { id: { in: ids } }, select: { descricao: true } })).map((o: any) => o.descricao as string);
+    };
+    const texto = "Limpeza de filtros e bandejas. Atender só depois das 18h.";
+    const com = await descricoes({ descricaoServicos: texto, replicarDescricaoOs: true });
+    expect(com).toHaveLength(4);
+    expect(com.every((d: string) => /^.+ — PMOC .+ \(\d{2}\/\d{4}\)\n\n/.test(d) && d.endsWith(texto))).toBe(true);
+    for (const dados of [{ descricaoServicos: texto, replicarDescricaoOs: false }, { descricaoServicos: "  ", replicarDescricaoOs: true }])
+      expect((await descricoes(dados)).every((d: string) => /\(\d{2}\/\d{4}\)$/.test(d))).toBe(true);
+    await prisma.contrato.update({ where: { id: "k1" }, data: { descricaoServicos: null, replicarDescricaoOs: false } });
+  });
+
   it("ligar DEPOIS leva as OS abertas (com histórico); concluída, cancelada e a ligada à mão a outro contrato ficam; trocar e desligar acompanham", async () => {
     const id = await planoPublicado();
     const [a, b, c, d] = await osDoPlano(id);

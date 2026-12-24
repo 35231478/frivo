@@ -10,14 +10,14 @@ export const SELECT_EMPRESA_FOLHA = {
 } as const;
 
 /**
- * A folha dos impressos do financeiro (extrato, fluxo de caixa diário e competência): o timbre da empresa, à direita o
+ * A folha dos impressos do financeiro (extrato, fluxo de caixa diário e competência) e da ficha do cliente: o timbre da empresa, à direita o
  * período e a data de emissão, o título no centro e, no pé de cada folha, o documento e "Página X de Y", como nos outros.
  */
 export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos }: {
   titulo: string; empresa: EmpresaDocumento | null; dados: readonly (readonly [string, string])[]; children: ReactNode;
 } & Record<`data-${string}`, boolean | string>) {
   return (
-    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-4 sm:p-6 print:p-0 text-ink max-w-4xl mx-auto" {...atributos}>
+    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-4 sm:p-6 print:p-0 text-ink max-w-4xl mx-auto" data-folhas {...atributos}>
       <EstiloFolha />
       {empresa && (
         <TimbreEmpresa empresa={empresa}>
@@ -29,7 +29,7 @@ export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos 
       )}
       <h1 className="text-center text-base font-bold tracking-wide text-ink my-5 print:mt-4 print:mb-1">{titulo.toLocaleUpperCase("pt-BR")}</h1>
       {children}
-      {empresa && <RodapeDocumento empresa={empresa} documento={`${titulo}, ${dados[0][1]}`} />}
+      {empresa && <RodapeDocumento empresa={empresa} documento={[titulo, dados[0]?.[1]].filter(Boolean).join(", ")} />}
       <AutoPrint />
     </div>
   );
