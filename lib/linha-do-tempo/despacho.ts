@@ -1,11 +1,10 @@
 /**
- * LINHA DO TEMPO de quem despacha — regras puras:
- *  - o deslocamento que não cabe entre uma visita e a próxima (a distância em linha reta e a velocidade da sugestão de
- *    horário, lib/calendario/sugestao-horario);
- *  - o técnico que falta: quem pode receber as visitas dele, do que tem menos choque de horário para o que tem mais.
+ * LINHA DO TEMPO de quem despacha — regra pura:
+ * o deslocamento que não cabe entre uma visita e a próxima (a distância em linha reta e a velocidade da sugestão de
+ * horário, lib/calendario/sugestao-horario).
  */
 import { minutosDeDeslocamento, type Ponto } from "@/lib/calendario/sugestao-horario";
-import { DURACAO_PADRAO_MIN, conflitosNoHorario, intervaloDaBarra, minutosNoDia, type BarraBase } from "@/lib/linha-do-tempo/regras";
+import { DURACAO_PADRAO_MIN, intervaloDaBarra, type BarraBase } from "@/lib/linha-do-tempo/regras";
 
 export interface VisitaDaLinha extends BarraBase { id: string; tecnicoIds: string[]; unidade: Ponto | null; movel: boolean }
 
@@ -32,20 +31,4 @@ export function deslocamentosApertados(visitas: VisitaDaLinha[], dia: string, ag
     if (precisa > 0 && tem >= 0 && tem < precisa) r.set(esta.v.id, { precisa, tem });
   }
   return r;
-}
-
-export interface QuemRecebe { id: string; nome: string; ausencia: string | null; /** As visitas dele no dia */ visitas: number; /** Quantas das recebidas batem com as dele */ conflitos: number }
-
-/** Quem pode receber as `visitas`: primeiro quem não está ausente, com menos choque de horário e menos visitas no dia */
-export function quemPodeReceber(
-  visitas: VisitaDaLinha[], de: string, tecnicos: { id: string; nome: string; ausencia?: string | null }[], todas: VisitaDaLinha[], dia: string,
-): QuemRecebe[] {
-  const levadas = new Set(visitas.map((v) => v.id));
-  return tecnicos.filter((t) => t.id !== de).map((t) => {
-    const dele = todas.filter((v) => v.situacao !== "CANCELADA" && v.tecnicoIds.includes(t.id));
-    const marcadas = dele.filter((v) => !levadas.has(v.id) && v.inicio && !v.semHorario && v.situacao !== "CONCLUIDA")
-      .map((v) => ({ id: v.id, inicioMin: minutosNoDia(v.inicio!, dia), duracaoMin: v.duracaoMin, rotulo: "" }));
-    const conflitos = visitas.filter((v) => v.inicio && !v.semHorario && conflitosNoHorario(marcadas, minutosNoDia(v.inicio, dia), v.duracaoMin).length > 0).length;
-    return { id: t.id, nome: t.nome, ausencia: t.ausencia ?? null, visitas: dele.length, conflitos };
-  }).sort((a, b) => Number(!!a.ausencia) - Number(!!b.ausencia) || a.conflitos - b.conflitos || a.visitas - b.visitas || a.nome.localeCompare(b.nome, "pt-BR"));
 }

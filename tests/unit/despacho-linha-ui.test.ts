@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * LINHA DO TEMPO de quem despacha, num DOM de verdade: o técnico ausente com visita aparece no topo e na linha; passar as
- * visitas dele chama a troca em lote; o conflito pergunta; o deslocamento apertado, o feriado e quem não pode editar.
+ * LINHA DO TEMPO de quem despacha, num DOM de verdade: o técnico ausente com visita aparece no topo e na linha; o
+ * deslocamento apertado e o feriado.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -32,7 +32,7 @@ const ATIVIDADES = [
   ativ("4", { tecnicoIds: ["tBia"], responsavelId: "tBia", inicio: br("15:05"), unidade: local(-23.65) }),
 ];
 
-let root: Root; let caixa: HTMLDivElement; let lote: any[]; let resposta: any;
+let root: Root; let caixa: HTMLDivElement;
 async function montar(props: Record<string, unknown> = {}) {
   const { LinhaDoTempo } = await import("@/components/linha-do-tempo/linha-do-tempo");
   await act(async () => {
@@ -41,15 +41,10 @@ async function montar(props: Record<string, unknown> = {}) {
     } as any));
   });
 }
-const clicar = async (seletor: string) => { const e = document.querySelector<HTMLElement>(seletor); expect(e, seletor).toBeTruthy(); await act(async () => { e!.click(); }); };
 
 beforeEach(() => {
-  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); refresh.mockClear(); window.localStorage.clear(); lote = [];
-  resposta = { itens: [{ id: "1", rotulo: "OS 1", ok: true }, { id: "2", rotulo: "OS 2", ok: true }] };
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (String(url).includes("/api/atividades/lote")) { lote.push(JSON.parse(String(init!.body))); return new Response(JSON.stringify(resposta), { status: 200 }); }
-    return new Response(JSON.stringify({ versao: "v1" }), { status: 200 });
-  }));
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); refresh.mockClear(); window.localStorage.clear();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ versao: "v1" }), { status: 200 })));
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); });
 
@@ -58,36 +53,6 @@ describe("O técnico que falta", () => {
     await montar();
     expect([...caixa.querySelectorAll("[data-ausente]")].map((e) => e.textContent)).toEqual(["Ana Campo (férias)"]);
     expect([...caixa.querySelectorAll("[data-ausencia]")].map((e) => e.textContent)).toEqual(["férias", "afastado"]);
-  });
-  it("passar as visitas: quem recebe vem ordenado, o pedido vai com quem sai e quem entra, e a tela busca de novo", async () => {
-    await montar();
-    await clicar("[data-ausente=tAna]");
-    const opcoes = [...document.querySelectorAll<HTMLInputElement>("[data-quem-recebe] input")];
-    expect(opcoes.map((o) => o.value)).toEqual(["tBia", "tCaio"]);
-    expect(document.querySelector("[data-quem-recebe]")!.textContent).toContain("Ausente: afastado");
-    expect(document.querySelector<HTMLButtonElement>("[data-confirmar-passar]")!.disabled).toBe(true);
-    await act(async () => { opcoes[0].click(); });
-    await clicar("[data-confirmar-passar]");
-    expect(lote).toEqual([{ acao: "trocar-tecnico", ids: ["1", "2"], de: "tAna", para: "tBia", confirmarConflito: false }]);
-    expect(document.querySelector("[data-passar-visitas]")).toBeNull();
-    expect(refresh).toHaveBeenCalled();
-  });
-  it("com conflito, mostra o motivo e só repete a que conflitou", async () => {
-    resposta = { itens: [{ id: "1", rotulo: "OS 1", ok: true }, { id: "2", rotulo: "OS 2", ok: false, conflito: true, motivo: "Conflito de horário." }] };
-    await montar();
-    await clicar("[data-ausente=tAna]");
-    await clicar("[data-quem-recebe] input");
-    await clicar("[data-confirmar-passar]");
-    expect(document.querySelector("[data-resultado-passar]")!.textContent).toContain("Conflito de horário.");
-    resposta = { itens: [{ id: "2", rotulo: "OS 2", ok: true }] };
-    await clicar("[data-passar-mesmo-assim]");
-    expect(lote[1]).toMatchObject({ ids: ["2"], confirmarConflito: true, jaTrocadas: ["1"] });
-    expect(document.querySelector("[data-passar-visitas]")).toBeNull();
-  });
-  it("sem permissão de editar, o aviso aparece sem botão", async () => {
-    await montar({ podeMover: false });
-    expect(caixa.querySelector("[data-ausente=tAna]")!.tagName).toBe("SPAN");
-    expect(caixa.querySelector("[data-passar-de]")).toBeNull();
   });
 });
 

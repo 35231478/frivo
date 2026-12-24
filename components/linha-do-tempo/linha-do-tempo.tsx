@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert, UserRoundCog } from "lucide-react";
+import { ChevronLeft, ChevronRight, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
-import { PassarVisitas } from "@/components/linha-do-tempo/passar-visitas";
 import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { instanteBR } from "@/lib/fuso";
@@ -77,7 +76,6 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   const [zoom, setZoom] = useState(0);
   const [arrastar, setArrastar] = useState(true);
   const [periodico, setPeriodico] = useState(true);
-  const [passar, setPassar] = useState<TecnicoDaOperacao | null>(null);
   const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
   const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
@@ -108,7 +106,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   // "Atualizar periodicamente": pergunta a versão do dia e só busca de novo quando algo mudou, como na Agenda. Com uma barra
   // na mão ou uma janela aberta, espera
   useAgendaViva({ de: dia, ate: dia, versao, atualizar, ligada: periodico });
-  useEffect(() => { avisarAgendaOcupada(!!arrasto || !!pedido || !!passar); return () => avisarAgendaOcupada(false); }, [arrasto, pedido, passar]);
+  useEffect(() => { avisarAgendaOcupada(!!arrasto || !!pedido); return () => avisarAgendaOcupada(false); }, [arrasto, pedido]);
 
   const podeArrastar = podeMover && arrastar;
 
@@ -288,9 +286,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       {ausentes.length > 0 && (
         <div className="px-3 sm:px-4 py-2 border-b border-surface-border bg-atencao-claro text-sm text-atencao-texto flex flex-wrap items-center gap-x-3 gap-y-1" role="status" data-ausentes>
           <span className="inline-flex items-center gap-2"><TriangleAlert className="w-4 h-4 shrink-0" aria-hidden />Ausentes com visita no dia:</span>
-          {ausentes.map((t) => (podeMover
-            ? <button key={t.id} type="button" className="min-h-8 font-semibold underline underline-offset-2" onClick={() => setPassar(t)} data-ausente={t.id}>{t.nome} ({t.ausencia})</button>
-            : <span key={t.id} data-ausente={t.id}>{t.nome} ({t.ausencia})</span>))}
+          {ausentes.map((t) => <span key={t.id} className="font-semibold" data-ausente={t.id}>{t.nome} ({t.ausencia})</span>)}
         </div>
       )}
 
@@ -347,12 +343,6 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
                       </span>
                     )}
                   </span>
-                  {podeMover && l.id !== SEM_TECNICO && doTecnico.some((a) => a.movel) && (
-                    <button type="button" aria-label={`Passar visitas de ${l.nome}`} title={`Passar visitas de ${l.nome}`} onClick={() => setPassar(tecnicos.find((t) => t.id === l.id) ?? null)}
-                      className={cn("-mr-2 sm:mr-0 p-2.5 sm:p-1 rounded hover:bg-surface-alt text-ink-muted focus:opacity-100", l.ausencia ? "text-atencao-texto" : "sm:opacity-0 sm:group-hover:opacity-100")} data-passar-de={l.id}>
-                      <UserRoundCog className="w-4 h-4" aria-hidden />
-                    </button>
-                  )}
                   {podeCriar && (
                     <Link href={novaOs(l.id)} aria-label={`Nova OS para ${l.nome}`} title={`Nova OS para ${l.nome}`}
                       className="hidden sm:block opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-surface-alt text-ink-muted" data-nova-os-tecnico={l.id}>
@@ -447,7 +437,6 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
           </div>
         )}
       </Modal>
-      {passar && <PassarVisitas de={passar} dia={dia} atividades={atividades} tecnicos={tecnicos} onFechar={(mudou) => { setPassar(null); if (mudou) atualizar(); }} />}
     </div>
   );
 }
