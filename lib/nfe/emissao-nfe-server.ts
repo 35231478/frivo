@@ -23,6 +23,7 @@ import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { finalidadeDaNatureza, formatarNcm, tributacaoDoItem, type NaturezaDaRegra } from "@/lib/nfe/fiscal-produto";
 import { garantirNaturezas, regrasDaEmpresa } from "@/lib/nfe/fiscal-produto-server";
+import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
 import { naturezaSugerida } from "@/lib/nfe/natureza-sugerida";
 import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
@@ -32,7 +33,6 @@ import {
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
 import { totalDaConta } from "@/lib/arredondar";
-import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
 
 export { ErroNfe };
 

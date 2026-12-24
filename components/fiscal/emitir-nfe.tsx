@@ -236,8 +236,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     linhas: origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem !== true
       ? linhas.filter((l) => l.produtoId && (l.quantidade ?? 0) > 0 && (l.valorUnitario ?? 0) > 0).map(({ produtoId, quantidade, valorUnitario }) => ({ produtoId, quantidade, valorUnitario }))
       : undefined,
-    // Sem mexer, valem o frete e o desconto da venda
-    valorFrete: frete ?? undefined, valorDesconto: desconto ?? (primeira.current ? undefined : 0),
+    // Sem mexer, vale o frete da venda
+    valorFrete: frete ?? undefined, valorDesconto: desconto ?? 0,
     transporte: {
       modalidadeFrete: transporte.modalidadeFrete, transpNome: transporte.transpNome, transpCpfCnpj: transporte.transpCpfCnpj,
       transpInscricaoEstadual: transporte.transpInscricaoEstadual, transpEndereco: transporte.transpEndereco, transpCidade: transporte.transpCidade,
@@ -263,7 +263,9 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     const t = setTimeout(async () => {
       setCarregando(true);
       try {
-        const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
+        // A 1ª proposta vai sem desconto: volta o da venda, e o campo abre preenchido
+        const corpo = { ...entrada(), ...(primeira.current && { valorDesconto: undefined }) };
+        const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
         if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota. Tente de novo."); return; }
