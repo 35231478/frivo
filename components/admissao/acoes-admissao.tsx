@@ -19,6 +19,7 @@ import {
 } from "@/lib/admissao/admissao";
 import type { AdmissaoDoRh, ProgressoAdmissao } from "@/lib/admissao/admissao-server";
 import { temEntrega } from "@/lib/admissao/admissao-entrega-regras";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A pílula da situação, com o ⓘ do que ela significa no texto do title. */
 export function SeloSituacao({ situacao, className }: { situacao: string; className?: string }) {
@@ -77,7 +78,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
         body: corpo === undefined ? undefined : JSON.stringify(corpo),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data?.erro ?? "Não foi possível concluir a ação.", "erro"); return null; }
+      if (!res.ok) { toast(data?.erro ?? "Não foi possível concluir a ação. Tente de novo.", "erro"); return null; }
       router.refresh();
       return data;
     } catch {
@@ -155,7 +156,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
     try {
       const res = await fetch(`/api/admissoes/${admissao.id}`);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data?.erro ?? "Não foi possível abrir o progresso.", "erro"); return; }
+      if (!res.ok) { toast(data?.erro ?? "Não foi possível abrir o progresso. Tente de novo.", "erro"); return; }
       setProgresso(data as ProgressoAdmissao);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
@@ -247,7 +248,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
             <div>
               <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Documentos ({progresso.documentos.length})</p>
               {progresso.documentos.length === 0 ? (
-                <p className="text-ink-muted">Nenhum documento enviado ainda.</p>
+                <PrimeiraVez compacto frase="Nenhum documento enviado." />
               ) : (
                 <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg">
                   {progresso.documentos.map((d) => (

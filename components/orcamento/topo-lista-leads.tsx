@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, ContadoresLista, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { ContadoresLista, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 
 type Opcao = { value: string; label: string };
@@ -27,9 +28,9 @@ export function TopoListaLeads({ total, ajuda, status }: { total: number; ajuda?
     <>
       <CabecalhoLista
         titulo="Leads do site" ajuda={ajuda} total={total} carregando={pendente}
-        filtros={<BotaoFiltros tela="leads-site" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
     </>
   );
 }

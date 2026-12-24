@@ -86,7 +86,7 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
         });
       }
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { recusar(d, "Não foi possível criar o inventário."); return; }
+      if (!r.ok) { recusar(d, "Não foi possível criar o inventário. Tente de novo."); return; }
       marcarFormularioSalvo();
       if (planilha) { router.replace(`${LISTA}/${d.id}`); return; }
       if (souEu) { router.replace(`${LISTA}/${d.id}/contar`); return; }
@@ -112,7 +112,7 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
         </FormField>
         {!planilha && (
           <FormField label="Quem vai contar" required name="responsavelId" valor={responsavelId}
-            hint={pessoas.length ? undefined : "Ninguém tem Estoque › Contar. Ligar em Configurações › Perfis de acesso."}
+            hint={pessoas.length ? undefined : "Ninguém tem Estoque › Contar. Ligue em Configurações › Perfis de acesso."}
             dica="Outra pessoa conta pelo celular, em Estoque › Inventários, sem ver o saldo.">
             <Select value={responsavelId} onChange={(e) => setResponsavel(e.target.value)} placeholder="Escolha" data-quem-conta>
               {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}

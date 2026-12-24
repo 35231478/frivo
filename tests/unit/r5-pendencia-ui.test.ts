@@ -168,11 +168,11 @@ describe("dispensar", () => {
 
   it("o erro do servidor fica no formulário (ex.: já resolvida)", async () => {
     await cartao({ pendencia: PENDENCIA, orcamentos: [] });
-    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida." } };
+    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida. Atualize a página." } };
     await clicar(botao("Dispensar"));
     digitar($("[data-motivo-dispensa]") as HTMLTextAreaElement, "Cliente desistiu");
     await clicar($("[data-confirmar-dispensa]"));
-    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida.");
+    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida. Atualize a página.");
   });
 });
 
@@ -227,6 +227,6 @@ describe("Vistorias sem orçamento: a lista de Orçamentos com o filtro ligado",
   });
   it("quem não cria orçamento só vê a lista; sem nenhuma, diz isso", async () => {
     expect((await montarLista({ podeCriar: false })).querySelector("[data-fazer-orcamento]")).toBeNull();
-    expect((await montarLista({ linhas: [] })).textContent).toBe("Nenhuma vistoria sem orçamento");
+    expect((await montarLista({ linhas: [] })).textContent).toBe("Nenhuma vistoria sem orçamento.");
   });
 });

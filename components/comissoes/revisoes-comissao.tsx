@@ -11,6 +11,7 @@ import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { MOTIVO_REVISAO_MIN } from "@/lib/comissoes/executor";
 import type { RevisaoNaTela } from "@/lib/comissoes/executor-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria. A decisão pode ser trocada até o fechamento do mês.";
 const ROTULO: Record<RevisaoNaTela["situacao"], string> = { A_REVISAR: "A revisar", ESTORNAR: "Estornada", MANTER: "Mantida" };
@@ -26,11 +27,14 @@ export function RevisoesDeComissao({ aoDecidir }: { /** A decisão muda a comiss
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
+  const [erroLista, setErroLista] = useState<string | null>(null);
   const { visiveis, rodape } = useAosPoucos(lista ?? []);
 
   const carregar = useCallback(async () => {
+    setErroLista(null);
     const r = await fetch("/api/comissoes/revisoes").catch(() => null);
-    if (r?.ok) setLista(((await r.json()) as { revisoes: RevisaoNaTela[] }).revisoes);
+    const d = await r?.json().catch(() => null);
+    if (r?.ok && Array.isArray(d?.revisoes)) setLista(d.revisoes as RevisaoNaTela[]); else setErroLista(d?.erro ?? "");
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -40,7 +44,7 @@ export function RevisoesDeComissao({ aoDecidir }: { /** A decisão muda a comiss
     try {
       const r = await fetch(`/api/comissoes/revisoes/${decidindo.r.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decisao: decidindo.decisao, motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a decisão. Tente de novo."); return; }
       toast(decidindo.decisao === "ESTORNAR" ? "Comissão estornada." : "Comissão mantida.");
       setDecidindo(null); setMotivo("");
       await carregar();
@@ -48,6 +52,7 @@ export function RevisoesDeComissao({ aoDecidir }: { /** A decisão muda a comiss
     } catch { setErro("Sem conexão: a decisão não foi gravada."); } finally { setSalvando(false); }
   }
 
+  if (erroLista !== null && !lista) return <section className="card" data-revisoes-comissao><ErroAoCarregar compacto oque="os estornos a revisar" motivo={erroLista} onTentar={() => void carregar()} /></section>;
   if (!lista || !lista.length) return null;
   const abertas = lista.filter((r) => r.situacao === "A_REVISAR").length;
   return (

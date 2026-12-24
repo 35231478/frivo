@@ -265,7 +265,7 @@ describe("C1 — o plano no portal", () => {
     expect((f.querySelector("input[name='inline']") as HTMLInputElement).value).toBe("1");
     expect($$("[data-mes-pmoc] option").map((o) => o.getAttribute("value"))).toEqual(meses);
     expect(f.querySelector("[data-abrir-relatorio-mensal]")).not.toBeNull();
-    expect(txt($("[data-laudo-vencido-aviso]"))).toBe("O laudo atual venceu. Pedir nova coleta à empresa responsável.");
+    expect(txt($("[data-laudo-vencido-aviso]"))).toBe("O laudo atual venceu. Peça nova coleta à empresa responsável.");
     // Sem mês (plano a iniciar) e sem contato: nada aparece
     document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [{ ...PLANO, meses: [] }] }));
     expect($("[data-relatorio-mensal-plano]")).toBeNull();
@@ -279,8 +279,8 @@ describe("C1 — o plano no portal", () => {
     document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [{ ...PLANO, feitas: null, proximas: null, temArt: false, laudos: [] }] }));
     expect($("[data-os-feitas]")).toBeNull();
     expect($("[data-art-plano]")).toBeNull();
-    expect(txt($("[data-art-sem-arquivo]"))).toBe("Arquivo da ART não anexado ao plano. Pedir a cópia à empresa responsável.");
-    expect(txt($("[data-laudos-portal]"))).toContain("Sem laudo da qualidade do ar neste local. Pedir a coleta à empresa responsável.");
+    expect(txt($("[data-art-sem-arquivo]"))).toBe("Arquivo da ART não anexado ao plano. Peça a cópia à empresa responsável.");
+    expect(txt($("[data-laudos-portal]"))).toContain("Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.");
     document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [] }));
     expect(txt($("[data-pmoc-vazio]"))).toBe("Nenhum plano de manutenção (PMOC) publicado para os seus locais.");
   });

@@ -13,6 +13,7 @@ import { formatarDataHora } from "@/lib/utils";
 import {
   EVENTO_ATIVIDADE_REABERTA, MOTIVO_REABRIR_MAX, TEXTO_BLOQUEADO, lerMotivoReabrir, textoDoQueAcontece, type ImpedimentoReabrir,
 } from "@/lib/os/reabrir";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Previa {
   atividade: { id: string; titulo: string } | null;
@@ -48,6 +49,7 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
   const [escolhida, setEscolhida] = useState<string | null>(atividadeFixa);
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erroCarga, setErroCarga] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -60,13 +62,13 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (!r.ok) { setErroCarga(d.erro ?? "Não foi possível abrir a reabertura."); return; }
+        if (!r.ok) { setErroCarga(d.erro ?? "Não foi possível abrir a reabertura. Tente de novo."); return; }
         setPrevia(d);
         if (!escolhida && d.atividade) setEscolhida(d.atividade.id);
       })
       .catch(() => { if (vivo) setErroCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [osId, escolhida]);
+  }, [osId, escolhida, tentativa]);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +83,7 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (Array.isArray(d.impedimentos) && previa) { setPrevia({ ...previa, impedimentos: d.impedimentos }); return; }
-        setErro(d.erro ?? "Não foi possível reabrir."); return;
+        setErro(d.erro ?? "Não foi possível reabrir. Tente de novo."); return;
       }
       if (d.atividade) window.dispatchEvent(new CustomEvent(EVENTO_ATIVIDADE_REABERTA, { detail: { osId, atividade: d.atividade } }));
       toast(escolhida ? "Atividade reaberta." : "OS reaberta.");
@@ -94,7 +96,7 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
   if (erroCarga) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="text-sm text-atrasado-texto" data-erro-reabrir>{erroCarga}</p>
+        <ErroAoCarregar oque="a reabertura" motivo={erroCarga} onTentar={() => setTentativa((n) => n + 1)} data-erro-reabrir />
         <div className="flex justify-end"><Button type="button" variant="secondary" onClick={onFechar}>Fechar</Button></div>
       </div>
     );

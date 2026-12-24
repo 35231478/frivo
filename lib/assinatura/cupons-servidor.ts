@@ -68,7 +68,7 @@ export async function salvarCupom(id: string | null, corpo: unknown): Promise<{ 
       return { ok: true, cupom: paraCupom(c) };
     }
     const atual = await prisma.cupomFrivo.findUnique({ where: { id } });
-    if (!atual) throw new ErroAssinatura("Cupom não encontrado.", 404);
+    if (!atual) throw new ErroAssinatura("Cupom não encontrado. Atualize a página.", 404);
     if (atual.usos > 0 && data.codigo !== atual.codigo) return { ok: false, erros: { codigo: "O cupom já foi usado: o código não muda." } };
     // O limite novo é conferido no próprio UPDATE (um uso pode entrar enquanto o dono edita)
     const feito = await prisma.cupomFrivo.updateMany({ where: { id, ...(data.limiteUsos !== null ? { usos: { lte: data.limiteUsos } } : {}) }, data });
@@ -87,7 +87,7 @@ export async function pausarCupom(id: string, pausado: boolean): Promise<CupomTe
   try {
     return paraCupom(await prisma.cupomFrivo.update({ where: { id }, data: { pausado }, include: comPlano }));
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") throw new ErroAssinatura("Cupom não encontrado.", 404);
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") throw new ErroAssinatura("Cupom não encontrado. Atualize a página.", 404);
     throw e;
   }
 }
@@ -97,7 +97,7 @@ export const MSG_CUPOM_COM_USO = "O cupom já foi usado: pause em vez de excluir
 /** Exclui só o cupom sem uso (o uso guarda quem usou; a chave do banco também impede). */
 export async function excluirCupom(id: string): Promise<void> {
   const c = await prisma.cupomFrivo.findUnique({ where: { id }, select: { usos: true } });
-  if (!c) throw new ErroAssinatura("Cupom não encontrado.", 404);
+  if (!c) throw new ErroAssinatura("Cupom não encontrado. Atualize a página.", 404);
   if (c.usos > 0) throw new ErroAssinatura(MSG_CUPOM_COM_USO, 409);
   try {
     const feito = await prisma.cupomFrivo.deleteMany({ where: { id, usos: 0 } });
@@ -113,7 +113,7 @@ export interface UsoTela { id: string; empresaId: string; empresa: string; cnpj:
 /** Quem usou o cupom, com os termos do dia em que usou. */
 export async function usosDoCupom(id: string): Promise<{ cupom: CupomTela; usos: UsoTela[] }> {
   const c = await prisma.cupomFrivo.findUnique({ where: { id }, include: comPlano });
-  if (!c) throw new ErroAssinatura("Cupom não encontrado.", 404);
+  if (!c) throw new ErroAssinatura("Cupom não encontrado. Atualize a página.", 404);
   const us = await prisma.cupomFrivoUso.findMany({
     where: { cupomId: id }, orderBy: { criadoEm: "desc" },
     include: { empresa: { select: { nome: true, nomeFantasia: true, cnpj: true } } },
@@ -183,7 +183,7 @@ async function cupomParaEmpresa(codigoTexto: unknown, empresaId: string, agora: 
   const motivo = motivoDoCupom(cupom, chaveDiaCivil(hojeDiaCivil(agora)));
   if (motivo) throw new ErroAssinatura(motivo, 409);
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } });
-  if (!empresa) throw new ErroAssinatura("Empresa não encontrada.", 404);
+  if (!empresa) throw new ErroAssinatura("Empresa não encontrada. Atualize a página.", 404);
   const cnpj = digitos(empresa.cnpj);
   const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, include: { cupom: { select: { codigo: true } } } });
   if (a?.cupom) throw new ErroAssinatura(msgJaTemCupom(a.cupom.codigo), 409);

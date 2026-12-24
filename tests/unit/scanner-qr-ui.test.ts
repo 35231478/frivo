@@ -227,7 +227,7 @@ describe("a câmera não abre: o técnico nunca fica sem saída", () => {
   });
 
   it("cada motivo com a sua frase: sem câmera no aparelho, câmera em uso, e navegador sem a API", async () => {
-    for (const [nome, inicio] of [["NotFoundError", "Nenhuma câmera encontrada."], ["NotReadableError", "A câmera está em uso por outro app."], ["Qualquer", "Não foi possível abrir a câmera."]] as const) {
+    for (const [nome, inicio] of [["NotFoundError", "Nenhuma câmera encontrada."], ["NotReadableError", "A câmera está em uso por outro app."], ["Qualquer", "Não foi possível abrir a câmera. Tente de novo."]] as const) {
       getUserMedia = vi.fn().mockRejectedValue(erro(nome));
       await abrir();
       await esperarAte(() => !!$("[data-scanner-aviso]"), nome);

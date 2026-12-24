@@ -5,6 +5,7 @@ import { planosQueTerminamAntes, type LocalDoContrato } from "@/lib/pmoc-do-cont
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PlanoDoContrato { id: string; nome: string; status?: string; unidadeId?: string | null; dataInicio: Date | string; dataExpiracao: Date | string }
 
@@ -71,7 +72,7 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
         </p>
       )}
       {planos.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-planos>Nenhum plano de manutenção ligado a este contrato.</p>
+        <PrimeiraVez compacto frase="Nenhum plano de manutenção ligado a este contrato." data-sem-planos />
       ) : (
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {planos.map((p) => {

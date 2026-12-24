@@ -167,9 +167,9 @@ export async function transferirManual(empresaId: string, usuarioId: string, d: 
     db.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true, status: true } }),
     db.produto.findFirst({ where: { id: d.produtoId, empresaId }, select: { id: true, ativo: true, controlaEstoque: true, unidade: true } }),
   ]);
-  if (!veiculo) throw new ErroTransferencia(400, "Veículo inválido.");
+  if (!veiculo) throw new ErroTransferencia(400, "Veículo inválido. Escolha outro.");
   if (veiculo.status === "INATIVO" && d.sentido === "PARA_VEICULO") throw new ErroTransferencia(400, "Este veículo está inativo.");
-  if (!produto) throw new ErroTransferencia(400, "Produto inválido.");
+  if (!produto) throw new ErroTransferencia(400, "Produto inválido. Escolha outro.");
   if (!produto.ativo && d.sentido === "PARA_VEICULO") throw new ErroTransferencia(400, "Este produto está inativo.");
   if (!produto.controlaEstoque) throw new ErroTransferencia(400, "Este produto não controla estoque.");
   const qtd = arred(d.quantidade);

@@ -345,12 +345,12 @@ describe("F19 /ordens com o filtro Sem agendamento", () => {
 /* ═════════ F23 — editar empresa sem os dados ═════════ */
 describe("F23 editar empresa (dono do Frivo): a leitura falhou", () => {
   it("o erro aparece e Salvar fica desligado (não grava campos vazios por cima)", async () => {
-    responder = () => ({ status: 500, corpo: { erro: "Não foi possível carregar a empresa." } });
+    responder = () => ({ status: 500, corpo: { erro: "Não foi possível carregar a empresa. Tente de novo." } });
     const { EmpresasAdmin } = await import("@/components/admin/empresas-admin");
     const EMPRESAS = [{ id: "e2", nome: "Refrigeração Aurora Ltda (fictícia)", nomeFantasia: "Aurora Clima", cnpj: "11.222.333/0001-81", ativo: true, criadoEm: "2026-11-27T12:00:00.000Z", usuarios: 1 }];
     await montar(createElement(EmpresasAdmin, { inicial: EMPRESAS, empresaDoDono: "e1" }), { role: "SUPER_ADMIN" });
     await clicar($('[data-editar-empresa="e2"]'));
-    expect(txt($("[data-erro-editar-empresa]"))).toContain("Não foi possível carregar a empresa.");
+    expect(txt($("[data-erro-editar-empresa]"))).toContain("Não foi possível carregar a empresa. Tentar de novo");
     expect($<HTMLButtonElement>("[data-salvar-empresa]")!.disabled).toBe(true);
     await act(async () => { ($("[data-form-editar-empresa]") as HTMLFormElement).requestSubmit(); });
     await esperar();

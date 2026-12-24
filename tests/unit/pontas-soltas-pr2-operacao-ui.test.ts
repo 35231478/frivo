@@ -91,10 +91,10 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
 
   it("cancelar recusado pela API: mensagem de erro (antes, nada acontecia)", async () => {
     await abrir();
-    responder("DELETE /api/os-prazos/pz-1", { erro: "Sem permissão" }, 403);
+    responder("DELETE /api/os-prazos/pz-1", { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar(botao("Cancelar etapas"));
     expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(true);
-    expect(avisos.toast).toHaveBeenCalledWith("Sem permissão", "erro");
+    expect(avisos.toast).toHaveBeenCalledWith("Sem permissão para esta ação. Fale com o administrador.", "erro");
     respostas["DELETE /api/os-prazos/pz-1"] = "rede";
     await clicar(botao("Cancelar etapas"));
     expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Sem conexão"), "erro");
@@ -130,14 +130,16 @@ describe("O6: ficha do cliente › Atendimento", () => {
   }
   const linkNova = () => $('a[href="/ordens/nova?clienteId=cli-1"]');
 
-  it("sem OS › Visualizar (403): erro com Tentar de novo, não 'Nenhuma ordem de serviço'; tentar de novo busca outra vez", async () => {
-    responder(URL_OS, { erro: "Sem permissão" }, 403);
+  it("sem OS › Visualizar (403): diz quem libera, não 'Nenhuma ordem de serviço', e não oferece repetir", async () => {
+    responder(URL_OS, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
-    expect(texto()).toContain("Sem permissão");
+    expect(texto()).toContain("Sem permissão para ver as ordens de serviço.O administrador da empresa libera o acesso em Configurações.");
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
     expect($("[data-erro-lista]")).toBeTruthy();
+    expect($("[data-tentar-de-novo]")).toBeNull();
+    act(() => root!.unmount()); caixa?.remove();
     responder(URL_OS, [OS]);
-    await clicar($("[data-tentar-de-novo]"));
+    await abrir();
     expect(pedidos.filter((p) => `${p.metodo} ${p.url}` === URL_OS)).toHaveLength(2);
     expect(texto()).toContain("OS-2026-0001");
     expect($("[data-erro-lista]")).toBeNull();
@@ -153,7 +155,7 @@ describe("O6: ficha do cliente › Atendimento", () => {
   it("'Nova OS' só com OS › Criar (no vazio e na lista)", async () => {
     responder(URL_OS, []);
     await abrir(montarPermissoes({ ordens: ["visualizar"], clientes: ["visualizar"] }));
-    expect(texto()).toContain("Nenhuma ordem de serviço para este cliente ainda.");
+    expect(texto()).toContain("Nenhuma ordem de serviço para este cliente.");
     expect(linkNova()).toBeNull();
     act(() => root!.unmount()); root = undefined;
     responder(URL_OS, [OS]);

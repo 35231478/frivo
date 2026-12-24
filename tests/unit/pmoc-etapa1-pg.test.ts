@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
   it("vínculos: unidade de OUTRO cliente, cliente de outra empresa e RT de outra empresa são recusados", async () => {
     expect(await chamar("lista", "POST", { corpo: base({ unidadeId: "u2" }) })).toMatchObject({ status: 400, json: { erro: "A unidade/local não pertence a este cliente." } });
     expect((await chamar("lista", "POST", { corpo: base({ clienteId: "cE2", unidadeId: "uE2" }) })).status).toBe(400);
-    expect(await chamar("lista", "POST", { corpo: base({ responsavelTecnicoId: "rtE2" }) })).toMatchObject({ status: 400, json: { erro: "Responsável técnico inválido." } });
+    expect(await chamar("lista", "POST", { corpo: base({ responsavelTecnicoId: "rtE2" }) })).toMatchObject({ status: 400, json: { erro: "Responsável técnico inválido. Escolha outro." } });
     expect(await prisma.pmoc.count()).toBe(0);
   });
 
@@ -247,9 +247,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
 
   it("ART: só PDF, JPG ou PNG, até 3 MB; excluir o arquivo limpa nome, tipo e tamanho", async () => {
     expect(await chamar("lista", "POST", { corpo: base({ artArquivo: `data:text/html;base64,${Buffer.from("<script>").toString("base64")}` }) })).toMatchObject({ status: 400, json: { erro: "A ART deve ser PDF, JPG ou PNG." } });
-    expect(await chamar("lista", "POST", { corpo: base({ artArquivo: "isto não é um arquivo" }) })).toMatchObject({ status: 400, json: { erro: "Arquivo da ART inválido." } });
+    expect(await chamar("lista", "POST", { corpo: base({ artArquivo: "isto não é um arquivo" }) })).toMatchObject({ status: 400, json: { erro: "Arquivo da ART inválido. Envie outro." } });
     const grande = `data:application/pdf;base64,${"A".repeat(Math.ceil((3 * 1024 * 1024 + 10) / 3) * 4)}`;
-    expect(await chamar("lista", "POST", { corpo: base({ artArquivo: grande }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB." } });
+    expect(await chamar("lista", "POST", { corpo: base({ artArquivo: grande }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB. Envie um arquivo menor." } });
     expect(await prisma.pmoc.count()).toBe(0);
 
     const id = await criar({ artArquivo: PDF, artArquivoNome: "art.pdf" });

@@ -8,7 +8,7 @@ import { dadosFornecedorAvulso } from "@/lib/clientes/fornecedor-avulso-server";
 /** Novo cadastro só com a etiqueta Fornecedor (formulário único). Quem grava fornecedores; a empresa da sessão. */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
     return NextResponse.json({ erro: "Sem permissão para cadastrar fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
