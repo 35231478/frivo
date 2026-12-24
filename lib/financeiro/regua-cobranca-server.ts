@@ -22,6 +22,7 @@ import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-s
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
 import { diaDaSemanaBR } from "@/lib/mensagens/horario";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, emFila } from "@/lib/rotinas/fila";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
 
@@ -98,6 +99,10 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     });
 }
 
+/** As que saem hoje: com etapa e sem dinheiro a conciliar */
+const deHoje = (lista: Awaited<ReturnType<typeof candidatas>>) =>
+  lista.flatMap(({ conta, decisao }) => ("motivo" in decisao || conta.emConciliacao ? [] : [{ conta, etapa: decisao.etapa }]));
+
 export interface ItemPrevia {
   contaId: string; numero: string; descricao: string; cliente: string; vencimento: string; saldo: number; etapa: number;
   canal: CanalRegua; para: string[]; motivo: string | null;
@@ -156,7 +161,10 @@ export type ResumoRegua = {
   empresas: number; enviados: number; semDestinatario: number; falhas: number; outroEmailHoje: number;
   /** C3: os lembretes por WhatsApp (as empresas com o WhatsApp da régua pronto para mandar) */
   whatsapp: { empresas: number; enviados: number; semDestinatario: number; falhas: number };
+  /** Lembretes de hoje que o prazo da rodada não deixou começar: a parte seguinte continua */
+  faltam: number;
 };
+const resumoZerado = (): ResumoRegua => ({ empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 }, faltam: 0 });
 
 /** O vencimento da parcela na chave do lembrete (K-6) */
 const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencimento!);
@@ -236,8 +244,9 @@ async function concluir(empresaId: string, contaReceberId: string, canal: CanalR
  * parcela, por canal. E-mail: com o e-mail transacional ativo; se a parcela já recebeu outro e-mail hoje (o boleto, os
  * detalhes do contrato), o lembrete fica para amanhã (dentro da janela da etapa). WhatsApp (C3): com o WhatsApp da
  * régua ligado, o módulo, o número conectado e o modelo da etapa escolhido. Idempotente (a chave do lembrete).
+ * `prazo` (instante): depois dele nenhum envio novo começa, e `faltam` diz quantos ficaram para a parte seguinte.
  */
-export async function processarReguaCobranca(o: { agora?: Date; empresaId?: string } = {}): Promise<ResumoRegua> {
+export async function processarReguaCobranca(o: { agora?: Date; empresaId?: string; prazo?: number } = {}): Promise<ResumoRegua> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
   const inicioDoDia = new Date(Date.UTC(p.ano, p.mes, p.dia, 3)); // meia-noite em Brasília
@@ -252,29 +261,35 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   const comRegua = new Set(ligadas.map((c) => c.empresaId));
   const comFinanceiro = await empresasComModulo([...new Set([...comRegua, ...programadas.map((c) => c.empresaId)])], "financeiro");
   const ultimoErro = new Map<string, string>();
-  const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
+  const total = resumoZerado();
 
   // Rotinas: empresa inativa fica de fora; a falha de uma empresa (config, consulta, WhatsApp) não para as outras
-  for (const empresaId of await soAtivas(comFinanceiro)) {
-    const antes = { falhas: resumo.falhas + resumo.whatsapp.falhas, enviados: resumo.enviados + resumo.whatsapp.enviados };
+  await emFila(await soAtivas(comFinanceiro), EMPRESAS_JUNTAS, async (empresaId) => {
+    const resumo = resumoZerado();
     try {
-      if (comRegua.has(empresaId)) await reguaDaEmpresa(empresaId);
-      await programadosDaEmpresa(empresaId);
+      if (comRegua.has(empresaId)) await reguaDaEmpresa(empresaId, resumo);
+      await programadosDaEmpresa(empresaId, resumo);
     } catch (e) {
       console.error("[regua-cobranca] empresa", empresaId, e);
       await falhaNaRotina(empresaId, e);
-      continue;
+      return;
+    } finally {
+      somar(resumo);
     }
     // Todas as tentativas de hoje falharam: aviso ao administrador; alguma saiu, ou nada a mandar: sem aviso
-    const falhas = resumo.falhas + resumo.whatsapp.falhas - antes.falhas;
-    const enviados = resumo.enviados + resumo.whatsapp.enviados - antes.enviados;
+    const falhas = resumo.falhas + resumo.whatsapp.falhas, enviados = resumo.enviados + resumo.whatsapp.enviados;
     if (falhas > 0 && enviados === 0) await falhaNaRotina(empresaId, new Error(ultimoErro.get(empresaId) ?? `${falhas} lembretes não saíram.`));
     else await acertoNaRotina(empresaId);
+  });
+  return total;
+
+  function somar(r: ResumoRegua) {
+    for (const k of ["empresas", "enviados", "semDestinatario", "falhas", "outroEmailHoje", "faltam"] as const) total[k] += r[k];
+    for (const k of ["empresas", "enviados", "semDestinatario", "falhas"] as const) total.whatsapp[k] += r.whatsapp[k];
   }
-  return resumo;
 
   /** Um lembrete por e-mail, reservado antes (uma vez só) e registrado no histórico da conta */
-  async function mandarEmail(empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number, diasAntes = 0) {
+  async function mandarEmail(resumo: ResumoRegua, empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number, diasAntes = 0) {
     try {
       // Antes do vencimento, o e-mail que a parcela recebeu desde o dia da etapa vale como o lembrete dela: não sai outro
       // no dia seguinte. Do vencimento em diante, só o de hoje segura (o de ontem não era a cobrança do atraso)
@@ -302,7 +317,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
    * O lembrete combinado na renegociação (lembreteDiasAntes da conta), por e-mail e só até o vencimento. A chave é a
    * mesma da régua: a etapa igual não sai duas vezes. O cliente fora da régua não recebe.
    */
-  async function programadosDaEmpresa(empresaId: string) {
+  async function programadosDaEmpresa(empresaId: string, resumo: ResumoRegua) {
     const contas = await prisma.contaReceber.findMany({
       where: { ...ondeProgramado(agora), empresaId }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
       select: {
@@ -321,40 +336,34 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     });
     if (!hoje.length || !(await emailConfigAtiva(empresaId))) return;
     const seguras = await emConciliacao(empresaId, hoje.flatMap(({ conta: c }) => (c.cliente ? [parcelaCobrada({ ...c, cliente: c.cliente }, saldoDaConta(c))] : [])), agora);
-    for (const { conta, etapa } of hoje) {
-      // A régua já lembrou ontem ou anteontem: o lembrete combinado seria o mesmo aviso de novo
-      if (!seguras.has(conta.id)) await mandarEmail(empresaId, conta, etapa, 2);
-    }
+    // A régua já lembrou ontem ou anteontem: o lembrete combinado seria o mesmo aviso de novo
+    resumo.faltam += await emFila(hoje.filter(({ conta }) => !seguras.has(conta.id)), ENVIOS_JUNTOS, ({ conta, etapa }) => mandarEmail(resumo, empresaId, conta, etapa, 2), o.prazo);
   }
 
-  async function reguaDaEmpresa(empresaId: string) {
+  async function reguaDaEmpresa(empresaId: string, resumo: ResumoRegua) {
     const cfg = await configRegua(empresaId);
 
     if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
-      for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
-        if ("motivo" in decisao || conta.emConciliacao) continue;
-        await mandarEmail(empresaId, conta, decisao.etapa);
-      }
+      resumo.faltam += await emFila(deHoje(await candidatas(empresaId, cfg, agora, "EMAIL")), ENVIOS_JUNTOS, ({ conta, etapa }) => mandarEmail(resumo, empresaId, conta, etapa), o.prazo);
     }
 
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
     if (!canal.ok) return;
     resumo.whatsapp.empresas++;
-    for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
-      if ("motivo" in decisao || conta.emConciliacao) continue;
-      const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa);
-      if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
+    resumo.faltam += await emFila(deHoje(await candidatas(empresaId, cfg, agora, "WHATSAPP")), ENVIOS_JUNTOS, async ({ conta, etapa }) => {
+      const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapa);
+      if (typeof modelo === "string") return; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
       try {
-        if (!(await reservar(empresaId, conta.id, "WHATSAPP", decisao.etapa, venc(conta)))) continue;
-        const fim = await concluir(empresaId, conta.id, "WHATSAPP", decisao.etapa, venc(conta), await enviarLembreteWhatsapp(empresaId, conta.id, modelo, agora, saindo(conta.id, "WHATSAPP", decisao.etapa, venc(conta))));
+        if (!(await reservar(empresaId, conta.id, "WHATSAPP", etapa, venc(conta)))) return;
+        const fim = await concluir(empresaId, conta.id, "WHATSAPP", etapa, venc(conta), await enviarLembreteWhatsapp(empresaId, conta.id, modelo, agora, saindo(conta.id, "WHATSAPP", etapa, venc(conta))));
         if (fim === "enviado") resumo.whatsapp.enviados++; else if (fim === "semDestinatario") resumo.whatsapp.semDestinatario++; else resumo.whatsapp.falhas++;
       } catch (e) {
         console.error("[regua-cobranca:whatsapp]", empresaId, conta.id, e);
         ultimoErro.set(empresaId, e instanceof Error ? e.message : String(e));
-        await liberar(conta.id, "WHATSAPP", decisao.etapa, venc(conta), e);
+        await liberar(conta.id, "WHATSAPP", etapa, venc(conta), e);
         resumo.whatsapp.falhas++;
       }
-    }
+    }, o.prazo);
   }
 }

@@ -417,17 +417,18 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     expect(await lote([a, b])).toEqual({ status: 200, d: { excluidos: 2 } });
   }, 60_000);
 
-  it("a parte seguinte: chama a mesma rota com o segredo; sem endereço ou sem segredo, não chama", async () => {
+  it("a parte seguinte: chama a mesma rota com o segredo; sem endereço ou sem segredo, não chama", async () => {    const { chamarParte } = await import("@/lib/rotinas/partes");
+
     const chamadas: [string, RequestInit][] = [];
     const falso = (async (u: string, i: RequestInit) => { chamadas.push([u, i]); return new Response("{}"); }) as unknown as typeof fetch;
     const antes = process.env.CRON_SECRET;
     process.env.CRON_SECRET = "segredo-parte";
-    expect(await servidor.chamarParte(2, "https://frivo.exemplo", falso)).toBe(true);
+    expect(await chamarParte("/api/cron/relatorios-agendados", 2, "https://frivo.exemplo", falso)).toBe(true);
     expect(chamadas[0][0]).toBe("https://frivo.exemplo/api/cron/relatorios-agendados?parte=2");
     expect((chamadas[0][1].headers as Record<string, string>).authorization).toBe("Bearer segredo-parte");
-    expect(await servidor.chamarParte(3, "", falso)).toBe(false);
+    expect(await chamarParte("/api/cron/relatorios-agendados", 3, "", falso)).toBe(false);
     delete process.env.CRON_SECRET;
-    expect(await servidor.chamarParte(3, "https://frivo.exemplo", falso)).toBe(false);
+    expect(await chamarParte("/api/cron/relatorios-agendados", 3, "https://frivo.exemplo", falso)).toBe(false);
     expect(chamadas).toHaveLength(1);
     if (antes !== undefined) process.env.CRON_SECRET = antes;
   });

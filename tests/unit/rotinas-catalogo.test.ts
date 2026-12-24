@@ -29,8 +29,8 @@ describe("catálogo das rotinas", () => {
       const arquivo = path.join(RAIZ, "app", d.caminho, "route.ts");
       expect(existsSync(arquivo), arquivo).toBe(true);
       const fonte = readFileSync(arquivo, "utf8");
-      if (d.registrada === false) expect(fonte, id).not.toContain("responderRotina");
-      else expect(fonte, id).toMatch(new RegExp(`responderRotina\\("${id}"`));
+      if (d.registrada === false) expect(fonte, id).not.toMatch(/responderRotina|responderEmPartes/);
+      else expect(fonte, id).toMatch(new RegExp(`responderRotina\\("${id}"|responderEmPartes\\(req, "${id}"`));
     }
   });
 

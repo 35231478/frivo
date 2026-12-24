@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarLembretesPedido } from "@/lib/pedido-cliente/lembretes-server";
-import { responderRotina } from "@/lib/rotinas/servidor";
+import { responderEmPartes } from "@/lib/rotinas/partes";
 
 /**
  * PC-2 — rotina diária dos LEMBRETES do pedido do cliente (vercel.json, 1×/dia de manhã em Brasília): o e-mail ao
  * contato de compras com o que espera o pedido de compra, nos dias da régua de cada empresa.
  * SÓ autoriza por `Authorization: Bearer <CRON_SECRET>` (sem segredo configurado, fica desligada).
  * Liberada no middleware (rota de cron). Idempotente: rodar de novo no mesmo dia não repete nenhum e-mail.
+ * Em partes: perto do prazo da função para de começar envios e chama a parte seguinte (lib/rotinas/partes).
  */
 export const maxDuration = 300;
 
@@ -19,5 +20,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return responderRotina("lembretes-pedido", () => processarLembretesPedido());
+  return responderEmPartes(req, "lembretes-pedido", (prazo) => processarLembretesPedido(new Date(), { prazo }));
 }

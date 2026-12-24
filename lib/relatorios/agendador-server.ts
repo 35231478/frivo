@@ -10,7 +10,7 @@ import { SELECT_EMPRESA_TIMBRE, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { baseUrl, emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
@@ -468,21 +468,4 @@ export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaP
     }
   }
   return resumo;
-}
-
-/** Quantas partes a rotina roda no mesmo dia, no máximo (para não rodar em laço) */
-export const MAX_PARTES = 12;
-
-/** Chama a parte seguinte. Só espera a chamada sair: a parte seguinte roda na sua própria função, com o seu prazo */
-export async function chamarParte(parte: number, url = baseUrl(), chamar: typeof fetch = fetch) {
-  if (!url || !process.env.CRON_SECRET) return false;
-  try {
-    await chamar(`${url}/api/cron/relatorios-agendados?parte=${parte}`, {
-      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch {
-    // o tempo de espera acabou (a parte seguinte segue rodando) ou a chamada falhou: o resumo do dia mostra o que faltou
-  }
-  return true;
 }

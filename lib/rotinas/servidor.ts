@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { emFila } from "@/lib/rotinas/fila";
 import { defRotina, horarioDaRotina, MOTIVO_POR_TIPO, ROTINAS, tipoDaFalha, type DefRotina, type IdRotina } from "@/lib/rotinas/catalogo";
 
 /** Prazo da trava: maior que o maxDuration das rotas (300 s), para a rodada que morreu não travar para sempre */
@@ -27,8 +28,8 @@ export const DIAS_AVISO = 7;
 export type FalhaEmpresa = { empresaId: string; erro: string; tentativas: number };
 
 export interface Contexto {
-  /** O laço por empresa (ver o topo do arquivo). Devolve o resultado de cada empresa que deu certo */
-  porEmpresa<T>(empresaIds: Iterable<string>, fn: (empresaId: string) => Promise<T>): Promise<Map<string, T>>;
+  /** O laço por empresa (ver o topo do arquivo), uma de cada vez ou `juntas`. Devolve o resultado de cada empresa que deu certo */
+  porEmpresa<T>(empresaIds: Iterable<string>, fn: (empresaId: string) => Promise<T>, juntas?: number): Promise<Map<string, T>>;
   /** Marca a falha de uma empresa (para laços que já isolam a empresa por conta própria) */
   falhou(empresaId: string, erro: unknown): Promise<void>;
   /** Marca o acerto de uma empresa (limpa o aviso dela) */
@@ -138,9 +139,9 @@ function criarContexto(rotina: string, agora: () => Date): Contexto {
     async deuCerto(empresaId) {
       await marcarAcerto(rotina, empresaId, agora());
     },
-    async porEmpresa(empresaIds, fn) {
+    async porEmpresa(empresaIds, fn, juntas = 1) {
       const saida = new Map();
-      for (const empresaId of await soAtivas(empresaIds)) {
+      await emFila(await soAtivas(empresaIds), juntas, async (empresaId) => {
         try {
           const { valor } = await comNovaTentativa(() => fn(empresaId));
           saida.set(empresaId, valor);
@@ -149,7 +150,7 @@ function criarContexto(rotina: string, agora: () => Date): Contexto {
           console.error(`[rotinas] ${rotina} empresa ${empresaId}`, mensagemDoErro(e));
           await ctx.falhou(empresaId, e);
         }
-      }
+      });
       return saida;
     },
   };

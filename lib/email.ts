@@ -37,6 +37,24 @@ export function baseUrl(): string {
   return (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
 }
 
+/** O provedor limita os envios por segundo de cada conta: quantas vezes tenta de novo, e a espera quando ele não a diz */
+const TENTATIVAS_RITMO = 6, ESPERA_RITMO_MS = 1000;
+
+/**
+ * Entrega ao provedor respeitando o ritmo dele. "Muitos envios por segundo" é recusa antes de aceitar a mensagem: espera
+ * o tempo pedido e manda de novo (sem isto, com muitos lembretes no mesmo dia, os recusados só sairiam no outro)
+ */
+async function noRitmo<R>(mandar: () => Promise<R>): Promise<R> {
+  for (let i = 1; ; i++) {
+    const res = await mandar();
+    const r = res as { error?: { name?: string } | null; headers?: Record<string, string> | null };
+    if (r?.error?.name !== "rate_limit_exceeded" || i >= TENTATIVAS_RITMO) return res;
+    const pedido = Number(r.headers?.["retry-after"]) * 1000;
+    // O acaso no fim espalha os que foram recusados juntos
+    await new Promise((ok) => setTimeout(ok, (pedido > 0 && pedido <= 10_000 ? pedido : ESPERA_RITMO_MS) + Math.random() * 300));
+  }
+}
+
 async function carregarConfig(empresaId: string) {
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId } });
   if (!cfg) return null;
@@ -186,7 +204,7 @@ export async function enviarEmail(empresaId: string, p: {
     const attachments = anexos.length ? anexos : undefined;
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
     await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
-    const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
+    const mandar = () => noRitmo(() => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem)));
     let res = await mandar();
     if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
     if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "E-mail não enviado. Tente de novo."; }
@@ -215,7 +233,7 @@ export async function enviarEmailInterno(
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any);
+    const res = await noRitmo(() => resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any));
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
     return { ok: true };
   } catch (e: any) {

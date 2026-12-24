@@ -103,7 +103,7 @@ const DIRETA = cita(["exigirPermissao", "exigirAlgumaPermissao", "pode"]);
 const PELA_GUARDA = cita(Object.keys(GUARDAS));
 const DO_PORTAL = cita(Object.keys(GUARDAS_PORTAL));
 /** Tarefas agendadas: responderRotina confere o segredo; as que não a usam citam CRON_SECRET */
-const DO_AGENDADOR = /\bresponderRotina\(|\bCRON_SECRET\b/;
+const DO_AGENDADOR = /\bresponderRotina\(|\bresponderEmPartes\(|\bCRON_SECRET\b/;
 
 /** Os métodos sem guarda de uma rota */
 export function semGuarda(rota: string, codigo: string): string[] {

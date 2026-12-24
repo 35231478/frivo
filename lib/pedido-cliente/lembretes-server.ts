@@ -19,6 +19,7 @@
  * e a próxima rodada tenta de novo.
  */
 import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, emFila } from "@/lib/rotinas/fila";
 import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -33,7 +34,7 @@ import {
 
 const baseUrl = () => (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
 
-export interface ResumoLembretes { clientes: number; enviados: number; itens: number; erros: number; pulados: number }
+export interface ResumoLembretes { clientes: number; enviados: number; itens: number; erros: number; pulados: number; /** O prazo da rodada acabou antes deles: a parte seguinte continua */ faltam: number }
 
 type Enviar = typeof enviarEmail;
 
@@ -117,7 +118,7 @@ async function temPortal(empresaId: string, clienteId: string, comprasEmail: str
 }
 
 /** A rotina: todas as empresas (ou uma), cliente a cliente; a falha de um não para os outros */
-export async function processarLembretesPedido(agora: Date = new Date(), op: { empresaId?: string; enviar?: Enviar } = {}): Promise<ResumoLembretes> {
+export async function processarLembretesPedido(agora: Date = new Date(), op: { empresaId?: string; enviar?: Enviar; prazo?: number } = {}): Promise<ResumoLembretes> {
   const clientes = await prisma.cliente.findMany({
     where: {
       ...(op.empresaId ? { empresaId: op.empresaId } : {}),
@@ -129,8 +130,10 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
     select: { id: true, empresaId: true, nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, pedidoLembretesAtivo: true, empresa: { select: { configuracao: { select: { pedidoLembretesAtivo: true, pedidoLembretesDias: true } } } } },
     orderBy: { criadoEm: "asc" },
   });
-  const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0 };
-  for (const c of clientes) {
+  const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0, faltam: 0 };
+  const porEmpresa = new Map<string, typeof clientes>();
+  for (const c of clientes) porEmpresa.set(c.empresaId, [...(porEmpresa.get(c.empresaId) ?? []), c]);
+  const lembrar = async (c: (typeof clientes)[number]) => {
     const cfg = c.empresa.configuracao;
     try {
       const r = await lembrarCliente(
@@ -145,7 +148,10 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
       console.error("[lembrete do pedido do cliente] cliente", c.id, (e as Error)?.message);
       await falhaNaRotina(c.empresaId, e);
     }
-  }
+  };
+  const faltaram: number[] = [];
+  await emFila([...porEmpresa.values()], EMPRESAS_JUNTAS, async (dela) => { faltaram.push(await emFila(dela, ENVIOS_JUNTOS, lembrar, op.prazo)); });
+  resumo.faltam = faltaram.reduce((a, b) => a + b, 0);
   resumo.itens = op.empresaId
     ? await prisma.pedidoClienteLembrete.count({ where: { empresaId: op.empresaId, enviadoEm: agora } })
     : await prisma.pedidoClienteLembrete.count({ where: { enviadoEm: agora } });

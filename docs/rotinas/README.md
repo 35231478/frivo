@@ -66,6 +66,13 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | E-mail (Resend) | Não há aviso de volta: o Frivo só envia | | | | | |
 | Assinatura / plano | Não há webhook de cobrança; `Empresa.plano` não é usado | | | | | |
 
+8. **Rotina em partes** (`lib/rotinas/partes.ts`). A função da hospedagem para em 300 s, e uma empresa grande passa disso.
+   - Vale para régua de cobrança, lembretes de orçamento, lembretes do pedido e relatórios agendados.
+   - Saem até 2 mensagens ao mesmo tempo por empresa e até 4 empresas juntas.
+   - Aos 240 s a parte não começa mais envio nenhum. A rota chama a seguinte, que continua de onde parou (até 12 partes no dia).
+   - Cada envio continua reservado no banco antes de sair: a parte seguinte não repete.
+9. **Ritmo do provedor de e-mail** (`lib/email.ts › noRitmo`). Recusa por excesso de envios no segundo espera o tempo pedido e manda de novo. Antes ela virava falha e o lembrete só saía no dia seguinte.
+
 ## O que muda para quem já usa
 
 - As rotas de cron devolvem `ok: true` e, se houver, `falhasPorEmpresa`.
@@ -112,5 +119,5 @@ O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o
 - Testes: `tests/unit/rotinas-pg.test.ts` (Postgres real) e `tests/unit/rotinas-catalogo.test.ts` (catálogo igual ao vercel.json).
 - Para pôr uma rotina nova no registro:
   1. Entrada em `ROTINAS`.
-  2. Na rota, `return responderRotina("<id>", (ctx) => …)`.
+  2. Na rota, `return responderRotina("<id>", (ctx) => …)`; se manda uma mensagem por registro, `responderEmPartes(req, "<id>", (prazo) => …)`.
   3. Use `ctx.porEmpresa` no laço, ou `falhaNaRotina`/`acertoNaRotina` no `catch` que já existe.
