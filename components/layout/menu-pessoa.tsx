@@ -37,7 +37,8 @@ export function MenuPessoa({ nome, email, avatarUrl, empresaNome, planoAparece =
       <MenuAcoes rotulo="Menu do usuário" largura="min-w-52" dadosGatilho={{ "data-acao": "menu-pessoa" }}
         classeGatilho="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 -my-1 hover:bg-surface-alt text-left"
         gatilho={<>
-          <span className="text-right hidden sm:block">
+          {/* Abaixo de lg (celular e tablet em pé) o nome da tela precisa do lugar: a pessoa vai para dentro do menu */}
+          <span className="text-right hidden lg:block">
             <span className="block text-sm font-semibold text-ink leading-tight">{nome}</span>
             <span className="block text-xs text-ink-muted leading-tight">{email}</span>
           </span>
@@ -45,6 +46,10 @@ export function MenuPessoa({ nome, email, avatarUrl, empresaNome, planoAparece =
           <ChevronDown className="w-4 h-4 text-ink-muted max-sm:hidden" aria-hidden />
         </>}>
         {(fechar) => <>
+          <div className="lg:hidden px-3 py-2 mb-1 border-b border-surface-border" data-pessoa-no-menu>
+            <span className="block text-sm font-semibold text-ink leading-tight">{nome}</span>
+            <span className="block text-xs text-ink-muted leading-tight">{email}</span>
+          </div>
           {secoes.length > 0 && <ItemMenu id="configuracoes" icone={Settings} onClick={() => { fechar(); setConfigAberta(true); }}>{rotulo}</ItemMenu>}
           <ItemMenu id="perfil" icone={UserCog} href="/perfil" onClick={fechar}>Gerenciar perfil</ItemMenu>
         </>}
