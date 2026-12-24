@@ -1,7 +1,7 @@
 /**
  * Projetos / obras (O-3, PR B) — o custo real da obra com Prisma real, PostgreSQL real e as rotas reais (a conta a pagar
  * com o campo Obra, a reserva e a devolução das sobras). O ponto central: NADA CONTA DUAS VEZES — o que passou pelo
- * estoque conta quando sai para a OS da obra (pelo custo de compra da data), e a nota ligada à obra só conta o que não
+ * estoque conta quando sai para a OS da obra (pelo custo médio da hora), e a nota ligada à obra só conta o que não
  * entrou no estoque. Contas feitas à mão nos comentários. Dados fictícios.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/projetos-custo-real-pg
@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
       { numeroItem: 2, codigoFornecedor: "G410", descricaoFornecedor: "GAS R410A", unidade: "kg", quantidade: 8, valorUnitario: 80, valorTotal: 640, produtoId: "gas", projetoId: obra },
     ]);
     await nota("4", "IMPORTADA", [{ numeroItem: 1, codigoFornecedor: "X", descricaoFornecedor: "NAO LANCADA", unidade: "un", quantidade: 1, valorUnitario: 999, valorTotal: 999, projetoId: obra }]);
-    // Reserva de 25 m na OS-901 (a separação) e o consumo de 18 m: a saída de 18 m é AGORA, pelo custo de compra de agora (R$ 15,00)
+    // Reserva de 25 m na OS-901 (a separação) e o consumo de 18 m: a saída de 18 m é AGORA, pelo custo médio de agora: (30 × 12,00 + 20 × 15,00) ÷ 50 = R$ 13,20
     expect((await chamar("reserva", "POST", { id: obra, corpo: { produtoId: "tubo", ordemServicoId: os1, quantidade: 25 } })).status).toBe(200);
     const mat = await prisma.osMaterial.findFirst({ where: { ordemServicoId: os1 } });
     const { consumirMateriais } = await import("@/lib/estoque/consumo-server");
@@ -160,18 +160,18 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     await cenario();
     const c = await custo(true);
     // MATERIAL:
-    //   estoque: OS-901 18 m × R$ 15,00 (o custo de compra na hora da saída; a compra de R$ 18,00 veio depois) = 270,00
-    //            OS-902 (2 − 0,5) = 1,5 m × 15,00 = 22,50 → 292,50 (a OS de fora, 5 m, não conta)
+    //   estoque: OS-901 18 m × R$ 13,20 (o custo médio na hora da saída; a compra de R$ 18,00 veio depois) = 237,60
+    //            OS-902 (2 − 0,5) = 1,5 m × 13,20 = 19,80 → 257,40 (a OS de fora, 5 m, não conta)
     //   notas fora do estoque: frete 300,00 + gás 640,00 = 940,00 (a N1 de 360,00 ENTROU no estoque: conta só o que saiu;
     //            a N4 só importada não conta)
-    //   compra em campo: 42,00 → 292,50 + 940,00 + 42,00 = 1.274,50
+    //   compra em campo: 42,00 → 257,40 + 940,00 + 42,00 = 1.239,40
     // MÃO DE OBRA: Rita 8 h + 20 h = 28 h × R$ 20,00 = 560,00; Bruno 8 h sem custo (0); cancelada, em andamento e de fora não
     // DESPESAS INDIRETAS: combustível 85,40. TERCEIROS: içamento 4.800,00 (a cancelada e a da nota não)
-    // TOTAL: 1.274,50 + 560,00 + 4.800,00 + 85,40 = 6.719,90
-    expect(grupos(c)).toEqual({ MATERIAL: 1274.5, MAO_DE_OBRA: 560, TERCEIROS: 4800, INDIRETOS: 85.4, IMPOSTOS: 0 });
-    expect(c.total).toBe(6719.9);
-    expect(c.material).toMatchObject({ estoque: 292.5, notas: 940, despesas: 42, semCusto: 0 });
-    expect(c.material.itens.map((i: any) => [i.produtoId, i.quantidade, i.valor])).toEqual([["tubo", 19.5, 292.5]]);
+    // TOTAL: 1.239,40 + 560,00 + 4.800,00 + 85,40 = 6.684,80
+    expect(grupos(c)).toEqual({ MATERIAL: 1239.4, MAO_DE_OBRA: 560, TERCEIROS: 4800, INDIRETOS: 85.4, IMPOSTOS: 0 });
+    expect(c.total).toBe(6684.8);
+    expect(c.material).toMatchObject({ estoque: 257.4, notas: 940, despesas: 42, semCusto: 0 });
+    expect(c.material.itens.map((i: any) => [i.produtoId, i.quantidade, i.valor])).toEqual([["tubo", 19.5, 257.4]]);
     expect(c.maoDeObra).toMatchObject({ horas: 36, valor: 560, horasSemCusto: 8 });
     expect(c.maoDeObra.pessoas!.map((p: any) => [p.nome, p.horas, p.custoHora, p.valor])).toEqual([["Rita Campos (fictícia)", 28, 20, 560], ["Bruno Lima (fictício)", 8, null, 0]]);
     expect(c.contas.itens.map((x: any) => x.descricao)).toEqual(["Içamento das condensadoras (fictício)"]);
@@ -196,7 +196,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
       .toEqual([["DEVOLVIDO", 0, 4], ["DEVOLVIDO", 18, 7]]);
     expect((await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "SOBRA_DEVOLVIDA" } })).detalhes).toBe("7 m de Tubo de cobre 1/4 (fictício) (OS OS-901); 4 m de Tubo de cobre 1/4 (fictício) (OS OS-903)");
     expect((await chamar("materiais", "GET", { id: obra })).json.sobras).toEqual([]);
-    expect(grupos(await custo()).MATERIAL).toBe(1274.5);
+    expect(grupos(await custo()).MATERIAL).toBe(1239.4);
     // Material que não é sobra desta obra: recusado, nada muda
     const x = await chamar("sobras", "POST", { id: obra, corpo: { materiais: ["outro"] } });
     expect([x.status, x.json.campos?.materiais]).toEqual([409, "Há material que não é sobra desta obra. Recarregue a página."]);
@@ -282,9 +282,9 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     const n = await nota("9", "LANCADA", [{ numeroItem: 1, codigoFornecedor: "G", descricaoFornecedor: "GAS", unidade: "kg", quantidade: 2, valorUnitario: 50, valorTotal: 100, produtoId: "gas", projetoId: obra }]);
     await mover("gas", "ENTRADA", 2, { custoUnitario: 50, origem: "COMPRA", refId: n.id });
     expect((await custo()).material.notas).toBe(320);
-    // Saiu gás para uma OS da obra: aí ele conta pela saída, e não pelas duas
+    // Saiu gás para uma OS da obra: aí ele conta pela saída, e não pelas duas; médio (4 × 55 + 2 × 50) ÷ 6 = 53,33
     await mover("gas", "SAIDA", 1, { origem: "OS", refId: os1 });
-    expect((await custo()).material).toMatchObject({ estoque: 50, notas: 0 });
+    expect((await custo()).material).toMatchObject({ estoque: 53.33, notas: 0 });
     await prisma.movimentacaoEstoque.deleteMany({ where: { origem: "OS" } });
     await prisma.notaCompra.deleteMany({ where: { id: n.id } });
 

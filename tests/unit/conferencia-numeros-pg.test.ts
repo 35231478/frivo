@@ -334,8 +334,8 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     // D-13 (#1324): a perda de 250 entra na DRE por centro, no centro da conta
     expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([62.79, -2008.74, -1945.95]);
     logar("e2");
-    expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -380, -50, -85.4, -515.4, 484.59, 48.5]);
-    expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -320, -50, -85.4, 0, -455.4, 544.59, 54.5]);
+    expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -363.64, -50, -85.4, -499.04, 500.95, 50.1]);
+    expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -309.09, -50, -85.4, 0, -444.49, 555.5, 55.6]);
     expect(await tot("margem", "visao=contrato&periodo=ano")).toEqual([2537.02, 0, 0, 0, 0, 2537.02, 100]);
     logar("e1");
   });
@@ -367,15 +367,15 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const { custoRealDasObras } = await import("@/lib/projetos/custo-real-server");
     const valores = (l: any) => [l.receita, l.material, l.maoDeObra, l.despesaCampo, l.custo, l.lucro, l.margem];
     const nov = await margemDaEmpresa("e2", { mes: "2026-11" }, agora);
-    // 4 × 50 + 2 × 60 de gás; o tubo saiu a 12, entrou outra compra a 15 e a saída foi desfeita: zero
-    expect(valores(nov.linhas.find((l) => l.rotulo === "OS-0001"))).toEqual([999.99, 320, 50, 85.4, 455.4, 544.59, 54.5]);
+    // 4 × 50 + 2 × 54,5455 de gás (o médio depois da compra a 60); o tubo saiu a 12, entrou outra compra a 15 e a saída foi desfeita: zero
+    expect(valores(nov.linhas.find((l) => l.rotulo === "OS-0001"))).toEqual([999.99, 309.09, 50, 85.4, 444.49, 555.5, 55.6]);
     // 23h30 de 30/11 é novembro
-    expect(nov.linhas.find((l) => l.rotulo === "OS-0002")?.material).toBe(60);
+    expect(nov.linhas.find((l) => l.rotulo === "OS-0002")?.material).toBe(54.55);
     expect((await margemDaEmpresa("e2", { mes: "2026-12" }, agora)).linhas).toEqual([]);
     const obra = (await margemDaEmpresa("e2", { mes: "2026-11", visao: "obra" }, agora)).linhas[0];
-    expect(valores(obra)).toEqual([999.99, 320, 50, 85.4, 455.4, 544.59, 54.5]);
+    expect(valores(obra)).toEqual([999.99, 309.09, 50, 85.4, 444.49, 555.5, 55.6]);
     const custo: any = (await custoRealDasObras("e2", ["e2-obra"], false)).get("e2-obra");
-    expect(custo.total).toBe(455.4);
+    expect(custo.total).toBe(444.49);
   });
 
   it("estoque: o saldo gravado é o do razão", async () => {
