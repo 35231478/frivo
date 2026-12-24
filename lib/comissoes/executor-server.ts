@@ -261,12 +261,13 @@ async function sincronizarLote(tx: Prisma.TransactionClient, osIds: string[], c:
     for (const e of existentes) {
       const d = e.chave && !e.lancamentos.length ? desejadas.get(e.chave) : undefined;
       if (!d || unidadesQueFicam.has(unidadeDe(e)) || !refazerPrevista(e, d)) continue;
-      await tx.comissao.update({ where: { id: e.id }, data: { valor: d.valor, baseValor: d.baseValor, parte: d.parte, divisao: d.divisao, quantidade: d.quantidade, descricao: d.descricao } });
+      await tx.comissao.update({ where: { id: e.id, empresaId: c.empresaId }, data: { valor: d.valor, baseValor: d.baseValor, parte: d.parte, divisao: d.divisao, quantidade: d.quantidade, descricao: d.descricao } });
       refeitas++;
     }
   }
+  // sem-empresa: cada linha leva o empresaId (contaDaOs)
   if (novas.length) r.criadas = (await tx.comissao.createMany({ data: novas, skipDuplicates: true })).count;
-  if (apagar.length) r.removidas = (await tx.comissao.deleteMany({ where: { id: { in: apagar } } })).count;
+  if (apagar.length) r.removidas = (await tx.comissao.deleteMany({ where: { id: { in: apagar }, empresaId: c.empresaId } })).count;
   const vivasDe = novas.length || apagar.length || refeitas ? await ler() : existentesDe;
   const comComissao = contas.filter(({ os }) => vivasDe.get(os.id)?.length);
   if (!comComissao.length) return r;
@@ -274,7 +275,7 @@ async function sincronizarLote(tx: Prisma.TransactionClient, osIds: string[], c:
   /* 3. o retorno no mesmo equipamento: abre a revisão */
   if (c.dias > 0) r.revisoes = await abrirRevisoes(tx, c, comComissao.map(({ os }) => ({ ...os, vivas: vivasDe.get(os.id)! })));
   const revisoesDe = new Map<string, string[]>();
-  for (const x of await emLotesDeIds(comComissao.flatMap(({ os }) => vivasDe.get(os.id)!.map((v) => v.id)), (lote) => tx.comissaoRevisao.findMany({ where: { comissaoId: { in: lote } }, select: { comissaoId: true, situacao: true } })))
+  for (const x of await emLotesDeIds(comComissao.flatMap(({ os }) => vivasDe.get(os.id)!.map((v) => v.id)), (lote) => tx.comissaoRevisao.findMany({ where: { empresaId: c.empresaId, comissaoId: { in: lote } }, select: { comissaoId: true, situacao: true } })))
     revisoesDe.set(x.comissaoId, [...(revisoesDe.get(x.comissaoId) ?? []), x.situacao]);
 
   /* 4. leva cada uma ao alvo do gatilho */
@@ -486,7 +487,7 @@ async function abrirRevisoes(tx: Prisma.TransactionClient, c: CtxOs, oss: (OsDaC
   const servicoDa = (osId: string, v: ComissaoDaOs) => servicosDe.get(v.equipamentoId!)?.find((s) => s.atividadeId === v.atividadeId && s.atividade.ordemServicoId === osId && s.feitoEm);
   const osIds = alvos.map((o) => o.id);
   const [atencoes, ocorrencias, adicionais] = await Promise.all([
-    emLotesDeIds(atividadeIds, (lote) => tx.checklistResposta.findMany({ where: { atividadeId: { in: lote }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } })),
+    emLotesDeIds(atividadeIds, (lote) => tx.checklistResposta.findMany({ where: { atividade: { empresaId: c.empresaId }, atividadeId: { in: lote }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } })),
     tx.pmocOcorrencia.findMany({ where: { ...ocorrenciaDoTecnico(c.empresaId), OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] }, select: { atividadeId: true, ordemServicoId: true, equipamentoId: true } }),
     emLotesDeIds(atividadeIds, (lote) => tx.servicoAdicional.findMany({ where: { empresaId: c.empresaId, atividadeId: { in: lote } }, select: { atividadeId: true, equipamentoId: true } })),
   ]);
@@ -514,6 +515,7 @@ async function abrirRevisoes(tx: Prisma.TransactionClient, c: CtxOs, oss: (OsDaC
     }
   }
   if (!novas.length) return 0;
+  // sem-empresa: cada linha leva o empresaId
   return (await tx.comissaoRevisao.createMany({ data: novas, skipDuplicates: true })).count;
 }
 

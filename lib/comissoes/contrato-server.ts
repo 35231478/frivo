@@ -125,6 +125,7 @@ async function competenciasCobradas(db: Db, empresaId: string, contratoIds: read
 
 /** O mês em que cada contrato saiu de ATIVO pela última vez (null = está ativo; sem histórico, o mês da última mudança) */
 async function paradosDesde(db: Db, contratos: readonly { id: string; status: string; atualizadoEm: Date }[]): Promise<Map<string, string | null>> {
+  // sem-empresa: os contratos vêm de quem chama, lidos com a empresa
   const saidas = await emLotesDeIds(contratos.filter((c) => c.status !== "ATIVO").map((c) => c.id), (lote) => db.contratoHistoricoStatus.findMany({
     where: { contratoId: { in: lote }, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { contratoId: true, createdAt: true },
   }));
@@ -292,6 +293,7 @@ export async function sincronizarContratosNaTransacao(tx: Tx, empresaId: string,
     });
   }
   if (novas.length) {
+    // sem-empresa: cada linha leva o empresaId
     await tx.comissao.createMany({ data: novas, skipDuplicates: true });
     comissoes = await tx.comissao.findMany({ where, select });
     porContrato = doContrato(comissoes);
@@ -333,6 +335,7 @@ export async function sincronizarContratosNaTransacao(tx: Tx, empresaId: string,
       });
     }
   }
+  // sem-empresa: cada linha leva o empresaId
   if (lancamentos.length) await tx.comissaoLancamento.createMany({ data: lancamentos });
   return lancamentos.length + novas.length;
 }

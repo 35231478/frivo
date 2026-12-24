@@ -213,7 +213,7 @@ export async function recebimentosDasOrigens(db: Db, empresaId: string, origens:
   const [porOs, porOrcamento, itens, { porMed, brutas, ultimaPorMed }] = await Promise.all([
     emLotesDeIds(comFatura.flatMap((o) => o.osId ?? []), (lote) => db.ordemServico.findMany({ where: { id: { in: lote }, empresaId }, select: { id: true, orcamentoOrigemId: true } })),
     emLotesDeIds(comFatura.flatMap((o) => (o.osId ? [] : o.orcamentoId ?? [])), (lote) => db.ordemServico.findMany({ where: { orcamentoOrigemId: { in: lote }, empresaId }, select: { id: true, orcamentoOrigemId: true } })),
-    emLotesDeIds(ids, (lote) => db.medicaoItem.findMany({ where: { medicaoId: { in: lote } }, select: { medicaoId: true, valorTotal: true, orcamentoId: true, ordemServicoId: true } })),
+    emLotesDeIds(ids, (lote) => db.medicaoItem.findMany({ where: { medicao: { empresaId }, medicaoId: { in: lote } }, select: { medicaoId: true, valorTotal: true, orcamentoId: true, ordemServicoId: true } })),
     recebidoDasMedicoes(db, empresaId, ids),
   ]);
   const osPorId = new Map(porOs.map((o) => [o.id, o])), osPorOrcamento = new Map(porOrcamento.map((o) => [o.orcamentoOrigemId, o]));
@@ -323,7 +323,7 @@ export async function faturasDasVendas(db: Db, empresaId: string, orcamentoIds: 
   const [porOrc, porOs, porRel] = await Promise.all([
     emLotesDeIds(orcamentoIds, (lote) => db.medicaoItem.findMany({ where: { medicao: { empresaId }, orcamentoId: { in: lote } }, select: { medicaoId: true, orcamentoId: true } })),
     emLotesDeIds(osIds, (lote) => db.medicaoItem.findMany({ where: { medicao: { empresaId }, ordemServicoId: { in: lote } }, select: { medicaoId: true, ordemServicoId: true } })),
-    emLotesDeIds(osIds, (lote) => db.relatorioOs.findMany({ where: { ordemServicoId: { in: lote }, escopo: "MEDICAO_COMPLETA", medicaoId: { not: null } }, select: { medicaoId: true, ordemServicoId: true } })),
+    emLotesDeIds(osIds, (lote) => db.relatorioOs.findMany({ where: { empresaId, ordemServicoId: { in: lote }, escopo: "MEDICAO_COMPLETA", medicaoId: { not: null } }, select: { medicaoId: true, ordemServicoId: true } })),
   ]);
   const doOrc = agrupar(porOrc, (x) => x.orcamentoId), daOs = agrupar([...porOs, ...porRel], (x) => x.ordemServicoId);
   const ids = [...new Set([...porOrc, ...porOs, ...porRel].flatMap((x) => x.medicaoId ?? []))];
@@ -449,6 +449,7 @@ async function sincronizarNaTransacao(tx: Tx, empresaId: string, filtro: { orcam
         novos.push({ empresaId, comissaoId: c.id, usuarioId: c.usuarioId, tipo: mov.tipo, valor: mov.valor, data, motivo });
       }
     }
+    // sem-empresa: cada linha leva o empresaId
     if (novos.length) await tx.comissaoLancamento.createMany({ data: novos });
     return novos.length;
   }
