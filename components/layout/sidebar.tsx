@@ -57,7 +57,7 @@ interface Item {
    * que a pessoa vê e acende em todas elas.
    */
   abas?: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer">[];
-  /** Rotas que também acendem o item (preenchido pelo filtro a partir de `abas`) */
+  /** Rotas que também acendem o item (com `abas`, quem preenche é o filtro) */
   tambem?: string[];
 }
 interface Grupo {
@@ -248,7 +248,7 @@ const FINANCEIRO: Secao[] = [
       ] },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
-      { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
+      { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro", tambem: ["/financeiro/agendador"] },
       // Fechamento do mês: o arquivo do mês para o contador (notas, contas pagas e recebidas, extratos, comprovantes e
       // DRE). A página exige ver o que o contador vê; o item segue o Fiscal, que o contador tem
       { href: "/financeiro/fechamento", icone: FolderArchive, label: "Fechamento do mês", modulo: "financeiro", acao: "fiscal" },

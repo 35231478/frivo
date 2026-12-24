@@ -33,9 +33,11 @@ export interface RelacaoVendasViewProps {
 }
 
 const valor = valorSemMoeda;
-const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
-const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
-const thE = "text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
+// As 14 colunas cabem em 1440 sem rolar para o lado: a coluna Cliente fica com o que sobra
+const celula = "!px-1.5 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
+const th = "text-right font-semibold !px-1.5 py-2 border-l border-surface-border whitespace-nowrap";
+const thE = "text-left font-semibold !px-1.5 py-2 border-l border-surface-border whitespace-nowrap";
+const CLIENTE = "sticky left-0 z-10 text-left px-3 py-2 max-sm:w-40 sm:w-full sm:max-w-0 sm:min-w-[160px]";
 const selectCls = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
 const SELO: Record<SituacaoVenda, string> = {
   recebida: "bg-surface-alt text-ink-muted", aberto: "bg-primary-50 text-primary-700", vencida: "bg-atrasado-claro text-atrasado", perda: "bg-surface-alt text-ink-subtle",
@@ -105,7 +107,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
-                  <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[260px]">Cliente</th>
+                  <th className={cn(CLIENTE, "bg-surface-alt font-semibold")}>Cliente</th>
                   <th className={thE}>Data</th>
                   <th className={thE}>Origem</th>
                   <th className={thE}>Nota fiscal</th>
@@ -124,23 +126,23 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
               <tbody className="divide-y divide-surface-border">
                 {p.linhas.map((l) => (
                   <tr key={l.contaId} className="hover:bg-surface-alt/40" data-venda={l.contaId}>
-                    <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
+                    <th scope="row" className={cn(CLIENTE, "bg-white font-normal max-sm:text-xs")}>
                       <span className="block font-medium text-ink">{l.cliente}</span>
-                      <LinkSePode href={l.href} title={l.descricao} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:max-w-[18rem] [overflow-wrap:anywhere] sm:truncate">{l.descricao}</LinkSePode>
+                      <LinkSePode href={l.href} title={l.descricao} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:!max-w-full [overflow-wrap:anywhere] sm:truncate">{l.descricao}</LinkSePode>
                     </th>
-                    <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.origem}</td>
-                    <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{l.nota || "–"}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.notaSituacao || "–"}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.negociacao}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.vendedor}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.origem}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{l.nota || "–"}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.notaSituacao || "–"}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.negociacao}</td>
+                    <td className="!px-1.5 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.vendedor}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.bruto)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.desconto)}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
                     <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap">
+                    <td className="!px-1.5 py-2 border-l border-surface-border whitespace-nowrap">
                       <span className={cn("inline-block rounded px-1.5 py-0.5 text-xs font-medium", SELO[l.situacao])} data-situacao={l.situacao}>{ROTULO_SITUACAO[l.situacao]}</span>
                     </td>
                   </tr>
@@ -159,7 +161,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
               </tbody>
             </table>
           </div>
-          <Paginacao total={p.linhasTotal} pagina={p.pagina} porPagina={p.porPagina} rotulo="vendas" onNavegar={(m) => navegar(m)} />
+          <div className="px-4 py-3 empty:hidden"><Paginacao total={p.linhasTotal} pagina={p.pagina} porPagina={p.porPagina} rotulo="vendas" onNavegar={(m) => navegar(m)} /></div>
         </section>
       )}
     </div>
