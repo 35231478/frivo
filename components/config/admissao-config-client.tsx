@@ -105,6 +105,7 @@ export function AdmissaoConfigClient() {
           <Dica rotulo="Documentos" texto="O colaborador só conclui o preenchimento depois de mandar todos os marcados como obrigatórios. Os opcionais aparecem na lista, sem travar." />
         </h3>
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg">
+          {c.documentos.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-muted" data-sem-documentos>Nenhum documento pedido.</li>}
           {c.documentos.map((d, i) => (
             <li key={d.id} className="flex items-center gap-3 px-3 py-2.5" data-doc-config={d.id}>
               <input
