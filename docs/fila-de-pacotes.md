@@ -163,6 +163,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - o empenho só com fatura cancelada pode ser excluído;
   - a glosa em % aparece no quadro Execução do contrato.
 - **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
+- **Trava de empresa:** passa a ler o filtro da leitura por partes (`lerPorPartes`). Nenhuma consulta mostrava dado de outra empresa.
+- **Passou:** tipos do projeto inteiro e os testes ligados, com PostgreSQL nos de numeração, venda, estoque, conciliação, compra, baixa, sessão e aviso de Nova OS.
 - **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
 - **Olhar primeiro:**
   - numeração: duas gravações ao mesmo tempo de OS, venda e conta, e o próximo número depois de uma importação;
