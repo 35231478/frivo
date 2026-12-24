@@ -66,7 +66,7 @@ describe.skipIf(!URL_PG)("A24/A30: alterações em campo, conferir cadastro e un
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["tecnico/sync", "equipamentos/alteracoes-campo", "equipamentos/alteracoes-campo/[id]", "equipamentos/mesmo-modelo", "equipamentos/[id]/ligacao", "configuracoes"]
+    await Promise.all(["tecnico/sync", "equipamentos/alteracoes-campo", "equipamentos/alteracoes-campo/[id]", "equipamentos/mesmo-modelo", "equipamentos/[id]", "equipamentos/[id]/ligacao", "configuracoes"]
       .map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [
@@ -101,6 +101,49 @@ describe.skipIf(!URL_PG)("A24/A30: alterações em campo, conferir cadastro e un
   afterAll(async () => {
     await prisma?.$disconnect();
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  describe("etiqueta ilegível", () => {
+    const ilegivel = (equipamentoId: string) => ({ id: randomUUID(), tipo: "etiquetaIlegivel", atividadeId: "a1", em: new Date().toISOString(), equipamentoId });
+    const salvarFicha = (id: string, campos: Record<string, unknown>) => { comoEscritorio(); return chamar("equipamentos/[id]", "PATCH", { id }, campos); };
+
+    it("vira aviso a conferir, uma vez só, sem mudar o cadastro, também com a correção desligada na empresa", async () => {
+      const x = await equipamento({ marca: "", modelo: "", nome: null });
+      await modo("NAO");
+      comoCarlos();
+      const r = await sync([ilegivel(x), ilegivel(x)]);
+      await modo("CONFERENCIA");
+      expect(r.map((o) => [o.ok, o.dados.avisado])).toEqual([[true, true], [true, false]]);
+      expect(await prisma.equipamento.findUnique({ where: { id: x }, select: { marca: true, modelo: true } })).toEqual({ marca: "", modelo: "" });
+      comoEscritorio();
+      const [a, ...resto] = await listar(`?equipamentoId=${x}`);
+      expect(resto).toEqual([]);
+      expect(a).toMatchObject({ rotulo: "Etiqueta", origem: "ILEGIVEL", acoes: ["manter"], por: "Carlos Fictício", os: { numero: "OS-0001" }, equipamento: { titulo: "Split" } });
+      expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osA", acao: "Etiqueta do equipamento ilegível em campo" } })).toBe(1);
+      expect((await decidir(a.id, "voltar")).status).toBe(409);
+      expect((await decidir(a.id, "manter")).json).toMatchObject({ situacao: "MANTIDA" });
+    });
+
+    it("some sozinho quando a marca e o modelo entram na ficha; só um dos dois não basta", async () => {
+      const x = await equipamento({ marca: "", modelo: "" });
+      comoCarlos();
+      await sync([ilegivel(x)]);
+      expect((await salvarFicha(x, { marca: "Marca Fria" })).status).toBe(200);
+      expect((await doEquip(x))[0].situacao).toBe("PENDENTE");
+      comoCarlos();
+      await sync([corrigir(x, { modelo: "MF-12" })]);
+      expect((await doEquip(x)).find((l: any) => l.origem === "ILEGIVEL")).toMatchObject({ situacao: "MANTIDA", decididoPorId: "uC" });
+    });
+
+    it("ficha completa não gera aviso; outra empresa não vê", async () => {
+      const x = await equipamento();
+      comoCarlos();
+      expect((await sync([ilegivel(x)]))[0].dados.avisado).toBe(false);
+      const y = await equipamento({ marca: "", modelo: "" });
+      await sync([ilegivel(y)]);
+      comoOutraEmpresa();
+      expect(await listar(`?equipamentoId=${y}`)).toEqual([]);
+    });
   });
 
   it("padrão de fábrica (com conferência): grava na hora, registra antes e depois e o histórico da OS", async () => {

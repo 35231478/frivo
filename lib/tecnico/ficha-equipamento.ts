@@ -93,6 +93,8 @@ export interface FichaRetrato {
    * (equipamento_alteracoes_campo com aplicada = false e situacao = PENDENTE); ausente = retrato antigo
    */
   sugestoesPendentes?: number;
+  /** A etiqueta já foi dada como ilegível numa visita (lib/equipamento/etiqueta-ilegivel); ausente = não, ou retrato antigo */
+  etiquetaIlegivel?: boolean;
   tecnicos: DadosTecnicosFicha;
   /** false = sem "Equipamentos › Visualizar" (ou o módulo desligado): a ficha mostra só o cadastro, sem o histórico */
   historico: boolean;

@@ -13,6 +13,7 @@ import { Dica } from "@/components/ui/dica";
 import {
   ROTULO_ACAO, ROTULO_SITUACAO, type AcaoAlteracao, type GrupoMesmoModelo, type ModoCorrecao, type SituacaoAlteracao,
 } from "@/lib/equipamento/alteracoes-campo";
+import { ehAvisoDeEtiqueta, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
 import type { AlteracaoNaLista } from "@/lib/equipamento/alteracoes-campo-server";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -72,7 +73,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
       const r = await fetch(`/api/equipamentos/alteracoes-campo/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
-      toast(`${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
+      toast(ehAvisoDeEtiqueta(a) ? `Aviso conferido: ${a.equipamento.titulo}.` : `${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
       router.refresh();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
@@ -166,13 +167,13 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                         <Link href={`/equipamentos/${a.equipamento.id}`} className="text-sm font-semibold text-ink hover:text-primary-600">{a.equipamento.titulo}</Link>
                         <span className="text-xs text-ink-muted">{[a.equipamento.cliente, a.equipamento.unidade, a.equipamento.local].filter(Boolean).join(" · ")}</span>
                       </div>
-                      <div className="flex items-center gap-2 flex-wrap text-sm">
+                      {ehAvisoDeEtiqueta(a) ? <p className="text-sm text-ink" data-aviso-etiqueta>Sem marca e modelo legíveis no equipamento.</p> : <div className="flex items-center gap-2 flex-wrap text-sm">
                         <span className="text-ink-muted">{a.rotulo}:</span>
                         <span className={cn("break-words", a.antes ? "text-ink-muted line-through" : "text-ink-subtle italic")} data-antes>{a.antes ?? "vazio"}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
                         <span className="font-semibold text-ink break-words" data-depois>{a.depois ?? "vazio"}</span>
-                      </div>
-                      {a.situacao === "PENDENTE" && a.atual !== (a.aplicada ? a.depois : a.antes) && (
+                      </div>}
+                      {a.situacao === "PENDENTE" && !ehAvisoDeEtiqueta(a) && a.atual !== (a.aplicada ? a.depois : a.antes) && (
                         <p className="text-xs text-atencao-texto">No cadastro agora: {a.atual ?? "vazio"}</p>
                       )}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-ink-muted">
@@ -181,7 +182,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                         {a.os && <Link href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">{a.os.numero}</Link>}
                         {a.situacao !== "PENDENTE" && (
                           <span className="font-medium text-ink">
-                            {ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
+                            {ehAvisoDeEtiqueta(a) ? "Conferido" : ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
                             {a.decididoPor && ` por ${a.decididoPor}`}{a.decididoEm && ` em ${formatarDataHora(a.decididoEm)}`}
                           </span>
                         )}
@@ -189,6 +190,12 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                     </div>
                     {podeEditar && a.acoes.length > 0 && (
                       <div className="flex items-center gap-2 shrink-0">
+                        {ehAvisoDeEtiqueta(a) && (
+                          <Link href={`/equipamentos/${a.equipamento.id}/editar`} data-completar-pelo-aviso
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-2 border border-surface-border text-ink hover:border-primary-300 hover:text-primary-600">
+                            <PencilLine className="w-4 h-4" /> Editar cadastro
+                          </Link>
+                        )}
                         {a.acoes.map((acao) => {
                           const Icone = ICONE_ACAO[acao];
                           const principal = acao === "manter" || acao === "aplicar";
@@ -196,7 +203,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                             <button key={acao} type="button" disabled={ocupado === a.id} onClick={() => decidir(a, acao)} data-acao-alteracao={acao}
                               className={cn("inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-2 disabled:opacity-50",
                                 principal ? "bg-primary-500 hover:bg-primary-600 text-white" : "border border-surface-border text-ink hover:border-primary-300 hover:text-primary-600")}>
-                              {ocupado === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />} {ROTULO_ACAO[acao]}
+                              {ocupado === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />} {ehAvisoDeEtiqueta(a) ? "Conferido" : ROTULO_ACAO[acao]}
                             </button>
                           );
                         })}
@@ -249,6 +256,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
 }
 
 function SeloOrigem({ a }: { a: AlteracaoNaLista }) {
+  if (ehAvisoDeEtiqueta(a)) return <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">{ROTULO_ETIQUETA_ILEGIVEL}</span>;
   if (a.origem === "SERIE" || a.origem === "ETIQUETA") return <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-medium text-ink"><ScanLine className="w-3 h-3" /> Lido da etiqueta</span>;
   return a.aplicada
     ? <span className="rounded-full bg-primary-50 text-primary-700 px-2 py-0.5 font-medium">Corrigido em campo</span>

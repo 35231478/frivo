@@ -315,6 +315,19 @@ describe("ficha sem marca ou modelo: a visita completa", () => {
     await esperarAte(() => !$("[data-falta-cadastro]"), "aviso some");
   });
 
+  it("etiqueta ilegível: um toque avisa o escritório, a visita segue e nada é inventado, sem sinal", async () => {
+    correcao = null; // vale também com a correção do cadastro desligada: é aviso, não correção
+    semEtiqueta();
+    await abrirEquipamento();
+    await clicar($("[data-etiqueta-ilegivel]"));
+    await esperarAte(() => !$("[data-etiqueta-ilegivel]"), "botão some");
+    expect(texto($("[data-falta-cadastro] p"))).toBe("Etiqueta ilegível: aviso ao escritório");
+    const ops = (await motor.banco.fila()).filter((o: any) => o.tipo === "etiquetaIlegivel");
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ atividadeId: "aA", equipamentoId: "eqA" });
+    expect("dados" in ops[0]).toBe(false);
+  });
+
   it("na lista da OS, o cartão do equipamento também diz", async () => {
     semEtiqueta({ modelo: null });
     await abrirEquipamento(null);

@@ -146,6 +146,8 @@ async function digitar(el: Element | null, v: string) {
   });
   await esperar(2);
 }
+/** O app pede marca e modelo do equipamento para cadastrar */
+const marcaEModelo = async () => { await digitar($("[data-marca]"), "Marca Fictícia"); await digitar($("[data-modelo]"), "MF-1"); };
 async function fotografar(input: Element | null, nome: string) {
   expect(input).toBeTruthy();
   await act(async () => {
@@ -593,6 +595,7 @@ describe("correção T3: setor e ambiente — a grafia que a localização já t
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await digitar($("[data-setor]"), "  bloco   administrativo ");
     await digitar($("[data-ambiente]"), "auditorio"); // o ambiente vem da lista da unidade (eqN, "Auditório")
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados).toMatchObject({ setor: "Bloco Administrativo", ambiente: "Auditório" });
@@ -601,6 +604,7 @@ describe("correção T3: setor e ambiente — a grafia que a localização já t
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await digitar($("[data-setor]"), " Bloco  C ");
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados.setor).toBe("Bloco C");
@@ -644,6 +648,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     await digitar($("[data-externa-marca]"), "LG");
     await digitar($("[data-externa-serie]"), "EXT-9");
     await digitar($("[data-externa-local]"), "Telhado");
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados.externa).toEqual({ marca: "LG", numeroSerie: "EXT-9", local: "Telhado" });
@@ -653,6 +658,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
   it("sem abrir a seção, o cadastro sai como antes (sem externa, sem ligação)", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados.externa).toBeUndefined();
@@ -705,6 +711,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     await digitar($("[data-externa-marca]"), "esquecido");
     await digitar(sel, "cond1");
     expect($("[data-externa-marca]")).toBeNull();
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados.ligadaAId).toBe("cond1");
@@ -720,6 +727,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     expect($("[data-externa-ja-cadastrada]")).toBeTruthy();
     await clicar($('[data-ligar-existente="cond1"]'));
     expect(($("[data-ligada-a-campo]") as HTMLSelectElement).value).toBe("cond1");
+    await marcaEModelo();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados).toMatchObject({ ligadaAId: "cond1" });

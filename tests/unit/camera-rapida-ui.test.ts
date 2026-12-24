@@ -464,6 +464,7 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(texto(modal)).toContain("Etiqueta QR lida.");
     const tipo = modal.querySelector<HTMLSelectElement>("select")!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(tipo, "AR_CONDICIONADO_SPLIT"); tipo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar($("[data-etiqueta-ilegivel]")); // só há a etiqueta do Frivo: marca e modelo ficam para o escritório
     await clicar($("[data-salvar-equipamento]"));
     await esperarAte(async () => (await gravadas("foto")).length === 2, "fotos no equipamento novo");
     const [cadastro] = await gravadas("cadastrarEquipamento");

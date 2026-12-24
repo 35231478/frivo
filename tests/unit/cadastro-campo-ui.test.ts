@@ -311,6 +311,24 @@ describe("formulário enxuto", () => {
     expect(modal()).toBeTruthy();
   });
 
+  it("etiqueta ilegível: um toque tira a exigência; sobe sem marca e modelo, com o aviso ao escritório", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "custom:teCam");
+    await clicar($("[data-etiqueta-ilegivel]"));
+    expect($("[data-etiqueta-ilegivel]")!.getAttribute("aria-pressed")).toBe("true");
+    await salvar();
+    const [op] = await cadastrosNaFila();
+    expect(op.dados).toEqual({ id: op.dados.id, tipo: "custom:teCam", etiquetaIlegivel: true });
+  });
+
+  it("etiqueta ilegível marcada, mas com os dois preenchidos: vai a marca e o modelo, sem aviso", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "custom:teCam");
+    await clicar($("[data-etiqueta-ilegivel]"));
+    await salvarComEtiqueta();
+    expect((await cadastrosNaFila())[0].dados).not.toHaveProperty("etiquetaIlegivel");
+  });
+
   it("com o tipo, a marca e o modelo já salva (série, capacidade, local e foto são opcionais)", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "custom:teCam");

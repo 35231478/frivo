@@ -1,3 +1,4 @@
+import { fecharAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { MSG_EQUIPAMENTO_ALTERADO, versaoVencida } from "@/lib/equipamento/versao";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
@@ -98,6 +99,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   ]);
   await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name },
     { ...existente, ...nomesAntes }, { ...atualizado, ...nomesDepois });
+  await fecharAvisoDeEtiqueta(empresaId, id, session.user!.id);
   // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo
   let pmoc: string | null = null;
   const clienteAntes = (await prisma.unidade.findUnique({ where: { id: existente.unidadeId }, select: { clienteId: true } }))?.clienteId;
@@ -135,6 +137,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     // Histórico do cadastro: a edição de dentro da OS também conta
     await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
+    await fecharAvisoDeEtiqueta(empresaId, id, session.user!.id);
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {

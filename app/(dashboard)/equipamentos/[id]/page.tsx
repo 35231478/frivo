@@ -1,3 +1,4 @@
+import { ehAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Metadata } from "next";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -111,7 +112,8 @@ export default async function EquipamentoPerfilPage({
   // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session.user.permissoes, role: session.user.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
-  const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
+  const aConferir = await prisma.equipamentoAlteracaoCampo.findMany({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" }, select: { origem: true } });
+  const alteracoesPendentes = aConferir.length;
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa
   const prazos = await prazosAvisoDaEmpresa(empresaId);
 
@@ -125,6 +127,7 @@ export default async function EquipamentoPerfilPage({
       visaoGeral={visaoGeral}
       ligacoes={ligacoes}
       alteracoesPendentes={alteracoesPendentes}
+      soEtiquetaIlegivel={alteracoesPendentes > 0 && aConferir.every(ehAvisoDeEtiqueta)}
       indicadores={indicadores}
       equipamento={equipamento as any}
       tipoNome={tipoNome}

@@ -14,6 +14,8 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
+import { fecharAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
@@ -47,9 +49,9 @@ async function dadosDoCampo(empresaId: string, campo: CampoCorrigivel, valor: st
   return { ok: true, data: { [campo]: valor } };
 }
 
-function tituloDoEquipamento(e: { nome?: string | null; marca: string; modelo: string }) {
-  return valorLimpo(e.nome) || [e.marca, e.modelo].map(valorLimpo).filter(Boolean).join(" ") || "Equipamento";
-}
+/** Sem nome, marca e modelo (a ficha que começou só pelo tipo): o tipo, para a linha nunca dizer só "Equipamento" */
+const tituloDoEquipamento = nomeOuFabricante;
+const SELECT_TITULO = { nome: true, tipo: true, tipoEquipamento: { select: { nome: true } } } as const;
 
 /**
  * App (fila): o técnico corrige dados do equipamento vinculado à atividade (o contexto já conferiu o vínculo).
@@ -65,7 +67,7 @@ export async function corrigirEquipamentoEmCampo(
   const modo = modoCorrecaoEfetivo((await carregarConfigApp(empresaId)).corrigirEquipamento, permissao.podeEditarEquipamento ?? true);
   if (modo === "NAO") return { ok: false, status: 403, erro: MSG_CORRECAO_DESLIGADA };
 
-  const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { id: true, nome: true, ...SELECT_CAMPOS } });
+  const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { id: true, ...SELECT_TITULO, ...SELECT_CAMPOS } });
   if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   const mudancas = mudancasDaCorrecao(eq, d.campos);
   // Nada diferente do cadastro (reenvio, ou o escritório já corrigiu igual): nada a fazer
@@ -86,7 +88,10 @@ export async function corrigirEquipamentoEmCampo(
     // Sugestão repetida (mesmo campo, mesmo valor, ainda a conferir): não duplica
     const pendentes = aplicada ? [] : await tx.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId, situacao: "PENDENTE", aplicada: false }, select: { campo: true, valorDepois: true } });
     const novas = mudancas.filter((m) => !pendentes.some((p) => p.campo === m.campo && p.valorDepois === m.depois));
-    if (aplicada) await tx.equipamento.update({ where: { id: equipamentoId }, data: dados });
+    if (aplicada) {
+      await tx.equipamento.update({ where: { id: equipamentoId }, data: dados });
+      await fecharAvisoDeEtiqueta(empresaId, equipamentoId, usuarioId, tx);
+    }
     if (novas.length) {
       await tx.equipamentoAlteracaoCampo.createMany({
         data: novas.map((m) => ({ empresaId, equipamentoId, campo: m.campo, valorAntes: m.antes, valorDepois: m.depois, origem: "CORRECAO", aplicada, situacao: "PENDENTE", porId: usuarioId, ordemServicoId: osId })),
@@ -181,7 +186,7 @@ export async function listarAlteracoes(empresaId: string, f: { situacao?: "pende
       ordemServico: { select: { id: true, numero: true } },
       equipamento: {
         select: {
-          id: true, nome: true, ...SELECT_CAMPOS,
+          id: true, ...SELECT_TITULO, ...SELECT_CAMPOS,
           unidade: { select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
         },
       },
@@ -231,7 +236,7 @@ export async function contarCadastrosAConferir(empresaId: string): Promise<typeo
  * (grava a sugestão) ou Descartar (a sugestão sai). Se o cadastro mudou depois (outra pessoa), nada é trocado: 409.
  */
 export async function decidirAlteracao(empresaId: string, usuarioId: string, id: string, acao: AcaoAlteracao): Promise<ResultadoAcao<{ id: string; situacao: string }>> {
-  const a = await prisma.equipamentoAlteracaoCampo.findFirst({ where: { id, empresaId }, select: { id: true, campo: true, valorAntes: true, valorDepois: true, aplicada: true, situacao: true, equipamentoId: true } });
+  const a = await prisma.equipamentoAlteracaoCampo.findFirst({ where: { id, empresaId }, select: { id: true, campo: true, valorAntes: true, valorDepois: true, origem: true, aplicada: true, situacao: true, equipamentoId: true } });
   if (!a) return { ok: false, status: 404, erro: "Alteração não encontrada. Atualize a página." };
   if (!acoesDaAlteracao(a).includes(acao)) return { ok: false, status: 409, erro: MSG_JA_DECIDIDA };
   const campo = a.campo as CampoCorrigivel;
@@ -253,7 +258,10 @@ export async function decidirAlteracao(empresaId: string, usuarioId: string, id:
     // Condicional: dois cliques ao mesmo tempo, só um vale
     const marcado = await tx.equipamentoAlteracaoCampo.updateMany({ where: { id, situacao: "PENDENTE" }, data: { situacao, decididoPorId: usuarioId, decididoEm: new Date() } });
     if (!marcado.count) return false;
-    if (dados) await tx.equipamento.update({ where: { id: a.equipamentoId }, data: dados });
+    if (dados) {
+      await tx.equipamento.update({ where: { id: a.equipamentoId }, data: dados });
+      await fecharAvisoDeEtiqueta(empresaId, a.equipamentoId, usuarioId, tx);
+    }
     return true;
   });
   if (!feito) return { ok: false, status: 409, erro: MSG_JA_DECIDIDA };

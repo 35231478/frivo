@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { colunasDaExterna, colunasExtrasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
 import { marcaInformada } from "@/lib/portal/equipamentos";
+import { TEXTO_ILEGIVEL_AVISADA } from "@/lib/equipamento/etiqueta-ilegivel";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 
@@ -37,9 +38,10 @@ const listaDaEtiqueta = (cs: readonly CampoDaEtiqueta[]) => cs.map((c) => (c ===
 export function faltaDaEtiqueta(e: { marca?: string | null; modelo?: string | null }): CampoDaEtiqueta[] {
   return (["marca", "modelo"] as const).filter((c) => e[c] !== undefined && !marcaInformada(e[c]));
 }
-/** "Falta a marca e o modelo no cadastro" (null = completo) */
-export function textoFaltaDaEtiqueta(e: { marca?: string | null; modelo?: string | null }): string | null {
+/** "Falta a marca e o modelo no cadastro" (null = completo). `ilegivel`: já avisada ao escritório, a visita não cobra */
+export function textoFaltaDaEtiqueta(e: { marca?: string | null; modelo?: string | null }, ilegivel = false): string | null {
   const f = faltaDaEtiqueta(e);
+  if (f.length && ilegivel) return TEXTO_ILEGIVEL_AVISADA;
   return f.length ? `Falta ${listaDaEtiqueta(f)} no cadastro` : null;
 }
 
@@ -74,6 +76,8 @@ export const cadastroEquipamentoSchema = z.object({
    * quando houve a troca: o servidor guarda o tipo escolhido para o modelo (marca + modelo) na empresa
    */
   tipoCorrigidoDe: z.string().trim().min(1).max(80).optional(),
+  /** Sem etiqueta ou com ela apagada: o cadastro sobe sem marca ou modelo e o escritório recebe o aviso */
+  etiquetaIlegivel: z.literal(true).optional(),
 }).strict();
 export type CadastroEquipamento = z.infer<typeof cadastroEquipamentoSchema>;
 
@@ -145,6 +149,7 @@ export function apresentarCadastro(d: CadastroEquipamento, tipos: readonly TipoC
     // Item 12: capacidade, fluido e tensão da externa só quando o cadastro os trouxe (sem eles, o objeto de sempre)
     externa: externaDoCadastro({ ...colunasDaExterna(d.externa), ...(d.externa?.capacidade || d.externa?.fluido || d.externa?.tensao ? colunasExtrasDaExterna(d.externa) : {}) }),
     ligadaAId: d.ligadaAId ?? null,
+    ...(d.etiquetaIlegivel && { etiquetaIlegivel: true }),
   };
 }
 
