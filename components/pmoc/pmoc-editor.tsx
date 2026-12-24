@@ -589,7 +589,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             <FormGrid cols={4}>
               {!somenteLeitura && (
                 <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} className="sm:col-span-2"
-                  dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
+                  dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                   <SelectCadastroRapido
                     value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
                     // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
