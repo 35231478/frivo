@@ -1,9 +1,9 @@
 "use client";
 
 import { fraseVazia } from "@/lib/listagem/frase-vazia";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Star, Trash2, Upload } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
@@ -98,6 +98,16 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
   const [ordem, setOrdem] = useState<Ordem>(null);
   const [editando, setEditando] = useState<ContaDaLista | "nova" | null>(null);
   const [configurando, setConfigurando] = useState(false);
+
+  // Atalho "?novo=1" (o botão do Painel financeiro sem conta): abre o cadastro uma vez e tira o parâmetro
+  const pathname = usePathname(), params = useSearchParams();
+  const abriuDaUrl = useRef(false);
+  useEffect(() => {
+    if (abriuDaUrl.current || params?.get("novo") !== "1") return;
+    abriuDaUrl.current = true;
+    if (podeEditar) setEditando("nova");
+    router.replace(pathname, { scroll: false });
+  }, [params, pathname, podeEditar, router]);
 
   const ativas = contas.filter((c) => c.ativo);
   const grupos = useMemo(() => saldosPorGrupo(contas), [contas]);

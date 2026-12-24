@@ -242,6 +242,18 @@ describe("Saldo em contas", () => {
     expect($('[data-conta-painel="sem-conta"] a')).toBeNull();
   });
 
+  it("empresa sem conta: o valor total vem do que está sem conta definida, com o botão de cadastrar para quem pode", () => {
+    const d = { total: 1250.5, emBranco: 1250.5, hrefSemConta: SEM_CONTA, contas: [] };
+    render(createElement(SecaoSaldo, { d, verExtrato: true, podeCadastrar: true } as any));
+    expect(txt($('[data-conta-painel="sem-conta"] a'))).toBe("Sem conta definida R$ 1.250,50");
+    expect(href("[data-nova-conta-painel]")).toBe("/financeiro/contas-financeiras?novo=1");
+    expect(txt(caixa)).toContain("Nenhuma conta cadastrada.");
+    // Quem só olha não recebe o botão; a empresa que começou ontem não tem a linha zerada
+    act(() => raiz.render(createElement(SecaoSaldo, { d: { ...d, total: 0, emBranco: 0 }, verExtrato: true } as any)));
+    expect($("[data-nova-conta-painel]")).toBeNull();
+    expect($("[data-contas-painel]")).toBeNull();
+  });
+
   it("conciliações pendentes: o selo de cada conta com extrato importado, abrindo as pendentes dela; sem extrato, sem selo", () => {
     const d = { total: 300, emBranco: 0, hrefSemConta: SEM_CONTA, contas: [
       { ...conta("c1", 100), pendencias: 3 }, { ...conta("c2", 100), pendencias: 1 }, { ...conta("c3", 100), pendencias: 0 }, { ...conta("c4", 100), pendencias: null },

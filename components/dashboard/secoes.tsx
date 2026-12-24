@@ -14,6 +14,7 @@ import {
 } from "@/lib/dashboard/visao-geral";
 import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
@@ -101,14 +102,23 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"];
   );
 }
 
-export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtrato: boolean }) {
+export function SecaoSaldo({ d, verExtrato, podeCadastrar = false }: {
+  d: DadosBloco["saldo"]; verExtrato: boolean;
+  /** Cadastra conta financeira (a permissão da tela dela) */
+  podeCadastrar?: boolean;
+}) {
   return (
     <Painel id="saldo" titulo="Contas financeiras">
       <Link href="/financeiro/contas-financeiras" className="block text-center hover:opacity-80" data-numero-painel="saldo-total">
         <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
         <span className="block text-xs text-ink-muted mt-1">Valor total</span>
       </Link>
-      {d.contas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma conta cadastrada." /> : (
+      {d.contas.length === 0 && (
+        <PrimeiraVez compacto frase="Nenhuma conta cadastrada."
+          acao={podeCadastrar && <AcaoVazio rotulo="Nova conta financeira" href="/financeiro/contas-financeiras?novo=1" data-nova-conta-painel />} />
+      )}
+      {/* Sem conta cadastrada, o que entrou e saiu fica todo em "Sem conta definida": é o que forma o valor total */}
+      {(d.contas.length > 0 || d.emBranco !== 0) && (
         <ul className="mt-4 divide-y divide-surface-linha border-t border-surface-linha max-h-64 overflow-y-auto" data-contas-painel>
           {d.contas.map((c) => {
             const corpo = (
