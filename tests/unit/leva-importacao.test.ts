@@ -186,7 +186,7 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
   it("documento repetido na própria planilha: a 2ª vira erro (com formatação diferente)", async () => {
     const p = await previa("clientes", xlsx([CAB, ["A", CPF_A, "", "", "", ""], ["B", "529.982.247-25", "", "", "", ""]]));
     expect(p.json.analise.resumo).toMatchObject({ criar: 1, erros: 1 });
-    expect(statusDa(p, 3).erros).toEqual(["Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades)."]);
+    expect(statusDa(p, 3).erros).toEqual(["Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como local desse cliente (planilha de locais)."]);
   });
 
   it("tipo_pessoa que não combina com o documento é erro", async () => {

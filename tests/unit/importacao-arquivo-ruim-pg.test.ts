@@ -122,7 +122,7 @@ describe.skipIf(!URL_PG)("importação com arquivo ruim (PostgreSQL real)", () =
     const arq = () => xlsx([["nome", "cnpj_cpf"], ["Mercado Beta", CNPJ_B], ["Mercado Beta filial", "11444777000161"], ["Escola Gama", "1,14448E+13"], ["Errado", "11.444.777/0001-62"]]);
     const e = erros(await enviar("clientes", arq()));
     expect(e).toEqual({
-      3: "Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).",
+      3: "Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como local desse cliente (planilha de locais).",
       4: "cnpj_cpf: o Excel cortou o número (“1,14448E+13”). Formate a coluna como Texto e digite o documento de novo.",
       5: "cnpj_cpf: “11.444.777/0001-62” não é um CNPJ válido, o dígito verificador não confere. Corrija o número.",
     });

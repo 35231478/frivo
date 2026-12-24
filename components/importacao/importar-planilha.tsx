@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
+import { mensagemDaLinha, nomeDaColuna } from "@/lib/importacao/nome-coluna";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { defPara, familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, REQUISITO_FAMILIA, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -49,20 +50,29 @@ const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   fora: { rotulo: "Fica de fora", cls: "bg-surface-alt text-ink-muted border-surface-border" },
 };
 
-export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, variante = "secondary" }: {
+export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, variante = "secondary", atualizarAoFechar = false }: {
   entidade: EntidadeImportacao; onConcluido?: () => void; className?: string;
   /** Texto do botão quando há mais de um na mesma tela (ex.: Implantação); padrão "Importar planilha" */
   rotulo?: string;
   /** Estilo do botão: "primary" quando é a ação principal da tela (ex.: a próxima etapa da Implantação) */
   variante?: "primary" | "secondary";
+  /** Botão de lista vazia montada no servidor: a lista só recarrega ao fechar. Recarregar antes tira o botão da tela, e a janela com o resultado some junto */
+  atualizarAoFechar?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
+  const roteador = useRouter();
+  const gravou = useRef(false);
+  const concluido = atualizarAoFechar ? () => { gravou.current = true; } : onConcluido;
+  function fechar() {
+    setAberto(false);
+    if (gravou.current) { gravou.current = false; roteador.refresh(); }
+  }
   return (
     <>
       <Button type="button" variant={variante} onClick={() => setAberto(true)} className={cn("shrink-0", className)} data-acao="importar-planilha" data-importar={entidade}>
         <FileUp className="w-4 h-4" /> {rotulo ?? <><span className="sm:hidden">Importar</span><span className="hidden sm:inline">Importar planilha</span></>}
       </Button>
-      <GavetaImportacao entidade={entidade} aberto={aberto} onFechar={() => setAberto(false)} onConcluido={onConcluido} />
+      <GavetaImportacao entidade={entidade} aberto={aberto} onFechar={fechar} onConcluido={concluido} />
     </>
   );
 }
@@ -212,12 +222,13 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
     try { await baixarErros(entidade, erros, tipo); } catch { setErro(`Não foi possível gerar a planilha de ${tipo ?? "erros"}.`); } finally { setBaixando(false); }
   }
 
-  const obrigatorias = def.colunas.filter((c) => c.obrig).map((c) => c.titulo);
+  const obrigatorias = def.colunas.filter((c) => c.obrig).map((c) => nomeDaColuna(c.titulo));
+  const titulos = colunasDaLeitura(def).map((c) => c.titulo);
   const gravaveis = analise ? analise.resumo.criar + analise.resumo.atualizar : 0;
   const linhas = analise?.linhas.filter((l) => filtro === "todos" || (filtro === "aviso" ? l.status !== "erro" && !!l.avisos?.length : l.status === filtro)) ?? [];
   const nAvisos = analise?.resumo.avisos ?? 0;
   // Quase toda linha com erro na mesma coluna: a coluna da planilha é que está trocada
-  const colunasTrocadas = analise ? errosPorColuna(analise.linhas, colunasDaLeitura(def).map((c) => c.titulo)).filter((c) => c.trocada) : [];
+  const colunasTrocadas = analise ? errosPorColuna(analise.linhas, titulos).filter((c) => c.trocada) : [];
 
   return (
     <div className="space-y-5" data-importacao={entidade}>
@@ -334,7 +345,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1" data-coluna-trocada>
                 {colunasTrocadas.map((c) => (
                   <p key={c.coluna}>
-                    <strong>{c.coluna}</strong>: {c.linhas} de {analise.resumo.total} linhas com erro.
+                    <strong>{nomeDaColuna(c.coluna)}</strong>: {c.linhas} de {analise.resumo.total} linhas com erro.
                     {analise.colunas.ligadas[c.coluna] && <> Está ligada à coluna “{analise.colunas.ligadas[c.coluna]}” da planilha, que parece ser a errada.</>}
                   </p>
                 ))}
@@ -346,7 +357,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             )}
             {def.avisoPrevia && <p className="text-xs text-ink-muted" data-aviso-previa>{def.avisoPrevia}</p>}
             {analise.colunasIgnoradas.length > 0 && (
-              <p className="text-xs text-ink-muted">Colunas não reconhecidas (ignoradas): {analise.colunasIgnoradas.join(", ")}</p>
+              <p className="text-xs text-ink-muted">Colunas que não entram: {analise.colunasIgnoradas.join(", ")}. Ligue abaixo a que faltar.</p>
             )}
             {!ligar && !ehXml && (
               <button type="button" onClick={() => setLigar(analise.colunas)} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="abrir-ligacao">
@@ -360,7 +371,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                 <span className="text-xs text-ink-subtle tabular-nums w-14 shrink-0 pt-0.5">linha {l.linha}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-ink truncate">{l.rotulo || "(sem nome)"}</p>
-                  {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>• {e}</p>)}
+                  {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>• {mensagemDaLinha(e, titulos)}</p>)}
                   {l.status !== "erro" && l.avisos?.map((a) => <p key={a} className="text-xs text-atencao-texto break-words" data-linha-aviso>• {a}</p>)}
                   {l.status === "atualizar" && l.muda && <p className="text-xs text-ink-muted break-words" data-linha-muda>{l.muda}</p>}
                 </div>
@@ -458,13 +469,13 @@ export function LigarColunas({ colunas, ligar, ocupado, onAplicar, onCancelar }:
         <Dica rotulo="Ligar colunas" lado="direita" texto="Para a planilha exportada de outro sistema: diga em qual coluna dela está cada informação. Não é preciso renomear nada na planilha." />
       </h2>
       {ligar.faltando.length > 0 && (
-        <p className="text-sm text-atencao-texto">A planilha não tem {ligar.faltando.length > 1 ? "as colunas" : "a coluna"} {ligar.faltando.map((t, i) => <span key={t}>{i > 0 && ", "}<strong>{t}</strong></span>)} com esse nome. Escolha de qual coluna dela vem cada informação.</p>
+        <p className="text-sm text-atencao-texto">A planilha não tem {ligar.faltando.length > 1 ? "as colunas" : "a coluna"} {ligar.faltando.map((t, i) => <span key={t}>{i > 0 && ", "}<strong>{nomeDaColuna(t)}</strong></span>)} com esse nome. Escolha de qual coluna dela vem cada informação.</p>
       )}
       <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
         {colunas.filter((c) => c.chave !== "id_sistema" || ligar.cabecalho.includes(valores[c.chave] ?? "")).map((c) => (
           <label key={c.chave} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 px-3 py-2">
             <span className="sm:w-44 shrink-0 text-sm text-ink">
-              {c.titulo}{c.obrig && <span className="text-atrasado"> *</span>}
+              {nomeDaColuna(c.titulo)}{c.obrig && <span className="text-atrasado"> *</span>}
             </span>
             <select value={valores[c.chave] ?? ""} onChange={(e) => trocar(c.chave, e.target.value || null)} data-ligacao={c.chave}
               className={cn("input-base text-sm min-w-0 flex-1", c.obrig && !valores[c.chave] && "border-atrasado/50")}>
@@ -480,7 +491,7 @@ export function LigarColunas({ colunas, ligar, ocupado, onAplicar, onCancelar }:
           Aplicar e conferir
         </Button>
       </div>
-      {faltando.length > 0 && <p className="text-xs text-ink-muted text-right">Falta ligar: {faltando.map((c) => c.titulo).join(", ")}.</p>}
+      {faltando.length > 0 && <p className="text-xs text-ink-muted text-right">Falta ligar: {faltando.map((c) => nomeDaColuna(c.titulo)).join(", ")}.</p>}
     </section>
   );
 }

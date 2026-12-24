@@ -40,6 +40,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SatisfacaoCelula } from "@/components/clientes/satisfacao-cliente";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Clientes e fornecedores" };
@@ -216,7 +217,13 @@ export default async function ClientesPage({
     ? <SemResultado busca={busca} />
     : (
       <PrimeiraVez frase={aba === "fornecedores" ? "Nenhum fornecedor cadastrado." : aba === "clientes" ? "Nenhum cliente cadastrado." : "Nenhum cliente ou fornecedor cadastrado."}
-        acao={(podeCriar || podeFornecedor) && <AcaoVazio rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} data-vazio-novo-cliente />} />
+        acao={(podeCriar || podeFornecedor) && (
+          <span className="flex flex-wrap items-center justify-center gap-2">
+            <AcaoVazio rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} data-vazio-novo-cliente />
+            {/* Quem vem da planilha começa por aqui, sem procurar o menu Importar */}
+            {podeCriar && aba !== "fornecedores" && <ImportarPlanilha entidade="clientes" rotulo="Importar planilha" atualizarAoFechar />}
+          </span>
+        )} />
     );
 
   return (
