@@ -67,7 +67,7 @@ export function referenciaDaNota(n: Pick<NotaDoPortal, "medicao" | "ordemServico
 
 export function linhasDeNotas(notas: readonly NotaDoPortal[], formatarData: (d: Date) => string): LinhaNota[] {
   return notas.map((n) => {
-    const data = n.autorizadaEm ?? n.criadoEm;
+    const data = n.criadoEm;
     const ref = referenciaDaNota(n);
     return {
       id: n.id,

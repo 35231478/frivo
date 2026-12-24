@@ -78,17 +78,17 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
       { id: "m8", empresaId: "e1", clienteId: "c1", numero: "MED-2026-0015", status: "PC_RECEBIDO", valorLiquido: 300, tokenPublico: "t8", criadoEm: d("2026-10-13T12:00:00Z") },
     ] });
     await prisma.notaFiscal.createMany({ data: [
-      // autorizada em outubro (enviada em setembro): conta em OUTUBRO
-      nota("nA", { numero: "2026000122", criadoEm: d("2026-09-30T23:00:00Z"), autorizadaEm: d("2026-10-01T04:00:00Z"), valorServicos: 180, plugnotasId: "pnA", pdfUrl: "https://api.plugnotas/x.pdf", xmlUrl: "https://api.plugnotas/x.xml", avisoVistoEm: null }),
-      // autorizada em 31/10 23:30 BRT (= 01/11 02:30 UTC): ainda outubro
-      nota("nB", { numero: "2026000150", criadoEm: d("2026-10-31T20:00:00Z"), autorizadaEm: d("2026-11-01T02:30:00Z"), valorServicos: 1450, plugnotasId: "pnB", pdfUrl: null, xmlUrl: "https://api.plugnotas/b.xml", medicaoId: null, ordemServicoId: "os1", origem: "OS" }),
+      // emitida em 01/10 01:00 BRT
+      nota("nA", { numero: "2026000122", criadoEm: d("2026-10-01T04:00:00Z"), autorizadaEm: d("2026-10-01T04:05:00Z"), valorServicos: 180, plugnotasId: "pnA", pdfUrl: "https://api.plugnotas/x.pdf", xmlUrl: "https://api.plugnotas/x.xml", avisoVistoEm: null }),
+      // emitida em 31/10 23:30 BRT (= 01/11 02:30 UTC), com a prefeitura fora do ar: autorizada só em 02/11, continua de OUTUBRO
+      nota("nB", { numero: "2026000150", criadoEm: d("2026-11-01T02:30:00Z"), autorizadaEm: d("2026-11-02T12:00:00Z"), valorServicos: 1450, plugnotasId: "pnB", pdfUrl: null, xmlUrl: "https://api.plugnotas/b.xml", medicaoId: null, ordemServicoId: "os1", origem: "OS" }),
       nota("nC", { status: "PROCESSANDO", criadoEm: d("2026-10-15T12:00:00Z"), valorServicos: 70, medicaoId: "m4" }),
       nota("nD", { status: "REJEITADO", criadoEm: d("2026-10-16T12:00:00Z"), valorServicos: 300, motivo: "E-SP 105: código não permitido", medicaoId: "m8", tomadorNome: "Supermercado Bom Preço", tomadorCpfCnpj: "11222333000181" }),
       nota("nE", { status: "INTERROMPIDO", criadoEm: d("2026-10-17T12:00:00Z"), valorServicos: 20 }),
       nota("nF", { status: "CANCELADO", numero: "2026000100", criadoEm: d("2026-10-02T12:00:00Z"), autorizadaEm: d("2026-10-02T12:10:00Z"), valorServicos: 40 }),
       nota("nG", { status: "ENVIANDO", criadoEm: d("2026-10-18T12:00:00Z"), valorServicos: 5, ambiente: "PRODUCAO" }),
-      // fora: autorizada em novembro (enviada em outubro) / setembro / outra empresa
-      nota("nH", { numero: "2026000999", criadoEm: d("2026-10-31T10:00:00Z"), autorizadaEm: d("2026-11-01T03:00:00Z"), valorServicos: 1000 }),
+      // fora: emitida em novembro (00:00 BRT) / setembro / outra empresa
+      nota("nH", { numero: "2026000999", criadoEm: d("2026-11-01T03:00:00Z"), autorizadaEm: d("2026-11-01T03:00:00Z"), valorServicos: 1000 }),
       nota("nI", { status: "PROCESSANDO", criadoEm: d("2026-09-29T12:00:00Z"), valorServicos: 1 }),
       nota("nJ", { empresaId: "e2", clienteId: "c2", medicaoId: "m7", criadoEm: d("2026-10-10T12:00:00Z"), autorizadaEm: d("2026-10-10T12:00:00Z"), valorServicos: 999 }),
     ] });
@@ -229,7 +229,7 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     const r = await carregar();
     const a = r.notas.find((n) => n.id === "nA")!;
     const b = r.notas.find((n) => n.id === "nB")!;
-    expect(a).toMatchObject({ status: "CONCLUIDO", statusLabel: "Emitida", numero: "2026000122", medicaoNumero: "MED-2026-0009", osNumero: null, valorServicos: 180, temPdf: true, temXml: true, autorizadaEm: "2026-10-01T04:00:00.000Z" });
+    expect(a).toMatchObject({ status: "CONCLUIDO", statusLabel: "Emitida", numero: "2026000122", medicaoNumero: "MED-2026-0009", osNumero: null, valorServicos: 180, temPdf: true, temXml: true, autorizadaEm: "2026-10-01T04:05:00.000Z" });
     expect(b).toMatchObject({ origem: "OS", osNumero: "OS-2026-8802", ordemServicoId: "os1", medicaoId: null, temPdf: false, temXml: true });
     expect(r.notas.find((n) => n.id === "nD")).toMatchObject({ statusLabel: "Falha na emissão", motivo: "E-SP 105: código não permitido" });
     const json = JSON.stringify(r);

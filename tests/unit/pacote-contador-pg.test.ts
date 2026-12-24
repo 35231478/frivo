@@ -102,13 +102,13 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       { id: "uCont2", empresaId: "e2", nome: "Contador da outra", email: "contador@outra.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont2" },
     ] });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Cliente A", cpfCnpj: "1" }, { id: "c2", empresaId: "e2", nome: "Cliente B", cpfCnpj: "2" }] });
-    const nota = (id: string, empresaId: string, clienteId: string, numero: string, status: string, autorizadaEm: string) =>
-      ({ id, empresaId, clienteId, numero, status, autorizadaEm: new Date(autorizadaEm), plugnotasId: `pn-${id}`, origem: "AVULSA", ambiente: "PRODUCAO", grupo: "g", discriminacao: "Serviço",
+    const nota = (id: string, empresaId: string, clienteId: string, numero: string, status: string, emitidaEm: string, autorizadaEm = emitidaEm) =>
+      ({ id, empresaId, clienteId, numero, status, criadoEm: new Date(emitidaEm), autorizadaEm: new Date(autorizadaEm), plugnotasId: `pn-${id}`, origem: "AVULSA", ambiente: "PRODUCAO", grupo: "g", discriminacao: "Serviço",
         valorServicos: 100, tomadorCpfCnpj: "12345678000190", tomadorNome: "Cliente A" });
     await prisma.notaFiscal.createMany({ data: [
       nota("n101", "e1", "c1", "101", "CONCLUIDO", "2026-11-03T13:00:00Z"),
       nota("n102", "e1", "c1", "102", "CANCELADO", "2026-11-30T23:30:00Z"), // 30/11 20h30 em Brasília: ainda novembro
-      nota("n103", "e1", "c1", "103", "CONCLUIDO", "2026-12-01T02:30:00Z"), // 30/11 23h30 em Brasília: novembro
+      nota("n103", "e1", "c1", "103", "CONCLUIDO", "2026-12-01T02:30:00Z", "2026-12-02T12:00:00Z"), // 30/11 23h30 em Brasília, autorizada em dezembro: novembro
       nota("n104", "e1", "c1", "104", "CONCLUIDO", "2026-12-01T03:30:00Z"), // 01/12 00h30 em Brasília: dezembro
       nota("n900", "e2", "c2", "900", "CONCLUIDO", "2026-11-10T13:00:00Z"), // da outra empresa
       { ...nota("n105", "e1", "c1", "105", "CONCLUIDO", "2026-11-20T13:00:00Z"), ambiente: "HOMOLOGACAO" }, // teste: fica fora

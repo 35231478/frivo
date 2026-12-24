@@ -19,7 +19,7 @@ export function notasDoCliente(empresaId: string, clienteId: string) {
       id: true, numero: true, status: true, autorizadaEm: true, criadoEm: true, valorServicos: true,
       medicao: { select: { numero: true } }, ordemServico: { select: { numero: true } },
     },
-    orderBy: [{ autorizadaEm: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
+    orderBy: [{ criadoEm: "desc" }],
     take: NOTAS_NO_PORTAL,
   });
 }

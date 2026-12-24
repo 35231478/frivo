@@ -32,12 +32,12 @@ describe("notas fiscais no portal", () => {
     expect(nomeArquivoNota(null, "id1", "xml")).toBe("nfse-id1.xml");
   });
 
-  it("a linha usa a data da autorização (ou a do envio) e marca só a cancelada", () => {
+  it("a linha usa a data da emissão, mesmo autorizada depois, e marca só a cancelada", () => {
     const [ok, canc] = linhasDeNotas([
       { id: "a", numero: "101", status: "CONCLUIDO", autorizadaEm: new Date("2026-12-10T12:00:00Z"), criadoEm: new Date("2026-12-09T12:00:00Z"), valorServicos: "1500.00", medicao: { numero: "MED-21" } },
       { id: "b", numero: "99", status: "CANCELADO", autorizadaEm: null, criadoEm: new Date("2026-11-05T12:00:00Z"), valorServicos: 800, ordemServico: { numero: "77" } },
     ], data);
-    expect(ok).toMatchObject({ titulo: "NFS-e 101", apoio: "Emitida em 2026-12-10 · Fatura 21", valor: 1500, situacao: null });
+    expect(ok).toMatchObject({ titulo: "NFS-e 101", apoio: "Emitida em 2026-12-09 · Fatura 21", valor: 1500, situacao: null });
     expect(ok.pdf).toBe("/api/portal/notas-fiscais/a/arquivo?tipo=pdf");
     expect(canc).toMatchObject({ apoio: "Emitida em 2026-11-05 · OS 77", situacao: { texto: "Cancelada", tom: "previsto" } });
   });

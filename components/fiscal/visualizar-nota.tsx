@@ -96,7 +96,8 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           <BlocoNota titulo="Informações da nota fiscal" data-bloco-nota="nota">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <CampoNota rotulo="Número da NFS-e" data-gaveta-numero>{n.numero}</CampoNota>
-              <CampoNota rotulo="Data de emissão">{n.autorizadaEm ? formatarData(n.autorizadaEm) : null}</CampoNota>
+              <CampoNota rotulo="Data de emissão">{formatarData(n.criadoEm)}</CampoNota>
+              <CampoNota rotulo="Autorizada em" data-gaveta-autorizada>{n.autorizadaEm ? formatarData(n.autorizadaEm) : null}</CampoNota>
               <CampoNota rotulo="RPS" data-gaveta-rps>{n.rpsNumero ? `${n.rpsNumero}${n.rpsSerie ? ` · série ${n.rpsSerie}` : ""}` : null}</CampoNota>
               <CampoNota rotulo="Código de verificação">{n.codigoVerificacao}</CampoNota>
               <CampoNota rotulo="Protocolo">{n.protocolo}</CampoNota>

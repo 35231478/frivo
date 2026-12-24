@@ -33,7 +33,7 @@ describe("Impostos por nota (regras puras)", () => {
     expect(arquivoImpostosNotas(null, "2026-03")).toBe("impostos-por-nota-2026-03");
     expect(arquivoImpostosNotas({ de: "2026-01-01", ate: "2026-12-31" })).toBe("impostos-por-nota-2026");
     const t = tabelaImpostosNotas(montarImpostosNotas([]), { rotuloPeriodo: "março de 2026", filtro: "retido", arquivo: "x" });
-    expect(t.filtros).toEqual(["Autorização: março de 2026", "ISS retido pelo tomador"]);
+    expect(t.filtros).toEqual(["Emissão: março de 2026", "ISS retido pelo tomador"]);
     expect(t.secoes[0].colunas.map((c) => c.titulo).slice(7, 15)).toEqual(["ISS", "ISS retido", "PIS", "COFINS", "IRRF", "CSLL", "INSS", "Total retido"]);
   });
 });

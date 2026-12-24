@@ -36,13 +36,13 @@ const entrar = (permissoes: Permissoes = permissoesTotais()) => {
 describe.skipIf(!URL_PG)("Impostos por nota fiscal (PostgreSQL real)", () => {
   let prisma: any;
   let n = 0;
-  const nota = (p: { empresaId?: string; cliente?: string; medicaoId?: string | null; status?: string; numero: string; autorizada: string; servicos: number; desconto?: number; aliquota: number; retido?: boolean; itens?: string[] }) => {
+  const nota = (p: { empresaId?: string; cliente?: string; medicaoId?: string | null; status?: string; numero: string; emitida: string; autorizada?: string; servicos: number; desconto?: number; aliquota: number; retido?: boolean; itens?: string[] }) => {
     n += 1;
     return prisma.notaFiscal.create({ data: {
       empresaId: p.empresaId ?? "e1", clienteId: p.cliente ?? "c1", medicaoId: p.medicaoId ?? null, origem: p.medicaoId ? "MEDICAO" : "OS", ambiente: "PRODUCAO",
       status: p.status ?? "CONCLUIDO", grupo: `g${n}`, aliquotaIss: p.aliquota, issRetido: p.retido ?? false, valorServicos: p.servicos, valorDesconto: p.desconto ?? 0,
       discriminacao: "Serviços", tomadorCpfCnpj: "11111111000111", tomadorNome: "Indústria Exemplo", numero: p.numero,
-      autorizadaEm: new Date(`${p.autorizada}T15:00:00.000Z`),
+      criadoEm: new Date(`${p.emitida}T15:00:00.000Z`), autorizadaEm: new Date(`${p.autorizada ?? p.emitida}T15:00:00.000Z`),
       itens: { create: (p.itens ?? [null as unknown as string]).map((medicaoItemId) => ({ medicaoItemId, descricao: "Serviço", quantidade: 1, valorTotal: p.servicos })) },
     } });
   };
@@ -73,12 +73,13 @@ describe.skipIf(!URL_PG)("Impostos por nota fiscal (PostgreSQL real)", () => {
         { id: "i3", tipo: "PRODUTO", descricao: "Peça", valorUnitario: 1000, valorTotal: 1000, ordem: 2 },
       ] },
     } });
-    await nota({ medicaoId: "m1", numero: "101", autorizada: "2026-12-03", servicos: 6000, desconto: 300, aliquota: 5, itens: ["i1"] });
-    await nota({ medicaoId: "m1", numero: "102", autorizada: "2026-12-10", servicos: 3000, desconto: 150, aliquota: 2, retido: true, itens: ["i2"] });
-    await nota({ medicaoId: "m1", numero: "99", autorizada: "2026-12-02", servicos: 6000, desconto: 300, aliquota: 5, itens: ["i1"], status: "CANCELADO" });
-    await nota({ medicaoId: "m1", numero: "98", autorizada: "2026-12-02", servicos: 3000, aliquota: 2, itens: ["i2"], status: "REJEITADO" });
-    await nota({ cliente: "c2", numero: "95", autorizada: "2026-11-05", servicos: 1000, aliquota: 3 });
-    await nota({ empresaId: "e2", cliente: "c9", numero: "7", autorizada: "2026-12-05", servicos: 7777, aliquota: 5 });
+    await nota({ medicaoId: "m1", numero: "101", emitida: "2026-12-03", servicos: 6000, desconto: 300, aliquota: 5, itens: ["i1"] });
+    await nota({ medicaoId: "m1", numero: "102", emitida: "2026-12-10", autorizada: "2027-01-04", // prefeitura fora do ar: continua de dezembro
+      servicos: 3000, desconto: 150, aliquota: 2, retido: true, itens: ["i2"] });
+    await nota({ medicaoId: "m1", numero: "99", emitida: "2026-12-02", servicos: 6000, desconto: 300, aliquota: 5, itens: ["i1"], status: "CANCELADO" });
+    await nota({ medicaoId: "m1", numero: "98", emitida: "2026-12-02", servicos: 3000, aliquota: 2, itens: ["i2"], status: "REJEITADO" });
+    await nota({ cliente: "c2", numero: "95", emitida: "2026-11-05", servicos: 1000, aliquota: 3 });
+    await nota({ empresaId: "e2", cliente: "c9", numero: "7", emitida: "2026-12-05", servicos: 7777, aliquota: 5 });
   }, 180_000);
 
   afterAll(async () => {
