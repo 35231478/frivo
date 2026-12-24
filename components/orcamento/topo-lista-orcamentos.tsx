@@ -18,7 +18,7 @@ import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-period
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
-import { FILTRO_A_FATURAR, FILTRO_VENCENDO, lerSemResposta } from "@/lib/orcamentos/ciclo";
+import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
