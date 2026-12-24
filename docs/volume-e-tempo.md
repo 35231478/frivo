@@ -425,15 +425,17 @@ O PDF de centenas de folhas continua acima de 2 s. A planilha e o CSV do mesmo r
 
 ### Rotinas diárias
 
-Com cada e-mail levando 300 ms. O prazo da hospedagem é de 300.000 ms.
+Com cada e-mail levando 300 ms. O prazo da hospedagem é de 300.000 ms. O depois é o da `master` com as rotinas em partes (`docs/rotinas/README.md`, "Tempo e fila").
 
 | Rotina | Antes (ms) | Depois (ms) |
 |---|---:|---:|
-| Lembretes de orçamento, 1.975 e-mails | cortada aos 300.000, com 734 enviados | 240.322 + 128.201, em 2 partes |
-| Régua de cobrança, 585 mensagens | 232.848 | 112.813 |
-| Faturar contratos, 306 contratos | 220.655 | 152.151 |
-| Lembretes do pedido, 199 e-mails | 93.734 | 43.613 |
-| OS do PMOC, 411 | 72.093 | 57.908 |
+| Lembretes de orçamento, 1.975 e-mails | cortada aos 300.000, com 734 enviados | 4 partes, a maior de 230.219 |
+| Régua de cobrança, 585 mensagens | 232.848 | 2 partes: 230.321 e 6.288 |
+| Faturar contratos, 306 contratos e 239 e-mails | 220.655 | 219.984 |
+| Lembretes do pedido, 199 e-mails | 93.734 | 94.048 |
+| OS do PMOC, 411 | 72.093 | 69.769 |
+
+Nenhum e-mail repetido. A chamada da parte seguinte foi simulada em banco local, não na hospedagem.
 
 ### Os números
 
@@ -450,4 +452,4 @@ Nenhuma leitura cortada entra em soma: com o banco registrando cada consulta das
 | Telas desenhavam milhares de linhas de uma vez | lotes com "Ver mais"; o total é o da lista inteira |
 | Nomes ordenados criando o comparador a cada comparação | comparador criado uma vez |
 | PDF longo desenhado duas vezes | só o PDF curto é refeito para ajustar a última folha |
-| Rotinas mandavam uma mensagem por vez | duas ao mesmo tempo, em partes que continuam de onde pararam |
+| Rotina longa era cortada no prazo da hospedagem | a rotina para antes do prazo e continua em outra parte (já na `master`) |
