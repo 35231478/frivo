@@ -188,7 +188,7 @@ export async function carregarContexto(
     }
     case "estoque": {
       const [ps, movs] = await Promise.all([
-        prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, codigoOrigem: true, saldo: true, controlaEstoque: true, ativo: true } }),
+        prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, sku: true, codigoOrigem: true, saldo: true, controlaEstoque: true, ativo: true } }),
         prisma.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId }, _count: { _all: true } }),
       ]);
       porId(ps); porCodigo(ps);
@@ -196,6 +196,7 @@ export async function carregarContexto(
       unicas([
         ...ps.map((p): [string, string] => [`nome:${chaveNome(p.nome)}`, p.id]),
         ...ps.filter((p) => p.codigoOrigem).map((p): [string, string] => [`orig:${chaveNome(p.codigoOrigem!)}`, p.id]),
+        ...ps.filter((p) => p.sku).map((p): [string, string] => [`sku:${p.sku!.toLowerCase()}`, p.id]),
       ]);
       mapas.saldos = new Map(ps.map((p) => [p.id, String(arred(Number(p.saldo)))]));
       mapas.semControle = new Map(ps.filter((p) => !p.controlaEstoque).map((p) => [p.id, "1"]));

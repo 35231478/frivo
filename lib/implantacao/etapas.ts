@@ -212,7 +212,8 @@ const DEFINICOES = [
     // as contas com o saldo inicial, o plano de categorias, os centros, os fornecedores e só então as contas lançadas
     id: "financeiro", titulo: "Financeiro do sistema anterior", descricao: "Contas com o saldo inicial, categorias, centros de custo, fornecedores e as contas a receber e a pagar.",
     modulos: ["financeiro"], opcional: true,
-    feita: (c) => (c.financeiro?.contasComSaldo ?? 0) > 0,
+    // A conta "Caixa" com saldo zero e o plano de categorias nascem com a empresa: não são a mudança de sistema
+    feita: (c) => !!c.financeiro && c.financeiro.contasComSaldo + c.financeiro.contasReceber + c.financeiro.contasPagar > 0,
     itens: (c) => [
       { rotulo: "Contas com saldo inicial", valor: c.financeiro?.contasComSaldo ?? 0 },
       { rotulo: "Categorias", valor: c.financeiro?.categorias ?? 0 },

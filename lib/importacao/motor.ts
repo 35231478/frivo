@@ -19,6 +19,7 @@
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
 import { desprotegerFormula } from "@/lib/exportacao/formula";
+import { avisoDeAcento, consertarTabela } from "@/lib/importacao/acento";
 import { errosDeFormato, type TipoColuna } from "@/lib/importacao/formato-coluna";
 
 export const MAX_LINHAS_IMPORTACAO = 5000;
@@ -156,6 +157,8 @@ export interface DefImportacao {
   conferirPlanilha?: (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>;
   /** O que dizer na linha que repete a chave de outra (vazio = a frase padrão) */
   msgRepetida?: (linhaAnterior: number, tipo: string) => string;
+  /** Cadastro: a linha idêntica a outra da planilha fica de fora, sem erro (num lançamento, podem ser dois iguais) */
+  linhaIgualFora?: true;
   /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
   avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
@@ -353,7 +356,11 @@ function comoNaPlanilha(v: Celula, tipo?: TipoColuna): string {
 /** "Total", "Total geral", "Totais:" na 1ª célula preenchida: rodapé do relatório */
 const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)( geral| do periodo| do período)?\s*:?$/i.test(p.trim()); };
 
-export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImportacao, ligacoes?: Ligacoes): Analise {
+/** A linha inteira, para achar a que foi copiada duas vezes */
+const linhaInteira = (l: Celula[]) => JSON.stringify(l.map((c) => (vazia(c) ? "" : String(c).trim()))).replace(/(,"")+\]$/, "]");
+
+export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImportacao, ligacoes?: Ligacoes): Analise {
+  const tabela = consertarTabela(original);
   const lidas = colunasDaLeitura(def);
   const iCab = acharCabecalho(tabela, lidas, ligacoes);
   if (iCab < 0) throw new ErroImportacao("A planilha está vazia.");
@@ -375,6 +382,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     for (const [k, e] of errosDeFormato(c.tipo, c.titulo, corpo.map(({ l }) => l[i] ?? null))) deFormato.set(corpo[k].linha, [...(deFormato.get(corpo[k].linha) ?? []), e]);
   }
   const vistas = new Map<string, number>(); // chave de dedup → primeira linha da planilha
+  const inteiras = new Map<number, string>(); // linha da planilha → tudo que ela traz
   const linhas: LinhaAnalisada[] = corpo.map(({ l, linha }) => {
     const v: Record<string, Celula> = {};
     const valores: Record<string, string> = {};
@@ -384,6 +392,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
       v[c.chave] = i === undefined ? null : desprotegerFormula(l[i] ?? null);
       valores[c.titulo] = comoNaPlanilha(v[c.chave], c.tipo);
     }
+    const acento = avisoDeAcento(original[linha - 1], l);
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
@@ -395,9 +404,12 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
     const kRep = r.chaves.find((k) => vistas.has(k));
+    if (kRep !== undefined && def.linhaIgualFora && inteiras.get(vistas.get(kRep)!) === linhaInteira(l))
+      return { linha, status: "fora", rotulo: r.rotulo, erros: [`Igual à linha ${vistas.get(kRep)}: entra uma vez só.`], valores };
     if (kRep !== undefined)
       return { linha, status: "erro", rotulo: r.rotulo, erros: [def.msgRepetida?.(vistas.get(kRep)!, tipoChave(kRep)) ?? `Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}). Apague uma das duas ou corrija a chave.`], valores };
     for (const k of r.chaves) vistas.set(k, linha);
+    if (def.linhaIgualFora) inteiras.set(linha, linhaInteira(l));
 
     const naoExiste = def.chavesQueExistem?.map((c) => {
       const k = r.chaves.find((x) => x.startsWith(c.prefixo) && !ctx.existentes.has(x));
@@ -414,7 +426,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
       return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e falta a permissão de editar. Retire a linha da planilha.`], valores };
     return {
       linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
-      ...(r.avisos?.length && { avisos: r.avisos }),
+      ...((r.avisos?.length || acento) && { avisos: [...(r.avisos ?? []), ...(acento ? [acento] : [])] }),
     };
   });
 
