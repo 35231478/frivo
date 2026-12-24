@@ -13,7 +13,7 @@ import type { LinhaColaborador, PainelColaboradores } from "@/lib/relatorios-ope
 import { Bloco, Estrelas } from "./pecas";
 import { SemResultado } from "@/components/ui/sem-dado";
 
-type Campo = "nome" | "media" | "avaliacoes" | "atividades" | "horas";
+type Campo = "nome" | "media" | "avaliacoes" | "atividades" | "ordens" | "horas";
 
 function Destaque({ id, titulo, dica, l, valor, extra, href }: { id: string; titulo: string; dica: string; l: LinhaColaborador | null; valor: string; extra?: ReactNode; href?: string }) {
   return (
@@ -47,6 +47,7 @@ export function AbaColaboradores({ painel, sp }: { painel: PainelColaboradores; 
   }, [painel.linhas, ordem]);
   const avaliacoesDe = (l: LinhaColaborador) => hrefLista("colaboradores", sp, { lista: "avaliacoes", colab: l.id });
   const atividadesDe = (l: LinhaColaborador) => hrefLista("colaboradores", sp, { lista: "concluidas", colab: l.id });
+  const ordensDe = (l: LinhaColaborador) => hrefLista("colaboradores", sp, { lista: "os-atendidas", colab: l.id });
   const numero = (texto: string, href: string | null, rotulo: string) => (href
     ? <Link href={href} prefetch={false} aria-label={`${rotulo}: ${texto}. Abrir a lista`} className="tabular-nums text-acento hover:underline">{texto}</Link>
     : <span className={cn("tabular-nums", PLANILHA.apagado)}>{texto}</span>);
@@ -54,6 +55,7 @@ export function AbaColaboradores({ painel, sp }: { painel: PainelColaboradores; 
     media: numero(textoMedia(l.media), l.avaliacoes ? avaliacoesDe(l) : null, `Média de ${l.nome}`),
     avaliacoes: numero(l.avaliacoes.toLocaleString("pt-BR"), l.avaliacoes ? avaliacoesDe(l) : null, `Avaliações de ${l.nome}`),
     atividades: numero(l.atividades.toLocaleString("pt-BR"), l.atividades ? atividadesDe(l) : null, `Atividades de ${l.nome}`),
+    ordens: numero(l.ordens.toLocaleString("pt-BR"), l.ordens ? ordensDe(l) : null, `OS atendidas por ${l.nome}`),
     horas: numero(textoHorasMin(l.horas), l.atividades ? atividadesDe(l) : null, `Tempo de ${l.nome}`),
   });
   const { melhorAvaliado: m, maisAtividades: a, maisTempo: t } = painel;
@@ -76,6 +78,7 @@ export function AbaColaboradores({ painel, sp }: { painel: PainelColaboradores; 
               { id: "media", titulo: "Média de avaliação", largura: 180, alinhar: "direita", ordenar: "media" },
               { id: "avaliacoes", titulo: "Avaliações", largura: 120, alinhar: "direita", ordenar: "avaliacoes" },
               { id: "atividades", titulo: "Atividades concluídas", largura: 200, alinhar: "direita", ordenar: "atividades" },
+              { id: "ordens", titulo: "OS atendidas", largura: 140, alinhar: "direita", ordenar: "ordens" },
               { id: "horas", titulo: "Tempo das atividades", largura: 190, alinhar: "direita", ordenar: "horas" },
             ]}
             linhas={linhas.map((l) => ({
@@ -90,7 +93,7 @@ export function AbaColaboradores({ painel, sp }: { painel: PainelColaboradores; 
                     <div key={l.id} className="card p-3" data-cartao-colaborador={l.id}>
                       <p className="flex items-center gap-2 text-sm font-medium text-ink"><AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={26} title="" /><span className="truncate">{l.nome}</span></p>
                       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                        {([["Média", c.media], ["Avaliações", c.avaliacoes], ["Atividades", c.atividades], ["Tempo", c.horas]] as const).map(([r, v]) => (
+                        {([["Média", c.media], ["Avaliações", c.avaliacoes], ["Atividades", c.atividades], ["OS", c.ordens], ["Tempo", c.horas]] as const).map(([r, v]) => (
                           <div key={r} className="flex justify-between gap-2"><dt className="text-ink-muted">{r}</dt><dd>{v}</dd></div>
                         ))}
                       </dl>

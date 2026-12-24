@@ -8,6 +8,7 @@ import { round2 as r2 } from "@/lib/arredondar";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ultimosCustos } from "@/lib/estoque/custo";
+import { temModulo } from "@/lib/modulos/servidor";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { carregarPlanilha } from "@/lib/projetos/planilha-server";
@@ -17,7 +18,7 @@ import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
 import { avancoDosProjetos } from "@/lib/projetos/servidor";
 import { pendenteDoItem } from "@/lib/projetos/materiais";
-import { orcadoRealizado, receitaAteAgora, type Comprometido, type OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
+import { orcadoRealizado, receitaAteAgora, type Comprometido, type MaterialSemBaixa, type OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
 import type { CustoReal } from "@/lib/projetos/custo-real";
 
 
@@ -109,6 +110,35 @@ export async function osConcluidasSemMaterial(empresaId: string, projetoIds?: re
   return os.filter((o) => !comMaterial.has(o.ordemServico!.id))
     .map((o) => ({ projetoId: o.projetoId, osId: o.ordemServico!.id, numero: o.ordemServico!.chamadoNumero ?? o.ordemServico!.numero, etapa: o.etapa?.nome ?? null }))
     .sort((a, b) => a.numero.localeCompare(b.numero));
+}
+
+/**
+ * O material do catálogo lançado em campo nas OS da obra que não saiu do estoque (a empresa sem controle de estoque do
+ * veículo só registra o uso): por OS e produto, o usado que passa das saídas da OS (a separação consumida também é
+ * saída). Fora o material do cliente, o removido e o produto que não controla estoque. Esse custo não está no realizado.
+ */
+export async function materialSemBaixa(empresaId: string, projetoId: string): Promise<MaterialSemBaixa> {
+  if (!(await temModulo(empresaId, "estoque"))) return { produtos: 0, os: [] };
+  const l = await prisma.$queryRaw<{ os_id: string; numero: string; produto_id: string }[]>`
+    SELECT o.id AS os_id, COALESCE(o.chamado_numero, o.numero) AS numero, u.produto_id
+    FROM (
+      SELECT m.ordem_servico_id, m.produto_id, SUM(m.quantidade) AS usado
+      FROM atividade_materiais m
+      JOIN projeto_os po ON po.ordem_servico_id = m.ordem_servico_id AND po.empresa_id = ${empresaId} AND po.projeto_id = ${projetoId}
+      JOIN produtos p ON p.id = m.produto_id AND p.empresa_id = ${empresaId} AND p.controla_estoque
+      WHERE m.empresa_id = ${empresaId} AND m.removido_em IS NULL AND NOT m.do_cliente
+      GROUP BY m.ordem_servico_id, m.produto_id
+    ) u
+    JOIN ordens_servico o ON o.id = u.ordem_servico_id
+    WHERE u.usado > COALESCE((
+      SELECT -SUM(e.quantidade) FROM movimentacoes_estoque e
+      WHERE e.empresa_id = ${empresaId} AND e.origem = 'OS' AND e.tipo = 'SAIDA' AND e.ref_id = u.ordem_servico_id AND e.produto_id = u.produto_id
+    ), 0)
+    ORDER BY 2`;
+  return {
+    produtos: new Set(l.map((x) => x.produto_id)).size,
+    os: [...new Map(l.map((x) => [x.os_id, { osId: x.os_id, numero: x.numero }])).values()],
+  };
 }
 
 /**

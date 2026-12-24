@@ -71,6 +71,15 @@ describe.skipIf(!URL_PG)("devolver ao fornecedor a nota lançada (PostgreSQL rea
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  it("na lista Compras, Devolver aparece para quem pode, enquanto há o que devolver", async () => {
+    const { carregarCompras } = await import("@/lib/compras/lista-server");
+    const pode = async (permissoes: Permissoes, extra = {}) =>
+      (await carregarCompras({ id: "u1", empresaId: "e1", role: "OPERADOR", permissoes, ...extra }, { periodo: "todos" })).linhas.find((l) => l.id === notaId)!.podeDevolver;
+    expect(await pode(permissoesTotais())).toBe(true);
+    expect(await pode(permissoesTotais(), { somenteLeitura: true })).toBe(false);
+    expect(await pode(montarPermissoes({ compras: ["visualizar"], estoque: ["visualizar"] }))).toBe(false);
+  });
+
   it("em parte: sai do estoque, abate a última parcela e aparece na nota e no relatório", async () => {
     expect([await saldo("pA"), await saldo("pB"), await saldo("pC")]).toEqual([2, 10, 15]);
     expect((await contas()).length).toBe(3);
@@ -131,5 +140,8 @@ describe.skipIf(!URL_PG)("devolver ao fornecedor a nota lançada (PostgreSQL rea
     expect((await comprado()).notas).toEqual([]);
     const { devolucoesDasNotas } = await import("@/lib/compras/devolucao-nota-server");
     expect((await devolucoesDasNotas("e1", [{ id: notaId, valorTotal: TOTAL }])).get(notaId)!.devolvido).toBe(TOTAL);
+    const { carregarCompras } = await import("@/lib/compras/lista-server");
+    const lista = await carregarCompras({ id: "u1", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais() }, { periodo: "todos" });
+    expect(lista.linhas.find((l) => l.id === notaId)!.podeDevolver).toBe(false);
   });
 });

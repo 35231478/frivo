@@ -68,7 +68,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
       if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC. Tente de novo."); return; }
       vaiSair();
       setAberto(false);
-      router.push(`/pmoc/${d.id}?renovado=1`);
+      router.push(`/pmoc/${d.id}?renovado=1`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 

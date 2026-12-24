@@ -8,7 +8,7 @@ import { periodoDiaCivil } from "@/lib/fuso";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import type { Prisma } from "@prisma/client";
 import type { ParamsUrl } from "@/lib/listagem";
-import { whereColaborador } from "./atividades";
+import { whereColaboradores } from "./atividades";
 import { COM_LOCAL, lerFiltros, SEM_LOCAL, SEM_TIPO, type FiltrosRelatorio } from "./abas";
 
 export interface UsuarioRelatorio extends QuemVe { empresaId: string; tecnicoId?: string | null }
@@ -39,7 +39,7 @@ export function tecnicoQueVeSoODele(u: UsuarioRelatorio): string | null {
 export function contextoRelatorio(u: UsuarioRelatorio, sp: ParamsUrl, agora: Date): ContextoRelatorio {
   const soTecnicoId = tecnicoQueVeSoODele(u);
   const filtros = lerFiltros(sp, agora);
-  return { empresaId: u.empresaId, quem: u, soTecnicoId, agora, filtros: soTecnicoId ? { ...filtros, tecnicoId: soTecnicoId } : filtros };
+  return { empresaId: u.empresaId, quem: u, soTecnicoId, agora, filtros: soTecnicoId ? { ...filtros, tecnicoIds: [soTecnicoId] } : filtros };
 }
 
 /** O filtro das OS da tela: a empresa, o escopo de quem vê e o cliente. A solicitação ainda pendente não é atividade. */
@@ -56,6 +56,9 @@ export function whereOs(ctx: ContextoRelatorio): Prisma.OrdemServicoWhereInput {
 /** `tipo` = o id do tipo de OS, ou SEM_TIPO */
 export const whereTipo = (tipo: string | null): Prisma.AtividadeOsWhereInput => (!tipo ? {} : { tipoOsId: tipo === SEM_TIPO ? null : tipo });
 
+/** O filtro Tipos de OS da tela: qualquer um deles; sem nenhum, todos */
+export const whereTipos = (tipos: readonly string[]): Prisma.AtividadeOsWhereInput => (tipos.length ? { OR: tipos.map(whereTipo) } : {});
+
 /* ───────── a OS ───────── */
 
 const VIVA = { status: { not: "CANCELADA" } } satisfies Prisma.AtividadeOsWhereInput;
@@ -69,11 +72,13 @@ export function whereTipoDaOs(tipo: string | null): Prisma.OrdemServicoWhereInpu
   return { OR: [{ tipoOsId: tipo }, { tipoOsId: null, atividades: { some: { ...VIVA, tipoOsId: tipo } } }] };
 }
 
+export const whereTiposDaOs = (tipos: readonly string[]): Prisma.OrdemServicoWhereInput => (tipos.length ? { OR: tipos.map(whereTipoDaOs) } : {});
+
 /** O período em dias civis, para a coluna que guarda só o dia */
 export const diasDoPeriodo = (ctx: ContextoRelatorio) => periodoDiaCivil(ctx.filtros.periodo.dias?.de, ctx.filtros.periodo.dias?.ate);
 
-/** A OS do colaborador: aquela em que ele está em uma atividade */
-export const whereOsDoColaborador = (tecnicoId: string | null): Prisma.OrdemServicoWhereInput => (tecnicoId ? { atividades: { some: whereColaborador(tecnicoId) } } : {});
+/** As OS dos colaboradores: aquelas em que um deles está em uma atividade; sem nenhum, todas */
+export const whereOsDosColaboradores = (ids: readonly string[]): Prisma.OrdemServicoWhereInput => (ids.length ? { atividades: { some: whereColaboradores(ids) } } : {});
 
 /** O endereço que o mapa consegue mostrar (a regra do Mapa: 0,0 não é endereço) */
 export const LOCAL_NO_MAPA = { latitude: { not: null }, longitude: { not: null }, NOT: { latitude: 0, longitude: 0 } } satisfies Prisma.UnidadeWhereInput;
