@@ -11,7 +11,7 @@ import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from 
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
-import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
+import { quantidadeDaLinha, round2, totalDaLinhaDaFatura, totalDoItem, totalDoUnitario, unitarioDoTotal, type LinhaGravada } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
@@ -32,6 +32,8 @@ export interface ItemTabela {
   valorTabela?: number;
   /** O preço já gravado no documento (mudar de volta para ele não pede motivo) */
   valorGravado?: number;
+  /** Fatura: a linha como está gravada (o total aprovado fica enquanto quantidade e unitário não mudam) */
+  gravada?: LinhaGravada | null;
   /** E3.3 (serviço): snapshot dos materiais/peças da linha; com eles, `valorUnitario` é o BASE e o total = base + ajuste */
   materiais?: MaterialOrcamento[];
   /** E3.3: o total digitado na mão vale (não segue base + ajuste) */
@@ -378,7 +380,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   }
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
-  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDoUnitario(it.quantidade, it.valorUnitario));
+  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDaLinhaDaFatura(it));
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (

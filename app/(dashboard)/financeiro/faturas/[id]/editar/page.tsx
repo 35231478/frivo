@@ -43,10 +43,10 @@ export default async function EditarMedicaoPage({ params }: { params: Promise<{ 
 
   const servicosItens = medicao.itens
     .filter((it) => it.tipo === "SERVICO")
-    .map((it) => ({ id: it.id, catalogoId: it.servicoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), observacao: it.observacao }));
+    .map((it) => ({ id: it.id, catalogoId: it.servicoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), gravada: { quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal) }, observacao: it.observacao }));
   const produtosItens = medicao.itens
     .filter((it) => it.tipo === "PRODUTO")
-    .map((it) => ({ id: it.id, catalogoId: it.produtoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), observacao: it.observacao }));
+    .map((it) => ({ id: it.id, catalogoId: it.produtoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), gravada: { quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal) }, observacao: it.observacao }));
 
   return (
     <ProtegerSaida><MedicaoForm
