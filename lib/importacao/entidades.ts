@@ -31,6 +31,7 @@ import {
   AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
   OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
+import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveHojeBR } from "@/lib/fuso";
 import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
@@ -321,6 +322,20 @@ function msgSoFornecedor(doc: string, ctx: ContextoImportacao): string | undefin
   return f ? `cnpj_cpf: ${formatarDocumento(doc)} é do fornecedor “${f}”, não de um cliente.` : undefined;
 }
 /** O cliente da linha, pelo documento (só da empresa da sessão). */
+/** O relatório de contas a receber do sistema anterior traz só o nome do cliente: a linha o acha pelo nome do cadastro */
+const APELIDOS_NOME_CLIENTE = ["nome_do_cliente", "nome_cliente", "cliente", "razao_social"];
+const COLUNA_NOME_CLIENTE: ColunaImportacao = { chave: "nome_do_cliente", titulo: "nome_do_cliente", exemplo: "", apelidos: APELIDOS_NOME_CLIENTE.slice(1), ajuda: "Nome do cliente, como está no cadastro, para a linha sem CNPJ/CPF" };
+/** O CNPJ/CPF da linha ou, sem ele, o do cliente com aquele nome (o nome de um cliente só). O cliente sem documento volta pelo nome */
+function documentoDoClientePeloNome(v: Record<string, Celula>, ctx: ContextoImportacao, erros: string[]): string | undefined {
+  const t = texto(v.cnpj_cpf) ?? texto(v.nome_do_cliente);
+  if (!t || !/\p{L}{2}/u.test(t) || /^[\d.,]+E\+?\d+$/i.test(t)) return t;
+  const k = chaveNome(t);
+  if (ctx.mapas?.clientesNomeAmbiguos?.has(k)) { erros.push(`cnpj_cpf: há mais de um cliente com o nome “${t}”. Preencha o CNPJ ou CPF.`); return undefined; }
+  if (clienteSemDocumentoPeloNome(t, ctx.mapas?.clientes)) return t;
+  const doc = ctx.mapas?.clientesNome?.get(k);
+  if (!doc) erros.push(`cnpj_cpf: nenhum cliente com o nome “${t}”. Importe os clientes antes ou preencha o CNPJ ou CPF.`);
+  return doc;
+}
 function lerCliente(v: Celula, erros: string[], ctx: ContextoImportacao) {
   // O documento de um cliente cadastrado vale como está gravado (também o antigo, com dígito que não confere)
   const cadastrado = ctx.mapas?.clientes?.get(digitos(texto(v) ?? "") || "-");
@@ -1441,13 +1456,13 @@ const receitas: DefImportacao = {
   soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
   avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
   colunas: [
-    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE] },
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
-    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento"] },
+    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento", ...APELIDOS_VALOR_ORIGINAL] },
     { chave: "vencimento", tipo: "data", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
     { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
-    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de receita ativa (Financeiro › Categorias). Obrigatória, como na Nova receita", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
-    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
+    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de receita ativa (Financeiro › Categorias). Obrigatória, como na Nova receita", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas", "categoria_1"] },
+    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro", "centro_de_custo_1"] },
     { chave: "conta_de_recebimento", titulo: "conta_de_recebimento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_recebimento"] },
     { chave: "forma_de_pagamento", titulo: "forma_de_pagamento", ajuda: "Forma de pagamento (opcional)", exemplo: "PIX", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_pagamento", "forma", "forma_de_recebimento", "meio_de_pagamento"] },
     { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que o cliente usa para identificar a cobrança, como o pedido de compra (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas receitas iguais do mesmo cliente`, exemplo: "PED-4521", apelidos: ["codigo_referencia", "referencia", "pedido", "pedido_de_compra"] },
@@ -1456,11 +1471,16 @@ const receitas: DefImportacao = {
     { chave: "data_do_recebimento", tipo: "data", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "data_de_pagamento", "pago_em"] },
     { chave: "contrato", titulo: "contrato", ajuda: AJUDA_CONTRATO_RECEITA, exemplo: "", apelidos: ["numero_contrato", "numero_do_contrato", "n_contrato", "no_contrato", "contrato_numero"] },
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE, ...COLUNAS_PARCELA_ANTERIOR],
   exportar: () => ({}),
   validar(v, ctx) {
     const erros: string[] = [];
-    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
-    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const parcela = lerParcela(v, v.data_do_recebimento, "data_do_recebimento");
+    if (parcela.cancelada) return { ok: false, rotulo: texto(v.descricao) ?? "", erros: [PARCELA_CANCELADA], fora: true };
+    erros.push(...parcela.erros);
+    const quem = documentoDoClientePeloNome(v, ctx, erros);
+    const semDocumento = clienteSemDocumentoPeloNome(quem, ctx.mapas?.clientes);
+    const doc = semDocumento || (quem === undefined && erros.length > parcela.erros.length) ? undefined : lerDocumento(quem ?? null, erros, true);
     const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     const soFornecedor = doc && !clienteId ? msgSoFornecedor(doc, ctx) : undefined;
     if (soFornecedor) erros.push(`${soFornecedor} Receita é de cliente: confira a linha (ou lance como despesa).`);
@@ -1468,7 +1488,7 @@ const receitas: DefImportacao = {
     const descricao = livre(v.descricao);
     if (!descricao) erros.push("descricao: obrigatória.");
     else if (descricao.length > MAX_DESCRICAO_RECEITA) erros.push(`descricao: no máximo ${MAX_DESCRICAO_RECEITA} caracteres.`);
-    const valor = lerValorReceita(v.valor, erros);
+    const valor = lerValorReceita(parcela.valor, erros);
     const vencimento = lerData(v.vencimento, "vencimento", erros);
     if (!texto(v.vencimento)) erros.push("vencimento: obrigatório.");
     // Competência vazia = o vencimento (o mesmo da repetição da Nova receita quando a competência não vem)
@@ -1487,7 +1507,7 @@ const receitas: DefImportacao = {
     if (nsu && nsu.length > MAX_NSU_RECEITA) erros.push(`nsu: no máximo ${MAX_NSU_RECEITA} caracteres.`);
     const observacao = pLivre(texto(v.observacao));
     if (observacao && observacao.length > MAX_OBSERVACAO_RECEITA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_RECEITA} caracteres.`);
-    const dataRecebimento = lerData(v.data_do_recebimento, "data_do_recebimento", erros);
+    const dataRecebimento = lerData(parcela.baixa, "data_do_recebimento", erros);
     if (baixaFutura(dataRecebimento, chaveHojeBR())) erros.push(msgBaixaFutura("data_do_recebimento"));
     if (dataRecebimento && !texto(v.conta_de_recebimento) && !contaBancariaId) erros.push(SEM_RECEBIMENTO_SEM_CONTA);
     // Virada: a mensalidade que o sistema antigo já cobrou entra ligada ao contrato e à competência (não cobra de novo)
@@ -1517,10 +1537,16 @@ const receitas: DefImportacao = {
     if (existente)
       // Importar a mesma planilha de novo (ou o resto dela) não é erro: a que já entrou fica de fora, com o número dela
       return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`], fora: true };
+    const contratosDoCliente = [...(ctx.mapas?.clienteDoContrato ?? [])].filter(([, c]) => c === clienteId).map(([id]) => ctx.mapas?.numeroDoContrato?.get(id) ?? "").filter(Boolean);
+    const mensalidade = dataRecebimento ? null : avisoDeMensalidade(v, descricao!, contratosDoCliente);
+    const avisos = [
+      // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
+      ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) ? [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] : []),
+      ...parcela.avisos, ...(mensalidade ? [mensalidade] : []),
+    ];
     return {
       ok: true, rotulo, chaves: [chave],
-      // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
-      ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) && { avisos: [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] }),
+      ...(avisos.length && { avisos }),
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
         formaPagamento: forma.valor, codigoReferencia, nsu, observacao, dataRecebimento,
@@ -1577,25 +1603,29 @@ const despesas: DefImportacao = {
   colunas: [
     { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de fluido refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
-    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00). O sinal de menos da planilha do Conta Azul (-154,00) é aceito", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento"] },
+    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00). O sinal de menos da planilha do Conta Azul (-154,00) é aceito", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento", ...APELIDOS_VALOR_ORIGINAL] },
     { chave: "vencimento", tipo: "data", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
     { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a despesa pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
-    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de despesa ativa (Financeiro › Categorias). Obrigatória, como na Nova despesa", exemplo: "Materiais Aplicados na Prestação de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
-    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
+    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de despesa ativa (Financeiro › Categorias). Obrigatória, como na Nova despesa", exemplo: "Materiais Aplicados na Prestação de Serviços", apelidos: ["categoria_financeira", "plano_de_contas", "categoria_1"] },
+    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro", "centro_de_custo_1"] },
     { chave: "conta_de_pagamento", titulo: "conta_de_pagamento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_pagamento"] },
     { chave: "forma_de_pagamento", titulo: "forma_de_pagamento", ajuda: "Forma de pagamento (opcional)", exemplo: "PIX", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_pagamento", "forma", "meio_de_pagamento"] },
     { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que identifica a despesa no fornecedor, como a nota ou o pedido (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas despesas iguais do mesmo fornecedor`, exemplo: "NF 98477", apelidos: ["codigo_referencia", "referencia", "nota", "numero_da_nota"] },
     { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_DESPESA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
     { chave: "data_do_pagamento", tipo: "data", titulo: "data_do_pagamento", ajuda: "Só para a despesa já paga (dd/mm/aaaa): registra o pagamento do valor inteiro, na conta de pagamento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_pagamento", "pago_em", "data_de_pagamento"] },
   ],
+  colunasLidas: COLUNAS_PARCELA_ANTERIOR.filter((c) => c.chave !== "origem_da_conta"),
   exportar: () => ({}),
   validar(v, ctx) {
     const erros: string[] = [];
+    const parcela = lerParcela(v, v.data_do_pagamento, "data_do_pagamento");
+    if (parcela.cancelada) return { ok: false, rotulo: texto(v.descricao) ?? "", erros: [PARCELA_CANCELADA], fora: true };
+    erros.push(...parcela.erros);
     const fornecedorId = lerFornecedor(v.fornecedor, ctx, erros);
     const descricao = livre(v.descricao);
     if (!descricao) erros.push("descricao: obrigatória.");
     else if (descricao.length > MAX_DESCRICAO_DESPESA) erros.push(`descricao: no máximo ${MAX_DESCRICAO_DESPESA} caracteres.`);
-    const valor = lerValorReceita(v.valor, erros, { saida: true });
+    const valor = lerValorReceita(parcela.valor, erros, { saida: true });
     const vencimento = lerData(v.vencimento, "vencimento", erros);
     if (!texto(v.vencimento)) erros.push("vencimento: obrigatório.");
     const competencia = lerData(v.data_de_competencia, "data_de_competencia", erros) ?? vencimento;
@@ -1611,7 +1641,7 @@ const despesas: DefImportacao = {
     if (codigoReferencia && codigoReferencia.length > MAX_CODIGO_REFERENCIA) erros.push(`codigo_de_referencia: no máximo ${MAX_CODIGO_REFERENCIA} caracteres.`);
     const observacao = pLivre(texto(v.observacao));
     if (observacao && observacao.length > MAX_OBSERVACAO_DESPESA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_DESPESA} caracteres.`);
-    const dataPagamento = lerData(v.data_do_pagamento, "data_do_pagamento", erros);
+    const dataPagamento = lerData(parcela.baixa, "data_do_pagamento", erros);
     if (baixaFutura(dataPagamento, chaveHojeBR())) erros.push(msgBaixaFutura("data_do_pagamento"));
     if (dataPagamento && !texto(v.conta_de_pagamento) && !contaBancariaId) erros.push(SEM_PAGAMENTO_SEM_CONTA);
 
@@ -1627,10 +1657,11 @@ const despesas: DefImportacao = {
     const existente = ctx.existentes.get(chave);
     if (existente)
       return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`], fora: true };
+    // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
+    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos];
     return {
       ok: true, rotulo, chaves: [chave],
-      // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
-      ...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) && { avisos: [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] }),
+      ...(avisos.length && { avisos }),
       dados: {
         fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
         formaPagamento: forma.valor, codigoReferencia, observacao, dataPagamento,
