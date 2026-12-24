@@ -85,7 +85,7 @@ Na rodada do PR 2346, o shard 7 passou dos 20 minutos e caiu sem teste vermelho.
 
 O que mudou: tempos de todos os 3.056 arquivos medidos de novo, sem o desconto vencido, e `atualizar-duracoes.mjs` desconta a velocidade de cada máquina. Nenhum teste saiu, e nenhum é pulado.
 
-O "Depois" é a previsão pelos tempos medidos. A primeira rodada com a divisão nova confirma.
+O "Depois" é a previsão pelos tempos medidos. Conferida em seis shards de uma rodada que não entrou na conta (PR 2347), a previsão nova errou até 4%, e a antiga até 27%. Falta a primeira rodada com a divisão nova.
 
 ## Playwright no robô: de 1 a 32 minutos (23/12/2026)
 
