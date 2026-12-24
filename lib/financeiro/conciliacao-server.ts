@@ -280,13 +280,13 @@ export async function candidatosDaConta(
   ]);
   // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
   const folha = semFolha ? await contasDeFolha(empresaId, [...pagamentos.map((p) => p.contaPagar.id), ...pagar.map((c) => c.id)], db) : new Set<string>();
-  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
+  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", razaoSocial: null, numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
     if (!realizadoNoDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
-    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: r.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(r.data), categoria: c.categoriaFinanceira?.nome ?? null,
       jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), lancamentoId: c.id });
   }
@@ -312,7 +312,7 @@ export async function candidatosDaConta(
   for (const c of receber) {
     const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id });
   }
   for (const c of pagar) {

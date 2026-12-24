@@ -64,6 +64,8 @@ export interface CandidatoFrivo {
   descricao: string;
   /** Cliente, fornecedor ou, na transferência, a outra conta */
   nome: string;
+  /** A razão social, quando o nome mostrado é o fantasia: o banco costuma escrever ela */
+  razaoSocial?: string | null;
   numero: string;
   href: string;
   /** A conta bancária gravada (null = "(Em branco)", só na conta em aberto) */
@@ -126,13 +128,29 @@ export function combina(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<Candid
 
 /** O que o banco escreve em qualquer linha: não diz de quem é o dinheiro */
 const PALAVRAS_DO_BANCO = new Set(["PIX", "TED", "DOC", "TEF", "TRANSF", "TRANSFERENCIA", "PAGAMENTO", "PAGTO", "PAG", "PGTO", "BOLETO", "COBRANCA", "TITULO",
-  "ENVIADO", "ENVIADA", "RECEBIDO", "RECEBIDA", "RECEBIMENTO", "DEBITO", "CREDITO", "CONTA", "BANCO", "LTDA", "EIRELI", "PARA", "DAS", "DOS", "COM"]);
+  "ENVIADO", "ENVIADA", "RECEBIDO", "RECEBIDA", "RECEBIMENTO", "DEBITO", "CREDITO", "CONTA", "BANCO", "LTDA", "EIRELI", "PARA", "DAS", "DOS", "COM",
+  "DEPOSITO", "DEP", "LIQ", "LIQUIDACAO", "CRED", "DEB", "DINHEIRO", "AUTOMATICO", "AUTOMATICA", "INTERNET", "ELETRONICO", "ELETRONICA", "AGENCIA", "CORRENTE",
+  "SISPAG", "FORNECEDOR", "FORNECEDORES", "CLIENTE", "BOLETOS", "TITULOS", "VALOR", "REF", "SERVICO", "SERVICOS", "COMERCIO"]);
 const palavrasDoTexto = (s: string) => [...new Set(chaveDaDescricao(s).split(" "))].filter((t) => t.length >= 3 && !PALAVRAS_DO_BANCO.has(t));
 
 /** Quantas palavras da descrição do banco aparecem no nome ou na descrição do lançamento (o banco corta nomes longos) */
 export function palavrasEmComum(linha: Pick<LinhaBanco, "descricao">, c: Pick<CandidatoFrivo, "descricao" | "nome">): number {
   const doFrivo = palavrasDoTexto(`${c.nome} ${c.descricao}`);
   return palavrasDoTexto(linha.descricao).filter((t) => doFrivo.some((f) => f === t || (t.length >= 4 && f.startsWith(t)))).length;
+}
+
+/**
+ * O nome que o banco escreveu é o do lançamento? CONFERE: a maior parte das palavras do banco está no lançamento, ou o
+ * nome do cliente (ou fornecedor) inteiro está na linha. SEM_NOME: o banco não disse de quem é ("DEPOSITO", "PIX
+ * RECEBIDO"). OUTRO: o banco escreveu um nome que não é o do lançamento, e só uma pessoa sabe se é a mesma conta.
+ */
+export function nomeConfere(linha: Pick<LinhaBanco, "descricao">, c: Pick<CandidatoFrivo, "descricao" | "nome" | "razaoSocial">): "CONFERE" | "SEM_NOME" | "OUTRO" {
+  const doBanco = palavrasDoTexto(linha.descricao);
+  if (!doBanco.length) return "SEM_NOME";
+  const nomes = `${c.nome} ${c.razaoSocial ?? ""}`;
+  if (palavrasEmComum(linha, { nome: nomes, descricao: c.descricao }) * 2 > doBanco.length) return "CONFERE";
+  const inteiro = (nome: string) => { const ps = palavrasDoTexto(nome); return ps.length > 0 && ps.every((f) => doBanco.some((t) => f === t || (t.length >= 4 && f.startsWith(t)))); };
+  return inteiro(c.nome) || inteiro(c.razaoSocial ?? "") ? "CONFERE" : "OUTRO";
 }
 
 /**
@@ -150,7 +168,7 @@ export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[
     let dMelhor = Infinity, nMelhor = 0;
     for (const c of candidatos) {
       if (usados.has(c.chave) || !combina(l, c, prefs)) continue;
-      const d = diasDoPar(l, c), n = palavrasEmComum(l, c);
+      const d = diasDoPar(l, c), n = palavrasEmComum(l, { nome: `${c.nome} ${c.razaoSocial ?? ""}`, descricao: c.descricao });
       const mesmoLado = melhor && ehAberto(melhor) === ehAberto(c);
       const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor : ehAberto(melhor)));
       if (ganha) { melhor = c; dMelhor = d; nMelhor = n; }
