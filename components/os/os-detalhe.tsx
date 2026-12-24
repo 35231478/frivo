@@ -33,7 +33,7 @@ import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
-import { situacaoDaOs } from "@/lib/edicao-contexto";
+import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import {
   TITULO_ABA, abasComPendencia, faltaNaAba, abasVisiveis, conversaDaAncora, destinoDoLink, destinoPermitido, linkDaAba, numeroDaAba,
   type AbaOs, type ConversaOs, type DestinoDoLink,
@@ -86,6 +86,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [os, setOs] = useState(initialOs);
   // router.refresh() traz a OS de novo do servidor (status automático, histórico): a central acompanha
   useEffect(() => { setOs(initialOs); }, [initialOs]);
+  /** "Escolher o local" na Geral abre o mesmo "Editar a OS" do lápis do topo */
+  const [pedidoDeEdicao, setPedidoDeEdicao] = useState(0);
   const { pode } = usePermissoes();
   const modulos = useModulos();
   // Loja de Módulos: com o Financeiro desligado a OS não fatura nem gera medição (o histórico fica na aba Cobrança)
@@ -385,7 +387,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("cobranca"); } }}
-        pedidoAceite={pedidoAceite}
+        pedidoAceite={pedidoAceite} pedidoDeEdicao={pedidoDeEdicao}
       />
 
       {erroAcao && (
@@ -418,7 +420,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           )}
           {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
           <ResumoDaOs os={os} />
-          <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+          <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
+            onEscolherLocal={pode("ordens", "editar") && os.status !== "CANCELADA" && !motivoDaTrava(situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })) ? () => setPedidoDeEdicao((n) => n + 1) : undefined} />
           <DadosDaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}
           <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos.texto} dados="mais-informacoes" abertoInicial={prazosAberto}>
