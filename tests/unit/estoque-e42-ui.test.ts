@@ -164,7 +164,7 @@ describe("E4.2 — a amarra em Configurações", () => {
     const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para concluir a OS"]');
     expect(dica).toBeTruthy();
     const balao = document.getElementById(dica!.getAttribute("aria-describedby")!);
-    expect(txt(balao)).toBe("Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava.");
+    expect(txt(balao)).toBe("Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Faturar e Gerar medição também esperam a devolução da sobra. Desligado: a OS mostra o que falta, mas não trava.");
     const sw = rotulo!.querySelector<HTMLInputElement>("input[type='checkbox'], button[role='switch']");
     expect(sw).toBeTruthy();
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("false");

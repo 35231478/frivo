@@ -54,6 +54,8 @@ interface Proposta {
   pendencias: Pendencia[];
   avisos: string[];
   informacoesComplementares: string | null;
+  /** O peso dos produtos (cadastro × quantidade); null = falta o de algum */
+  pesos?: { pesoLiquido: number | null; pesoBruto: number | null };
 }
 export interface CceTela { id: string; sequencia: number; correcao: string; status: string; motivo: string | null; criadoEm: string }
 export interface NotaNfeTela {
@@ -234,6 +236,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const pedido = useRef(0);
   /** A 1ª proposta desta abertura (as sugestões da venda entram uma vez) */
   const primeira = useRef(true);
+  /** O peso digitado na nota vale; até lá, acompanha o dos produtos */
+  const pesoDigitado = useRef(false);
 
   const entrada = useCallback(() => ({
     origem, naturezaId, serieId,
@@ -255,7 +259,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   // Abre do zero a cada vez
   useEffect(() => {
     if (!aberto) return;
-    primeira.current = true;
+    primeira.current = true; pesoDigitado.current = false;
     setProposta(null); setErro(""); setEnviada(null); setNaturezaId(null); setSerieId(null); setFrete(null); setDesconto(null);
     setTransporte(TRANSPORTE_VAZIO); setVerTransporte(false); setInfo(null);
     setLinhas([{ chave: ++seq.current, produtoId: "", quantidade: 1, valorUnitario: null }]);
@@ -278,6 +282,12 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
         setSerieId((v) => v ?? d.serieId);
+        if (!pesoDigitado.current && d.pesos) {
+          const emCampo = (v: number | null) => (v == null ? "" : String(v).replace(".", ","));
+          const pesoLiquido = emCampo(d.pesos.pesoLiquido), pesoBruto = emCampo(d.pesos.pesoBruto);
+          setTransporte((t) => (t.pesoLiquido === pesoLiquido && t.pesoBruto === pesoBruto ? t : { ...t, pesoLiquido, pesoBruto }));
+          if (pesoLiquido || pesoBruto) setVerTransporte(true);
+        }
         // O frete digitado na venda já vem na nota, por conta do emitente até a pessoa mudar
         if (primeira.current && d.valores?.valorFrete > 0) {
           setFrete(d.valores.valorFrete);
@@ -315,7 +325,10 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const serie = proposta?.series.find((s) => s.id === serieId);
   const editaLinhas = origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem === false;
   const podeEmitir = !!proposta && !proposta.pendencias.length && !carregando && !!proposta.itens.length;
-  const tp = (k: keyof Transporte) => (e: React.ChangeEvent<HTMLInputElement>) => setTransporte((t) => ({ ...t, [k]: e.target.value }));
+  const tp = (k: keyof Transporte) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (k === "pesoLiquido" || k === "pesoBruto") pesoDigitado.current = true;
+    setTransporte((t) => ({ ...t, [k]: e.target.value }));
+  };
 
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Emitir NF-e de produto" tamanho="lg">

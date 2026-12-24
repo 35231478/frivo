@@ -708,8 +708,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "larguraCm", grupo: GRUPO_MEDIDAS, label: "Largura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "alturaCm", grupo: GRUPO_MEDIDAS, label: "Altura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "volumeM3", grupo: GRUPO_MEDIDAS, label: "Volume (m³)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000" },
+      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
+      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade, com a embalagem. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
       ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
@@ -1261,6 +1261,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
       },
       {
+        // Fotos mínimas por equipamento (lib/tecnico/fotos-minimas): 0 desliga o lado; vazio = o padrão (1)
+        key: "fotosAntesMinimo", label: "Fotos de antes por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.antes),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
+        key: "fotosDepoisMinimo", label: "Fotos de depois por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.depois),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
         // A17: o passo "Materiais" do Concluir no app (lib/tecnico/materiais-concluir). Vazio = o padrão pela aba Materiais
         // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
         key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
@@ -1307,7 +1316,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
-      // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
+      // fábrica, 1)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
       descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,

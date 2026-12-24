@@ -300,6 +300,22 @@ export async function respostaPortaoConferencia(empresaId: string, quem: QuemVe,
 }
 
 /**
+ * O mesmo portão para muitas OS de uma vez (Faturar o mês): a mensagem de cada OS que ainda espera a conferência; a que
+ * não está no mapa segue. Vale para a empresa toda (a fila inteira, sem o escopo de quem fatura): a OS é da empresa.
+ */
+export async function travasFaturarConferencia(empresaId: string, ordens: { id: string; dataConclusao: Date | null }[]): Promise<Map<string, string>> {
+  const saida = new Map<string, string>();
+  if (!ordens.length) return saida;
+  const cfg = await configConferencia(empresaId);
+  if (!cfg.ligada || !cfg.faturarEspera) return saida;
+  const naFila = new Set(await idsNaFila(empresaId, {}, "pendentes", cfg));
+  for (const o of ordens) {
+    if (naFila.has(o.id) && faturarEsperaConferencia(cfg, "A_CONFERIR", o.dataConclusao, cfg.desde)) saida.set(o.id, MSG_FATURAR_ESPERA_CONFERENCIA);
+  }
+  return saida;
+}
+
+/**
  * Parte 5a: QUEM CONFERE nesta empresa (o selo "Com … para conferir" da OS, para quem não confere). Conta quem tem
  * "Conferir materiais" pelo perfil; o administrador master pode tudo, mas só entra quando ninguém mais tem a permissão
  * (senão o selo diria sempre "o administrativo"). Usuários ativos, em ordem de nome.

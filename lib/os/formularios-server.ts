@@ -105,10 +105,11 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     where: { formularioId: { in: formularioIds }, formulario: { empresaId } }, orderBy: { ordem: "asc" },
     select: {
       id: true, formularioId: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, pontos: true,
-      condicoes: { select: { campoOrigemId: true, operador: true, valor: true } }, formulario: { select: { nome: true } },
+      condicoes: { select: { campoOrigemId: true, operador: true, valor: true } }, formulario: { select: { nome: true, avaliado: true } },
     },
   }) : [];
-  const pontosDoCampo = new Map(comPontos.map((c) => [c.id, c.pontos]));
+  // Os pontos só valem no "Formulário avaliado", como no relatório de pontuação; desligado, ficam gravados e não aparecem
+  const pontosDoCampo = new Map(comPontos.map((c) => [c.id, c.formulario.avaliado ? c.pontos : null]));
   const formsDaAtividade = agrupar(daAtividade, (r) => `${r.atividadeId}:${r.formulario.id}`);
   // "Visibilidade: Interno" no cadastro do formulário vale por cima do que está marcado na OS
   const internos = new Set([...doEquipamento.map((r) => ({ id: r.formularioId, v: r.formulario.visibilidade })), ...daAtividade.map((r) => ({ id: r.formulario.id, v: r.formulario.visibilidade }))].flatMap((r) => (r.v === "INTERNO" ? r.id : [])));

@@ -25,6 +25,7 @@ import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { finalidadeDaNatureza, formatarNcm, naturezaDeVenda, tributacaoDoItem, type NaturezaDaRegra } from "@/lib/nfe/fiscal-produto";
 import { garantirNaturezas, regrasDaEmpresa } from "@/lib/nfe/fiscal-produto-server";
+import { MAX_PESO_NFE } from "@/lib/nfe/entrada-nfe";
 import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import { naturezaSugerida } from "@/lib/nfe/natureza-sugerida";
@@ -239,6 +240,19 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
   return { itens, proposta, observacoes };
 }
 
+/** O peso do cadastro vezes a quantidade. Falta o de algum produto: em branco (a soma parcial sairia errada na nota) */
+async function pesosDosProdutos(empresaId: string, linhas: { produtoId: string | null; quantidade: number }[]) {
+  const ids = [...new Set(linhas.flatMap((l) => l.produtoId ?? []))];
+  const produtos = ids.length ? await prisma.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, pesoLiquidoKg: true, pesoBrutoKg: true } }) : [];
+  const porId = new Map(produtos.map((p) => [p.id, p]));
+  const peso = (campo: "pesoLiquidoKg" | "pesoBrutoKg") => {
+    const v = linhas.map((l) => { const p = l.produtoId ? porId.get(l.produtoId) : undefined; return p?.[campo] == null ? null : Number(p[campo]) * l.quantidade; });
+    const total = v.reduce<number>((t, x) => t + (x ?? 0), 0);
+    return v.length && v.every((x) => x != null) && total <= MAX_PESO_NFE ? Math.round(total * 1000) / 1000 : null;
+  };
+  return { pesoLiquido: peso("pesoLiquidoKg"), pesoBruto: peso("pesoBrutoKg") };
+}
+
 /* ───────── Proposta (a tela antes de emitir) ───────── */
 
 export interface EntradaNfe {
@@ -280,7 +294,8 @@ export async function montar(empresaId: string, e: EntradaNfe) {
   const editado = e.informacoesComplementares ?? null;
   const informacoes = juntarInformacoes(editado ?? natureza?.informacoesComplementares, [...observacoes, ...(editado === null && carga.observacaoNota?.trim() ? [carga.observacaoNota.trim()] : [])]);
   const valores = valoresDaNota(proposta.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario })), e.valorFrete ?? carga.frete, e.valorDesconto ?? (e.linhas ? 0 : carga.desconto));
-  const transporte: TransporteNfe = e.transporte ?? { modalidadeFrete: valores.valorFrete > 0 ? 0 : 9 };
+  const pesos = await pesosDosProdutos(empresaId, linhas);
+  const transporte: TransporteNfe = e.transporte ?? { modalidadeFrete: valores.valorFrete > 0 ? 0 : 9, ...pesos };
 
   const pendencias: Pendencia[] = [
     ...emitente.pendencias,
@@ -297,7 +312,7 @@ export async function montar(empresaId: string, e: EntradaNfe) {
   if (carga.valorReceita != null && linhas.length && Math.abs(valores.valorTotal - carga.valorReceita) >= 0.01) {
     avisos.push(`O total da nota (${formatarMoeda(valores.valorTotal)}) é diferente do valor da receita (${formatarMoeda(carga.valorReceita)}).`);
   }
-  return { carga, emitente, destinatario, natureza, naturezasTodas, series, escolhaSerie, itens, proposta, valores, transporte, pendencias, avisos, informacoes };
+  return { carga, emitente, destinatario, natureza, naturezasTodas, series, escolhaSerie, itens, proposta, valores, transporte, pesos, pendencias, avisos, informacoes };
 }
 
 /** Os produtos informados na tela (só os da empresa; quantidade e preço positivos) */
@@ -330,6 +345,7 @@ export async function propostaNfe(empresaId: string, e: EntradaNfe) {
     pendencias: m.pendencias,
     avisos: m.avisos,
     informacoesComplementares: m.informacoes,
+    pesos: m.pesos,
     ambiente: AMBIENTE_NFE_LIBERADO,
   };
 }

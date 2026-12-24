@@ -228,7 +228,7 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
   it("a chave “Obrigatório para concluir” que falha volta e mostra o erro (antes revertia calada)", async () => {
     await abrirVinculos();
     respostas["PUT /api/tipos-equipamento/te1/formularios/v1"] = "rede";
-    const chave = $("button[title='Obrigatório para concluir a visita']");
+    const chave = $("button[title='Obrigatório ao concluir']");
     await clicar(chave);
     expect(texto($("[data-erro-vinculos]"))).toContain("Sem conexão");
     expect(chave!.className).not.toContain("bg-success-50");

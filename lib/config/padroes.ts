@@ -7,13 +7,16 @@ export const PADRAO_CADASTRO_CLIENTES = {
 } as const;
 
 export const PADRAO_REGRAS_OS = {
-  osAndamentoAoVivo: true, aceitePedirAvaliacao: true, osExigirPrestacaoMaterial: false, osPrevistoDoOrcamento: true,
+  osAndamentoAoVivo: true, aceitePedirAvaliacao: true, osExigirPrestacaoMaterial: false, osPrevistoDoOrcamento: true, garantiaServicoDias: 90,
 } as const;
 
 export const PADRAO_MATERIAIS_CAMPO = {
   conferirMateriais: true, conferenciaQuais: "TODAS", faturarEsperaConferencia: true, materiaisToleranciaPct: 50, controlarEstoqueVeiculo: false,
   bloquearEstoqueNegativo: false, aprovarInventario: false,
 } as const;
+
+/** Os prazos de aviso (Etapas com prazo): a garantia do equipamento, a da obra, a medição fora da faixa e os documentos do veículo */
+export const PADRAO_PRAZOS_AVISO = { garantiaEquipamentoAvisoDias: 30, garantiaObraAvisoDias: 30, foraDaFaixaDias: 30, veiculoAvisoDias: 30 } as const;
 
 /** O portal: a cor, a logo e a mensagem nascem vazias (a cor do Frivo, a logo da empresa, sem mensagem) */
 export const PADRAO_PORTAL = { portalAceiteObrigatorio: false, preventivaToleranciaDias: 0, portalVideosPorChamado: 5, portalVideosPorDia: 10 } as const;
