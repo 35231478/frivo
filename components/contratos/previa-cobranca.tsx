@@ -6,6 +6,7 @@ import { Dica } from "@/components/ui/dica";
 import { formatarMoeda } from "@/lib/utils";
 import { resumoRetencoes, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface PreviaCobranca {
   servico: { id: string; nome: string; codigo: string | null; ativo: boolean };
@@ -86,7 +87,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
         <p data-previa-pendencias className="flex flex-wrap items-center gap-1 text-xs text-atencao-texto">
           <AlertTriangle className="h-3.5 w-3.5" />
           Para a nota sair, falta no serviço: {previa.pendenciasNfse.join(" e ")}.
-          <a href="/configuracoes/servicos" className="font-medium underline">Abrir Configurações › Serviços</a>
+          <LinkSePode semAcesso={null} href="/configuracoes/servicos" className="font-medium underline">Abrir Configurações › Serviços</LinkSePode>
         </p>
       )}
     </div>

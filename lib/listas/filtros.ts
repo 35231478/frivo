@@ -13,7 +13,7 @@ import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-r
 import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
-import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -27,6 +27,7 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -95,7 +96,7 @@ export const whereSemAgendamento = () => ({
  * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
  * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
  */
-const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
+const SEM_RECORTE_OS = ["busca", "numero", "localizacao", "cep", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
 
 /** Com qualquer um dos marcadores escolhidos ("m1,m2") */
 const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
@@ -197,14 +198,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = [
-      { numero: { contains: sp.busca, mode: "insensitive" } },
-      { chamadoNumero: { contains: sp.busca, mode: "insensitive" } },
-      { descricao: { contains: sp.busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
-      // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
-      { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(sp.busca);
   }
   return where;
 }
@@ -606,7 +600,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (chips.length) and.push({ OR: chips });
   // Cancelados fora da lista padrão (continuam existindo; já saem dos cards/totais). O chip "Cancelado"
   // ou "Mostrar cancelados" os traz de volta.
-  if (!statusSel.includes("CANCELADO") && !mostrarCancelados(sp)) and.push({ status: { not: "CANCELADO" } });
+  if (!statusSel.includes("CANCELADO") && !mostrarCancelados(sp)) and.push(sp.boleto === BOLETO_PROBLEMA ? condForaCanceladasSemPagamento() : { status: { not: "CANCELADO" } });
   const card = condCardReceber(sp.card ?? "", agora);
   if (card) and.push(card);
   if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));

@@ -5,8 +5,10 @@ import {
   arquivoEstoque, giroEAbc, hrefGiro, hrefMovimentacoes, resumoMovimentacoes, tabelaGiro, tabelaMovimentacoes, type MovGiro, type ProdutoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 
+/** Cada lançamento vale pelo custo da hora dele: aqui, o mesmo do começo ao fim */
+const CUSTO: Record<string, number | null> = { P1: 10, P2: 2, P3: 6, P4: null, P5: 5, P6: 1, P7: 3 };
 const produto = (id: string, custoMedio: number | null): ProdutoGiro => ({ id, nome: id, codigo: null, unidade: "un", categoria: null, custoMedio });
-const mov = (produtoId: string, dia: string, tipo: MovGiro["tipo"], quantidade: number, saldoApos: number): MovGiro => ({ produtoId, dia, tipo, quantidade, saldoApos });
+const mov = (produtoId: string, dia: string, tipo: MovGiro["tipo"], quantidade: number, saldoApos: number): MovGiro => ({ produtoId, dia, tipo, quantidade, saldoApos, valor: CUSTO[produtoId] == null ? null : Math.abs(quantidade) * CUSTO[produtoId]! });
 
 /*
  * Período 01 a 10/03/2026 (10 dias), hoje 10/03. Conferido à mão:
@@ -112,11 +114,11 @@ describe("Giro e curva ABC", () => {
 describe("Movimentações", () => {
   it("o resumo por tipo conta os movimentos e soma o valor dos que têm custo; o custo some para quem não vê", () => {
     const res = resumoMovimentacoes([
-      { tipo: "ENTRADA", quantidade: 40, custoUnitario: 10 }, { tipo: "ENTRADA", quantidade: 2.5, custoUnitario: 3.3333 },
-      { tipo: "SAIDA", quantidade: -30, custoUnitario: null }, { tipo: "RESERVA", quantidade: 5, custoUnitario: null },
+      { tipo: "ENTRADA", quantidade: 40, valor: 400 }, { tipo: "ENTRADA", quantidade: 2.5, valor: 8.33 },
+      { tipo: "SAIDA", quantidade: -30, valor: 300 }, { tipo: "SAIDA", quantidade: 10, valor: 100 }, { tipo: "RESERVA", quantidade: 5, valor: null }, { tipo: "AJUSTE", quantidade: -1, valor: 10 },
     ]);
-    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 1, 0], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 0, 0]]);
-    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
+    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 2, 200], ["Transferência", 0, 0], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 1, -10]]);
+    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, locais: null, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
     const com = tabelaMovimentacoes([linha], res, { rotuloPeriodo: "março de 2026", tipo: "SAIDA", origem: "OS", comCusto: true, arquivo: "x" });
     expect(com.filtros).toEqual(["Período: março de 2026", "Tipo: Saída", "Origem: Ordem de serviço"]);
     expect(com.secoes[0].linhas[0].celulas).toEqual(["12 · Gás", "03/03/2026, 10:05", "Saída", "Ordem de serviço", -2, "kg", 8, null, null, "Ana", "OS 7"]);

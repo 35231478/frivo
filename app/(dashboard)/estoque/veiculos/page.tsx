@@ -1,3 +1,4 @@
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -16,6 +17,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { TransferirVeiculo, type ProdutoTransferencia } from "@/components/estoque/transferir-veiculo";
+import { AcoesVeiculoEstoque } from "@/components/estoque/acoes-veiculo";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -49,6 +51,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   if (!pode(u.permissoes, "estoque", "visualizar", u.role)) redirect("/sem-permissao");
   const podeTransferir = pode(u.permissoes, "estoque", "gerenciar", u.role);
+  const podeInventario = pode(u.permissoes, "estoque", "aprovarContagem", u.role);
   const ligado = await controlaEstoqueVeiculo(u.empresaId);
 
   if (!ligado) {
@@ -78,14 +81,14 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
             <PrimeiraVez frase="Nenhum veículo cadastrado." acao={pode(u.permissoes, "veiculos", "gerenciar", u.role) && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />
           ) : (
             <TabelaPro
-              tela="estoque-veiculos"
+              tela="estoque-veiculos" colunasNoCabecalho
               atributos={{ "data-tabela-veiculos": true }}
               quebra="md"
               cartoes={
                 <ul className="divide-y divide-surface-border" data-cartoes>
                   {veiculos.map((v) => (
-                    <li key={v.id} data-veiculo-estoque={v.id}>
-                      <Link href={`/estoque/veiculos?veiculo=${v.id}`} className="flex items-start gap-3 px-4 py-3 hover:bg-surface-alt">
+                    <li key={v.id} data-veiculo-estoque={v.id} className="flex items-start gap-1 pr-2 hover:bg-surface-alt">
+                      <Link href={`/estoque/veiculos?veiculo=${v.id}`} className="min-w-0 flex-1 flex items-start gap-3 pl-4 py-3">
                         <Truck className="w-4 h-4 text-ink-subtle mt-0.5 shrink-0" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold text-ink">{v.rotulo}</p>
@@ -93,6 +96,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                           <p className="text-xs text-ink-subtle">Último movimento: {v.ultimoMovimento ? formatarData(v.ultimoMovimento) : "nenhum"}</p>
                         </div>
                       </Link>
+                      <div className="py-2 shrink-0"><AcoesVeiculoEstoque id={v.id} rotulo={v.rotulo} podeTransferir={podeTransferir} podeInventario={podeInventario} /></div>
                     </li>
                   ))}
                 </ul>
@@ -103,6 +107,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                 { id: "produtos", titulo: "Produtos", largura: 200 },
                 { id: "contagem", titulo: "Última contagem", largura: 140 },
                 { id: "movimento", titulo: "Último movimento", largura: 150 },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={veiculos.map((v) => ({
                 id: v.id,
@@ -124,6 +129,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                   ),
                   contagem: v.ultimaContagem ? formatarData(v.ultimaContagem) : vazio,
                   movimento: v.ultimoMovimento ? formatarData(v.ultimoMovimento) : vazio,
+                  acoes: <AcoesVeiculoEstoque id={v.id} rotulo={v.rotulo} podeTransferir={podeTransferir} podeInventario={podeInventario} comBotao />,
                 },
               }))}
             />
@@ -140,8 +146,8 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
   const produtosIda: ProdutoTransferencia[] = podeTransferir
     ? (await prisma.produto.findMany({
       where: { empresaId: u.empresaId, ativo: true, controlaEstoque: true }, orderBy: { nome: "asc" },
-      select: { id: true, codigo: true, nome: true, unidade: true, saldo: true },
-    })).map((p) => ({ id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), ...noVeiculo(itens.find((i) => i.produtoId === p.id)) }))
+      select: { id: true, codigo: true, sku: true, nome: true, unidade: true, saldo: true },
+    })).map((p) => ({ id: p.id, codigo: codigoDoProduto(p), nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), ...noVeiculo(itens.find((i) => i.produtoId === p.id)) }))
     : [];
   const produtosVolta: ProdutoTransferencia[] = itens
     .filter((i) => i.saldo == null || i.saldo > 0)
@@ -152,7 +158,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
       <Link href="/estoque/veiculos" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-veiculos><ArrowLeft className="w-4 h-4" /> Todos os veículos</Link>
       <CabecalhoLista
         titulo={veiculo.rotulo} total={itens.length} ajuda={<Dica rotulo="Estoque do veículo" lado="direita" texto={AJUDA} />}
-        novo={podeTransferir ? <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} /> : null}
+        novo={podeTransferir ? <TransferirVeiculo abertoAoEntrar={sp.transferir === "1"} veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} /> : null}
       />
       <p className="text-sm text-ink-muted -mt-1 inline-flex items-center gap-1.5" data-equipe-veiculo><Users className="w-4 h-4 text-ink-subtle" aria-hidden />{veiculo.equipe ?? "Sem equipe"}</p>
 
@@ -161,7 +167,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
           <PrimeiraVez frase="Nenhum material neste veículo." acao={podeTransferir && <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} />} />
         ) : (
           <TabelaPro
-            tela="estoque-veiculo-itens"
+            tela="estoque-veiculo-itens" colunasNoCabecalho
             atributos={{ "data-tabela-itens-veiculo": true }}
             quebra="md"
             cartoes={

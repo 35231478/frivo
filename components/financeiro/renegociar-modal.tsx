@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { FileText, Handshake } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -56,7 +57,8 @@ function CampoTotal({ total, onChange, desabilitado }: { total: number; onChange
   const [v, setV] = useState<number | null>(total);
   useEffect(() => { setV(total); }, [total]);
   const valer = () => { if (v && v > 0 && v !== total) onChange(v); else setV(total); };
-  return <InputDinheiro valor={v} onChange={setV} onBlur={valer} onKeyDown={(e) => { if (e.key === "Enter") valer(); }} disabled={desabilitado} aria-label="Total renegociado" data-total-renegociado />;
+  // O Enter aplica o total e fica no passo: sem o preventDefault, a tela o usaria para Continuar (e o Ctrl+Enter segue)
+  return <InputDinheiro valor={v} onChange={setV} onBlur={valer} onKeyDown={(e) => { if (e.key !== "Enter") return; valer(); if (!e.ctrlKey && !e.metaKey) e.preventDefault(); }} disabled={desabilitado} aria-label="Total renegociado" data-total-renegociado />;
 }
 
 const textoCancelarBoletos = (numeros: string[]) =>
@@ -237,7 +239,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
           )}
         </>
       )}>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
 
       {passo === 0 && (
         <>

@@ -180,7 +180,7 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
   });
 
   it("estoque: saldo, custo médio e situação iguais na lista, no cartão do celular, na ficha, no aviso e no orçamento; a planilha traz o saldo", async () => {
-    const { movimentar, listarEstoque, contarAlertas } = await import("@/lib/estoque/servidor");
+    const { movimentar, listarEstoque } = await import("@/lib/estoque/servidor");
     const { custosMedios } = await import("@/lib/estoque/custo");
     vi.setSystemTime(br("2026-12-31", "23:30"));
     const produto = (id: string, minimo: number | null) => prisma.produto.create({ data: { id, empresaId: "e1", nome: `Produto ${id}`, unidade: "m", valorPadrao: 20, controlaEstoque: true, estoqueMinimo: minimo } });
@@ -193,7 +193,7 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
     await prisma.movimentacaoEstoque.updateMany({ where: { produtoId: "tubo", tipo: "SAIDA" }, data: { data: br("2026-12-31", "23:30") } });
     const { itens } = await listarEstoque("e1", {}, { comCusto: true });
     expect(Object.fromEntries(itens.map((p: any) => [p.id, [p.saldo, p.custoMedio, p.situacao]]))).toEqual({ tubo: [8.667, 10.777, "abaixo"], filtro: [0, 5, "zerado"], gas: [-0.5, null, "negativo"] });
-    expect(await contarAlertas("e1")).toMatchObject({ semEstoque: 1, abaixo: 1, negativo: 1 });
+    expect((await listarEstoque("e1", {})).contagemSituacao).toMatchObject({ semEstoque: 1, abaixo: 1, negativo: 1 });
     // O mesmo custo nos orçamentos, na contagem e na composição (R$ por unidade)
     expect((await custosMedios("e1", ["tubo"])).get("tubo")).toBe(10.777);
     expect((await chamar("estoque/custos", "GET", undefined, {}, "?ids=tubo,filtro,gas")).json.custos).toEqual({ tubo: 10.777, filtro: 5 });

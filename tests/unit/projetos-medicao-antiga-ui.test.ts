@@ -65,9 +65,9 @@ async function montar(elemento: React.ReactElement) {
 }
 
 const ANTIGAS = [
-  { id: "m1", numero: "MED-1", tipo: "ADICIONAL", avulsa: false, status: "APROVADA", valorLiquido: 12000, criadoEm: "2026-10-10T12:00:00.000Z" },
-  { id: "m3", numero: "MED-3", tipo: "FATURA_UNICA", avulsa: true, status: "PAGO", valorLiquido: 5000, criadoEm: "2026-10-20T12:00:00.000Z" },
-  { id: "m4", numero: "MED-4", tipo: "ADICIONAL", avulsa: false, status: "CANCELADA", valorLiquido: 300, criadoEm: "2026-10-21T12:00:00.000Z" },
+  { id: "m1", numero: "MED-1", tipo: "ADICIONAL", avulsa: false, status: "APROVADA", valorLiquido: 12000, criadoEm: "2026-10-10T12:00:00.000Z", dataAprovacao: null as string | null, semAprovacao: false },
+  { id: "m3", numero: "MED-3", tipo: "FATURA_UNICA", avulsa: true, status: "PAGO", valorLiquido: 5000, criadoEm: "2026-10-20T12:00:00.000Z", dataAprovacao: null as string | null, semAprovacao: false },
+  { id: "m4", numero: "MED-4", tipo: "ADICIONAL", avulsa: false, status: "CANCELADA", valorLiquido: 300, criadoEm: "2026-10-21T12:00:00.000Z", dataAprovacao: null as string | null, semAprovacao: false },
 ];
 async function antigas(permissoes: Permissoes, medicoes = ANTIGAS) {
   const [{ MedicoesAntigasObra }, { PermissoesProvider }] = await Promise.all([import("@/components/projetos/medicoes-antigas"), import("@/components/providers/permissoes-provider")]);
@@ -79,6 +79,14 @@ describe("a aba Financeiro da obra: o faturado pela medição antiga", () => {
     await antigas(permissoesTotais());
     expect($$("[data-medicao-antiga]").map((l) => l.getAttribute("data-medicao-antiga"))).toEqual(["MED-1", "MED-3", "MED-4"]);
     expect(texto($("[data-total-antigas]"))).toBe("R$ 17.000,00");
+    // O mesmo nome e a mesma situação da tela de Faturas: a avulsa liberada é "A emitir", não "Pedido recebido"
+    expect(texto($("[data-medicoes-antigas] h2"))).toBe("Faturado em Financeiro › Faturas");
+    expect(texto($("[data-medicao-antiga='MED-3'] a"))).toBe("Fatura 3");
+    await antigas(permissoesTotais(), [
+      { ...ANTIGAS[1], status: "PC_RECEBIDO" }, { ...ANTIGAS[0], status: "PC_RECEBIDO", dataAprovacao: "2026-10-11T12:00:00.000Z" }, { ...ANTIGAS[0], id: "m9", numero: "MED-9", status: "PC_RECEBIDO", semAprovacao: true },
+    ]);
+    expect($$("[data-medicao-antiga]").map((l) => texto(l.children[2]))).toEqual(["A emitir", "Aprovada", "Liberada"]);
+    await antigas(permissoesTotais());
     expect($("[data-medicao-antiga='MED-1'] a")?.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect($("[data-medicao-antiga='MED-3'] a")?.getAttribute("href")).toBe("/financeiro/faturas/m3");
     await antigas(montarPermissoes({ projetos: ["visualizar"] }));

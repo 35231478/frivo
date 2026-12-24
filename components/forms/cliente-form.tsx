@@ -8,7 +8,6 @@ import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { clienteSchema, CODIGO_CADASTRO_MAX, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
 import { ehPessoaFisica, nomesAoTrocarTipo, nomesNoFormulario, nomesParaGravar } from "@/lib/clientes/nomes-formulario";
 import { SecaoCadastro } from "@/components/clientes/secao-cadastro";
@@ -72,6 +71,7 @@ import { FichaCliente } from "@/components/clientes/ficha-cliente";
 import type { ObraEntregueFicha } from "@/lib/projetos/entrega-server";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const DICA_PERFIS = "Cliente: OS, orçamentos, contratos e contas a receber. Fornecedor: contas a pagar e compras. Desmarcar não apaga nada.";
 const MOTIVO_SEM_PERFIL_FORNECEDOR = "Pede Financeiro › Fluxo de caixa ou Configurações › Gerenciar";
@@ -194,7 +194,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const soFornecedor = !initialData && !perfis.cliente;
   const podeCliente = pode("clientes", isEditing ? "editar" : "criar");
   const podeSalvar = soFornecedor ? podeFornecedor : podeCliente;
-  const [enviandoFornecedor, setEnviandoFornecedor] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // "Mesmo CPF/CNPJ abre o cadastro que já existe, nunca cria outro": o achado aparece embaixo do campo
   const [achado, setAchado] = useState<CadastroAchado | null>(null);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
@@ -340,6 +340,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     // A razão social (nome) da empresa mora em Informações fiscais; o nome da pessoa física, nos Dados gerais
     rhf: errors, abaDoCampo: (c) => (c === "nome" ? (ehPessoaFisica(tipoPessoa) ? "geral" : "fiscais") : CAMPO_SECAO[c]), abrirAba: abrirSecao,
   });
+  // "?campo=cep" (o botão do motivo da falha de uma nota): abre a seção do campo e deixa o cursor nele
+  const campoDoLink = searchParams.get("campo");
+  useEffect(() => {
+    if (!consulta && campoDoLink && (campoDoLink === "nome" || CAMPO_SECAO[campoDoLink])) erros.focar(campoDoLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
   // e o nome já digitado acompanha o campo obrigatório do novo tipo (nome completo ou nome fantasia)
   const tipoAnterior = useRef(tipoPessoa);
@@ -473,6 +479,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (perguntarAtualizarLocal(initialData!, data, localPrincipal)) payload.atualizarLocalPrincipal = await confirmar({ ...PERGUNTA_LOCAL_PRINCIPAL });
     }
 
+    if (!comecar()) return;
     try {
       const url = isEditing ? `/api/clientes/${initialData!.id}` : "/api/clientes";
       // Na edição, o que outra pessoa mudou no mesmo cadastro continua; o que as duas mudaram, pergunta
@@ -497,15 +504,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const saved = await res.json().catch(() => ({}));
       // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
       if (saved?.avisoPerfil) toast(saved.avisoPerfil, saved.perfilFornecedor?.acao === "recusado" ? "erro" : "info");
+      vaiSair();
       // Cadastro NOVO: aterrissa na ficha do criado (UX-2/E5): "Nova OS", contatos e locais seguem dali
       if (!isEditing && saved?.id) return abrirFichaCriada(`/clientes/${saved.id}?criado=1`);
-      marcarFormularioSalvo();
       // Em tela cheia, volta para onde a pessoa estava (a lista com os filtros ou a ficha)
       if (telaCheia) { toast("Cadastro salvo."); telaCheia.voltar({ salvo: true, recarregar: fichaHref }); return; }
       // Aberta por um link (fora do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo,
       // já no painel dela
       if (painel) { router.push(voltar.href); router.refresh(); } else window.location.assign(voltar.href);
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   // Tela única: marca/desmarca a etiqueta no formulário (pelo menos uma); só o salvar grava
@@ -544,11 +551,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const partesAoAbrir = useRef<ReturnType<typeof partesDoFornecedor> | null>(null);
   if (avulso && !partesAoAbrir.current) partesAoAbrir.current = partesDoFornecedor();
   async function salvarFornecedor() {
-    if (!podeSalvar || enviandoFornecedor) return;
+    if (!podeSalvar || salvando) return;
     erros.limparTudo();
     const v = getValues();
     if (empresa && !(v.nomeFantasia ?? "").trim()) { erros.validar({ nomeFantasia: "Informe o nome fantasia." }); return; }
-    setEnviandoFornecedor(true);
+    if (!comecar()) return;
     try {
       // A lista que a pessoa não mexeu não vai: o contato ou o marcador que outra pessoa pôs enquanto isso continua
       const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
@@ -561,11 +568,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         if (empresa && r?.campos?.nome) { r.campos.nomeFantasia = r.campos.nome; delete r.campos.nome; }
         erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return;
       }
-      marcarFormularioSalvo();
+      vaiSair();
       toast("Cadastro salvo.");
       if (telaCheia) telaCheia.voltar({ salvo: true }); else window.location.assign("/clientes?perfil=fornecedores");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
-    finally { setEnviandoFornecedor(false); }
+    finally { terminar(); }
   }
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
@@ -611,7 +618,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           cliente), o Cancelar dela: volta para onde a pessoa estava, com o mesmo aviso */}
       {telaCheia ? <SairDaTela aoSairFora={() => router.push(voltar.href)} className="min-h-[44px]" />
         : <Link href={voltar.href} className="btn-secondary min-h-[44px]" data-cancelar-cliente>Cancelar</Link>}
-      <Button type="button" variant="primary" className="min-h-[44px]" loading={isSubmitting || enviandoFornecedor} onClick={salvar} data-salvar-cliente>
+      <Button type="button" variant="primary" className="min-h-[44px]" loading={isSubmitting || salvando} onClick={salvar} data-salvar-cliente>
         <FileCheck className="w-4 h-4" /> Salvar
       </Button>
     </>
@@ -698,12 +705,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </section>
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
-                  <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
-                    {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
-                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
-                      titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
-                      onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
-                  </fieldset>
+                  {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
+                  <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                    titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
+                    onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                 </aside>
               </div>
               {/* Só o Frivo, no lugar natural, depois dos blocos do Field: a próxima manutenção combinada (retorno programado,
@@ -813,7 +818,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
         <SecaoCadastro {...secao("adicionais")} titulo="Informações adicionais" icone={<IdCard className="w-4 h-4" />}
           resumo={LABELS_SEGMENTO[watch("segmento") ?? ""]}>
-          <FormGrid cols={3}>
+          <FormGrid cols={4}>
             {!empresa && (
               <FormField label="Apelido" name="nomeFantasia">
                 <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
@@ -853,8 +858,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </div>
               </FormField>
             )}
-            {perfis.cliente && (
-              <FormGrid>
+            <FormGrid cols={4}>
+              {perfis.cliente && (<>
                 <FormField label="Optante pelo Simples Nacional?" dica="Ao marcar Sim, não há retenção de PIS, Cofins e CSLL nas notas de serviço deste cliente.">
                   <div className="flex gap-2" role="radiogroup" aria-label="Optante pelo Simples Nacional">
                     {[{ v: true, r: "Sim" }, { v: false, r: "Não" }].map((o) => (
@@ -880,9 +885,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     ))}
                   </div>
                 </FormField>
-              </FormGrid>
-            )}
-            <FormGrid>
+              </>)}
               <FormField label="Indicador de Inscrição estadual">
                 <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
                   <option value="CONTRIBUINTE">Contribuinte</option>
@@ -890,16 +893,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   <option value="NAO_CONTRIBUINTE">Não contribuinte</option>
                 </Select>
               </FormField>
-            </FormGrid>
-            <FormGrid>
               <FormField label="Inscrição estadual"><Input {...register("inscricaoEstadual")} placeholder="Isento ou número" /></FormField>
               <FormField label="Inscrição municipal"><Input {...register("inscricaoMunicipal")} placeholder="Número" /></FormField>
-            </FormGrid>
-            {perfis.cliente && (
-              <FormGrid>
+              {perfis.cliente && (
                 <FormField label="Inscrição SUFRAMA"><Input {...register("inscricaoSuframa")} placeholder="Número (Zona Franca)" /></FormField>
-              </FormGrid>
-            )}
+              )}
+            </FormGrid>
           </div>
         </SecaoCadastro>
 
@@ -908,7 +907,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         <SecaoCadastro {...secao("endereco")} titulo={soFornecedor ? "Endereço" : "Endereço principal"} icone={<MapPin className="w-4 h-4" />} dica={soFornecedor ? undefined : DICA_ENDERECO_PRINCIPAL}
           resumo={[watch("cidade"), watch("estado")].filter(Boolean).join(", ")}>
           <div className="space-y-4" data-endereco-principal>
-            <FormGrid cols={3}>
+            <FormGrid cols={4}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
               <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
@@ -918,15 +917,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
                 <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
               </FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
               <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
               <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
               {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
-              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
+              <FormField label="Cidade" name="cidade">
                 <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
                   onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
               </FormField>

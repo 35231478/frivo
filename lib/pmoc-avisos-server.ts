@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ACAO_AVISO, avisoDoPlano, detalheAviso, textoAviso, type TipoAviso } from "@/lib/pmoc-avisos";
+import { planosRenovadosEPublicados } from "@/lib/pmoc-renovacao-server";
 import { configPmoc, registrarHistorico } from "@/lib/pmoc-documento-server";
 
 export interface AvisoAtivo {
@@ -41,10 +42,12 @@ export async function avisosAtivos(empresaId: string, agora: Date = new Date(), 
       avisos: { select: { tipo: true, dataExpiracao: true, vistoEm: true } },
     },
   });
+  // 2º ano: com a próxima vigência já publicada, o plano que acaba não pede mais nada
+  const renovados = new Set(planos.length ? await planosRenovadosEPublicados(empresaId) : []);
   const out: AvisoAtivo[] = [];
   for (const p of planos) {
     const a = avisoDoPlano(p, diasAviso, agora);
-    if (!a) continue;
+    if (!a || renovados.has(p.id)) continue;
     const expira = dataISO(p.dataExpiracao)!;
     const gravado = p.avisos.find((x) => x.tipo === a.tipo && dataISO(x.dataExpiracao) === expira);
     if (gravado?.vistoEm) continue; // alguém já deu ciência deste aviso

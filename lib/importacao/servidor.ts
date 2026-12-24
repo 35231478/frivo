@@ -240,7 +240,8 @@ export async function carregarContexto(
         // A planilha só cadastra: o número que já existe vira erro na linha
         const cs = await prisma.contrato.findMany({
           where: { empresaId },
-          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
+          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true,
+            formaPagamento: true, servicoId: true, unidades: { select: { unidadeId: true } } },
         });
         // O contrato como está no Frivo: a linha igual fica de fora, a diferente diz o que mudou (lib/importacao/comparar)
         mapas.contratosNoFrivo = new Map();
@@ -252,6 +253,7 @@ export async function carregarContexto(
             clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
             valorMensal: c.valorMensal === null ? null : Number(c.valorMensal), dataInicio: c.dataInicio.toISOString().slice(0, 10),
             dataFim: c.dataFim ? c.dataFim.toISOString().slice(0, 10) : null, diaVencimento: c.diaVencimento,
+            formaPagamento: c.formaPagamento, servicoId: c.servicoId, unidadeIds: c.unidades.map((u) => u.unidadeId),
           }));
         }
       } else {
@@ -281,6 +283,7 @@ export async function carregarContexto(
       const cs = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } });
       mapas.gruposCategoria = new Map();
       mapas.categoriasPorNome = new Map();
+      mapas.categoriasSemTipo = new Map(cs.flatMap((c) => (!c.grupo && !c.tipo ? [[c.id, c.nome] as const] : [])));
       for (const c of cs) {
         const k = chaveNome(c.nome);
         if (c.grupo) { if (c.tipo) mapas.gruposCategoria.set(`${c.tipo}|${k}`, c.id); continue; }
@@ -291,7 +294,10 @@ export async function carregarContexto(
       break;
     }
     case "centros-custo": {
-      porNome(await prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }));
+      const cs = await prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, ativo: true } });
+      porNome(cs);
+      mapas.centrosInativos = new Map(cs.filter((c) => !c.ativo).map((c) => [c.id, c.nome]));
+      mapas.centrosPorCodigo = new Map(cs.filter((c) => c.codigo).map((c) => [c.codigo!, chaveNome(c.nome)]));
       break;
     }
     case "contas-bancarias": {
@@ -321,7 +327,8 @@ export async function carregarContexto(
       break;
     }
   }
-  return { existentes, refs, podeAtualizar, permitido, mapas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
+  const exportadas = entidade === "contratos" || entidade === "pmocs" ? await linhasExportadas(entidade, empresaId, refs) : undefined;
+  return { existentes, refs, podeAtualizar, permitido, mapas, exportadas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
 }
 
 /**
@@ -332,6 +339,18 @@ async function valoresAtuais(entidade: EntidadeImportacao, empresaId: string, re
   if (entidade === "estoque") return undefined;
   const def = IMPORTACOES[entidade];
   return new Map((await carregarExportacao(entidade, empresaId)).map((r) => [String(r.id), def.exportar(r, refs)]));
+}
+
+/** Contratos e PMOC: as linhas como a exportação as escreve, pela chave delas (a planilha não tem id_sistema) */
+async function linhasExportadas(entidade: "contratos" | "pmocs", empresaId: string, refs: Record<string, OpcaoRef[]>) {
+  const def = IMPORTACOES[entidade];
+  const por = new Map<string, Record<string, string>[]>();
+  for (const r of await carregarExportacao(entidade, empresaId)) {
+    const linha = def.exportar(r, refs);
+    const k = def.chaveExportada!(linha);
+    if (k) por.set(k, [...(por.get(k) ?? []), linha]);
+  }
+  return por;
 }
 
 /** Uma página da exportação (o backup da empresa lê em lotes, por id, para não carregar tudo na memória). */
@@ -381,8 +400,23 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, cargo: { select: { nome: true } }, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true,
         competencias: { where: { ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } } },
     });
-    case "contratos":
-    case "pmocs":
+    case "contratos": return prisma.contrato.findMany({
+      where: onde(), orderBy: pg ? porId : [{ numero: "asc" }, { id: "asc" }], take,
+      select: {
+        id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, intervaloMeses: true, diaVencimento: true, diaFaturamento: true,
+        formaPagamento: true, descricaoServicos: true, artNumero: true, observacoes: true, servico: { select: { nome: true } }, cliente: { select: { cpfCnpj: true, nome: true } },
+        unidades: { where: { unidade: { empresaId } }, select: { unidade: { select: { nome: true } } }, orderBy: { unidade: { nome: "asc" } } },
+      },
+    }) as unknown as Promise<Record<string, unknown>[]>;
+    // Plano excluído (ativo = false) não sai
+    case "pmocs": return prisma.pmoc.findMany({
+      where: onde({ ativo: true }), orderBy: pg ? porId : [{ cliente: { nome: "asc" } }, { nome: "asc" }, { id: "asc" }], take,
+      select: {
+        id: true, nome: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true, descricao: true,
+        cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true, principal: true } },
+        equipamentos: { where: { equipamento: { empresaId } }, select: { equipamento: { select: { numeroSerie: true } } }, orderBy: { equipamento: { numeroSerie: "asc" } } },
+      },
+    }) as unknown as Promise<Record<string, unknown>[]>;
     // Receitas: a planilha só lança (a lista de Contas a receber tem o Exportar dela)
     case "receitas":
     // Despesas: idem (a lista de Contas a pagar tem o Exportar dela)
@@ -391,7 +425,8 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       where: { ...onde(), grupo: false }, orderBy: pg ? porId : [{ tipo: "asc" }, { nome: "asc" }, { id: "asc" }], take, select: { id: true, nome: true, tipo: true, grupoPai: { select: { nome: true } } },
     }) as unknown as Promise<Record<string, unknown>[]>;
     case "centros-custo": return prisma.centroCusto.findMany({ where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
-    case "contas-bancarias": return prisma.contaBancaria.findMany({ where: { ...onde(), NOT: { tipo: "CARTAO_CREDITO" } }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
+    // Conta sem tipo (de antes do cadastro com tipo) sai também: no banco, "diferente de cartão" sozinho a deixaria de fora
+    case "contas-bancarias": return prisma.contaBancaria.findMany({ where: { ...onde(), OR: [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }] }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
       select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, ...(!o.semCpf && { responsavel: { select: { cpf: true } } }) },
@@ -910,7 +945,9 @@ async function gravarFinanceiroDaImplantacao(
       const c = await tx.categoriaFinanceira.create({ data: { empresaId, nome: String(dados.nome), tipo: String(dados.tipo), grupo: false, grupoId: (dados.grupoId as string | undefined) ?? null }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
+    // A classificar: a planilha diz o lado. Já classificada por outra pessoa no meio do caminho, não muda
+    if (dados.classificar) await tx.categoriaFinanceira.updateMany({ where: { id: l.existenteId, empresaId, grupo: false, tipo: null }, data: { tipo: String(dados.tipo), grupoId: (dados.grupoId as string | undefined) ?? null } });
+    else await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
     return { r: "atualizado", id: l.existenteId };
   }
   if (entidade === "centros-custo") {
@@ -918,7 +955,7 @@ async function gravarFinanceiroDaImplantacao(
       const c = await tx.centroCusto.create({ data: { empresaId, nome: String(dados.nome), codigo: (dados.codigo as string | undefined) ?? null, ativo: true }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, dados.codigo ? { codigo: dados.codigo } : {});
+    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, { ...(dados.codigo ? { codigo: dados.codigo } : {}), ...(dados.reativar === true && { ativo: true }) });
     return { r: "atualizado", id: l.existenteId };
   }
   const { nome, saldoInicialEm, ...resto } = dados;
@@ -1083,13 +1120,13 @@ async function gravarTudo(
   if (ef.despesasPagas)
     res.observacoes.push(`${ef.despesasPagas === 1 ? "1 despesa entrou paga" : `${ef.despesasPagas} despesas entraram pagas`}, com o pagamento na data da planilha.`);
   if (ef.unidadesPrincipais)
-    res.observacoes.push(`${ef.unidadesPrincipais} ${ef.unidadesPrincipais === 1 ? "cliente ganhou" : "clientes ganharam"} a unidade “Principal” com o endereço do cadastro.`);
+    res.observacoes.push(`${ef.unidadesPrincipais} ${ef.unidadesPrincipais === 1 ? "cliente ganhou" : "clientes ganharam"} o local “Principal”, com o endereço do cadastro.`);
   if (cargosCriados.length)
     res.observacoes.push(`${cargosCriados.length === 1 ? "Cargo criado" : "Cargos criados"} (revise em Configurações › Cargos): ${cargosCriados.join(", ")}.`);
   if (ef.saldosIguais)
     res.observacoes.push(`${ef.saldosIguais} ${ef.saldosIguais === 1 ? "produto já estava" : "produtos já estavam"} com esse saldo: nada foi lançado.`);
   if (ef.principaisTrocados)
-    res.observacoes.push(`${ef.principaisTrocados} ${entidade === "contatos" ? (ef.principaisTrocados === 1 ? "contato deixou" : "contatos deixaram") : (ef.principaisTrocados === 1 ? "unidade deixou" : "unidades deixaram")} de ser ${entidade === "contatos" ? "o principal" : "a principal"}: a planilha marcou outro.`);
+    res.observacoes.push(`${ef.principaisTrocados} ${entidade === "contatos" ? (ef.principaisTrocados === 1 ? "contato deixou" : "contatos deixaram") : (ef.principaisTrocados === 1 ? "local deixou" : "locais deixaram")} de ser o principal: a planilha marcou outro.`);
   // O lote: quem, quando, o arquivo e cada registro (para "Desfazer lote"). Por último: a data dele separa o que a
   // importação fez do movimento que veio depois
   if (o.arquivo !== undefined) {

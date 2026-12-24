@@ -26,7 +26,7 @@ import { aceiteParaRetrato } from "@/lib/os/aceite-server";
 import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 import { podeColherAceite } from "@/lib/os/aceite";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
-import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
+import { materiaisDaAtividade, materiaisDoEscritorio, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
 import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
@@ -122,7 +122,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // Materiais usados em campo nesta atividade (sem valores; "meu" = lançado por quem está com o aparelho)
   // Atividade esquecida em andamento (limite, jornada, última gravação) e o WhatsApp do topo da OS (1 toque)
   // D5: o separado desta OS por produto (o app soma ao saldo do catálogo para avisar "vai ficar negativo")
-  const [materiais, andamento, whatsapp, comentarios, separado] = await Promise.all([
+  const [materiais, andamento, whatsapp, comentarios, separado, doEscritorio] = await Promise.all([
     materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), osCancelada ? null : whatsappDoCliente(empresaId, config, cartao.osId),
     // Comentários da OS (conversa interna com o escritório; o cliente nunca vê)
     // (a citação de outra conversa só aparece se o técnico pode ver a original)
@@ -136,6 +136,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       });
     })(),
     separadoDaOsParaUso(empresaId, cartao.osId),
+    // O que o escritório já separou ou usou nesta OS (o técnico não lança de novo o que já foi baixado)
+    materiaisDoEscritorio(empresaId, cartao.osId),
   ]);
   // Velocidade (g2-73): as quatro leituras abaixo não dependem umas das outras e saem juntas
   const [naoConcluida, autoria, meusCadastros, desvincular] = await Promise.all([
@@ -223,6 +225,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       avisos,
       materiais,
       separado,
+      doEscritorio,
       // A28: sem "Exibir dados do cliente", o cliente e a unidade da OS não saem nas mensagens
       comentarios: config.exibirDadosCliente ? comentarios : comentarios.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "", local: "" } } : m)),
       // D1: a pausa aberta (o app mostra "Pausada — motivo" e Retomar)

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, MoreHorizontal, PackageCheck, Pencil, RotateCcw, Unlink } from "lucide-react";
@@ -26,6 +27,7 @@ import {
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** O preço pago no que já chegou, pela NF ou pelo recebimento sem NF */
 const pago = (i: PedidoTela["itens"][number]) => i.valorPago ?? i.valorReal;
@@ -37,13 +39,13 @@ export function OrigemPedido({ pedido, className }: { pedido: Pick<PedidoTela, "
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-1", className)} data-origem-pedido={origem.tipo}>
       {origem.os ? (
-        <>OS <Link href={`/ordens/${origem.os.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.os.numero}</Link>
-          {origem.orcamento && <span className="text-ink-muted"> (orçamento <Link href={`/orcamentos/${origem.orcamento.id}`} className="font-mono hover:underline">{origem.orcamento.codigo}</Link>)</span>}
+        <>OS <LinkSePode href={`/ordens/${origem.os.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.os.numero}</LinkSePode>
+          {origem.orcamento && <span className="text-ink-muted"> (orçamento <LinkSePode href={`/orcamentos/${origem.orcamento.id}`} className="font-mono hover:underline">{origem.orcamento.codigo}</LinkSePode>)</span>}
         </>
       ) : origem.orcamento ? (
-        <>Orçamento <Link href={`/orcamentos/${origem.orcamento.id}`} className="font-mono font-semibold text-acento hover:underline">{origem.orcamento.codigo}</Link></>
+        <>Orçamento <LinkSePode href={`/orcamentos/${origem.orcamento.id}`} className="font-mono font-semibold text-acento hover:underline">{origem.orcamento.codigo}</LinkSePode></>
       ) : origem.obra ? (
-        <>Obra <Link href={`/projetos/${origem.obra.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.obra.numero}</Link></>
+        <>Obra <LinkSePode href={`/projetos/${origem.obra.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.obra.numero}</LinkSePode></>
       ) : (
         <>Avulso{pedido.motivo ? <span className="text-ink-muted"> — {pedido.motivo}</span> : null}</>
       )}
@@ -76,6 +78,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   /** Na página do pedido o número já está no título */
   semNumero?: boolean;
 }) {
+  const router = useRouter();
   const [pedido, setPedido] = useState(inicial);
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -97,6 +100,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     const p: PedidoTela | null = await r.json().catch(() => null);
     if (!p?.id) return;
     setPedido(p);
+    router.refresh();
     onMudou?.(p);
   }
 
@@ -182,7 +186,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     );
   };
   const total = totalEstimadoPedido(pedido.itens);
-  const resumo = c?.resumo ?? (c && { totalItens: c.totalItens, custos: c.custos, total: c.total });
+  const resumo = c?.resumo ?? (c && { totalItens: c.totalItens, custos: c.custos, daNota: 0, total: c.total });
   /** As parcelas do que ainda não chegou: as mesmas da previsão no fluxo de caixa */
   const previstas = c?.previstas ?? (c && !c.recebidaEm && c.gerarFinanceiro ? c.parcelas : []);
   /** O mesmo envio, como item dos três pontos (celular) */
@@ -292,6 +296,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               setEditando(false);
               const { mudancas, ...resto } = p;
               setPedido(resto);
+              router.refresh();
               onMudou?.(resto);
               toast(mudancas?.length ? "Pedido atualizado." : "Nada mudou.", mudancas?.length ? "sucesso" : "info");
             }}
@@ -366,7 +371,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               {resumo && resumo.total > 0 && resumo.total !== total ? (
                 <tfoot className="text-sm">
                   {/* No celular a tabela tem 2 colunas: o rótulo e o valor, sem célula a mais */}
-                  {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas]] as [string, number][])
+                  {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas], ["Frete, impostos e desconto da nota", resumo.daNota]] as [string, number][])
                     .filter(([, v]) => v !== 0).map(([r, v]) => (
                       <tr key={r}><td className="hidden sm:table-cell" colSpan={2} /><td className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
                     ))}

@@ -183,24 +183,27 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
     expect(Number((await prisma.contaReceber.findFirst({ where: { medicaoId: med.id } })).valor)).toBe(800);
   });
 
-  it("ISS sem alíquota no serviço usa a da empresa; item sem serviço na mesma fatura deixa a retenção de fora (regra do Faturar)", async () => {
+  it("ISS sem alíquota no serviço usa a da empresa; retenções diferentes saem em faturas separadas (#1823)", async () => {
     // c3: um contrato só, ISS da empresa (3% de 2.000 = 60)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c3", numero: "CT-ISS", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 2000, servicoId: "sIssEmp", dataInicio: new Date("2026-11-01T00:00:00Z") } });
-    // c4: um contrato com serviço que retém + outro sem serviço → a retenção não vale para a fatura inteira
+    // c4: um contrato com serviço que retém + outro sem serviço → só o primeiro retém (5% + 1,5% de 1.000)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 1000, servicoId: "sRet", dataInicio: new Date("2026-11-01T00:00:00Z") } });
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H2", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 500, dataInicio: new Date("2026-11-01T00:00:00Z") } });
     expect((await gerarMes(12)).status).toBe(200);
     const iss = await medicaoDoCliente("c3", 12);
     expect([Number(iss.retIssAliquota), iss.retIrAliquota, Number(iss.valorRetencoes)]).toEqual([3, null, 60]);
-    const h = await medicaoDoCliente("c4", 12);
-    expect(h.itens.map((i: any) => [i.descricao, i.servicoId]).sort()).toEqual([
-      ["Contrato CT-H1 — mensalidade", "sRet"], ["Contrato CT-H2 — mensalidade", null],
+    // Retenções diferentes saem em faturas separadas (#1823): a do serviço com a retenção, a outra com o valor cheio
+    const doC4 = () => prisma.medicao.findMany({ where: { empresaId: "e1", clienteId: "c4", status: { not: "CANCELADA" } }, include: { itens: true }, orderBy: { valorTotal: "desc" } });
+    const hs = await doC4();
+    expect(hs.map((h: any) => h.itens.map((i: any) => [i.descricao, i.servicoId]))).toEqual([
+      [["Contrato CT-H1 — mensalidade", "sRet"]], [["Contrato CT-H2 — mensalidade", null]],
     ]);
-    expect([h.retIssAliquota, h.retIrAliquota, Number(h.valorRetencoes)]).toEqual([null, null, 0]);
-    // Os dois com o mesmo serviço: vale de novo (65 + 32,50)
+    expect(hs.map((h: any) => [h.retIssAliquota && Number(h.retIssAliquota), h.retIrAliquota && Number(h.retIrAliquota), Number(h.valorRetencoes)])).toEqual([[5, 1.5, 65], [null, null, 0]]);
+    // Os dois com o mesmo serviço: uma fatura só, com a retenção inteira (65 + 32,50)
     await prisma.contrato.updateMany({ where: { numero: "CT-H2" }, data: { servicoId: "sRet" } });
-    await chamar("medicoes/[id]/acao", "POST", { id: h.id }, { acao: "CANCELAR" });
+    for (const h of hs) await chamar("medicoes/[id]/acao", "POST", { id: h.id }, { acao: "CANCELAR" });
     expect((await gerarMes(12)).status).toBe(200);
+    expect(await doC4()).toHaveLength(1);
     const h2 = await medicaoDoCliente("c4", 12);
     expect([Number(h2.retIssAliquota), Number(h2.retIrAliquota), Number(h2.valorRetencoes)]).toEqual([5, 1.5, 97.5]);
   });

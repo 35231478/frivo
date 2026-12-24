@@ -13,9 +13,11 @@ import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
-import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
+import { retencoesHerdadas, servicosDasLinhas } from "@/lib/financeiro/retencoes-server";
+import { gruposPorRetencao } from "@/lib/faturamento/separar-por-retencao";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
 import { linhaDoMaterial } from "@/lib/contratos/materiais-campo";
@@ -33,10 +35,11 @@ export type ContratoComCliente = Contrato & { cliente: Cliente };
 /**
  * Os contratos que a competência cobra: os ativos e o que saiu de Ativo (suspenso, encerrado...) e ainda tem a previsão
  * daquela competência em aberto: como no Conta Azul, a parcela atual fica quando o contrato para
- * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra.
+ * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra. O que trocou de repetição no meio da
+ * vigência vem como cobra neste mês (lib/contratos/troca-repeticao).
  */
 export async function contratosQueCobram(db: Db, empresaId: string, ano: number, mes: number) {
-  return db.contrato.findMany({
+  const contratos = await db.contrato.findMany({
     where: {
       empresaId,
       OR: [
@@ -50,6 +53,7 @@ export async function contratosQueCobram(db: Db, empresaId: string, ano: number,
     include: { cliente: true },
     orderBy: { numero: "asc" },
   });
+  return contratosNaCompetencia(db, contratos, ano, mes);
 }
 
 /**
@@ -399,6 +403,29 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
 }
 
 /**
+ * A mesma cobrança em uma fatura por retenção (gruposPorRetencao): o contrato com ISS retido não se junta ao que não
+ * retém. Uma origem só, ou todas iguais (o normal): a entrada volta como veio. Sem `selecao`, só os contratos se separam:
+ * as OS e os orçamentos do mês entram na fatura do contrato deles, como sempre.
+ */
+export async function separarPorRetencao(o: EntradaFatura): Promise<EntradaFatura[]> {
+  if (o.contratos.length + (o.selecao?.osIds.length ?? 0) + (o.selecao?.orcamentoIds.length ?? 0) < 2) return [o];
+  const { itens, contratoDaLinha } = await montarFatura(o);
+  const linhas = itens.filter((i) => i.grupo && (o.selecao || i.grupo.startsWith("contrato:"))).map((i) => ({ ...i, contratoId: contratoDaLinha.get(i.ordem) ?? null }));
+  const { servicos, issPadrao } = await servicosDasLinhas(o.empresaId, linhas, { clienteId: o.cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
+  const grupos = gruposPorRetencao(linhas.map((l, k) => ({ grupo: l.grupo, tipo: l.tipo, valorTotal: l.valorTotal, servico: servicos[k] })), issPadrao);
+  if (grupos.length < 2) return [o];
+  // O que não gerou linha (contrato sem valor, OS já cobrada no meio-tempo) segue na primeira, onde a geração diz o motivo
+  const comLinha = new Set(grupos.flat());
+  return grupos.map((g, i) => {
+    const entra = (chave: string) => g.includes(chave) || (i === 0 && !comLinha.has(chave));
+    return {
+      ...o, contratos: o.contratos.filter((c) => entra(`contrato:${c.id}`)),
+      ...(o.selecao ? { selecao: { osIds: o.selecao.osIds.filter((id) => entra(`os:${id}`)), orcamentoIds: o.selecao.orcamentoIds.filter((id) => entra(`orcamento:${id}`)) } } : {}),
+    };
+  });
+}
+
+/**
  * Monta e grava a medição da competência para os contratos (todos do MESMO cliente).
  * `porContrato` (rotina, D3): uma medição só deste contrato — sem a fatura única do cliente.
  * `selecao` (Faturar o mês): as OS e os orçamentos marcados (ver SelecaoFatura).
@@ -462,8 +489,8 @@ async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<Result
         valorTotal, descontoValor, valorLiquido, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
         tokenPublico: crypto.randomUUID(),
         itens: {
-          create: itens.map((it) => ({
-            tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
+          create: itens.map((it, k) => ({
+            ...ret.itens[k], tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
             orcamentoId: it.orcamentoId ?? null, ordemServicoId: it.ordemServicoId ?? null, servicoId: it.servicoId ?? null, ordem: it.ordem,
             produtoId: it.produtoId ?? null, osItemId: it.osItemId ?? null,
           })),

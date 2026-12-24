@@ -70,8 +70,7 @@ vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, Erro
 vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));
 vi.mock("@/lib/projetos/materiais-server", () => ({ obraDosItensDaNota: async () => [], obrasParaLigar: async () => [] }));
 vi.mock("@/lib/estoque/servidor", () => ({
-  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 }, abaPadrao: "disponivel", totais: { disponivel: 0, custo: null }, locais: [], local: null }),
-  contarAlertas: async () => ({ zerado: 0, abaixo: 0, negativo: 0 }),
+  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemSituacao: { semEstoque: 0, abaixo: 0, negativo: 0 }, contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 }, abaPadrao: "disponivel", totais: { disponivel: 0, custo: null }, locais: [], local: null }),
   FILTROS_SITUACAO: { zerado: "Sem estoque" },
   SEM_CATEGORIA: "sem",
 }));
@@ -226,10 +225,10 @@ describe("E13: estoque vazio com o caminho do cadastro", () => {
     const html = await abrir();
     expect(html).toMatch(/<a href="\/estoque\/produtos"[^>]*data-link-cadastro-produtos[^>]*>Estoque › Produtos<\/a>/);
   });
-  it("sem acesso ao cadastro: o mesmo texto, sem link", async () => {
+  it("sem acesso ao cadastro: diz quem cadastra, sem mandar a uma tela que responde Sem permissão", async () => {
     como(montarPermissoes({ estoque: ["visualizar"] }));
     const html = await abrir();
-    expect(html).toContain("Entram aqui os produtos que controlam estoque, do cadastro em Estoque › Produtos.");
+    expect(html).toContain("O cadastro de produtos é de quem tem acesso a Configurações.");
     expect(html).not.toContain("data-link-cadastro-produtos");
   });
 });

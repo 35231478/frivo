@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -14,6 +16,7 @@ import { Plus, Pencil, X, Check, UserCircle, ChevronDown, ChevronRight, Star, Ph
 import { comparaNatural } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /** Contato como vem da API: sem hash/senha do portal. */
 type Contato = ContatoSeguro<ContatoCliente>;
@@ -47,6 +50,8 @@ interface ContatosManagerProps {
 }
 
 export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos, titulo }: ContatosManagerProps) {
+  // Incluir, editar, tornar principal e inativar pedem Clientes › Editar, como a rota; quem só visualiza abre cada contato e vê os dados
+  const podeEditar = usePermissoes().pode("clientes", "editar");
   const [contatos, setContatos] = useState<Contato[]>(contatosIniciais);
   const avisar = useRef(onContatos);
   avisar.current = onContatos;
@@ -119,14 +124,14 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         const res = await fetch(`/api/clientes/${clienteId}/contatos`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o contato. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível criar o contato. Tente de novo.")); return; }
         const novo = await res.json();
         setContatos((prev) => [...prev, novo]);
       } else {
         const res = await fetch(`/api/clientes/${clienteId}/contatos/${editando}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizado = await res.json();
         setContatos((prev) => prev.map((c) => (c.id === editando ? atualizado : c)));
       }
@@ -195,14 +200,14 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       {titulo && (
         <div className="flex items-center justify-between gap-2 pb-1" data-topo-contatos>
           {titulo}
-          {!editando && (
+          {podeEditar && !editando && (
             <Button type="button" variant="secondary" size="sm" onClick={abrirNovo} data-novo-contato>
               <Plus className="w-4 h-4" /> Novo contato
             </Button>
           )}
         </div>
       )}
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {ordenados.length === 0 && !editando && (
         <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-sem-contatos />
@@ -237,18 +242,20 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
                   {c.telefone && <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-ink-muted" /> <a href={`tel:${c.telefone.replace(/\D/g, "")}`} className="text-ink">{c.telefone}</a></div>}
                   {c.whatsapp && <div className="flex items-center gap-1"><span className="text-ok-texto text-[10px] font-bold">WA</span> <a href={`https://wa.me/55${c.whatsapp.replace(/\D/g, "")}`} target="_blank" className="text-ink">{c.whatsapp}</a></div>}
                 </div>
-                <div className="flex items-center gap-2 pt-1 flex-wrap">
-                  <Button type="button" variant="secondary" onClick={() => abrirEditar(c)} className="text-xs h-7 px-2.5"><Pencil className="w-3 h-3" /> Editar</Button>
-                  {!c.principal && (
-                    <Button type="button" variant="secondary" onClick={() => marcarPrincipal(c.id)} className="text-xs h-7 px-2.5" data-tornar-principal={c.id}>
-                      <Star className="w-3 h-3" /> Tornar principal
-                    </Button>
-                  )}
-                  <InativarRegistro url={`/api/clientes/${clienteId}/contatos/${c.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-                    ativo nome={c.nome} entidade="contato" variante="botao" comMotivo={false}
-                    className="text-xs h-7 px-2.5 py-0 gap-1 border-transparent bg-transparent [&_svg]:w-3 [&_svg]:h-3"
-                    aoConcluir={() => inativado(c)} />
-                </div>
+                {podeEditar && (
+                  <div className="flex items-center gap-2 pt-1 flex-wrap">
+                    <Button type="button" variant="secondary" onClick={() => abrirEditar(c)} className="text-xs h-7 px-2.5"><Pencil className="w-3 h-3" /> Editar</Button>
+                    {!c.principal && (
+                      <Button type="button" variant="secondary" onClick={() => marcarPrincipal(c.id)} className="text-xs h-7 px-2.5" data-tornar-principal={c.id}>
+                        <Star className="w-3 h-3" /> Tornar principal
+                      </Button>
+                    )}
+                    <InativarRegistro url={`/api/clientes/${clienteId}/contatos/${c.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
+                      ativo nome={c.nome} entidade="contato" variante="botao" comMotivo={false}
+                      className="text-xs h-7 px-2.5 py-0 gap-1 border-transparent bg-transparent [&_svg]:w-3 [&_svg]:h-3"
+                      aoConcluir={() => inativado(c)} />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -271,7 +278,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
             ativo={false} nome={c.nome} entidade="contato" aoConcluir={(_, dados) => reativado(c, dados)} />
         )} />
 
-      {!editando && !titulo && (
+      {podeEditar && !editando && !titulo && (
         <Button type="button" variant="secondary" onClick={abrirNovo} className="w-full justify-center border-dashed mt-2">
           <Plus className="w-4 h-4" /> Novo contato
         </Button>

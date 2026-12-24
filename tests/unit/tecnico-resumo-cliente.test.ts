@@ -48,6 +48,20 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
     expect(texto).not.toMatch(/Informática|Contêineres/);
   });
 
+  it("dois equipamentos na mesma sala (24/12): a linha do problema e a do não atendido dizem qual; sala com um só segue só a sala", () => {
+    const agua = "Central de água gelada";
+    const e: EntradaResumoCliente = {
+      servico: "Manutenção preventiva",
+      atendidos: [eq(agua, null, { titulo: "Chiller 1", situacao: "PARADO", necessidade: "Troca do compressor" }), eq("Recepção", null, { titulo: "Split 9", situacao: "PARADO" })],
+      naoAtendidos: [{ ...nao(agua, null, "Aguardando peça"), titulo: "Chiller 2" }],
+    };
+    const linhas = textoResumoCliente(e).split("\n");
+    expect(linhas).toContain("2 equipamentos parados: Chiller 1, Central de água gelada e Recepção.");
+    expect(linhas).toContain("1 equipamento não atendido: Chiller 2, Central de água gelada (aguardando peça).");
+    expect(linhas).toContain("Recomendação: troca do compressor (Chiller 1, Central de água gelada).");
+    expect(dadosResumoClienteIA(e)).toContain("- Chiller 2, Central de água gelada: motivo: Aguardando peça");
+  });
+
   it("com problema e recomendação: o resultado dos demais, o parado e o em atenção com o que foi encontrado, o não atendido e a recomendação", () => {
     const e: EntradaResumoCliente = {
       servico: "Manutenção preventiva",

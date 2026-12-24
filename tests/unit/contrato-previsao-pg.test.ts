@@ -198,12 +198,25 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR1 — previsões acompanham o co
     expect((await daCompetencia(ct.id, 2026, 11)).status).toBe("PREVISTO");
   });
 
+  it("caçada, 38ª volta: gravar o que já valia (30 dias, Manter data original) não refaz o vencimento acertado à mão", async () => {
+    const ct = await criar({ diaFaturamento: 1 });
+    const jan = await daCompetencia(ct.id, 2027, 1);
+    expect(ymd(jan.dataVencimento)).toBe("2027-01-31");
+    await prisma.contaReceber.update({ where: { id: jan.id }, data: { dataVencimento: new Date("2027-01-20T00:00:00Z") } });
+    expect((await editar(ct, { diasAposVencimento: 30, ajusteFinsDeSemana: "MANTER", descricaoServico: "Só o texto" })).status).toBe(200);
+    expect(ymd((await daCompetencia(ct.id, 2027, 1)).dataVencimento)).toBe("2027-01-20");
+    expect(await eventos(jan.id)).toEqual([]);
+    // A regra mudou de verdade: a cobrança acompanha (31/01/2027 é domingo)
+    expect((await editar(ct, { ajusteFinsDeSemana: "ADIANTAR" })).status).toBe(200);
+    expect(ymd((await daCompetencia(ct.id, 2027, 1)).dataVencimento)).toBe("2027-01-29");
+  });
+
   it("contrato que não está ativo não sincroniza nada (nem uma previsão antiga que tenha sobrado)", async () => {
     const { sincronizarPrevisoesDoContrato } = await import("@/lib/financeiro-server");
     const ct = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: "CT-SUSP", tipo: "MANUTENCAO_PREVENTIVA", status: "SUSPENSO", valorMensal: 1500, dataInicio: new Date("2026-09-01T00:00:00Z"), dataFim: new Date("2026-12-31T00:00:00Z"), diaFaturamento: 10 } });
     const sobra = await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", contratoId: ct.id, refAno: 2027, refMes: 3, numero: "CT-SUSP/202703", descricao: "Sobra", valor: 1000, status: "PREVISTO", dataVencimento: new Date("2027-03-10T00:00:00Z") } });
     const antes = { ...ct, valorMensal: 1000, dataFim: new Date("2027-12-31T00:00:00Z") };
-    expect(await sincronizarPrevisoesDoContrato(ct.id, antes, "uA")).toEqual({ atualizadas: 0, canceladas: 0, preservadas: 0 });
+    expect(await sincronizarPrevisoesDoContrato(ct.id, antes, "uA")).toEqual({ atualizadas: 0, canceladas: 0, preservadas: 0, troca: { cobertos: [], avulsos: [] } });
     const depois = await prisma.contaReceber.findUnique({ where: { id: sobra.id } });
     expect([depois.status, Number(depois.valor)]).toEqual(["PREVISTO", 1000]);
     expect(await eventos(sobra.id)).toEqual([]);

@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { FileCheck2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -16,6 +14,7 @@ import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio 
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface SituacaoContratosViewProps {
   periodo: PeriodoTela;
@@ -48,7 +47,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-contratos>
-      <CabecalhoRelatorio id="situacao-contratos" icone={<FileCheck2 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS} />
+      <CabecalhoRelatorio id="situacao-contratos" titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-contratos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das cobranças." />
@@ -116,7 +115,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
                 {p.linhas.map((l) => (
                   <tr key={l.id} className="hover:bg-surface-alt/40" data-contrato-situacao={l.id} data-situacao={l.situacao}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                      <Link href={`/contratos/${l.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-contrato>{rotuloContrato(l.numero)}</Link>
+                      <LinkSePode href={`/contratos/${l.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-contrato>{rotuloContrato(l.numero)}</LinkSePode>
                       <span className="block text-xs text-ink-muted sm:truncate max-w-[16rem]">{l.cliente}</span>
                     </th>
                     <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{ROTULO_STATUS_CONTRATO[l.status] ?? l.status}</td>

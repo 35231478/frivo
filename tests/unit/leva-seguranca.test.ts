@@ -295,8 +295,9 @@ describe.skipIf(!URL_PG)("Leva 1 de segurança: fotos pelos bytes, anexos binár
     } });
     inter.consultar.mockResolvedValue({ cobranca: { situacao: "RECEBIDO" } });
     const r = await chamar("webhooks/inter", "POST", {}, [{ codigoSolicitacao: "cod-solic-2", situacao: "PAGO" }], `?token=${reg.webhookSecret}`);
-    expect(r.json.processados).toBe(0);
+    expect(r.json.processados).toBe(1); // #1963: o boleto fica marcado como pago; a conta não muda
     expect((await prisma.contaReceber.findUnique({ where: { id: cancelada.id } })).status).toBe("CANCELADO");
+    expect(await prisma.contaReceberRecebimento.count({ where: { contaReceberId: cancelada.id } })).toBe(0);
 
     // Conta sem boletoId (não emitida pela integração): não há como confirmar → não baixa
     const semCodigo = await prisma.contaReceber.create({ data: {

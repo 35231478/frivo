@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Loader2, Rows3, Search, SearchX, X,
   type LucideIcon,
@@ -124,6 +124,9 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
   );
 }
 
+/** Nas telas do financeiro e do comercial (CaixaPesquisa, components/listagem/linha-pesquisa) a lupa é um botão à direita */
+export const LupaEmBotao = createContext(false);
+
 /**
  * Campo de busca das listas: lupa, "x" para limpar, atalho "/" (desktop) e — se a tela passar
  * `sugerir` — uma sugestão compacta com as ~5 que mais combinam (não um dropdown gigante).
@@ -149,7 +152,7 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   // a outra pesquisa da tela) vale
   const [rascunho, setRascunho] = useState(valor);
   useEffect(() => { setRascunho(valor); }, [valor]);
-  const texto = aoConfirmar ? rascunho : valor, comLupa = botaoLupa || aoConfirmar;
+  const texto = aoConfirmar ? rascunho : valor, lupaDaTela = useContext(LupaEmBotao), comLupa = botaoLupa || aoConfirmar || lupaDaTela;
   const pesquisar = () => { if (rascunho !== valor) onChange(rascunho); };
 
   // Atalho "/": foca a busca (fora de campos de texto)
@@ -209,8 +212,10 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
           else if (e.key === "ArrowUp") { e.preventDefault(); setDestaque((i) => Math.max(i - 1, -1)); }
           else if (e.key === "Enter" && destaque >= 0) { e.preventDefault(); escolher(sugestoes[destaque]); }
         }}
-        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden",
-          comLupa ? "pl-3 pr-[4.75rem]" : "pl-9 pr-16")}
+        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm text-ellipsis text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden",
+          comLupa ? "pl-3" : "pl-9",
+          // No celular não há o atalho "/": a reserva à direita só entra com o que mostrar ali (o Limpar, o Buscando)
+          comLupa ? (valor || carregando ? "pr-[4.75rem]" : "pr-12 md:pr-[4.75rem]") : (valor || carregando ? "pr-12 md:pr-16" : "pr-2 md:pr-16"))}
       />
       <span className={cn("absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5", comLupa ? "right-12" : "right-2.5")}>
         {carregando && <Loader2 className="w-3.5 h-3.5 text-ink-subtle animate-spin" aria-label="Buscando" />}

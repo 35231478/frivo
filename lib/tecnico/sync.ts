@@ -239,7 +239,7 @@ export const MSG_ASSINATURA_NAO_E_DE_OS = "A assinatura do colaborador não é d
 
 /**
  * N9: o que a gravação atrasada era, na recusa ("Atividade concluída por Ana às 14:32: o serviço extra não entra
- * mais."). A foto e a resposta do checklist entram (ENTRAM_DEPOIS_DE_CONCLUIDA); o que passa a atividade concluída por
+ * mais."). As fotos e o registro do equipamento entram (ENTRAM_DEPOIS_DE_CONCLUIDA); o que passa a atividade concluída por
  * regra própria (concluir, aceite, chat, despesa, legendas) não chega aqui.
  */
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
@@ -282,7 +282,8 @@ export interface ResultadoOperacao {
 const MSG_ADIADA = "Aguardando a gravação anterior desta OS.";
 
 /**
- * 23/12: o técnico trocado e quem está com a OS responderam o mesmo item: vale a resposta de quem está com ela. (O "Tudo
+ * 23/12: o técnico trocado e quem está com a OS responderam o mesmo item: vale a resposta de quem está com ela. 24/12:
+ * também na atividade já concluída (o cliente pode ter assinado): a gravação atrasada só preenche o que falta. (O "Tudo
  * normal" só preenche o vazio, a foto só soma e a situação já confere a anterior: não precisam disto.)
  */
 async function respondidoPorOutro(ctx: ContextoExecucao, op: Operacao): Promise<boolean> {
@@ -304,7 +305,26 @@ async function respondidoPorOutro(ctx: ContextoExecucao, op: Operacao): Promise<
   return false;
 }
 
+/** 24/12: o escritório vê, na OS, que chegou registro depois da conclusão (o relatório já enviado pode estar sem ele) */
+export const ACAO_REGISTRO_ATRASADO = "Registro enviado depois da conclusão";
+async function registrarAtrasada(ctx: ContextoExecucao): Promise<void> {
+  const ordemServicoId = ctx.atividade.ordemServico.id;
+  const eq = ctx.vinculo ? await prisma.equipamento.findFirst({ where: { id: ctx.vinculo.equipamento.id, empresaId: ctx.empresaId }, select: { nome: true, localizacao: true } }) : null;
+  const detalhes = [`"${ctx.atividade.titulo}"`, eq?.nome, eq?.localizacao].filter(Boolean).join(" · ");
+  const linha = { ordemServicoId, usuarioId: ctx.usuarioId, acao: ACAO_REGISTRO_ATRASADO, detalhes };
+  // Uma linha por equipamento, não uma por foto
+  if (!(await prisma.osHistorico.findFirst({ where: linha, select: { id: true } }))) await prisma.osHistorico.create({ data: linha });
+}
+
+/** Aplica a operação; a que chegou depois da conclusão e entrou fica no histórico da OS */
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
+  const visto: { ctx?: ContextoExecucao } = {};
+  const r = await aplicar(ator, op, lote, visto);
+  if (r.ok && visto.ctx?.atrasada) await registrarAtrasada(visto.ctx).catch((e) => console.error("[sync técnico] registro atrasado sem histórico", e));
+  return r;
+}
+
+async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?: ContextoExecucao }): Promise<ResultadoAcao<unknown>> {
   // A13: o primeiro acesso é da pessoa, nunca de uma OS (só a do próprio usuário da sessão)
   if (op.tipo === "primeiroAcesso") {
     return op.atividadeId === SEM_OS ? registrarPrimeiroAcesso(ator, op.dados) : { ok: false, status: 400, erro: "O primeiro acesso não é de uma OS." };
@@ -339,13 +359,14 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   const ctx = await carregarContexto(ator, op.atividadeId, {
     equipamentoId, permitirBloqueada,
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa" || op.tipo === "visualizada",
-    // N9: a gravação atrasada numa atividade já concluída — a foto e a resposta entram; o resto diz quem concluiu
+    // N9: a gravação atrasada numa atividade já concluída — as fotos e o registro do equipamento entram; o resto diz quem concluiu
     ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
     // 23/12: trocado sem sinal — o que registrou no equipamento entra. Chat, despesa e assinatura têm regra própria
     ...((!permitirBloqueada || ENTRAM_DEPOIS_DA_TROCA.has(op.tipo) || FECHAM_ATIVIDADE.has(op.tipo)) && { depoisDaTroca: { entra: ENTRAM_DEPOIS_DA_TROCA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
-  if (ctx.saiu && await respondidoPorOutro(ctx, op)) return { ok: true, status: 200, dados: { mantida: true } };
+  if ((ctx.saiu || ctx.atrasada) && await respondidoPorOutro(ctx, op)) return { ok: true, status: 200, dados: { mantida: true } };
+  visto.ctx = ctx;
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
   // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
   if (op.tipo === "avisoCliente" || op.tipo === "retomar") {

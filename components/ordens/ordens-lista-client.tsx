@@ -5,7 +5,7 @@ import { TextoPausada } from "@/components/os/texto-pausada";
 import { DICA_SEM_AGENDAMENTO, FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { ALERTAS_ATENDIMENTO, ROTULO_FILTRO_ATENDIMENTO } from "@/lib/atendimento/prazo";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { CampoBusca, Paginacao, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
@@ -14,7 +14,7 @@ import { ROTA_LISTA_OS } from "@/lib/os/painel";
 import Link from "next/link";
 import { CheckboxLinha, CheckboxPaginaComMenu, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
 import { FILTRO_AVISO_CHEGADA, ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
@@ -37,6 +37,7 @@ import { Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
+import { alternarNaLista, useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { InputData } from "@/components/ui/input-data";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
@@ -207,7 +208,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const router = useRouter();
   const { pode } = usePermissoes();
   const pathname = usePathname();
-  const sp = useSearchParams();
+  const { sp, pendente, mudar } = useEnderecoNaHora(pathname);
   // Lote 7 (auditoria Field): da lista "OS a conferir", a OS já abre com o painel Conferir (um clique a menos por OS)
   const hrefOs = (id: string) => (sp.get("conferencia") === FILTRO_MATERIAIS_A_CONFERIR ? `/ordens/${id}?conferir=1` : `/ordens/${id}`);
   const get = (k: string) => sp.get(k) ?? "";
@@ -223,14 +224,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
 
   const [buscaLocal, setBuscaLocal] = useState(get("busca"));
 
-  const [pendente, startTransition] = useTransition();
   /** Muda a URL; qualquer filtro novo volta para a página 1 (só a paginação mantém a página). */
-  function setParams(updates: Record<string, string | null>, manterPagina = false) {
-    const novo = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
-    if (!manterPagina && !("pagina" in updates)) novo.delete("pagina");
-    startTransition(() => router.replace(`${pathname}?${novo.toString()}`, { scroll: false }));
-  }
+  const setParams = (updates: Record<string, string | null>, manterPagina = false) => mudar(updates, { manterPagina });
   // Filtros lembrados (por usuário e empresa, no dia) e os itens por página preferidos: o hook único das listas
   // Por baixo do painel da OS (Field, parte 1b) o endereço é o da OS: a lista fica parada (não lembra, não restaura e
   // os atalhos de teclado não mexem no endereço)
@@ -270,9 +265,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   }, [periodo, semAgenda, daLista]);
 
   function toggleLista(param: string, valor: string) {
-    const atual = get(param).split(",").filter(Boolean);
-    const novo = atual.includes(valor) ? atual.filter((x) => x !== valor) : [...atual, valor];
-    setParams({ [param]: novo.join(",") || null });
+    setParams({ [param]: alternarNaLista(get(param), valor) });
   }
   const naLista = (param: string, valor: string) => get(param).split(",").includes(valor);
 

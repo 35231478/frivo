@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ListTree } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
@@ -72,7 +71,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros-lancamentos>
-      <CabecalhoRelatorio id="lancamentos-centros" icone={<ListTree className="w-5 h-5 text-ink-muted" />} titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
+      <CabecalhoRelatorio id="lancamentos-centros" titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="lancamentos" navegar={navegar} />
@@ -173,7 +172,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                   {p.linhas.map((l) => (
                     <tr key={l.chave} className="hover:bg-surface-alt/40" data-lancamento-centro>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                        {l.href ? <Link href={l.href} className="font-medium text-ink hover:text-acento hover:underline">{l.descricao}</Link> : <span className="font-medium text-ink">{l.descricao}</span>}
+                        {l.href ? <LinkSePode href={l.href} className="font-medium text-ink hover:text-acento hover:underline">{l.descricao}</LinkSePode> : <span className="font-medium text-ink">{l.descricao}</span>}
                         {l.nome && <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{l.nome}</span>}
                       </th>
                       <td className={cn(td, "tabular-nums text-ink-muted")}>{dataBrLancamento(l.dia)}</td>

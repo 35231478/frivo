@@ -36,6 +36,8 @@ export interface ContaGestao {
 /** Receita avulsa com retenção na fonte: o valor é o da nota menos as retenções gravadas */
 export const MSG_VALOR_RETENCAO = "Receita com retenção na fonte: o valor é o da nota menos as retenções. Para mudar, cancele e lance de novo.";
 
+export const MSG_VALOR_FATURA = "O valor vem da fatura. Para mudar, cancele a fatura e gere outra.";
+
 /** Medição vem antes de contrato: a mensalidade aprovada é uma medição do contrato. */
 export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemConta {
   if (c.medicaoId) return "MEDICAO";
@@ -127,8 +129,8 @@ export const motivoNaoRecibo = (c: ContaGestao): string | null =>
 /**
  * Campos que não mudam mais (null = livre):
  *  - recebida/cancelada: valor e vencimento ficam como estão;
- *  - boleto emitido: o banco já tem valor e vencimento (cancele o boleto para mudar);
- *  - nota fiscal emitida: o valor é o da nota.
+ *  - nota fiscal emitida: o valor é o da nota, com ou sem boleto;
+ *  - boleto emitido: o banco já tem valor e vencimento (cancele o boleto para mudar).
  */
 export const MSG_VENCIMENTO_BOLETO = "Boleto emitido: mude o vencimento na janela do boleto.";
 
@@ -140,15 +142,22 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
     const m = c.status === "RECEBIDO" ? "Conta recebida." : "Conta cancelada.";
     return { valor: m, vencimento: m };
   }
-  if (boletoAtivo(c.boletoStatus)) {
-    // O vencimento muda no banco, pela janela do boleto; o valor só cancelando o boleto
-    return { valor: "Boleto emitido: cancele o boleto para mudar.", vencimento: MSG_VENCIMENTO_BOLETO };
-  }
-  if (temRecebimento(c)) return { valor: "Já tem recebimento: o valor não muda.", vencimento: null };
-  if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
-  if (c.renegociacao) return { valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null };
-  if (c.valorBruto != null) return { valor: MSG_VALOR_RETENCAO, vencimento: null };
-  return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
+  const valor = travaDoValor(c);
+  // O vencimento muda no banco, pela janela do boleto; o valor, só cancelando o boleto, e só quando nada mais o prende:
+  // cancelar o boleto não tem volta, e com a nota emitida (ou a parcela) o valor continuaria preso depois dele
+  if (boletoAtivo(c.boletoStatus)) return { valor: valor ?? "Boleto emitido: cancele o boleto para mudar.", vencimento: MSG_VENCIMENTO_BOLETO };
+  return { valor, vencimento: null };
+}
+
+/** O que prende o valor da conta em aberto, fora o boleto */
+function travaDoValor(c: ContaGestao): string | null {
+  if (temRecebimento(c)) return "Já tem recebimento: o valor não muda.";
+  if (c.lancamentoId) return "Parcela: o valor vem do parcelamento.";
+  if (c.renegociacao) return "Renegociação: o valor vem das contas renegociadas.";
+  if (c.valorBruto != null) return MSG_VALOR_RETENCAO;
+  // 37ª volta: a cobrança valia uma coisa e a fatura (e a nota que sai dela), outra. Como a parcela da venda no Conta Azul
+  if (c.medicaoId) return MSG_VALOR_FATURA;
+  return temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null;
 }
 
 /* ───────── Repetir lançamento (PR 4): editar e cancelar com alcance ───────── */
@@ -218,7 +227,7 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
 
 export const ROTULO_EVENTO_CR: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", EXCLUIDA: "Excluída",
-  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
+  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_PAGO_ENCERRADA: "Boleto pago no banco, sem baixa", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",

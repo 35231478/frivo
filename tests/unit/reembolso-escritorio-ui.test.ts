@@ -169,6 +169,18 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     expect(ultimaLista()).toBe("/api/despesas-campo?status=APROVADA&de=2026-11-01&ate=2026-11-30");
   });
 
+  it("o filtro Reembolso vai para as aprovadas, com o vazio de cada lado", async () => {
+    await abrirDespesas();
+    await clicar("[data-mais-filtros]");
+    await clicar('[data-filtro-opcao="reembolso"]');
+    expect($$('select[data-filtro="reembolso"] option').map((o) => o.textContent)).toEqual(["Todos", "A pagar", "Pago"]);
+    await escolher('select[data-filtro="reembolso"]', "a-pagar");
+    expect(ultimaLista()).toBe("/api/despesas-campo?status=APROVADA&reembolso=a-pagar");
+    expect(texto($("[data-vazio]"))).toBe("Nenhum reembolso a pagar.Limpar filtros");
+    await clicar("[data-limpar-filtros]");
+    expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE");
+  });
+
   it("a linha traz o contexto (equipe, cliente/cidade, momento) e os sinais; a com sinal não entra na marcação em massa", async () => {
     lista = [D(), D({ id: "d2", categoria: "ESTACIONAMENTO", categoriaNome: "Estacionamento", valor: 33, os: null, contexto: ctx({ os: null, atividade: null, momento: "Fora de uma atividade", distancia: null, sinais: [SEM_OS, DUP] }) })];
     await abrirDespesas();
@@ -187,7 +199,7 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     const c1 = $<HTMLInputElement>("[data-marcar=d1]")!, c2 = $<HTMLInputElement>("[data-marcar=d2]")!;
     expect([c1.disabled, c2.disabled]).toEqual([false, true]);
     expect(c2.getAttribute("aria-label")).toBe("Com alerta: decida esta sozinha");
-    expect(texto($("[data-barra-massa]"))).toBe("Marcar as 1 sem alerta");
+    expect(texto($("[data-barra-massa]"))).toBe("Marcar a despesa sem alerta");
     // o card "A aprovar" continua contando todas as pendentes
     expect(texto($("[data-card=PENDENTE] [data-card-valor]"))).toBe("R$ 133,00");
     expect(texto($("[data-card=PENDENTE] [data-card-qtd]"))).toBe("2 despesas · R$ 133,00 de reembolso");

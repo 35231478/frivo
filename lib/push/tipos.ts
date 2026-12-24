@@ -177,6 +177,15 @@ export function msgOsReagendada(a: AtividadeResumo & { antes?: Date | string | n
   };
 }
 
+/** O cliente ou o local da OS mudou: o endereço que o técnico tinha não vale mais */
+export function msgOsOutroLocal(a: AtividadeResumo & { local?: string | null }): MensagemPush {
+  return {
+    titulo: `Endereço alterado: ${a.osNumero}`,
+    corpo: juntar(a.cliente, a.local ?? null, quandoBR(a.quando, !a.soDia)),
+    url: urlAppAtividade(a.atividadeId), tag: `atividade-${a.atividadeId}`, acao: "Abrir OS",
+  };
+}
+
 export function msgOsCancelada(a: { osNumero: string; cliente?: string | null; atividadeId: string; motivo?: string | null }): MensagemPush {
   return {
     titulo: `OS cancelada: ${a.osNumero}`,
@@ -333,6 +342,15 @@ export function msgPagamentoRecebido(a: { contaId: string; numero: string; clien
     titulo: `${a.parcial ? "Recebimento parcial" : "Pagamento recebido"}: ${reais(a.valor)}`,
     corpo: juntar(curto(a.cliente, 60), a.numero, a.boleto ? "boleto pago" : a.pessoa ? `registrado por ${curto(a.pessoa, 40)}` : null),
     url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `recebimento-${a.contaId}`, acao: "Ver a conta",
+  };
+}
+
+/** O boleto pago de uma conta cancelada, renegociada ou em perda: ninguém deu baixa e o dinheiro está no banco */
+export function msgBoletoDeContaEncerrada(a: { contaId: string; numero: string; cliente?: string | null; valor: number }): MensagemPush {
+  return {
+    titulo: `Boleto pago de conta encerrada: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, "reabra a conta ou devolva o valor"),
+    url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `boleto-encerrada-${a.contaId}`, acao: "Ver a conta",
   };
 }
 

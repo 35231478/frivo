@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ReceiptText } from "lucide-react";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { dataBr } from "@/lib/financeiro/vendas-relatorios";
@@ -52,7 +51,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-relacao-vendas>
-      <CabecalhoRelatorio id="vendas-relacao" icone={<ReceiptText className="w-5 h-5 text-ink-muted" />} titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
+      <CabecalhoRelatorio id="vendas-relacao" titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-relacao-vendas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
@@ -127,7 +126,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
                   <tr key={l.contaId} className="hover:bg-surface-alt/40" data-venda={l.contaId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="block font-medium text-ink">{l.cliente}</span>
-                      <Link href={l.href} title={l.descricao} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:max-w-[18rem] [overflow-wrap:anywhere] sm:truncate">{l.descricao}</Link>
+                      <LinkSePode href={l.href} title={l.descricao} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:max-w-[18rem] [overflow-wrap:anywhere] sm:truncate">{l.descricao}</LinkSePode>
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.origem}</td>

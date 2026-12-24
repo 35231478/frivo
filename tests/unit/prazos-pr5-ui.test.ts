@@ -99,6 +99,13 @@ describe("Prazos: os quadros", () => {
     expect(quadro("resolver").querySelector("[data-situacao-prazo='EM_RISCO'] a")).toBeNull();
   });
 
+  it("o gráfico da situação soma os cinco cartões e abre as mesmas listas; o prazo sem nada diz isso em uma linha", async () => {
+    await montar({ linhas: LINHAS.map((l) => ({ ...l, resolver: null, situacoes: { ...l.situacoes, resolver: null } })) });
+    const barras = [...quadro("comparecer").querySelectorAll("[data-grafico-situacao] a")];
+    expect(barras.map((a) => [destino(a).sit, a.getAttribute("aria-label")])).toEqual([["CONCLUIDO", "Concluído no prazo: 1. Abrir a lista"], ["CONCLUIDO_VIOLADO", "Concluído com violação: 1. Abrir a lista"]]);
+    expect(txt(quadro("resolver"))).toBe("Prazo de soluçãoNenhum prazo no período.");
+  });
+
   it("o percentual do período e o de cada prazo, com o 'sem registro' dito à parte, fora da conta", async () => {
     await montar();
     expect($$("[data-quadro-prazo]").map((q) => [q.getAttribute("data-quadro-prazo"), txt(q.querySelector("[data-percentual]")), txt(q.querySelector("[data-detalhe]"))])).toEqual([
@@ -162,6 +169,7 @@ describe("Prazos: a tabela das OS", () => {
   it("o contador e o vazio dizem quantas OS do período não tinham prazo", async () => {
     await montar({ semPrazo: 4 });
     expect(txt($("[data-contador]"))).toBe("3 OS · 4 sem prazo definido");
+    expect($("[data-sem-prazo]")!.getAttribute("href")).toMatch(/lista=prazos&sit=SEM_PRAZO/);
     await montar({ linhas: [], semPrazo: 7 });
     expect($("[data-tabela-cumprimento]")).toBeNull();
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma OS do período tem prazo definido.");

@@ -29,10 +29,14 @@ export function proximoPasso(f: {
   status: string;
   /** Emite NFS-e aqui: módulo fiscal ligado e permissão Financeiro › fiscal */
   emiteNota: boolean;
+  /** A empresa ainda não configurou a emissão (Dados fiscais): a nota não é o próximo passo, o recebimento é */
+  semEmissao?: boolean;
   /** Banco ligado e permissão de emitir boleto */
   emiteBoleto: boolean;
   /** Alguma nota desta fatura está ENVIANDO/PROCESSANDO */
   notaEmAndamento?: boolean;
+  /** Todas as cobranças em aberto já têm boleto no banco (emitido por Contas a receber): cobrancasComBoleto */
+  comBoleto?: boolean;
 }): ProximoPasso | null {
   switch (f.status) {
     case "RASCUNHO": return { chave: "ENVIAR", rotulo: "Enviar para aprovação" };
@@ -40,12 +44,37 @@ export function proximoPasso(f: {
     case "AGUARDANDO_PC": return { chave: "PEDIDO", rotulo: "Informar pedido do cliente" };
     case "PC_RECEBIDO":
       if (f.notaEmAndamento) return null;
+      if (f.emiteNota && f.semEmissao) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
       return { chave: "NOTA", rotulo: f.emiteNota ? "Emitir nota" : "Registrar nota emitida" };
-    case "NF_EMITIDA": return { chave: "BOLETO", rotulo: f.emiteBoleto ? "Gerar boleto" : "Registrar boleto gerado" };
+    case "NF_EMITIDA":
+      if (f.comBoleto) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
+      return { chave: "BOLETO", rotulo: f.emiteBoleto ? "Gerar boleto" : "Registrar boleto gerado" };
     case "APROVADA":
     case "BOLETO_GERADO": return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
     default: return null;
   }
+}
+
+/** As situações da conta que não esperam mais boleto (a parcelada cobra pelas parcelas) */
+const SEM_COBRAR = ["RECEBIDO", "CANCELADO", "PARCELADO", "RENEGOCIADO", "PERDA"];
+/**
+ * O boleto da fatura já saiu? Emitido por Contas a receber, a fatura continua "NF emitida" (quem muda a situação é a
+ * emissão pela fatura) e oferecia emitir e registrar outro. Vale só quando nenhuma cobrança em aberto está sem boleto:
+ * com uma parcela faltando, o "Emitir boleto" continua, para ela.
+ */
+export function cobrancasComBoleto(contas: readonly { status: string; boletoStatus?: string | null }[]): boolean {
+  const abertas = contas.filter((c) => !SEM_COBRAR.includes(c.status));
+  return abertas.length > 0 && abertas.every((c) => c.boletoStatus === "EMITIDO");
+}
+
+/**
+ * A venda só de produtos: a nota dela é a NF-e, tirada do orçamento. Devolve o orçamento quando a fatura inteira é dele;
+ * com serviço, item avulso ou mais de uma venda, a fatura segue com a nota de serviço.
+ */
+export function vendaSoDeProdutos(itens: { tipo: string; valorTotal: unknown; orcamentoId?: string | null }[]): string | null {
+  const id = itens[0]?.orcamentoId;
+  const so = !!id && itens.every((i) => i.orcamentoId === id && (i.tipo !== "SERVICO" || !Number(i.valorTotal)));
+  return so && itens.some((i) => i.tipo === "PRODUTO") ? id : null;
 }
 
 /** Folga entre o envio e a aprovação que o Faturar o mês grava no mesmo instante (marcarEnviada + aprovarMedicao) */
@@ -100,6 +129,8 @@ export function linhaDoTempo(f: {
   criadoEm: Data; dataEnvio?: Data; dataAprovacao?: Data; dataPagamento?: Data; atualizadoEm?: Data;
   nfNumero?: string | null; boletoUrl?: string | null; boletoCodigoBarras?: string | null;
   notas?: { status: string; autorizadaEm?: Data }[];
+  /** A NF-e da venda de produtos, com o dia dela */
+  nfe?: { emitidaEm: Data }[];
   contas?: { status: string; boletoStatus?: string | null; boletoEmitidoEm?: Data; dataRecebimento?: Data }[];
   semAprovacao?: boolean;
 }): PassoDoTempo[] {
@@ -108,7 +139,7 @@ export function linhaDoTempo(f: {
   const boletos = contas.filter((c) => c.boletoStatus === "EMITIDO" || c.boletoStatus === "PAGO" || c.boletoEmitidoEm);
   const pagas = contas.length > 0 && contas.every((c) => c.status === "RECEBIDO");
 
-  const nota = menor(notas.map((n) => n.autorizadaEm));
+  const nota = menor([...notas.map((n) => n.autorizadaEm), ...(f.nfe ?? []).map((n) => n.emitidaEm)]);
   const boleto = menor(boletos.map((c) => c.boletoEmitidoEm));
   const paga = iso(f.dataPagamento) ?? (pagas ? maior(contas.map((c) => c.dataRecebimento)) : null);
 

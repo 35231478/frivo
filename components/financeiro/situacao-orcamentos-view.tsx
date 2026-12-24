@@ -1,13 +1,11 @@
 "use client";
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
-import Link from "next/link";
-import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { CLASSE_ETAPA, ETAPAS_CICLO, LABELS_ETAPA, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import {
-  AJUDA_SITUACAO_ORCAMENTOS, SUB_SITUACAO_ORCAMENTOS, TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS, dataBr, hrefSituacaoOrcamentos,
+  AJUDA_ORCAMENTOS_APROVADOS, AJUDA_SITUACAO_ORCAMENTOS, SUB_SITUACAO_ORCAMENTOS, TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS, dataBr, hrefSituacaoOrcamentos,
   type SituacaoOrcamentos,
 } from "@/lib/financeiro/situacao-orcamentos";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -17,6 +15,7 @@ import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio 
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "etapa"> {
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
@@ -46,7 +45,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-orcamentos>
-      <CabecalhoRelatorio id="situacao-orcamentos" icone={<ClipboardCheck className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
+      <CabecalhoRelatorio id="situacao-orcamentos" titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-orcamentos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />
@@ -64,7 +63,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-situacao-orcamentos>
         <CartaoResumo rotulo="Orçamentos no período" valor={plural(p.total.quantidade)} sub={valor(p.total.valor)} data-total-orcamentos="total" />
         <CartaoResumo rotulo="Aguardando resposta" valor={plural(aguardando.q)} sub={valor(aguardando.v)} data-total-orcamentos="aguardando" />
-        <CartaoResumo rotulo="Aprovados" valor={plural(aprovados.q)} sub={valor(aprovados.v)} data-total-orcamentos="aprovados" />
+        <CartaoResumo rotulo="Aprovados" dica={AJUDA_ORCAMENTOS_APROVADOS} valor={plural(aprovados.q)} sub={valor(aprovados.v)} data-total-orcamentos="aprovados" />
         <CartaoResumo rotulo="Taxa de aprovação" valor={pct(p.aprovacao.quantidade)} sub={`${pct(p.aprovacao.valor)} em valor`} forte data-total-orcamentos="aprovacao" />
       </div>
 
@@ -146,7 +145,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                     {p.orcamentos.map((o) => (
                       <tr key={o.id} className="hover:bg-surface-alt/40" data-orcamento-situacao={o.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                          <Link href={`/orcamentos/${o.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-orcamento>{o.codigo} · {o.nome}</Link>
+                          <LinkSePode href={`/orcamentos/${o.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-orcamento>{o.codigo} · {o.nome}</LinkSePode>
                           <span className="block text-xs text-ink-muted sm:truncate max-w-[18rem]">{o.cliente}</span>
                         </th>
                         <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{o.vendedor ?? "–"}</td>

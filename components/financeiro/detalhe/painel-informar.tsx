@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Percent, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { Bloco, PainelDetalhe, Recolhivel } from "@/components/financeiro/detalhe/painel-detalhe";
+import { BoletoAoReceber } from "@/components/financeiro/boleto-ao-receber";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -22,6 +24,8 @@ import { ROTULO_MEIO_COBRANCA, sugestaoEncargos, type EncargosPorMeio } from "@/
 /** O que o painel manda para quem grava (o POST de recebimentos / pagamentos) */
 export interface DadosInformar extends Encargos {
   valor: number; data: string; formaPagamento: string | null; contaBancariaId: string; comentario: string | null;
+  /** O boleto ainda vale no banco e a pessoa deixou marcado para cancelar antes de lançar */
+  cancelarBoleto?: boolean;
 }
 
 const ROTULOS = {
@@ -79,6 +83,8 @@ interface PropsInformar {
   encargosPadrao?: EncargosPorMeio | null;
   /** Desconto (R$) combinado para quem paga até o vencimento: já vem no campo e sai se a data passar dele */
   descontoAteVencer?: number | null;
+  /** A conta tem boleto valendo no banco: avisa e oferece cancelar antes de lançar o recebimento */
+  boletoValendo?: boolean;
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
@@ -93,7 +99,7 @@ export function PainelInformar(p: PropsInformar) {
   return p.aberto ? <Informar key={`${p.numero}|${p.saldo}`} {...p} /> : null;
 }
 
-function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
+function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, boletoValendo = false, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
   const R = ROTULOS[tipo];
   const [valor, setValor] = useState<number | null>(saldo);
   // Como no Conta Azul, a data já vem com o vencimento; a baixa não tem data futura, então a conta a vencer vem com hoje
@@ -104,6 +110,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
   const descontoNaData = (d: string) => (descontoAteVencer && vencimento && d <= vencimento ? descontoAteVencer : 0);
   const [enc, setEnc] = useState<Encargos>(() => ({ juros: 0, multa: 0, desconto: descontoNaData(dataInicial), tarifa: 0 }));
   const [comentario, setComentario] = useState("");
+  const [cancelarBoleto, setCancelarBoleto] = useState(true);
   const [obsAberta, setObsAberta] = useState(false);
   const [anexosAbertos, setAnexosAbertos] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -140,7 +147,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
     const semConta = motivoSemConta(tipo === "receita" ? "receber" : "pagar", contaId);
     if (semConta) { setErro(semConta); return; }
     setErro(""); setSalvando(true);
-    const e = await onConfirmar({ valor: v, data, formaPagamento: forma || null, contaBancariaId: contaId, comentario: comentario.trim() || null, ...enc }, { emitirRecibo });
+    const e = await onConfirmar({ valor: v, data, formaPagamento: forma || null, contaBancariaId: contaId, comentario: comentario.trim() || null, ...enc, ...(boletoValendo && { cancelarBoleto }) }, { emitirRecibo });
     setSalvando(false);
     if (e) setErro(e);
   }
@@ -178,7 +185,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
       {antes}
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
         <p className="text-sm text-ink-muted -mt-1">Você pode fazer o {R.movimento} total ou parcial do saldo da parcela. O valor restante ficará em aberto.</p>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
           <FormField label="Valor da parcela">
             <InputDinheiro valor={valorParcela} onChange={() => {}} disabled aria-label="Valor da parcela" data-valor-parcela />
@@ -218,6 +225,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
         {valor != null && v > 0 && !quita && !motivo && (
           <p className="text-sm text-atencao-texto" data-aviso-parcial>{tipo === "receita" ? "Recebimento" : "Pagamento"} parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
         )}
+        {boletoValendo && !motivo && <BoletoAoReceber quantos={1} cancelar={cancelarBoleto} onCancelar={setCancelarBoleto} desabilitado={salvando} />}
         {motivo && valor != null && v > 0 && <p role="alert" className="text-sm text-atrasado-texto" data-motivo-informar>{motivo}</p>}
         <div className="text-right" data-total-informar>
           <p className="text-xs font-semibold text-ink">{R.total}</p>

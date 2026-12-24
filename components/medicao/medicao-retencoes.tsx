@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Percent, X } from "lucide-react";
@@ -8,7 +9,7 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  calcularRetencoes, motivoRetencaoInvalida, resumoRetencoes, RETENCOES, type ChaveRetencao, type Retencoes,
+  calcularRetencoes, motivoRetencaoInvalida, resumoRetencoes, RETENCOES, textoAliquota, type ChaveRetencao, type Detalhamento, type Retencoes,
 } from "@/lib/financeiro/retencoes";
 
 /** Uma linha do editor: marcada e a alíquota digitada (texto, com vírgula) */
@@ -30,12 +31,21 @@ interface PropsRetencoes {
   /** Valor líquido da medição (com produtos, que não entram na nota); ausente = a base */
   liquido?: number;
   gravadas: Retencoes;
+  /** O que a fatura retém hoje (detalharRetencoes); ausente = pelas alíquotas gravadas */
+  atual?: Detalhamento;
+  /** Serviços que retêm diferente um do outro: cada um com a sua retenção (null/ausente = todos iguais) */
+  porServico?: Detalhamento | null;
   /** Retenções herdadas dos serviços: só pré-marcam enquanto nada foi gravado */
   sugestao: SugestaoRetencoes;
   podeEditar: boolean;
   /** Por que não dá para mudar agora (boleto emitido, conta recebida…) */
   bloqueio: string | null;
 }
+
+const PARA_CADA_SERVICO = "Cada serviço com a sua retenção";
+const DICA_CADA_SERVICO = "A fatura, a nota e a conta a receber usam o que o cadastro de cada serviço retém. Desmarque para uma retenção só.";
+const AVISO_DIFERENTE = "Os serviços retêm valores diferentes do que está nesta fatura. Confira em Retenções.";
+const mista = (d: Detalhamento | null | undefined) => !!d?.linhas.some((l) => !!l.porItem);
 
 const DICA: Partial<Record<ChaveRetencao, string>> = {
   iss: "O tomador retém o ISS e recolhe à prefeitura. Use o mesmo da nota.",
@@ -50,27 +60,29 @@ const rotulos = (ks: ChaveRetencao[]) => ks.map((k) => RETENCOES.find((d) => d.c
  * líquido que a conta a receber/boleto cobra. Nada é gravado sem o usuário salvar. Fica atrás do
  * "Editar" do resumo — é para a exceção (um cliente que retém diferente do cadastro do serviço).
  */
-export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao, podeEditar, bloqueio, onFechar }: PropsRetencoes & { onFechar?: () => void }) {
+export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, atual, porServico, sugestao, podeEditar, bloqueio, onFechar }: PropsRetencoes & { onFechar?: () => void }) {
   const router = useRouter();
   const [linhas, setLinhas] = useState(() => linhasIniciais(gravadas, sugestao));
+  const [cadaServico, setCadaServico] = useState(() => !!porServico && mista(atual));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const editavel = podeEditar && !bloqueio;
   const alvo = alvoDasLinhas(linhas);
   const valido = linhasCompletas(linhas);
-  const mudou = RETENCOES.some((d) => (alvo[d.chave] ?? null) !== (gravadas[d.chave] ?? null));
+  const mudou = cadaServico ? !mista(atual) || porServico!.total !== atual!.total
+    : mista(atual) || RETENCOES.some((d) => (alvo[d.chave] ?? null) !== (gravadas[d.chave] ?? null));
 
   const mudar = (k: ChaveRetencao, p: Partial<Linha>) => { setErro(null); setLinhas((x) => ({ ...x, [k]: { ...x[k], ...p } })); };
 
   async function salvar() {
-    const motivo = !valido ? "Informe a alíquota de cada retenção marcada." : motivoRetencaoInvalida(base, alvo);
+    const motivo = cadaServico ? null : !valido ? "Informe a alíquota de cada retenção marcada." : motivoRetencaoInvalida(base, alvo);
     if (motivo) { setErro(motivo); return; }
     setSalvando(true);
     setErro(null);
     try {
       const res = await fetch(`/api/medicoes/${medicaoId}/retencoes`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alvo),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cadaServico ? { porServico: true } : alvo),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
@@ -97,9 +109,18 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
       </div>
       <p className="text-xs text-ink-muted mb-3">Vem do cadastro dos serviços. Ajuste só se este cliente retém diferente.</p>
 
-      <GradeRetencoes base={base} liquido={liquido} linhas={linhas} editavel={editavel} onMudar={mudar} />
+      {porServico && (
+        <label className="flex items-center gap-2 text-sm mb-3">
+          <input type="checkbox" className="w-4 h-4" checked={cadaServico} disabled={!editavel} data-cada-servico
+            onChange={(e) => { setErro(null); setCadaServico(e.target.checked); }} />
+          {PARA_CADA_SERVICO} <Dica texto={DICA_CADA_SERVICO} />
+        </label>
+      )}
+      {cadaServico && porServico
+        ? <DetalheDaRetencao detalhe={porServico} base={base} liquido={liquido} />
+        : <GradeRetencoes base={base} liquido={liquido} linhas={linhas} editavel={editavel} onMudar={mudar} />}
 
-      {sugestao.parciais.length > 0 && (
+      {!porServico && sugestao.parciais.length > 0 && (
         <p className="text-xs text-atencao-texto mt-2" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira.</p>
       )}
       {!!sugestao.motivos?.length && (
@@ -110,7 +131,7 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
         </div>
       )}
       {bloqueio && <p className="text-xs text-ink-muted mt-2" data-bloqueio-retencoes>{bloqueio}</p>}
-      {erro && <p className="text-sm text-atrasado-texto mt-2" role="alert" data-erro-retencoes>{erro}</p>}
+      {erro && <p ref={aVista} className="text-sm text-atrasado-texto mt-2" role="alert" data-erro-retencoes>{erro}</p>}
       {editavel && (
         <div className="flex justify-end gap-2 mt-3">
           {onFechar && <Button variant="ghost" onClick={onFechar} className="w-full sm:w-auto">Cancelar</Button>}
@@ -132,10 +153,11 @@ export function ResumoRetencoes(props: PropsRetencoes) {
   const [editando, setEditando] = useState(false);
   if (editando) return <MedicaoRetencoes {...props} onFechar={() => setEditando(false)} />;
 
-  const { base, liquido, gravadas, sugestao, podeEditar, bloqueio } = props;
-  const d = calcularRetencoes(base, gravadas);
+  const { base, liquido, gravadas, atual, porServico, sugestao, podeEditar, bloqueio } = props;
+  const d = atual ?? calcularRetencoes(base, gravadas);
+  const diferente = !!porServico && porServico.total !== d.total;
   // Nada gravado mas o cadastro dos serviços pede retenção (medição anterior a isto): avisa sem aplicar
-  const naoAplicadas = !d.linhas.length ? RETENCOES.filter((x) => sugestao.retencoes[x.chave] != null).map((x) => x.chave) : [];
+  const naoAplicadas = !diferente && !d.linhas.length ? RETENCOES.filter((x) => sugestao.retencoes[x.chave] != null).map((x) => x.chave) : [];
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-resumo-retencoes>
@@ -143,7 +165,8 @@ export function ResumoRetencoes(props: PropsRetencoes) {
         {d.linhas.length > 0 && <><span data-resumo-linhas>Retenções: {resumoRetencoes(d, formatarMoeda)}</span>{" · "}</>}
         <span className="text-ink">Líquido a receber <strong className="tabular-nums" data-resumo-liquido>{formatarMoeda(aReceber(liquido ?? base, d.total))}</strong></span>
         {naoAplicadas.length > 0 && <span className="block text-xs text-atencao-texto" data-nao-aplicadas>Serviço com {rotulos(naoAplicadas)} não aplicado. Confira em Retenções.</span>}
-        {sugestao.parciais.length > 0 && <span className="block text-xs text-atencao-texto" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira em Retenções.</span>}
+        {diferente && <span className="block text-xs text-atencao-texto" data-retencao-diferente>{AVISO_DIFERENTE}</span>}
+        {!porServico && sugestao.parciais.length > 0 && <span className="block text-xs text-atencao-texto" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira em Retenções.</span>}
       </p>
       {podeEditar && !bloqueio && (
         <button type="button" onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline shrink-0"
@@ -224,18 +247,25 @@ export function GradeRetencoes({ base, liquido, linhas, editavel, onMudar }: {
           })}
         </ul>
 
+        <DetalheDaRetencao detalhe={detalhe} base={base} liquido={liquido} />
+      </div>
+  );
+}
+
+/** Valor da nota, cada imposto retido e o líquido a receber */
+function DetalheDaRetencao({ detalhe, base, liquido }: { detalhe: Detalhamento; base: number; liquido?: number }) {
+  return (
         <dl className="min-w-0 text-sm space-y-1.5 rounded-lg bg-surface-alt p-3 self-start" data-detalhamento>
           <div className="flex justify-between"><dt className="text-ink-muted">Valor da nota</dt><dd className="tabular-nums" data-bruto>{formatarMoeda(detalhe.bruto)}</dd></div>
           {liquido != null && Math.round(liquido * 100) !== Math.round(base * 100) && (
             <div className="flex justify-between"><dt className="text-ink-muted">Produtos (fora da nota)</dt><dd className="tabular-nums" data-produtos>{formatarMoeda(aReceber(liquido, base))}</dd></div>
           )}
           {detalhe.linhas.map((x) => (
-            <div key={x.chave} className="flex justify-between"><dt className="text-ink-muted">{x.rotulo}</dt><dd className="tabular-nums">− {formatarMoeda(x.valor)}</dd></div>
+            <div key={x.chave} className="flex justify-between"><dt className="text-ink-muted">{x.rotulo}{x.porItem ? ` ${textoAliquota(x)}` : ""}</dt><dd className="tabular-nums">− {formatarMoeda(x.valor)}</dd></div>
           ))}
           <div className="flex justify-between border-t border-surface-border pt-1.5 font-semibold">
             <dt>Líquido a receber</dt><dd className="tabular-nums" data-liquido>{formatarMoeda(aReceber(liquido ?? base, detalhe.total))}</dd>
           </div>
         </dl>
-      </div>
   );
 }

@@ -2,8 +2,7 @@
 
 import { useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { Boxes } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesProdutoEstoque } from "@/components/estoque/acoes-produto";
 import { BarraEdicao, useEditarNaLista } from "@/components/estoque/editar-na-lista";
 import { AJUDA_ESTOQUE, AbasEstoque, ContadoresEstoque, TopoListaEstoque, type TopoEstoqueProps } from "@/components/estoque/estoque-barra";
@@ -14,12 +13,14 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
+import { hrefComprar } from "@/lib/compras/sugestao-compra";
 import { LABEL_USO } from "@/lib/estoque/categoria";
 import { localPadrao, temMaisDeUmLocal, textoSaldoNoLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -47,13 +48,15 @@ export interface ListaEstoqueProps extends Omit<TopoEstoqueProps, "total"> {
   hrefCadastro: string | null;
   /** Aberta pela página Relatórios (`?voltar=relatorios`): o topo dos relatórios no lugar do da lista */
   deRelatorios?: boolean;
+  /** Compras › Gerenciar, com o módulo ligado: Comprar na seleção e no Ações do produto */
+  podeComprar?: boolean;
   /** As abas Almoxarifado e Veículos */
   abasDaTela?: ReactNode;
 }
 
 /** SITUAÇÃO DE ESTOQUE como no Conta Azul: as abas com a contagem, a seleção sempre à vista, a edição na lista e o Ações de cada produto */
 export function ListaEstoque(props: ListaEstoqueProps) {
-  const ids = useMemo(() => (props.podeLancar ? props.itens.map((i) => i.id) : []), [props.itens, props.podeLancar]);
+  const ids = useMemo(() => (props.podeLancar || props.podeComprar ? props.itens.map((i) => i.id) : []), [props.itens, props.podeLancar, props.podeComprar]);
   return (
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={props.busca}>
       <SelecaoLinhasProvider idsPagina={ids}><Corpo {...props} /></SelecaoLinhasProvider>
@@ -76,11 +79,12 @@ const vazio = <span className="text-ink-subtle">—</span>;
 const Inativo = () => <span className="shrink-0 text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full" data-inativo>Inativo</span>;
 
 function Corpo(props: ListaEstoqueProps) {
-  const { itens, total, pagina, porPagina, busca, contagemAbas, abaPadrao, totais, alertas, locais, local, podeLancar, veCusto } = props;
+  const { itens, total, pagina, porPagina, busca, contagemAbas, abaPadrao, totais, alertas, locais, local, podeLancar, veCusto, podeComprar } = props;
   const sp = useSearchParams();
+  const router = useRouter();
   const { navegar } = useListaUrl();
   const selecao = useSelecaoLinhas();
-  const comSelecao = useComSelecao() && podeLancar;
+  const comSelecao = useComSelecao() && (podeLancar || !!podeComprar);
   const edicao = useEditarNaLista(itens, local?.id ?? null);
   const raiz = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raiz);
@@ -111,7 +115,10 @@ function Corpo(props: ListaEstoqueProps) {
   const avisoEdicao = !local && variosLocais ? `A diferença do disponível entra em ${localPadrao(locais)?.nome}.` : null;
   const barra = (celular = false) => edicao.ativa ? <BarraEdicao edicao={edicao} aviso={avisoEdicao} celular={celular} /> : (
     <BarraSelecao n={selecao.selecionados.size} onLimpar={selecao.limpar} celular={celular}>
-      <AcaoSelecao onClick={edicao.comecar} data-editar-na-lista="">Editar na lista</AcaoSelecao>
+      {podeLancar && <AcaoSelecao onClick={edicao.comecar} data-editar-na-lista="">Editar na lista</AcaoSelecao>}
+      {podeComprar && (
+        <AcaoSelecao onClick={() => router.push(hrefComprar([...selecao.selecionados]))} motivo={selecao.selecionados.size ? null : "Selecione os produtos."} data-comprar-selecionados="">Comprar</AcaoSelecao>
+      )}
     </BarraSelecao>
   );
   // Durante a edição, trocar de filtro, aba ou página perderia o que foi digitado: ficam parados até Salvar ou Cancelar
@@ -121,11 +128,12 @@ function Corpo(props: ListaEstoqueProps) {
   return (
     <div className="space-y-3" ref={raiz} {...(!edicao.ativa && { "data-sem-aviso": "" })} data-situacao-estoque>
       {props.deRelatorios && (
-        <CabecalhoRelatorio id="posicao-estoque" icone={<Boxes className="w-5 h-5 text-ink-muted" />} titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
+        <CabecalhoRelatorio id="posicao-estoque" titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
           acoes={<>{props.podeExportar && <ExportarDaTela id="posicao-estoque" />}<AtualizarRelatorio /></>} />
       )}
       <div {...parado}><TopoListaEstoque {...props} soFiltros={props.deRelatorios} /></div>
       {!props.deRelatorios && props.abasDaTela}
+      <PainelDaLista>
       <div {...parado}><AbasEstoque contagem={contagemAbas} padrao={abaPadrao} /></div>
 
       <div className="card overflow-hidden">
@@ -136,9 +144,10 @@ function Corpo(props: ListaEstoqueProps) {
             semProduto ? (
               <PrimeiraVez
                 frase="Nenhum produto no estoque."
-                texto={<>Entram aqui os produtos que controlam estoque, do cadastro em {props.hrefCadastro
-                  ? <Link prefetch={false} href={props.hrefCadastro} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Estoque › Produtos</Link>
-                  : "Estoque › Produtos"}.</>}
+                texto={props.hrefCadastro
+                  ? <>Entram aqui os produtos que controlam estoque, do cadastro em <Link prefetch={false} href={props.hrefCadastro} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Estoque › Produtos</Link>.</>
+                  // Sem a permissão do cadastro, a tela de Produtos responde Sem permissão: diz quem cadastra
+                  : "O cadastro de produtos é de quem tem acesso a Configurações."}
                 // A empresa sem produto ganha o caminho direto para o primeiro cadastro
                 acao={props.podeCadastrar && <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />}
               />
@@ -154,7 +163,7 @@ function Corpo(props: ListaEstoqueProps) {
             )
           ) : (
             <>
-              {comSelecao && (selecao.selecionados.size > 0 || edicao.ativa) && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barra(true)}</div>}
+              {comSelecao && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barra(true)}</div>}
               {/* Celular: um cartão por produto, com o que a tabela mostra por padrão */}
               <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
                 {itens.map((p) => {
@@ -166,7 +175,7 @@ function Corpo(props: ListaEstoqueProps) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2 min-w-0">
                           {codigo != null && <span className={cn(PLANILHA.codigo, "shrink-0 text-ink-muted")} data-codigo-cartao>{codigo}</span>}
-                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate" title={p.nome}>{p.nome}</Link>
+                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 min-w-0 break-words line-clamp-2" title={p.nome}>{p.nome}</Link>
                           {!p.ativo && <Inativo />}
                         </div>
                         {saldo ? (
@@ -185,7 +194,7 @@ function Corpo(props: ListaEstoqueProps) {
                         )}
                         {(p.categoria || onde) && <p className="mt-0.5 text-xs text-ink-subtle truncate" data-categoria-local>{[p.categoria, onde?.texto].filter(Boolean).join(" · ")}</p>}
                       </div>
-                      {!edicao.ativa && <AcoesProdutoEstoque id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} />}
+                      {!edicao.ativa && <AcoesProdutoEstoque id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} podeComprar={podeComprar} />}
                     </li>
                   );
                 })}
@@ -193,7 +202,7 @@ function Corpo(props: ListaEstoqueProps) {
               {/* Computador: a tabela com as colunas na ordem do Conta Azul; o resto liga no menu Colunas */}
               <div data-tabela-estoque>
                 <TabelaProUrl
-                  tela="situacao-estoque" padrao="nome"
+                  tela="situacao-estoque" padrao="nome" colunasNoCabecalho
                   barra={<div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">{comSelecao && barra()}{!edicao.ativa && contadores}</div>}
                   colunas={colunas}
                   linhas={itens.map((p) => {
@@ -226,7 +235,7 @@ function Corpo(props: ListaEstoqueProps) {
                         uso: <span className="text-ink-muted" data-uso-produto={p.uso}>{LABEL_USO[p.uso]}</span>,
                         descricao: p.descricao ? <span className="text-ink-muted">{p.descricao}</span> : vazio,
                         origem: p.codigoOrigem ? <span className="text-ink-muted" data-codigo-origem>{p.codigoOrigem}</span> : vazio,
-                        acoes: edicao.ativa ? null : <AcoesProdutoEstoque comBotao id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} />,
+                        acoes: edicao.ativa ? null : <AcoesProdutoEstoque comBotao id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} podeComprar={podeComprar} />,
                       },
                     };
                   })}
@@ -246,6 +255,7 @@ function Corpo(props: ListaEstoqueProps) {
           </div>
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

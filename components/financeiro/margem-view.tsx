@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Percent, X } from "lucide-react";
+import { X } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  ROTULO_VISAO, SUB_MARGEM, visaoNaFrase, TITULO_MARGEM, VISOES_MARGEM, colunasMargem, hrefMargem, rotuloMesLongo,
+  ROTULO_VISAO, SINGULAR_VISAO, SUB_MARGEM, visaoNaFrase, TITULO_MARGEM, colunasMargem, visoesPermitidas, hrefMargem, rotuloMesLongo,
   type ColunaMargem, type EntidadeMargem, type LinhaMargem, type MesMargem, type ValoresMargem, type VisaoMargem,
 } from "@/lib/financeiro/margem";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -21,6 +21,8 @@ import { SemResultado } from "@/components/ui/sem-dado";
 export interface MargemViewProps {
   periodo: PeriodoTela;
   visao: VisaoMargem;
+  /** Tem Custo de pessoal: vê a visão por técnico */
+  verFolha?: boolean;
   linhas: LinhaMargem[];
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
   pagina?: { pagina: number; porPagina: number; total: number };
@@ -30,7 +32,15 @@ export interface MargemViewProps {
 }
 
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
-const NOME_VISAO: Record<VisaoMargem, string> = { os: "OS", obra: "Obra", contrato: "Contrato" };
+/** Como a receita chega em cada linha, quando não é óbvio */
+const DICA_VISAO: Partial<Record<VisaoMargem, string>> = {
+  os: "A mensalidade do contrato não pertence a uma OS: entra em Por contrato e em Por cliente.",
+  cliente: "Todas as contas a receber do cliente, com a mensalidade do contrato, menos os custos das OS e das obras dele.",
+  tecnico: "Receita, material e despesa de cada OS divididos pelas horas de quem trabalhou nela. A mão de obra é o custo da própria pessoa. A mensalidade do contrato não entra.",
+};
+/** Uma ⓘ só por título: o que vale para toda visão e, depois, o que é da visão aberta */
+const DICA_VALORES = "Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra.";
+const dicaValores = (v: VisaoMargem) => [DICA_VALORES, DICA_VISAO[v]].filter(Boolean).join(" ");
 
 /** Uma célula de valor: o custo com o sinal (como a DRE), o lucro e a margem negativos em vermelho */
 function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: boolean }) {
@@ -45,8 +55,8 @@ function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: bo
 }
 
 /**
- * Margem por OS, obra e contrato (lib/financeiro/margem.ts), no visual dos relatórios: o período, a visão (OS, obra
- * ou contrato), a tabela com a receita, cada custo, o lucro bruto e a margem, e o mês a mês (de todas as linhas, ou da
+ * Margem (lib/financeiro/margem.ts), no visual dos relatórios: o período, a visão (OS, obra, contrato, cliente ou
+ * técnico), a tabela com a receita, cada custo, o lucro bruto e a margem, e o mês a mês (de todas as linhas, ou da
  * escolhida com o clique). O Exportar leva as duas tabelas.
  */
 export function MargemView(p: MargemViewProps) {
@@ -69,18 +79,18 @@ export function MargemView(p: MargemViewProps) {
     const s = q.toString();
     router.push(`${hrefMargem()}${s ? `?${s}` : ""}`);
   };
-  const nome = NOME_VISAO[p.visao];
+  const nome = SINGULAR_VISAO[p.visao];
   const vazio = p.linhas.length === 0;
   const mesesComValor = p.meses.filter((m) => m.receita || m.custo);
 
   return (
     <div className="space-y-3" data-relatorio-margem>
-      <CabecalhoRelatorio id="margem" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
+      <CabecalhoRelatorio id="margem" titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-margem>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Período" dica="A receita pela competência das contas, como a DRE; os custos pela data do consumo, da atividade ou da despesa." />
-        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Visão" data-visao-margem>
-          {VISOES_MARGEM.map((v) => (
+        <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border min-h-9" role="group" aria-label="Visão" data-visao-margem>
+          {visoesPermitidas(!!p.verFolha).map((v) => (
             <button key={v} type="button" onClick={() => navegar({ visao: v === "os" ? null : v, item: null })} aria-pressed={p.visao === v} data-visao={v}
               className={cn("px-3 py-1 text-sm font-medium rounded-md transition-colors", p.visao === v ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
               {ROTULO_VISAO[v]}
@@ -108,7 +118,7 @@ export function MargemView(p: MargemViewProps) {
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-margem>
             Margem {visaoNaFrase(p.visao)}
-            <Dica rotulo="De onde vem cada valor" texto="Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra." />
+            <Dica rotulo="De onde vem cada valor" texto={dicaValores(p.visao)} />
           </h2>
           {!vazio && <p className="text-xs text-ink-muted max-sm:text-right" data-aviso-linha><span className="lg:hidden">Toque</span><span className="max-lg:hidden">Clique</span> na linha para ver o mês a mês</p>}
         </div>
@@ -133,7 +143,7 @@ export function MargemView(p: MargemViewProps) {
                       onClick={() => navegar({ item: escolhida ? null : l.id })}>
                       <th scope="row" className={cn("sticky left-0 z-10 text-left px-3 py-2 font-normal max-sm:w-36 max-sm:text-xs", escolhida ? "bg-surface-alt" : "bg-white")}>
                         {l.href ? (
-                          <Link href={l.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-entidade>{l.rotulo}</Link>
+                          <LinkSePode href={l.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-entidade>{l.rotulo}</LinkSePode>
                         ) : <span className="font-medium text-ink">{l.rotulo}</span>}
                         {l.detalhe && <span className="block text-xs text-ink-muted sm:truncate max-w-[9rem] sm:max-w-[22rem]">{l.detalhe}</span>}
                       </th>

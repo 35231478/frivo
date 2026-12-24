@@ -121,7 +121,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
 
   it("o pagamento mostra o erro na tela e não confirma nada", () => {
     // PR C: o InformarPagamento devolve o erro ao PainelInformar, que o mostra e não fecha
-    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ (?:janela\?\.close\(\); )?const e = await res\.json\(\)[^;]*; return e\.erro \?\? "Não foi possível registrar o pagamento\. Tente de novo\."; \}/);
+    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ (?:janela\?\.close\(\); )?const e = await res\.json\(\)[^;]*; return fraseDoErro\(e, "Não foi possível registrar o pagamento\. Tente de novo\."\); \}/);
     expect(ler("components/financeiro/detalhe/painel-informar.tsx")).toContain("if (e) setErro(e);");
   });
 });
@@ -221,7 +221,7 @@ describe("o ⓘ do card não fica por cima do ícone do card", () => {
 describe("os números na cara da casa", () => {
   it("valor da conta e do pagamento usam os tokens PLANILHA", () => {
     // o valor da conta é o campo de dinheiro da casa, no formulário comum (Nova e Editar)
-    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro valor={f.valor}");
+    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro comCaixa valor={f.valor}");
     // PR C: no painel do detalhe, os valores são os blocos comuns (tabular-nums no valor grande e nas linhas)
     expect(ler("components/financeiro/detalhe/painel-detalhe.tsx")).toContain('const num = "md:text-right tabular-nums";');
   });

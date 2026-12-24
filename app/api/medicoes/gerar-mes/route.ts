@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { contratoCobraNaCompetencia, passoCobranca } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos, separarPorRetencao } from "@/lib/faturamento/medicao-contrato-server";
 
 /**
  * Gera as medições mensais de todos os clientes com contrato ativo.
@@ -82,21 +82,24 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    const r = await gerarMedicaoDeContratos({ empresaId, cliente, contratos: pendentes, ano, mes });
-    if (r.status === "criada") {
-      criadas++;
-      resultado.push({ cliente: nome, numero: r.medicao.numero, status: "criada" });
-    } else {
-      ignoradas++;
-      // Conta lançada no meio-tempo (conferida de novo sob a trava): também é "já cobrado", com a conta
-      if (r.status === "conta-lancada") {
-        const ct = pendentes.find((c) => c.id === r.conta.contratoId);
-        jaCobrados.push({ contrato: ct?.numero ?? "", conta: { id: r.conta.id, numero: r.conta.numero } });
+    // Contratos com retenções diferentes saem em medições separadas: cada uma guarda uma alíquota só
+    for (const entrada of await separarPorRetencao({ empresaId, cliente, contratos: pendentes, ano, mes })) {
+      const r = await gerarMedicaoDeContratos(entrada);
+      if (r.status === "criada") {
+        criadas++;
+        resultado.push({ cliente: nome, numero: r.medicao.numero, status: "criada" });
+      } else {
+        ignoradas++;
+        // Conta lançada no meio-tempo (conferida de novo sob a trava): também é "já cobrado", com a conta
+        if (r.status === "conta-lancada") {
+          const ct = pendentes.find((c) => c.id === r.conta.contratoId);
+          jaCobrados.push({ contrato: ct?.numero ?? "", conta: { id: r.conta.id, numero: r.conta.numero } });
+        }
+        resultado.push({
+          cliente: nome,
+          status: r.status === "mes-fechado" ? r.erro : r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" || r.status === "conta-lancada" ? "já existe" : "item já faturado em outra medição — gere de novo",
+        });
       }
-      resultado.push({
-        cliente: nome,
-        status: r.status === "mes-fechado" ? r.erro : r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" || r.status === "conta-lancada" ? "já existe" : "item já faturado em outra medição — gere de novo",
-      });
     }
   }
 

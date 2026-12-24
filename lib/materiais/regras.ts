@@ -84,13 +84,14 @@ export const URL_MATERIAIS_A_CONFERIR = `/ordens?conferencia=${FILTRO_MATERIAIS_
 
 /* ───────── Fila "Conferir materiais": destaques ───────── */
 
-export type TipoDestaque = "SEM_MATERIAL" | "FORA_DO_PREVISTO" | "ESTOQUE_NEGATIVO";
+export type TipoDestaque = "SEM_MATERIAL" | "FORA_DO_PREVISTO" | "ESTOQUE_NEGATIVO" | "BAIXA_REPETIDA";
 /** Parte 5c: `produtoId` marca a linha do painel Conferir (estoque negativo e fora do previsto); sem ele, é da OS */
 export interface Destaque { tipo: TipoDestaque; texto: string; produtoId?: string }
 export const ROTULO_DESTAQUE: Record<TipoDestaque, string> = {
   SEM_MATERIAL: "Não usei material",
   FORA_DO_PREVISTO: "Fora do previsto",
   ESTOQUE_NEGATIVO: "Estoque negativo",
+  BAIXA_REPETIDA: "Baixa repetida",
 };
 export const TOLERANCIA_PADRAO_PCT = 50;
 
@@ -101,6 +102,8 @@ export interface EntradaDestaques {
   lancados: readonly { produtoId: string | null; nome: string; unidade: string; quantidade: number }[];
   /** O previsto da OS (material do serviço × equipamentos) */
   previstos: readonly ItemPrevisto[];
+  /** Produto → quanto o ESCRITÓRIO já baixou nesta OS (consumo informado em Produtos da OS, sem uso do campo ligado) */
+  doEscritorio?: ReadonlyMap<string, number>;
   /** Produto → saldo atual (só os que controlam estoque) */
   saldos: ReadonlyMap<string, number>;
   /** A tolerância da empresa, em % */
@@ -111,7 +114,8 @@ export interface EntradaDestaques {
 export const desvioPct = (lancado: number, previsto: number) => (previsto > 0 ? Math.abs(lancado - previsto) / previsto * 100 : null);
 
 /**
- * Os destaques de uma OS na fila. A ordem é a do risco: estoque negativo, fora do previsto, sem material.
+ * Os destaques de uma OS na fila. A ordem é a do risco: baixa repetida, estoque negativo, fora do previsto, sem material.
+ *  - "Baixa repetida": o mesmo produto baixado pelo escritório e lançado em campo na mesma OS (pode ter saído duas vezes);
  *  - "Não usei material": nada lançado num tipo que usa material;
  *  - "Fora do previsto": um produto previsto lançado longe do previsto além da tolerância (para mais ou para menos);
  *  - "Estoque negativo": um produto lançado que ficou com saldo abaixo de zero.
@@ -121,11 +125,18 @@ export function destaquesDaOs(e: EntradaDestaques): Destaque[] {
   const lancadoPorProduto = new Map<string, number>();
   for (const l of e.lancados) if (l.produtoId) lancadoPorProduto.set(l.produtoId, arred((lancadoPorProduto.get(l.produtoId) ?? 0) + l.quantidade));
 
+  for (const [produtoId, emCampo] of lancadoPorProduto) {
+    const noEscritorio = e.doEscritorio?.get(produtoId) ?? 0;
+    if (!(noEscritorio > 0) || !(emCampo > 0)) continue;
+    const l = e.lancados.find((x) => x.produtoId === produtoId)!;
+    saida.push({ tipo: "BAIXA_REPETIDA", texto: `${l.nome}: ${formatarQtd(noEscritorio)} ${l.unidade} pelo escritório e ${formatarQtd(emCampo)} ${l.unidade} em campo`, produtoId });
+  }
+
   const negativos = [...new Map(e.lancados.filter((l) => l.produtoId && (e.saldos.get(l.produtoId) ?? 0) < 0).map((l) => [l.produtoId!, l])).values()];
   for (const l of negativos) saida.push({ tipo: "ESTOQUE_NEGATIVO", texto: `${l.nome}: saldo ${formatarQtd(e.saldos.get(l.produtoId!)!)} ${l.unidade}`, produtoId: l.produtoId! });
 
   for (const p of e.previstos) {
-    const lancado = lancadoPorProduto.get(p.produtoId) ?? 0;
+    const lancado = arred((lancadoPorProduto.get(p.produtoId) ?? 0) + (e.doEscritorio?.get(p.produtoId) ?? 0));
     if (!e.lancados.length) break;
     const d = desvioPct(lancado, p.quantidade);
     if (d != null && d > e.toleranciaPct) {
@@ -133,7 +144,7 @@ export function destaquesDaOs(e: EntradaDestaques): Destaque[] {
     }
   }
 
-  if (e.tipoUsa && !e.lancados.length) saida.push({ tipo: "SEM_MATERIAL", texto: "Concluída sem material lançado" });
+  if (e.tipoUsa && !e.lancados.length && !e.doEscritorio?.size) saida.push({ tipo: "SEM_MATERIAL", texto: "Concluída sem material lançado" });
   return saida;
 }
 

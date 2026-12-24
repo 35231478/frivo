@@ -1,8 +1,6 @@
 "use client";
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
-import Link from "next/link";
-import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -16,6 +14,7 @@ import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio 
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
@@ -45,7 +44,7 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-clientes={p.visao}>
-      <CabecalhoRelatorio id="vendas-clientes" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
+      <CabecalhoRelatorio id="vendas-clientes" titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-clientes>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-visao-clientes>
@@ -122,7 +121,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-vendas={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="text-ink-muted tabular-nums mr-1.5">{l.posicao}.</span>
-                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
+                      {l.clienteId ? <LinkSePode href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</LinkSePode> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
@@ -201,7 +200,7 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
                 {linhas.map((l) => (
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-sem-comprar={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
+                      {l.clienteId ? <LinkSePode href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</LinkSePode> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.ultima ? dataBr(l.ultima) : "Nunca comprou"}</td>
                     <td className={cn(celula, l.dias != null && l.dias > 90 ? "text-atrasado font-medium" : "text-ink")}>{l.dias == null ? "–" : l.dias}</td>

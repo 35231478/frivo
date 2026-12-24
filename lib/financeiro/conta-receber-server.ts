@@ -12,7 +12,8 @@ import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
-import { calcularRetencoes, retencoesDaFatura, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { retencoesDaFatura, SELECT_ITEM_RETENCAO } from "@/lib/financeiro/retencao-por-servico";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
@@ -96,7 +97,7 @@ const INCLUDE_ORIGEM = {
         select: {
           id: true, numero: true, status: true, avulsa: true, valorTotal: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
-          itens: { select: { tipo: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
+          itens: { select: { ...SELECT_ITEM_RETENCAO, descricao: true, quantidade: true, valorUnitario: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
           relatorios: { select: { id: true, numero: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } },
         },
       },
@@ -212,7 +213,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     clienteId: c.cliente?.id ?? "",
     whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
     email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
-    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId, contaBancariaInativa: c.contaBancaria?.ativo === false,
     descontoAntecipado: c.descontoAntecipado == null ? null : num(c.descontoAntecipado), lembreteDiasAntes: c.lembreteDiasAntes,
     boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola, boletoBanco: c.boletoBanco,

@@ -12,6 +12,7 @@ import { OsNovoOrcamento } from "@/components/os/os-novo-orcamento";
 import { atualizarSino } from "@/lib/ui/sino";
 import { CLASSE_STATUS_ORCAMENTO, LABELS_STATUS_ORCAMENTO, cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { MOTIVO_MAX, MOTIVO_MIN, MSG_MOTIVO, ROTULO_ESTADO_PENDENCIA, type EstadoPendencia } from "@/lib/orcamentos/pendencia";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** O que GET /api/ordens/[id]/pendencia-orcamento devolve (lib/orcamentos/pendencia-server › pendenciaDaOs) */
 export interface PendenciaDaOsTela {
@@ -95,7 +96,7 @@ export function CartaoPendenciaOrcamento({ dados, osId, numero, podeAgir, dispen
           )}
           {p?.situacao === "ORCADA" && (
             <p className="text-sm text-ink" data-pendencia-orcada>
-              {p.orcamento ? <>Orçamento <Link href={`/orcamentos/${p.orcamento.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{p.orcamento.codigo}</Link> criado</> : "Orçamento criado"}
+              {p.orcamento ? <>Orçamento <LinkSePode href={`/orcamentos/${p.orcamento.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{p.orcamento.codigo}</LinkSePode> criado</> : "Orçamento criado"}
               {p.resolvidaEm ? ` em ${formatarDataHora(p.resolvidaEm)}` : ""}.
             </p>
           )}
@@ -120,7 +121,7 @@ export function CartaoPendenciaOrcamento({ dados, osId, numero, podeAgir, dispen
           {orcamentos.map((o) => (
             <li key={o.id} className="flex items-center gap-2 flex-wrap py-1.5 text-sm" data-orcamento-nascido={o.id}>
               <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" aria-hidden />
-              <Link href={`/orcamentos/${o.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{o.codigo}</Link>
+              <LinkSePode href={`/orcamentos/${o.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{o.codigo}</LinkSePode>
               <span className="text-ink truncate min-w-0 max-w-[16rem]">{o.nome}</span>
               <span className={cn("text-xs", CLASSE_STATUS_ORCAMENTO[o.status])}>{LABELS_STATUS_ORCAMENTO[o.status] ?? o.status}</span>
               <span className="text-xs text-ink-muted tabular-nums">{formatarMoeda(o.totalGeral)}</span>

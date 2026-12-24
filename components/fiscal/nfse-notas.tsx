@@ -4,6 +4,7 @@ import { servicosVendidos } from "@/lib/servicos/tipo";
 import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -12,7 +13,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
-import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
+import { aguardandoResposta, MAX_DISCRIMINACAO, tomadorDoExterior, type Pendencia } from "@/lib/nfse/nota";
 import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
 import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
@@ -22,8 +23,9 @@ import { toast } from "@/components/ui/avisos";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { MSG_EXCLUIR_PRONTA } from "@/lib/nfse/central";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
-import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -36,7 +38,7 @@ interface Evento { tipo: string; status: string | null; mensagem: string | null;
 interface Nota {
   id: string; status: string; statusLabel: string; ambiente: string; codigoLc116: string | null; codigoTributacao: string | null;
   aliquotaIss: number | null; issRetido: boolean; valorServicos: number; valorDesconto: number; discriminacao: string;
-  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null;
+  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null; servicoId?: string | null;
   criadoEm: string; medicao: { id: string; numero: string; rotulo?: string } | null; contaReceber: { id: string; numero: string } | null;
   emitidaPor: { nome: string } | null; itens: { descricao: string; valorTotal: number }[]; eventos: Evento[];
 }
@@ -82,7 +84,9 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado, configurarEm, recarregarQuando }: {
+  /** A empresa ainda não configurou a emissão: o endereço de Dados fiscais, no lugar de "Nenhuma nota emitida." */
+  configurarEm?: string | null;
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
   /** OS avulsa (sem contrato): a nota sai da fatura ("Faturar"), não de uma medição */
   avulsa?: boolean;
@@ -92,6 +96,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   secundario?: boolean;
   /** Fatura que ainda espera a aprovação ou o pedido (motivoNaoEmitirNota): o "Emitir NFS-e" fica travado, com o motivo */
   motivoTravado?: string | null;
+  /** A situação da origem: mudou (ex.: fatura cancelada), o quadro busca de novo. Sem isso, o "Emitir NFS-e" ficava na fatura cancelada */
+  recarregarQuando?: string;
 }) {
   const router = useRouter();
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notaExcluida?: boolean; notas: Nota[] } | null>(null);
@@ -110,7 +116,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       setDados(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [query]);
-  useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => { void carregar(); }, [carregar, recarregarQuando]);
   // A situação de alguma nota mudou depois de aberta a tela (autorizada, rejeitada, emitida): a situação, a linha do tempo e
   // o próximo passo da fatura são do servidor e só acompanham se a página for relida
   const situacaoDasNotas = dados ? dados.notas.map((n) => `${n.id}:${n.status}`).join("|") : null;
@@ -188,11 +194,13 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       {!dados.medicaoId && (
         <p className="text-sm text-ink-muted bg-surface-page rounded-lg px-3 py-2.5" data-sem-medicao>
           {avulsa
-            ? "A NFS-e sai da fatura. Use “Faturar” para emitir a nota."
+            ? "A NFS-e sai da fatura, depois de faturar a OS."
             : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
         </p>
       )}
-      {dados.medicaoId && dados.notas.length === 0 && <PrimeiraVez compacto frase="Nenhuma nota emitida." />}
+      {dados.medicaoId && dados.notas.length === 0 && (configurarEm && dados.podeEmitir
+        ? <PrimeiraVez compacto frase="Emissão de NFS-e não configurada." acao={<Link href={configurarEm} className="btn-secondary text-sm" data-configurar-nfse>Configurar emissão</Link>} />
+        : <PrimeiraVez compacto frase="Nenhuma nota emitida." />)}
       {dados.notaExcluida && <p className="text-xs text-ink-muted" data-nota-excluida>{MSG_EXCLUIR_PRONTA.naFatura}</p>}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
@@ -241,7 +249,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
               </div>
             )}
             {n.motivo && (n.status === "REJEITADO" || n.status === "INTERROMPIDO") && (
-              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-motivo": "" }}
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} servicoId={n.servicoId} dados={{ "data-motivo": "" }}
                 titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "A prefeitura recusou a nota"}
                 dica={dados.podeEmitir && !dados.medicaoCancelada ? "Corrija e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres." : null} />
             )}
@@ -437,6 +445,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
   const t = previa?.tomador;
+  // Cliente do exterior: o documento de lá aparece como foi cadastrado, sem máscara de CPF
+  const exterior = !!t && tomadorDoExterior(t);
+  const pessoa = exterior ? "ESTRANGEIRA" : t?.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t?.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA";
   const acao = somenteVer ? "Visualizar NFS-e" : "Emitir NFS-e";
   return (
     <Modal aberto onFechar={onFechar} titulo={previa ? `${acao} — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : acao} tamanho="2xl">
@@ -461,8 +472,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                 {previa.pendencias.filter((p) => p.area !== "item").map((p, i) => (
                   <li key={i} className="flex flex-wrap items-baseline gap-x-2" data-pendencia={p.area}>
                     <span className="text-atrasado-texto">• {p.texto}</span>
-                    {p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
-                      : p.link && <a href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></a>}
+                    {/* Do exterior: o cadastro está certo, e a fatura que registra a nota é esta */}
+                    {exterior && p.area === "tomador" ? null : p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
+                      : p.link && <LinkSePode semAcesso={null} href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></LinkSePode>}
                   </li>
                 ))}
               </ul>
@@ -501,8 +513,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               {t && (
                 <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tomador>
-                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA")} data-tipo-pessoa />
-                    <CampoNota rotulo={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA") === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj ?? "") || "—"}</CampoNota>
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={exterior ? OPCAO_ESTRANGEIRA : OPCOES_PESSOA} valor={pessoa} data-tipo-pessoa />
+                    <CampoNota rotulo={exterior ? "Documento" : pessoa === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{(exterior ? t.cpfCnpj : formatarDocumento(t.cpfCnpj ?? "")) || "—"}</CampoNota>
                     <CampoNota rotulo="Cliente" className="sm:col-span-2" obrigatorio data-tomador-nome>{t.nome}</CampoNota>
                     <CampoNota rotulo="CEP" obrigatorio>{t.cep}</CampoNota>
                     <CampoNota rotulo="Endereço" className="sm:col-span-2" obrigatorio>{t.endereco}</CampoNota>

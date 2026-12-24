@@ -35,6 +35,7 @@ import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
@@ -47,9 +48,10 @@ const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hou
 // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
 const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
 /** Os parâmetros que a lista manda para a rota (o resto da URL é da tela) */
-const PARAMS_CONSULTA = ["colaborador", "os", "categoria", "sinal", "mes", "periodo", "de", "ate", "ref", "pagina", "por"];
+const PARAMS_CONSULTA = ["colaborador", "os", "categoria", "sinal", "reembolso", "mes", "periodo", "de", "ate", "ref", "pagina", "por"];
 const TOM: Record<StatusDespesa, TomStatus> = { PENDENTE: "atencao", APROVADA: "ok", RECUSADA: "atrasado" };
 const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA: "Aprovada", RECUSADA: "Recusada" };
+const ROTULO_REEMBOLSO: Record<string, string> = { "a-pagar": "A pagar", pago: "Pago" };
 const TIPO_REEMBOLSO: Record<string, string> = { AGRUPADO: "com as outras do colaborador", ANTECIPADO: "antecipado", AVULSO: "conta própria" };
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 interface Categorias { mapa: MapaCategorias; ativas: { id: string; nome: string }[]; efetivas: Record<CategoriaDespesa, string | null> }
@@ -75,6 +77,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const periodo = useMemo(() => periodoTela(lerPeriodo(paramsDe(sp), new Date(), { permitirTodos: true, padrao: "todos" })), [sp]);
   const { pagina, porPagina } = lerPaginacao(paramsDe(sp));
   const colaborador = sp.get("colaborador") ?? "";
+  const reembolso = sp.get("reembolso") ?? "";
   const categoria = sp.get("categoria") ?? "";
   const sinal = sp.get("sinal") ?? "";
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
@@ -156,7 +159,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmMassa(false); }
   }
 
-  const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || periodo.tipo !== "todos");
+  const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || reembolso || periodo.tipo !== "todos");
   // FIN-90: a barra das outras listas (período, número da OS, Mais filtros) e as situações como cards
   const filtrosMenu: FiltroDef[] = [
     { id: "colaborador", label: "Colaborador", params: ["colaborador"], etiqueta: () => textoEtiqueta("Colaborador", colaboradores.find((c) => c.id === colaborador)?.nome), render: () => (
@@ -175,6 +178,13 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         <option value="">Todas</option>
         <option value="com">Com alerta</option>
         <option value="sem">Sem alerta</option>
+      </select>
+    ) },
+    // Os dois lados dos Reembolsos do Field: "A pagar" e "Histórico de pagamentos". Só a aprovada tem reembolso
+    { id: "reembolso", label: "Reembolso", params: ["reembolso"], etiqueta: () => textoEtiqueta("Reembolso", ROTULO_REEMBOLSO[reembolso]), render: () => (
+      <select value={reembolso} onChange={(e) => navegar({ reembolso: e.target.value || null, ...(e.target.value && { situacao: "APROVADA" }) })} aria-label="Reembolso" className={inputFiltro(reembolso)} data-filtro="reembolso">
+        <option value="">Todos</option>
+        {Object.entries(ROTULO_REEMBOLSO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
   ];
@@ -229,7 +239,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
             <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
-            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar as ${elegiveis.length} sem alerta${total > (lista?.length ?? 0) ? " desta página" : ""}`}
+            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar ${elegiveis.length === 1 ? "a despesa" : `as ${elegiveis.length}`} sem alerta${total > (lista?.length ?? 0) ? " desta página" : ""}`}
           </label>
           {marcadas.size > 0 && (
             <div className="ml-auto flex gap-2">
@@ -259,7 +269,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       ) : <PrimeiraVez frase="Nenhuma despesa excluída nos últimos 90 dias." data-vazio />)}
       {lista && !lista.length && filtro !== "EXCLUIDAS" && (
         filtrosAtivos
-          ? <SemResultado frase="Nenhuma despesa com estes filtros." onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal"].map((k) => [k, null])))} data-vazio />
+          ? <SemResultado frase={filtro === "APROVADA" && reembolso === "a-pagar" ? "Nenhum reembolso a pagar." : filtro === "APROVADA" && reembolso === "pago" ? "Nenhum reembolso pago." : "Nenhuma despesa com estes filtros."} onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal", "reembolso"].map((k) => [k, null])))} data-vazio />
           : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
@@ -288,7 +298,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                   </div>
                   <p className="text-sm text-ink-muted">
                     {dataBR(d.data)} · {PAGAMENTO_ESCRITORIO[d.pagamento]}
-                    {d.os && <> · <Link href={`/ordens/${d.os.id}`} className="text-acento hover:underline" data-os-despesa>{d.os.numero}</Link></>}
+                    {d.os && <> · <LinkSePode href={`/ordens/${d.os.id}`} className="text-acento hover:underline" data-os-despesa>{d.os.numero}</LinkSePode></>}
                     {c?.os && <> · {c.os.cliente}{c.os.cidade ? ` (${c.os.cidade})` : ""}</>}
                     {d.descricao && <> · {d.descricao}</>}
                   </p>
@@ -433,7 +443,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
           {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
-          {linha("OS", c?.os ? <><Link href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</Link> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
+          {linha("OS", c?.os ? <><LinkSePode href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</LinkSePode> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
           {c?.atividade && linha("Atividade", <>{c.atividade.titulo} · {c.atividade.status === "CONCLUIDA" ? "concluída" : c.atividade.status === "EM_ANDAMENTO" ? "em andamento" : c.atividade.status.toLowerCase()}
             {c.atividade.iniciadaEm ? ` · início ${formatarDataHora(c.atividade.iniciadaEm)}` : ""}{c.atividade.concluidaEm ? ` · fim ${formatarDataHora(c.atividade.concluidaEm)}` : ""}
             {c.atividade.pausas ? ` · ${c.atividade.pausas} ${c.atividade.pausas === 1 ? "pausa" : "pausas"}` : ""}</>, "atividade")}

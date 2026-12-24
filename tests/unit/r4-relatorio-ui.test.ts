@@ -20,6 +20,8 @@ import { montarConteudoAtividade, type EntradaConteudoAtividade } from "@/lib/re
 import { CONFIG_RELATORIO_PADRAO } from "@/lib/relatorio-os/config";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

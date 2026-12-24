@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { FileText, Package, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { DICA_DATA_COMPRA, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
@@ -16,6 +14,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** As quatro visões das compras (categorias, produtos, notas e itens), num seletor só */
 export function VisoesCompras({ visao, navegar }: { visao: VisaoCompras; navegar: (m: Record<string, string | null>) => void }) {
@@ -48,18 +47,16 @@ const th = "text-right font-semibold px-3 py-2 border-l border-surface-border wh
 const thE = "text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
 const tdE = "px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted";
 const primeira = "sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[260px]";
-const ICONE = { produtos: Package, notas: FileText, itens: ShoppingCart } as const;
 
 /** Compras por produto, Relação das compras e Relação dos produtos comprados (lib/financeiro/compras-detalhe.ts) */
 export function ComprasDetalheView(p: ComprasDetalheViewProps) {
   const navegar = useNavegarRelatorio(URL_COMPRAS);
   const params = { ...paramsDoPeriodo(p.periodo), visao: p.visao };
   const filtrar = (m: Record<string, string | null>) => navegar({ ...m, pagina: null });
-  const Icone = ICONE[p.visao];
 
   return (
     <div className="space-y-3" data-relatorio-compras={p.visao}>
-      <CabecalhoRelatorio id={`compras-${p.visao}`} icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
+      <CabecalhoRelatorio id={`compras-${p.visao}`} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao={p.visao} navegar={navegar} />
@@ -104,7 +101,7 @@ function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDeta
                 {linhas.map((l) => (
                   <tr key={l.chave} className="hover:bg-surface-alt/40" data-produto-compra={l.chave}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">
-                      {l.chave.startsWith("d:") ? l.nome : <Link href={`/estoque/${l.chave}`} className="hover:text-acento hover:underline">{l.nome}</Link>}
+                      {l.chave.startsWith("d:") ? l.nome : <LinkSePode href={`/estoque/${l.chave}`} className="hover:text-acento hover:underline">{l.nome}</LinkSePode>}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade, l.unidade)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.notas}</td>
@@ -160,7 +157,7 @@ function Notas({ linhas, linhasTotal, pagina, porPagina, total, navegar }: NonNu
                   <tr key={l.notaId} className="hover:bg-surface-alt/40" data-nota-compra={l.notaId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.fornecedor}</th>
                     <td className={cn(tdE, "tabular-nums")}>{dataBrCompra(l.dia)}</td>
-                    <td className={tdE}><Link href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</Link></td>
+                    <td className={tdE}><LinkSePode href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</LinkSePode></td>
                     <td className={tdE}>{l.categoria}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.itens}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
@@ -201,7 +198,7 @@ function Itens({ linhas, linhasTotal, pagina, porPagina, total, comprado, navega
                   <tr key={`${l.notaId}-${l.numeroItem}`} className="hover:bg-surface-alt/40" data-item-compra>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.nome}</th>
                     <td className={cn(tdE, "tabular-nums")}>{dataBrCompra(l.dia)}</td>
-                    <td className={tdE}><Link href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</Link></td>
+                    <td className={tdE}><LinkSePode href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</LinkSePode></td>
                     <td className={tdE}>{l.fornecedor}</td>
                     <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade, l.unidade)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(unitarioDaCompra(l))}</td>

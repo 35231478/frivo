@@ -10,6 +10,7 @@ import { toqueLeve } from "@/lib/haptico";
 import { FaixaDesfazer, mostrarDesfazer, useDesvincular } from "@/components/tecnico/desvincular";
 import { textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
+import { MSG_EXECUCAO_SEM_PERMISSAO } from "@/lib/tecnico/acao-os";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -37,7 +38,7 @@ import {
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
-import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
+import { ROTULO_FOTOS_DEPOIS, ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, HostDaCamera, type DesfazerFoto, type PassoFoto } from "@/components/tecnico/camera-sequencia";
@@ -132,8 +133,9 @@ interface Props {
   /** N6: o retrato e a fila desta atividade (desfazer o próprio cadastro em campo); ausentes = sem a ação */
   r?: RetratoAtividade;
   fila?: OperacaoFila[];
-  /** P-07: veio do atalho das fotos do "Antes de concluir": abre na etapa das fotos (lib/tecnico/etapas-equipamento) */
-  abrirNasFotos?: boolean;
+  /** P-07: veio do atalho das fotos do "Antes de concluir": abre na etapa das fotos (lib/tecnico/etapas-equipamento);
+   *  "camera" = do botão "Tirar as fotos": já com a câmera aberta nas fotos que faltam */
+  abrirNasFotos?: boolean | "camera";
 }
 
 /**
@@ -180,6 +182,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   //    "Equipamentos › Editar" (a mesma permissão da ligação no escritório);
   //  - os dados da externa (só na evaporadora): a correção do cadastro da empresa (A24/A30) — "Não" esconde a edição
   const podeEditarEquip = usePermissoes().pode("equipamentos", "editar");
+  const podePularFotos = usePermissoes().pode("ordens", "concluirSemFotos");
   const comModuloEquip = !so && r?.modulos?.equipamentos !== false;
   const podeExterna = {
     ligar: comModuloEquip && !!config?.cadastrarEquipamento && podeEditarEquip,
@@ -371,6 +374,21 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     const o = operacaoMoverFoto(atividadeId, f, para);
     if (o) void registrar([o]).then(() => toast(`Foto movida para ${ROTULO_GRUPO[para]}.`));
   };
+  // 24/12: "Tirar as fotos" (Antes de concluir) abre a câmera direto, um passo por lado que falta (faltando uma,
+  // a câmera segue sozinha e fecha no fim; faltando mais, fica até o "Pronto"). O endereço perde o
+  // pedido na hora: voltar ou reabrir o app não abre a câmera de novo. Sem câmera ao vivo, fica na etapa das fotos
+  const cameraPedida = useRef(abrirNasFotos === "camera" && !so);
+  useEffect(() => {
+    if (!cameraPedida.current) return;
+    cameraPedida.current = false;
+    irPara({ ver: "os", a: atividadeId, e: equipamentoId, fotos: true }, true);
+    const passos = (["ANTES", "DEPOIS"] as const).flatMap((m): PassoFoto[] => {
+      const lado = m === "ANTES" ? faltaAqui?.antes : faltaAqui?.depois;
+      const faltam = lado ? lado.minimo - lado.tem : 0;
+      return faltam > 0 ? [{ chave: m === "ANTES" ? "antes" : "depois", rotulo: ROTULO_PASSO_CAMERA[m], varias: faltam > 1, onFoto: (d) => foto(d, { momento: m }) }] : [];
+    });
+    if (passos.length && cameraAoVivoDisponivel()) setSequencia(passos);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A1: a câmera do equipamento (uma só): o passo de agora decide o grupo; fica aberta para quantas fotos quiser
   const passosCamera = (): PassoFoto[] => [{
     chave: momentoCamera === "ANTES" ? "antes" : "depois", rotulo: ROTULO_PASSO_CAMERA[momentoCamera], varias: true,
@@ -569,7 +587,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       </header>
 
       {so && (() => {
-        const f = faixaSomenteLeitura(x.atividade.status);
+        // Quem só consulta a OS também lê a atividade aberta: o motivo é o acesso, não a conclusão
+        const f = x.bloqueada ? faixaSomenteLeitura(x.atividade.status) : { texto: MSG_EXECUCAO_SEM_PERMISSAO, tom: "atencao" as const };
         return <p className={cn("rounded-card border p-3 text-sm", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>{f.texto}</p>;
       })()}
       {mostrarFaltas && !e.completo && (
@@ -852,7 +871,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               irParaEtapa(temEtapa("antesDepois") ? "antesDepois" : f && f.antes.tem < f.antes.minimo ? "antes" : "depois");
             }}>
             <button type="button" onClick={() => { setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
-              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{ROTULO_SEGUIR_SEM_FOTO}</button>
+              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{podePularFotos ? ROTULO_SEGUIR_SEM_FOTO : ROTULO_FOTOS_DEPOIS}</button>
           </AvisoFotosMinimas>
         </Modal>
       )}

@@ -20,7 +20,7 @@ import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
 import { valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
-import { contratosJaCobrados, contratosQueCobram, gerarMedicaoDeContratos, itensDosContratos, montarFatura, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { contratosJaCobrados, contratosQueCobram, gerarMedicaoDeContratos, itensDosContratos, montarFatura, separarPorRetencao, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDasOs, orcamentosComFatura, osJaFaturadasEmLote } from "@/lib/faturamento-os";
 import { msgCobradoPelaObra, obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
@@ -399,13 +399,16 @@ export async function gerarFaturasDoMes(p: {
     }
 
     for (const ped of pedidos) {
-      const r = await gerarMedicaoDeContratos({
+      const entradas = await separarPorRetencao({
         empresaId, cliente: lev.cliente, contratos: ped.contratos, ano, mes, porContrato: ped.porContrato,
         selecao: { osIds: ped.osIds, orcamentoIds: ped.orcamentoIds },
       });
-      if (r.status !== "criada") { fora.push({ cliente: tela.nome, item: ped.rotulo, motivo: r.status === "mes-fechado" ? r.erro : MOTIVO[r.status] }); continue; }
-      await registrarNasOrigens(empresaId, p.usuarioId, r.medicao);
-      faturas.push(await seguirFatura(p, lev, r.medicao));
+      for (const entrada of entradas) {
+        const r = await gerarMedicaoDeContratos(entrada);
+        if (r.status !== "criada") { fora.push({ cliente: tela.nome, item: ped.rotulo, motivo: r.status === "mes-fechado" ? r.erro : MOTIVO[r.status] }); continue; }
+        await registrarNasOrigens(empresaId, p.usuarioId, r.medicao);
+        faturas.push(await seguirFatura(p, lev, r.medicao));
+      }
     }
   }
   return { faturas, fora, total: r2(faturas.reduce((s, f) => s + f.valor, 0)) };

@@ -5,13 +5,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, FilePlus2, FileSpreadsheet, Printer, Search, Wrench } from "lucide-react";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
-import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
+import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -34,7 +38,8 @@ const VENDA_DE_SERVICO: AcaoLista = { id: "venda-servico", rotulo: "Nova venda d
 const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
 /** As opções de um filtro de várias escolhas, em Mais filtros: marcar e desmarcar valem na hora */
-function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
+function ListaMarcar({ def, valor, aoMudar }: { def: ChipDef; valor: string; aoMudar: (v: string | null) => void }) {
+  const { marcados: escolhidos, alternar } = useEscolhasNaHora(valor, aoMudar);
   const [filtro, setFiltro] = useState("");
   const clientes = useOpcoesDeClientes(def.opcoes, !!def.clientes);
   const todas = def.clientes ? clientes.opcoes : def.opcoes;
@@ -47,7 +52,6 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
   const opcoes = achadas.length > TETO_LISTA
     ? [...achadas.filter((o) => escolhidos.includes(o.value)), ...achadas.filter((o) => !escolhidos.includes(o.value))].slice(0, Math.max(TETO_LISTA, escolhidos.length))
     : achadas;
-  const alternar = (v: string) => aoMudar(escolhidos.includes(v) ? escolhidos.filter((x) => x !== v) : [...escolhidos, v]);
   return (
     <div className="space-y-1" data-lista-chip={def.param}>
       {def.busca && todas.length > 6 && (
@@ -82,13 +86,15 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
 }
 
 /**
- * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os sete filtros do
- * Field, Tipo só com proposta de contrato, e Cancelados), Mais ações (Exportar e Imprimir), Nova venda de produto, Nova venda de serviço e Novo orçamento. Logo abaixo, as etiquetas dos
- * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
- * O período fica na faixa da tabela (FaixaOrcamentos) e os totais nos quadros (QuadrosOrcamentos).
+ * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, Mais ações (Exportar e Imprimir), Nova venda
+ * de produto, Nova venda de serviço e Novo orçamento. Embaixo, a linha dos filtros como no Conta Azul: Período, Pesquisar, Tipo de negociação e Mais filtros
+ * (Tipo só com proposta de contrato). Depois, as etiquetas dos filtros aplicados, os atalhos inclusive (quadro do período,
+ * Aguardando pedido, links do sino e das pendências). Os totais ficam nos quadros (QuadrosOrcamentos).
  */
-export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false }: {
+export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false, periodo, atalhos }: {
   total: number; podeCriar: boolean; chips: ChipDef[];
+  /** A venda já nasce aprovada: sem Orçamentos › Aprovar, a pessoa vê só Novo orçamento */
+  podeVender?: boolean;
   /** Os tipos do filtro Tipo; vazio (empresa sem proposta de contrato) tira o filtro */
   tipos: Opcao[];
   /** O ⓘ ao lado do título (Dica) */
@@ -97,6 +103,10 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
   diasVencendo?: number | null;
   /** "Vistorias sem orçamento" ligado: a lista é de OS, então os filtros e a planilha dos orçamentos saem */
   vistorias?: boolean;
+  /** O período escolhido, pela data do orçamento ou da venda (com as vistorias ele não vale) */
+  periodo?: PeriodoTela;
+  /** Os atalhos no fim da linha dos filtros (AtalhosOrcamentos) */
+  atalhos?: ReactNode;
 }) {
   const sp = useSearchParams();
   const { navegar, pendente } = useListaUrl();
@@ -110,7 +120,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
         const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
         return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
       },
-      render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
+      render: () => <ListaMarcar def={c} valor={sp.get(c.param) ?? ""} aoMudar={(v) => navegar({ [c.param]: v })} />,
     })),
     { id: "item", label: "Tipo de item", params: ["item"],
       etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
@@ -138,16 +148,20 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
     <div className="space-y-2" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
-        maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
-        larguraBusca="sm:w-44 xl:w-48"
-        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
-        novo={podeCriar ? (
+        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
+        novo={podeCriar ? (podeVender ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />
             <BotoesTopo botoes={[VENDA_DE_SERVICO, novoOrcamento]} />
           </>
-        ) : null}
+        ) : <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} />) : null}
+      />
+      <LinhaPesquisa
+        periodo={!vistorias && periodo && <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data do orçamento ou da venda." />}
+        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
+        campos={!vistorias && <SeletorNegociacao />}
+        maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
+        depois={atalhos}
       />
       {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
     </div>

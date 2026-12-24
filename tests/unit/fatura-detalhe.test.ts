@@ -3,13 +3,19 @@
  * está dentro — e o filtro "Faturas" de Contas a receber (docs/faturar-o-mes.md, parte 3).
  */
 import { describe, expect, it } from "vitest";
-import { conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { cobrancasComBoleto, conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
 import { condFaturaReceber } from "@/lib/financeiro/lista-receber";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 
 describe("próximo passo da fatura", () => {
   const passo = (status: string, o: Partial<Parameters<typeof proximoPasso>[0]> = {}) =>
     proximoPasso({ status, emiteNota: true, emiteBoleto: true, ...o });
+
+  it("empresa que ainda não configurou a NFS-e: depois da fatura, o passo é o recebimento", () => {
+    expect(passo("PC_RECEBIDO", { semEmissao: true })).toEqual({ chave: "RECEBIMENTO", rotulo: "Informar recebimento" });
+    expect(passo("PC_RECEBIDO", { semEmissao: true, notaEmAndamento: true })).toBeNull();
+    expect(passo("PC_RECEBIDO", { semEmissao: true, emiteNota: false })).toEqual({ chave: "NOTA", rotulo: "Registrar nota emitida" });
+  });
 
   it("um passo por situação, na ordem do ciclo", () => {
     expect(passo("RASCUNHO")).toEqual({ chave: "ENVIAR", rotulo: "Enviar para aprovação" });
@@ -27,6 +33,18 @@ describe("próximo passo da fatura", () => {
     expect(passo("PC_RECEBIDO", { emiteNota: false })).toEqual({ chave: "NOTA", rotulo: "Registrar nota emitida" });
     expect(passo("NF_EMITIDA", { emiteBoleto: false })).toEqual({ chave: "BOLETO", rotulo: "Registrar boleto gerado" });
     expect(passo("PC_RECEBIDO", { notaEmAndamento: true })).toBeNull();
+  });
+
+  it("boleto já emitido por Contas a receber: o passo é o recebimento; com uma cobrança sem boleto, continua o boleto", () => {
+    const b = (status: string, boletoStatus: string | null) => ({ status, boletoStatus });
+    expect(cobrancasComBoleto([b("A_RECEBER", "EMITIDO")])).toBe(true);
+    expect(cobrancasComBoleto([b("PARCELADO", null), b("RECEBIDO", "PAGO"), b("ATRASADO", "EMITIDO")])).toBe(true);
+    expect(cobrancasComBoleto([b("A_RECEBER", "EMITIDO"), b("A_RECEBER", null)])).toBe(false);
+    expect(cobrancasComBoleto([b("A_RECEBER", "VENCIDO")])).toBe(false);
+    expect(cobrancasComBoleto([b("RECEBIDO", "PAGO")])).toBe(false);
+    expect(cobrancasComBoleto([])).toBe(false);
+    expect(passo("NF_EMITIDA", { comBoleto: true })).toEqual({ chave: "RECEBIMENTO", rotulo: "Informar recebimento" });
+    expect(passo("PC_RECEBIDO", { comBoleto: true })?.chave).toBe("NOTA");
   });
 });
 
@@ -51,6 +69,22 @@ describe("linha do tempo", () => {
     expect(passos.filter((p) => p.feito).map((p) => p.chave)).toEqual(["GERADA", "ENVIADA"]);
     const manual = linhaDoTempo({ ...base, status: "NF_EMITIDA", dataEnvio: base.criadoEm, dataAprovacao: base.criadoEm, nfNumero: "123" });
     expect(manual.find((p) => p.chave === "NOTA")).toEqual({ chave: "NOTA", rotulo: "Nota", data: null, feito: true });
+  });
+
+  it("a nota da venda de produtos (NF-e) entra na linha do tempo com o dia dela", () => {
+    const p = linhaDoTempo({ ...base, status: "NF_EMITIDA", nfNumero: "1", nfe: [{ emitidaEm: "2026-12-10T10:00:00Z" }] });
+    expect(p.find((x) => x.chave === "NOTA")).toEqual({ chave: "NOTA", rotulo: "Nota", data: "2026-12-10T10:00:00.000Z", feito: true });
+  });
+
+  it("venda só de produtos: a nota é a NF-e do orçamento; com serviço, item avulso ou outra venda, a de serviço", () => {
+    const prod = { tipo: "PRODUTO", valorTotal: 100, orcamentoId: "o1" };
+    expect(vendaSoDeProdutos([prod, prod])).toBe("o1");
+    expect(vendaSoDeProdutos([prod, { ...prod, tipo: "SERVICO", valorTotal: 0 }])).toBe("o1");
+    expect(vendaSoDeProdutos([prod, { ...prod, tipo: "SERVICO" }])).toBeNull();
+    expect(vendaSoDeProdutos([prod, { ...prod, orcamentoId: "o2" }])).toBeNull();
+    expect(vendaSoDeProdutos([prod, { ...prod, orcamentoId: null }])).toBeNull();
+    expect(vendaSoDeProdutos([{ ...prod, orcamentoId: null }])).toBeNull();
+    expect(vendaSoDeProdutos([])).toBeNull();
   });
 
   it("paga pelas contas (todas recebidas, a última data); conta cancelada não conta", () => {

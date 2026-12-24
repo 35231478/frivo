@@ -10,11 +10,14 @@
  * PostgreSQL real (schema próprio, apagado no fim):
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run tests/unit/seg-colaborador-demitido-pg
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_seg01_${process.pid}`;
@@ -107,5 +110,59 @@ describe.skipIf(!URL_PG)("SEG-01: sessão do colaborador demitido/inativado (Pos
   it("token sem colaborador (escritório puro): nada muda", async () => {
     const t = jwt({ token: {}, user: { id: "uG", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null, lembrar: true, fs: impressaoDaSenha("hash-g") } });
     expect(await motivoDoToken(t)).toBeNull();
+  });
+
+  describe("Demitir quem também tem login do escritório", () => {
+    const logar = (permissoes: any, role = "OPERADOR") => { sessao.atual = { user: { id: "uRH", name: "Rita", empresaId: "e1", role, permissoes } }; };
+    const demitir = async (id: string, corpo: object) => {
+      const { POST } = await import("@/app/api/tecnicos/[id]/demitir/route");
+      const r = await POST(new Request("http://frivo.test/x", { method: "POST", body: JSON.stringify({ data: "2026-12-24", ...corpo }) }) as any, { params: Promise.resolve({ id }) });
+      return { status: r.status, j: await r.json() };
+    };
+    const situacao = async (t: string, u: string) => [
+      (await prisma.tecnico.findUnique({ where: { id: t } })).ativo, (await prisma.usuario.findUnique({ where: { id: u } })).ativo,
+    ];
+    const soEquipes = () => ({ ...permissoesTotais(), configuracoes: { ...permissoesTotais().configuracoes, gerenciar: false } });
+    beforeAll(async () => {
+      await prisma.usuario.createMany({ data: [
+        { id: "uRH", empresaId: "e1", nome: "Rita", email: "rita@x.com", senha: "h", role: "ADMIN" },
+        ...["a", "b", "c"].map((x) => ({ id: `uo-${x}`, empresaId: "e1", nome: x, email: `${x}@x.com`, senha: "h", role: "OPERADOR" })),
+      ] });
+      await prisma.tecnico.createMany({ data: [
+        ...["a", "b", "c"].map((x) => ({ id: `to-${x}`, empresaId: "e1", nome: x, cpf: `9${x}`, telefone: "9", email: `${x}@x.com` })),
+        { id: "tRH", empresaId: "e1", nome: "Rita", cpf: "9r", telefone: "9", email: "rita@x.com" },
+      ] });
+    });
+
+    it("a janela recebe o login ligado; sem marcar, só o colaborador sai", async () => {
+      logar(permissoesTotais(), "ADMIN");
+      const { GET } = await import("@/app/api/tecnicos/[id]/impacto/route");
+      const impacto = await (await GET({} as any, { params: Promise.resolve({ id: "to-a" }) })).json();
+      expect(impacto.usuarioVinculado).toMatchObject({ id: "uo-a", email: "a@x.com" });
+      expect((await demitir("to-a", {})).j).toMatchObject({ ok: true, usuarioInativado: false });
+      expect(await situacao("to-a", "uo-a")).toEqual([false, true]);
+    });
+
+    it("marcado, o login sai junto", async () => {
+      logar(permissoesTotais(), "ADMIN");
+      expect((await demitir("to-b", { inativarUsuario: true })).j).toMatchObject({ ok: true, usuarioInativado: true });
+      expect(await situacao("to-b", "uo-b")).toEqual([false, false]);
+      expect((await prisma.tecnico.findUnique({ where: { id: "to-b" } })).dataDemissao).not.toBeNull();
+    });
+
+    it("quem não inativa usuários recebe 403, e o próprio login não sai: nada fica pela metade", async () => {
+      logar(soEquipes());
+      expect((await demitir("to-c", { inativarUsuario: true })).status).toBe(403);
+      expect(await situacao("to-c", "uo-c")).toEqual([true, true]);
+      logar(permissoesTotais(), "ADMIN");
+      expect((await demitir("tRH", { inativarUsuario: true })).status).toBe(409);
+      expect(await situacao("tRH", "uRH")).toEqual([true, true]);
+    });
+
+    it("a janela do Demitir mostra o impacto e a opção do login", () => {
+      const tela = fs.readFileSync(path.join(RAIZ, "components/colaborador/cabecalho-colaborador.tsx"), "utf8");
+      expect(tela).toContain("<AvisosImpacto avisos={impacto?.avisos} />");
+      expect(tela).toContain("<OpcaoInativarLogin");
+    });
   });
 });

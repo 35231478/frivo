@@ -8,8 +8,8 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
@@ -17,6 +17,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Prisma } from "@prisma/client";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
@@ -24,6 +25,7 @@ import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
+import { TopoFaturas } from "@/components/financeiro/topo-faturas";
 import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
@@ -97,21 +99,12 @@ export default async function MedicoesPage({
       {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
       <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><FileBarChart className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Faturas</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 relative">
-          {/* Faturar o mês (PR3): o caminho do mês é a tela A faturar (o "Gerar medições do mês" saiu nos ajustes) */}
-          <Link href="/financeiro/faturar" className="btn-secondary" data-faturar-mes><CalendarCheck className="w-4 h-4" aria-hidden /> Faturar o mês</Link>
-          <Link
-            href="/financeiro/faturas/nova"
-            className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
-          >
-            <Plus className="w-4 h-4" /> Nova fatura
-          </Link>
-        </div>
+        <TopoFaturas />
       </div>
 
+      <PainelDaLista>
       <FiltrosMedicoes
         periodo={periodoTela(periodo)}
         resumoPedido={resumoPedido}
@@ -131,7 +124,7 @@ export default async function MedicoesPage({
               : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl
-              tela="medicoes"
+              tela="medicoes" colunasNoCabecalho
               cartoes={
                 <ul className="divide-y divide-surface-border" data-cartoes>
                   {medicoes.map((m) => {
@@ -191,7 +184,7 @@ export default async function MedicoesPage({
                       const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
                       if (!o) return tipo;
                       return <span className="inline-flex flex-col">{tipo}{verObras
-                        ? <Link prefetch={false} href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
+                        ? <LinkSePode prefetch={false} href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</LinkSePode>
                         : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
                     })(),
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,
@@ -208,6 +201,7 @@ export default async function MedicoesPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="faturas" />
         </div>
       </div>
+      </PainelDaLista>
     </div>
     </ListaUrl>
     <BarraAcoesMassa />

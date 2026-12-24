@@ -1,9 +1,9 @@
 /**
  * Retenções que uma medição NOVA herda dos serviços dos itens (cadastro: "ISS retido" / "Reter …" +
  * alíquota) — a MESMA regra para o "Faturar" (fatura avulsa) e para a medição mensal do contrato.
- * Uma retenção só vale quando todos os serviços com valor a marcam (retencoesDosServicos); item sem
- * serviço não retém, então ela fica de fora (ajuste no "Editar"). Base = o valor da nota
- * (baseRetencoes). Retenção que passaria da base não entra.
+ * Cada serviço retém o que o cadastro dele marca, com a alíquota dele (retencao-por-servico): a fatura com ISS de 5% e
+ * de 2%, ou com só parte dos serviços retendo, cobra a soma das notas. Item sem serviço não retém (ajuste no "Editar").
+ * Base = o valor da nota (baseRetencoes). Retenção que passaria da base não entra.
  * ISS por município (anotações 01/12, B; 17/12 item 2): o ISS de cada serviço segue a regra do município de incidência
  * (padrão o do prestador; exceção marcada, o local), as federais a da cidade do local (municipiosDasLinhas →
  * servicoNaIncidencia); cidade fora da tabela = o cadastro do serviço.
@@ -14,36 +14,57 @@ import { pendenciasServicoNfse } from "@/lib/nfse/servico";
 import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIssSeHouver, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
 import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
-import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { baseRetencoes, calcularRetencoes, motivoRetencaoInvalida, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { comRegraAutomatica, montarRetencoes, retencaoDeCadaServico, type RetencoesMontadas } from "@/lib/financeiro/retencao-por-servico";
 
 export interface LinhaComServico extends OrigemLinha { tipo: string; valorTotal: number; servicoId?: string | null }
+
+/** As retenções e o que separa uma nota da outra (o ISS é arredondado em cada nota) */
+const SELECT_DAS_LINHAS = { ...SELECT_RETENCOES_SERVICO, codigoLc116: true, codigoMunicipal: true, cnae: true, nfseTributacao: true, ibscbsClassTrib: true, ibscbsIndOp: true } as const;
+type ServicoDaLinha = Awaited<ReturnType<typeof servicosDasLinhas>>["servicos"][number];
+/** Em qual nota o serviço sai (os mesmos campos de agruparNotas, lib/nfse/nota.ts) */
+const notaDoServico = (s: ServicoDaLinha) => (s ? JSON.stringify([s.codigoLc116, s.codigoMunicipal, s.cnae, s.nfseTributacao, s.municipioIss ?? null, s.incidencia?.tipo === "LOCAL" ? s.incidencia.chave : null, s.ibscbsClassTrib, s.ibscbsIndOp]) : "");
+
+/** O cadastro de cada linha (na mesma ordem; sem serviço = null), já com a regra do município de incidência, e o ISS padrão */
+export async function servicosDasLinhas(empresaId: string, linhas: readonly LinhaComServico[], ctx: { clienteId: string; contratoId?: string | null }, memo?: MemoLeituras) {
+  const ids = [...new Set(linhas.map((l) => l.servicoId).filter((x): x is string => !!x))].sort();
+  const [cadastro, config, regras] = await Promise.all([
+    ids.length ? lembrar(memo, `servicos:${empresaId}:${ids.join(",")}`, () => prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_DAS_LINHAS })) : [],
+    lembrar(memo, `config:${empresaId}`, () => prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } })),
+    municipiosDasLinhas(empresaId, [...linhas], ctx, memo),
+  ]);
+  const porId = new Map(cadastro.map((s) => [s.id, s]));
+  return {
+    servicos: linhas.map((l, k) => {
+      const s = l.servicoId ? porId.get(l.servicoId) : null;
+      return s ? servicoNaIncidencia(s, regras[k]) : null;
+    }),
+    issPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null,
+    regraRetencao: config?.regraRetencao,
+  };
+}
 
 export async function retencoesHerdadas(
   empresaId: string, m: { valorTotal: number; valorLiquido: number; linhas: LinhaComServico[] }, ctx: { clienteId: string; contratoId?: string | null },
   // `memo`: o "A faturar" calcula centenas de retenções; configuração, cliente, serviços e regras de ISS lidos uma vez
   memo?: MemoLeituras,
-) {
-  const ids = [...new Set(m.linhas.map((l) => l.servicoId).filter((x): x is string => !!x))].sort();
-  const [servicos, config, regras, cliente] = await Promise.all([
-    ids.length ? lembrar(memo, `servicos:${empresaId}:${ids.join(",")}`, () => prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_RETENCOES_SERVICO })) : [],
-    lembrar(memo, `config:${empresaId}`, () => prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } })),
-    municipiosDasLinhas(empresaId, m.linhas, ctx, memo),
+): Promise<RetencoesMontadas> {
+  const [{ servicos, issPadrao, regraRetencao }, cliente] = await Promise.all([
+    servicosDasLinhas(empresaId, m.linhas, ctx, memo),
     lembrar(memo, chaveDoRegime(empresaId, ctx.clienteId), () => clienteDoRegime(empresaId, ctx.clienteId)),
   ]);
-  const porId = new Map(servicos.map((s) => [s.id, s]));
-  const servicoDa = (l: LinhaComServico, k: number) => {
-    const s = l.servicoId ? porId.get(l.servicoId) : null;
-    return s ? servicoNaIncidencia(s, regras[k]) : null;
-  };
-  const doServico = retencoesDosServicos(
-    m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicoDa(l, k) })),
-    config?.issAliquota != null ? Number(config.issAliquota) : null,
-  );
+  const regime = regimeDoCliente(cliente);
+  const itens = m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicos[k] }));
+  const doServico = retencoesDosServicos(itens, issPadrao);
   const base = baseRetencoes({ valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas });
   // 17/12, item 3: a regra automática da empresa pelo regime do cliente; o "reter" do serviço vale por cima
-  const { retencoes } = sugestaoComRegra(doServico, base, regimeDoCliente(cliente), lerRegra(config?.regraRetencao));
-  if (motivoRetencaoInvalida(base, retencoes)) return { campos: camposDaMedicao({}), total: 0 };
-  return { campos: camposDaMedicao(retencoes), total: calcularRetencoes(base, retencoes).total };
+  const { automaticas } = sugestaoComRegra(doServico, base, regime, lerRegra(regraRetencao));
+  const fatura = { valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas };
+  // Pessoa física e estrangeiro não retêm: a marca do serviço vale para os clientes empresa
+  if (regime === "NAO_RETEM") return montarRetencoes(fatura, itens.map(() => ({})));
+  const r = montarRetencoes(fatura, comRegraAutomatica(retencaoDeCadaServico(itens, issPadrao), automaticas), servicos.map(notaDoServico));
+  if (r.detalhe.liquido < 0 || motivoRetencaoInvalida(base, {}) || r.detalhe.linhas.some((l) => l.aliquota > 100)) return montarRetencoes(fatura, itens.map(() => ({})));
+  return r;
 }
 
 /**
@@ -102,11 +123,11 @@ async function regraDoContratoNovo(empresaId: string, local: { clienteId?: strin
 const chaveDoRegime = (empresaId: string, clienteId: string) => `regimeCliente:${empresaId}:${clienteId}`;
 
 /** Quem já tem o cliente lido (da empresa) deixa o regime dele na memória: o mesmo que clienteDoRegime leria */
-export function lembrarRegimeDoCliente(memo: MemoLeituras, empresaId: string, c: { id: string; empresaId: string; optanteSimples: boolean | null; orgaoPublico: boolean }) {
+export function lembrarRegimeDoCliente(memo: MemoLeituras, empresaId: string, c: { id: string; empresaId: string; tipoPessoa: string; optanteSimples: boolean | null; orgaoPublico: boolean }) {
   if (c.empresaId !== empresaId) return;
-  memo.set(chaveDoRegime(empresaId, c.id), Promise.resolve({ optanteSimples: c.optanteSimples, orgaoPublico: c.orgaoPublico }));
+  memo.set(chaveDoRegime(empresaId, c.id), Promise.resolve({ tipoPessoa: c.tipoPessoa, optanteSimples: c.optanteSimples, orgaoPublico: c.orgaoPublico }));
 }
 
 export async function clienteDoRegime(empresaId: string, clienteId: string) {
-  return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { optanteSimples: true, orgaoPublico: true } });
+  return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tipoPessoa: true, optanteSimples: true, orgaoPublico: true } });
 }

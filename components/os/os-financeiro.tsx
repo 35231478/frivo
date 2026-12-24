@@ -4,9 +4,10 @@ import { ContasReceberVinculadas, type ContaVinculada } from "@/components/finan
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { Button } from "@/components/ui/button";
 import { formatarMoeda, formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils";
-import { Receipt, ExternalLink } from "lucide-react";
+import { ClipboardCheck, Plus, Receipt, ExternalLink } from "lucide-react";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
@@ -14,6 +15,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const COR_MEDICAO: Record<string, string> = {
   RASCUNHO: "bg-surface-linha text-ink-muted",
@@ -32,7 +34,9 @@ interface MedicaoResumo { id: string; numero: string; status: string; valorTotal
  * liberada) e abre a emissão da NFS-e. OS de contrato: entra numa medição oficial ("Gerar medição").
  * A antiga "medição interna" (OsMedicao) saiu: nunca virava conta a receber.
  */
-export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, materiaisCampo = null, emGarantia = false, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
+export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, materiaisCampo = null, emGarantia = false, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null, conferirAntes = null }: {
+  /** "Faturar espera a conferência" e a pessoa confere: o botão que abre o painel Conferir, no lugar do Faturar que o servidor recusaria */
+  conferirAntes?: { rotulo: string; abrir: () => void } | null;
   /** O pedido do cliente desta OS (a etiqueta ao lado do Faturar); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
   /** Lote 8: OS de garantia (não gera cobrança) */
@@ -65,7 +69,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     : materiaisCampo === "A_PARTE" ? "Nada a medir nesta OS: o material de campo é faturado à parte, na aba Produtos."
       : "Nada a medir nesta OS: o material de campo entra na medição do mês do contrato.";
   const [medicoes] = useState(iniciais);
-  const [gerando, setGerando] = useState(false);
+  const { salvando: gerando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [erro, setErro] = useState("");
 
   // Orçamento de ponta a ponta (22/12): os itens pelo preço que o cliente aprovou (desconto e ISS do orçamento de
@@ -94,14 +98,16 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     && faturamento.faturas.length === 0 && pode("financeiro", "medicoes");
 
   async function gerarMedicao() {
-    setErro(""); setGerando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
+      vaiSair();
       router.push(`/financeiro/faturas/${data.id}`);
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   return (
@@ -178,7 +184,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           Quem não vê medições nem o fiscal não vê as notas */}
       {(pode("financeiro", "fiscal") || pode("financeiro", "medicoes")) && (
         <div className="border-t border-surface-linha pt-5">
-          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} />
+          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} recarregarQuando={medicoes.map((m) => m.status).join()} />
         </div>
       )}
 
@@ -197,6 +203,9 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           {emGarantia && !fatura && !faturamento?.faturas.length ? (
             // Lote 8: a OS de garantia não gera cobrança (o custo está no topo da OS)
             <p className="text-sm text-ink-muted" data-garantia-sem-cobranca>{MSG_OS_GARANTIA_NAO_COBRA} O custo está no topo da OS.</p>
+          ) : nadaAFaturar && !itensOrcamento.length && onAba ? (
+            // A OS concluída sem item nenhum (a primeira da empresa, quase sempre): falta lançar o serviço, não marcar
+            <PrimeiraVez compacto frase="Nenhum serviço nem produto nesta OS." acao={<Button type="button" onClick={() => onAba("comercial")} data-lancar-servico><Plus className="w-4 h-4" aria-hidden /> Adicionar serviço</Button>} />
           ) : nadaAFaturar ? (
             <p className="text-sm text-ink-muted" data-nada-a-faturar>
               Nada a faturar ainda: nenhum item desta OS está marcado como executado.{" "}
@@ -214,8 +223,11 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
                   <EtiquetaPedido situacao={pedidoCliente} alvo={{ osIds: [osId] }} /> A fatura e a NFS-e esperam o pedido do cliente.
                 </p>
               )}
+              {conferirAntes && (
+                <Button type="button" onClick={conferirAntes.abrir} data-conferir-antes><ClipboardCheck className="w-4 h-4" aria-hidden /> {conferirAntes.rotulo}</Button>
+              )}
               <BotaoFaturar url={`/api/ordens/${osId}/faturar`} origem="OS" fatura={fatura ?? null} faturamento={faturamento ?? null}
-                podeFaturar={!!concluida && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")} />
+                podeFaturar={!conferirAntes && !!concluida && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")} />
             </div>
           )}
         </div>

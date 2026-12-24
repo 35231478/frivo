@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ interface Config { avisoDias: number; mensagem: string | null }
  * 30) e o texto da mensagem pronta, com os campos e a prévia. Sem Configurações › gerenciar: só leitura.
  */
 export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config; podeEditar: boolean }) {
+  const router = useRouter();
   const [dias, setDias] = useState(String(inicial.avisoDias));
   const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_RETORNO_PADRAO);
   const [salvando, setSalvando] = useState(false);
@@ -59,6 +62,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
       setDias(String(j.avisoDias));
       setMensagem(j.mensagem ?? MENSAGEM_RETORNO_PADRAO);
       toast("Retorno programado salvo.");
+      router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
@@ -99,7 +103,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
       <GavetaVariaveis aberta={gaveta} onFechar={() => setGaveta(false)} onInserir={podeEditar ? inserir : undefined}
         variaveis={CAMPOS_MENSAGEM_RETORNO.map((marca) => ({ marca, ...VARIAVEL[marca] }))} />
 
-      {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
           <VoltarAoPadrao aplicar={() => { setDias(String(RETORNO_AVISO_DIAS_PADRAO)); setMensagem(MENSAGEM_RETORNO_PADRAO); setErro(null); }} />

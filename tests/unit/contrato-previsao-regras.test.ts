@@ -72,14 +72,37 @@ describe("o que mudou na cobrança", () => {
     expect(mudancasDaCobranca(base, { ...base, valorMensal: "1000.00" })).toEqual({ valor: false, vencimento: false, vigencia: false });
     expect(mudancasDaCobranca(base, { ...base, valorMensal: 1200 }).valor).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, valorMensal: null }).valor).toBe(true);
-    for (const k of ["diaFaturamento", "diaFixoMes", "diaVencimento", "diasAposVencimento"] as const) {
+    for (const k of ["diaFaturamento", "diasAposVencimento"] as const) {
       expect(mudancasDaCobranca(base, { ...base, [k]: 20 })).toEqual({ valor: false, vencimento: true, vigencia: false });
     }
-    expect(mudancasDaCobranca(base, { ...base, tipoVencimento: "DIA_FIXO_MES" }).vencimento).toBe(true);
+    // O dia fixo e o de vencimento valem sem o dia de faturamento; com ele, não mudam data nenhuma
+    const semDia = { ...base, diaFaturamento: null };
+    for (const k of ["diaFixoMes", "diaVencimento"] as const) {
+      expect(mudancasDaCobranca(semDia, { ...semDia, [k]: 20 })).toEqual({ valor: false, vencimento: true, vigencia: false });
+    }
+    expect(mudancasDaCobranca(base, { ...base, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 20 }).vencimento).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, ajusteFinsDeSemana: "ADIANTAR" }).vencimento).toBe(true);
+    // sem ajuste gravado é o mesmo que manter o dia: gravar "Manter" não mexe nos vencimentos
+    expect(mudancasDaCobranca({ ...base, ajusteFinsDeSemana: null }, { ...base, ajusteFinsDeSemana: "MANTER" }).vencimento).toBe(false);
+    expect(mudancasDaCobranca({ ...base, ajusteFinsDeSemana: null }, { ...base, ajusteFinsDeSemana: "ADIANTAR" }).vencimento).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataFim: null }).vigencia).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataInicio: d("2026-10-01") }).vigencia).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataFim: d("2027-04-30") }).vigencia).toBe(false);
+  });
+});
+
+describe("caçada, 38ª volta: gravar o que já valia não é mudança", () => {
+  it("vazio trocado pelo equivalente (30 dias de quem fatura no dia 1, Manter data original) não refaz o vencimento", () => {
+    const antigo = { ...base, diaFaturamento: 1, diaFixoMes: null, diaVencimento: null, tipoVencimento: null, diasAposVencimento: null, ajusteFinsDeSemana: null };
+    expect(mudancasDaCobranca(antigo, { ...antigo, diasAposVencimento: 30, ajusteFinsDeSemana: "MANTER" }).vencimento).toBe(false);
+    expect(mudancasDaCobranca(antigo, { ...antigo, diasAposVencimento: 30, ajusteFinsDeSemana: "ADIANTAR" }).vencimento).toBe(true);
+    expect(mudancasDaCobranca(antigo, { ...antigo, diasAposVencimento: 29 }).vencimento).toBe(true);
+    expect(mudancasDaCobranca(antigo, { ...antigo, primeiroVencimento: d("2026-11-20") }).vencimento).toBe(true);
+  });
+  it("sem dia no contrato, vale o do cliente: gravar o mesmo dia não é mudança", () => {
+    const doCliente = { ...base, diaFaturamento: null, diaFixoMes: null, diaVencimento: null, tipoVencimento: null, diasAposVencimento: null, ajusteFinsDeSemana: null };
+    expect(mudancasDaCobranca(doCliente, { ...doCliente, diaFaturamento: 10, diasAposVencimento: 0 }, 10).vencimento).toBe(false);
+    expect(mudancasDaCobranca(doCliente, { ...doCliente, diaFaturamento: 12, diasAposVencimento: 0 }, 10).vencimento).toBe(true);
   });
 });
 

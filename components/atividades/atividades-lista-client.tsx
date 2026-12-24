@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock3, Eye, FileSpreadsheet, Pencil, Route } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ROTULO_PENDENCIA_ATIVIDADE, ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
@@ -17,6 +18,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { chaveHojeBR } from "@/lib/fuso";
 import { somarDia } from "@/lib/linha-do-tempo/regras";
 import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -53,6 +55,8 @@ function Situacao({ a }: { a: LinhaAtividade }) {
 }
 
 const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
+/** Os nomes de um filtro de várias escolhas (os valores vêm separados por vírgula) */
+const rotulosDe = (opcoes: OpcaoBusca[], valor: string) => valor.split(",").filter(Boolean).map((v) => rotuloDe(opcoes, v)).join(", ");
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 const etiquetaPeriodo = (de: string, ate: string) =>
   de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
@@ -111,19 +115,12 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs?: OpcaoBusca[] };
 }) {
   const router = useRouter();
-  const sp = useSearchParams();
+  const { sp, pendente, mudar } = useEnderecoNaHora(ROTA_ATIVIDADES);
   const { pode } = usePermissoes();
   const get = (k: string) => sp.get(k) ?? "";
-  const [pendente, startTransition] = useTransition();
   const [otimizador, setOtimizador] = useState(false);
 
-  function setParams(updates: Record<string, string | null>, manterPagina = false) {
-    const novo = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
-    if (!manterPagina && !("pagina" in updates)) novo.delete("pagina");
-    const q = novo.toString();
-    startTransition(() => router.replace(q ? `${ROTA_ATIVIDADES}?${q}` : ROTA_ATIVIDADES, { scroll: false }));
-  }
+  const setParams = (updates: Record<string, string | null>, manterPagina = false) => mudar(updates, { manterPagina });
 
   const { sort: sortAtual, dir: dirAtual } = ordemAtividades(Object.fromEntries(sp));
   function ordenarPor(campo: string) {
@@ -140,7 +137,8 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const filtros: FiltroDef[] = [
     { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="O número da OS ou parte dele" rotulo="Identificador" /> },
     { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Um trecho da descrição da OS" rotulo="Descrição" /> },
-    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`, render: () => <BuscaSelect value={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v || null })} options={opcoes.tiposOs ?? []} placeholder="Todos" /> },
+    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotulosDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`,
+      render: () => <FiltroEscolhas opcoes={opcoes.tiposOs ?? []} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
     { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
     { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
     { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (
@@ -284,21 +282,22 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                   ))}
                 </div>
               }
+              // A soma cabe em 1366 com a barra de rolagem do navegador (1239 px): sem rolar para o lado por poucos pixels
               colunas={[
                 ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxSelecaoPaginaComMenu />, classe: "pl-3" }] : []),
                 { id: "identificador", titulo: "Identificador", largura: 130, ordenar: "identificador", obrigatoria: true },
-                { id: "agendamento", titulo: "Data do agendamento", largura: 215, ordenar: "agendamento" },
+                { id: "agendamento", titulo: "Data do agendamento", largura: 208, ordenar: "agendamento" },
                 { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente", obrigatoria: true },
                 { id: "localizacao", titulo: "Localização", largura: 200 },
                 // Quem distribui o dia precisa ver em que pé está e com quem: à vista (no Field, na rolagem para o lado)
-                { id: "situacao", titulo: "Situação", largura: 140 },
-                { id: "colaborador", titulo: "Colaborador", largura: 190 },
+                { id: "situacao", titulo: "Situação", largura: 130 },
+                { id: "colaborador", titulo: "Colaborador", largura: 180 },
                 // Escondidas por padrão; ligam em "Colunas"
                 { id: "atividade", titulo: "Atividade", largura: 220, oculta: true, classe: "truncate" },
                 { id: "descricao", titulo: "Descrição", largura: 260, oculta: true, classe: "truncate" },
                 { id: "tipo", titulo: "Tipo de OS", largura: 160, oculta: true, classe: "truncate" },
                 { id: "endereco", titulo: "Endereço", largura: 260, oculta: true, classe: "truncate" },
-                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, grudada: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, grudada: true, largura: 64, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,

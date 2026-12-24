@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { nomeComEspecialidades, textoEspecialidades } from "@/lib/atividade-equipe";
@@ -506,7 +507,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
           onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
         return (
-          <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
+          <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
               className="flex items-center justify-between w-full p-3 text-left hover:bg-surface-page transition-colors">
               <div className="flex items-center gap-3 min-w-0">
@@ -745,15 +746,16 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
     .filter((t: any) => t?.id && t.id !== (a.tecnico?.id ?? a.tecnicosEquipe?.[0]?.tecnico?.id)).map((t: any) => [t.id, t])).values()] as any;
   const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
-    <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
+    <div className={cn("bg-white border border-surface-border rounded-card overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        {/* 24/12: "Pausada" traz o motivo e o tempo e não cabe ao lado dos ícones: eles descem para a linha de baixo */}
+        <div className="flex flex-wrap items-center justify-between gap-2" data-topo-cartao-atividade>
+          <div className="flex items-center gap-2 max-w-full flex-wrap">
             {pausa
-              ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
+              ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" className="whitespace-normal" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
               : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{(ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[estado] ?? STATUS_LABELS[a.status]}</StatusPill>}
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
             {onCompartilhar && (
               <button type="button" onClick={() => onCompartilhar(a)} title="Compartilhar" aria-label="Compartilhar" data-compartilhar-atividade={a.id}
                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">

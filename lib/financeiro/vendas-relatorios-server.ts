@@ -4,6 +4,8 @@
  * somadas de volta (retencoesDoPeriodo, como a Margem). O vendedor: o da fatura, o do orçamento, o do contrato.
  * Sem período na URL, o ano de hoje. Permissão do Contas a receber.
  */
+import { precosDoOrcamento } from "@/lib/financeiro/desconto-itens";
+import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
@@ -11,13 +13,10 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
-import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
-import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { rotuloNumero } from "@/lib/financeiro/margem";
-import { chaveDiaCivil } from "@/lib/fuso";
 import {
-  itensVendidos, relacaoVendas, repartir, situacaoDaUrl, tipoItemDaUrl, type ItemBruto, type ValoresSituacao,
+  itensVendidos, quantidadeDaConta, relacaoVendas, situacaoDaUrl, tipoItemDaUrl, type ItemBruto,
 } from "@/lib/financeiro/vendas-detalhe";
 import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -26,6 +25,7 @@ import {
 } from "@/lib/financeiro/vendas-relatorios";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { totalDaConta } from "@/lib/arredondar";
+import { SITUACAO_DA_CONTA, situacoesDasVendas } from "@/lib/financeiro/vendas-situacao-server";
 
 type Sp = Record<string, string | undefined>;
 const nomeCliente = nomeDoCliente;
@@ -37,79 +37,6 @@ const DESDE_SEMPRE = "2000-01-01";
 function periodoDoAno(sp: Sp, agora: Date) {
   const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
   return lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
-}
-
-const SITUACAO_DA_CONTA = {
-  id: true, valor: true, valorRecebido: true, valorPerda: true, status: true, dataVencimento: true, renegociadaEmId: true,
-  recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
-} as const;
-type ContaSituacao = {
-  id: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown; status: string; dataVencimento: Date | null; renegociadaEmId: string | null;
-  recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[];
-};
-
-/** O recebido, o em aberto, o vencido e a perda de uma conta (centavos; as mesmas regras da Relação de contas) */
-function situacaoDaConta(c: ContaSituacao, hoje: string) {
-  const recebido = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
-  const aberto = cent(saldoDaConta(c));
-  const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
-  const atrasada = !!venc && venc < hoje && aberto > 0;
-  return {
-    recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
-    // A previsão de contrato ainda não é cobrança: não entra na média de dias em atraso
-    diasAtraso: atrasada && c.status !== "PREVISTO" ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada && c.status !== "PREVISTO" ? 1 : 0,
-  };
-}
-const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-type Situacao = ReturnType<typeof situacaoDaConta>;
-const SITUACAO_CENTAVOS_ZERO: Situacao = { recebido: 0, aberto: 0, vencido: 0, perda: 0, diasAtraso: 0, parcelasAtraso: 0 };
-
-/**
- * A situação de cada venda: a conta; a parcelada, as parcelas; a renegociada, a conta nova (e as parcelas dela). As
- * canceladas e excluídas não contam.
- */
-async function situacoes(empresaId: string, contas: ContaSituacao[], hoje: string, db: Db): Promise<Map<string, ValoresSituacao>> {
-  const VALENDO = { empresaId, excluidaEm: null, status: { not: "CANCELADO" as const } };
-  const renegIds = contas.filter((c) => c.status === "RENEGOCIADO" && c.renegociadaEmId).map((c) => c.renegociadaEmId!);
-  const novas = renegIds.length ? await db.contaReceber.findMany({ where: { ...VALENDO, id: { in: renegIds } }, select: SITUACAO_DA_CONTA }) : [];
-  const novaPorId = new Map(novas.map((n) => [n.id, n]));
-  const lancamentos = [...contas, ...novas].filter((c) => c.status === "PARCELADO").map((c) => c.id);
-  const parcelas = lancamentos.length
-    ? await db.contaReceber.findMany({ where: { ...VALENDO, lancamentoId: { in: lancamentos } }, select: { ...SITUACAO_DA_CONTA, lancamentoId: true } })
-    : [];
-  const porLancamento = new Map<string, ContaSituacao[]>();
-  for (const p of parcelas) porLancamento.set(p.lancamentoId!, [...(porLancamento.get(p.lancamentoId!) ?? []), p]);
-  const partes = (c: ContaSituacao): ContaSituacao[] => (c.status === "PARCELADO" ? porLancamento.get(c.id) ?? [] : [c]);
-
-  const somaDe = (lista: ContaSituacao[]) => {
-    const t = { ...SITUACAO_CENTAVOS_ZERO };
-    for (const x of lista) { const v = situacaoDaConta(x, hoje); for (const k of Object.keys(t) as (keyof Situacao)[]) t[k] += v[k]; }
-    return t;
-  };
-  // A conta nova de uma renegociação que juntou várias se reparte entre elas pelo valor de cada uma
-  const antigas = new Map<string, ContaSituacao[]>();
-  for (const c of contas) if (c.status === "RENEGOCIADO" && c.renegociadaEmId && novaPorId.has(c.renegociadaEmId)) antigas.set(c.renegociadaEmId, [...(antigas.get(c.renegociadaEmId) ?? []), c]);
-  const parteDaNova = new Map<string, Situacao>();
-  for (const [novaId, olds] of antigas) {
-    const t = somaDe(partes(novaPorId.get(novaId)!));
-    const pesos = olds.map((o) => cent(Number(o.valor)));
-    const [r, a, ve, pe] = [t.recebido, t.aberto, t.vencido, t.perda].map((x) => repartir(x, pesos));
-    // O atraso não se divide em dinheiro: fica na primeira, para a parcela contar uma vez na média
-    olds.forEach((o, i) => parteDaNova.set(o.id, { recebido: r[i], aberto: a[i], vencido: ve[i], perda: pe[i], diasAtraso: i ? 0 : t.diasAtraso, parcelasAtraso: i ? 0 : t.parcelasAtraso }));
-  }
-
-  const saida = new Map<string, ValoresSituacao>();
-  for (const c of contas) {
-    // A renegociada: o que entrou nela antes da renegociação, mais a parte dela na conta nova
-    const t = somaDe(partes(c));
-    const n = parteDaNova.get(c.id);
-    if (n) for (const k of Object.keys(t) as (keyof Situacao)[]) t[k] += n[k];
-    saida.set(c.id, {
-      recebido: t.recebido / 100, aberto: t.aberto / 100, vencido: t.vencido / 100, perda: t.perda / 100,
-      ...(t.parcelasAtraso && { diasAtraso: t.diasAtraso, parcelasAtraso: t.parcelasAtraso }),
-    });
-  }
-  return saida;
 }
 
 /** A origem da venda como a pessoa lê */
@@ -165,7 +92,7 @@ export async function vendasDaEmpresa(
   const parcelados = await valorDosParcelados(empresaId, doDia, db);
   // Com todas as parcelas canceladas, não sobra venda
   const noPeriodo = doDia.filter((c) => parcelados.get(c.id) !== 0);
-  const sit = o.comSituacao ? await situacoes(empresaId, noPeriodo, hojeBR(agora), db) : null;
+  const sit = o.comSituacao ? await situacoesDasVendas(empresaId, noPeriodo, hojeBR(agora), db) : null;
   return noPeriodo.map((c) => {
     const vendedor = c.medicao?.vendedor ?? c.orcamento?.vendedor ?? c.contrato?.vendedor ?? c.medicao?.contrato?.vendedor ?? null;
     return {
@@ -251,7 +178,13 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   if (!vendas.length) return new Map();
   const contas = await db.contaReceber.findMany({
     where: { empresaId, id: { in: vendas.map((v) => v.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } } },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } },
+      // As contas da mesma fatura (a de vários contratos tem uma por contrato): a quantidade é da fatura, não de cada conta
+      medicao: { select: { contasReceber: {
+        where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] },
+        select: { id: true, valor: true }, orderBy: { id: "asc" },
+      } } },
+    },
   });
   // O orçamento cobrado em mais de uma conta (a entrada e o saldo): cada uma leva a parte dela da quantidade
   const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
@@ -262,10 +195,10 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const medicoes = [...new Set(contas.map((c) => c.medicaoId).filter((x): x is string => !!x))];
   const orcamentos = [...new Set(contas.filter((c) => !c.medicaoId).map((c) => c.orcamentoId).filter((x): x is string => !!x))];
   const contratos = [...new Set(contas.filter((c) => !c.medicaoId && !c.orcamentoId).map((c) => c.contratoId).filter((x): x is string => !!x))];
-  const [itensMed, servOrc, prodOrc, itensCt] = await Promise.all([
+  const [itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
     medicoes.length ? db.medicaoItem.findMany({
       where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+      select: { id: true, medicaoId: true, orcamentoId: true, ordemServicoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
@@ -283,6 +216,16 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
       select: { contratoId: true, servicoId: true, descricao: true, quantidade: true, valorUnitario: true, servico: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
+    // As despesas entram no total do orçamento: sem elas, o valor delas ia para os outros itens
+    orcamentos.length ? db.orcamentoDespesa.findMany({
+      where: { orcamentoId: { in: orcamentos }, orcamento: { empresaId } }, select: { orcamentoId: true, descricao: true, quantidade: true, valorTotal: true, frete: true },
+      orderBy: [{ ordem: "asc" }, { id: "asc" }],
+    }) : [],
+    orcamentos.length ? db.orcamento.findMany({
+      where: { empresaId, id: { in: orcamentos } },
+      select: { id: true, descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true },
+    }) : [],
+    precosDasFaturas(db, empresaId, medicoes),
   ]);
   const agrupar = <T,>(lista: T[], chave: (x: T) => string) => {
     const m = new Map<string, T[]>();
@@ -293,6 +236,8 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const porOrcServ = agrupar(servOrc, (i) => i.orcamentoId);
   const porOrcProd = agrupar(prodOrc, (i) => i.orcamentoId);
   const porContrato = agrupar(itensCt, (i) => i.contratoId);
+  const porOrcDesp = agrupar(despOrc, (i) => i.orcamentoId);
+  const descontoDoOrc = new Map(descontosOrc.map((o) => [o.id, o]));
   const saida = new Map<string, ItemBruto[]>();
   for (const c of contas) {
     let itens: ItemBruto[] = [];
@@ -301,13 +246,21 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...(produto && id && { produtoId: id }) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
+      const servicos = porOrcServ.get(c.orcamentoId) ?? [], produtos = porOrcProd.get(c.orcamentoId) ?? [];
+      const precos = precosDoOrcamento({ ...descontoDoOrc.get(c.orcamentoId), servicos: servicos.map((i) => Number(i.valorTotal)), produtos: produtos.map((i) => Number(i.valorTotal)) });
+      const doItem = (i: { quantidade: unknown; valorTotal: unknown }) => ({ quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) });
       itens = [
-        ...(porOrcServ.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) })),
-        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal), ...(i.produtoId && { produtoId: i.produtoId }) })),
+        ...servicos.map((i, k): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, ...doItem(i), ...precos.servicos[k] })),
+        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId, saiuPor: { orcamentoId: c.orcamentoId } }) })),
+        // O mesmo nome da linha na fatura (lib/faturamento/fatura.ts)
+        ...(porOrcDesp.get(c.orcamentoId) ?? []).map((i): ItemBruto => {
+          const nome = i.frete ? i.descricao.trim() : `Despesa — ${i.descricao.trim()}`;
+          return { tipo: "servico", chave: chaveDescricao(nome), nome, ...doItem(i) };
+        }),
       ];
     } else if (c.contratoId) {
       itens = (porContrato.get(c.contratoId) ?? []).map((i): ItemBruto => ({
@@ -315,7 +268,9 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         quantidade: Number(i.quantidade), valorTotal: totalDaConta(Number(i.quantidade), Number(i.valorUnitario)),
       }));
     }
-    saida.set(c.id, itens);
+    const daFatura = c.medicaoId ? c.medicao?.contasReceber ?? [] : [];
+    const irmas = daFatura.map((x) => ({ id: x.id, valor: Number(x.valor) }));
+    saida.set(c.id, irmas.length > 1 ? itens.map((i) => ({ ...i, quantidade: quantidadeDaConta(i.quantidade, irmas, c.id) })) : itens);
   }
   return saida;
 }

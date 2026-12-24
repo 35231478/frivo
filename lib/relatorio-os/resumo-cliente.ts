@@ -20,6 +20,7 @@
  *    (lib/ia/resumo-conclusao), delimitados e SEM tipo, capacidade, marca, modelo, TAG ou número de série.
  * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
  */
+import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 import { motivoParaOCliente } from "@/lib/tecnico/motivos-nao-atendido";
 import { PESO_SITUACAO, PREFIXO_RESOLVIDO, ehResolvido, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
@@ -87,16 +88,28 @@ function nomeProprio(b: Pick<EquipamentoDoResumo, "titulo" | "descricao">): stri
 interface Montagem {
   linhas: LinhaResumo[];
   nomes: Record<string, string>;
+  /** Mais de um equipamento na mesma sala (dois chillers na central): só a sala não diz qual é, o nome vai junto */
+  comNome: (id: string) => boolean;
   /** Há mais de um setor: o local do problema leva o setor junto ("Sala 1, Bloco A") */
   variosSetores: boolean;
   /** O técnico informou a situação de algum equipamento (sem nenhuma, não dá para dizer "funcionando") */
   informou: boolean;
 }
 
+const chaveDaSala = (l: EquipamentoDoResumo["local"]) => `${limpo(l.principal)}|${limpo(l.complemento)}`.toLocaleLowerCase("pt-BR");
+/** A sala, com o nome do equipamento na frente quando ela tem mais de um: "Chiller 2, Central de água gelada" */
+const salaENome = (sala: string | null | undefined, nome: string, comNome: boolean) =>
+  (!limpo(sala) ? nome || "Equipamento" : comNome && nome && nome !== limpo(sala) ? `${nome}, ${limpo(sala)}` : limpo(sala));
+
 function montar(e: EntradaResumoCliente): Montagem {
+  const todos = [...e.atendidos, ...(e.naoAtendidos ?? [])];
+  const porSala = new Map<string, number>();
+  for (const b of todos) porSala.set(chaveDaSala(b.local), (porSala.get(chaveDaSala(b.local)) ?? 0) + 1);
+  const repetidos = new Set(todos.filter((b) => limpo(b.local.principal) && porSala.get(chaveDaSala(b.local))! > 1).map((b) => b.id));
   const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true });
   return {
     linhas: r.linhas, nomes: Object.fromEntries(e.atendidos.map((b) => [b.id, nomeProprio(b)])),
+    comNome: (id) => repetidos.has(id),
     variosSetores: distintos(r.linhas.map((l) => l.setor)).length > 1,
     informou: e.atendidos.some((b) => !!b.situacao),
   };
@@ -112,7 +125,7 @@ export function locaisAtendidos(e: Pick<EntradaResumoCliente, "atendidos">): str
 
 /** "Coordenacao" (sem sala, o nome do equipamento); com mais de um setor, "Sala 1, Bloco A" */
 function ondeDaLinha(l: LinhaResumo, m: Montagem): string {
-  return [limpo(l.sala) || limpo(m.nomes[l.id]) || "Equipamento", m.variosSetores ? limpo(l.setor) : null].filter(Boolean).join(", ");
+  return [salaENome(l.sala, limpo(m.nomes[l.id]), m.comNome(l.id)), m.variosSetores ? limpo(l.setor) : null].filter(Boolean).join(", ");
 }
 
 /** O que o técnico encontrou, como ele escreveu ("compressor não liga; dreno entupido") */
@@ -177,7 +190,7 @@ function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | nu
   if (!ns.length) return null;
   const variosSetores = m.variosSetores || distintos(ns.map((x) => x.local.complemento)).length > 1;
   const nomeados = ns.slice(0, MAX_ITENS).map((x) => {
-    const onde = [limpo(x.local.principal) || nomeProprio(x) || "Equipamento", variosSetores ? limpo(x.local.complemento) : null].filter(Boolean).join(", ");
+    const onde = [salaENome(x.local.principal, nomeProprio(x), m.comNome(x.id)), variosSetores ? limpo(x.local.complemento) : null].filter(Boolean).join(", ");
     const motivo = cortar(minuscula(semPonto(x.motivo ?? "")), MAX_DETALHE);
     return motivo ? `${onde} (${motivo})` : onde;
   });
@@ -234,6 +247,28 @@ export function textoResumoCliente(e: EntradaResumoCliente): string {
   ].filter(Boolean).join("\n");
 }
 
+/** Como começa e termina cada linha que `textoResumoCliente` monta */
+const LINHAS_DO_RESUMO: readonly RegExp[] = [
+  /^(.+ de \d+ equipamentos?|\d+ equipamentos? atendidos?)( em \d+ locais| no local .+| nos locais .+)?\.$/,
+  /^Serviço sem equipamento\.$/,
+  /^Serviços? extras?: .+\.$/,
+  /^Nenhum problema registrado\.$/,
+  /^\d+ equipamentos? sem problema registrado\.$/,
+  /^(Funcionando|Todos funcionando|\d+ equipamentos? funcionando) normalmente após o serviço\.$/,
+  /^\d+ equipamentos? (parados?|em atenção|não atendidos?): .+\.$/,
+  /^Recomendação: .+\.$/,
+];
+
+/**
+ * O resumo gravado na conclusão, quando tem algo ESCRITO pelo técnico (alguma linha que o app não monta sozinho); null =
+ * só o que o app montou, que se refaz com o que está registrado agora. Serve à OS reaberta (Concluir atividade).
+ */
+export function resumoComTextoDoTecnico(resumo: string | null | undefined): string | null {
+  const texto = (resumo ?? "").trim();
+  const escrito = (observacaoGeral(texto) ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !LINHAS_DO_RESUMO.some((r) => r.test(l)));
+  return escrito.length ? texto : null;
+}
+
 /* ───────── Os dados para a IA ───────── */
 
 /** Um texto digitado no sistema, numa linha só, sem os sinais que fecham o bloco de dados, com tamanho máximo */
@@ -275,7 +310,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
   if (detalhados.length) {
     linhas.push("Registrado pelo técnico:");
     for (const l of detalhados.slice(0, MAX_DETALHADOS_IA)) {
-      const onde = [dado(l.sala, 80) || dado(m.nomes[l.id], 80) || "Equipamento", dado(l.setor, 80)].filter(Boolean).join(", ");
+      const onde = [dado(salaENome(l.sala, limpo(m.nomes[l.id]), m.comNome(l.id)), 120), dado(l.setor, 80)].filter(Boolean).join(", ");
       const partes = [
         `situação ${l.situacao ? SITUACAO_IA[l.situacao] : "não informada"}`,
         l.encontrado.length ? `encontrado: ${l.encontrado.map((t) => dado(t, 160)).join("; ")}` : null,
@@ -290,7 +325,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
   if (ns.length) {
     linhas.push("Não atendidos:");
     for (const x of ns.slice(0, MAX_DETALHADOS_IA)) {
-      const onde = [dado(x.local.principal, 80) || dado(nomeProprio(x), 80) || "Equipamento", dado(x.local.complemento, 80)].filter(Boolean).join(", ");
+      const onde = [dado(salaENome(x.local.principal, nomeProprio(x), m.comNome(x.id)), 120), dado(x.local.complemento, 80)].filter(Boolean).join(", ");
       linhas.push(`- ${onde}${x.motivo ? `: motivo: ${dado(x.motivo, 160)}` : ""}`);
     }
     if (ns.length > MAX_DETALHADOS_IA) linhas.push(`- e mais ${ns.length - MAX_DETALHADOS_IA}`);

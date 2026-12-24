@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
@@ -32,6 +34,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -126,7 +129,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [form, setForm] = useState<UnidadeFormData>(emptyForm);
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [empresaCoords, setEmpresaCoords] = useState<EmpresaCoords>({ latitude: null, longitude: null });
 
   // O formulário único abre preenchido uma vez, com o local (ou o novo) de quando a ficha abriu
@@ -259,7 +262,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   async function salvar() {
     if (!form.nome.trim()) { setErro("Nome do local é obrigatório."); return; }
-    setSalvando(true); setErro("");
+    if (!comecar()) return;
+    setErro("");
     const payload = { ...form, clienteId };
     try {
       if (editando === "novo") {
@@ -267,10 +271,10 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível criar o local. Tente de novo.")); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
-        if (unico) { marcarFormularioSalvo(); aoSalvarUnico?.(nova); return; }
+        if (unico) { vaiSair(); aoSalvarUnico?.(nova); return; }
       } else {
         // PJ4.2 (decisão 12): o local Principal mudou de endereço e o cliente tinha o de antes: pergunta (só com o "sim")
         const antes = unidades.find((u) => u.id === editando);
@@ -280,14 +284,14 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
         if (unico) { marcarFormularioSalvo(); toast("Local salvo."); aoSalvarUnico?.(atualizada); return; }
       }
       setEditando(null);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   async function marcarPrincipal(id: string) {
@@ -429,14 +433,14 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   if (unico) return (
     <div className="space-y-3">
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert" data-erro-enderecos>{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert" data-erro-enderecos>{erro}</div>}
       {editando && renderFormInline()}
     </div>
   );
 
   return (
     <div className="space-y-3" data-sem-aviso>
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
 
       {ordenadas.length === 0 && !editando && (
         <PrimeiraVez compacto frase="Nenhum local cadastrado." data-enderecos-vazio />
