@@ -16,7 +16,7 @@ import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { folhaAtual } from "@/lib/folha/server";
 import { anoBR, mesBR, partesBR } from "@/lib/fuso";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
-import { manutencoesDoMes, type StatusMes } from "@/lib/contratos/relatorio-manutencoes-server";
+import { manutencoesDoMes, osCitadas, soOsVisiveis, temTecnico, type StatusMes } from "@/lib/contratos/relatorio-manutencoes-server";
 import { lerPeriodo } from "@/lib/periodo";
 import { pode } from "@/lib/permissoes";
 import { alvoDoRelatorio, relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
@@ -117,19 +117,23 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
       const mes = Math.min(12, Math.max(1, Math.floor(Number(sp.mes)) || mesBR(agora))), ano = Math.floor(Number(sp.ano)) || anoBR(agora);
       const { itens, clientes } = await manutencoesDoMes(u.empresaId, ano, mes, agora);
       // Como na tela: o número, a situação e o técnico da OS só de quem a vê
-      const visiveis = new Set(pode(u.permissoes, "ordens", "visualizar", u.role) ? await idsNoEscopo(u, "ordens", itens.map((i) => i.os?.id).filter((x): x is string => !!x)) : []);
-      const linhas = itens.map((i) => (i.os && !visiveis.has(i.os.id) ? { ...i, os: null } : i))
-        .filter((i) => (!sp.situacao || i.statusMes === sp.situacao) && (!sp.tecnico || i.os?.tecnicoId === sp.tecnico) && (!sp.cliente || i.clienteId === sp.cliente));
+      const visiveis = new Set(pode(u.permissoes, "ordens", "visualizar", u.role) ? await idsNoEscopo(u, "ordens", osCitadas(itens)) : []);
+      const linhas = soOsVisiveis(itens, visiveis)
+        .filter((i) => (!sp.situacao || i.statusMes === sp.situacao) && (!sp.tecnico || temTecnico(i, sp.tecnico)) && (!sp.cliente || i.clienteId === sp.cliente));
+      // O contrato de vários locais, aberto: uma linha por local
+      const porLocal: LinhaTabela[] = linhas.flatMap((i) => i.locais.map((l) => ({ celulas: [i.cliente, i.numero, l.nome, LABEL_MANUTENCAO[l.statusMes], formatarData(l.os?.previsaoConclusao ?? l.dataAgendada), l.os?.numero ?? null, l.os?.tecnicoNome ?? null] })));
       return {
         titulo: "Manutenções de contratos", arquivo: `manutencoes-contratos-${ano}-${String(mes).padStart(2, "0")}`,
         filtros: [`Período: ${nomeMes(mes)} de ${ano}`, ...(sp.situacao && sp.situacao in LABEL_MANUTENCAO ? [`Situação: ${LABEL_MANUTENCAO[sp.situacao as StatusMes]}`] : []),
-          ...(sp.cliente ? [`Cliente: ${clientes.find((c) => c.value === sp.cliente)?.label ?? ""}`] : []), ...(sp.tecnico ? [`Colaborador: ${linhas.find((l) => l.os)?.os?.tecnicoNome ?? ""}`] : [])],
+          ...(sp.cliente ? [`Cliente: ${clientes.find((c) => c.value === sp.cliente)?.label ?? ""}`] : []), ...(sp.tecnico ? [`Colaborador: ${linhas.flatMap((l) => [l.os, ...l.locais.map((x) => x.os)]).find((o) => o?.tecnicoId === sp.tecnico)?.tecnicoNome ?? ""}`] : [])],
         secoes: [{
           titulo: "Contratos", vazio: "Nenhum contrato a atender neste mês.",
-          colunas: [texto("Cliente", 34), texto("Contrato", 14), texto("Frequência", 14), dinheiro("Valor mensal (R$)"), texto("Situação", 14), { titulo: "Progresso", tipo: "percentual", largura: 12 }, texto("Agendada", 12), texto("OS", 12), texto("Técnico", 22), texto("Última manutenção", 16)],
-          linhas: linhas.length ? [...linhas.map((i) => ({ celulas: [i.cliente, i.numero, rotuloPeriodicidade(i), i.valorMensal, LABEL_MANUTENCAO[i.statusMes], i.progresso, formatarData(i.os?.previsaoConclusao ?? i.dataAgendada), i.os?.numero ?? null, i.os?.tecnicoNome ?? null, i.ultimaManutencao ? formatarData(i.ultimaManutencao) : null] })),
-            total(["Total", null, null, centavos(linhas.map((i) => i.valorMensal)), null, null, null, null, null, null])] : [],
-        }],
+          colunas: [texto("Cliente", 34), texto("Contrato", 14), texto("Frequência", 14), dinheiro("Valor mensal (R$)"), texto("Situação", 14), { titulo: "Progresso", tipo: "percentual", largura: 12 }, texto("Locais feitos", 14), texto("Agendada", 12), texto("OS", 12), texto("Técnico", 22), texto("Última manutenção", 16)],
+          linhas: linhas.length ? [...linhas.map((i) => ({ celulas: [i.cliente, i.numero, rotuloPeriodicidade(i), i.valorMensal, LABEL_MANUTENCAO[i.statusMes], i.progresso, i.locais.length ? `${i.locaisFeitos} de ${i.locais.length}` : null, formatarData(i.os?.previsaoConclusao ?? i.dataAgendada), i.os?.numero ?? null, i.os?.tecnicoNome ?? null, i.ultimaManutencao ? formatarData(i.ultimaManutencao) : null] })),
+            total(["Total", null, null, centavos(linhas.map((i) => i.valorMensal)), null, null, null, null, null, null, null])] : [],
+        }, ...(porLocal.length ? [{
+          titulo: "Por local", colunas: [texto("Cliente", 34), texto("Contrato", 14), texto("Local", 28), texto("Situação", 14), texto("Agendada", 12), texto("OS", 12), texto("Técnico", 22)], linhas: porLocal,
+        }] : [])],
       };
     },
   },

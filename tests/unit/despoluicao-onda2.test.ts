@@ -95,4 +95,16 @@ describe("relatório de contratos", () => {
     const esperadas = [status.ok.DEFAULT, acento.DEFAULT, status.atencao.DEFAULT, status.atrasado.DEFAULT].map((c) => c.toLowerCase());
     esperadas.forEach((cor, i) => expect(cores[i], `legenda ${i}`).toContain(cor));
   });
+
+  it("contrato de vários locais: \"1 de 2 locais\" na linha e, aberto, a situação de cada um com a OS", async () => {
+    const { RelatorioContratosClient } = await import("@/components/contratos/relatorio-contratos-client");
+    const dia = "2026-11-25T15:00:00.000Z", os = { id: "o1", numero: "OS-10", status: "CONCLUIDA", previsaoConclusao: dia, tecnicoId: "t1", tecnicoNome: "Lia" };
+    const item = { contratoId: "k", numero: "CT-1", cliente: "Rede", clienteId: "c", periodicidade: "MENSAL", valorMensal: 100, statusMes: "EM_ANDAMENTO", progresso: 50, dataAgendada: dia, os, ultimaManutencao: null, locaisFeitos: 1,
+      locais: [{ unidadeId: "u1", nome: "Loja 01", statusMes: "CONCLUIDO", dataAgendada: dia, os }, { unidadeId: "u2", nome: "Loja 02", statusMes: "PENDENTE", dataAgendada: dia, os: null }] };
+    await montar(createElement(RelatorioContratosClient, { mes: 11, ano: 2026, itens: [item], tecnicos: [], clientes: [] } as any));
+    expect(caixa.querySelector("[data-locais-feitos]")!.textContent).toBe("1 de 2 locais");
+    await act(async () => { (caixa.querySelector("[data-locais-feitos]")!.closest("button") as HTMLElement).click(); });
+    expect([...caixa.querySelectorAll("[data-local-do-mes]")].map((l) => l.getAttribute("data-local-do-mes"))).toEqual(["CONCLUIDO", "PENDENTE"]);
+    expect(caixa.querySelector('[data-locais-do-mes] a')!.getAttribute("href")).toBe("/ordens/o1");
+  });
 });
