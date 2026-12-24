@@ -640,6 +640,7 @@ model Empresa {
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
   integracaoInter IntegracaoInter?
+  interTestesEmissao InterTesteEmissao[]
   integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
 
@@ -1230,6 +1231,30 @@ model IntegracaoInter {
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
   @@map("integracoes_inter")
+}
+
+/// O teste da emissão do Inter feito pela tela (docs/financeiro/boleto-inter-teste-e-chaves.md): um por vez, só com a janela
+/// aberta. Os boletos de teste ficam só aqui, fora das contas a receber
+model InterTesteEmissao {
+  id          String    @id @default(cuid())
+  empresaId   String    @map("empresa_id")
+  /// EM_ANDAMENTO ou CONCLUIDO
+  situacao    String    @default("EM_ANDAMENTO") @db.VarChar(20)
+  /// PODE, NAO_PODE ou SEM_CONCLUSAO (vazio até o fim). Só PODE libera as chaves
+  veredito    String?   @db.VarChar(20)
+  /// lib/financeiro/inter-teste: pedidos, horas, códigos e situação de cada boleto. Nenhum segredo
+  dados       Json
+  /// Quem está com o passo na mão, até quando (duas janelas não andam juntas)
+  ate         DateTime?
+  usuarioId   String?   @map("usuario_id")
+  usuarioNome String?   @map("usuario_nome")
+  criadoEm    DateTime  @default(now()) @map("criado_em")
+  concluidoEm DateTime? @map("concluido_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("inter_testes_emissao")
 }
 
 /// Integrações bancárias de cobrança dos bancos além do Inter (docs/boletos): uma por empresa e banco (ITAU, …).

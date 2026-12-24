@@ -23,6 +23,11 @@ import {
 } from "@/lib/bancos/itau-regras";
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
 
+/** Sem resposta e sem aparecer na consulta: o que conferir antes de tentar de novo (a nova tentativa leva outro número) */
+const PODE_TER_SAIDO = "Antes de emitir de novo, conferir no Itaú se saiu o boleto de nosso número";
+export const textoPodeTerSaido = (nossoNumero: string) => `${PODE_TER_SAIDO} ${nossoNumero}.`;
+/** O erro pede essa conferência: nenhuma rotina emite de novo sozinha */
+export const boletoItauPodeTerSaido = (erro: string | null | undefined) => !!erro?.includes(PODE_TER_SAIDO);
 export const TEXTO_ITAU_DESLIGADO = "Integração com o Itaú não está configurada/ativa.";
 
 async function configLigada(empresaId: string) {
@@ -37,15 +42,40 @@ function partes(boletoId: string) {
   return p;
 }
 
-async function consultarItau(empresaId: string, boletoId: string): Promise<unknown> {
+async function consultaCrua(empresaId: string, boletoId: string) {
   const { config } = await configLigada(empresaId);
   const p = partes(boletoId);
   const token = await tokenItau(config);
   const q = new URLSearchParams({ id_beneficiario: p.idBeneficiario, codigo_carteira: p.carteira, nosso_numero: p.nossoNumero, view: "specific" });
-  const r = await requisicaoItau(config, HOSTS_ITAU.consulta, `/boletoscash/v2/boletos?${q}`, { token });
+  return requisicaoItau(config, HOSTS_ITAU.consulta, `/boletoscash/v2/boletos?${q}`, { token });
+}
+
+async function consultarItau(empresaId: string, boletoId: string): Promise<unknown> {
+  const r = await consultaCrua(empresaId, boletoId);
   if (r.status !== 200) throw erroItau("a consulta do boleto", r);
   return r.json;
 }
+
+/** Entre as duas consultas depois de um pedido sem resposta; a segunda só sai se ainda couber no tempo da emissão (45 s) */
+const PAUSA_CONSULTA_MS = 1_500, ULTIMA_CONSULTA_MS = 23_000;
+
+/**
+ * O pedido ficou sem resposta (ou com erro 5xx do banco): o boleto pode ter saído. O nosso número é do Frivo, então a
+ * consulta por ele é exata: achou, a emissão segue como se a resposta tivesse chegado; não achou, null. Sem isto, a
+ * pessoa tentaria de novo com outro nosso número e o cliente teria dois boletos.
+ */
+async function acharSemResposta(empresaId: string, boletoId: string, inicio: number): Promise<unknown | null> {
+  for (let vez = 0; vez < 2; vez++) {
+    await new Promise((ok) => setTimeout(ok, PAUSA_CONSULTA_MS));
+    if (vez && Date.now() - inicio > ULTIMA_CONSULTA_MS) break;
+    const r = await consultaCrua(empresaId, boletoId).catch(() => null);
+    if (r?.status === 200 && codigosDaRespostaItau(r.json).linhaDigitavel) return r.json;
+  }
+  return null;
+}
+
+/** Falha em que o pedido nem chegou a ser lido pelo banco (o certificado barrou a conexão) */
+const naoChegou = (e: unknown) => /certificado/i.test((e as Error)?.message ?? "");
 
 async function instrucao(empresaId: string, boletoId: string, caminho: string, body: unknown, acao: string) {
   const { config } = await configLigada(empresaId);
@@ -79,18 +109,25 @@ export const adaptadorItau: AdaptadorBanco = {
     const nossoNumero = nossoNumeroItau(await proximoNossoNumeroItau(empresaId, !teste));
     const token = await tokenItau(config);
     const body = corpoEmissaoItau(d, { idBeneficiario: config.idBeneficiario, carteira: config.carteira, nossoNumero, etapa: teste ? "validacao" : "efetivacao", hoje: chaveHojeBR(), chavePix: config.pixChave });
+    const id = idBoletoItau(config.idBeneficiario, config.carteira, nossoNumero);
+    const inicio = Date.now();
     // Pix no boleto ligado: a emissão vai pela API Pix Bolecode (mesmo boleto, com o QR); desligado, a de sempre
-    const r = config.pixChave
-      ? await requisicaoItau(config, HOSTS_ITAU.pix, CAMINHO_BOLECODE, { method: "POST", token, body })
-      : await requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body });
-    if (r.status !== 200 && r.status !== 201) {
+    const envio = await (config.pixChave
+      ? requisicaoItau(config, HOSTS_ITAU.pix, CAMINHO_BOLECODE, { method: "POST", token, body })
+      : requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body })
+    ).then((r) => ({ r, falha: null }), (falha: unknown) => ({ r: null, falha }));
+    let resposta: any = envio.r?.json;
+    if (!envio.r || (envio.r.status !== 200 && envio.r.status !== 201)) {
       // Sem dados do pagador no log: só a situação e os campos recusados
-      console.error("[itau] emitir boleto", r.status, JSON.stringify(r.json?.campos ?? r.json?.mensagem ?? null)?.slice(0, 1000));
-      throw erroItau("o boleto", r);
+      console.error("[itau] emitir boleto", envio.r?.status ?? "sem resposta", JSON.stringify(envio.r?.json?.campos ?? envio.r?.json?.mensagem ?? null)?.slice(0, 1000));
+      const causa = envio.r ? erroItau("o boleto", envio.r) : envio.falha as Error;
+      // Modo teste não registra nada; recusa (4xx) não cria boleto
+      if (teste || (envio.r ? envio.r.status < 500 : naoChegou(causa))) throw causa;
+      resposta = await acharSemResposta(empresaId, id, inicio);
+      if (!resposta) throw new Error(`${causa.message} ${textoPodeTerSaido(nossoNumero)}`);
     }
     if (teste) throw new Error(TEXTO_VALIDACAO_ITAU);
-    const id = idBoletoItau(config.idBeneficiario, config.carteira, nossoNumero);
-    let codigos = codigosDaRespostaItau(r.json);
+    let codigos = codigosDaRespostaItau(resposta);
     // A linha digitável não veio na emissão: uma consulta (o que ainda faltar, a conferência preenche depois)
     if (!codigos.linhaDigitavel) {
       try {

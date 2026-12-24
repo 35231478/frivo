@@ -9,7 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config";
+import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config-padrao";
 
 type BoolKey = { [K in keyof QrConfig]: QrConfig[K] extends boolean ? K : never }[keyof QrConfig];
 const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };

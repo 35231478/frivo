@@ -224,6 +224,46 @@ describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQ
     expect((await conta(id)).recebimentos).toHaveLength(1);
   });
 
+  it("conciliar: o extrato do Itaú (OFX) sugere a baixa do boleto pago pelo valor e pelo dia, e a linha fica conciliada sem outra baixa", async () => {
+    const id = await novaConta({ contaBancariaId: "kItau", valor: 731.45 });
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    expect((await chamar("integracoes/bancos/itau/simulado", "POST", {}, { contaId: id })).json).toEqual({ ok: true, avisado: true });
+    const dia = chaveHojeBR().replace(/-/g, "");
+    const ofx = `OFXHEADER:100\nDATA:OFXSGML\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST><DTSTART>${dia}<DTEND>${dia}\n<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>${dia}<TRNAMT>731.45<FITID>IT1<MEMO>BOLETO RECEBIDO\n</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+    const { importarExtrato, conciliar, conciliacaoDaConta } = await import("@/lib/financeiro/conciliacao-server");
+    const imp = await importarExtrato({ empresaId: "e1", contaId: "kItau", usuarioId: "u1", arquivoNome: "itau.ofx", bytes: new TextEncoder().encode(ofx) });
+    expect(imp).toMatchObject({ ok: true, novos: 1 });
+    const linha = await prisma.extratoItem.findFirst({ where: { empresaId: "e1" } });
+    const baixa = (await conta(id)).recebimentos[0];
+    const tela: any = await conciliacaoDaConta("e1", "kItau", { de: chaveHojeBR(), ate: chaveHojeBR() });
+    expect(JSON.stringify(tela)).toContain(`r:${baixa.id}`);
+    expect(await conciliar({ empresaId: "e1", usuarioId: "u1", itemId: linha.id, chave: `r:${baixa.id}` })).toMatchObject({ ok: true });
+    const c = await conta(id);
+    expect([c.status, c.boletoStatus, c.recebimentos.length]).toEqual(["RECEBIDO", "PAGO", 1]);
+  });
+
+  it("o banco fez o boleto e a resposta se perdeu: a consulta pelo nosso número acha, e sai um boleto só", async () => {
+    const { falharProximaEmissaoSimulada } = await import("@/lib/bancos/itau-simulado");
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    const antes = Number((await integ()).nossoNumeroProximo);
+    falharProximaEmissaoSimulada("registra e cala");
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) })).status).toBe(201);
+    const c = await conta(id);
+    expect([c.boletoStatus, Number(c.boletoNossoNumero), c.boletoLinhaDigitavel.length, !!c.boletoPixCopiaECola]).toEqual(["EMITIDO", antes, 47, true]);
+    expect(Number((await integ()).nossoNumeroProximo)).toBe(antes + 1);
+  });
+
+  it.each([["cala", "O Itaú não respondeu em 20 s."], ["erro 500", "O Itaú recusou o boleto (500): Erro interno."]] as const)("sem resposta (%s) e sem aparecer na consulta: não grava e diz qual número conferir antes de emitir de novo", async (falha, causa) => {
+    const { falharProximaEmissaoSimulada } = await import("@/lib/bancos/itau-simulado");
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    const n = String((await integ()).nossoNumeroProximo).padStart(8, "0");
+    falharProximaEmissaoSimulada(falha);
+    const r = await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    expect([r.status, r.json.erro]).toEqual([502, `${causa} Antes de emitir de novo, conferir no Itaú se saiu o boleto de nosso número ${n}.`]);
+    expect((await conta(id)).boletoStatus).toBeNull();
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) })).status).toBe(201);
+  });
+
   it("multiempresa: a outra empresa não paga, não lê nem mexe no boleto do Itaú desta", async () => {
     const id = await novaConta({ contaBancariaId: "kItau" });
     await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
