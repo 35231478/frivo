@@ -16,9 +16,10 @@ export interface FiltroLembrado { q: string; dia: string }
 /**
  * O número da página não volta (volta-se sempre à 1ª); nem o "de onde veio" (`de=contas-pagar` muda o voltar e os
  * links da tela: é da navegação daquele momento, não um filtro). O resto da query, sim — inclusive o `de` que é
- * DATA (o início do período, AAAA-MM-DD), que é filtro.
+ * DATA (o início do período, AAAA-MM-DD), que é filtro. O relatório personalizado aberto e a edição dele também não: a
+ * Posição de estoque abriria com o nome de um personalizado que a pessoa não pediu.
  */
-const NAO_LEMBRAR = ["pagina"];
+const NAO_LEMBRAR = ["pagina", "personalizado", "editar"];
 /**
  * Parâmetros de navegação de TODA tela (não são filtro): `voltar` diz de onde a pessoa veio (ex.: `voltar=relatorios`,
  * aberta pela página Relatórios, a seta volta para ela). Não se guarda, não impede o lembrado e fica na URL.

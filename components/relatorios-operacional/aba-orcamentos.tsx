@@ -17,7 +17,7 @@ export function AbaOrcamentos({ painel, sp }: { painel: PainelOrcamentos; sp: Pa
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" data-cartoes-relatorio>
         <CartaoNumero id="aprovados" rotulo="Total aprovado" valor={formatarMoeda(painel.aprovados.valor)} sub={orcamentosTexto(painel.aprovados.quantos)} icone={CircleCheck} href={href("orc-aprovados")}
-          dica="Os aprovados e os convertidos, pelo dia da aprovação. Soma os serviços, os produtos e as despesas do orçamento." />
+          dica="Os aprovados e os convertidos, pelo dia da aprovação. Soma os serviços, os produtos e as despesas do orçamento. A Situação dos orçamentos conta pela data de criação." />
         <CartaoNumero id="recusados" rotulo="Total recusado" valor={formatarMoeda(painel.recusados.valor)} sub={orcamentosTexto(painel.recusados.quantos)} icone={CircleX} href={href("orc-recusados")} dica="Pelo dia da recusa." />
         <CartaoNumero id="produtos" rotulo="Produtos vendidos" valor={formatarMoeda(painel.produtos.valor)} sub={orcamentosTexto(painel.produtos.quantos)} icone={Package} href={href("orc-produtos")} dica="Os produtos dos orçamentos aprovados, com o desconto." />
         <CartaoNumero id="servicos" rotulo="Serviços vendidos" valor={formatarMoeda(painel.servicos.valor)} sub={orcamentosTexto(painel.servicos.quantos)} icone={Wrench} href={href("orc-servicos")} dica="Os serviços dos orçamentos aprovados, com o desconto e o ISS." />

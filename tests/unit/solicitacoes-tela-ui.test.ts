@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+/** Operações › Solicitações (Field): a lista à esquerda, a aberta à direita, aceitar e recusar pela permissão e os vazios. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import type { SolicitacaoDaLista } from "@/lib/solicitacoes-lista";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+const nav = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), qs: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/solicitacoes", useSearchParams: () => new URLSearchParams(nav.qs),
+}));
+vi.mock("@/components/calendario/aceitar-na-gaveta", () => ({
+  AceitarNaGaveta: ({ id, onAceito }: any) => createElement("button", { "data-aceite": id, onClick: () => onAceito(id) }),
+}));
+let root: Root | null = null, caixa: HTMLDivElement | null = null;
+beforeEach(() => { nav.replace.mockClear(); nav.refresh.mockClear(); nav.qs = ""; localStorage.clear(); vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 }))); });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); root = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+const $ = (s: string) => document.querySelector(s) as HTMLElement | null;
+const txt = (s: string) => ($(s)?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (s: string) => { expect($(s), s).toBeTruthy(); await act(async () => { $(s)!.click(); }); };
+const url = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
+
+const S: SolicitacaoDaLista = {
+  id: "s1", numero: "OS-1", canal: "Portal do cliente", conversaId: null, prioridade: "NORMAL", urgenciaCliente: "Urgente: Equipamento parado", descricao: "Não gela", criadoEm: "2026-12-22T13:00:00.000Z",
+  cliente: "Hotel Modelo", endereco: "Matriz — Rua A, 10", equipamento: null, contato: "Rita · 11", fotos: 2, clienteId: "c1", situacao: "PENDENTE", tipoOs: null, responsavel: null, agendadaPara: null, recusa: null,
+};
+const RECUSADA: SolicitacaoDaLista = { ...S, id: "s2", numero: "OS-2", situacao: "RECUSADA", recusa: { por: "Ana", em: "2026-12-23T13:00:00.000Z", motivo: "Fora da área" } };
+async function montar(qs = "", extra: object = {}, permissoes = permissoesTotais(), role = "ADMIN") {
+  if (root) act(() => root!.unmount());
+  nav.qs = qs;
+  const [{ SolicitacoesClient }, { PermissoesProvider }] = await Promise.all([import("@/components/solicitacoes/solicitacoes-client"), import("@/components/providers/permissoes-provider")]);
+  caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
+  const props = { linhas: [S, RECUSADA], doLink: null, total: 2, pendentes: 1, pagina: 1, porPagina: 25, opcoes: { clientes: [], tiposOs: [], responsaveis: [] }, veConversas: false, ...extra };
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role, permissoes, children: createElement(SolicitacoesClient as any, props) })); });
+}
+
+describe("Solicitações no padrão do Field", () => {
+  it("sem escolha, o quadro da direita diz isso; o toque no cartão abre a solicitação na hora", async () => {
+    await montar();
+    expect(txt("[data-nenhuma-selecionada]")).toContain("Nenhuma solicitação selecionada");
+    for (const parte of ["OS-1", "22/12/2026 10:00", "Hotel Modelo", "Matriz — Rua A, 10", "Pendente"]) expect(txt('[data-solicitacao="s1"]')).toContain(parte);
+    await clicar('[data-solicitacao="s1"]');
+    expect(url()).toBe("/solicitacoes?id=s1");
+    for (const parte of ["Não gela", "Rita · 11", "Equipamento parado", "Normal", "2, na OS"]) expect(txt('[data-solicitacao-aberta="s1"]')).toContain(parte);
+    expect($("[data-abrir-os]")!.getAttribute("href")).toBe("/ordens/s1");
+  });
+  it("aceitar abre o agendamento ali mesmo; aceita, a lista é lida de novo", async () => {
+    await montar("id=s1");
+    await clicar('[data-aceitar-solicitacao="s1"]');
+    await clicar('[data-aceite="s1"]');
+    expect(url()).toBe("/solicitacoes");
+    expect(nav.refresh).toHaveBeenCalled();
+    expect($("[data-solicitacao-aberta]")).toBeNull();
+  });
+  it("a recusada mostra quem, quando e por quê, sem os botões de decidir", async () => {
+    await montar("id=s2&situacao=RECUSADA");
+    expect(txt("[data-recusa]")).toBe("Recusada por Ana em 23/12/2026 às 10:00. Motivo: Fora da área");
+    expect($("[data-aceitar-solicitacao]")).toBeNull();
+    expect(txt('[data-solicitacao-aberta="s2"]')).not.toContain("Recusar");
+  });
+  it("quem só visualiza não aceita nem recusa", async () => {
+    await montar("id=s1", {}, montarPermissoes({ ordens: ["visualizar"] }), "OPERADOR");
+    expect($("[data-aceitar-solicitacao]")).toBeNull();
+    expect(txt('[data-solicitacao-aberta="s1"]')).not.toContain("Recusar");
+    expect($("[data-abrir-os]")).toBeTruthy();
+  });
+  it("trocar de aba fecha a aberta e volta à primeira página; as pendentes são o endereço limpo", async () => {
+    await montar("id=s1&pagina=2&clienteId=c1");
+    await clicar('[data-aba-situacao="todas"]');
+    expect(url()).toBe("/solicitacoes?clienteId=c1&situacao=todas");
+    await montar("situacao=todas");
+    await clicar('[data-aba-situacao="PENDENTE"]');
+    expect(url()).toBe("/solicitacoes");
+    expect(txt("[data-pendentes]")).toBe("1");
+  });
+  it("vazio: sem filtro diz o que falta; com filtro oferece limpar e fica na aba", async () => {
+    await montar("", { linhas: [], total: 0, pendentes: 0 });
+    expect(txt("[data-pagina-solicitacoes]")).toContain("Nenhuma solicitação pendente.");
+    expect($("[data-limpar-sem-resultado]")).toBeNull();
+    await montar("situacao=RECUSADA&numero=9", { linhas: [], total: 0 });
+    await clicar("[data-limpar-sem-resultado]");
+    expect(url()).toBe("/solicitacoes?situacao=RECUSADA");
+  });
+});

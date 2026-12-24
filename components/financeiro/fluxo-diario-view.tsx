@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronDown, PieChart, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronDown, PieChart } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloMes, type PeriodoTela } from "@/lib/periodo";
@@ -28,6 +28,8 @@ export interface FluxoDiarioViewProps {
   dias: DiaFluxo[];
   totais: TotaisFluxo;
   saldoAnterior: number;
+  /** O das contas que começam no período (FluxoDiario) */
+  saldoInicial: number;
   saldoFinal: number;
   vazio: boolean;
   /** As contas ativas (o seletor) e as escolhidas (ids e "branco") */
@@ -86,7 +88,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="fluxo-diario" icone={<TrendingUp className="w-5 h-5 text-ink-muted" />} titulo="Fluxo de caixa diário"
+      <CabecalhoRelatorio id="fluxo-diario" titulo="Fluxo de caixa diário"
         acoes={(
           <>
         <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
@@ -123,7 +125,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
       <div className="card overflow-hidden">
         <TabelaPro
-          tela="fluxo-diario"
+          tela="fluxo-diario" colunasNoCabecalho
           atributos={{ "data-tabela-fluxo": true }}
           colunas={[
             { id: "data", titulo: "Data", largura: 110, obrigatoria: true },
@@ -171,8 +173,9 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
             </ul>
           )}
         />
-        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 md:grid-cols-6 gap-3 text-sm" data-totais-fluxo>
+        <div className={cn("px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 gap-3 text-sm", p.saldoInicial ? "md:grid-cols-7" : "md:grid-cols-6")} data-totais-fluxo>
           <p><span className="block text-xs text-ink-muted">Saldo do mês anterior</span><strong className="tabular-nums text-ink" data-saldo-anterior>{formatarMoeda(p.saldoAnterior)}</strong></p>
+          {!!p.saldoInicial && <p><span className="block text-xs text-ink-muted">Saldo inicial</span><strong className="tabular-nums text-ink" data-saldo-inicial>{formatarMoeda(p.saldoInicial)}</strong></p>}
           {COLUNAS.map((c) => (
             <p key={c.id}><span className="block text-xs text-ink-muted">{c.titulo}</span>
               <strong className={cn("tabular-nums", c.saida && p.totais[c.id] ? "text-atrasado" : "text-ink")} data-total={c.id}>{formatarMoeda(c.saida ? -p.totais[c.id] : p.totais[c.id])}</strong></p>

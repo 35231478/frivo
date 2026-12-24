@@ -31,7 +31,7 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { baixaRevisada, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
-import { type FiltroBusca, MSG_TRAZER, servirNaBusca, TETO_BUSCA, DIAS_ANTECIPADA, DIAS_ATRASADA, foraDoPeriodo } from "@/lib/financeiro/conciliacao-buscar";
+import { type FiltroBusca, MSG_TRAZER, servirNaBusca, TETO_BUSCA, DIAS_ANTECIPADA, DIAS_ATRASADA, foraDoPeriodo, foraPelaPesquisa } from "@/lib/financeiro/conciliacao-buscar";
 import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -821,13 +821,15 @@ export async function buscarLancamentos(empresaId: string, itemId: string, filtr
   const linha = linhaDaTela(item);
   const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de || "1900-01-01", filtro.ate || "2999-12-31", [], db, semFolha, chaveDiaCivil(item.data), { conta: filtro.conta || null });
   const servem = servirNaBusca(linha, todos, filtro);
-  /* A conta em aberto com o mesmo valor e vencimento fora do período (a atrasada paga agora). Só com um período e sem
-     pesquisa: quem procura por nome ou situação já disse o que quer */
-  const procurar = !!filtro.de && !!filtro.ate && !filtro.q && !filtro.situacao;
-  const fora = procurar ? foraDoPeriodo(linha, await candidatosDaConta(
-    empresaId, item.contaBancariaId, somarDias(linha.dia, -DIAS_ATRASADA), somarDias(linha.dia, DIAS_ANTECIPADA), [cent(Math.abs(linha.valor))],
+  /* A conta em aberto com vencimento fora do período. Sem pesquisa, a do mesmo valor (a atrasada paga agora); com
+     pesquisa que não achou nada, a do nome procurado, de qualquer valor (o adiantamento de uma nota que ainda vence) */
+  const q = (filtro.q ?? "").trim();
+  const procurar = !!filtro.de && !!filtro.ate && !filtro.situacao && (!q || !servem.length);
+  const longe = procurar ? await candidatosDaConta(
+    empresaId, item.contaBancariaId, somarDias(linha.dia, -DIAS_ATRASADA), somarDias(linha.dia, DIAS_ANTECIPADA), q ? [] : [cent(Math.abs(linha.valor))],
     db, semFolha, chaveDiaCivil(item.data), { conta: filtro.conta || null },
-  ), servem) : [];
+  ) : [];
+  const fora = q ? foraPelaPesquisa(linha, longe, q) : foraDoPeriodo(linha, longe, servem);
   return { linha, contaId: item.contaBancariaId, total: servem.length, candidatos: servem.slice(0, TETO_BUSCA), fora };
 }
 

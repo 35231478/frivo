@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Search, Unlink, X } from "lucide-react";
+import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Unlink, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
@@ -15,7 +15,8 @@ import { EditarEmLote } from "@/components/financeiro/conciliacao/editar-em-lote
 import { EditarEncontrado, NovoLancamentoNoPainel } from "@/components/financeiro/conciliacao/lancamento-no-painel";
 import { enviar, ParConciliacao, type ContaOpcao, type ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
 import { plural } from "@/lib/texto/plural";
-import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { useAosPoucos } from "@/lib/ui/aos-poucos";
 import { CadastrosCompartilhados } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -220,13 +221,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       <div className="card p-4 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="block w-full sm:w-80">
-              <span className="block text-sm font-medium text-ink mb-1">Pesquise o lançamento do banco</span>
-              <span className="relative block">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" aria-hidden />
-                <BuscaDoBanco valor={q} onChange={setQ} />
-              </span>
-            </label>
+            <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+            </CaixaPesquisa>
             {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
           </div>
           <Button variant="outline" className="max-md:hidden" onClick={onArquivados} data-ver-arquivados><Archive className="w-4 h-4" />Ver lançamentos arquivados</Button>
@@ -260,7 +257,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               </>}
             </MenuAcoes>
             <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
-            <Button size="sm" className={semMarcados} onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar>Conciliar</Button>
+            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={() => setEditarLote(true)} disabled={!semPar.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-editar><Pencil className="w-4 h-4" />Editar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
@@ -306,11 +303,3 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-/** O texto fica no próprio campo: a letra não espera os formulários da lista, que pode ter centenas */
-function BuscaDoBanco({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
-  const [texto, mudar] = useTextoNaHora(valor, onChange);
-  return (
-    <input value={texto} onChange={(e) => mudar(e.target.value)} placeholder="Descrição ou valor" data-busca-banco
-      className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
-  );
-}
