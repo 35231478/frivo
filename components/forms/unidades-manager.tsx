@@ -152,15 +152,15 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     return formatarDistancia(haversine(empresaCoords.latitude, empresaCoords.longitude, lat, lng));
   }
 
-  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number }) => {
+  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number } | null) => {
     if (editando) {
-      setForm((f) => ({ ...f, latitude: coords.lat, longitude: coords.lng }));
+      setForm((f) => ({ ...f, latitude: coords?.lat ?? null, longitude: coords?.lng ?? null }));
     }
   }, [editando]);
 
-  useAutoGeocode(
+  const { problema: semPosicao, conhecer } = useAutoGeocode(
     { logradouro: editando ? form.logradouro : "", numero: form.numero, cidade: form.cidade, estado: form.estado },
-    handleAutoGeocode,
+    handleAutoGeocode, { id: editando, temPosicao: form.latitude != null && form.longitude != null },
   );
 
   function abrirNova() {
@@ -245,6 +245,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   function handleEnderecoSelect(e: EnderecoSelecionado) {
+    conhecer({ ...e, numero: e.numero || form.numero });
     setForm((f) => ({
       ...f,
       logradouro: e.logradouro,
@@ -413,7 +414,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         </FormField>
 
         {form.logradouro && form.cidade && form.estado && (
-          <MapaEndereco logradouro={form.logradouro} numero={form.numero} cidade={form.cidade} estado={form.estado} cep={form.cep} />
+          <MapaEndereco logradouro={form.logradouro} numero={form.numero} cidade={form.cidade} estado={form.estado} posicao={{ lat: form.latitude, lng: form.longitude }} problema={semPosicao} />
         )}
 
         <div className="flex justify-end gap-2">

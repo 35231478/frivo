@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => "/ordens/os1", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 vi.mock("@/components/ui/avisos", async (original) => ({
   ...(await original<object>()), toast: vi.fn(), confirmar: vi.fn(async () => true),
 }));

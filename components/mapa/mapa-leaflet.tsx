@@ -81,16 +81,19 @@ const iconeEmpresa = () => L.divIcon({
 type Item = { tipo: "tecnico"; id: string; lat: number; lng: number; t: TecnicoComPosicao } | { tipo: "atividade"; id: string; lat: number; lng: number; a: AtividadeNoMapa };
 
 /** Enquadra todos os marcadores (na chegada dos dados e a cada pedido) e leva ao técnico escolhido */
-function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores }: {
+function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores, foraDaCidade }: {
+  /** O ponto na cidade errada não puxa o mapa para longe */ foraDaCidade?: Record<string, unknown>;
   itens: Item[]; selecionado: string | null; enquadrar: number; tamanho: number; marcadores: React.MutableRefObject<Map<string, L.Marker>>;
 }) {
   const mapa = useMap();
   const tem = itens.length > 0;
   const pontos = useRef(itens);
   pontos.current = itens;
+  const foraRef = useRef(foraDaCidade);
+  foraRef.current = foraDaCidade;
   useEffect(() => { mapa.invalidateSize(); }, [mapa, tamanho]);
   useEffect(() => {
-    const p = pontos.current;
+    const certos = pontos.current.filter((i) => !foraRef.current?.[i.id]), p = certos.length ? certos : pontos.current;
     if (!p.length) { mapa.setView(BRASIL, 4); return; }
     mapa.fitBounds(L.latLngBounds(p.map((t) => [t.lat, t.lng] as L.LatLngTuple)), { padding: [48, 48], maxZoom: 15 });
   }, [mapa, enquadrar, tem]);
@@ -193,7 +196,8 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
  * outro, viram um grupo com o número. Recebe só dados — a mesma tela serve quando as posições passarem a chegar do
  * app nativo, em segundo plano: muda a frequência com que `tecnicos` é atualizado, não o mapa.
  */
-export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar, empresa = null }: {
+export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar, empresa = null, foraDaCidade }: {
+  /** As atividades com o ponto fora da cidade do cadastro */ foraDaCidade?: Record<string, unknown>;
   empresa?: EmpresaNoMapa | null;
   tecnicos: TecnicoComPosicao[]; atividades?: AtividadeNoMapa[]; fotos?: Record<string, string | null>; nomes?: Record<string, string>; agora: number; selecionado: string | null;
   /** Muda quando alguém pede "Enquadrar todos" */ enquadrar: number;
@@ -211,7 +215,7 @@ export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {},
       {/* O zoom embaixo à direita, como no Field */}
       <ZoomControl position="bottomright" zoomInTitle="Aproximar" zoomOutTitle="Afastar" />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <Enquadramento itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
+      <Enquadramento foraDaCidade={foraDaCidade} itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
       {empresa && <Marker position={[empresa.lat, empresa.lng]} icon={iconeEmpresa()} title={empresa.nome} alt={`Empresa: ${empresa.nome}`} zIndexOffset={-200}><Popup>{empresa.nome}</Popup></Marker>}
       <Camada itens={itens} agora={agora} selecionado={selecionado} fotos={fotos} nomes={nomes} onSelecionar={onSelecionar} marcadores={marcadores} />
     </MapContainer>

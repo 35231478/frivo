@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { enderecosForaDaCidade } from "@/lib/operacao/posicao-suspeita-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -34,7 +35,10 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   ]);
   const empresa = cadastro && typeof cadastro.latitude === "number" && typeof cadastro.longitude === "number" && (cadastro.latitude || cadastro.longitude)
     ? { nome: cadastro.nomeFantasia || cadastro.nome, lat: cadastro.latitude, lng: cadastro.longitude } : null;
-  const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]);
+  const [{ tecnicos, equipes }, foraDaCidade] = await Promise.all([
+    tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]),
+    enderecosForaDaCidade(u.empresaId, atividades),
+  ]);
   // Lote 7 (auditoria Field): "Técnicos mais perto" da OS — o local dela, só da própria empresa
   const perto = sp.perto ? await pontoDaOs(u.empresaId, sp.perto) : null;
   const tiposOs = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
@@ -42,6 +46,7 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
     <MapaClient
       key={dia}
       inicial={inicial}
+      foraDaCidade={foraDaCidade}
       podeConfigurar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
       podeCriar={pode(u.permissoes, "ordens", "criar", u.role)}
       dia={dia}

@@ -17,7 +17,7 @@
   "hex": 0,
   "informal": 1,
   "exclamacao": 0,
-  "titleCase": 9,
+  "titleCase": 3,
   "textoLongo": 9,
   "termo": 0,
   "tom": 0,
@@ -87,10 +87,6 @@
    "components/forms/colaborador-form.tsx": {
     "n": 2,
     "motivo": "Especialidades sugeridas são gravadas como valor (tag/texto) no cadastro; mudar a caixa mudaria o dado salvo nas próximas escolhas. Os tipos de documento saíram daqui: viraram CATEGORIAS em lib/colaborador/documentos.ts, com id e rótulo separados."
-   },
-   "components/ui/endereco-autocomplete.tsx": {
-    "n": 6,
-    "motivo": "Nomes de estados (Minas Gerais, Rio de Janeiro…): nomes próprios, caixa alta é a grafia correta."
    }
   },
   "textoLongo": {

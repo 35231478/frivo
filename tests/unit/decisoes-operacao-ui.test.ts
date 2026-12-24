@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => nav.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 type Resp = { status: number; corpo: unknown };
 let respostas: Record<string, Resp>;

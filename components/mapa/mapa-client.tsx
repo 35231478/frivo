@@ -43,6 +43,9 @@ const PONTO: Record<Frescor, string> = {
 const AJUDA_SEM_LOCALIZACAO = "Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.";
 const AJUDA_SEM_ENDERECO = "O local da OS não tem coordenadas. Preencha o endereço do local do cliente para a atividade aparecer no mapa.";
 
+const SEM_FORA_DA_CIDADE: Record<string, { cidade: string; km: number }> = {};
+const AJUDA_FORA_DA_CIDADE = "O ponto está longe dos outros locais da mesma cidade. Conferir o endereço no cadastro do cliente.";
+
 const LEGENDA: { idade: Frescor; texto: string }[] = [
   { idade: "atual", texto: "Até 15 min" },
   { idade: "recente", texto: "Até 3 h" },
@@ -72,7 +75,8 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null }: {
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null, foraDaCidade = SEM_FORA_DA_CIDADE }: {
+  /** O ponto está longe da cidade do cadastro (lib/operacao/posicao-suspeita-server) */ foraDaCidade?: Record<string, { cidade: string; km: number }>;
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -151,6 +155,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
     && (!filtros.tipo || a.tipoOs?.id === filtros.tipo) && (!filtros.situacao || a.situacao === filtros.situacao)), [atividades, filtros, tecnicoPassa]);
   const pinos = useMemo(() => atividadesFiltradas.filter(temCoordenada).map((a): AtividadeNoMapa => ({ ...a, lat: a.unidade!.lat!, lng: a.unidade!.lng! })), [atividadesFiltradas]);
   const semEndereco = useMemo(() => atividadesFiltradas.filter((a) => !temCoordenada(a)), [atividadesFiltradas]);
+  const cidadeErrada = useMemo(() => atividadesFiltradas.filter((a) => foraDaCidade[a.id]), [atividadesFiltradas, foraDaCidade]);
 
   const lista = useMemo(() => ordenarParaLista(dados.tecnicos).filter((t) => tecnicoPassa(t.id)), [dados.tecnicos, tecnicoPassa]);
   const ponto = perto && !("semPosicao" in perto) ? perto : null;
@@ -230,7 +235,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
           )}
           {/* `isolate`: as camadas do Leaflet (z-index alto) não passam por cima do menu e dos avisos do sistema */}
           <div ref={areaMapa} className={cn("relative isolate min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
-            <MapaLeaflet tecnicos={noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
+            <MapaLeaflet foraDaCidade={foraDaCidade} tecnicos={noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
             <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
               {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
             </button>
@@ -315,6 +320,21 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 {pinos.length !== atividadesFiltradas.length && <span className="font-medium text-ink-muted"> ({pinos.length} no mapa)</span>}
               </h2>
               {atividadesFiltradas.length === 0 && <SemResultado compacto periodo frase="Nenhuma atividade neste dia." texto="Escolha outro dia." data-sem-atividades />}
+              {cidadeErrada.length > 0 && (
+                <div data-fora-da-cidade>
+                  <h3 className="px-4 pb-1 text-xs font-semibold text-atrasado-texto uppercase tracking-wider flex items-center gap-1">Ponto fora da cidade · {cidadeErrada.length} <Dica texto={AJUDA_FORA_DA_CIDADE} rotulo="Ponto fora da cidade" lado="esquerda" /></h3>
+                  <ul className="divide-y divide-surface-border">
+                    {cidadeErrada.map((a) => (
+                      <li key={a.id} data-atividade-fora-da-cidade={a.id}>
+                        <Link href={`/ordens/${a.osId}`} className="block px-4 py-2 text-sm hover:bg-surface-alt">
+                          <span className="block truncate">{rotuloDaOs(a.numero)} · {a.cliente}</span>
+                          <span className="block text-xs text-ink-muted">Cadastro em {foraDaCidade[a.id].cidade}, ponto a {foraDaCidade[a.id].km} km</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {semEndereco.length > 0 && (
                 <>
                   <h3 className="px-4 pb-1 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-center gap-1">Sem endereço no mapa · {semEndereco.length} <Dica texto={AJUDA_SEM_ENDERECO} rotulo="Sem endereço no mapa" lado="esquerda" /></h3>
