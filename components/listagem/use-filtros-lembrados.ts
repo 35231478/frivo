@@ -5,7 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TAMANHO_PADRAO } from "@/lib/listagem";
 import { chaveHojeBR } from "@/lib/fuso";
-import { abriuLimpa, chaveFiltrosLembrados, comNavegacao, filtroDeHoje, lembrado } from "@/lib/listagem/filtros-lembrados";
+import { abriuLimpa, chaveFiltrosLembrados, comNavegacao, filtroDeHoje, lembrado, usadaHoje } from "@/lib/listagem/filtros-lembrados";
+import { chaveLocalFiltros, queryDoAbrirCom } from "@/lib/preferencias";
 import { lerTamanhoPreferido } from "@/components/listagem/listagem-ui";
 
 function lerStorage(chave: string): string | null {
@@ -44,7 +45,10 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
     let p = new URLSearchParams(sp.toString());
     let mudou = false;
     if (chave && abriuLimpa(sp.toString(), navegacao)) {
-      const salvo = filtroDeHoje(lerStorage(chave), chaveHojeBR());
+      const guardado = lerStorage(chave);
+      // No começo do dia, a lista abre com o filtro salvo que a pessoa escolheu ("Abrir com", na gaveta Filtros)
+      const salvo = filtroDeHoje(guardado, chaveHojeBR())
+        ?? (usadaHoje(guardado, chaveHojeBR()) ? null : queryDoAbrirCom(lerStorage(chaveLocalFiltros(tela, usuarioId))));
       if (salvo) { p = new URLSearchParams(comNavegacao(salvo, sp.toString(), navegacao)); mudou = true; }
     }
     // Itens por página: a preferência lembrada (se nem a URL nem o filtro lembrado disserem outro)
