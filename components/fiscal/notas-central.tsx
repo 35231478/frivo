@@ -58,7 +58,7 @@ export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentra
 }
 
 const DICA_EM_ABERTO = "Faturas do período prontas para virar nota: aprovadas, com o pedido do cliente recebido, ainda sem NFS-e.";
-const DICA_TOTAL_PERIODO = "Em aberto, em transmissão e emitidas: tudo o que o período tem para virar nota. As com falha e as canceladas ficam de fora (a fatura da nota com falha já conta em aberto, ou na nota emitida de novo).";
+const DICA_TOTAL_PERIODO = "A soma das cinco partes: em aberto, em transmissão, emitidas, com falha e canceladas. Cada fatura conta uma vez só.";
 const DICAS_PARTES = {
   transmissao: "Notas enviadas, à espera da resposta da prefeitura.",
   emitidas: "Notas autorizadas pela prefeitura.",
@@ -67,14 +67,15 @@ const DICAS_PARTES = {
 const plural = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;
 
 /**
- * O card "Total do período": faturas em aberto + notas em transmissão e emitidas. A nota com falha fica de fora: a
- * fatura dela continua em aberto (só nota viva a tira de lá) ou já tem a nota emitida de novo, e somava duas vezes
- * (varredura 22/12: fatura de 1.000 com a nota rejeitada e reemitida dava 2.000 no total).
+ * O card "Total do período", como no Conta Azul: a soma das cinco partes da faixa, na quantidade e no valor. A fatura não
+ * conta duas vezes: com a nota recusada ela está só em "Com falha", e a falha já reemitida sai do quadro
+ * (lib/nfse/central: whereFaturaEmAberto e whereFalhaResolvida).
  */
 export function totalDoPeriodo(r: DadosCentral["resumo"]) {
-  const notas = r.transmissao.q + r.emitidas.q;
-  const centavos = [r.aberto, r.transmissao, r.emitidas].reduce((s, c) => s + Math.round(c.v * 100), 0);
-  return { v: centavos / 100, q: r.aberto.q + notas, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(notas, "nota", "notas")}` };
+  const notas = [r.transmissao, r.emitidas, r.falha, r.canceladas];
+  const q = notas.reduce((s, c) => s + c.q, 0);
+  const centavos = [r.aberto, ...notas].reduce((s, c) => s + Math.round(c.v * 100), 0);
+  return { v: centavos / 100, q: r.aberto.q + q, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(q, "nota", "notas")}` };
 }
 
 function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: SituacaoEmissaoTela | null }) {
@@ -217,8 +218,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       />
 
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
-          embaixo. "Em aberto" são as faturas ainda sem nota. O total soma o que o período tem para virar
-          nota: as com falha e as canceladas ficam de fora (totalDoPeriodo) */}
+          embaixo. "Em aberto" são as faturas ainda sem nota. O total é a soma das cinco partes
+          (totalDoPeriodo) */}
       <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "periodo"} onEscolher={escolherParte} partes={[
         { id: "aberto", rotulo: "Em aberto", cor: "text-previsto-texto", q: resumo.aberto.q, v: resumo.aberto.v, dica: DICA_EM_ABERTO },
         { id: "transmissao", rotulo: "Em transmissão", cor: "text-atencao-texto", ...resumo.transmissao, dica: DICAS_PARTES.transmissao },
