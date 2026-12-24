@@ -116,6 +116,8 @@ export function vencidosErrados(todas, hojeIso) {
   return { linhas, erradas: [...linhas.filter((l) => Number(dias(l)) !== diasDesde(l.Vencimento, hojeIso)), ...esquecidas] };
 }
 
+/** Telas que respondem 404 de propósito quando abertas assim: a assinatura com a cobrança desligada e o relatório montado sem ?modelo= */
+const TELAS_COM_404 = new Set(["/configuracoes/assinatura", "/financeiro/relatorios/consulta"]);
 /** As telas do painel sem parâmetro no endereço (as rotas interceptadas e as de convite ficam de fora) */
 export const telasDoPainel = () => [...new Set(descobrirRotas(path.join(RAIZ, "app")).filter((r) => r.grupo === "dashboard" && !ehDinamica(r.padrao) && !/@/.test(r.padrao)).map((r) => r.padrao))].sort();
 
@@ -217,7 +219,7 @@ async function main() {
           const r = await admin.get(tela, { failOnStatusCode: false, maxRedirects: 0, timeout: 60_000 }).catch((e) => ({ status: () => 0, text: async () => String(e.message) }));
           const corpo = r.status() === 200 ? await r.text() : "";
           if (r.status() >= 500 || r.status() === 0 || /Application error|Erro inesperado|Internal Server Error/.test(corpo)) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}${corpo ? ": erro na tela" : ""}`, "Alta");
-          else if (r.status() !== 200 && !(c.telas === "todas" && [301, 302, 303, 307, 308].includes(r.status()))) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}: a tela não abriu`);
+          else if (r.status() !== 200 && !(r.status() === 404 && TELAS_COM_404.has(tela)) && !(c.telas === "todas" && [301, 302, 303, 307, 308].includes(r.status()))) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}: a tela não abriu`);
           else ok(c.nome, `tela ${tela}`, `HTTP ${r.status()}`);
         }
       } finally {
