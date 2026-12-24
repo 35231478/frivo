@@ -25,9 +25,13 @@ export const CLASSE_GAVETA: Record<TamanhoJanela, string> = {
   grande: "w-full sm:w-[1120px] sm:max-w-[calc(100vw-2rem)]",
 };
 
-/** Formulário em tela cheia (cadastros que seguem o Conta Azul): o painel na tela toda e o corpo na largura da gaveta grande */
+/**
+ * Janela e gaveta em tela cheia (os cadastros e a importação): o conteúdo na largura das páginas, 1606 px, a do Conta Azul
+ * (lib/layout/largura-conteudo.ts), com 20 px de margem; o título, o X e o rodapé alinhados com ele. Eram 1120 e 1024 px.
+ */
 export const CLASSE_TELA_CHEIA = "w-full";
-export const CLASSE_CORPO_TELA_CHEIA = "mx-auto w-full max-w-[1120px]";
+export const CLASSE_CORPO_TELA_CHEIA = "mx-auto w-full max-w-[1606px]";
+export const BORDAS_TELA_CHEIA = "px-[max(1.25rem,calc((100%_-_1606px)/2))]";
 
 /** Os nomes antigos do Modal (sm a 2xl) nos três tamanhos */
 export type TamanhoModalAntigo = "sm" | "md" | "lg" | "xl" | "2xl";

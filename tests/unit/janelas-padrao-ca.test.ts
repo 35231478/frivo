@@ -14,7 +14,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { Avisos, cancelarConfirmacao, confirmar, confirmacaoQuePerde } from "@/components/ui/avisos";
 import { InputData, completarData, somarDias } from "@/components/ui/input-data";
 import { abrirCamada, fecharCamada } from "@/components/ui/camadas";
-import { acaoDoRodape, acharRodape, marcarRodape, tamanhoDaJanela, tamanhoDaLargura, CLASSE_JANELA, CLASSE_GAVETA, LARGURA_JANELA } from "@/lib/ui/janela";
+import { LARGURA_MAXIMA } from "@/lib/layout/largura-conteudo";
+import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, acaoDoRodape, acharRodape, marcarRodape, tamanhoDaJanela, tamanhoDaLargura, CLASSE_JANELA, CLASSE_GAVETA, LARGURA_JANELA } from "@/lib/ui/janela";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -52,6 +53,15 @@ describe("as três larguras", () => {
     expect(CLASSE_JANELA.pequena).toContain("max-w-[480px]");
     expect(CLASSE_GAVETA.media).toContain("sm:w-[760px]");
     expect(CLASSE_GAVETA.grande).toContain("w-full");
+  });
+
+  it("em tela cheia, o conteúdo, o título e o rodapé vão na largura das páginas (1606 px), e não na da gaveta grande", () => {
+    expect(CLASSE_CORPO_TELA_CHEIA).toContain(`max-w-[${LARGURA_MAXIMA.financeiro}px]`);
+    expect(BORDAS_TELA_CHEIA).toContain(`${LARGURA_MAXIMA.financeiro}px`);
+    const ler = (p: string) => readFileSync(p, "utf8");
+    expect(ler("components/ui/drawer.tsx").match(/telaCheia && BORDAS_TELA_CHEIA/g)).toHaveLength(2);
+    expect(ler("components/ui/modal.tsx")).toContain("telaCheia ? <div className={CLASSE_CORPO_TELA_CHEIA}>");
+    expect(ler("components/ui/janela-cheia.tsx")).toContain(`max-w-[${LARGURA_MAXIMA.financeiro}px]`);
   });
 
   it("os nomes antigos do Modal caem nos três tamanhos", () => {

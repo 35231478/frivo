@@ -1284,7 +1284,7 @@ export function FormularioCadastro({
   );
 }
 
-/** Seção compacta: campos curtos em duas colunas (uma no celular); textos longos na largura toda. */
+/** Seção compacta: campos curtos em duas colunas (uma no celular, quatro na tela cheia: app/globals.css); textos longos na largura toda. */
 export function GrupoDuasColunas({ campos, valores, mudar, bloqueado }: GrupoFormProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
