@@ -240,9 +240,9 @@ function DescontoDoTitulo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   const desconto = f.nivel === "pavimento" && f.pavimento ? p.descontoDe?.(f.pavimento) : null;
   if (!desconto || !(desconto.valor > 0 || mesmoNome(p.descontando, f.pavimento))) return null;
   return (
-    <div role="row" className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-surface-border bg-surface-alt px-3 pb-2 text-sm" data-desconto-do-pavimento>
+    <div role="row" className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-surface-border bg-surface-alt px-3 py-1.5 text-sm" data-desconto-do-pavimento>
       <span className="text-ink-muted">Desconto do pavimento</span>
-      <span className="w-40"><EntradaDesconto valor={desconto} onChange={(d) => p.darDesconto(f.pavimento!, d)} rotulo={`Desconto de ${f.nome}`} /></span>
+      <span className="w-44 sm:w-48"><EntradaDesconto valor={desconto} onChange={(d) => p.darDesconto(f.pavimento!, d)} rotulo={`Desconto de ${f.nome}`} /></span>
       <span className="whitespace-nowrap tabular-nums text-atrasado-texto" data-valor-do-desconto>− {formatarMoeda(desconto.emReais)}</span>
       <span className="whitespace-nowrap text-right font-semibold tabular-nums text-ink sm:min-w-28" data-total-do-pavimento>{formatarMoeda(round2(f.subtotal - desconto.emReais))}</span>
     </div>
