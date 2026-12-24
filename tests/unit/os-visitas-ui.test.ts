@@ -402,4 +402,18 @@ describe("OS › visitas: no resto da OS", () => {
     expect($$("[data-atividade]").map((c) => c.getAttribute("data-atividade"))).toEqual(["a", "b", "c", "avulsa"]);
     expect($$("[data-chip-visita]").map((c) => texto(c))).toEqual(["Visita 1 de 3", "Visita 2 de 3", "Visita 3 de 3"]);
   });
+
+  it("cartão da atividade pausada: o selo com o motivo e o tempo quebra a linha e os ícones descem, sem ficar um por cima do outro (24/12)", async () => {
+    const [{ OsAtividades }, { PermissoesProvider }] = await Promise.all([import("@/components/os/os-atividades"), import("@/components/providers/permissoes-provider")]);
+    const pausada = { id: "a", titulo: "Corretiva", status: "EM_ANDAMENTO", dataAgendada: "2026-11-13T15:00:00Z", iniciadaEm: "2026-11-13T15:00:00Z", equipamentos: [], tecnicosEquipe: [],
+      pausas: [{ id: "p", motivo: "Aguardando peça de reposição do fornecedor", inicio: "2026-11-13T16:00:00Z", fim: null, impedimento: true }] };
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsAtividades, { osId: "os1", field: true, onCompartilhar: () => {}, atividades: [pausada] }) }));
+    const topo = $$("[data-topo-cartao-atividade]")[0];
+    const selo = topo.querySelector('[data-selo-atividade="PAUSADA"]')!;
+    expect(texto(selo)).toContain("Aguardando peça de reposição do fornecedor");
+    expect(topo.className).toContain("flex-wrap");
+    expect(selo.className).toContain("whitespace-normal");
+    expect(selo.className).not.toContain("whitespace-nowrap");
+    expect(selo.parentElement!.className).not.toContain("min-w-0"); // encolhida a zero, o selo vazava por baixo dos ícones
+  });
 });

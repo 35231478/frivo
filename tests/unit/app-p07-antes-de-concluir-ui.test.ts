@@ -208,6 +208,30 @@ describe("Concluir mesmo assim: só com a permissão", () => {
     await esperarAte(() => vista() === "equipamento" && $("[data-vista]")?.getAttribute("data-equipamento") === "e102", "abriu a Sala 102");
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });
+  it("“Tirar as fotos” abre a câmera direto, só nas fotos que faltam; fechar volta às fotos e não reabre (24/12)", async () => {
+    const trilha = { stop: vi.fn(), getCapabilities: () => ({}), applyConstraints: vi.fn(async () => {}) };
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [trilha], getVideoTracks: () => [trilha] }));
+    Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: { getUserMedia, enumerateDevices: async () => [] } });
+    Object.defineProperty(HTMLMediaElement.prototype, "play", { configurable: true, value: async () => undefined });
+    Object.defineProperty(HTMLMediaElement.prototype, "srcObject", { configurable: true, writable: true, value: null });
+    try {
+      await abrir(retrato());
+      await concluir();
+      const falta = texto($("[data-sala-sem-foto=e102] [data-falta-foto]"));
+      await clicar($("[data-tirar-as-fotos]"));
+      await esperarAte(() => !!$("[data-camera-sequencia]"), "câmera aberta");
+      expect($("[data-vista]")?.getAttribute("data-equipamento")).toBe("e102");
+      expect(texto($("[data-rotulo-passo]"))).toBe(/antes/.test(falta) ? "Foto antes" : "Foto depois");
+      // O pedido sai do endereço: voltar ou reabrir o app não abre a câmera de novo
+      expect(window.location.search).toContain("fotos=1");
+      await clicar($("[data-fechar-camera]"));
+      await esperarAte(() => !$("[data-camera-sequencia]"), "câmera fechada");
+      await esperar();
+      expect($("[data-camera-sequencia]")).toBeNull();
+      expect(vista()).toBe("equipamento");
+      expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
+    } finally { Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: undefined }); }
+  });
   it("Técnico pelo atalho dos materiais: o Concluir abre, mas as fotos ainda travam (linha com Ver, botão desligado)", async () => {
     await abrir(retrato());
     await concluir();
