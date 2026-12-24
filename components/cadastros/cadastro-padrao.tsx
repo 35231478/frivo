@@ -117,6 +117,8 @@ export interface CadastroPadraoProps {
   esconder?: (parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Item | null) => boolean;
   /** Filtro que esta tela já aplica e não mostra (ex.: Kits de produtos = os produtos do formato Kit) */
   filtroFixo?: Record<string, string>;
+  /** Como esta tela chama o registro, quando não é o nome do cadastro (constante fora do componente). Ex.: kit de produtos */
+  chamar?: { singular: string; plural: string };
   /** Uma mudança de fora (ex.: entrada lançada pelo menu) pede para reler a lista: o número muda, a lista relê */
   recarregarQuando?: number;
   /**
@@ -147,6 +149,8 @@ type AbaPadrao = "ativos" | "inativos" | "todos";
 /** "ativos", "inativos", "todos" ou o id de uma faixa própria do cadastro (`faixas` no registro) */
 type Aba = string;
 const ABAS: { id: AbaPadrao; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }, { id: "todos", label: "Todos" }];
+const ABAS_FEMININO: typeof ABAS = [{ id: "ativos", label: "Ativas" }, { id: "inativos", label: "Inativas" }, { id: "todos", label: "Todas" }];
+const abasDe = (def: DefCadastro) => (def.feminino ? ABAS_FEMININO : ABAS);
 
 export function CadastroPadrao(props: CadastroPadraoProps) {
   // useSearchParams exige Suspense nas páginas client
@@ -190,9 +194,9 @@ function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ati
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<string, number> }
 const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, recarregarQuando, padraoCa }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
-  const def = CADASTROS[entidade];
+  const def = useMemo(() => (chamar ? { ...CADASTROS[entidade], ...chamar } : CADASTROS[entidade]), [entidade, chamar]);
   const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -200,7 +204,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const pathname = usePathname();
   const sp = useSearchParams();
   // As faixas próprias (Todas, Ativas, Agendadas…) ou Ativos / Inativos / Todos; a primeira é a padrão e fica fora da URL
-  const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : ABAS;
+  const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : abasDe(def);
   const aba: Aba = abas.find((x) => x.id === sp.get("aba"))?.id ?? abas[0].id;
   const abaPadrao = abas[0].id;
   const qUrl = sp.get("q") ?? "";
@@ -592,7 +596,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         <div>
         {padraoCa && (
           <AbasEmBloco rotulo={`Situação: ${def.plural}`} valor={aba} onChange={(id) => mudarUrl({ aba: id === "ativos" ? null : id })}
-            abas={ABAS.map((a) => ({ ...a, numero: contagem ? contagem[a.id] : null, tom: a.id === "ativos" ? "verde" as const : a.id === "inativos" ? "vermelho" as const : "azul" as const }))} />
+            abas={abasDe(def).map((a) => ({ ...a, numero: contagem ? contagem[a.id] : null, tom: a.id === "ativos" ? "verde" as const : a.id === "inativos" ? "vermelho" as const : "azul" as const }))} />
         )}
         {erroLista ? (
           <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
@@ -603,7 +607,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")}
               acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <AcaoVazio rotulo={`Criar primeiro ${def.singular}`} onClick={() => abrirNovo()} />
+                  <AcaoVazio rotulo={`Criar primeir${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
                 </div>
               ) : podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} /> : undefined} />

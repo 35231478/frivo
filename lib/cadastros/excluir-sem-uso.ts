@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
+import { centroSemChave } from "@/lib/cadastros/uso-sem-chave";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
 
@@ -50,11 +51,19 @@ export function relacoesPara(nomeModelo: string): { modelo: string; campo: strin
 }
 
 /** Todo registro que aponta para ele (aberto ou fechado), somado por tipo de registro */
-export async function usosParaExcluir(def: DefCadastro, id: string): Promise<UsoExcluir[]> {
+export async function usosParaExcluir(def: DefCadastro, id: string, empresaId: string): Promise<UsoExcluir[]> {
   const contas = await Promise.all(relacoesPara(nomeDoModelo(def)).map(async (r) => ({ modelo: r.modelo, total: await delegate(r.modelo).count({ where: { [r.campo]: id } }) })));
   const porModelo = new Map<string, number>();
   for (const c of contas) if (c.total) porModelo.set(c.modelo, (porModelo.get(c.modelo) ?? 0) + c.total);
-  return [...porModelo].map(([modelo, total]) => ({ total, rotulo: pl(total, ROTULOS[modelo] ?? ["registro", "registros"]) }));
+  const usos = [...porModelo].map(([modelo, total]) => ({ total, rotulo: pl(total, ROTULOS[modelo] ?? ["registro", "registros"]) }));
+  if (def.entidade !== "centros-custo") return usos;
+  // O rateio da repetição e o centro dos reembolsos guardam o id sem chave no banco
+  const { repeticoes, reembolso } = await centroSemChave(empresaId, id);
+  return [
+    ...usos,
+    ...(repeticoes ? [{ total: repeticoes, rotulo: pl(repeticoes, ["rateio que se repete", "rateios que se repetem"]) }] : []),
+    ...(reembolso ? [{ total: 1, rotulo: "a configuração de reembolsos" }] : []),
+  ];
 }
 
 export type PreviaExcluir = { podeExcluir: boolean; usos: UsoExcluir[]; motivo: string | null };
@@ -71,7 +80,7 @@ export async function previaExcluir(entidade: EntidadeCadastro, id: string, empr
     const tipo = REGIME_LABEL[r.regime as Regime] ?? String(r.regime);
     return { podeExcluir: false, usos: [], motivo: `Modelo padrão de ${tipo}: defina outro padrão antes de excluir.` };
   }
-  const usos = await usosParaExcluir(def, id);
+  const usos = await usosParaExcluir(def, id, empresaId);
   if (!usos.length) return { podeExcluir: true, usos, motivo: null };
   return { podeExcluir: false, usos, motivo: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
 }

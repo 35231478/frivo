@@ -19,7 +19,7 @@ import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -137,7 +137,10 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     <ContratoVisualizacao
       contrato={{
         ...paraVer,
-        valorMensal: num(contrato.valorMensal), valorTotal: num(contrato.valorTotal), reajustePercentual: num(contrato.reajustePercentual),
+        valorMensal: num(contrato.valorMensal), 
+        // D1: o total da vigência segue o valor de agora; o gravado ficava com o de antes do reajuste
+        valorTotal: valorTotalDaVigencia(num(contrato.valorMensal), chaveDiaCivil(contrato.dataInicio), contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, contrato.periodicidade),
+        reajustePercentual: num(contrato.reajustePercentual),
         desconto: num(contrato.desconto), multaRescisao: num(contrato.multaRescisao),
         itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),
         reajusteAtivo: !!contrato.reajusteAtivo,
