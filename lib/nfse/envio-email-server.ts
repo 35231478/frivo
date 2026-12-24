@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { enviarEmail } from "@/lib/email";
 import { arquivoNota, ErroEmissao } from "@/lib/nfse/emissao-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -34,7 +35,7 @@ export async function enviarNotaPorEmail(empresaId: string, notaId: string, emai
 
   const n = await prisma.notaFiscal.findFirstOrThrow({
     where: { id: nota.id, empresaId },
-    select: { numero: true, valorServicos: true, valorDesconto: true, medicao: { select: { numero: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { numero: true, valorServicos: true, valorDesconto: true, medicao: { select: { numero: true, avulsa: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const [pdf, xml] = await Promise.all([arquivoNota(empresaId, nota.id, "pdf"), arquivoNota(empresaId, nota.id, "xml")]);
   const [para, ...cc] = destinos;
@@ -43,7 +44,8 @@ export async function enviarNotaPorEmail(empresaId: string, notaId: string, emai
     variaveis: {
       cliente_nome: nomeExibido(n.cliente),
       numero_nota: n.numero ?? "",
-      referencia: n.medicao?.numero ? `a medição ${n.medicao.numero}` : "o serviço prestado",
+      // Sem artigo: o modelo (o do Frivo ou o que a empresa mudou) é que diz "de", "Referência:"…
+      referencia: n.medicao?.numero ? rotuloMedicao(n.medicao).replace(/^\S/, (l) => l.toLowerCase()) : "serviço prestado",
       valor: formatarMoeda(Number(n.valorServicos) - Number(n.valorDesconto)),
     },
     anexos: [{ nome: pdf.nome, conteudo: pdf.bytes }, { nome: xml.nome, conteudo: xml.bytes }],
