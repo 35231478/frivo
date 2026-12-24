@@ -1,6 +1,6 @@
 /** A regra da Nova compra (lib/compras/movimento): movimento, totais, parcelas, previsão e o que falta em cada caso */
 import { describe, expect, it } from "vitest";
-import { SEM_CUSTOS, custosLevados, custosQueFaltam, faltaNaCompra, lerParcelas, motivoParcelas, movimentoDoPedido, parcelasParaTotal, parcelasQueFaltam, previsaoDoPedido, resumoDaCompra, statusDoMovimento, totaisDaCompra } from "@/lib/compras/movimento";
+import { SEM_CUSTOS, custosLevados, custosQueFaltam, faltaNaCompra, lerParcelas, motivoParcelas, movimentoDoPedido, parcelasParaTotal, parcelasQueFaltam, previsaoDoPedido, resumoDaCompra, valorDasNotas, statusDoMovimento, totaisDaCompra } from "@/lib/compras/movimento";
 
 const HOJE = "2026-12-23";
 const base = {
@@ -81,6 +81,13 @@ describe("compra recebida em partes: o que veio + o que falta = o total", () => 
     expect(resumoDaCompra(itens(10, 1000), custos, levados)).toMatchObject({ total: 1050, custos: { frete: 50, desconto: 0 } });
     expect(parcelasQueFaltam({ itens: itens(10, 1000), custos, levados, parcelas: plano, prazo: null }).reduce((s, p) => s + p.valor, 0)).toBe(0);
     expect(resumoDaCompra(itens(10, 1020, 10), custos, SEM_CUSTOS).total).toBe(1050);
+  });
+  it("com o valor da nota: ele manda; do combinado fica só a parte do que falta", () => {
+    expect(resumoDaCompra(itens(10, 1020, 10), custos, SEM_CUSTOS, { valor: 1093.32, itens: 1020 })).toMatchObject({ totalItens: 1020, daNota: 73.32, total: 1093.32, custos: SEM_CUSTOS });
+    // Chegaram 8 pela nota (R$ 850): faltam 2 × 100, com 1/5 do frete e do desconto combinados
+    expect(resumoDaCompra(itens(8, 816, 8), custos, SEM_CUSTOS, { valor: 850, itens: 816 })).toMatchObject({ totalItens: 1016, daNota: 34, total: 850 + 200 + 12 - 6 });
+    expect(valorDasNotas([])).toBeNull();
+    expect(valorDasNotas([{ valorTotal: 100, itensDaqui: 30, itensLigados: 90 }, { valorTotal: 50, itensDaqui: 40, itensLigados: 40 }])).toEqual({ valor: 83.33, itens: 70 });
   });
   it("nada recebido: o total do pedido; preço real antigo sem recebimento vale", () => {
     expect(resumoDaCompra(itens(0, 0), custos, SEM_CUSTOS).total).toBe(1030);

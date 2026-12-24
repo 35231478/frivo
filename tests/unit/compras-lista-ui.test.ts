@@ -152,4 +152,13 @@ describe("Compras: a tabela", () => {
     await clicar($("[data-ver-todo-periodo]"));
     expect(ultimaUrl()).toContain("periodo=todos");
   });
+
+  it("a nota sem pedido: sem número, a NF-e abre a nota, e não entra na seleção", async () => {
+    await montar({ linhas: [linha(9, { id: "nf9", numero: "", avulsa: true, movimento: "COMPRA", status: "CONCLUIDO", notas: [{ id: "nf9", numero: "8821", serie: "1" }], podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false })] });
+    const l = $("[data-linha=nf9]")!;
+    expect([...l.querySelectorAll("a")].map((a) => [txt(a), a.getAttribute("href")])).toContainEqual(["NF-e 8821-1", "/estoque/notas/nf9"]);
+    expect(l.querySelector("input[type=checkbox]")).toBeNull();
+    expect(txt($("[data-cartao=nf9]"))).toContain("NF-e 8821-1");
+    expect(document.querySelector('[href="/compras/pedidos/nf9"]')).toBeNull();
+  });
 });

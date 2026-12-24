@@ -45,6 +45,9 @@ const STATUS = CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s
 const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }];
 const TIPOS = [{ value: "PRODUTO", label: "Produto" }, { value: "SERVICO", label: "Serviço" }];
 const NOVO = "/compras/pedidos/novo?movimento=";
+const NOTA = "/estoque/notas/";
+/** A nota sem pedido abre em Notas de compras */
+const hrefDa = (l: LinhaCompra) => (l.avulsa ? `${NOTA}${l.id}` : `/compras/pedidos/${l.id}`);
 const semMoeda = (v: number) => formatarMoeda(v).replace("R$", "").trim();
 const encerrada = (r: RecorrenciaTela) => !!r.fimEm && r.proximaEm > r.fimEm;
 
@@ -216,13 +219,13 @@ function Corpo(props: ListaComprasProps) {
       },
     })),
     ...linhas.map((l): LinhaPro => ({
-      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
+      id: l.id, atributos: { "data-linha": l.id }, href: hrefDa(l), titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
         sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
-        numero: <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
+        numero: l.avulsa ? <span className={PLANILHA.apagado}>—</span> : <Link prefetch={false} href={hrefDa(l)} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
-        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
+        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.avulsa ? <Link prefetch={false} href={hrefDa(l)} className="text-primary-600 hover:underline">{etiquetaNota(l.notas[0])}</Link> : l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
         fornecedor: <span className="text-ink-muted">{l.fornecedor?.nome ?? "—"}</span>,
         tipo: <span className="text-ink-muted">{l.tipoCompra === "SERVICO" ? "Serviço" : "Produto"}</span>,
         valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{l.valor == null ? "—" : semMoeda(l.valor)}</span>,
@@ -292,14 +295,14 @@ function Corpo(props: ListaComprasProps) {
             {linhas.map((l) => (
               <li key={l.id} className="px-4 py-3 flex items-start gap-2" data-cartao={l.id}>
                 {comSelecao && l.podeExcluir && <CheckboxSelecao id={l.id} rotulo={l.numero} className="mt-0.5" />}
-                <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className="min-w-0 flex-1 space-y-1">
+                <Link prefetch={false} href={hrefDa(l)} className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.numero}</span>
+                    <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.avulsa ? etiquetaNota(l.notas[0]) : l.numero}</span>
                     <span className="text-sm font-semibold text-ink tabular-nums">{l.valor == null ? "—" : formatarMoeda(l.valor)}</span>
                   </span>
                   <span className="block text-sm text-ink truncate">{l.fornecedor?.nome ?? "Sem fornecedor"}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
+                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{!l.avulsa && l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
                   </span>
                 </Link>
                 {temAcoes(l) && acoes(l)}
