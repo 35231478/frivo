@@ -38,7 +38,7 @@ export function AvisoStatusManual({ os, automatico, onAtualizado, podeEditar }: 
   const quem = ultimoAjuste(os);
   async function voltar() {
     setEnviando(true);
-    const d = await enviar(os.id, { voltarAutomatico: true }, "Não foi possível voltar ao automático.");
+    const d = await enviar(os.id, { voltarAutomatico: true }, "Não foi possível voltar ao automático. Tente de novo.");
     setEnviando(false);
     if (!d) return;
     onAtualizado({ ...d, statusManual: false });
@@ -72,7 +72,7 @@ export function PainelAjusteStatus({ os, manual, onAtualizado, onFechar }: { os:
   async function aplicar() {
     if (valor === os.status) { onFechar(); return; }
     setEnviando(true);
-    const d = await enviar(os.id, { status: valor }, "Não foi possível ajustar o status.");
+    const d = await enviar(os.id, { status: valor }, "Não foi possível ajustar o status. Tente de novo.");
     setEnviando(false);
     if (!d) return;
     onAtualizado(d);
@@ -82,7 +82,7 @@ export function PainelAjusteStatus({ os, manual, onAtualizado, onFechar }: { os:
   }
   async function voltarAuto() {
     setEnviando(true);
-    const d = await enviar(os.id, { voltarAutomatico: true }, "Não foi possível voltar ao automático.");
+    const d = await enviar(os.id, { voltarAutomatico: true }, "Não foi possível voltar ao automático. Tente de novo.");
     setEnviando(false);
     if (!d) return;
     onAtualizado(d);

@@ -21,6 +21,7 @@ import { SALDO_BAIXO, valorFinalPorRepartir } from "@/lib/licitacoes/planilha";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Dado, dinheiro, num, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type ClienteOpcao = { id: string; nome: string; nomeFantasia?: string | null };
 
@@ -262,7 +263,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
 
       <Bloco titulo="Pedidos" dado="pedidos">
         {!f.pedidos.length
-          ? <p className="text-sm text-ink-muted" data-sem-pedidos>Nenhum pedido contra a ata.</p>
+          ? <PrimeiraVez compacto frase="Nenhum pedido contra a ata." data-sem-pedidos />
           : (
             <ul className="divide-y divide-surface-border" data-lista-pedidos>
               {f.pedidos.map((p) => (

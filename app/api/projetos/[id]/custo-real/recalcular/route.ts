@@ -13,7 +13,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!podeRecalcularMaoDeObra(u)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!podeRecalcularMaoDeObra(u)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "projetos");
   if (semModulo) return semModulo;
   // Recalcular puxa o custo de hoje do Custo de pessoal: com ele desligado, a mão de obra congelada fica como está

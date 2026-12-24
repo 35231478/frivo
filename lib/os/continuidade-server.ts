@@ -255,7 +255,7 @@ export async function gravarRecado(a: { empresaId: string; usuarioId: string; at
     where: { id: a.atividadeId, empresaId: a.empresaId, ...(a.osId && { ordemServicoId: a.osId }) },
     select: { id: true, status: true, recadoProxima: true, recadoProximaPorId: true, recadoProximaEm: true },
   });
-  if (!atv) return { ok: false, status: 404, erro: "Atividade não encontrada" };
+  if (!atv) return { ok: false, status: 404, erro: "Atividade não encontrada. Atualize a página." };
   if (atv.status === "CANCELADA") return { ok: false, status: 409, erro: "Atividade cancelada não leva recado." };
   const recado = normalizarRecado(a.texto);
   const r = recado === atv.recadoProxima

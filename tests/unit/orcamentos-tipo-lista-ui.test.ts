@@ -43,26 +43,27 @@ async function montar(tipos: { value: string; label: string }[]) {
       children: createElement(TopoListaOrcamentos, { total: 3, podeCriar: true, tipos, chips: CHIPS, diasVencendo: null } as any) }));
   });
   await esperar();
-  await clicar($("[data-abrir-filtros]"));
+  await clicar($("[data-mais-filtros]"));
 }
-const cartoes = () => $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
+const opcoes = () => $$("[data-filtro-opcao]").map((c) => c.getAttribute("data-filtro-opcao"));
 
 describe("CO-21: o Tipo só com proposta de contrato", () => {
-  it("empresa sem proposta de contrato: o painel Filtros não tem Tipo", async () => {
+  it("empresa sem proposta de contrato: Mais filtros não tem Tipo", async () => {
     await montar([]);
-    expect(cartoes()).toEqual(["situacoes", "item", "inativos"]);
+    expect(opcoes()).toEqual(["situacoes", "item", "inativos"]);
   });
 
   it("empresa com proposta de contrato: o Tipo aparece como antes, com Proposta de Contrato", async () => {
     await montar(TIPOS);
-    expect(cartoes()).toEqual(["situacoes", "item", "tipo", "inativos"]);
-    expect([...document.querySelectorAll("[data-corpo-filtro='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
+    expect(opcoes()).toEqual(["situacoes", "item", "tipo", "inativos"]);
+    await clicar($("[data-filtro-opcao=tipo]"));
+    expect([...document.querySelectorAll("[data-filtro-caixa='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
   });
 
   it("endereço antigo com ?tipo= e sem proposta: o filtro fica para dar para tirar", async () => {
     nav.qs = "tipo=PROPOSTA_CONTRATO";
     await montar([]);
-    expect(cartoes()).toContain("tipo");
+    expect(opcoes()).toContain("tipo");
     expect($('[data-etiqueta-filtro="tipo"]')).not.toBeNull();
   });
 

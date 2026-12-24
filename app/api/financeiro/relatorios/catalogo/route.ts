@@ -7,7 +7,7 @@ import { modulosDoCatalogo, relatoriosVisiveis } from "@/lib/financeiro/relatori
 /** GET /api/financeiro/relatorios/catalogo — os relatórios que a pessoa abre (a lista "Acessar outro relatório") */
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   return NextResponse.json({ grupos: relatoriosVisiveis(anoBR(), u, (m) => modulos[m] !== false) });

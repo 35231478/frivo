@@ -13,6 +13,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (semModulo) return semModulo;
   const { veiculoId } = await params;
   const r = await estoqueDoVeiculo(empresaId, veiculoId);
-  if (!r) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Veículo não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r, { headers: { "Cache-Control": "private, no-store" } });
 }

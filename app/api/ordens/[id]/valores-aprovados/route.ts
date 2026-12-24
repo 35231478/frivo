@@ -16,6 +16,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada." }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(await itensAprovadosDaOs(prisma, os.id));
 }

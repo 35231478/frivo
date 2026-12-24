@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
-  if (!(await prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId }, select: { id: true } }))) return erroNoCampo("unidadeId", "Local não encontrado.");
+  if (!(await prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId }, select: { id: true } }))) return erroNoCampo("unidadeId", "Local não encontrado. Atualize a página.");
   const tipo = await resolverTipoEquipamento(empresaId, d.tipo, d.tipoEquipamentoId);
   if ("erro" in tipo) return NextResponse.json({ erro: tipo.erro, campos: { tipo: tipo.erro } }, { status: 400 });
   const casas = Math.max(2, String(d.quantidade).length);

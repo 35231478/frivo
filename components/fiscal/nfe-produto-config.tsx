@@ -113,7 +113,7 @@ function ConferirRegra({ irParaRegras, podeEditar }: { irParaRegras: () => void;
       const q = new URLSearchParams({ produtoId, naturezaId, destino });
       const r = await fetch(`/api/fiscal/nfe-regra?${q}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErro({ texto: j.erro ?? "Não deu para conferir agora. Tente de novo.", corrigir: j.corrigir, produtoNome: j.produtoNome });
+      if (!r.ok) setErro({ texto: j.erro ?? "Não foi possível conferir. Tente de novo.", corrigir: j.corrigir, produtoNome: j.produtoNome });
       else setResultado(j as Resultado);
     } catch {
       setErro({ texto: "Sem conexão. Tente de novo." });

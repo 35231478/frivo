@@ -39,7 +39,7 @@ export async function POST(_: NextRequest, { params }: Params) {
     const existe = escopo.restrito && await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true } });
     return existe
       ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 })
-      : NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+      : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
   const { permissoes, role } = guard.session.user;
   const config = await carregarConfigApp(empresaId);
@@ -59,7 +59,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
   const usuarioId = guard.session.user.id;
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido.`, fallback: true }, { status: 429, headers: SEM_CACHE });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }
   const uso = { empresaId, usuarioId, permissoes: permissoes as Permissoes, role };
   const pergunta = "[app] antes de começar IA";

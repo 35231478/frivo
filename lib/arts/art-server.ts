@@ -160,7 +160,7 @@ export async function artsParaEscolher(empresaId: string, clienteId: string, inc
 
 async function conferirRefs(tx: Tx, empresaId: string, d: { clienteId: string; responsavelTecnicoId?: string | null }) {
   const cli = await tx.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true } });
-  if (!cli) throw new ErroArt("Cliente não encontrado.", 404, { clienteId: "Cliente não encontrado." });
+  if (!cli) throw new ErroArt("Cliente não encontrado. Atualize a página.", 404, { clienteId: "Cliente não encontrado. Atualize a página." });
   if (d.responsavelTecnicoId) {
     const rt = await tx.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true } });
     if (!rt) throw new ErroArt("Responsável técnico não encontrado.", 404, { responsavelTecnicoId: "Responsável técnico não encontrado." });
@@ -192,7 +192,7 @@ export async function criarArt(empresaId: string, usuarioId: string | null, d: A
 
 export async function editarArt(empresaId: string, id: string, d: ArtInput, arquivo?: ArquivoValidado | null): Promise<void> {
   const atual = await prisma.art.findFirst({ where: { id, empresaId }, select: { clienteId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true } } } });
-  if (!atual) throw new ErroArt("ART não encontrada.", 404);
+  if (!atual) throw new ErroArt("ART não encontrada. Atualize a página.", 404);
   if (atual.clienteId !== d.clienteId && (atual._count.pmocs || atual._count.orcamentos || atual._count.itens)) {
     throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: o cliente não muda. Cadastre outra ART.", 409, { clienteId: "ART em uso: o cliente não muda. Cadastre outra ART." });
   }
@@ -206,7 +206,7 @@ export async function editarArt(empresaId: string, id: string, d: ArtInput, arqu
 /** Encerra a ART à mão (não vale mais; continua no histórico). Os vínculos ficam como estão. */
 export async function encerrarArt(empresaId: string, id: string): Promise<void> {
   const r = await prisma.art.updateMany({ where: { id, empresaId, encerradaEm: null }, data: { encerradaEm: new Date() } });
-  if (!r.count && !(await prisma.art.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroArt("ART não encontrada.", 404);
+  if (!r.count && !(await prisma.art.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroArt("ART não encontrada. Atualize a página.", 404);
 }
 
 export const MSG_ART_RENOVADA_NAO_REABRE = "ART renovada não volta: a que vale é a renovação.";
@@ -216,14 +216,14 @@ export async function reabrirArt(empresaId: string, id: string): Promise<void> {
   const r = await prisma.art.updateMany({ where: { id, empresaId, encerradaEm: { not: null }, substituidaPorId: null }, data: { encerradaEm: null } });
   if (r.count) return;
   const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { substituidaPorId: true } });
-  if (!a) throw new ErroArt("ART não encontrada.", 404);
+  if (!a) throw new ErroArt("ART não encontrada. Atualize a página.", 404);
   if (a.substituidaPorId) throw new ErroArt(MSG_ART_RENOVADA_NAO_REABRE, 409);
 }
 
 /** Exclui só a ART que ninguém usa (sem contrato, local, PMOC, orçamento ou renovação). A usada, encerra-se. */
 export async function excluirArt(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
   const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } }, substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
-  if (!a) throw new ErroArt("ART não encontrada.", 404);
+  if (!a) throw new ErroArt("ART não encontrada. Atualize a página.", 404);
   const c = a._count;
   if (c.pmocs || c.orcamentos || c.itens || c.anteriores || c.envios || a.substituidaPorId) {
     throw new ErroArt("Esta ART já está em uso (contrato, local, PMOC, orçamento ou histórico). Use \"Encerrar\".", 409);
@@ -263,7 +263,7 @@ export async function incluirItem(empresaId: string, artId: string, d: ItemArtIn
 
 export async function editarItem(empresaId: string, artId: string, itemId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null): Promise<void> {
   const item = await prisma.artItem.findFirst({ where: { id: itemId, artId, empresaId, encerradoEm: null }, select: { art: { select: { clienteId: true, tipo: true } } } });
-  if (!item) throw new ErroArt("Item não encontrado.", 404);
+  if (!item) throw new ErroArt("Item não encontrado. Atualize a página.", 404);
   await conferirItem(prisma, empresaId, item.art.clienteId, d);
   const { g, campos } = await camposArquivo(empresaId, item.art.tipo === "MULTIPLA" ? arquivo : null);
   await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
@@ -276,7 +276,7 @@ export async function editarItem(empresaId: string, artId: string, itemId: strin
 /** Tira o item da ART (fica no histórico como encerrado) */
 export async function tirarItem(empresaId: string, artId: string, itemId: string): Promise<void> {
   const item = await prisma.artItem.findFirst({ where: { id: itemId, artId, empresaId, encerradoEm: null }, select: { contratoId: true } });
-  if (!item) throw new ErroArt("Item não encontrado.", 404);
+  if (!item) throw new ErroArt("Item não encontrado. Atualize a página.", 404);
   await prisma.artItem.update({ where: { id: itemId }, data: { encerradoEm: new Date() } });
   if (item.contratoId) await espelharContrato(prisma, empresaId, item.contratoId);
 }

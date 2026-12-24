@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import SignatureCanvas from "react-signature-canvas";
-import { Eraser, Loader2, PenLine, RefreshCw } from "lucide-react";
+import { Eraser, Loader2, PenLine } from "lucide-react";
 import { CARTAO, LEGENDA } from "@/components/tecnico/grade";
 import { useTecnicoOpcional } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/tecnico/minha-assinatura-fila";
 import { neutro } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const URL_ASSINATURA = "/api/tecnico/assinatura";
 /** P-25: a última assinatura que o servidor mostrou, guardada no aparelho (a tela abre sem sinal com ela) */
@@ -123,12 +124,7 @@ export function MinhaAssinatura({ onSalva }: {
   if (naFila === undefined || (estado.carregando && !naFila)) return <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>;
   if (estado.erro && !naFila) {
     const semSinalVer = (
-      <section className={cn(CARTAO, "p-4 space-y-1")} data-minha-assinatura-erro>
-        <p className="text-sm text-ink-muted">{MSG_SEM_SINAL_VER_ASSINATURA}</p>
-        <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
-          <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-        </button>
-      </section>
+      <section className={CARTAO}><ErroAoCarregar compacto onde="app" oque="a assinatura" motivo={MSG_SEM_SINAL_VER_ASSINATURA} onTentar={() => setTentativa((n) => n + 1)} data-minha-assinatura-erro /></section>
     );
     if (!motor) return semSinalVer;
     // P-25: no app, dá para assinar mesmo sem ver a atual (vai para a fila e sobe sozinha, como o Refazer)

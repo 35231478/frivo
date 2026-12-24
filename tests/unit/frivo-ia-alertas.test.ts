@@ -14,8 +14,8 @@ describe("texto e ordem", () => {
       d({ id: "receberVencidas", quantidade: 3, total: 1500 }),
     ], {});
     expect(a.map((x) => x.id)).toEqual(["receberVencidas", "contratosVencendo"]);
-    expect(a[0].texto.replace(/\u00a0/g, " ")).toBe("3 contas a receber vencidas, R$ 1.500,00 no total. Dar baixa no que já entrou e cobrar o restante.");
-    expect(a[1].texto).toBe("1 contrato chega ao fim da vigência em breve. Renovar ou encerrar.");
+    expect(a[0].texto.replace(/\u00a0/g, " ")).toBe("3 contas a receber vencidas, R$ 1.500,00 no total. Dê baixa no que já entrou e cobre o restante.");
+    expect(a[1].texto).toBe("1 contrato chega ao fim da vigência em breve. Renove ou encerre.");
   });
   it("certificado: vencido é vermelho, vencendo é amarelo, longe do prazo não avisa", () => {
     expect(montarAlertas([d({ id: "certificadoDigital", dias: -2, validade: "17/12/2026" })], {})[0]).toMatchObject({ titulo: "Certificado digital vencido", tom: "atrasado", texto: "Venceu em 17/12/2026. Sem ele, a nota fiscal não é emitida." });

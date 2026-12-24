@@ -14,6 +14,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { ROTULO_LANCAMENTO, TIPOS_LANCAMENTO, type TipoLancamentoFila } from "@/lib/importacoes/tipos-lancamento";
 import type { LancamentoParecido } from "@/lib/importacoes/parecidos-server";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** Pago, recebido ou quanto falta */
 export function SituacaoDoLancamento({ l }: { l: Pick<LancamentoParecido, "tipo" | "valor" | "emAberto"> }) {
@@ -33,6 +34,7 @@ export function BuscarParaDocumento({ inicial, podeReceber, ocupado, onFechar, o
   const [situacao, setSituacao] = useState("TODAS");
   const [r, setR] = useState<{ total: number; lancamentos: LancamentoParecido[] } | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const pedido = useRef(0);
 
   useEffect(() => {
@@ -44,12 +46,12 @@ export function BuscarParaDocumento({ inicial, podeReceber, ocupado, onFechar, o
         const res = await fetch(`/api/contas-pagar/importacoes/buscar?${p}`);
         const d = await res.json().catch(() => ({}));
         if (este !== pedido.current) return;
-        if (!res.ok) { setErro(d.erro ?? "Não foi possível buscar agora."); setR({ total: 0, lancamentos: [] }); return; }
+        if (!res.ok) { setErro(d.erro ?? "Não foi possível pesquisar. Tente de novo."); setR(null); return; }
         setR(d);
-      } catch { if (este === pedido.current) setErro("Sem conexão. Tente de novo."); }
+      } catch { if (este === pedido.current) { setErro("Sem conexão. Tente de novo."); setR(null); } }
     }, q ? 300 : 0);
     return () => clearTimeout(t);
-  }, [tipo, situacao, q, inicial.valor]);
+  }, [tipo, situacao, q, inicial.valor, tentativa]);
 
   return (
     <Modal aberto onFechar={onFechar} titulo="Pesquisar lançamento" telaCheia>
@@ -68,9 +70,15 @@ export function BuscarParaDocumento({ inicial, podeReceber, ocupado, onFechar, o
             <option value="TODAS">Todas</option><option value="ABERTAS">Em aberto</option><option value="BAIXADAS">{tipo === "RECEITA" ? "Recebidas" : "Pagas"}</option>
           </Select>
         </div>
-        {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
-        {!r ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Buscando…</p>
-          : !r.lancamentos.length ? <p className="rounded-card border border-surface-border bg-white px-4 py-8 text-center text-sm text-ink-muted" data-buscar-vazio>Nenhum lançamento encontrado.</p> : (
+        {erro ? <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />
+          : !r ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Buscando…</p>
+          : !r.lancamentos.length ? (
+            <div className="rounded-card border border-surface-border bg-white" data-buscar-vazio>
+              {q.trim() || situacao !== "TODAS"
+                ? <SemResultado busca={q.trim()} onLimpar={() => { setQ(""); setSituacao("TODAS"); }} />
+                : <PrimeiraVez frase={tipo === "RECEITA" ? "Nenhuma receita cadastrada." : "Nenhuma despesa cadastrada."} />}
+            </div>
+          ) : (
           <>
             <ul className="divide-y divide-surface-border rounded-card border border-surface-border bg-white">
               {r.lancamentos.map((l) => (

@@ -22,6 +22,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { textoCompetencia, textoIndice, textoJaCobradas, textoPercentual, textoSemReajusteParaDecidir, textoSugestao, type ResumoReajustesLigados } from "@/lib/contratos/reajuste";
 import type { LinhaAplicado, LinhaReajuste } from "@/lib/contratos/reajuste-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** O "ocupado" do lote (o da linha é o id do contrato) */
 const LOTE = "lote";
@@ -250,11 +251,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
       {linhas.length === 0 ? (
         <div className="card overflow-hidden">
         <BarraDaLista esquerda={contadoresUi} />
-        <div className="flex flex-col items-center gap-2 py-10 px-4 text-center" data-lista-vazia>
-          <TrendingUp className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink">Nenhum reajuste para decidir</p>
-          <p className="text-xs text-ink-muted max-w-sm" data-reajustes-ligados={ligados?.ligados ?? 0}>{textoSemReajusteParaDecidir(ligados ?? { ligados: 0, proximo: null })}</p>
-        </div>
+        <PrimeiraVez icone={TrendingUp} frase="Nenhum reajuste para decidir." texto={<span data-reajustes-ligados={ligados?.ligados ?? 0}>{textoSemReajusteParaDecidir(ligados ?? { ligados: 0, proximo: null })}</span>} />
         </div>
       ) : (
         <TabelaPro
