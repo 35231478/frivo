@@ -36,6 +36,23 @@ export function percentualDoValor(valor: number, total: number): number {
 /** Valor de `percentual` % sobre `total`, arredondado no centavo: 35,14 % de 1.850 = 650,09 */
 export const valorDoPercentual = (percentual: number, total: number): number => reais(Math.round((cent(total) * Number(percentual)) / 100));
 
+/** Folga dos percentuais: com 4 casas cada um, três de 33,3333 % somam 99,9999 % e são a conta inteira */
+const FOLGA_PERCENTUAL = 0.005;
+
+/**
+ * O % digitado na linha `i`, com o valor que ele dá. Quando os percentuais somam 100 %, a soma fecha com o total: cada
+ * linha arredonda sozinha (50 % e 50 % de R$ 300,01 = 150,01 + 150,01), e os centavos que sobram ou faltam vão para a
+ * primeira linha, como a tela promete. Fora dos 100 %, a diferença é da pessoa e fica à vista.
+ */
+export function comPercentual<T extends { valor: number; percentual: number }>(itens: readonly T[], i: number, percentual: number, total: number): T[] {
+  const novos = itens.map((x, k) => (k === i ? { ...x, percentual, valor: valorDoPercentual(percentual, total) } : x));
+  if (Math.abs(novos.reduce((s, x) => s + Number(x.percentual), 0) - 100) > FOLGA_PERCENTUAL) return novos;
+  const sobra = cent(total) - novos.reduce((s, x) => s + cent(x.valor), 0);
+  const primeira = novos.findIndex((x) => cent(x.valor) > 0);
+  if (!sobra || Math.abs(sobra) > novos.length || primeira < 0 || cent(novos[primeira].valor) + sobra <= 0) return novos;
+  return novos.map((x, k) => (k === primeira ? { ...x, valor: reais(cent(x.valor) + sobra) } : x));
+}
+
 /** Soma de valores (em reais, sem erro de ponto flutuante) */
 export const somaValores = (xs: readonly { valor: number }[]) => reais(xs.reduce((s, x) => s + cent(x.valor), 0));
 
