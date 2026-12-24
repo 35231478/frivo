@@ -35,7 +35,7 @@ import { EmailsInput } from "@/components/ui/emails-input";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
-import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
+import { camposExigidos, faltandoNoCliente, MSG_EXIGIR_ENDERECO } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
@@ -427,8 +427,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   function validarConfigDinamica(): ErrosDeCampo {
     const e = faltandoNoCliente(config, { email: watch("email"), celular: watch("celular"), telefone: watch("telefone"), cep: watch("cep") });
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
-    if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      e.endereco = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+    const locais = isEditing ? enderecosLocais ?? initialData!.unidades ?? [] : unidadesNovas;
+    if (config.clienteExigirUnidade && locais.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
+      e.endereco = MSG_EXIGIR_ENDERECO;
     return e;
   }
   // CF-01: os campos que a empresa exige aparecem como obrigatórios

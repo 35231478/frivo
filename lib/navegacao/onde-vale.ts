@@ -56,7 +56,7 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   "nfe-produto": [{ rotulo: "Notas fiscais", href: "/financeiro/fiscal" }],
   "despesas-reembolso": [{ rotulo: "Despesas de campo", href: "/financeiro/despesas-campo" }, APP, PAGAR],
   "cadastro-clientes": [CLIENTES, { rotulo: "Importação de clientes" }],
-  portal: [{ rotulo: "Página que o cliente abre" }, { rotulo: "Chamados do cliente" }],
+  portal: [{ rotulo: "Página que o cliente abre" }, { rotulo: "Chamados do cliente" }, { rotulo: "Página do QR Code" }, EMAIL],
   email: [EMAIL],
   "email-templates": [EMAIL],
   whatsapp: [{ rotulo: "Atendimento", href: "/atendimento" }],

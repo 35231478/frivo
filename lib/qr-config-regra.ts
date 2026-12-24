@@ -63,10 +63,17 @@ export function contatoDaEmpresaQr(empresa: { celular?: string | null; site?: st
 /** Site com endereço completo (o "www.exemplo.com.br" digitado sem https:// vira link quebrado na página pública) */
 const comProtocolo = (site: string) => (!site || /^https?:\/\//i.test(site) ? site : `https://${site}`);
 
-/** O que a página pública usa: o campo do QR, ou o da empresa quando ele está vazio */
+/** O "WhatsApp para contato" abre conversa? Telefone com DDD (com ou sem o código do país); vazio vale o da empresa */
+export function whatsappDoQrValido(v: string | null | undefined): boolean {
+  const n = (v ?? "").replace(/\D/g, "").replace(/^0+/, "").length;
+  return n >= 10 && n <= 15;
+}
+export const MSG_WHATSAPP_QR = "Informe o WhatsApp com DDD, ou deixe em branco para usar o celular da empresa.";
+
+/** O que a página pública usa: o campo do QR, ou o da empresa quando ele está vazio (ou não é um telefone) */
 export function contatoDoQr(cfg: Pick<QrConfig, "whatsappNumero" | "linkSite">, empresa: ContatoQr): ContatoQr {
   return {
-    whatsapp: (cfg.whatsappNumero ?? "").trim() || empresa.whatsapp,
+    whatsapp: whatsappDoQrValido(cfg.whatsappNumero) ? cfg.whatsappNumero.trim() : empresa.whatsapp,
     site: comProtocolo((cfg.linkSite ?? "").trim() || empresa.site),
   };
 }

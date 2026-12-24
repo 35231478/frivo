@@ -97,7 +97,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {
-    const wpp = linkWhatsapp(contato.whatsapp);
+    const wpp = cfg.botaoWhatsapp ? linkWhatsapp(contato.whatsapp) : null;
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />

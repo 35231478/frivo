@@ -16,7 +16,7 @@ export const PADRAO_MATERIAIS_CAMPO = {
 } as const;
 
 /** O portal: a cor, a logo e a mensagem nascem vazias (a cor do Frivo, a logo da empresa, sem mensagem) */
-export const PADRAO_PORTAL = { portalAceiteObrigatorio: false, preventivaToleranciaDias: 0 } as const;
+export const PADRAO_PORTAL = { portalAceiteObrigatorio: false, preventivaToleranciaDias: 0, portalVideosPorChamado: 5, portalVideosPorDia: 10 } as const;
 
 export const PADRAO_ORCAMENTO = {
   orcamentoValidadeDias: 10, orcamentoGarantiaServico: "90 dias", orcamentoGarantiaPecas: "Conforme garantia do fabricante", orcamentoMostrarMateriais: true, orcamentoCobrancaMateriais: "INCLUSO",
