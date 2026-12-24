@@ -82,7 +82,10 @@ describe("ficha do colaborador", () => {
     expect(gravacoes()).toEqual([]);
     const nome = $("input[name='nome']")!;
     expect(nome.getAttribute("aria-invalid")).toBe("true");
-    expect(mensagemDe(nome)).toBe("Nome deve ter pelo menos 2 caracteres");
+    // vazio pede o dado; "inválido" fica para o que foi preenchido errado
+    expect(mensagemDe(nome)).toBe("Informe o nome.");
+    expect(mensagemDe($("input[name='cpf']")!)).toBe("Informe o CPF.");
+    expect(mensagemDe($("input[name='telefone']")!)).toBe("Informe o telefone.");
     expect(nome.closest("[data-campo-nome='nome']")!.querySelector("[data-erro-campo]")).toBeTruthy();
     expect($("input[name='cpf']")!.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(nome);
