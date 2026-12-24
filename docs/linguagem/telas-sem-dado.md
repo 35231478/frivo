@@ -431,6 +431,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Obra · Materiais | `components/projetos/projeto-materiais.tsx` | sim: “Nenhum material previsto nesta etapa.” | sim | sim | sim |
 | Obra · Trazer do orçamento | `components/projetos/planilha-orcamento.tsx` | sim: “Nenhum item no orçamento.” | sem pesquisa | sim | sim |
 | Obra · Medições | `components/projetos/projeto-medicoes.tsx` | sim: “Nenhuma medição cadastrada.” | sem pesquisa | página | sim |
+| Obra · Separar material da etapa | `components/projetos/separar-etapa.tsx` | sim: “Nenhum material previsto nesta etapa.” | sem pesquisa | sim | sim |
 | Obra · Modelos | `components/projetos/projeto-etapas.tsx` | sim: “Nenhuma etapa cadastrada.” | sem pesquisa | sim | sim |
 | Obra · Modelos de composição | `components/projetos/planilha-custo.tsx` | sim: “Nenhum modelo de composição.” | sem pesquisa | página | sim |
 | Obra · Repetir etapa por andar | `components/projetos/repetir-etapa.tsx` | não se aplica: a prévia nasce do andar informado | sem pesquisa | página | não se aplica: sem os feriados da empresa valem os nacionais, e a data se corrige na linha |
