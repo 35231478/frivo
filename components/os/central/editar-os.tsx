@@ -319,7 +319,8 @@ export function EditarOs({
         </div>
         )}
 
-        {/* 2. Equipamentos (o lote da visita; sem visita, os da OS) */}
+        {/* 2. Equipamentos (o lote da visita; sem visita, os da OS). Trocado o cliente, somem: são do anterior e saem da OS */}
+        {!(trocaCliente && form.clienteId !== aberta.form.clienteId) && (
         <div className="text-sm" data-equipamentos-os>
           <Rotulo texto="Equipamentos" />
           {equipamentos.length ? (
@@ -332,6 +333,7 @@ export function EditarOs({
             </ul>
           ) : <PrimeiraVez compacto frase="Nenhum equipamento vinculado." />}
         </div>
+        )}
 
         {/* A25: quantos equipamentos a OS deve atender (o aviso de previsto x vinculado fica no Resumo da OS) */}
         <FormField label="Equipamentos previstos" name="quantidadePrevista" valor={form.quantidadePrevista} dica={DICA_PREVISTO} className="max-w-[12rem]">
