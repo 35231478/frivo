@@ -28,6 +28,10 @@ Quem foi demitido durante o mês entra na folha dele, marcado "demitido neste m�
 antes (D-42). Em Lançar no financeiro a conta da pessoa vem desmarcada, porque o acerto é pago na rescisão. As guias e os
 benefícios são do conjunto: vêm marcados e dizem quantos demitidos têm. Confira o valor com o contador.
 
+Quem foi admitido durante o mês (depois do dia 1º) entra na folha com o salário do mês inteiro. Em Lançar no financeiro a
+conta de salário vem desmarcada, com o proporcional ao lado (dias trabalhados sobre 30; admissão em 08/03 = 24 dias). O
+valor não é trocado sozinho: a pessoa ajusta e marca. Mês fechado antes desta mudança mostra o aviso depois de refeito.
+
 ## Configuração por regime
 
 No Simples e no MEI o item INSS nasce desligado e aparece só como informação. No Anexo III, o INSS patronal já está no DAS;
@@ -38,7 +42,8 @@ no Anexo IV, a empresa liga o item. No Presumido e no Real, tudo nasce ligado. A
 - Cada item tem uma chave única por mês no banco. Duas abas lançando juntas criam uma conta só.
 - Uma linha recusada desfaz o lançamento inteiro.
 - Conta cancelada libera a chave, e o item pode ser lançado de novo. A conta antiga não reabre, para não dobrar.
-- Conta lançada à mão no mesmo mês aparece na linha. O valor proposto é a diferença, e a linha vem desmarcada.
+- Conta lançada à mão no mesmo mês aparece na linha. O valor proposto é a diferença, e a linha vem desmarcada. Vale também para o adiantamento salarial.
+- Férias lançadas no mesmo mês: a linha da pessoa vem desmarcada, com a conta das férias. O valor continua o da folha, para conferir os dias trabalhados.
 - Reabrir mostra as contas já lançadas. As em aberto podem ser canceladas junto. A conta com pagamento nunca muda.
 - Refeita a folha com outro valor, a prévia mostra o valor antes e o de agora.
 - Competência fechada no financeiro não aceita lançar nem cancelar.

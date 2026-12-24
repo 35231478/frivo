@@ -62,7 +62,7 @@ function Indice({ l }: { l: LinhaReajuste }) {
   return (
     <span className="inline-flex flex-col">
       <span>{textoIndice(l.indice) ?? <span className="text-ink-muted" data-sem-regra={l.contratoId}>Sem reajuste</span>}</span>
-      {l.percentual > 0 && <span className="font-medium text-ink tabular-nums" data-percentual>{textoPercentual(l.percentual)}</span>}
+      {l.percentual !== 0 && <span className="font-medium text-ink tabular-nums" data-percentual>{textoPercentual(l.percentual)}</span>}
     </span>
   );
 }
@@ -125,9 +125,9 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
     const ls = linhas.filter((l) => l.situacao === s);
     return { q: ls.length, v: ls.reduce((t, l) => t + (l.valorNovo - l.valorAtual), 0) };
   };
-  // Os cartões de resumo viram contadores (quantidade e o aumento por mês somado); o clique mostra só aquela situação
+  // Os cartões de resumo viram contadores (quantidade e a diferença por mês somada); o clique mostra só aquela situação
   const CONTADORES: { id: string; s: LinhaReajuste["situacao"]; rotulo: string; icone: Contador["icone"]; cor: string; dica?: string }[] = [
-    { id: "pendentes", s: "PENDENTE", rotulo: "Para aplicar", icone: TrendingUp, cor: "text-atencao", dica: "O aumento por mês, somado, se todos forem aplicados." },
+    { id: "pendentes", s: "PENDENTE", rotulo: "Para aplicar", icone: TrendingUp, cor: "text-atencao", dica: "A diferença por mês, somada, se todos forem aplicados." },
     { id: "adiados", s: "ADIADO", rotulo: "Adiados", icone: Clock, cor: "text-ink-muted" },
     { id: "em-breve", s: "EM_BREVE", rotulo: "Em breve", icone: CalendarClock, cor: "text-acento", dica: "O aniversário é no mês que vem (ou está no “Avisar antes”). Aplicado agora, vale só da cobrança do aniversário em diante." },
   ];
@@ -140,7 +140,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
   });
   const marcados = mostradas.filter((l) => selecionados.has(l.contratoId));
   const lote = linhasDoLote(mostradas, selecionados);
-  const comValorNovo = marcados.filter((l) => l.percentual > 0 && l.valeDesde);
+  const comValorNovo = marcados.filter((l) => l.percentual !== 0 && l.valeDesde);
   const contadoresUi = (
     <span className="flex flex-wrap items-center gap-3">
       <ContadoresLista contadores={contadores} className="max-md:flex-wrap max-md:overflow-visible" />
@@ -255,7 +255,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
         </div>
       ) : (
         <TabelaPro
-          tela="contratos-reajustes"
+          tela="contratos-reajustes" colunasNoCabecalho
           atributos={{ "data-reajustes-lista": true }}
           colunas={comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }, ...COLUNAS] : COLUNAS}
           linhas={mostradas.map((l) => ({
@@ -275,7 +275,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
               aniversario: <span data-aniversario>{textoCompetencia(l.aniversario)}</span>,
               indice: <Indice l={l} />,
               valorAtual: <span className="text-ink-muted" data-valor-atual>{valorSemMoeda(l.valorAtual)}</span>,
-              valorNovo: <span className="font-semibold text-ink" data-valor-novo>{l.percentual > 0 ? valorSemMoeda(l.valorNovo) : "—"}</span>,
+              valorNovo: <span className="font-semibold text-ink" data-valor-novo>{l.percentual !== 0 ? valorSemMoeda(l.valorNovo) : "—"}</span>,
               situacao: <Situacao l={l} />,
               decidir: <Acoes l={l} />,
             },
@@ -295,8 +295,8 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
                   </div>
                   <p className="text-sm text-ink tabular-nums" data-de-para>
                     {formatarMoeda(l.valorAtual)}
-                    {l.percentual > 0 && <> → <span className="font-semibold">{formatarMoeda(l.valorNovo)}</span></>}
-                    <span className="text-ink-muted"> · {[textoIndice(l.indice) ?? "Sem reajuste", l.percentual > 0 ? textoPercentual(l.percentual) : ""].filter(Boolean).join(" ")}</span>
+                    {l.percentual !== 0 && <> → <span className="font-semibold">{formatarMoeda(l.valorNovo)}</span></>}
+                    <span className="text-ink-muted"> · {[textoIndice(l.indice) ?? "Sem reajuste", l.percentual !== 0 ? textoPercentual(l.percentual) : ""].filter(Boolean).join(" ")}</span>
                   </p>
                   <Vigencia l={l} />
                   <Acoes l={l} />

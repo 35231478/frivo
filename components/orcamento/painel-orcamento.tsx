@@ -14,6 +14,7 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
+import { CancelarOrcamento } from "@/components/orcamento/cancelar-orcamento";
 import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
 import { editaReabrindo, mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
 import {
@@ -196,6 +197,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
   const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
+  // Aprovado não reabre: o caminho é virar venda (que se edita) ou clonar
+  const motivoLapis = topo.etapa === "APROVADO" && motivoEditar
+    ? (venda ? "Editar a venda aprovada pede Orçamentos › Editar e Aprovar." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
   const [aprovando, setAprovando] = useState(false);
 
@@ -239,13 +243,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "REPROVADO" }) }, "Recusa registrada.");
   }
 
-  async function aoCancelar() {
-    const sim = await confirmar({
-      titulo: `Cancelar ${venda ? "a venda" : "o"} ${topo.codigo}?`, perigo: true, confirmarTexto: venda ? "Cancelar venda" : "Cancelar orçamento", cancelarTexto: "Voltar",
-      mensagem: "Sai da lista padrão, mas nada é apagado. O Reabrir desfaz.",
-    });
-    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "DELETE", body: "{}" }, venda ? "Venda cancelada." : "Orçamento cancelado.");
-  }
+  const [cancelando, setCancelando] = useState(false);
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
   return (
@@ -257,7 +255,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
           <Pencil className="w-4 h-4" aria-hidden />
         </Link>
       ) : (
-        <span className="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
+        <span className="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoLapis ?? undefined} aria-label={motivoLapis ?? "Editar"} data-lapis-orcamento="travado">
           <Pencil className="w-4 h-4" aria-hidden />
         </span>
       )}
@@ -274,6 +272,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
             <RotateCcw className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Reabrir</span>
           </button>
         )}
+        <CancelarOrcamento id={topo.id} codigo={topo.codigo} venda={venda} aprovado={topo.etapa === "APROVADO"} aberto={cancelando} onFechar={() => setCancelando(false)} onCancelado={() => router.refresh()} />
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
         {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
         {resposta.aprovou && (
@@ -302,7 +301,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
                 motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
-                onClick={() => { f(); aoCancelar(); }}>{venda ? "Cancelar venda" : "Cancelar orçamento"}</ItemMenu>
+                onClick={() => { f(); setCancelando(true); }}>{venda ? "Cancelar venda" : "Cancelar orçamento"}</ItemMenu>
               <ItemExcluirRegistro fechar={f} tipo="orcamento" id={topo.id} nome={topo.codigo} voltarPara="/orcamentos" />
             </>
           )}

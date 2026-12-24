@@ -52,7 +52,7 @@ const base = {
   mes: "2026-12",
   periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, ref: null, dias: { de: "2026-12-01", ate: "2026-12-31" }, rotulo: "Dezembro de 2026" },
   dias: DIAS, totais: { recebimentos: 1200, pagamentos: 120, transferenciasEntrada: 200, transferenciasSaida: 200 },
-  saldoAnterior: 1000, saldoFinal: 2080, vazio: false,
+  saldoAnterior: 1000, saldoInicial: 0, saldoFinal: 2080, vazio: false,
   contas: [{ id: "inter", nome: "Inter PJ" }, { id: "itau", nome: "Itaú" }], escolhidas: ["inter"], contasParam: "inter",
   podeReceber: true, contasTransferencia: [], hoje: "2026-12-10",
 };
@@ -81,11 +81,21 @@ describe("F4: a tela do fluxo diário", () => {
     expect(txt($("[data-total='recebimentos']"))).toMatch(/R\$\s1\.200,00/);
     expect(txt($("[data-total='pagamentos']"))).toMatch(/-R\$\s120,00/);
     expect(txt($("[data-saldo-final]"))).toMatch(/R\$\s2\.080,00/);
+    expect($("[data-saldo-inicial]")).toBeNull();
+  });
+
+  it("a conta que começa no mês: o rodapé mostra o saldo inicial, para a soma fechar", async () => {
+    await montar({ ...base, saldoAnterior: 0, saldoInicial: 1000 });
+    expect(txt($("[data-saldo-inicial]"))).toMatch(/R\$\s1\.000,00/);
   });
 
   it("o gráfico: legenda das cinco séries; o mouse num dia mostra os cinco números", async () => {
     await montar(base);
     expect(txt($("[data-grafico-fluxo-diario] [data-legenda]"))).toBe("Recebimentos Pagamentos Transferências de entrada Transferências de saída Saldo");
+    // Como no Conta Azul (auditoria, linhas 693 a 695): a legenda embaixo, no meio; "01 dez"; um ponto do saldo por dia
+    expect($("[data-grafico-fluxo-diario]")!.lastElementChild!.matches("[data-legenda].justify-center")).toBe(true);
+    expect(document.querySelectorAll("[data-ponto-saldo]").length).toBe(document.querySelectorAll("[data-dia-grafico]").length);
+    expect(txt($("[data-grafico-fluxo-diario]"))).toMatch(/\d{2} dez/);
     expect($("[data-linha-saldo]")).not.toBeNull();
     await act(async () => { $("[data-dia-grafico='2026-12-09']")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     const det = $("[data-detalhe-dia='2026-12-09']");

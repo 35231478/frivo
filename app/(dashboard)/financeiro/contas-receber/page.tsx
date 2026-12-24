@@ -185,6 +185,7 @@ export default async function ContasReceberPage({
     boletoPixCopiaECola: c.boletoPixCopiaECola,
     boletoBanco: c.boletoBanco,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    contaBancariaInativa: contasBancarias.some((b) => b.id === c.contaBancariaId && !b.ativo),
     dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
     previsaoRecebimento: c.previsaoRecebimento ? c.previsaoRecebimento.toISOString() : null,
     medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: o.projetoId ?? c.projetoId, projetoNumero: o.projeto?.numero ?? c.projeto?.numero ?? null,

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { HandCoins } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
@@ -84,7 +83,7 @@ export function BaixasView(p: BaixasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-baixas={p.lado}>
-      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} icone={<HandCoins className="w-5 h-5 text-ink-muted" />} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS} />
+      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-baixas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={base === "baixa" ? "Data da baixa" : ROTULO_BASE[base]} dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
@@ -186,7 +185,7 @@ export function BaixasView(p: BaixasViewProps) {
                         {b.href
                           ? <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
                           : <span className="font-medium text-ink">{b.nome}</span>}
-                        <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem]">{b.descricao}</span>
+                        <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem] min-[1600px]:max-w-[26rem]">{b.descricao}</span>
                       </td>
                       <td className="px-3 py-2 text-ink-muted">{b.categoria || "–"}</td>
                       <td className="px-3 py-2 text-ink-muted">{b.centro || "–"}</td>

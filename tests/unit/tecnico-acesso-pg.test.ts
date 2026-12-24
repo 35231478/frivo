@@ -119,6 +119,24 @@ describe.skipIf(!URL_PG)("Acesso ao app do colaborador + trava do papel TECNICO 
     expect(await tecnicoDoUsuario("e1", "joao@clima.com")).toMatchObject({ id: "t1" });
   });
 
+  it("ficha sem e-mail: o convite leva o e-mail e o grava; o que já existe não muda, e o inválido ou repetido não grava", async () => {
+    const convidar = (id: string, email?: unknown) => chamar("tecnicos/[id]/acesso", "POST", { id }, { acao: "convidar", canal: "link", ...(email !== undefined && { email }) });
+    const doT3 = async () => (await prisma.tecnico.findUnique({ where: { id: "t3" } })).email;
+    comoSupervisor();
+    expect((await convidar("t3", "novo@clima.com")).status).toBe(403);
+    comoAdmin();
+    expect((await convidar("t3")).status).toBe(400);
+    expect((await convidar("t3", "sem-arroba")).status).toBe(400);
+    expect((await convidar("t3", "chefe@clima.com")).status).toBe(409); // colaborador e login do painel
+    expect(await doT3()).toBeNull();
+    const r = await convidar("t3", " Novo@Clima.com ");
+    expect([r.status, r.json.email, r.json.situacao]).toEqual([200, "novo@clima.com", "CONVITE_ENVIADO"]);
+    expect(await doT3()).toBe("novo@clima.com");
+    await convidar("t3", "outro@clima.com");
+    expect(await doT3()).toBe("novo@clima.com");
+    expect(await prisma.usuario.count({ where: { empresaId: "e1", email: "outro@clima.com" } })).toBe(0);
+  });
+
   it("e-mail de login único por empresa; e não sequestra uma conta de painel", async () => {
     comoAdmin();
     // Outro colaborador ATIVO com o mesmo e-mail do t1 (já liberado): vínculo ambíguo → 409.

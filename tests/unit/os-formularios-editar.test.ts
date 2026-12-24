@@ -86,7 +86,7 @@ describe("a condicional", () => {
 
 it("quando não se edita: OS cancelada, atividade concluída e o formulário da versão anterior", () => {
   expect(travaDaEdicao({ origem: "checklist" }, "EM_ANDAMENTO", "EM_ANDAMENTO")).toBeNull();
-  expect(travaDaEdicao({ origem: "checklist" }, "CONCLUIDA", "EM_ANDAMENTO")).toContain("Atividade concluída");
+  expect(travaDaEdicao({ origem: "checklist" }, "CONCLUIDA", "EM_ANDAMENTO")).toBe("Atividade concluída. Reabra a atividade para corrigir as respostas.");
   expect(travaDaEdicao({ origem: "checklist" }, "EM_ANDAMENTO", "CANCELADA")).toContain("OS cancelada");
   expect(travaDaEdicao({ origem: "formulario_atividade" }, "EM_ANDAMENTO", "EM_ANDAMENTO")).toContain("só leitura");
 });

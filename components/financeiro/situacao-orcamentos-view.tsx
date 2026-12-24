@@ -2,12 +2,11 @@
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import Link from "next/link";
-import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { CLASSE_ETAPA, ETAPAS_CICLO, LABELS_ETAPA, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import {
-  AJUDA_SITUACAO_ORCAMENTOS, SUB_SITUACAO_ORCAMENTOS, TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS, dataBr, hrefSituacaoOrcamentos,
+  AJUDA_ORCAMENTOS_APROVADOS, AJUDA_SITUACAO_ORCAMENTOS, SUB_SITUACAO_ORCAMENTOS, TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS, dataBr, hrefSituacaoOrcamentos,
   type SituacaoOrcamentos,
 } from "@/lib/financeiro/situacao-orcamentos";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -46,7 +45,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-orcamentos>
-      <CabecalhoRelatorio id="situacao-orcamentos" icone={<ClipboardCheck className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
+      <CabecalhoRelatorio id="situacao-orcamentos" titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-orcamentos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />
@@ -64,7 +63,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-situacao-orcamentos>
         <CartaoResumo rotulo="Orçamentos no período" valor={plural(p.total.quantidade)} sub={valor(p.total.valor)} data-total-orcamentos="total" />
         <CartaoResumo rotulo="Aguardando resposta" valor={plural(aguardando.q)} sub={valor(aguardando.v)} data-total-orcamentos="aguardando" />
-        <CartaoResumo rotulo="Aprovados" valor={plural(aprovados.q)} sub={valor(aprovados.v)} data-total-orcamentos="aprovados" />
+        <CartaoResumo rotulo="Aprovados" dica={AJUDA_ORCAMENTOS_APROVADOS} valor={plural(aprovados.q)} sub={valor(aprovados.v)} data-total-orcamentos="aprovados" />
         <CartaoResumo rotulo="Taxa de aprovação" valor={pct(p.aprovacao.quantidade)} sub={`${pct(p.aprovacao.valor)} em valor`} forte data-total-orcamentos="aprovacao" />
       </div>
 

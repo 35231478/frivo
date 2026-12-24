@@ -159,7 +159,7 @@ describe("As telas", () => {
   it("o detalhe: Fluxo de caixa, a conta da empresa (senão 404) e a aba Movimentações com o extrato travado na conta", () => {
     const pg = ler("app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx");
     expect(pg).toMatch(/if \(!p\("financeiro", "fluxoCaixa"\)\) redirect\("\/sem-permissao"\)/);
-    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id, semFolha: semFolhaPara\(u\) \}\)/);
+    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id, semFolha: semFolhaPara\(u\), marcasDepois: true \}\)/);
     expect(pg).toMatch(/if \(!conta\) notFound\(\);/);
     expect(pg).toMatch(/<ExtratoView\s+contaTravada=\{\{ id, ver, dias:/);
     expect(pg).toMatch(/Movimentações/);
@@ -177,7 +177,7 @@ describe("As telas", () => {
     expect(t).toMatch(/Editar saldo da conta/);
     expect(t).toMatch(/Saldo atual no Frivo/);
     expect(t).toMatch(/<BarraPeriodo periodo=\{periodo\} navegar=\{navegar\} somenteMes rotulo="Mês" \/>/);
-    expect(t).toMatch(/foco=\{editando === "saldo" \? "saldo" : undefined\}/);
+    expect(t).toMatch(/foco="saldo"/);
   });
 
   it("o cadastro: os três passos, Salvar só no fim, os rótulos do Conta Azul com o nome do Frivo", () => {

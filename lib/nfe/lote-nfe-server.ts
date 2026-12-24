@@ -1,6 +1,6 @@
 /**
  * NF-e de produto (PR3b): emissão em lote, só o sandbox do PlugNotas. Cada origem vira UMA nota com o que a emissão
- * avulsa sugere (natureza pelo cliente, série padrão, sem frete nem desconto, o texto da natureza e das regras). Nada
+ * avulsa sugere (natureza pelo cliente, série padrão, com o frete e o desconto da venda, o texto da natureza e das regras). Nada
  * de tributação vem da tela: é a mesma montagem e a mesma reserva de número da emissão de uma nota.
  *
  * - conferir: diz, por origem, se está pronta, o que falta (com atalho) ou se já tem nota; a do emitente vem uma vez.

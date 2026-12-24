@@ -278,6 +278,9 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     expect(await saldo("tubo")).toBe(5);
     // A obra vê: reservado 25, estoque 5. Restante 160; cobre 25 + 5 = 30 → falta 130 (a reserva não some do que cobre)
     expect(numeros(linha(await materiais(0), "tubo"))).toEqual([160, 5, 25, 0, 0, 0, 0, 160, 130, 130]);
+    // Só a etapa da OS que reservou tem menos a separar
+    const porEtapa = linha(await materiais(0), "tubo").etapas;
+    expect(porEtapa.map((e: any) => e.restante - e.aReservar)).toEqual(porEtapa.map((e: any) => (e.nome === "Rede frigorígena" ? 25 : 0)));
     expect(await trilha("MATERIAL_RESERVADO")).toEqual(["20 m de Tubo de cobre 1/4 (fictício) para a OS OS-901 (Rede frigorígena)", "5 m de Tubo de cobre 1/4 (fictício) para a OS OS-901 (Rede frigorígena)"]);
     // A fila "A separar" da casa vê a OS como separada por inteiro (não pede de novo)
     const { filaSeparacao } = await import("@/lib/estoque/separacao-server");
