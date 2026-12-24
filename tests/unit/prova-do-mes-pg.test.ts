@@ -308,14 +308,14 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const renegociacao = mes === "2026-12" ? 56 : 0;
       const c = await competenciaDaEmpresa(E, { mes }, agora);
       const lancado = (tipo: string) => soma(c.visiveis.filter((l) => !l.encargo && l.tipo === tipo).map((l) => l.valor));
-      conferir(mes, "Vendas do mês", vendido, { "Gráfico de vendas do painel": vendas.meses[i].valor });
-      // Os relatórios de vendas mostram o bruto da nota: o imposto retido na fonte volta para o valor da venda
+      // O gráfico e os relatórios de vendas mostram o bruto da nota: o imposto retido na fonte volta para o valor da venda
       const retido = soma((await retencoesDoPeriodo(E, { de: `${mes}-01`, ate: `${mes}-${new Date(Date.UTC(2026, i + 1, 0)).getUTCDate()}` }, agora)).map((x) => x.total));
       if (mes === "2026-11") expect(retido).toBe(650);
       if (mes === "2026-12") expect(vendido).toBe(43487.02); // sem os 300,00 da parcela cancelada
       const relacao = await relacaoVendasDaEmpresa(E, { mes }, { exportar: true }, agora);
       const porItem = await itensVendidosDaEmpresa(E, { mes, tipo: "servico" }, agora);
       conferir(mes, "Vendas do mês, com o imposto retido", r2(vendido + retido), {
+        "Gráfico de vendas do painel": vendas.meses[i].valor,
         "Relação de vendas": relacao.total.valor, "Relação de vendas, linha a linha": soma(relacao.linhas.map((l) => l.valor)),
         "Vendas por cliente": (await vendasClientesDaEmpresa(E, { mes }, agora)).maiores!.total.valor,
         "Vendas por vendedor": (await vendasVendedoresDaEmpresa(E, { mes }, agora)).total.valor, "Serviços prestados": porItem.vendido,

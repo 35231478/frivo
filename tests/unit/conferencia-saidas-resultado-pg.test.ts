@@ -43,6 +43,8 @@ const ESPERADO = {
     resultadoAno: 9088.39, brutaAno: 17773.45,
     // As vendas: a receita líquida do imposto retido, sem encargo
     vendas: [4050, 11850, 1223.45],
+    // Com o imposto retido na fonte, como a Relação de vendas: 650,00 retidos em novembro
+    vendasBruto: [4050, 12500, 1223.45],
     // Caixa: entrou e saiu das contas, e o saldo no fim do mês (dezembro com o que ainda vence)
     caixa: [[2979.84, 1200], [933.33, 2845.5], [123.45, 385.4]], caixaAno: -394.28,
     saldoFim: [12279.84, 10367.67, 19321.72],
@@ -54,6 +56,7 @@ const ESPERADO = {
     receitaBruta: [0, 300, 850.05], receitaLiquida: [0, 300, 825.05], resultado: [0, 300.91, 714.93],
     resultadoAno: 1515.84, brutaAno: 1650.05,
     vendas: [0, 300, 825.05],
+    vendasBruto: [0, 300, 850.05],
     caixa: [[500, 0], [34.24, 0], [150.1, 10.07]], caixaAno: 674.27,
     saldoFim: [1500, 1534.24, 1674.27],
   },
@@ -361,14 +364,14 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
       }
     });
 
-    it("vendas do mês: o gráfico da Visão geral, o relatório de vendas e o faturado da IA são a competência, com a renegociada no mês da venda", async () => {
+    it("vendas do mês: o gráfico da Visão geral, com o imposto retido, e o faturado da IA, sem ele, são a competência, com a renegociada no mês da venda", async () => {
       const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
       const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
       for (const [i, mes] of x.meses.entries()) {
         const c = await competenciaDaEmpresa(e, { mes }, HOJE[e]);
         expect(soma(c.todas.filter((l) => l.tipo === "ENTRADA" && !l.encargo).map((l) => l.valor)), `competência ${mes}`).toBe(x.receitaLiquida[i]);
       }
-      expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendas);
+      expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendasBruto);
       expect((await ia(e, "resumo_financeiro")).faturadoMes, "IA").toBe(x.vendas[2]);
     });
 

@@ -84,7 +84,7 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "faturamento", painel: "financeiro", titulo: "Gráfico de vendas", grupo: "paineis", modulo: "financeiro",
-    descricao: "As vendas de cada mês do ano, pela data da venda",
+    descricao: "As vendas de cada mês do ano e o mês contra o anterior",
     visivel: (p, r) => fin(p, r, "contasReceber"),
   },
 ];
