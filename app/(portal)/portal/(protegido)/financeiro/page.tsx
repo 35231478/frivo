@@ -10,7 +10,7 @@ import { BoletoAcoes } from "@/components/portal/boleto-acoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
-import { chaveDiaBR, chaveDiaCivil, diaCivilPassou } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, diaCivilPassou } from "@/lib/fuso";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
@@ -103,7 +103,7 @@ export default async function PortalFinanceiro() {
   });
 
   // O boleto que vence em fim de semana ou feriado ainda não está vencido no dia útil seguinte: o banco recebe sem juros
-  const feriados = await feriadosDaEmpresa(prisma, user.empresaId), hoje = chaveDiaBR();
+  const feriados = await feriadosDaEmpresa(prisma, user.empresaId), hoje = chaveHojeBR();
   const noPrazo = (b: (typeof boletos)[number]) => (b.dataVencimento ? textoSemJuros(chaveDiaCivil(b.dataVencimento), hoje, cobradaPorBoleto(b), feriados) : null);
   const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
   const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento) && !noPrazo(b)).length;

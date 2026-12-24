@@ -8,7 +8,7 @@ import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDas
 import { escopoDoContrato, locaisDoContato } from "@/lib/portal/escopo-local";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, chaveHojeBR, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
@@ -123,7 +123,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido), pagar: aPagarDaFatura(m) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
-    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: !!b.dataVencimento && passouDoPrazo(chaveDiaCivil(b.dataVencimento), chaveDiaBR(), cobradaPorBoleto(b), feriados), saldo: Number(saldoDaConta(b)) })),
+    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: !!b.dataVencimento && passouDoPrazo(chaveDiaCivil(b.dataVencimento), chaveHojeBR(), cobradaPorBoleto(b), feriados), saldo: Number(saldoDaConta(b)) })),
     confirmar: pendencias.map((p) => ({
       osId: p.osId, numero: p.numero, servico: p.servico, concluidaEm: p.concluidaEm ? chaveDiaBR(new Date(p.concluidaEm)) : null, href: caminhoPublicoAceite(p.token),
     })),

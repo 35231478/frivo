@@ -14,7 +14,7 @@ import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarE
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
-import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, diasAteDiaCivil } from "@/lib/fuso";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { adaptadorDoBoleto } from "@/lib/bancos";
@@ -454,7 +454,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
   const dias = diasAteDiaCivil(c.dataVencimento) ?? 0;
   // O boleto que venceu em fim de semana ou feriado ainda pode ser pago sem juros: não é cobrança em atraso
-  const semJuros = c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), chaveDiaBR(), cobradaPorBoleto(c), await feriadosDaEmpresa(prisma, c.empresaId)) : null;
+  const semJuros = c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), chaveHojeBR(), cobradaPorBoleto(c), await feriadosDaEmpresa(prisma, c.empresaId)) : null;
   const vencida = dias < 0 && !semJuros;
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso

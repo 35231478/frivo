@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { STATUS_CONTA_PORTAL, getPortalBranding } from "@/lib/portal-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
-import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -52,7 +52,7 @@ export async function boletoDoLink(token: string): Promise<BoletoPublico | null>
     numero: c.numero,
     valor: saldo > 0 ? saldo : Number(c.valor),
     vencimento,
-    semJuros: vencimento ? textoSemJuros(chaveDiaCivil(vencimento), chaveDiaBR(), true, await feriadosDaEmpresa(prisma, c.empresaId)) : null,
+    semJuros: vencimento ? textoSemJuros(chaveDiaCivil(vencimento), chaveHojeBR(), true, await feriadosDaEmpresa(prisma, c.empresaId)) : null,
     linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? null,
     pix,
     qrPix,

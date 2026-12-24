@@ -8,7 +8,7 @@ import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
@@ -155,7 +155,7 @@ export default async function ContasReceberPage({
     },
   ])) as ResumoReceber;
 
-  const feriados = await feriadosDaEmpresa(prisma, empresaId), hojeBR = chaveDiaBR();
+  const feriados = await feriadosDaEmpresa(prisma, empresaId), hojeBR = chaveHojeBR();
   const view: ContaView[] = contas.map((c) => {
     // Parcela: origem/notas do lançamento
     const o = c.lancamento ?? c;
