@@ -280,7 +280,7 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="page-title">Faturar o mês</h1>
-          <Dica rotulo="Faturar o mês" texto="Mensalidades, OS concluídas e orçamentos executados da competência, com uma fatura por cliente. Desmarque o que fica para depois." />
+          <Dica rotulo="Faturar o mês" texto="Mensalidades, OS concluídas e orçamentos executados da competência, com uma fatura por cliente (serviços com retenções diferentes saem em faturas separadas). Desmarque o que fica para depois." />
         </div>
         <Link href="/financeiro/contas-receber" className="btn-secondary" data-voltar-receber>Contas a receber</Link>
       </div>

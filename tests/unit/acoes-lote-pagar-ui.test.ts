@@ -162,7 +162,7 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     await tela();
     await marcar("[data-tabela-pagar]", todas);
     await abrirAcao("emAberto");
-    expect(resumo()).toBe("2 serão reabertas, 3 ignoradas (2 já está em aberto: não tem pagamento · 1 cancelada)");
+    expect(resumo()).toBe("2 serão reabertas, 3 ignoradas (2 já estão em aberto: não têm pagamento · 1 cancelada)");
     expect($("[data-motivo-lote]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: todas });
@@ -175,7 +175,7 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     expect(posts().at(-1)!.corpo).toEqual({ acao: "agendar", ids: todas });
     await marcar("[data-tabela-pagar]", todas);
     await abrirAcao("desagendar");
-    expect(resumo()).toBe("1 será desmarcada, 4 ignoradas (4 não está agendada)");
+    expect(resumo()).toBe("1 será desmarcada, 4 ignoradas (4 não estão agendadas)");
   });
 
   it("Alterar vencimento e/ou previsão: vencimento, previsão de pagamento ou os dois", async () => {

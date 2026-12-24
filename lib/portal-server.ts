@@ -4,7 +4,9 @@ import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { getPortalSession, type PortalSession } from "@/lib/auth-portal";
-import { ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
+import { headers } from "next/headers";
+import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
+import { loginComDestino, ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
 import { acento, neutro } from "@/lib/ui/tokens";
 import { escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
@@ -13,15 +15,20 @@ import { modulosDoPortal } from "@/lib/portal/modulos-server";
 export const ROTA_PORTAL_INDISPONIVEL = "/portal/indisponivel";
 
 /**
- * Garante uma sessão de portal; sem sessão, o login; com a troca de senha pendente, a tela de troca; com o portal
+ * Garante uma sessão de portal; sem sessão, o login (que volta ao endereço pedido depois de entrar); com a troca de senha pendente, a tela de troca; com o portal
  * desligado pela empresa, a página do portal indisponível (caçada P4-3: cada página confere, não só o layout).
  */
 export async function requirePortalSession(): Promise<PortalSession> {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) redirect("/portal/login");
+  if (!sessao?.user) redirect(loginComDestino(await caminhoPedido()));
   if (sessao.user.trocarSenha) redirect(ROTA_TROCA_PORTAL);
   if (!(await modulosDoPortal(sessao.user.empresaId)).portal) redirect(ROTA_PORTAL_INDISPONIVEL);
   return sessao;
+}
+
+/** O endereço que o middleware gravou nesta requisição (fora de uma requisição, como num teste: nenhum) */
+async function caminhoPedido(): Promise<string | null> {
+  try { return (await headers()).get(CABECALHO_CAMINHO); } catch { return null; }
 }
 
 /** Bloqueia acesso a uma página quando a permissão não foi concedida. */

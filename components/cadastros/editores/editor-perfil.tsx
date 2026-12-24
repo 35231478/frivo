@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmar } from "@/components/ui/avisos";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
@@ -78,12 +79,13 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const [exigirDoisFatores, setExigirDoisFatores] = useState(false);
   const [busca, setBusca] = useState("");
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
+  const { limparTudo } = erros;
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro(""); setBusca(""); setAbertos(new Set());
+    limparTudo(); setBusca(""); setAbertos(new Set());
     setNome(item?.nome ?? ""); setTipo(item?.tipo ?? "PERSONALIZADO"); setCor(item?.cor ?? COR_PADRAO); setDescricao(item?.descricao ?? "");
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
     setExigirDoisFatores(item?.exigirDoisFatores === true);
@@ -104,11 +106,11 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const alternarAberto = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function salvar() {
-    if (!nome.trim()) { setErro("Nome do perfil é obrigatório."); return; }
-    setSalvando(true); setErro("");
+    if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome do perfil." })) return;
+    setSalvando(true);
     const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores });
     setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);
   }
 
@@ -140,14 +142,15 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
       titulo={item ? `Editar perfil ${item.nome}` : "Novo perfil de acesso"}
       rodape={<>
         <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-        <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> {item ? "Salvar" : "Criar perfil"}</Button>
+        <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >
-      <div className="space-y-5">
-        {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-5">
+        <ResumoDeErros />
         {item?.padraoSistema && <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2">Perfil padrão do sistema: pode ser ajustado, mas não inativado.</p>}
         <FormGrid cols={3}>
-          <FormField label="Nome do perfil" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Supervisor de manutenção" /></FormField>
+          <FormField label="Nome do perfil" name="nome" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Supervisor de manutenção" /></FormField>
           <FormField label="Cor">
             <div className="flex items-center gap-2">
               <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} className="w-10 h-10 rounded border border-surface-border cursor-pointer" aria-label="Cor" />
@@ -298,6 +301,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           </div>
         </div>
       </div>
+      </ErrosDoFormulario>
     </Drawer>
   );
 }

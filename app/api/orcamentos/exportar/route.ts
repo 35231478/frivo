@@ -47,7 +47,10 @@ export async function GET(req: NextRequest) {
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
   const linhas = await lerListaInteira((janela) => prisma.orcamento.findMany({
     where, orderBy, ...janela,
-    include: {
+    // só as colunas que a planilha usa: o orçamento inteiro tem textos longos (velocidade, 24/12)
+    select: {
+      codigo: true, dataOrcamento: true, criadoEm: true, dataVenda: true, nome: true, status: true, validadeEm: true, visualizadoEm: true,
+      totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true, valorIss: true, totalGeral: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       criadoPor: { select: { nome: true } },
       vendedor: { select: { nome: true } },

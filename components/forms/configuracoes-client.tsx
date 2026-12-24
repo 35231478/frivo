@@ -28,6 +28,9 @@ import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { QUAIS_CONFERIR, ROTULO_QUAIS_CONFERIR } from "@/lib/os/conferencia";
 import type { Empresa, Configuracao } from "@prisma/client";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { CampoRegimeTributario } from "@/components/config/campo-regime-tributario";
 import { formatarCnae } from "@/lib/nfse/servico";
 import { LABEL_REGIME, type Regime } from "@/lib/nfse/regras";
 import { enderecoDaConsulta } from "@/lib/clientes/endereco-principal";
@@ -82,7 +85,7 @@ interface Props {
   parte: ParteConfig;
   /** A lista de responsáveis técnicos da empresa (o principal marcado) */
   tecnicosRt?: ResponsavelTecnicoItem[];
-  /** O regime gravado em Dados fiscais (aqui só aparece) */
+  /** O regime gravado em Dados fiscais: aqui se muda o mesmo dado */
   regimeTributario?: string | null;
   /** Já há nota autorizada: o CNPJ fica só para leitura */
   cnpjTravado?: boolean;
@@ -93,6 +96,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   // CNAE principal é dado fiscal: sem Financeiro › Fiscal fica só para leitura (o servidor confere)
   const permissoes = usePermissoes();
   const podeFiscal = permissoes.pode("financeiro", "fiscal");
+  // O regime é o dos Dados fiscais: com o módulo NFS-e desligado, a gravação é recusada como lá
+  const podeRegime = podeFiscal && !permissaoDeModuloDesligado(new Set(useModulos().desligados), "financeiro", "fiscal");
   // Gravar (dados, logo, preferências) exige Configurações › gerenciar, como as rotas; sem ela, só leitura
   const podeEditar = permissoes.pode("configuracoes", "gerenciar");
   const [salvandoEmpresa, setSalvandoEmpresa] = useState(false);
@@ -144,6 +149,9 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
     dataFundacao: initialEmpresa.dataFundacao ? new Date(initialEmpresa.dataFundacao).toISOString().slice(0, 10) : "",
+    vendeProduto: initialEmpresa.vendeProduto ?? true,
+    vendeServico: initialEmpresa.vendeServico ?? true,
+    regimeTributario: regimeTributario ?? "",
   });
   const [emp, setEmp] = useState(gravados);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
@@ -233,6 +241,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     else { const m = validarFormato("email", emp.email); if (m) e.email = m; }
     // CNPJ: só o trocado (o antigo, mesmo inválido, continua salvando os outros campos — a regra do servidor)
     if (digitos(emp.cnpj ?? "") !== digitos(initialEmpresa.cnpj ?? "")) { const m = validarFormato("cnpj", emp.cnpj); if (m) e.cnpj = m; }
+    if (!emp.vendeProduto && !emp.vendeServico) e.vendeProduto = "Marque Produto, Serviço ou os dois.";
     for (const [k, f] of [["telefone", "telefone"], ["celular", "telefone"], ["cep", "cep"]] as const) {
       const m = validarFormato(f, emp[k]); if (m) e[k] = m;
     }
@@ -246,11 +255,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       const res = await fetch("/api/empresa", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(emp),
+        // O regime só vai quando mudou: o resto do cadastro salva mesmo sem Financeiro › Fiscal
+        body: JSON.stringify({ ...emp, regimeTributario: emp.regimeTributario && emp.regimeTributario !== (regimeTributario ?? "") ? emp.regimeTributario : undefined }),
       });
       // O erro do servidor cai no campo certo (CNPJ inválido ou de outra empresa, RT, CNAE…)
       if (!res.ok) { errosEmpresa.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
-      toast("Dados da empresa salvos.");
+      const { avisoRegime } = await res.json().catch(() => ({})) as { avisoRegime?: string };
+      if (avisoRegime) toast(avisoRegime, "info", undefined, 9000); else toast("Dados da empresa salvos.");
       marcarFormularioSalvo();
       router.refresh();
     } catch { errosEmpresa.definirGeral("Sem conexão. Tente de novo."); errosEmpresa.focar(); } finally { setSalvandoEmpresa(false); }
@@ -283,7 +294,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <h2 className="text-lg font-semibold text-ink">Dados da empresa</h2>
         </div>
 
+        {/* No computador, o índice fica preso ao lado do formulário, como no Conta Azul; no celular, em cima */}
+        <div className="lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-8 space-y-6 lg:space-y-0">
         <IndiceEmpresa />
+        <div className="space-y-6 min-w-0">
         <ResumoDeErros />
         {!podeEditar && <SomenteLeitura />}
         <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
@@ -348,31 +362,41 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           <FormGrid>
-            {/* Como a inscrição municipal: o regime se muda só em Dados fiscais, porque vale para as notas */}
-            <FormField label="Regime de tributação">
-              <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-regime-tributario>
-                <span className={regimeTributario ? "text-ink" : "text-ink-subtle"}>{regimeTributario ? LABEL_REGIME[regimeTributario as Regime] ?? regimeTributario : "Não informado"}</span>
-                {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700">Editar em Dados fiscais</Link>}
-              </p>
+            {/* O mesmo dado dos Dados fiscais, gravado pela mesma rotina: vale para as notas */}
+            <FormField label="Regime de tributação" name="regimeTributario" dica="O mesmo dos Dados fiscais: vale para as notas emitidas."
+              hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}>
+              {podeRegime && podeEditar
+                ? <CampoRegimeTributario value={emp.regimeTributario} onChange={(v) => updateEmp("regimeTributario", v)} />
+                : <p className={`min-h-[42px] flex items-center text-sm ${regimeTributario ? "text-ink" : "text-ink-subtle"}`} data-regime-tributario>{regimeTributario ? LABEL_REGIME[regimeTributario as Regime] ?? regimeTributario : "Não informado"}</p>}
             </FormField>
             <FormField label="E-mail" name="email" formato="email" required>
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
             </FormField>
           </FormGrid>
-          <div data-campos-timbre>
+          {/* Como no Conta Azul: Produto mostra a inscrição estadual, e Serviço, a municipal */}
+          <FormField label="Minha empresa vende" name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
+            <div className="flex flex-wrap gap-x-6 min-h-[42px] items-center" data-empresa-vende>
+              {([["vendeProduto", "Produto"], ["vendeServico", "Serviço"]] as const).map(([k, rotulo]) => (
+                <label key={k} className="inline-flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="w-4 h-4 accent-acento" checked={emp[k]} onChange={(e) => updateEmp(k, e.target.checked)} data-vende={k} />{rotulo}
+                </label>
+              ))}
+            </div>
+          </FormField>
+          {(emp.vendeProduto || emp.vendeServico) && <div data-campos-timbre>
             <FormGrid>
-              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+              {emp.vendeProduto && <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
                 <CampoInscricaoEstadual value={emp.inscricaoEstadual} onChange={(v) => updateEmp("inscricaoEstadual", v)} />
-              </FormField>
+              </FormField>}
               {/* CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais; aqui ela só aparece */}
-              <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+              {emp.vendeServico && <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
                 <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-inscricao-municipal>
                   <span className={initialEmpresa.inscricaoMunicipal ? "text-ink" : "text-ink-subtle"}>{initialEmpresa.inscricaoMunicipal || "Não informada"}</span>
                   {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700" data-editar-inscricao-municipal>Editar em Dados fiscais</Link>}
                 </p>
-              </FormField>
+              </FormField>}
             </FormGrid>
-          </div>
+          </div>}
           <FormGrid cols={3}>
             <FormField label="Telefone" name="telefone" formato="telefone">
               <PhoneInput value={emp.telefone} onChange={(e: any) => updateEmp("telefone", e.target.value)} placeholder="(00) 0000-0000" />
@@ -451,6 +475,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <FormSection title="Responsáveis técnicos" dica={DICA_RTS}>
           <ResponsaveisTecnicos inicial={tecnicosRt} podeEditar={permissoes.pode("equipes", "gerenciar")} podePrincipal={podeEditar} />
         </FormSection>
+        </div>
+        </div>
       </div></ErrosDoFormulario>}
 
       {/* ========== PREFERÊNCIAS, POR ASSUNTO ========== */}

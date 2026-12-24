@@ -9,7 +9,7 @@ import {
 } from "@/lib/utils";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
+import { CalendarCheck, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
@@ -17,6 +17,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Prisma } from "@prisma/client";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
@@ -97,7 +98,6 @@ export default async function MedicoesPage({
       {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
       <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><FileBarChart className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Faturas</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 relative">
@@ -112,6 +112,7 @@ export default async function MedicoesPage({
         </div>
       </div>
 
+      <PainelDaLista>
       <FiltrosMedicoes
         periodo={periodoTela(periodo)}
         resumoPedido={resumoPedido}
@@ -131,7 +132,7 @@ export default async function MedicoesPage({
               : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl
-              tela="medicoes"
+              tela="medicoes" colunasNoCabecalho
               cartoes={
                 <ul className="divide-y divide-surface-border" data-cartoes>
                   {medicoes.map((m) => {
@@ -208,6 +209,7 @@ export default async function MedicoesPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="faturas" />
         </div>
       </div>
+      </PainelDaLista>
     </div>
     </ListaUrl>
     <BarraAcoesMassa />

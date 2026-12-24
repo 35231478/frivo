@@ -88,14 +88,18 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
 
   return (
     <div className="space-y-3" data-secao-itens-kit>
-      {itens.map((it) => {
+      {itens.map((it, k) => {
         const p = produtoDe(it.produtoId);
         const total = it.produtoId ? valorTotalNoKit(conta(it), precos, metros) : null;
         const preco = precos.get(it.produtoId);
         return (
-          <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px_auto] gap-x-3 gap-y-2 items-end" data-item-kit>
-            <FormField label="Produto" required className="col-span-2 sm:col-span-1">
-              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={it.produtoId} onChange={(v) => patch(it._id, { produtoId: v })} nome="produtoId" disabled={somenteLeitura} semCriar />
+          <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px_auto] gap-x-3 gap-y-2 items-start" data-item-kit>
+            <FormField label="Produto" name={k === 0 ? "itensKit" : undefined} valor={it.produtoId} required className="col-span-2 sm:col-span-1">
+              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={it.produtoId} onChange={(v, p) => {
+                // O produto criado aqui entra na lista da seção: preço, unidade e as outras linhas passam a conhecê-lo
+                if (p && !produtos.itens.some((x) => x.id === p.id)) produtos.setItens((l) => [...l, p as ProdutoLista]);
+                patch(it._id, { produtoId: v });
+              }} nome="produtoId" disabled={somenteLeitura} />
             </FormField>
             <FormField label={`${it.escalaComprimento && comprimentoNum ? "Por metro" : "Quantidade"}${usoDoProduto(p) ? ` (${usoDoProduto(p)!.unidadeUso})` : p?.unidade ? ` (${p.unidade})` : ""}`} required>
               <QuantidadeUso produto={p} valor={it.quantidade} onValor={(q) => patch(it._id, { quantidade: q })} placeholder="1" disabled={somenteLeitura} data-quantidade-item />
@@ -103,11 +107,11 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
             <FormField label="Valor unitário (R$)">
               <Input inputMode="decimal" value={it.valorUnitario} onChange={(e) => patch(it._id, { valorUnitario: e.target.value })} placeholder={preco == null ? "0,00" : preco.toFixed(2).replace(".", ",")} disabled={somenteLeitura} data-valor-item />
             </FormField>
-            <div className="pb-2.5">
-              <p className="text-xs text-ink-muted">Valor total</p>
+            <div>
+              <p className="text-xs text-ink-muted mb-2.5 sm:mt-0.5 sm:mb-4">Valor total</p>
               <p className="text-sm font-medium tabular-nums text-ink" data-total-item>{total == null ? "—" : formatarMoeda(total)}</p>
             </div>
-            <div className="flex items-center justify-end gap-2 pb-2">
+            <div className="flex items-center justify-end gap-2 pt-5 sm:pt-7">
               {p && <ComportamentoDoProduto produto={p} />}
               {!somenteLeitura && (
                 <button type="button" onClick={() => trocar(itens.filter((x) => x._id !== it._id))} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label={`Remover ${p?.nome ?? "item"} do kit`}><Trash2 className="w-4 h-4" /></button>

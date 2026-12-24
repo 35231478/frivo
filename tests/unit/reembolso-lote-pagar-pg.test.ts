@@ -77,6 +77,13 @@ describe.skipIf(!URL_PG)("vários reembolsos pagos de uma vez pelo lote do Conta
     return (id: string) => `${escritorio.get(id)}/${app.get(id)}`;
   };
 
+  /** Os ids da lista com o filtro de reembolso (o "A pagar" e o "Histórico de pagamentos" do Field) */
+  const doFiltro = async (reembolso: string) => {
+    const r = await chamar("despesas-campo", "GET", {}, undefined, `?status=APROVADA&reembolso=${reembolso}`);
+    expect(r.json.total).toBe(r.json.despesas.length);
+    return r.json.despesas.map((d: { id: string }) => d.id).sort();
+  };
+
   let grupoAna = "", grupoBruno = "", contaEmpresa = "";
   const despesasAna: string[] = [];
   let despesaBruno = "";
@@ -142,6 +149,11 @@ describe.skipIf(!URL_PG)("vários reembolsos pagos de uma vez pelo lote do Conta
     const antes = await situacoes();
     expect([...despesasAna, despesaBruno].map(antes)).toEqual(Array(3).fill("PENDENTE/APROVADA"));
 
+    // a paga pela empresa não é reembolso: fora dos dois lados do filtro
+    const reembolsos = [...despesasAna, despesaBruno].sort();
+    expect(await doFiltro("a-pagar")).toEqual(reembolsos);
+    expect(await doFiltro("pago")).toEqual([]);
+
     const r = await lote({ acao: "baixar", ids: [grupoAna, grupoBruno, contaEmpresa], data: HOJE, formaPagamento: "PIX", contaBancariaId: "cbBanco" });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(r.json.feitas.map((f: { id: string }) => f.id).sort()).toEqual([grupoAna, grupoBruno].sort());
@@ -161,6 +173,8 @@ describe.skipIf(!URL_PG)("vários reembolsos pagos de uma vez pelo lote do Conta
 
     const depois = await situacoes();
     expect([...despesasAna, despesaBruno].map(depois)).toEqual(Array(3).fill("PAGO_TOTAL/REEMBOLSADA"));
+    expect(await doFiltro("a-pagar")).toEqual([]);
+    expect(await doFiltro("pago")).toEqual(reembolsos);
   });
 
   it("(b) a próxima despesa da Ana, aprovada depois do pagamento, abre outra conta de reembolso", async () => {
@@ -169,6 +183,7 @@ describe.skipIf(!URL_PG)("vários reembolsos pagos de uma vez pelo lote do Conta
     const r = await aprovar(id);
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(r.json.contaPagarId).not.toBe(grupoAna);
+    expect(await doFiltro("a-pagar")).toEqual([id]);
     const nova2 = await conta(r.json.contaPagarId);
     expect(nova2).toMatchObject({ status: "PENDENTE", tecnicoId: "tA", reembolsoTipo: "AGRUPADO" });
     expect(Number(nova2.saldoRestante)).toBe(15);

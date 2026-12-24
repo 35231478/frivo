@@ -99,7 +99,8 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
   // Chamado novo + pessoa ociosa → o painel abre sozinho (o foco fica onde está; Esc fecha como sempre)
   useVigiaDeSolicitacoes({
     ativo: permitido,
-    aoContar: setTotal,
+    // Outro despachante aceitou, recusou ou chegou outra: a lista aberta acompanha (sem mexer no aceite em preenchimento)
+    aoContar: (n) => { setTotal(n); if (aberta && !aceitando && itens && n !== itens.length) void carregar(); },
     aoNovo: () => setAberta(true),
   });
 
@@ -255,7 +256,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
             </header>
 
             {aceitando ? (
-              <AceitarNaGaveta id={aceitando} tiposOs={tiposOs} onVoltar={() => setAceitando(null)} onAceito={(id) => { setAceitando(null); removida(id); }} />
+              <AceitarNaGaveta id={aceitando} tiposOs={tiposOs} onVoltar={() => { setAceitando(null); void carregar(); }} onAceito={(id) => { setAceitando(null); removida(id); }} />
             ) : (<>
             <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-surface-alt/40">
               {erro && (
