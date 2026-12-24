@@ -224,6 +224,12 @@ describe("Inadimplentes: as ações", () => {
     expect(txt($("[data-evento-cobranca=COBRANCA_ENVIADA]"))).toContain("CR-3 · Ana · WhatsApp");
   });
 
+  it("a coluna Histórico explica o que traz", async () => {
+    await montar();
+    const th = [...document.querySelectorAll("thead th")].find((x) => txt(x).startsWith("Histórico"))!;
+    expect(th.querySelector("button")?.getAttribute("aria-label")).toMatch(/ajuda|histórico/i);
+  });
+
   it("Histórico que falha avisa", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
     await montar();
