@@ -12,12 +12,12 @@ import { prisma } from "@/lib/prisma";
  */
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { permissoes, role, empresaId } = session.user!;
 
   const completo = pode(permissoes, "configuracoes", "gerenciar", role);
   const resumido = pode(permissoes, "ordens", "visualizar", role) || pode(permissoes, "orcamentos", "visualizar", role);
-  if (!completo && !resumido) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!completo && !resumido) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const usuarios = await prisma.usuario.findMany({
     where: { empresaId, ativo: true },

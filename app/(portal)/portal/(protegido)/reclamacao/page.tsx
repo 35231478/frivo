@@ -10,7 +10,7 @@ import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { ReclamacaoForm } from "@/components/portal/reclamacao-form";
 
-export const metadata: Metadata = { title: "Portal — Registrar reclamação" };
+export const metadata: Metadata = { title: "Portal · Registrar reclamação" };
 export const dynamic = "force-dynamic";
 
 /**

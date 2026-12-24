@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   if (!(await compraFaltantesLigada(u.empresaId))) return NextResponse.json({ disponivel: false });
   const s = await situacaoDosFaltantes(u.empresaId, id);
-  if (!s) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!s) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   // Anotações 01/12: o aviso "faltam · a solicitar" e a ação só existem depois que o cliente aprova o orçamento
   if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return NextResponse.json({ disponivel: true, aguardandoAprovacao: true, podeSolicitar: false, faltantes: [] });
   return NextResponse.json({
@@ -44,8 +44,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(_req: NextRequest, { params }: Params) {
   const session = await auth();
   const u = session?.user;
-  if (!u) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!podeSolicitarCompraDoOrcamento(u)) return NextResponse.json({ erro: "Sem permissão para solicitar compra" }, { status: 403 });
+  if (!u) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+  if (!podeSolicitarCompraDoOrcamento(u)) return NextResponse.json({ erro: "Sem permissão para solicitar compra. Fale com o administrador." }, { status: 403 });
   for (const modulo of ["orcamentos", "compras", "estoque"]) {
     const semModulo = await exigirModuloNaApi(u.empresaId, modulo);
     if (semModulo) return semModulo;

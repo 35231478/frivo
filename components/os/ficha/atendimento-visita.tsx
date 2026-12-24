@@ -11,6 +11,7 @@ import type { EnvioTela } from "@/lib/relatorio-envio/server";
 import type { FotoGaleria } from "@/lib/os/galeria";
 import type { LinhaDaVisita } from "@/lib/os/ficha/atendimento";
 import { FILTROS_EQUIPAMENTO, LIMITE_LISTA, aDecidirDaVisita, contarEquipamentos, filtrarEquipamentos, type FiltroEquipamento } from "@/lib/os/ficha/os-grande";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * FICHA DA OS (parte 2): o ATENDIMENTO da visita, dentro do cartão dela. Cada equipamento como no app do técnico
@@ -31,7 +32,7 @@ export type AtendimentosDasVisitas = Record<string, LinhaDaVisita[] | "erro" | n
  * para o "Precisa de você" e o "N de M feitos" das visitas recolhidas. Recarrega a visita quando o status dela muda,
  * como antes.
  */
-export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: string; status: string }[]): AtendimentosDasVisitas {
+export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: string; status: string }[], tentativa = 0): AtendimentosDasVisitas {
   const [dados, setDados] = useState<AtendimentosDasVisitas>({});
   const chave = visitas.map((a) => `${a.id}:${a.status}`).join("|");
   useEffect(() => {
@@ -45,15 +46,17 @@ export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: s
     }
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [osId, chave]);
+  }, [osId, chave, tentativa]);
   return dados;
 }
 
-export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicionais, fotos, envio, onVerRelatorio }: {
+export function AtendimentoDaVisita({ osId, atividade, atendimento, onTentar, foco, adicionais, fotos, envio, onVerRelatorio }: {
   osId: string;
   atividade: { id: string; status: string };
   /** O atendimento desta visita (useAtendimentoDasVisitas) */
   atendimento: LinhaDaVisita[] | "erro" | null | undefined;
+  /** Lê de novo o atendimento das visitas (o "Tentar de novo" da falha) */
+  onTentar?: () => void;
   /** "Ver na visita" (Precisa de você): mostra a lista toda e rola até o equipamento */
   foco?: { equipamentoId: string; vez: number } | null;
   /** Os adicionais desta visita */
@@ -108,7 +111,7 @@ export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicio
 
   return (
     <div className="space-y-3" data-atendimento-visita={atividade.id}>
-      {erro && <p className="text-xs text-atrasado-texto" data-erro-atendimento>Não foi possível carregar o atendimento desta visita.</p>}
+      {erro && <ErroAoCarregar compacto oque="o atendimento desta visita" onTentar={onTentar} data-erro-atendimento />}
       {!linhas && !erro && <p className="text-xs text-ink-muted" aria-live="polite">Carregando o atendimento…</p>}
       {contagem && (
         <div className="space-y-2" data-filtros-equipamentos>
@@ -128,7 +131,7 @@ export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicio
             <input type="search" value={busca} onChange={(e) => { setBusca(e.target.value); setTodos(false); }} placeholder="Pesquisar sala, TAG ou QR" data-busca-equipamento
               className="w-full rounded-lg border border-surface-border bg-white pl-8 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-acento/30 focus:border-acento" />
           </label>
-          {filtradas.length === 0 && <p className="text-xs text-ink-muted" data-equipamentos-vazio>Nenhum equipamento com esse filtro.</p>}
+          {filtradas.length === 0 && <SemResultado compacto busca={busca.trim()} onLimpar={() => { setBusca(""); setFiltro("todos"); }} data-equipamentos-vazio />}
         </div>
       )}
       {linhas && visiveis.length > 0 && (

@@ -387,7 +387,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
-    try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
+    try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
     if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
     if (!r.ok && ehTotal(l)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
     const formato = deFormato.get(linha) ?? [];

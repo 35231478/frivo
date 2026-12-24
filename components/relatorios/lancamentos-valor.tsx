@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { dataBr } from "@/lib/financeiro/relacao-contas";
 import type { LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * A gaveta dos lançamentos que formam um valor de relatório (DRE, Visão de caixa e Fluxo de caixa): a soma no rodapé é o
@@ -47,10 +48,7 @@ export function GavetaLancamentosDoValor({ url, onFechar }: { url: string | null
         </div>
       ) : undefined}>
       {erro ? (
-        <div className="py-12 text-center space-y-3" role="alert" data-erro-valor>
-          <p className="text-sm text-ink">{erro}</p>
-          <button type="button" onClick={() => setTentativa((n) => n + 1)} className="btn-secondary">Tentar novamente</button>
-        </div>
+        <ErroAoCarregar oque="os lançamentos" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-valor />
       ) : !dados ? (
         <div className="space-y-2" aria-busy="true" aria-label="Carregando os lançamentos" data-carregando-valor>
           {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-9 rounded bg-surface-alt animate-pulse" />)}
@@ -64,7 +62,7 @@ export function GavetaLancamentosDoValor({ url, onFechar }: { url: string | null
             {url && dados.linhas.length > 0 && <ExportarRelatorio href={(formato) => `${url}&formato=${formato}`} />}
           </div>
           {dados.linhas.length === 0 ? (
-            <p className="py-10 text-center text-sm text-ink-muted" data-sem-lancamentos>Nenhum lançamento neste valor.</p>
+            <PrimeiraVez compacto frase="Nenhum lançamento neste valor." data-sem-lancamentos />
           ) : (
             <>
               <div className="max-md:hidden overflow-x-auto border border-surface-border rounded-lg">

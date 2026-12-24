@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, History, Loader2, RotateCcw, Send, Undo2 } fro
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { PEDIDO_MAX, type LadoDaLinha, type MantidaPrevia, type MudancaPrevia } from "@/lib/ia/orcamento/ajuste";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * FRIVO IA, FASE 3 (itens 6 e 7) — a aba "Ajustes" do "Elaborar com a IA": a pessoa pede a mudança em texto livre
@@ -35,7 +36,7 @@ const ROTULO_GRUPO: Record<GrupoMargem["grupo"], string> = { cliente: "Cliente",
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.") as Error & { precoTabela?: boolean };
+    const e = new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.") as Error & { precoTabela?: boolean };
     e.precoTabela = !!d?.precoTabela;
     throw e;
   }
@@ -154,7 +155,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       setEstado({ disponivel: !!d.disponivel, rascunho: !!d.rascunho, ajustes: d.ajustes ?? [], versoes: d.versoes ?? [], margemQueFecha: d.margemQueFecha ?? null });
       setErroCarga(null);
     } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir.");
+      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir. Tente de novo.");
     }
   }, [orcamentoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -170,7 +171,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       setEstado((s) => (s ? { ...s, ajustes: [d.ajuste, ...s.ajustes] } : s));
       setPedido("");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setPensando(null);
     }
@@ -191,7 +192,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       await carregar();
       return "ok";
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
       return (e as { precoTabela?: boolean }).precoTabela ? "motivo" : "erro";
     } finally {
       setOcupado(false);
@@ -210,7 +211,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       toast("Versão guardada.");
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setOcupado(false);
     }
@@ -225,13 +226,13 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       router.refresh();
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setOcupado(false);
     }
   }
 
-  if (erroCarga) return <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {erroCarga}</p>;
+  if (erroCarga) return <ErroAoCarregar compacto oque="os ajustes" motivo={erroCarga} onTentar={() => void carregar()} />;
   if (!estado) return <p className="flex items-center gap-2 text-sm text-ink-muted" role="status"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando</p>;
   const podePedir = podeEditar && estado.rascunho && estado.disponivel && !pensando;
 
@@ -314,7 +315,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
           </form>
         )}
         {estado.versoes.length === 0 ? (
-          <p className="text-sm text-ink-muted">Nenhuma versão guardada. Cada ajuste aplicado guarda a de antes.</p>
+          <PrimeiraVez compacto frase="Nenhuma versão guardada." texto="Cada ajuste aplicado guarda a de antes." />
         ) : (
           <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
             {estado.versoes.map((v) => (

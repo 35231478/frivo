@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const u = guard.session.user!;
   const { id } = await params;
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true, criadoEm: true } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   const linhas = await prisma.clienteAlteracao.findMany({
     where: { clienteId: id, empresaId: u.empresaId },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],

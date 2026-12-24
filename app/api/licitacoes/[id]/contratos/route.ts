@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const u = guard.session.user!;
   return responderLicitacao(async () => {
-    if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos.", 403);
+    if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos. Fale com o administrador.", 403);
     return { contratos: await contratosDoCliente(u.empresaId, id) };
   });
 }

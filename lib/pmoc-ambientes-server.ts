@@ -37,14 +37,14 @@ const rotulo = (a: { setor: string; nome: string }) => (a.setor ? `${a.setor} ·
 /** O plano desta empresa (404) que aceita mudança (inativo: 409) — a mesma regra dos equipamentos do plano */
 async function planoEditavel(pmocId: string, empresaId: string) {
   const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, ativo: true, clienteId: true } });
-  if (!p) throw new ErroAmbiente("PMOC não encontrado", 404);
+  if (!p) throw new ErroAmbiente("PMOC não encontrado. Atualize a página.", 404);
   if (!p.ativo) throw new ErroAmbiente("PMOC inativo: reative antes de editar.", 409);
   return p;
 }
 
 async function ambienteDoPlano(pmocId: string, id: string, empresaId: string) {
   const a = await prisma.pmocAmbiente.findFirst({ where: { id, pmocId, empresaId }, select: SELECT_AMBIENTE });
-  if (!a) throw new ErroAmbiente("Ambiente não encontrado", 404);
+  if (!a) throw new ErroAmbiente("Ambiente não encontrado. Atualize a página.", 404);
   return a;
 }
 

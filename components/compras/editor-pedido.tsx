@@ -173,7 +173,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
     try {
       const res = await gravarConferindoMudanca(editando ? `/api/pedidos-compra/${pedido.id}` : "/api/pedidos-compra", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível salvar o pedido."); return; }
+      if (!res.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível salvar o pedido. Tente de novo."); return; }
       if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();
       onSalvo(d);
     } catch { aba?.fechar(); setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

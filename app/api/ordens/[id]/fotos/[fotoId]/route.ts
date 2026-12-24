@@ -26,7 +26,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id, fotoId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const origem = req.nextUrl.searchParams.get("origem");
 
   let alvo: { atividadeId: string; detalhes: string } | null = null;
@@ -45,7 +45,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   } else {
     return NextResponse.json({ erro: "Diga de onde é a foto (execução ou serviço adicional)." }, { status: 400 });
   }
-  if (!alvo) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+  if (!alvo) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
 
   // Mesmas regras da execução: atividade aberta (e, no modo técnico, só as dele). É o ESCRITÓRIO: a regra do app de
   // "só quem lançou/tirou" (N8/N10, lib/execucao/autoria) não vale aqui
@@ -82,7 +82,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const corpo = await req.json().catch(() => null);
   if (corpo && "noRelatorio" in corpo) {
     const empresaId = session.user!.empresaId;
-    if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
     const r = await marcarNoRelatorio(empresaId, id, session.user!.id, { origem, fotoId, noRelatorio: corpo.noRelatorio });
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
     return NextResponse.json({ noRelatorio: r.noRelatorio });

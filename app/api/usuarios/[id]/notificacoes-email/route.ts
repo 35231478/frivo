@@ -22,7 +22,7 @@ async function carregar(params: Params["params"]) {
     where: { id, empresaId: eu.empresaId },
     select: { id: true, nome: true, role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
   });
-  if (!u) return { resposta: NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 }) };
+  if (!u) return { resposta: NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 }) };
   return { eu, u, tipos: tiposEmailDoUsuario(permissoesDoUsuario(u), u.role) };
 }
 

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const parsed = aditivoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratarMedicao(async () => NextResponse.json(await criarAditivo(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session), { verCusto: podeVerCustoDaObra(guard.session.user) }), { status: 201 }));
 }

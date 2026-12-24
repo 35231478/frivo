@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       r = await chamar("projetos", "POST", { corpo: corpo({ unidadeId: "u2" }) });
       expect([r.status, r.json.campos]).toEqual([400, { unidadeId: "O local não é deste cliente." }]);
       r = await chamar("projetos", "POST", { corpo: corpo({ clienteId: "cOutra", unidadeId: null }) });
-      expect([r.status, r.json.campos]).toEqual([404, { clienteId: "Cliente não encontrado." }]);
+      expect([r.status, r.json.campos]).toEqual([404, { clienteId: "Cliente não encontrado. Atualize a página." }]);
       r = await chamar("projetos", "POST", { corpo: corpo({ responsavelId: "uInativo" }) });
       expect(r.json.campos).toEqual({ responsavelId: "O responsável está inativo." });
       r = await chamar("projetos", "POST", { corpo: corpo({ dataFim: "2026-11-01" }) });
@@ -281,7 +281,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       const { id } = await criar();
       expect((await chamar("etapas", "POST", { id, corpo: etapa({ equipeId: null, tecnicoId: "tInativo" }) })).json.campos).toEqual({ tecnicoId: "O técnico está inativo." });
       expect((await chamar("etapas", "POST", { id, corpo: etapa({ tecnicoId: "tRita" }) })).json.campos).toEqual({ equipeId: "Escolha um técnico ou uma equipe, não os dois." });
-      expect((await chamar("etapas", "POST", { id, corpo: etapa({ tipoOsId: "toOutra" }) })).json.campos).toEqual({ tipoOsId: "Tipo de OS não encontrado." });
+      expect((await chamar("etapas", "POST", { id, corpo: etapa({ tipoOsId: "toOutra" }) })).json.campos).toEqual({ tipoOsId: "Tipo de OS não encontrado. Atualize a página." });
       expect((await chamar("etapas", "POST", { id, corpo: etapa({ peso: 120 }) })).json.campos).toEqual({ peso: "O peso vai de 0 a 100." });
       expect(await prisma.projetoEtapa.count({ where: { projetoId: id } })).toBe(0);
     });

@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { empresaId, email } = guard.session.user;
   const { id } = await params;
   const modelo = await prisma.emailTemplate.findFirst({ where: { id, empresaId }, select: { tipo: true } });
-  if (!modelo) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Preencha o assunto e o corpo do e-mail." }, { status: 400 });
   if (!email) return NextResponse.json({ erro: "O usuário não tem e-mail no cadastro." }, { status: 400 });
@@ -32,6 +32,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (motivo) return NextResponse.json({ erro: motivo, campo: "remetenteEmail" }, { status: 400 });
   }
   const r = await enviarTesteDoModelo(empresaId, email, { tipo: modelo.tipo, assunto: parsed.data.assunto, corpo: parsed.data.corpo, remetenteEmail: fixo });
-  if (!r.ok) return NextResponse.json({ erro: r.erro ?? "Não foi possível enviar o teste." }, { status: 422 });
+  if (!r.ok) return NextResponse.json({ erro: r.erro ?? "Não foi possível enviar o teste. Tente de novo." }, { status: 422 });
   return NextResponse.json({ ok: true, para: email });
 }
