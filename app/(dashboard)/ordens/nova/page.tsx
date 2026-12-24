@@ -242,8 +242,22 @@ export default function NovaOrdemPage() {
 
 
 
+  // O botão fica no alto; a atividade nova entra no fim da coluna e a tela rola até ela
+  function novaAtividade() {
+    const numero = outras.length + 2;
+    setOutras((l) => [...l, visitaNova(proximaChave.current++)]);
+    setTimeout(() => raizRef.current?.querySelector(`[data-visita-nova="${numero}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
+  }
+
+  // A OS criada entra no lugar do formulário no histórico: fechar a OS leva à lista (ou à tela de onde a pessoa veio),
+  // e não a um formulário em branco. Aberta direto (sem tela anterior), a lista de OS entra por baixo
+  function abrirCriada(id: string) {
+    if (window.history.length <= 1) { router.push(`/ordens/${id}`); return; }
+    router.replace(`/ordens/${id}`);
+  }
+
   async function salvar() {
-    if (criada) { router.push(`/ordens/${criada.id}`); return; }
+    if (criada) { abrirCriada(criada.id); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
@@ -295,7 +309,7 @@ export default function NovaOrdemPage() {
         // O que não subiu fica na tela, com o motivo e o "Tentar de novo"
         if (await enviarPara(os.id, arquivos)) return;
       }
-      router.push(`/ordens/${os.id}`);
+      abrirCriada(os.id);
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
 
@@ -533,7 +547,16 @@ export default function NovaOrdemPage() {
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
-        <FormSection title={`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}>
+        {/* Como no Field: o "Nova atividade" no alto da coluna, ao lado do título */}
+        <div className="space-y-4" data-form-secao>
+          <div className="flex items-center justify-between gap-3 pb-2 border-b border-surface-border">
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}</h3>
+            {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
+              <Button type="button" variant="secondary" onClick={novaAtividade} data-nova-atividade>
+                <Plus className="w-4 h-4" aria-hidden /> Nova atividade
+              </Button>
+            )}
+          </div>
           <div className="rounded-lg border border-surface-border p-4 space-y-4" data-visita-nova="1" role="group" aria-label="Atividade 1">
             <p className="text-sm font-semibold text-ink">Atividade 1</p>
             {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
@@ -567,12 +590,7 @@ export default function NovaOrdemPage() {
             <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
               onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
           ))}
-          {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
-            <Button type="button" variant="secondary" onClick={() => setOutras((l) => [...l, visitaNova(proximaChave.current++)])} data-nova-atividade>
-              <Plus className="w-4 h-4" aria-hidden /> Nova atividade
-            </Button>
-          )}
-        </FormSection>
+        </div>
         </div>
         </div>
 
