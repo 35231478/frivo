@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Sear
 import { Input } from "@/components/ui/input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar } from "@/components/ui/avisos";
+import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
 import { RespostasDoFormulario } from "@/components/os/ficha/formulario-respostas";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { FotoGaleria } from "@/lib/os/galeria";
@@ -46,7 +47,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
   const respostasRef = useRef<HTMLElement>(null);
   /** Há resposta alterada sem salvar no formulário aberto */
   const semSalvar = useRef(false);
-  const sairSemSalvar = async () => !semSalvar.current || confirmar({ titulo: "Sair sem salvar?", mensagem: "As respostas alteradas neste formulário serão perdidas.", confirmarTexto: "Sair sem salvar", cancelarTexto: "Continuar editando", perigo: true });
+  const sairSemSalvar = async () => !semSalvar.current || confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
