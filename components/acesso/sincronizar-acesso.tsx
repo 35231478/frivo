@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { algoDigitado, EVENTO_SESSAO_VENCIDA } from "@/lib/ui/algo-digitado";
 
 /** Na navegação dentro do sistema, confere de novo no máximo a cada 30 s. */
 export const INTERVALO_NAVEGACAO_MS = 30_000;
@@ -47,6 +48,8 @@ export function SincronizarAcesso({ mudou }: { mudou: boolean }) {
       if (!r.ok) return;
       gravarRenovada(Date.now());
       const sessao = await r.json().catch(() => undefined);
+      // Sessão encerrada com algo digitado na tela: a entrada abre por cima e nada se perde (components/acesso/entrar-de-novo)
+      if (sessao === null && algoDigitado()) { window.dispatchEvent(new Event(EVENTO_SESSAO_VENCIDA)); return; }
       // Sessão encerrada (usuário inativado, senha trocada): o layout leva para o login
       if (sessao === null || recarregar || sessao?.user?.acessoMudou === true) router.refresh();
     } catch {
