@@ -29,6 +29,7 @@ import { BoletoEmEspera, BoletoRecusado, emitirBoletoDaConta, ErroBoleto, motivo
 import { MSG_VOLTOU_RASCUNHO } from "@/lib/faturamento/desfazer-passo";
 import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
+import { EMPRESAS_JUNTAS, emFila } from "@/lib/rotinas/fila";
 
 const ABERTAS = ["PENDENTE", "AGUARDANDO", "PENDENCIA"] as const;
 const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true, nfNumero: true, nfseRascunho: { select: { excluidaEm: true } } } } } as const;
@@ -361,13 +362,13 @@ export async function processarExecucao(id: string, agora = new Date(), semMensa
   return resultado;
 }
 
-export type ResumoRotina = { contratos: number; novas: number; processadas: number; falhas: number; ocupadas: number };
+export type ResumoRotina = { contratos: number; novas: number; processadas: number; falhas: number; ocupadas: number; /** O prazo da rodada acabou antes destas: a parte seguinte continua */ faltam: number };
 
 /**
  * A rodada do dia (cron): 1) abre a execução da competência devida de cada contrato com faturamento
  * automático; 2) processa toda execução aberta cuja hora de tentar chegou.
  */
-export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string; semMensagem?: boolean } = {}): Promise<ResumoRotina> {
+export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string; semMensagem?: boolean; prazo?: number } = {}): Promise<ResumoRotina> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
@@ -423,12 +424,16 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
   const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(empresasAbertas, "financeiro"), "contratos"));
   const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
-  const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
-  for (const e of abertas) {
+  const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0, faltam: 0 };
+  // Várias empresas juntas; dentro da empresa, um contrato de cada vez (o número da fatura segue a ordem)
+  const porEmpresa = new Map<string, typeof abertas>();
+  for (const e of abertas) { const l = porEmpresa.get(e.empresaId); if (l) l.push(e); else porEmpresa.set(e.empresaId, [e]); }
+  const processar = async (e: (typeof abertas)[number]) => {
     const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }
-  }
+  };
+  await emFila([...porEmpresa.values()], EMPRESAS_JUNTAS, async (dela) => { const faltam = await emFila(dela, 1, processar, o.prazo); resumo.faltam += faltam; });
   return resumo;
 }
 

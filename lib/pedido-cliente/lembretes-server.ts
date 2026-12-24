@@ -132,7 +132,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
   });
   const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0, faltam: 0 };
   const porEmpresa = new Map<string, typeof clientes>();
-  for (const c of clientes) porEmpresa.set(c.empresaId, [...(porEmpresa.get(c.empresaId) ?? []), c]);
+  for (const c of clientes) { const l = porEmpresa.get(c.empresaId); if (l) l.push(c); else porEmpresa.set(c.empresaId, [c]); }
   const lembrar = async (c: (typeof clientes)[number]) => {
     const cfg = c.empresa.configuracao;
     try {
@@ -149,9 +149,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
       await falhaNaRotina(c.empresaId, e);
     }
   };
-  const faltaram: number[] = [];
-  await emFila([...porEmpresa.values()], EMPRESAS_JUNTAS, async (dela) => { faltaram.push(await emFila(dela, ENVIOS_JUNTOS, lembrar, op.prazo)); });
-  resumo.faltam = faltaram.reduce((a, b) => a + b, 0);
+  await emFila([...porEmpresa.values()], EMPRESAS_JUNTAS, async (dela) => { const faltam = await emFila(dela, ENVIOS_JUNTOS, lembrar, op.prazo); resumo.faltam += faltam; });
   resumo.itens = op.empresaId
     ? await prisma.pedidoClienteLembrete.count({ where: { empresaId: op.empresaId, enviadoEm: agora } })
     : await prisma.pedidoClienteLembrete.count({ where: { enviadoEm: agora } });
