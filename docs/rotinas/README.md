@@ -43,6 +43,17 @@ o que cada um faz, o que pode dar errado e o que acontece quando dá.
 8. **Mensagem sem segredo.** O erro guardado passa por `mensagemDoErro`, que troca `Bearer …` e `?token=` por `***`.
 9. **Fuso.** O horário do cron é UTC. A tela mostra o horário de Brasília. Contagem de dias usa dia civil de Brasília (`lib/fuso.ts`).
 
+## Tempo e fila (`lib/rotinas/tempo.ts`)
+
+- A Vercel corta a função aos 300 s, sem avisar. Aos 230 s a rodada para de começar trabalho.
+- O que faltou continua numa parte seguinte, que a própria rota chama com o segredo do cron (até 20 por dia).
+- A fila começa pela empresa há mais tempo sem vez. Se uma parte se perder, o dia seguinte começa por quem faltou.
+- Vários itens da mesma empresa com erro contam uma falha por rodada. A rodada completa sem erro limpa a falha anterior.
+- Fora do agendador (botão da tela), a função roda até o fim.
+- A conferência diária dos boletos segue numa rodada só e começa por outra empresa a cada dia.
+- Ficam sem partes: Reconciliar NFS-e (50 notas por rodada, e o sino também consulta), municípios, encerramentos e assinaturas.
+- Laço novo por empresa: `for (const id of await filaDoDia(ids))`. Lista de itens: `enquantoDerTempo(itens)`. Rota: `responderRotina("<id>", fn, req)`.
+
 ## Inventário
 
 Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica para depois (ver abaixo).

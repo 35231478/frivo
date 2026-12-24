@@ -8,6 +8,8 @@
  * O pedido gerado é um pedido como os outros ("Solicitado", número da empresa, histórico "Pedido criado") e aponta
  * para a regra (recorrencia_id).
  */
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { soEmUso } from "@/lib/rotinas/servidor";
@@ -195,6 +197,7 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
   for (const r of candidatas) {
     if (!ligadas.has(r.empresaId)) { resumo.puladas++; continue; }
     const proximaEm = dia(r.proximaEm)!;
+    if (!temTempo()) { ficouParaDepois(); continue; }
     if (!venceHoje({ ativo: r.ativo, proximaEm, fimEm: dia(r.fimEm) }, hoje)) { resumo.puladas++; continue; }
     const diaBase = diaBaseDaRegra(proximaEm, r.diaBase);
     const nova = proximaDepoisDe(proximaEm, hoje, r.frequencia as Frequencia, r.intervalo, diaBase);
@@ -211,6 +214,7 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
       if (gerou) resumo.geradas++; else resumo.puladas++;
     } catch (e) {
       resumo.erros.push({ id: r.id, erro: e instanceof Error ? e.message : String(e) });
+      await falhaNaRotina(r.empresaId, e);
     }
   }
   return resumo;

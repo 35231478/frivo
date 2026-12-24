@@ -9,6 +9,7 @@
  * - a NFS-e sai pela emissão de sempre (medição trancada; nota viva não deixa sair outra);
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { soEmUso } from "@/lib/rotinas/servidor";
 import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
@@ -425,7 +426,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(empresasAbertas, agora), "financeiro"), "contratos"));
   const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
-  for (const e of abertas) {
+  for (const e of enquantoDerTempo(abertas)) {
     const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }

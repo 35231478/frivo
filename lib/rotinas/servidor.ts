@@ -8,6 +8,7 @@
  *  - registrarAviso: o mesmo estado para os avisos que chegam de fora (PlugNotas, WhatsApp, Itaú).
  * Nada daqui derruba a rotina: se o registro falhar, a rotina segue (o erro vai ao console).
  */
+import { chamarContinuacao, comRelogio, filaDoDia, lerParte, MAX_PARTES_DA_ROTINA, relogioDaRodada, temTempo } from "@/lib/rotinas/tempo";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -150,6 +151,8 @@ function criarContexto(rotina: string, agora: () => Date): Contexto {
     falhas,
     async falhou(empresaId, erro) {
       const msg = mensagemDoErro(erro);
+      // Vários itens da mesma empresa com erro na mesma rodada: uma falha só ("falhou 3 vezes seguidas" são três rodadas)
+      if (falhas.some((f) => f.empresaId === empresaId)) return;
       falhas.push({ empresaId, erro: msg, tentativas: (erro as { tentativas?: number })?.tentativas ?? 1 });
       await marcarFalha(rotina, empresaId, msg, agora());
     },
@@ -158,11 +161,12 @@ function criarContexto(rotina: string, agora: () => Date): Contexto {
     },
     async porEmpresa(empresaIds, fn) {
       const saida = new Map();
-      for (const empresaId of await soAtivas(empresaIds)) {
+      for (const empresaId of await filaDoDia(await soAtivas(empresaIds))) {
         try {
           const { valor } = await comNovaTentativa(() => fn(empresaId));
           saida.set(empresaId, valor);
-          await ctx.deuCerto(empresaId);
+          // O tempo da parte acabou no meio desta empresa: ela volta na parte seguinte
+          if (temTempo()) await ctx.deuCerto(empresaId);
         } catch (e) {
           console.error(`[rotinas] ${rotina} empresa ${empresaId}`, mensagemDoErro(e));
           await ctx.falhou(empresaId, e);
@@ -323,10 +327,25 @@ export function textoDoAviso(a: Pick<AvisoRotina, "nome" | "vezes" | "motivo" | 
   return `${a.nome} falhou${a.vezes > 1 ? ` ${a.vezes} vezes seguidas` : ""}. ${a.motivo} ${a.acao}`;
 }
 
-/** A rota agendada inteira: roda a rotina com registro e trava, e responde (200, ou 500 quando a rodada falhou) */
-export async function responderRotina<T extends object>(id: IdRotina, fn: (ctx: Contexto) => Promise<T>) {
-  const { NextResponse } = await import("next/server");
-  const { status, corpo } = corpoDaRodada(await executarRotina(id, fn));
+/**
+ * A rota agendada inteira: roda a rotina com registro e trava, e responde (200, ou 500 quando a rodada falhou). Com `req`,
+ * o que não coube no tempo da função continua numa parte seguinte, chamada depois da resposta (lib/rotinas/tempo).
+ */
+export async function responderRotina<T extends object>(id: IdRotina, fn: (ctx: Contexto) => Promise<T>, req?: { url: string }) {
+  const { NextResponse, after } = await import("next/server");
+  const inicio = new Date();
+  const { parte, desde } = lerParte(req?.url);
+  const relogio = relogioDaRodada(id, parte, desde);
+  const rodada = await executarRotina(id, (ctx) => comRelogio(relogio, async () => {
+    const r = await fn(ctx);
+    // A rodada foi até o fim: a empresa que tinha falhado antes e não falhou agora sai do aviso, mesmo sem nada a fazer hoje
+    if (!relogio.faltam) await semDerrubar("recuperadas", () => prisma.rotinaEstado.updateMany({
+      where: { rotina: id, falhasSeguidas: { gt: 0 }, ultimaFalhaEm: { lt: desde ?? inicio } }, data: { ultimoOkEm: new Date(), falhasSeguidas: 0 },
+    }));
+    return relogio.faltam || parte > 1 ? { ...r, parte, faltam: relogio.faltam } : r;
+  }));
+  if (req && relogio.faltam && parte < MAX_PARTES_DA_ROTINA) after(() => chamarContinuacao(ROTINAS[id].caminho, parte + 1, desde ?? inicio));
+  const { status, corpo } = corpoDaRodada(rodada);
   return NextResponse.json(corpo, { status });
 }
 
