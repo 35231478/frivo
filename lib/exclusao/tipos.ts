@@ -25,4 +25,4 @@ export type TipoExcluivel = keyof typeof TIPOS_EXCLUIVEIS;
 export const ehTipoExcluivel = (t: string): t is TipoExcluivel => Object.prototype.hasOwnProperty.call(TIPOS_EXCLUIVEIS, t);
 
 /** O que a tela recebe antes de perguntar */
-export type PreviaExclusao = { podeExcluir: boolean; motivo: string | null; /** O que sai junto (ex.: a entrada no estoque e as contas da compra) */ leva?: string | null };
+export type PreviaExclusao = { podeExcluir: boolean; motivo: string | null; /** O que sai junto (ex.: a entrada no estoque e as contas da compra) */ leva?: string | null; /** O que continua (ex.: a NF da compra), em frase pronta */ fica?: string | null };
