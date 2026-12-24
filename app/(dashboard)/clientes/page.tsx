@@ -224,7 +224,7 @@ export default async function ClientesPage({
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>
     <div className="space-y-3">
-      <TopoListaClientes podeCriar={podeCriar} marcadores={marcadores} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} lugares={lugares} />
+      <TopoListaClientes podeCriar={podeCriar} marcadores={marcadores} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} lugares={lugares}>
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {/* Celular: um cartão por cliente */}
@@ -258,7 +258,7 @@ export default async function ClientesPage({
         </ul>
         <TabelaProUrl
           vazia={vazia}
-          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
+          tela="clientes" padrao="nome" colunasNoCabecalho atributos={{ "data-tabela-clientes": true }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
@@ -308,9 +308,9 @@ export default async function ClientesPage({
                   </span>
                 ),
                 perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>,
-                documento: <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} />,
+                documento: c.cpfCnpj?.trim() ? <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} /> : VAZIO,
                 email: <EmailDaLinha email={c.email} />,
-                telefone: fone ? <LinkTelefone fone={fone} /> : null,
+                telefone: fone ? <LinkTelefone fone={fone} /> : VAZIO,
                 situacao: <Situacao ativo={c.ativo} />,
                 primeiraVisita: <DiaDaVisita dia={visitasDe(c.id).primeira} />,
                 ultimaVisita: <DiaDaVisita dia={visitasDe(c.id).ultima} />,
@@ -332,6 +332,7 @@ export default async function ClientesPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="cadastros" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
+      </TopoListaClientes>
     </div>
     </ListaUrl>
     <BarraAcoesMassa lugar="celular" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} />
@@ -365,7 +366,7 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
       documento: f.documento ? <CopiarDocumento documento={f.documento} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} /> : VAZIO,
       email: <EmailDaLinha email={f.email} />,
       situacao: <Situacao ativo={f.ativo} />,
-      telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : null,
+      telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : VAZIO,
       primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: f.marcadores.length ? <MarcadoresNaLista marcadores={f.marcadores.map((v) => v.marcador)} /> : VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
       acoes: <AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>,
     },

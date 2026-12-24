@@ -17,6 +17,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { chaveHojeBR } from "@/lib/fuso";
 import { somarDia } from "@/lib/linha-do-tempo/regras";
 import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -53,6 +54,8 @@ function Situacao({ a }: { a: LinhaAtividade }) {
 }
 
 const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
+/** Os nomes de um filtro de várias escolhas (os valores vêm separados por vírgula) */
+const rotulosDe = (opcoes: OpcaoBusca[], valor: string) => valor.split(",").filter(Boolean).map((v) => rotuloDe(opcoes, v)).join(", ");
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 const etiquetaPeriodo = (de: string, ate: string) =>
   de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
@@ -140,7 +143,8 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const filtros: FiltroDef[] = [
     { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="O número da OS ou parte dele" rotulo="Identificador" /> },
     { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Um trecho da descrição da OS" rotulo="Descrição" /> },
-    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`, render: () => <BuscaSelect value={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v || null })} options={opcoes.tiposOs ?? []} placeholder="Todos" /> },
+    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotulosDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`,
+      render: () => <FiltroEscolhas opcoes={opcoes.tiposOs ?? []} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
     { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
     { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
     { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (

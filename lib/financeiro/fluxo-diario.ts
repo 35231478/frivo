@@ -45,6 +45,8 @@ export interface TotaisFluxo {
 export interface FluxoDiario {
   /** O saldo no fim do dia anterior ao mês */
   saldoAnterior: number;
+  /** O saldo inicial das contas que começam no mês: não é recebimento nem anterior, e sem ele a soma não fecha */
+  saldoInicial: number;
   dias: DiaFluxo[];
   totais: TotaisFluxo;
   /** O saldo no fim do último dia (projetado, se o mês ainda não acabou) */
@@ -72,7 +74,7 @@ export function montarFluxoDiario(e: Pick<Extrato, "saldoAnterior" | "linhas">, 
   }
   const total = { recebimentos: 0, pagamentos: 0, transferenciasEntrada: 0, transferenciasSaida: 0 };
   const lista: DiaFluxo[] = [];
-  let saldo = cent(e.saldoAnterior);
+  let saldo = cent(e.saldoAnterior), inicial = 0;
   for (let d = dias.de; d <= dias.ate; d = diaMais(d, 1)) {
     const soma = { recebimentos: 0, pagamentos: 0, transferenciasEntrada: 0, transferenciasSaida: 0 };
     const linhas = porDia.get(d) ?? [];
@@ -81,6 +83,7 @@ export function montarFluxoDiario(e: Pick<Extrato, "saldoAnterior" | "linhas">, 
       saldo += l.tipo === "ENTRADA" ? v : -v;
       const col = colunaDaLinha(l);
       if (col) soma[col] += v;
+      else inicial += l.tipo === "ENTRADA" ? v : -v;
     }
     for (const k of Object.keys(soma) as (keyof TotaisFluxo)[]) total[k] += soma[k];
     lista.push({
@@ -91,7 +94,7 @@ export function montarFluxoDiario(e: Pick<Extrato, "saldoAnterior" | "linhas">, 
     });
   }
   return {
-    saldoAnterior: e.saldoAnterior, dias: lista, saldoFinal: reais(saldo), vazio: lista.every((d) => d.movimentos === 0),
+    saldoAnterior: e.saldoAnterior, saldoInicial: reais(inicial), dias: lista, saldoFinal: reais(saldo), vazio: lista.every((d) => d.movimentos === 0),
     totais: {
       recebimentos: reais(total.recebimentos), pagamentos: reais(total.pagamentos),
       transferenciasEntrada: reais(total.transferenciasEntrada), transferenciasSaida: reais(total.transferenciasSaida),

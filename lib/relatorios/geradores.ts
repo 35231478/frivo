@@ -39,6 +39,7 @@ import { ladosDaPosicao, posicaoDaEmpresa } from "@/lib/financeiro/posicao-conta
 import { tabelaRetencoes } from "@/lib/financeiro/relatorio-retencoes";
 import { relatorioRetencoesDaEmpresa } from "@/lib/financeiro/relatorio-retencoes-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { podeVerFolha } from "@/lib/financeiro/sigilo-folha";
 import { arquivoSituacaoContratos, tabelaSituacaoContratos } from "@/lib/financeiro/situacao-contratos";
 import { situacaoContratosDaEmpresa } from "@/lib/financeiro/situacao-contratos-server";
 import { arquivoSituacaoOrcamentos, tabelaSituacaoOrcamentos } from "@/lib/financeiro/situacao-orcamentos";
@@ -111,8 +112,8 @@ const GERADORES: Record<string, Gerador> = {
     const r = await impostosNotasDaEmpresa(empresaId, sp, agora);
     return [tabelaImpostosNotas(r, { rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, situacao: r.situacao, cliente: r.cliente?.nome ?? null, arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes) })];
   },
-  margem: async ({ empresaId, sp, agora }) => {
-    const m = await margemDaEmpresa(empresaId, sp, agora);
+  margem: async ({ empresaId, sp, agora, quem }) => {
+    const m = await margemDaEmpresa(empresaId, sp, agora, undefined, podeVerFolha(quem));
     return [tabelaMargem(m, { rotuloPeriodo: m.periodo.rotulo, arquivo: arquivoMargem(m.visao, m.periodo.dias, m.periodo.mes) })];
   },
   "vendas-clientes": async ({ empresaId, sp, agora }) => {
