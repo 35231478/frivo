@@ -1092,7 +1092,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
   },
   "unidades-medida": {
-    entidade: "unidades-medida", modelo: "unidadeMedida", singular: "unidade de medida", plural: "unidades de medida", feminino: true,
+    entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
     busca: ["nome", "sigla"],
@@ -1112,7 +1112,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }),
   },
   "locais-estoque": {
-    entidade: "locais-estoque", modelo: "localEstoque", singular: "local de estoque", plural: "locais de estoque",
+    entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
@@ -1211,7 +1211,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }),
   },
   "tipos-os": {
-    clonavel: true, entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",
+    clonavel: true, entidade: "tipos-os", modelo: "tipoOs", massa: true, singular: "tipo de OS", plural: "tipos de OS",
     // Catálogo lido nas telas de OS, orçamento, contrato e cliente: qualquer usuário logado lê; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/tipos-os",
     busca: ["nome", "descricao"],
@@ -1347,7 +1347,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
 
   "motivos-pausa": {
-    entidade: "motivos-pausa", modelo: "motivoPausa", singular: "motivo de pausa", plural: "motivos de pausa",
+    entidade: "motivos-pausa", modelo: "motivoPausa", massa: true, singular: "motivo de pausa", plural: "motivos de pausa",
     // O técnico escolhe ao pausar a atividade no app. Impedimento avisa o escritório e permite encerrar a visita como
     // "Não concluída"; intervalo (almoço) só para o relógio. Ler: qualquer usuário logado; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/motivos-pausa",
@@ -1407,7 +1407,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
 
   "os-marcadores": {
-    entidade: "os-marcadores", modelo: "osMarcador", singular: "marcador", plural: "marcadores",
+    entidade: "os-marcadores", modelo: "osMarcador", massa: true, singular: "marcador", plural: "marcadores",
     // As etiquetas da OS (Dados da OS › Marcadores; o filtro "Marcador" da lista). Também nascem na própria OS
     // ("+ Adicionar"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/marcadores",
@@ -1421,7 +1421,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
 
   "classificacoes-atividade": {
-    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", singular: "classificação", plural: "classificações", feminino: true,
+    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", massa: true, singular: "classificação", plural: "classificações", feminino: true,
     // A classificação da atividade (Dados da atividade › Classificação). Também nasce na própria OS ("+ Nova
     // classificação"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/classificacoes",

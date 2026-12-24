@@ -127,6 +127,24 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     const v = await chamar("veiculos", "POST", {}, { placa: "XYZ-0002", modelo: "Furgão", quilometragemAtual: "45.000" });
     expect((await prisma.veiculo.findUnique({ where: { id: v.j.id } })).quilometragemAtual).toBe(45000);
   });
+
+  it("ações em lote nos cadastros simples: inativa, reativa e respeita a trava do local padrão", async () => {
+    const lote = (entidade: string, acao: string, ids: string[]) => chamar("acoes-massa", "POST", {}, { entidade, acao, ids });
+    for (const [e, corpo] of [["tipos-os", {}], ["motivos-pausa", { tipo: "INTERVALO" }], ["unidades-medida", { sigla: "lt9" }], ["locais-estoque", {}], ["os-marcadores", { cor: "#112233" }], ["classificacoes-atividade", {}]] as const) {
+      const r = await criar(e, { nome: `Lote ${e}`, ...corpo });
+      expect(r.s, `${e} ${JSON.stringify(r.j)}`).toBe(201);
+      for (const acao of ["inativar", "reativar"]) {
+        const l = await lote(e, acao, [idDe(r.j)]);
+        expect(l.j?.resumo?.feitas, `${e} ${acao} ${JSON.stringify(l.j)}`).toBe(1);
+      }
+    }
+    const padrao = await prisma.localEstoque.findFirst({ where: { empresaId: "e1", padrao: true } });
+    expect((await lote("locais-estoque", "inativar", [padrao.id])).j.resumo.feitas).toBe(0);
+    // Outra empresa: o id não é encontrado
+    const deFora = await prisma.osMarcador.create({ data: { empresaId: "e2", nome: "De fora", cor: "#000000" } });
+    await lote("os-marcadores", "inativar", [deFora.id]);
+    expect((await prisma.osMarcador.findUnique({ where: { id: deFora.id } })).ativo).toBe(true);
+  });
 });
 
 describe("Leitura de número nos formulários", () => {
