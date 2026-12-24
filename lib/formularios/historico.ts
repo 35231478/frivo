@@ -53,7 +53,9 @@ export function mudancaDasPerguntas(antes: readonly PerguntaHistorico[], depois:
 export interface VinculoHistorico { tipoEquipamento: string; tipoOs: string; obrigatorioConcluir: boolean; obrigatorioImpedimento: boolean }
 const linhasDoVinculo = (v: VinculoHistorico) => [
   `Tipo de equipamento: ${v.tipoEquipamento}`, `Tipo de OS: ${v.tipoOs}`,
-  `Obrigatório ao concluir: ${simNao(v.obrigatorioConcluir)}`, `Obrigatório ao impedir: ${simNao(v.obrigatorioImpedimento)}`,
+  `Obrigatório ao concluir: ${simNao(v.obrigatorioConcluir)}`,
+  // "Ao impedir" não tem efeito nem tela: só entra quando está gravado
+  ...(v.obrigatorioImpedimento ? ["Obrigatório ao impedir: Sim"] : []),
 ];
 
 export function mudancaDoVinculo(antes: VinculoHistorico | null, depois: VinculoHistorico | null): EntradaHistorico | null {

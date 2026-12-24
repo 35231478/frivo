@@ -1339,6 +1339,8 @@ export const clienteContextoSchema = clienteSchema.pick({
   nome: true, nomeFantasia: true, observacoes: true,
   // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
   tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
+  // Licitações › Execução: marcar o órgão já cadastrado como órgão público
+  orgaoPublico: true,
 }).partial().strict();
 export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, telefone: true, email: true }).partial().strict();
 export const unidadeContextoSchema = unidadeSchema

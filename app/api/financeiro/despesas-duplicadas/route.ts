@@ -25,6 +25,6 @@ export async function POST(req: NextRequest) {
   if (folha) return folha;
   const r = await marcarNaoDuplicadas(u.empresaId, [...new Set(parsed.data.contas)], u.id ?? null);
   // Menos de duas contas da empresa: nada a comparar (outra empresa, ou cancelada no meio do caminho)
-  if (r.encontradas < 2) return NextResponse.json({ erro: "Contas não encontradas." }, { status: 404 });
+  if (r.encontradas < 2) return NextResponse.json({ erro: "Contas não encontradas. Atualize a página." }, { status: 404 });
   return NextResponse.json({ marcadas: r.marcadas });
 }

@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
-import { conferirConfigPreco, precoPeloCusto, type ConfigPreco } from "@/lib/ia/orcamento/preco";
+import { CONFIG_PRECO_PADRAO, conferirConfigPreco, precoPeloCusto, type ConfigPreco } from "@/lib/ia/orcamento/preco";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
@@ -16,7 +17,7 @@ import { numeroDigitado } from "@/lib/forms/erros";
  * pode ver custo de compra; sem Configurações › gerenciar, só leitura.
  */
 
-const DICA = "Preço = custo ÷ (1 − margem − impostos), com o custo médio do material e o custo-hora da equipe. Sem custo, o preço fica em branco; o preço entra como rascunho para conferir.";
+const DICA = "Só sugere o preço das linhas lidas dos documentos, na aba Materiais e serviços do orçamento. O item digitado não muda. Preço = custo ÷ (1 − margem − impostos), com o custo médio do material e o custo-hora da equipe. Sem custo, o preço fica em branco; o preço entra como rascunho para conferir.";
 
 const paraTexto = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 const lerNumero = (s: string): number | null => (s.trim() ? numeroDigitado(s) ?? NaN : null);
@@ -75,7 +76,11 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
       </fieldset>
       {msg && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-preco-custo>{msg}</div>}
       {podeEditar && (
-        <div className="flex justify-end pt-2 border-t border-surface-linha">
+        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-linha">
+          <VoltarAoPadrao aplicar={() => {
+            const d = CONFIG_PRECO_PADRAO;
+            setMargem(paraTexto(d.margemPct)); setImpostos(paraTexto(d.impostosPct)); setKm(paraTexto(d.custoKm)); setVisita(paraTexto(d.custoVisita)); setMsg(null);
+          }} />
           <Button onClick={salvar} loading={salvando} disabled={!!problema} data-salvar-preco-custo>Salvar preço pelo custo</Button>
         </div>
       )}

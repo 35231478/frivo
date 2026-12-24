@@ -152,7 +152,7 @@ describe("rotina: competência devida e tentativas (D7)", () => {
     expect(mensagemDeErro(conector)).toBe("banco indisponível no momento");
     expect(mensagemDeErro(new Error("Uma OS do contrato entrou em outra medição enquanto esta era montada."))).toBe("Uma OS do contrato entrou em outra medição enquanto esta era montada.");
     expect(mensagemDeErro(new Error("linha 1\n  linha final  "))).toBe("linha final");
-    expect(mensagemDeErro(null)).toBe("Erro inesperado.");
+    expect(mensagemDeErro(null)).toBe("Não foi possível concluir. Tente de novo.");
     expect(mensagemDeErro(new Error("x".repeat(400)))).toHaveLength(300);
   });
 

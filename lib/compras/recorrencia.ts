@@ -58,7 +58,7 @@ export function textoFrequencia(f: Frequencia, intervalo: number): string {
   return `A cada ${intervalo * 15} dias`;
 }
 
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.");
 const num = (min: number, max: number, msg: string) => z.preprocess((v) => (typeof v === "string" ? Number(v.replace(",", ".")) : v), z.number({ invalid_type_error: msg }).finite(msg).min(min, msg).max(max, msg));
 
 export const recorrenciaSchema = z.object({
@@ -75,11 +75,11 @@ export const recorrenciaSchema = z.object({
   itens: z.array(z.object({
     produtoId: z.string().max(64).nullable().optional(),
     descricao: z.string().trim().min(1, "Descreva o item.").max(300),
-    quantidade: num(0.01, 1_000_000, "Quantidade inválida."),
+    quantidade: num(0.01, 1_000_000, "Quantidade inválida. Confira o campo."),
     unidade: z.string().trim().min(1).max(10).default("un"),
-    valorEstimado: z.preprocess((v) => (v === "" || v === undefined ? null : v), num(0, 10_000_000, "Valor inválido.").nullable()),
+    valorEstimado: z.preprocess((v) => (v === "" || v === undefined ? null : v), num(0, 10_000_000, "Valor inválido. Confira o campo.").nullable()),
   })).min(1, "Inclua pelo menos um item.").max(200),
 }).superRefine((d, ctx) => {
-  if (d.fimEm && d.fimEm < d.proximaEm) ctx.addIssue({ code: "custom", path: ["fimEm"], message: "O fim não pode ser antes da próxima data." });
+  if (d.fimEm && d.fimEm < d.proximaEm) ctx.addIssue({ code: "custom", path: ["fimEm"], message: "O fim não pode ser antes da próxima data. Confira as datas." });
 });
 export type DadosRecorrencia = z.infer<typeof recorrenciaSchema>;

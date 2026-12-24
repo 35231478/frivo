@@ -104,7 +104,7 @@ export async function salvarVariacoes(empresaId: string, produtoId: string, entr
         continue;
       }
       const quantidade = pedido?.quantidade ?? 0;
-      if (quantidade > 0 && !o.podeLancar) throw new ErroVariacao(403, "Sem permissão para lançar a quantidade em estoque.");
+      if (quantidade > 0 && !o.podeLancar) throw new ErroVariacao(403, "Sem permissão para lançar a quantidade em estoque. Fale com o administrador.");
       if (quantidade > 0 && !pai.controlaEstoque) throw new ErroVariacao(400, "Produto que não controla estoque não recebe quantidade.");
       const nova = await criarProdutoComCodigo(empresaId, (codigo, t) => t.produto.create({
         data: {

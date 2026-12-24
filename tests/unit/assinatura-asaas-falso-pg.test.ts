@@ -787,7 +787,7 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(await prisma.empresa.findUnique({ where: { id: e } })).toMatchObject({ email: "edados@ficticia.exemplo", nome: "Dados Novos Ltda (fictícia)" });
     expect((await ass(e))!.emailCobranca).toBe("financeiro@ficticia.exemplo");
 
-    expect(await cliente(e, { ...corpo, cnpj: "11.222.333/0001-00" })).toMatchObject({ status: 400, d: { campos: { cnpj: "CNPJ inválido." } } });
+    expect(await cliente(e, { ...corpo, cnpj: "11.222.333/0001-00" })).toMatchObject({ status: 400, d: { campos: { cnpj: "CNPJ inválido: confira os dígitos." } } });
     await prisma.empresa.create({ data: { id: "eOcupa", nome: "Outra (fictícia)", cnpj: "11.222.333/0001-81", email: "o@ficticia.exemplo" } });
     expect(await cliente(e, { ...corpo, cnpj: "11222333000181" })).toMatchObject({ status: 409, d: { campos: { cnpj: expect.any(String) } } });
     expect(await cliente(e, { ...corpo, emailCobranca: "sem-arroba" })).toMatchObject({ status: 400, d: { campos: { emailCobranca: "E-mail inválido: confira o endereço." } } });

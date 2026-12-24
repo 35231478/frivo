@@ -1,5 +1,6 @@
 import { LABEL_MEDIDA_TESTE, medidasPresentes } from "@/lib/projetos/teste-pressao";
 import type { Metadata } from "next";
+import { formatarDocumento } from "@/lib/documento";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
@@ -44,7 +45,7 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink truncate">{t.empresa.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[t.empresa.cnpj && `CNPJ ${t.empresa.cnpj}`, t.empresa.telefone, t.empresa.email].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-ink-muted truncate">{[t.empresa.cnpj && `CNPJ ${formatarDocumento(t.empresa.cnpj)}`, t.empresa.telefone, t.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <a href={`/obra/termo/${token}/pdf`} target="_blank" rel="noopener noreferrer" data-baixar-termo

@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
     expect(foraDe(pv)[2]).toMatch(/^Já lançada: CR-.* \(mesmo cliente, código de referência e vencimento\)/);
     const r2 = await importar(planilha);
     expect(r2.status).toBeGreaterThanOrEqual(400);
-    expect(r2.json.erro).toBe("Nada a gravar: tudo já está no Frivo."); // tudo já lançado: não é "corrija a planilha"
+    expect(r2.json.erro).toBe("Nada para importar: tudo já está no Frivo."); // tudo já lançado: não é "corrija a planilha"
     expect(await prisma.contaReceber.count()).toBe(3);
     // O mesmo código com outro vencimento (outra parcela do pedido) entra
     expect((await importar(csv([CAB, L({ codigo_de_referencia: "ped-1", vencimento: "10/02/2027" })]))).json.criados).toBe(1);

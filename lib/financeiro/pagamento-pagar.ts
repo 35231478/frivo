@@ -65,7 +65,7 @@ export function conferirEncargosPagamento(valor: number, saldo: number, e: { jur
   const jm = centavos(Number(e.jurosMulta ?? 0));
   const multa = centavos(Number(e.multa ?? 0));
   const desconto = centavos(Number(e.desconto ?? 0));
-  if (jm < 0 || multa < 0 || desconto < 0) return { status: 400, erro: "Juros, multa e desconto não podem ser negativos." };
+  if (jm < 0 || multa < 0 || desconto < 0) return { status: 400, erro: "Juros, multa e desconto não podem ser negativos. Informe zero ou mais." };
   if (multa > jm) return { status: 400, erro: "A multa é parte de juros e multa: não pode passar deles." };
   if (desconto === 0) {
     const juros = jurosMultaDoPagamento(valor, saldo);
@@ -116,6 +116,6 @@ export function textoDoEstorno(p: { estornadoEm?: Date | string | null; estornad
 export function motivoNaoEstornarPagamento(conta: { status: string }, p?: PagamentoEstorno | null): string | null {
   if (conta.status === "CANCELADO") return "Conta cancelada: o estorno não se aplica.";
   if (!p) return "Pagamento não encontrado. Atualize a página.";
-  if (p.estornadoEm) return "Este pagamento já foi estornado.";
+  if (p.estornadoEm) return "Este pagamento já foi estornado. Atualize a página.";
   return null;
 }

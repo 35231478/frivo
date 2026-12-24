@@ -22,6 +22,15 @@ async function emLotes<T>(ids: readonly string[], ler: (lote: string[]) => Promi
   return todos;
 }
 
+/**
+ * A ocorrência que o TÉCNICO registrou no serviço (Desempenho e Comissões usam a mesma definição). A ocorrência
+ * automática da OS ("OS") é o problema RELATADO pelo cliente, não algo que o técnico registrou. A RECLAMAÇÃO do cliente
+ * ligada à OS também não (tipo vazio é ocorrência antiga, que continua contando).
+ */
+export const ocorrenciaDoTecnico = (empresaId: string) => (
+  { empresaId, ativo: true, origem: { not: "OS" }, AND: [{ OR: [{ tipo: null }, { tipo: { not: "RECLAMACAO" } }] }] } satisfies Prisma.PmocOcorrenciaWhereInput
+);
+
 export interface Faixa { gte?: Date; lt?: Date }
 interface OsQueVoltou { id: string; numero: string; criadoEm: Date }
 export interface Retorno {
@@ -84,9 +93,7 @@ export async function retornosNoEquipamento(empresaId: string, p: { faixa: Faixa
   // O serviço anterior que REGISTROU o problema: a OS que veio depois não é retorno
   const atividadeIds = [...new Set(candidatos.map((c) => c.origem.atividadeId))];
   const osIds = [...new Set(candidatos.map((c) => c.origem.atividade.ordemServicoId))];
-  // A ocorrência automática da OS ("OS") é o problema RELATADO pelo cliente, não algo que o técnico registrou. A
-  // RECLAMAÇÃO do cliente ligada à OS também não (tipo vazio é ocorrência antiga, que continua contando).
-  const doTecnico = { empresaId, ativo: true, origem: { not: "OS" }, OR: [{ tipo: null }, { tipo: { not: "RECLAMACAO" } }] } satisfies Prisma.PmocOcorrenciaWhereInput;
+  const doTecnico = ocorrenciaDoTecnico(empresaId);
   const daOcorrencia = { atividadeId: true, ordemServicoId: true, equipamentoId: true } as const;
   const [atencoes, porAtividade, porOs, adicionais] = await Promise.all([
     emLotes(atividadeIds, (lote) => prisma.checklistResposta.findMany({ where: { atividadeId: { in: lote }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } })),

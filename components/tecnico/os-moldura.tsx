@@ -27,6 +27,7 @@ import { localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { PerguntarDaOs } from "@/components/tecnico/perguntar";
 import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -515,6 +516,7 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false, p
     <>
       {pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      <PerguntarDaOs atividadeId={x.atividade.id} className={ITEM_MENU_OS} aoFechar={fechar} />
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
       {concluir && (
         <button type="button" onClick={() => { fechar(); concluir(); }} data-concluir-atividade data-ultimo-do-menu className={ITEM_MENU_OS}>

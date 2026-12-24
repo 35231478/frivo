@@ -248,7 +248,7 @@ describe("menu ⋮ por situação", () => {
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
     expect(ids).toEqual(["boleto-pdf", "cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar"]);
     expect(desabilitado("cancelar")).toBe(true);
-    expect(motivo("cancelar")).toBe("Conta recebida não pode ser cancelada.");
+    expect(motivo("cancelar")).toBe("Conta recebida: estorne o recebimento antes de cancelar.");
   });
 
   it("Ver detalhes chama a gaveta; item apagado não faz nada", async () => {

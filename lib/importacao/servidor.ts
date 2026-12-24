@@ -33,6 +33,7 @@ import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha, MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { temEndereco, type EnderecoPrincipal } from "@/lib/clientes/endereco-principal";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
 import { carregarContextoReceitas, gravarReceita, prepararReceitas, type PreparoReceitas } from "@/lib/importacao/receitas-server";
@@ -534,18 +535,20 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
 }
 
 /**
- * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Cadastro de clientes) valem na planilha: a linha
+ * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Cadastro de clientes), com o endereço, valem na planilha: a linha
  * que CRIA um cliente sem um deles vira erro, já na prévia. A linha que atualiza só grava o que veio preenchido (nunca
  * apaga um campo), então não é cobrada.
  */
 export async function conferirObrigatoriosCliente(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
   if (entidade !== "clientes") return analise;
-  const prefs = await prisma.configuracao.findUnique({ where: { empresaId }, select: SELECT_PREFERENCIAS_CLIENTE });
-  if (!camposExigidos(prefs).size) return analise;
+  const prefs = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
+  if (!prefs?.clienteExigirUnidade && !camposExigidos(prefs).size) return analise;
   let mudou = false;
   for (const l of analise.linhas) {
     if (l.status !== "criar") continue;
     const faltando = Object.keys(faltandoNoCliente(prefs, l.dados ?? {}));
+    // "Exigir pelo menos um endereço": a rua, o CEP ou a cidade da linha (é o que vira o local Principal)
+    if (prefs?.clienteExigirUnidade && !temEndereco((l.dados ?? {}) as EnderecoPrincipal)) faltando.push("endereco");
     if (!faltando.length) continue;
     Object.assign(l, { status: "erro" as const, erros: faltando.map((c) => `${c}: obrigatório nas preferências da empresa.`), dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
     mudou = true;

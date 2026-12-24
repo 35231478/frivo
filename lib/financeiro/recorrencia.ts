@@ -224,7 +224,7 @@ export const MSG_DIA_INVALIDO = "Dia de vencimento: de 1 a 31.";
 export const MSG_PASSO_INVALIDO = `Repetir a cada: de 1 a ${PASSO_MAX} meses.`;
 export const MSG_VALOR_INVALIDO = "Informe o valor de cada ocorrência.";
 export const MSG_TERMINO_INVALIDO = "Término: escolha uma data final, um número de ocorrências, ou deixe indefinido.";
-export const MSG_FIM_ANTES_DO_INICIO = "O término não pode ser antes do início.";
+export const MSG_FIM_ANTES_DO_INICIO = "O término não pode ser antes do início. Confira as datas.";
 
 /** A regra com fim: de 2 a 120 ocorrências (resposta 1 do Edione; o limite numa constante só) */
 export const MIN_OCORRENCIAS = 2;
@@ -247,12 +247,12 @@ export function validarRegra(
   if (!r.descricao?.trim()) return o.msgSemDescricao;
   if (!diaValido(r.diaVencimento)) return MSG_DIA_INVALIDO;
   if (r.unidade !== undefined) {
-    if (!unidadeValida(r.unidade)) return "Frequência inválida.";
+    if (!unidadeValida(r.unidade)) return "Frequência inválida. Escolha outra.";
     if (!passoValidoNaUnidade(r.unidade, r.passo)) return msgPassoNaUnidade(r.unidade);
   } else if (!passoValido(r.passoMeses)) return MSG_PASSO_INVALIDO;
   const valor = Number(r.valor);
   if (!Number.isFinite(valor) || valor <= 0) return MSG_VALOR_INVALIDO;
-  if (!Number.isInteger(r.inicioAno) || !Number.isInteger(r.inicioMes) || (r.inicioMes as number) < 1 || (r.inicioMes as number) > 12) return "Início inválido.";
+  if (!Number.isInteger(r.inicioAno) || !Number.isInteger(r.inicioMes) || (r.inicioMes as number) < 1 || (r.inicioMes as number) > 12) return "Início inválido. Confira a data.";
   if (o.comFim) {
     if (r.fimAno != null || r.fimMes != null) return MSG_OCORRENCIAS;
     if (!Number.isInteger(r.ocorrencias) || (r.ocorrencias as number) < MIN_OCORRENCIAS || (r.ocorrencias as number) > MAX_OCORRENCIAS) return MSG_OCORRENCIAS;

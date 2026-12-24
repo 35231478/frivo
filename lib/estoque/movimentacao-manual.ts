@@ -38,17 +38,17 @@ const DIA_MS = 86_400_000;
 export function instanteManual(data: string | null | undefined, hora: string | null | undefined, agora = new Date()): { data: Date | null; erro?: string } {
   if (!data) return { data: null };
   const d = deLocalBR(`${data}T${hora || "12:00"}`);
-  if (!d || Number.isNaN(d.getTime())) return { data: null, erro: "Data ou hora inválida." };
+  if (!d || Number.isNaN(d.getTime())) return { data: null, erro: "Data ou hora inválida. Confira a data e a hora." };
   // O minuto de agora vale (o relógio do aparelho pode estar um pouco à frente)
-  if (d.getTime() > agora.getTime() + 2 * 60_000) return { data: null, erro: "A data não pode ser depois de agora." };
+  if (d.getTime() > agora.getTime() + 2 * 60_000) return { data: null, erro: "A data não pode ser depois de agora. Confira a data e a hora." };
   if (d.getTime() < agora.getTime() - (DIAS_ATRAS + 1) * DIA_MS) return { data: null, erro: `A data pode ser de até ${DIAS_ATRAS} dias atrás.` };
   return { data: d > agora ? null : d };
 }
 
 const MAX = 1_000_000_000;
-export const quantidadeEstoque = numeroBr("Informe a quantidade.").refine((n) => n >= 0, "A quantidade não pode ser negativa.").refine((n) => n < MAX, "Quantidade grande demais.").refine(temAteTresCasas, "A quantidade tem até 3 casas decimais.");
-export const custoEstoque = numeroBr("Custo inválido.").refine((n) => n >= 0, "O custo não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.");
-const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
+export const quantidadeEstoque = numeroBr("Informe a quantidade.").refine((n) => n >= 0, "A quantidade não pode ser negativa. Informe zero ou mais.").refine((n) => n < MAX, "Quantidade grande demais.").refine(temAteTresCasas, "A quantidade tem até 3 casas decimais.");
+export const custoEstoque = numeroBr("Custo inválido. Confira o campo.").refine((n) => n >= 0, "O custo não pode ser negativo. Informe zero ou mais.").refine((n) => n < MAX, "Valor grande demais.");
+const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.");
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida. Use o formato 00:00.");
 const id = z.string().min(1).max(64);
 const observacao = z.string().trim().max(500, "A observação tem até 500 caracteres.");

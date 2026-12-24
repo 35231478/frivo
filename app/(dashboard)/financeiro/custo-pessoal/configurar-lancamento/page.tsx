@@ -18,10 +18,10 @@ export default async function ConfigurarLancamentoPage() {
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "folha", u.role)) redirect("/sem-permissao");
   await garantirModelosPadrao(u.empresaId);
-  const [{ config, regimeTributario }, encargos] = await Promise.all([configDaFolha(u.empresaId), encargosDaEmpresa(u.empresaId)]);
+  const [{ config, padrao, regimeTributario }, encargos] = await Promise.all([configDaFolha(u.empresaId), encargosDaEmpresa(u.empresaId)]);
   return (
     <TelaCheia titulo="Folha no financeiro" dica={AJUDA} lista="/financeiro/custo-pessoal/lancar">
-      <ConfigurarLancamentoFolha inicial={config} encargos={encargos} simples={semInssPatronal(regimeTributario)} />
+      <ConfigurarLancamentoFolha inicial={config} padrao={padrao} encargos={encargos} simples={semInssPatronal(regimeTributario)} />
     </TelaCheia>
   );
 }

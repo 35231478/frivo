@@ -140,7 +140,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
     try {
       const r = await enviarConferindoRepetida(edicao ? `/api/estoque/movimentacoes/${edicao.id}` : "/api/estoque/movimentacoes", corpo, edicao ? "PUT" : "POST");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a movimentação."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a movimentação. Tente de novo."); return; }
       vaiSair();
       toast(edicao ? "Movimentação alterada" : usadas.length > 1 ? `${FEITA[tipo]}: ${usadas.length} produtos` : FEITA[tipo]);
       for (const a of (d.avisos ?? []) as string[]) toast(a, "erro");

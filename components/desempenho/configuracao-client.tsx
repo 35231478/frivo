@@ -23,9 +23,10 @@ import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { AVISO_RETORNO_PASSADO } from "@/lib/comissoes/regras";
 
 // CF-10: um valor só para o prazo do retorno (o mesmo das Comissões)
-const HINT_PRAZO_RETORNO = "OS corretiva no mesmo equipamento dentro deste prazo, depois de um serviço do colaborador. É o mesmo prazo das Comissões.";
+const HINT_PRAZO_RETORNO = "OS de um tipo de retorno no mesmo equipamento dentro deste prazo, depois de um serviço do colaborador. É o mesmo prazo das Comissões.";
 
 type Cfg = ConfiguracaoDoDesempenho;
 
@@ -169,8 +170,8 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
           <p className="text-xs text-ink-muted">{ROTULO_TIPO_PERFIL[perfil.tipo]} · {AJUDA_TIPO_PERFIL[perfil.tipo]}</p>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          <button type="button" className={botaoIcone} title="Editar perfil" aria-label={`Editar perfil ${perfil.nome}`} onClick={aoEditar} data-editar-perfil><Pencil className="w-4 h-4" /></button>
-          <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} title="Excluir perfil" aria-label={`Excluir perfil ${perfil.nome}`} onClick={aoExcluir} data-excluir-perfil>
+          <button type="button" className={botaoIcone} title="Editar grupo do ranking" aria-label={`Editar grupo ${perfil.nome}`} onClick={aoEditar} data-editar-perfil><Pencil className="w-4 h-4" /></button>
+          <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} title="Excluir grupo do ranking" aria-label={`Excluir grupo ${perfil.nome}`} onClick={aoExcluir} data-excluir-perfil>
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -404,6 +405,7 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
 
   const [salvando, setSalvando] = useState(false);
   const mexeu = () => setErro("");
+  const mudou = dias !== String(cfg.ajustes.retornoDias) || [...tipos].sort().join() !== [...cfg.ajustes.tiposRetorno].sort().join();
 
   async function salvar() {
     const retornoDias = Number(dias);
@@ -437,8 +439,8 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
           </p>
         </div>
         <fieldset>
-          <legend className="text-sm font-medium text-ink flex items-center gap-1.5 mb-2">Tipos de OS que contam como corretiva
-            <Dica rotulo="Tipos de OS que contam como corretiva" texto="Sem nenhum tipo marcado, nenhum retorno é detectado." /></legend>
+          <legend className="text-sm font-medium text-ink flex items-center gap-1.5 mb-2">Tipos de OS que contam como retorno
+            <Dica rotulo="Tipos de OS que contam como retorno" texto="Sem nenhum tipo marcado, nenhum retorno é detectado. É a mesma lista das Comissões." /></legend>
           {cfg.tiposOs.length === 0 ? <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." texto="O cadastro fica em Configurações › Tipos de OS." /> : (
             <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3" data-tipos-corretiva>
               {cfg.tiposOs.map((t) => (
@@ -453,6 +455,7 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
             </ul>
           )}
         </fieldset>
+        {mudou && <p className="text-xs text-atencao-texto" data-retorno-passado>{AVISO_RETORNO_PASSADO}</p>}
         <Erro texto={erro} data-erro-ajustes="" />
         <div className="flex items-center justify-end gap-3">
           <Button type="button" loading={salvando} onClick={salvar} data-salvar-ajustes>Salvar ajustes</Button>

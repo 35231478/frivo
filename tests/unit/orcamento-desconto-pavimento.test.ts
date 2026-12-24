@@ -5,8 +5,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { descontosNoDocumento, lerDescontosPorPavimento, repartirPorPavimento, type DescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
-import { calcularOrcamento, round2 } from "@/lib/orcamentos/calculo";
+import { descontosNoDocumento, lerDescontosPorPavimento, partesDosServicos, repartirPorPavimento, type DescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
+import { calcularOrcamento, round2, versaoCliente } from "@/lib/orcamentos/calculo";
 import { montarValoresOrcamento } from "@/lib/orcamento-helpers";
 import { orcamentoSchema } from "@/lib/validations";
 
@@ -49,8 +49,18 @@ describe("a regra", () => {
       const t = calcularOrcamento({ servicos, produtos, issAliquota: 5, ...r.colunas });
       if (!r.gravar) continue;
       expect(t.descontoTotal).toBe(round2(r.partes.reduce((s, p) => s + p.valor, 0) + r.geral.servicos + r.geral.produtos));
-      const v = descontosNoDocumento(r, { servicos: round2(t.descontoServicos * 1.05), produtos: t.descontoProdutos });
-      expect(round2(v.porPavimento.reduce((s, p) => s + p.valor, 0) + v.geral)).toBe(round2(round2(t.descontoServicos * 1.05) + t.descontoProdutos));
+      const c = versaoCliente({ servicos, produtos, issAliquota: 5, ...r.colunas }, partesDosServicos(r, servicos, produtos)), v = descontosNoDocumento(r, c.partesDoDesconto);
+      expect(round2(v.porPavimento.reduce((s, p) => s + p.valor, 0) + v.geral)).toBe(round2(c.descontoServicos + c.descontoProdutos));
+      expect(round2(c.subtotalServicos - c.descontoServicos + c.arredondamentoServicos)).toBe(t.totalServicos);
+      expect(c.totalGeral).toBe(t.totalGeral);
+      // O desconto em reais é o digitado, com o imposto no preço dos itens
+      const aVista = (nome: string) => round2(c.servicos.reduce((s, x, i) => s + (servicos[i].pavimento === nome ? x.valorTotal : 0), 0) + c.produtos.reduce((s, x, i) => s + (produtos[i].pavimento === nome ? x.valorTotal : 0), 0));
+      r.gravar.pavimentos.forEach((p, i) => {
+        if (p.tipo === "VALOR") expect(v.porPavimento[i].valor).toBe(r.partes[i].valor);
+        // Em %, é a porcentagem do subtotal que o cliente vê: no máximo alguns centavos quando nenhuma linha pode levá-los
+        else expect(Math.abs(v.porPavimento[i].valor - (aVista(p.pavimento) * p.valor) / 100)).toBeLessThan(0.08);
+      });
+      if (r.gravar.geral.tipo === "VALOR") expect(v.geral).toBe(round2(r.geral.servicos + r.geral.produtos));
     }
   });
 });
@@ -89,6 +99,14 @@ describe("o documento", () => {
     const pavimento = v(/Desconto: − ([\d.,]+)/), venda = v(/Desconto da venda − R\$ ([\d.,]+)/);
     expect(v(/Desconto por pavimento − R\$ ([\d.,]+)/)).toBe(pavimento);
     expect(round2(v(/Subtotal itens R\$ ([\d.,]+)/) - pavimento - venda)).toBe(v(/Total geral R\$ ([\d.,]+)/));
+  });
+  it("no documento do cliente, o desconto em reais é o digitado, e o total é o mesmo da tela", async () => {
+    const descontos = d([["Térreo", 150, "VALOR"], ["Cobertura", 40, "VALOR"]], { valor: 100, tipo: "VALOR" });
+    const [cliente, interna] = [(await doc(descontos)).t, (await doc(descontos, "interna")).t];
+    for (const t of [cliente, interna]) for (const trecho of ["Desconto: − 150,00", "Desconto: − 40,00", "Desconto por pavimento − R$ 190,00", "Desconto da venda − R$ 100,00"]) expect(t).toContain(trecho);
+    const total = (t: string) => t.match(/Total geral R\$ ([\d.,]+)/)![1];
+    expect(total(cliente)).toBe(total(interna));
+    expect(cliente).not.toContain("Arredondamento");
   });
   it("na tela do escritório, o valor é o digitado; sem desconto por pavimento, nada muda", async () => {
     expect((await doc(d([["Térreo", 10, "PERCENTUAL"]]), "interna")).t).toContain("Desconto: − 180,00 Total: 1.620,00");

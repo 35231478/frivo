@@ -112,8 +112,8 @@ describe("Categorias financeiras padrão", () => {
     await categorias({ abrirPadrao: true });
     await esperar(30);
     const ops = $$("[data-operacao]").map((e) => e.dataset.operacao);
-    expect(ops.slice(0, 3)).toEqual(["FRETES_RECEBIDOS", "FRETES_PAGOS", "IMPOSTOS_RETIDOS_VENDAS"]);
-    expect(ops.indexOf("CONTRATO")).toBeGreaterThan(ops.indexOf("PERDAS"));
+    expect(ops.slice(0, 3)).toEqual(["DESCONTOS_FINANCEIROS_OBTIDOS", "DESCONTOS_FINANCEIROS_CONCEDIDOS", "MULTAS_RECEBIDAS"]); // as que ninguém lê saíram da tela
+    expect(ops.indexOf("CONTRATO")).toBeGreaterThan(ops.indexOf("TARIFAS"));
     expect($$("[data-operacao]").every((e) => e.querySelector("button[aria-label]:not([data-busca-select])"))).toBe(true);
     expect($("[data-aviso-dre] a")!.getAttribute("href")).toBe("/financeiro/relatorios/dre/configurar");
     const linha = '[data-operacao="JUROS_RECEBIDOS"]';

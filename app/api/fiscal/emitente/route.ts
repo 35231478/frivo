@@ -18,7 +18,7 @@ const camposSchema = z.object({
   ambiente: z.enum(AMBIENTES),
   codigoMunicipio: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || /^\d{7}$/.test(v), "O código IBGE do município tem 7 dígitos.").transform((v) => v || null),
   municipioNome: opcional,
-  municipioUf: z.string().transform((v) => v.trim().toUpperCase()).refine((v) => v === "" || /^[A-Z]{2}$/.test(v), "UF inválida.").transform((v) => v || null),
+  municipioUf: z.string().transform((v) => v.trim().toUpperCase()).refine((v) => v === "" || /^[A-Z]{2}$/.test(v), "UF inválida. Escolha outra.").transform((v) => v || null),
   // Reforma tributária (NT 009): "" = não informado; campo fora do formulário = manter o guardado
   ibscbsRegimeRegular: z.enum(["true", "false", "", "manter"]).transform((v) => (v === "manter" ? undefined : v === "" ? null : v === "true")),
   codigoAtividadeSn: z.union([z.enum(ATIVIDADES_SN.map((a) => a.id) as [string, ...string[]]), z.literal(""), z.literal("manter")])

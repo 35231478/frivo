@@ -556,14 +556,14 @@ describe("Tipos de OS no padrão", () => {
 
   it("lista: tipo com a cor, descrição, regra do equipamento e uso — em tabela e em cartões (celular)", async () => {
     await abrir();
-    expect($$("table thead th").map(txt).filter(Boolean)).toEqual(expect.arrayContaining(["Tipo", "Descrição", "Equipamento", "Prazo padrão", "Em uso"]));
+    expect($$("table thead th").map(txt).filter(Boolean)).toEqual(expect.arrayContaining(["Tipo", "Equipamento", "Prazo padrão", "Em uso"]));
     // a coluna "Prazo padrão" entrou antes de "Em uso" (os tipos da fixture não têm padrão: "—")
     // R5: a coluna "Pede orçamento" entrou depois de "Equipamento" (sem escolha = Não pede, mesmo sem exigir equipamento)
     // A primeira célula é a caixa de seleção das ações em lote
     expect(linhas().map((l) => !!l.querySelector("td:first-child input[type='checkbox']"))).toEqual([true, true]);
-    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 7).map(txt))).toEqual([
-      ["Manutenção preventiva", "Visita mensal do contrato", "Exige para concluir", "Não pede", "—", "3 atividades"],
-      ["Visita técnica", "—", "Não exige", "Não pede", "—", "1 atividade"],
+    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 6).map(txt))).toEqual([
+      ["Manutenção preventivaVisita mensal do contrato", "Exige para concluir", "Não pede", "—", "3 atividades"],
+      ["Visita técnica", "Não exige", "Não pede", "—", "1 atividade"],
     ]);
     const cartoes = $$("[data-cartoes] [data-cartao]");
     expect(cartoes.map((c) => c.getAttribute("data-cartao"))).toEqual(["t1", "t2"]);
@@ -596,14 +596,15 @@ describe("Tipos de OS no padrão", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ nome: "Corretiva", prazoExecucaoDias: "5" });
   });
 
-  it("com permissão: Novo e Editar à vista, Inativar e Excluir no Ações da linha e do registro aberto; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
+  it("com permissão: Novo, Editar e Excluir à vista, Inativar no menu da linha e do registro aberto; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
     await abrir();
     expect($("[data-acao='novo-cadastro'] .sm\\:inline")?.textContent).toBe("Novo tipo de OS");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
     expect($$("table button[aria-label^='Inativar tipo de OS ']")).toHaveLength(0);
-    // O Ações da linha tem o que o registro aberto tem: inativar e excluir sem abrir a ficha
+    // Excluir à vista na linha; o ⋮ tem o resto do registro aberto, sem abrir a ficha
+    expect($$("table button[aria-label^='Excluir ']")).toHaveLength(2);
     await clicar($("table tr[data-linha='t2'] [data-mais-acoes-registro]"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar"]);
     await clicar($("table tr[data-linha='t2'] [data-mais-acoes-registro]"));
     await clicar($("table button[aria-label='Editar Visita técnica']"));
     // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais opções
@@ -716,7 +717,11 @@ describe("Tipos de problema (portal) no padrão", () => {
     expect(dica("Sobre tipos de problema")).toContain("Opções que o cliente escolhe ao abrir um chamado no portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
-    expect($$("table button[aria-label^='Inativar tipo de problema ']")).toHaveLength(2);
+    expect($$("table button[aria-label^='Excluir ']")).toHaveLength(2);
+    await clicar($("table tr [data-mais-acoes-registro]"));
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Inativar"]);
+    await clicar($("[data-situacao-registro]"));
+    expect(document.body.textContent).toContain("Inativar tipo de problema"); // a confirmação abre também sem o cabeçalho de lista
     expect($$("[data-cartoes] [data-cartao]")).toHaveLength(2);
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);

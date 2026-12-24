@@ -75,7 +75,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
     try {
       const r = await fetch("/api/fiscal/municipio");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.codigo) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município." }); return; }
+      if (!r.ok || !d.codigo) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município. Tente de novo." }); return; }
       setF((s) => ({ ...s, codigoMunicipio: d.codigo, municipioNome: d.nome, municipioUf: d.uf }));
       setMsg(null);
     } catch { setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." }); } finally { setOcupado(null); }
@@ -307,7 +307,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           <div data-prefeitura-guardada className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-xs",
             e.prefeitura.ilegivel ? "border-atencao/30 bg-atencao-claro text-atencao-texto" : "border-surface-border bg-surface-alt/60 text-ink-muted")}>
             {e.prefeitura.ilegivel ? (
-              <span className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> A credencial armazenada não pôde ser lida neste servidor. Informe o login e a senha novamente.</span>
+              <span className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> O acesso à prefeitura não pôde ser lido. Informe o login e a senha de novo.</span>
             ) : (
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-ok" />

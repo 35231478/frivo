@@ -51,7 +51,7 @@ const NADA_ENVIADO = 424;
 
 function conexao() {
   const token = process.env[ENV_TOKEN]?.trim();
-  if (!token) throw new ErroPlugNotas("A emissão de NF-e ainda não está ligada neste servidor. Fale com o suporte do Frivo.", NADA_ENVIADO);
+  if (!token) throw new ErroPlugNotas("A emissão de NF-e não está ligada. Fale com o suporte do Frivo.", NADA_ENVIADO);
   const base = baseConfigurada();
   const v = baseSandboxValida(base);
   if (!v.ok) throw new ErroPlugNotas(v.motivo, NADA_ENVIADO);
