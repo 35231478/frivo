@@ -208,6 +208,8 @@ interface OrcamentoFormProps {
   contrato?: (p: ContratoNaVenda) => ReactNode;
   /** Novo contrato: por que Orçamento e Venda avulsa não se escolhem aqui (módulo desligado ou sem Orçamentos › Criar) */
   soContrato?: string;
+  /** A tela Novo contrato: nasce ativo, sem a Situação da negociação */
+  novoContrato?: boolean;
   /** Padrões de Configurações › Orçamentos (o orçamento NOVO abre com eles; cada um pode mudar) */
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
@@ -320,6 +322,7 @@ export function OrcamentoForm({
   aprovada,
   contrato,
   soContrato,
+  novoContrato = false,
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
@@ -1315,7 +1318,7 @@ export function OrcamentoForm({
     return contrato({
       tipo: (
         <FormGrid cols={3}>
-          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} />
+          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} semSituacao={novoContrato || !!soContrato} />
         </FormGrid>
       ),
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,

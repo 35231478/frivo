@@ -47,5 +47,5 @@ export default async function NovoContratoPage({ searchParams }: { searchParams:
     ? await Promise.all([dadosNovoOrcamento(empresaId, { clienteId }), vendaParaOFormulario(empresaId, { vendedorId: u.id ?? null, podeTrocar: pode(u.permissoes, "orcamentos", "trocarVendedor", u.role) })])
     : [{ clientes: [], catalogoServicos: [], catalogoProdutos: [], clienteIdInicial: clienteId }, undefined];
   const soContrato = podeVender ? undefined : temOrcamentos ? "Pede a permissão Orçamentos › Criar." : "O módulo Orçamentos está desligado.";
-  return <Suspense><ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" vendaInicial="RECORRENTE" venda={venda} contrato={contrato} soContrato={soContrato} {...dados} /></ProtegerSaida></Suspense>;
+  return <Suspense><ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" vendaInicial="RECORRENTE" venda={venda} contrato={contrato} novoContrato soContrato={soContrato} {...dados} /></ProtegerSaida></Suspense>;
 }

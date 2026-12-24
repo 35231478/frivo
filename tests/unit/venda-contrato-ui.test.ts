@@ -156,6 +156,14 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(postContrato()).not.toHaveProperty("numeroAutomatico");
   });
 
+  it("Novo contrato nasce ativo, sem a Situação da negociação; trocando para Orçamento, ela volta", async () => {
+    await montar({ vendaInicial: "RECORRENTE", novoContrato: true });
+    expect($("[data-formulario-contrato]")).toBeTruthy();
+    expect($("[data-situacao-venda]")).toBeNull();
+    await tipo("ORCAMENTO");
+    expect($("[data-situacao-venda]")).toBeTruthy();
+  });
+
   it("sem a permissão de orçamento: só a Venda recorrente responde, com o motivo", async () => {
     await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
     expect(titulo()).toContain("Novo contrato");

@@ -141,19 +141,21 @@ const DICA_SITUACAO: Record<ModoVenda, string> = {
  * O tipo da venda e a situação: as duas primeiras células das Informações. No Novo contrato são as mesmas; lá, Aprovada
  * é o próprio contrato e Em andamento volta para a proposta.
  */
-export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false, soContrato }: {
+export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false, soContrato, semSituacao = !!soContrato }: {
   venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean; podeVender: boolean; podeContrato: boolean;
   /** O contrato nasce direto em Contratos (só Contratos › Criar), sem passar pela aprovação de um orçamento */
   contratoDireto?: boolean;
   /** Só o contrato: não há proposta para escolher, a situação não aparece */
   soContrato?: string;
+  /** Novo contrato, como no Conta Azul: nasce ativo, sem situação para escolher (a proposta recorrente sai de Novo orçamento) */
+  semSituacao?: boolean;
 }) {
   const podeAprovar = podeAprovarNoTipo(modo, { podeVender, podeContrato, contratoDireto });
   const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? ` Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <>
       <div className="sm:col-span-2"><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
-      {!soContrato && (
+      {!semSituacao && (
         <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
           <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
             <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
