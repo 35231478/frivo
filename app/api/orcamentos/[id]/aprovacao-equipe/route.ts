@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const parsed = aprovacaoEquipeSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const r = await registrarAprovacaoDaEquipe(u.empresaId, id, parsed.data, { id: u.id, nome: u.name ?? "usuário" });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

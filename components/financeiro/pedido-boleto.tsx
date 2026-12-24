@@ -27,7 +27,7 @@ export function ProcurarBoleto({ contaId, onFim }: { contaId: string; onFim: (ac
     try {
       const res = await fetch(`/api/contas-receber/${contaId}/boleto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soProcurar: true }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível procurar no banco.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível procurar no banco. Tente de novo.", "erro"); return; }
       toast(d.emEspera ? d.texto : TEXTO_PEDIDO.adotado, d.emEspera ? "info" : "sucesso");
       onFim(!d.emEspera);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setProcurando(false); }

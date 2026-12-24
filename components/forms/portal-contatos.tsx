@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { textoDoPapel } from "@/lib/portal/limite-acessos";
 import type { PapelPortal } from "@/lib/portal/escopo-local";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** A aba Portal (#607, PR 3): o limite do cliente e os locais ativos dele */
 interface Acessos {
@@ -71,6 +72,8 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
 }) {
   const [contatos, setContatos] = useState<Contato[] | null>(null);
   const [acessos, setAcessos] = useState<Acessos | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   // Recarregar: `contatos` quando o papel mudou (o deste contato e o do Administrador anterior); `limite` a cada acesso
   const [recarga, setRecarga] = useState({ contatos: 0, limite: 0 });
 
@@ -79,11 +82,11 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
     let cancelado = false;
     if (recarga.contatos === 0) setContatos(null);
     fetch(`/api/clientes/${clienteId}/contatos`)
-      .then((r) => r.json())
-      .then((d) => { if (!cancelado) setContatos(Array.isArray(d) ? d : []); })
-      .catch(() => { if (!cancelado) setContatos([]); });
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { if (!cancelado) { setContatos(Array.isArray(d) ? d : []); setFalhou(false); } })
+      .catch(() => { if (!cancelado) setFalhou(true); });
     return () => { cancelado = true; };
-  }, [clienteId, ativo, recarga.contatos]);
+  }, [clienteId, ativo, recarga.contatos, tentativa]);
 
   useEffect(() => {
     if (!ativo) return;
@@ -119,17 +122,14 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
     return nome ? `Convidado por ${nome}, pelo portal` : "Convidado pelo portal";
   };
 
+  if (falhou && contatos === null) return <ErroAoCarregar oque="os contatos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />;
   if (contatos === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando contatos…</div>;
   }
 
   if (contatos.length === 0) {
     return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-        <Headset className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
-        <p className="text-sm text-ink-muted">Nenhum contato cadastrado para conceder acesso.</p>
-        <AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />
-      </div>
+      <PrimeiraVez icone={Headset} frase="Nenhum contato cadastrado para conceder acesso." acao={<AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />} />
     );
   }
 
@@ -213,7 +213,7 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
     setSalvando(true);
     try {
       const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limite }) });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite."); return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite. Tente de novo."); return; }
       onSalvo();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

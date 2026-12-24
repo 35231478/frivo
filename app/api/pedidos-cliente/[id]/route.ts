@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 /** O pedido do cliente: os dados, o anexo (se há) e o que ele cobre — para a gaveta da OS/orçamento */
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   const { id } = await params;
@@ -32,7 +32,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       orcamentos: { select: { id: true, codigo: true }, orderBy: { codigo: "asc" } },
     },
   });
-  if (!p) return NextResponse.json({ erro: "Pedido do cliente não encontrado." }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "Pedido do cliente não encontrado. Atualize a página." }, { status: 404 });
   const valor = p.valor === null ? null : Number(p.valor);
   // Em conferência, o que ele "cobre" é o que o comprador propôs (ainda não ligado); do mesmo cliente, sempre
   const conferindo = p.situacao === "CONFERIR";
@@ -61,7 +61,7 @@ export async function GET(_: NextRequest, { params }: Params) {
 /** Corrigir o pedido (número, data, valor, observação, anexo); as OS e orçamentos que ele cobre ficam */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   if (!podeInformarPedido(session, { os: true, orcamentos: false }) && !podeInformarPedido(session, { os: false, orcamentos: true })) {
@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // COM-1: "Ver só os próprios" — pedido que cobre OS/orçamento de outro vendedor não existe para a pessoa
   if (await pedidoForaDoEscopo(session.user, id)) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await editarPedido({ empresaId: session.user.empresaId, usuarioId: session.user.id }, id, corpo);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r);

@@ -29,7 +29,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       manutencoes: { orderBy: { dataRealizacao: "desc" } },
     },
   });
-  if (!veiculo) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!veiculo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(veiculo);
 }
 
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.veiculo.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const parsed = veiculoSchema.safeParse(body);
@@ -51,7 +51,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const placa = parsed.data.placa.toUpperCase().trim();
   if (placa !== existente.placa) {
     const dup = await veiculoComPlaca(empresaId, placa, id);
-    if (dup) return NextResponse.json({ erro: "Placa já cadastrada" }, { status: 409 });
+    if (dup) return NextResponse.json({ erro: "Placa já cadastrada. Confira a placa." }, { status: 409 });
   }
 
   const { documentos, responsavelId, equipeId, proximaRevisaoData, seguroVencimento, fotos: fotosBrutas, fotosRotulos: rotulosBrutos, ...rest } = parsed.data;
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const virandoInativo = rest.status === "INATIVO" && existente.status !== "INATIVO";
   if (virandoInativo) {
     if (!pode(session.user!.permissoes, "veiculos", "excluir", session.user!.role))
-      return NextResponse.json({ erro: "Sem permissão para inativar veículos" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para inativar veículos. Fale com o administrador." }, { status: 403 });
     const impacto = await impactoVeiculo(id, empresaId);
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
@@ -146,9 +146,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
-  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const r = await reativarVeiculo(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: "Não encontrado" }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }

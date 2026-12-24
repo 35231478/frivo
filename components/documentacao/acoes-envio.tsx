@@ -42,7 +42,7 @@ export function AcoesEnvio({ envio }: { envio: EnvioDaLista }) {
         body: JSON.stringify(corpo ?? {}),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { const msg = data?.erro ?? "Não foi possível concluir a ação."; setErro(msg); toast(msg, "erro"); return null; }
+      if (!res.ok) { const msg = data?.erro ?? "Não foi possível concluir a ação. Tente de novo."; setErro(msg); toast(msg, "erro"); return null; }
       router.refresh();
       return data;
     } catch {

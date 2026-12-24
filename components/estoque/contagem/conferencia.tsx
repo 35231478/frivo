@@ -16,6 +16,7 @@ import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Linha {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
@@ -186,7 +187,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
             <span role="cell" className="text-xs text-ink-muted" title={l.aprovadoEm ? `${l.aprovadoPor ?? "—"} em ${formatarData(l.aprovadoEm, "dd/MM/yyyy HH:mm")}` : undefined} data-situacao-ajuste>{situacaoDoAjuste(l)}</span>
           </div>
         ))}
-        {!visiveis.length && <p className="px-4 py-8 text-center text-sm text-ink-muted" data-vazio>{vista === "diferencas" ? "Nenhuma diferença." : "Nenhum produto nesta aba."}</p>}
+        {!visiveis.length && <PrimeiraVez frase={vista === "diferencas" ? "Nenhuma diferença." : "Nenhum produto nesta aba."} data-vazio />}
         {rodape}
       </div>
 

@@ -95,7 +95,7 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada
         body: JSON.stringify({ execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
+      if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
       router.push(`/ordens/${d.os.id}`);

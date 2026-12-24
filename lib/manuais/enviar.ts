@@ -16,7 +16,7 @@ export type ResultadoManual = { ok: true; dados: ManualEnviado } | { ok: false; 
 
 /** O que impede o arquivo, antes de gastar a internet. null = pode enviar */
 export async function problemaDoArquivo(f: File): Promise<string | null> {
-  if (!f.size) return "Arquivo vazio.";
+  if (!f.size) return "Arquivo vazio. Envie outro.";
   const pdf = identificarTipo(new Uint8Array(await f.slice(0, 32).arrayBuffer())) === "application/pdf";
   if (pdf) return f.size > MAX_BYTES_PDF ? MSG.pdfGrande : null;
   if (/\.(xlsx?|ods)$/i.test(f.name)) return MSG.planilha;

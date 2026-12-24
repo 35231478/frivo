@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { corte, auto, dia } = parsed.data;
   const atual = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesAuto: true, faturarMesAutoPorId: true, faturarMesDia: true, faturarMesUltima: true } });
   // Quem já ligou continua respondendo pelas faturas enquanto ficar ligado e puder (ativo e com Financeiro › Medições);
@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest) {
     && (await responsavelValido(user.empresaId, atual.faturarMesAutoPorId));
   const porId = !auto ? null : manter ? atual!.faturarMesAutoPorId : user.id;
   if (auto && !pode(user.permissoes as Permissoes, "financeiro", "medicoes", user.role)) {
-    return NextResponse.json({ erro: "Sem permissão para faturar." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para faturar. Fale com o administrador." }, { status: 403 });
   }
   const dados = { faturarMesCorte: corte, faturarMesAuto: auto, faturarMesDia: dia, faturarMesAutoPorId: porId,
     // FX-22: a última competência acompanha o ligar e a troca do dia, para a rotina saber se um dia ficou para trás

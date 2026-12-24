@@ -32,7 +32,7 @@ describe("Pendências técnicas: o nome novo, as chaves de sempre", () => {
     expect(c.label).toBe("Pendências técnicas");
     expect(c.termos).toContain("ocorrência");
     expect(MSG_DESLIGADAS).toBe("As pendências técnicas estão desligadas nesta empresa (Configurações › Pendências técnicas).");
-    expect(MSG_SEM_TIPO).toBe("Sem permissão para tratar pendências técnicas.");
+    expect(MSG_SEM_TIPO).toBe("Sem permissão para tratar pendências técnicas. Fale com o administrador.");
   });
 
   it("o PMOC segue com Ocorrência (termo legal)", () => {

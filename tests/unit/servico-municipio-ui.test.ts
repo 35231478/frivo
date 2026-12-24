@@ -56,7 +56,7 @@ describe("Impostos por cidade de prestação (cadastro do serviço)", () => {
   it("vazia explica; incluir manda a regra; erro do servidor aparece e o formulário fica; depois a linha aparece", async () => {
     await montar();
     expect(chamadas[0]).toMatchObject({ url: "/api/servicos/s1/municipios", metodo: "GET" });
-    expect(txt($("[data-sem-cidades-servico]"))).toBe("Nenhuma cidade com regra própria: vale o cadastro acima.");
+    expect(txt($("[data-sem-cidades-servico]"))).toBe("Nenhuma cidade com regra própria.Vale o cadastro acima.");
     await clicar($("[data-incluir-cidade-servico]"));
     await digitar($("[data-campo-cidade-servico]"), "Goiânia");
     await escolher($("[data-campo-uf-servico]"), "GO");
@@ -89,11 +89,11 @@ describe("Impostos por cidade de prestação (cadastro do serviço)", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")!.url).toBe("/api/servicos/s1/municipios/r1");
 
     await clicar($("[data-tirar-cidade-servico]"));
-    expect(txt($("[data-confirmacao]"))).toContain("Tirar Anápolis/GO deste serviço?");
+    expect(txt($("[data-confirmacao]"))).toContain("Remover Anápolis/GO deste serviço?");
     await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Cancelar"));
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
     await clicar($("[data-tirar-cidade-servico]"));
-    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Tirar do serviço"));
+    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Remover do serviço"));
     expect(chamadas.find((c) => c.metodo === "DELETE")!.url).toBe("/api/servicos/s1/municipios/r1");
   });
 });

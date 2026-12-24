@@ -14,12 +14,14 @@ import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type Ab
 import { cn, formatarData } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, LinhaComFiltros, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
@@ -157,14 +159,16 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
+      <LinhaComFiltros>
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-4 print:hidden">
         {abas.length > 1 ? <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /> : <span />}
         <div className="flex items-center gap-2 md:pb-1" data-linha-pesquisa>
           <div className="flex-1 min-w-0 md:w-72 md:flex-none"><BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" /></div>
-          <BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
+          <MaisFiltros filtros={filtros} navegar={navegar} />
         </div>
       </div>
-      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      </LinhaComFiltros>
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
         partes={[
@@ -183,6 +187,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
 function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFechar: () => void; consulta: string }) {
   const [dados, setDados] = useState<MapaDeClientes | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
@@ -192,11 +197,11 @@ function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFecha
       .then((j: MapaDeClientes) => { if (vivo) setDados(j); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [aberto, consulta]);
+  }, [aberto, consulta, tentativa]);
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Mapa dos clientes" tamanho="xl">
       <div className="space-y-2" data-janela-mapa-clientes>
-        {erro && <p className="text-sm text-perigo-texto">Não foi possível carregar o mapa. Tente de novo.</p>}
+        {erro && <ErroAoCarregar oque="o mapa" onTentar={() => setTentativa((n) => n + 1)} />}
         {!erro && !dados && <p className="text-sm text-ink-muted">Carregando os locais…</p>}
         {dados && (
           <>

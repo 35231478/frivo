@@ -23,6 +23,9 @@ import { assinaturaClientes, type ClienteDaTabela } from "@/lib/precos/clientes-
 import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-tabela";
 import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+
+const semPonto = (t: string) => t.replace(/\.$/, "");
 
 /** O item como a rota recebe */
 const paraGravar = (i: ItemEdit) => ({
@@ -51,6 +54,7 @@ const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.cat
 export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = null }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
+  const [tentativaCatalogo, setTentativaCatalogo] = useState(0);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
@@ -151,7 +155,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     setCarregando(true);
     fetch(`/api/cadastros/tabelas-preco/${id}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setAbertos(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     if (item && podeReajustar) {
       fetch(`/api/cadastros/tabelas-preco/${item.id}/reajustes`, { cache: "no-store" })
@@ -171,7 +175,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     let vivo = true;
     void carregarCatalogo(veCusto).then((c) => { if (!vivo) return; setCatalogo(c.itens); setErroCatalogo(c.erro); });
     return () => { vivo = false; };
-  }, [aberto, catalogo.length, veCusto]);
+  }, [aberto, catalogo.length, veCusto, tentativaCatalogo]);
 
   /** `rascunho`: true = guarda sem valer; false = publica; undefined = não mexe (tabela já publicada) */
   async function salvar(rascunho?: boolean) {
@@ -198,7 +202,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/clientes`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     if (podeEditarContratos && contratosOk && (mudouContratos || (!item && contratos.length))) {
       const tabelaId = (r.item as { id: string }).id;
@@ -206,7 +210,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/contratos`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     setSalvando(false);
     onSalvo(r.item);
@@ -251,7 +255,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
 
         <SecaoRecolhivel titulo="Itens da tabela">
           <ItensTabelaPreco
-            catalogo={catalogo} erroCatalogo={erroCatalogo} itens={itens} onMudar={setItens} regra={regraAtual} veCusto={veCusto} carregando={carregando}
+            catalogo={catalogo} erroCatalogo={erroCatalogo} onTentarCatalogo={() => setTentativaCatalogo((n) => n + 1)} itens={itens} onMudar={setItens} regra={regraAtual} veCusto={veCusto} carregando={carregando}
             selecao={podeReajustar && itens.some((i) => i.dbId) ? { marcados: selReajuste, alternar: alternarReajuste } : undefined}
             acoes={podeReajustar && itensOk && itens.some((i) => i.dbId) && (
               <div className="flex items-center gap-2" data-acoes-reajuste>

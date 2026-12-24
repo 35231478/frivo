@@ -18,6 +18,7 @@ import {
   ITENS_MAX, camposAPreencher, ehSensivel, erroDosItens, limparItens, rotuloTipo, tipoDe,
   type CampoDoTipo, type ItemDocumento,
 } from "@/lib/documentos/modelos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** O modelo como a tela precisa dele (o que a lista do cadastro devolve). */
 export interface ModeloDaLista {
@@ -224,10 +225,7 @@ export function GerarDocumento({
             </FormField>
 
             {disponiveis.length === 0 && (
-              <div className="flex items-start gap-2 bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2" data-sem-modelo>
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>Nenhum modelo cadastrado ainda. Crie em Configurações › Modelos de documento.</span>
-              </div>
+              <PrimeiraVez compacto frase="Nenhum modelo de documento cadastrado." texto="Crie em Configurações › Modelos de documento." data-sem-modelo />
             )}
 
             {modelo && campos.length > 0 && (

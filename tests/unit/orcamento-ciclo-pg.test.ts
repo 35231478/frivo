@@ -223,7 +223,7 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       // E-mail ao responsável (quem criou), pelo Resend da empresa
       expect(resend.enviados).toHaveLength(1);
       expect(resend.enviados[0]).toMatchObject({ to: "ana@ct.com.br", from: "Clima Total <orcamentos@ct.com.br>" });
-      expect(resend.enviados[0].subject).toBe(`Orçamento Nº 2026-${o.codigo.slice(-4)} aprovado — Hospital Santa Clara`);
+      expect(resend.enviados[0].subject).toBe(`Orçamento Nº 2026-${o.codigo.slice(-4)} aprovado · Hospital Santa Clara`);
       expect(texto(resend.enviados[0].html)).toContain("Hospital Santa Clara aprovou o orçamento Nº");
       expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/orcamentos/${o.id}`);
     });
@@ -278,7 +278,7 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(Date.now() - db.recusadoEm.getTime()).toBeLessThan(60_000);
       expect((await eventos(o.id)).at(-1)).toMatchObject({ tipo: "RECUSADO", detalhe: "Juliana Ramos: Optamos por outro fornecedor <b>", ip: "189.1.2.3" });
       expect(resend.enviados).toHaveLength(1);
-      expect(resend.enviados[0].subject).toContain("recusado — Hospital Santa Clara");
+      expect(resend.enviados[0].subject).toContain("recusado · Hospital Santa Clara");
       // Motivo escapado no HTML (texto do cliente)
       expect(resend.enviados[0].html).toContain("Optamos por outro fornecedor &lt;b&gt;");
       expect(resend.enviados[0].html).not.toContain("fornecedor <b>");

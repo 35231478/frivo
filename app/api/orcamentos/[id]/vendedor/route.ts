@@ -15,7 +15,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const parsed = trocarVendedorSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const r = await trocarVendedor({ empresaId: u.empresaId, orcamentoId: id, vendedorId: parsed.data.vendedorId, motivo: parsed.data.motivo, quem: { id: u.id!, nome: u.name ?? "" } });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

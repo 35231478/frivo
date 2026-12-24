@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string; contatoId: string }> };
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id: contatoId, clienteId: id, empresaId },
     select: { id: true, nome: true, email: true, senha: true, ativo: true, acessoBloqueadoEm: true },
   });
-  if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
   if (!contato.email) return NextResponse.json({ erro: "Contato sem e-mail de acesso" }, { status: 400 });
   if (!contato.senha) return NextResponse.json({ erro: "Libere o acesso ao portal antes de enviar o convite" }, { status: 400 });
   if (!contato.ativo) return NextResponse.json({ erro: "Contato inativo" }, { status: 400 });
