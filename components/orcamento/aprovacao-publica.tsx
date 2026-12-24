@@ -25,8 +25,11 @@ function mascararCpf(v: string): string {
  * Aceite no link público: nome, CPF e assinatura. O servidor grava também data/hora e IP (o texto
  * avisa). `onRecusar` mostra, ao lado, o caminho para recusar com motivo (RecusaPublica). `onPedirAjuste` (PC2-13),
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
+ * `noAparelho` (24/12): dentro da janela "Assinar agora" do orçamento, já aberto e sem o cartão em volta.
  */
-export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: string; onRecusar?: () => void; onPedirAjuste?: () => void }) {
+export function AprovacaoPublica({ token, onRecusar, onPedirAjuste, noAparelho }: {
+  token: string; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
+}) {
   const { atualizando, mostrarResultado } = useAtualizarPagina();
   // Na internet lenta o documento aparece uns 5 s antes de a página responder: até lá os botões ficam desligados, com o
   // sinal de carregando (o toque se perdia calado)
@@ -34,8 +37,8 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
-  const [aberto, setAberto] = useState(false);
-  const [nome, setNome] = useState("");
+  const [aberto, setAberto] = useState(!!noAparelho);
+  const [nome, setNome] = useState(noAparelho?.nome ?? "");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -62,11 +65,11 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (foiRespondido(err)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(err)) { if (noAparelho) return noAparelho.aoAprovar(); mostrarResultado(); } // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
-      mostrarResultado();
+      if (noAparelho) noAparelho.aoAprovar(); else mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -120,8 +123,8 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
   }
 
   return (
-    <div className="bg-white border border-acento/40 rounded-card p-6 space-y-4 shadow-card">
-      <div className="flex items-center justify-between">
+    <div className={noAparelho ? "space-y-4" : "bg-white border border-acento/40 rounded-card p-6 space-y-4 shadow-card"}>
+      {!noAparelho && <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-ink flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-success-600" />
           Confirmar aprovação
@@ -133,7 +136,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
         >
           Cancelar
         </button>
-      </div>
+      </div>}
 
       {erro && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2">

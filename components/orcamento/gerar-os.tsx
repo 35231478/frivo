@@ -80,7 +80,12 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada
       ? <Link href={`/ordens/${osCancelada.id}`} className="font-mono font-semibold text-primary-600 hover:underline" data-os-cancelada>{osCancelada.numero}</Link>
       : <strong className="font-mono" data-os-cancelada>{osCancelada.numero}</strong>}&nbsp;foi cancelada.</>
   ) : "Orçamento aprovado, ainda sem OS.";
-  if (!podeCriar) return osCancelada ? <p className="text-sm text-ink flex items-center">{situacao}</p> : null;
+  if (!podeCriar) return (
+    <div className="text-sm" data-os-sem-permissao>
+      <p className="text-ink flex items-center">{situacao}</p>
+      <p className="mt-1 text-ink-muted">Gerar a OS pede a permissão Ordens de serviço › Criar.</p>
+    </div>
+  );
 
   async function gerar() {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }

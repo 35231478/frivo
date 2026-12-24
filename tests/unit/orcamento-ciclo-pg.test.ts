@@ -390,6 +390,18 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
     });
   });
 
+  it("assinado no aparelho da equipe (24/12): a linha do tempo diz de quem é o aparelho; o cliente no próprio aparelho, só o nome", async () => {
+    logar();
+    const o = await criar();
+    expect((await aprovar(o.tokenPublico)).status).toBe(200);
+    expect((await eventos(o.id)).find((e: any) => e.tipo === "APROVADO")).toMatchObject({ detalhe: "Juliana Ramos, no aparelho de Ana" });
+    deslogar();
+    const p = await criar();
+    expect((await aprovar(p.tokenPublico)).status).toBe(200);
+    expect((await eventos(p.id)).find((e: any) => e.tipo === "APROVADO")).toMatchObject({ detalhe: "Juliana Ramos" });
+    logar();
+  });
+
   describe("status pela equipe (PUT)", () => {
     const put = (id: string, status: string) => chamar("orcamentos/[id]", "PUT", { status }, { id });
 
