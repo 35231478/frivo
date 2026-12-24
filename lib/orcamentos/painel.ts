@@ -70,7 +70,7 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
  * desligado com o motivo. Enviar exige Orçamentos › editar, como a rota de envio.
  */
 export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean, venda = false): string | null {
-  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos.";
+  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos. Fale com o administrador.";
   switch (etapa) {
     case "RASCUNHO": case "ENVIADO": case "VISUALIZADO": case "RECUSADO": return null;
     case "EXPIRADO": return "Orçamento vencido: use Reabrir para enviar de novo.";

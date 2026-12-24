@@ -13,7 +13,7 @@ export function ReativarConta({ className, variante = "primary" }: { className?:
       const r = await fetch("/api/configuracoes/encerrar-conta/reativar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (r.ok) { window.location.reload(); return; }
-      toast(d.erro ?? "Não foi possível reativar a conta.", "erro");
+      toast(d.erro ?? "Não foi possível reativar a conta. Tente de novo.", "erro");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
     setEnviando(false);
   }

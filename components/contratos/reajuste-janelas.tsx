@@ -99,7 +99,7 @@ export function JanelaCarta({ alvo, onFechar, onFeito }: JanelaProps<LinhaReajus
     setOcupado(como);
     try {
       if (como === "PDF") {
-        const r = await baixarArquivo("/api/contratos/reajustes/carta", "Cartas de reajuste.pdf", "Não foi possível gerar a carta.", {
+        const r = await baixarArquivo("/api/contratos/reajustes/carta", "Cartas de reajuste.pdf", "Não foi possível gerar a carta. Tente de novo.", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
         });
         if (!r.ok) { toast(r.erro, "erro"); return; }

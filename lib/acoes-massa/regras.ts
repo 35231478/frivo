@@ -59,7 +59,7 @@ export const ok = (detalhe?: string, dados?: Record<string, unknown>): Resultado
 /** Feito, mas a ação contrária não devolve o registro ao que era: o lote não oferece Desfazer para ele */
 export const okSemVolta = (detalhe?: string): ResultadoItem => ok(detalhe, { semVolta: true });
 export const falha = (codigo: CodigoFalha, motivo: string): ResultadoItem => ({ ok: false, codigo, motivo });
-const NAO_ENCONTRADO = falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+const NAO_ENCONTRADO = falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
 
 /** O item mudou agora e a ação contrária o devolve ao que era: a tela pode oferecer Desfazer para ele */
 export const voltaInteiro = (def: { reversa?: string }, r: ResultadoItem): boolean =>
@@ -259,7 +259,7 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
 export async function mudarStatusContrato(id: string, novo: StatusContrato, ctx: ContextoItem): Promise<ResultadoItem> {
   const c = await prisma.contrato.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, numero: true } });
   if (!c) return NAO_ENCONTRADO;
-  if (c.status === novo) return falha("invalido", "O contrato já está neste status.");
+  if (c.status === novo) return falha("invalido", "O contrato já está nesta situação. Atualize a página.");
   // Cancelado por engano: as cobranças dos meses já prestados voltam junto (antes de o histórico receber a volta)
   if (c.status === "CANCELADO" && contratoGeraFinanceiro(novo)) await devolverCobrancasDoCancelamento(id, c.numero, ctx.usuarioId).catch(() => 0);
   const [, historico] = await prisma.$transaction([

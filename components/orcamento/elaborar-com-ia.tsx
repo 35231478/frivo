@@ -271,7 +271,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
                               ) : <span className="block truncate text-ink" title={d.nome}>{d.nome}</span>}
                               <span className={cn("block text-xs", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")}>
                                 {d.status === "PRONTO" ? resumoDocumento(d)
-                                  : d.status === "ERRO" ? d.erro ?? "Erro no envio"
+                                  : d.status === "ERRO" ? d.erro ?? "Não foi possível enviar. Tente de novo."
                                     : env ? `Enviando ${env.feitas} de ${env.total}` : "Conferindo"}
                               </span>
                             </div>

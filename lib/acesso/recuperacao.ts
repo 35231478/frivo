@@ -37,7 +37,7 @@ export async function enviarRecuperacaoSenha(email: string, baseUrl: string): Pr
       tipo: "RECUPERACAO_SENHA", para: u.email,
       variaveis: { usuario_nome: u.nome, link_definir_senha: link, validade_link: `${VALIDADE_RECUPERACAO_MIN} minutos` },
       referenciaId: u.id, referenciaTipo: "USUARIO",
-    }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
+    }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Não foi possível enviar. Tente de novo." }));
     if (r.ok) enviados++;
     else console.warn(`[acesso] link de nova senha não enviado (usuário ${u.id}): ${r.erro}`);
   }

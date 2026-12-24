@@ -355,7 +355,7 @@ describe("Plano e faturamento em quatro abas", () => {
     resposta = { status: 502, corpo: { erro: "x" } };
     const d3 = await abrir("historico");
     await clicar(d3.querySelectorAll("tr[data-fatura]")[1].querySelector("[data-acao=menu]"));
-    expect(item("baixar-nota")?.getAttribute("title")).toBe("Não foi possível consultar a nota agora.");
+    expect(item("baixar-nota")?.getAttribute("title")).toBe("Não foi possível consultar a nota agora. Tente de novo.");
   });
 
   it("Dados de faturamento: mostra, edita e o erro cai no campo; Backup leva à exportação", async () => {

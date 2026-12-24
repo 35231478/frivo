@@ -98,7 +98,7 @@ export function EmailConfigClient() {
     setRemovendo(true); setMsg("");
     try {
       const res = await fetch("/api/email/config", { method: "DELETE" });
-      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível remover a chave.")); return; }
+      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível remover a chave. Tente de novo.")); return; }
       setTemApiKey(false); setApiKey(""); setResultado(null);
       toast("Chave do Resend removida.");
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setRemovendo(false); }

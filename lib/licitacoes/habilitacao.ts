@@ -87,9 +87,9 @@ export function grupoDaExigencia(tipo: string | null, grupo: string | null): Gru
 export const exigenciaSchema = z.object({
   descricao: z.string({ required_error: "Descreva a exigência." }).trim().min(2, "Descreva a exigência.").max(1000, "Até 1000 caracteres."),
   tipoDocumento: z.string().trim().optional().nullable().transform((v) => v || null)
-    .refine((v) => v == null || IDS_TIPO_DOCUMENTO.includes(v), "Tipo inválido."),
+    .refine((v) => v == null || IDS_TIPO_DOCUMENTO.includes(v), "Tipo inválido. Escolha outro."),
   grupo: z.string().trim().optional().nullable().transform((v) => v || null)
-    .refine((v) => v == null || (GRUPOS_DOCUMENTO as readonly string[]).includes(v), "Grupo inválido."),
+    .refine((v) => v == null || (GRUPOS_DOCUMENTO as readonly string[]).includes(v), "Grupo inválido. Escolha outro."),
   documentoId: z.string().trim().optional().nullable().transform((v) => v || null),
 });
 export type ExigenciaInput = z.infer<typeof exigenciaSchema>;

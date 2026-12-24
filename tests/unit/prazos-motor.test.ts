@@ -259,7 +259,7 @@ describe("Prazo de atendimento — o que o contrato promete", () => {
     expect(ler({ prioridade: "ALTA", comparecerHoras: "", resolverHoras: "" })).toBe(MSG_REGRA_VAZIA);
     expect(ler({ prioridade: "ALTA", comparecerHoras: 24, resolverHoras: 4 })).toBe(MSG_RESOLVER_ANTES);
     expect(ler({ prioridade: "ALTA", comparecerHoras: 4, resolverHoras: 4 })).toMatchObject({ comparecerHoras: 4, resolverHoras: 4 });
-    expect(ler({ prioridade: "EMERGENCIAL", comparecerHoras: 4 })).toBe("Prioridade inválida.");
+    expect(ler({ prioridade: "EMERGENCIAL", comparecerHoras: 4 })).toBe("Prioridade inválida. Escolha outra.");
     expect(ler({ prioridade: "ALTA", comparecerHoras: 0 })).toBe("Comparecer: mínimo 1 hora.");
     expect(ler({ prioridade: "ALTA", resolverHoras: 1.5 })).toBe("Resolver: use horas inteiras.");
     expect(ler({ prioridade: "ALTA", comparecerHoras: 9000 })).toBe("Comparecer: no máximo 8760 horas.");

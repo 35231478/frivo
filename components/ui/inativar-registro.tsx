@@ -104,8 +104,8 @@ export function InativarRegistro({
       const res = await fetch(`${url}/impacto`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
       if (res.ok && d) setImpacto(d);
-      else setFalhaVinculos(d?.erro ?? "Não foi possível carregar.");
-    } catch { setFalhaVinculos("Sem conexão."); } finally { setChecando(false); }
+      else setFalhaVinculos(d?.erro ?? "Não foi possível carregar. Tente de novo.");
+    } catch { setFalhaVinculos("Sem conexão. Tente de novo."); } finally { setChecando(false); }
   }
 
   async function confirmar() {

@@ -74,8 +74,8 @@ export function textoDivergencia(d: ReturnType<typeof divergenciaContrato>, rotu
 
 export const MSG_DESCRICAO = "Informe a descrição.";
 export const MSG_NOME_CAPITULO = "Informe o nome do capítulo.";
-export const MSG_QUANTIDADE = "Quantidade inválida.";
-export const MSG_VALOR = "Valor inválido.";
+export const MSG_QUANTIDADE = "Quantidade inválida. Confira o campo.";
+export const MSG_VALOR = "Valor inválido. Confira o campo.";
 export const MAX_ITENS_PLANILHA = 3000;
 
 const textoOpc = (max: number) => z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, max) || null);

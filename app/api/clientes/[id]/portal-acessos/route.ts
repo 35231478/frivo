@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
   const [limite, locais, cliente] = await Promise.all([
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
   const semPortal = await exigirModuloNaApi(empresaId, "portal");

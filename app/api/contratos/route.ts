@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
   if (vendedorId !== vendedorPadrao) {
     const u = session.user!;
     if (!pode(u.permissoes, "orcamentos", "trocarVendedor", u.role)) return erroNoCampo("vendedorId", "Trocar o vendedor pede a permissão Orçamentos › Trocar vendedor.", 403);
-    if (!(await vendedorAtivo(empresaId, vendedorId))) return erroNoCampo("vendedorId", "Vendedor não encontrado ou inativo.", 400);
+    if (!(await vendedorAtivo(empresaId, vendedorId))) return erroNoCampo("vendedorId", "Vendedor não encontrado ou inativo. Escolha outro.", 400);
   }
   // Licitações › Execução › Gerar contrato: a licitação ganha de origem (do mesmo cliente e ainda sem contrato)
   let licitacaoId: string | null = null;

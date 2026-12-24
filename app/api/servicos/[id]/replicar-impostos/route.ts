@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const { erro, resposta, session } = await exigirPermissao("configuracoes", "gerenciar");
   if (erro) return resposta;
   const u = session.user;
-  if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) return NextResponse.json({ erro: "Sem permissão para alterar os dados fiscais." }, { status: 403 });
+  if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) return NextResponse.json({ erro: "Sem permissão para alterar os dados fiscais. Fale com o administrador." }, { status: 403 });
   const p = corpo.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await replicarImpostos({ id: u.id, nome: u.name ?? "usuário", empresaId: u.empresaId, role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes }, (await ctx.params).id, p.data.ids);

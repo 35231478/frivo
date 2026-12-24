@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const q = await quem();
   if (q.resposta) return q.resposta;
   const p = corpoDispensar.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   await dispensarAlerta(q.ctx.usuarioId, p.data.id, p.data.assinatura);
   return NextResponse.json({ ok: true });
 }

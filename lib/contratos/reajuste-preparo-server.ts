@@ -70,7 +70,7 @@ export function informarPercentual(empresaId: string, e: z.infer<typeof percentu
 export async function registrarAceite(empresaId: string, contratoId: string, e: z.infer<typeof aceiteSchema>, usuario: { nome: string | null }, agora = new Date()) {
   const em = e.aceite ? diaCivilDeChave(e.aceite.em) : null;
   if (e.aceite && !em) throw new ErroReajuste("Informe a data do aceite.", 400);
-  if (em && em > hojeDiaCivil(agora)) throw new ErroReajuste("A data do aceite não pode ser depois de hoje.", 400);
+  if (em && em > hojeDiaCivil(agora)) throw new ErroReajuste("A data do aceite não pode ser depois de hoje. Informe hoje ou um dia anterior.", 400);
   return prisma.$transaction(async (tx) => {
     const { s } = await sugestaoTrancada(tx, empresaId, contratoId, e.ano, agora);
     if (!s.exigeAceite) throw new ErroReajuste("Este contrato não pede o aceite do cliente.");
@@ -147,7 +147,7 @@ export async function enviarCartas(empresaId: string, ids: string[], usuario: { 
       },
       anexos: [{ nome: `Carta de reajuste ${x.carta.numero}.pdf`, conteudo: await cartasDeReajustePdf(empresa, [x.carta], agora) }],
     });
-    if (!r.ok) throw new ErroReajuste(r.erro ?? "O e-mail não saiu.");
+    if (!r.ok) throw new ErroReajuste(r.erro ?? "O e-mail não saiu. Tente de novo.");
     await registrarCarta(empresaId, x.l, usuario, para, agora);
   });
 }

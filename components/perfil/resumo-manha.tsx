@@ -55,12 +55,12 @@ export function ResumoManha({ telefonePerfil }: { telefonePerfil?: string | null
     const r = await fetch("/api/perfil/resumo-manha", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setSalvando(false);
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar o resumo da manhã.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar o resumo da manhã. Tente de novo.", "erro"); return; }
     setDados((x) => (x ? { ...x, config: d.config } : x));
     toast(form.ativo ? `Resumo da manhã ligado: sai às ${form.hora}h, por ${form.canal === "email" ? "e-mail" : "WhatsApp"}.` : "Resumo da manhã desligado.");
   }
 
-  if (erro) return <p className="text-sm text-atrasado-texto" data-resumo-erro>Não foi possível carregar o resumo da manhã.</p>;
+  if (erro) return <p className="text-sm text-atrasado-texto" data-resumo-erro>Não foi possível carregar o resumo da manhã. Tente de novo.</p>;
   if (!dados) return <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>;
   if (!dados.pronto) return <p className="text-sm text-ink-muted" data-resumo-indisponivel>O resumo da manhã ainda não está disponível nesta empresa.</p>;
   if (!dados.disponivel) return <p className="text-sm text-ink-muted" data-resumo-indisponivel>O resumo da manhã é para gestores, com a Frivo IA ligada.</p>;

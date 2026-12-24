@@ -200,7 +200,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     fd.append("logo", file);
     try {
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo. Tente de novo."), "erro"); return; }
       const d = await res.json(); setLogo(d.logo); setLogoEscolhida(null);
       toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setUploadingLogo(false); }
@@ -211,7 +211,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     try {
       const res = await fetch("/api/empresa/logo", { method: "DELETE" });
       // Recusado: a logo continua na tela e a pessoa fica sabendo por quê
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir a logo."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir a logo. Tente de novo."), "erro"); return; }
       setLogo(null);
       toast("Logo excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
@@ -228,7 +228,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     try {
       const res = await fetch(`/api/cnpj/${digitos(emp.cnpj)}`);
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ." }); return; }
+      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo." }); return; }
       setEmp((e) => ({
         ...e, ...enderecoDaConsulta(d, e),
         nome: d.nome || e.nome, nomeFantasia: e.nomeFantasia || d.nomeFantasia || "",

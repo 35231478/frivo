@@ -524,7 +524,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     const erros: Record<string, string> = {};
     for (const m of mudadas) {
       const r = await gravarConferindoMudanca(`/api/cadastros/${entidade}/${m.id}`, { ...m.corpo, antes: comoAbriu(m.item, m.corpo) }, "PATCH").catch(() => null);
-      if (!r?.ok) erros[m.id] = ((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Sem conexão: não foi salvo.";
+      if (!r?.ok) erros[m.id] = ((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Sem conexão: não foi salvo. Tente de novo.";
     }
     setSalvandoEdicao(false);
     const salvas = mudadas.length - Object.keys(erros).length;

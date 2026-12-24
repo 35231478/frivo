@@ -1102,7 +1102,7 @@ export function lerEspecialidades(v: Celula, erros: string[]): string[] | undefi
   const t = texto(v);
   if (!t) return undefined;
   const r = especialidadesSchema.safeParse(t.split(";"));
-  if (!r.success) { erros.push(`especialidades: ${r.error.issues[0]?.message ?? "inválidas"}.`); return undefined; }
+  if (!r.success) { erros.push(`especialidades: ${(r.error.issues[0]?.message ?? "inválidas").replace(/\.$/, "")}.`); return undefined; }
   return r.data.length ? r.data : undefined;
 }
 

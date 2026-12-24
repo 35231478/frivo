@@ -15,7 +15,7 @@ describe("Colaboradores como no Field: Demitir", () => {
     expect(lerDemissao({ data: "" })).toMatchObject({ ok: false, campo: "data" });
     expect(lerDemissao({ data: "05/03/2027" })).toMatchObject({ ok: false, campo: "data" });
     expect(lerDemissao({ data: "2027-02-30" })).toMatchObject({ ok: false, campo: "data" });
-    expect(lerDemissao({ data: "2027-03-04" }, new Date("2027-03-05T00:00:00Z"))).toMatchObject({ ok: false, erro: "A demissão não pode ser antes da admissão." });
+    expect(lerDemissao({ data: "2027-03-04" }, new Date("2027-03-05T00:00:00Z"))).toMatchObject({ ok: false, erro: "A demissão não pode ser antes da admissão. Confira as datas." });
     expect(lerDemissao({ data: "2027-03-05" }, new Date("2027-03-05T00:00:00Z"))).toMatchObject({ ok: true });
     expect(lerDemissao({ data: "2027-03-05", motivo: "x".repeat(MOTIVO_DEMISSAO_MAX + 1) })).toMatchObject({ ok: false, campo: "motivo" });
   });

@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
   if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
     return NextResponse.json({ erro: "Fornecedor não encontrado. Atualize a página." }, { status: 404 });
   if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
-    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {

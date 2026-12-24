@@ -201,7 +201,7 @@ describe("Cadastro de serviço: validação dos campos fiscais (tela, rota e pla
     expect(erro(criar({ cnae: "123" }))).toBe(`CNAE: ${ERRO_CNAE}`);
     expect(erro(criar({ aliquotaISS: "101" }))).toBe("Alíquota de ISS (%): Alíquota de ISS deve estar entre 0 e 100%.");
     expect(erro(criar({ aliquotaISS: "-1" }))).toBe("Alíquota de ISS (%): Não pode ser negativo.");
-    expect(erro(criar({ nfseTributacao: "6" }))).toBe("Tributação do ISS: Tributação do ISS inválida.");
+    expect(erro(criar({ nfseTributacao: "6" }))).toBe("Tributação do ISS: Tributação do ISS inválida. Escolha outra.");
     expect(erro(criar({ issRetido: "sim" }))).toMatch(/^ISS retido pelo tomador: /);
     expect(erro(criar({ discriminacaoPadrao: "x".repeat(2001) }))).toMatch(/^Discriminação padrão: /);
     expect(criar({ discriminacaoPadrao: "x".repeat(2000) }).success).toBe(true);

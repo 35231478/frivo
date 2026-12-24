@@ -55,7 +55,7 @@ export function nomesRepetidos(nomes: readonly string[], daObra: readonly string
 }
 export const MSG_ETAPA_JA_EXISTE = (nome: string) => `A obra já tem a etapa ${nome}.`;
 
-const dia = z.string().trim().nullish().transform((v) => v || null).refine((v) => v === null || dataValida(v), "Data inválida.");
+const dia = z.string().trim().nullish().transform((v) => v || null).refine((v) => v === null || dataValida(v), "Data inválida. Confira o dia, o mês e o ano.");
 export const repetirEtapaSchema = z.object({
   copias: z.array(z.object({
     nome: z.string().trim().min(1, "Informe o nome da etapa.").max(120, "Até 120 caracteres."), dataInicio: dia, dataFim: dia,

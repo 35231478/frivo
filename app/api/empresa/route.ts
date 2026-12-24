@@ -72,8 +72,8 @@ const empresaUpdateSchema = z.object({
     if (v === undefined) return undefined;
     if (!v) return null;
     const d = new Date(`${v}T00:00:00.000Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Data inválida." }); return z.NEVER; }
-    if (v > hojeBrasilia()) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A data de fundação não pode ser futura." }); return z.NEVER; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Data inválida. Confira o dia, o mês e o ano." }); return z.NEVER; }
+    if (v > hojeBrasilia()) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A data de fundação não pode ser futura. Informe hoje ou um dia anterior." }); return z.NEVER; }
     return d;
   }),
   // O que a empresa vende: decide quais inscrições a tela mostra (o número gravado não muda)
@@ -81,7 +81,7 @@ const empresaUpdateSchema = z.object({
   vendeServico: z.boolean().optional(),
   responsavelTecnicoId: z.string().trim().transform((v) => v || null).optional().nullable(),
   // O regime mora nos Dados fiscais (empresas_fiscal): a tela só manda quando mudou, e grava pela rotina de lá
-  regimeTributario: z.enum(REGIMES, { errorMap: () => ({ message: "Regime de tributação inválido." }) }).optional(),
+  regimeTributario: z.enum(REGIMES, { errorMap: () => ({ message: "Regime de tributação inválido. Escolha outro." }) }).optional(),
 }).refine((d) => d.vendeProduto !== false || d.vendeServico !== false, { path: ["vendeProduto"], message: "Marque Produto, Serviço ou os dois." });
 
 export async function GET() {
@@ -166,7 +166,7 @@ export async function PUT(req: NextRequest) {
   if (data.cnpj !== undefined) {
     const atual = await prisma.empresa.findUnique({ where: { id: session.user!.empresaId }, select: { cnpj: true } });
     if (digitos(data.cnpj) === digitos(atual?.cnpj ?? "")) delete data.cnpj;
-    else if (!cnpjValido(data.cnpj)) return erroNoCampo("cnpj", "CNPJ inválido.");
+    else if (!cnpjValido(data.cnpj)) return erroNoCampo("cnpj", "CNPJ inválido: confira os dígitos.");
     // Como no Conta Azul: com nota autorizada, o CNPJ não muda (os outros dados continuam salvando)
     else if (await cnpjTravado(session.user!.empresaId)) return erroNoCampo("cnpj", MSG_CNPJ_TRAVADO, 409);
     else data.cnpj = formatarCnpj(data.cnpj);

@@ -290,7 +290,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       expect(await limites(semPromessa.id)).toEqual([null, null]);
       // contrato de outra empresa é recusado no aceite: nada é fixado
       const outro = await chamado(br("2026-11-18", "10:00"));
-      expect(await erro(aceitar(outro.id, { contratoId: "ctOutra", prioridade: "URGENTE" }))).toBe("400 Contrato inválido para este cliente.");
+      expect(await erro(aceitar(outro.id, { contratoId: "ctOutra", prioridade: "URGENTE" }))).toBe("400 Contrato inválido para este cliente. Escolha outro.");
       expect(await limites(outro.id)).toEqual([null, null]);
       expect((await lerOs(outro.id)).status).toBe("AGUARDANDO_ATENDIMENTO");
     });

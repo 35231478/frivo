@@ -191,7 +191,7 @@ describe("recorrência", () => {
     expect(l({ frequencia: "DIARIA", intervalo: 0 })).toEqual({ intervalo: "Informe um número de 1 a 90." });
     expect(l({ frequencia: "SEMANAL", diasSemana: [] })).toEqual({ diasSemana: "Escolha ao menos um dia da semana." });
     expect(l({ frequencia: "ANUAL", modoMes: "SEMANA", semanaMes: 6, diaSemana: 1, mesAno: 13 })).toEqual({ semanaMes: "Escolha a semana e o dia da semana.", mesAno: "Escolha o mês." });
-    expect(l({ frequencia: "DIARIA", inicio: "2026-02-30" })).toEqual({ inicio: "Data inválida." });
+    expect(l({ frequencia: "DIARIA", inicio: "2026-02-30" })).toEqual({ inicio: "Data inválida. Confira o dia, o mês e o ano." });
     expect(l({ frequencia: "DIARIA", intervalo: 2 })).toMatchObject({ intervalo: 2, inicio: "2026-12-23" });
   });
 

@@ -48,7 +48,7 @@ export function SepararEtapa({ projetoId, etapas, etapaInicial, onFechar, onSepa
   const valor = (id: string) => { const t = (qtds[id] ?? "").trim(); return t ? lerNumero(t) : 0; };
   const pendentes = (dados?.linhas ?? []).filter((l) => l.pendente > 0 && l.emEstoque !== null);
   const semSeparacao = (dados?.linhas ?? []).filter((l) => l.pendente > 0 && l.emEstoque === null);
-  const erroDe = (l: (typeof pendentes)[number]) => { const v = valor(l.produtoId); return v === null || v < 0 ? "Quantidade inválida." : v > l.pendente ? `Falta separar só ${q(l.pendente)} ${l.unidade}.` : null; };
+  const erroDe = (l: (typeof pendentes)[number]) => { const v = valor(l.produtoId); return v === null || v < 0 ? "Quantidade inválida. Confira o campo." : v > l.pendente ? `Falta separar só ${q(l.pendente)} ${l.unidade}.` : null; };
   const itens = pendentes.filter((l) => (valor(l.produtoId) ?? 0) > 0);
   const comErro = pendentes.some((l) => !!erroDe(l));
   const faltam = pendentes.filter((l) => l.faltaNoEstoque > 0).length;

@@ -114,7 +114,7 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
     const casos = [
       ["APROVADO", "Aprovado: não há mais o que enviar.", permissoesTotais()],
       ["EXPIRADO", "Orçamento vencido: use Reabrir para enviar de novo.", permissoesTotais()],
-      ["ENVIADO", "Sem permissão para enviar orçamentos.", montarPermissoes({ orcamentos: ["visualizar"] })],
+      ["ENVIADO", "Sem permissão para enviar orçamentos. Fale com o administrador.", montarPermissoes({ orcamentos: ["visualizar"] })],
     ] as const;
     for (const [etapa, motivo, perm] of casos) {
       await montar(etapa, perm);

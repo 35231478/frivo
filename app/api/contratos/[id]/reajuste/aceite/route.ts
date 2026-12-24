@@ -9,7 +9,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = aceiteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     const u = guard.session.user!;
     return NextResponse.json({ ok: true, ...(await registrarAceite(u.empresaId, id, parsed.data, { nome: u.name ?? null })) });

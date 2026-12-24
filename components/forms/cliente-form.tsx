@@ -391,7 +391,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     setBuscandoCnpj(true); erros.limpar("cpfCnpj"); setAvisosConsulta(null);
     try {
       const res = await fetch(`/api/cnpj/${cnpj}`);
-      if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Erro ao consultar CNPJ."); return; }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
       const data = await res.json();
       setAvisosConsulta({
         situacao: avisoDaSituacao(data),

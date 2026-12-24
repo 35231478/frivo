@@ -80,7 +80,7 @@ describe("jornada: o que está errado", () => {
     expect(p).toEqual([
       ["Escolha os dias desta faixa."],
       ["Informe a entrada e a saída (hh:mm)."],
-      ["A saída não pode ser igual à entrada."],
+      ["A saída não pode ser igual à entrada. Confira os horários."],
       ["Informe o início e o fim do intervalo (ou deixe os dois em branco)."],
       ["O fim do intervalo tem de ser depois do início."],
       ["O intervalo tem de ficar dentro do horário."],

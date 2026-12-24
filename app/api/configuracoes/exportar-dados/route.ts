@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (parte === PARTE_COMPLETA) {
     const c = await confirmarIdentidade(g.usuario.id, corpo.confirmacao);
     if (!c.ok) return c.campo ? erroNoCampo(c.campo, c.erro, c.status) : NextResponse.json({ erro: c.erro }, { status: c.status, headers: SEM_CACHE });
-  } else if (!ehParte(parte)) return NextResponse.json({ erro: "Parte inválida." }, { status: 400, headers: SEM_CACHE });
+  } else if (!ehParte(parte)) return NextResponse.json({ erro: "Parte inválida. Atualize a página e tente de novo." }, { status: 400, headers: SEM_CACHE });
   const comFotos = corpo.comFotos === true && (parte === PARTE_COMPLETA || parte === "tudo" || parte === "operacao");
   try {
     const { id } = await pedirExportacao({ empresaId: g.empresaId, usuario: g.usuario, parte, comFotos });

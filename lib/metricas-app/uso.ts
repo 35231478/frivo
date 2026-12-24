@@ -31,7 +31,7 @@ export const FOTOS_MAX = 500;
 export const TIPOS_MEDICAO = ["TOQUES", "TELA", "FOTOS", "CONCLUSAO"] as const;
 export type TipoMedicao = (typeof TIPOS_MEDICAO)[number];
 
-const id = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Identificador inválido.");
+const id = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Equipamento não reconhecido. Atualize a tela e tente de novo.");
 const ref = z.string().trim().min(1).max(64);
 const instante = z.string().datetime({ offset: true });
 const base = { id, atividadeId: ref, em: instante };

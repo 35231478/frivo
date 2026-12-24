@@ -33,7 +33,7 @@ export async function numeroEscolhido(tx: Tx, empresaId: string, digitado: strin
   if (/^\d{1,9}$/.test(codigo)) codigo = `${NUMERACOES.orcamento.prefixo}-${Number(codigo)}`;
   if (codigo.toLowerCase() === atual.toLowerCase()) return atual;
   const outro = await tx.orcamento.findFirst({ where: { empresaId, codigo: { equals: codigo, mode: "insensitive" }, ...(id && { id: { not: id } }) }, select: { id: true } });
-  if (outro) throw new NumeroEmUso(`O número ${codigo} já está em uso.`);
+  if (outro) throw new NumeroEmUso(`O número ${codigo} já está em uso. Informe outro.`);
   const seq = sequencialDe("orcamento", codigo);
   if (seq !== null && seq > (await maiorUsado(tx, empresaId, "orcamento")) + FOLGA_DO_NUMERO) throw new NumeroEmUso("Número alto demais para a sequência atual.");
   return codigo;

@@ -23,7 +23,7 @@ export function useExcluirLocal({ local, aoExcluir, aoInativar }: PedidoExcluirL
     if (p.podeExcluir) {
       if (!(await confirmar({ titulo: "Excluir o local?", mensagem: `“${local.nome}” não está em uso e sai de vez da lista. Não é possível desfazer.`, confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true }))) return;
       const r = await fetch(`${base}/excluir`, { method: "POST" }).catch(() => null);
-      if (!r?.ok) { toast(((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Não foi possível excluir o local.", "erro"); return; }
+      if (!r?.ok) { toast(((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Não foi possível excluir o local. Tente de novo.", "erro"); return; }
       toast("Local excluído.");
       aoExcluir();
       return;
@@ -33,7 +33,7 @@ export function useExcluirLocal({ local, aoExcluir, aoInativar }: PedidoExcluirL
     if (!p.podeInativar || !aoInativar || imp?.bloqueio) { toast(`Não é possível excluir. ${p.motivo ?? ""} ${imp?.bloqueio ?? ""}`.trim(), "erro"); return; }
     if (!(await confirmar({ titulo: "Não é possível excluir", mensagem: `${p.motivo ?? "O local está em uso."} Para tirar o local das novas escolhas, inative.`, confirmarTexto: "Inativar", cancelarTexto: "Voltar" }))) return;
     const r = await fetch(base, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast(((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Não foi possível inativar o local.", "erro"); return; }
+    if (!r?.ok) { toast(((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Não foi possível inativar o local. Tente de novo.", "erro"); return; }
     toast("Local inativado.");
     aoInativar();
   }

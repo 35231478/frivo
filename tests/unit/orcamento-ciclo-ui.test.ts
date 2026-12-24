@@ -152,7 +152,7 @@ describe("envio rastreável (tela do orçamento)", () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar({ status: "ENVIADO", etapa: "ENVIADO" }, montarPermissoes({ orcamentos: ["visualizar"] }));
     for (const sel of ["[data-enviar-email]", "[data-enviar-whatsapp]", "[data-copiar-link]", "[data-marcar-recusado]", "[data-voltar-rascunho]"]) expect($(sel), sel).toBeNull();
-    expect($("[data-sem-envio]")?.textContent).toBe("Sem permissão para enviar orçamentos.");
+    expect($("[data-sem-envio]")?.textContent).toBe("Sem permissão para enviar orçamentos. Fale com o administrador.");
     expect(document.body.textContent).not.toContain("Gerar PDF");
   });
   const ENVIAR = "POST /api/orcamentos/o1/enviar";

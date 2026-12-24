@@ -30,7 +30,7 @@ export function PedirRelatorio() {
     try {
       const r = await fetch("/api/ia/relatorio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedido: pedido.trim() }) });
       const d = await r.json();
-      if (r.ok) setOpcoes(d.opcoes ?? []); else setErro(d.erro ?? "Não foi possível procurar o relatório.");
+      if (r.ok) setOpcoes(d.opcoes ?? []); else setErro(d.erro ?? "Não foi possível procurar o relatório. Tente de novo.");
     } catch { setErro("Sem conexão. Tente de novo."); }
     setLendo(false);
   }
