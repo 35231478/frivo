@@ -533,6 +533,22 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       ]);
     });
 
+    it("órgão público e inscrição municipal do cadastro vão na nota; a inscrição só quando o cliente é da cidade da empresa", async () => {
+      await prisma.cliente.update({ where: { id: "c1" }, data: { orgaoPublico: true, inscricaoMunicipal: "45678" } });
+      try {
+        await emitir();
+        expect(pn.envios[0][0].tomador).toMatchObject({ orgaoPublico: true, inscricaoMunicipal: "45678" });
+        await prisma.notaFiscal.deleteMany({});
+        await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "São Paulo", estado: "SP", cep: "01310-100" } });
+        pn.envios.length = 0;
+        await emitir();
+        expect(pn.envios[0][0].tomador.orgaoPublico).toBe(true);
+        expect(pn.envios[0][0].tomador).not.toHaveProperty("inscricaoMunicipal");
+      } finally {
+        await prisma.cliente.update({ where: { id: "c1" }, data: { orgaoPublico: false, inscricaoMunicipal: null, cidade: "Senador Canedo", estado: "GO", cep: "75250-000" } });
+      }
+    });
+
     it("3b: Enviar por e-mail só da nota autorizada, com o PDF e o XML; os e-mails da tela ficam na nota; outra empresa 404", async () => {
       await emitir();
       const [n1] = await notasDb();
@@ -552,7 +568,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         expect(correio.envios).toHaveLength(1);
         expect(correio.envios[0]).toMatchObject({
           empresaId: "e1", tipo: "NFSE_EMITIDA", para: "dir@jardim.com", cc: ["nf@jardim.com"], referenciaId: n1.id, referenciaTipo: "NotaFiscal",
-          variaveis: { cliente_nome: "Condomínio Jardim", numero_nota: "1001" },
+          variaveis: { cliente_nome: "Condomínio Jardim", numero_nota: "1001", referencia: "fatura 2026-0012" },
           anexos: [["nfse-1001.pdf", "%PDF-1.4 nota"], ["nfse-1001.xml", "<nfse/>"]],
         });
         expect((await emailsDaNota(n1.id)).json.emails).toEqual(["dir@jardim.com", "nf@jardim.com"]);

@@ -8,6 +8,7 @@
  * celular: só as diferenças, com valor, aprovar tudo ou item a item, cancelar. Nada muda no estoque antes da
  * aprovação.
  */
+import { codigoDoProduto, type CodigoVisto } from "@/lib/produtos/codigo";
 import { numeroDigitado } from "@/lib/forms/erros";
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import { chaveNome, normalizar } from "@/lib/importacao/motor";
@@ -25,14 +26,14 @@ const APELIDOS: Record<(typeof COLUNAS_INVENTARIO)[number], string[]> = {
   quantidade_contada: ["quantidade_contada", "contado", "contagem", "quantidade", "qtd", "qtde", "saldo_contado", "estoque_contado"],
 };
 
-export interface ProdutoDoInventario { id: string; codigo: number | null; nome: string; unidade: string }
+export interface ProdutoDoInventario { id: string; codigo: number | null; sku?: string | null; nome: string; unidade: string }
 
 export interface LinhaInventario {
   /** A linha na planilha (a do cabeçalho é a 1) */
   linha: number;
   produtoId?: string;
   nome: string;
-  codigo?: number | null;
+  codigo?: CodigoVisto;
   unidade?: string;
   quantidade?: number;
   erro?: string;
@@ -89,10 +90,14 @@ export function lerInventario(tabela: Tabela, produtos: ProdutoDoInventario[]): 
   if (linhas.length - 1 > MAX_LINHAS_INVENTARIO) throw new ErroInventarioPlanilha(`No máximo ${MAX_LINHAS_INVENTARIO} linhas por planilha.`);
   const pos = colunasDoCabecalho(linhas[0]);
 
+  // O código à vista (SKU ou número) é único na empresa; o número do produto com SKU vale para a planilha baixada antes
+  const porVisto = new Map<string, ProdutoDoInventario>();
   const porCodigo = new Map<number, ProdutoDoInventario>();
   const porNome = new Map<string, ProdutoDoInventario[]>();
   for (const p of produtos) {
     if (p.codigo != null) porCodigo.set(p.codigo, p);
+    const visto = codigoDoProduto(p);
+    if (visto != null) porVisto.set(chaveNome(String(visto)), p);
     const k = chaveNome(p.nome);
     porNome.set(k, [...(porNome.get(k) ?? []), p]);
   }
@@ -114,9 +119,8 @@ export function lerInventario(tabela: Tabela, produtos: ProdutoDoInventario[]): 
     let p: ProdutoDoInventario | undefined;
     if (codEscrito) {
       const cod = lerCodigo(codEscrito);
-      if (cod == null) return falha(`codigo “${codEscrito}” inválido: use o número do produto no Frivo.`);
-      p = porCodigo.get(cod);
-      if (!p) return falha(`O produto de código ${cod} não está neste inventário (local e categoria escolhidos) ou não controla estoque.`);
+      p = porVisto.get(chaveNome(codEscrito)) ?? (cod == null ? undefined : porCodigo.get(cod));
+      if (!p) return falha(`O produto de código ${codEscrito} não está neste inventário (local e categoria escolhidos) ou não controla estoque.`);
     } else if (nomeEscrito) {
       const achados = porNome.get(chaveNome(nomeEscrito)) ?? [];
       if (achados.length > 1) return falha(`Há ${achados.length} produtos com o nome “${nomeEscrito}”. Preencha a coluna codigo.`);
@@ -124,7 +128,7 @@ export function lerInventario(tabela: Tabela, produtos: ProdutoDoInventario[]): 
       if (!p) return falha(`“${nomeEscrito}” não está neste inventário (local e categoria escolhidos) ou não controla estoque.`);
     } else return falha("Informe o codigo ou o nome do produto.");
 
-    const linhaP = { ...base, produtoId: p.id, nome: p.nome, codigo: p.codigo, unidade: p.unidade };
+    const linhaP = { ...base, produtoId: p.id, nome: p.nome, codigo: codigoDoProduto(p), unidade: p.unidade };
     if (qtd === undefined) return; // sem quantidade: fica não contado
     if (Number.isNaN(qtd)) return void erros.push({ ...linhaP, erro: "quantidade_contada inválida: use um número (ex.: 3 ou 2,5)." });
     if (qtd < 0) return void erros.push({ ...linhaP, erro: "quantidade_contada não pode ser negativa." });
@@ -141,13 +145,13 @@ export function lerInventario(tabela: Tabela, produtos: ProdutoDoInventario[]): 
 
 /** As linhas da planilha a baixar: o cabeçalho e um produto por linha, com a quantidade vazia (às cegas: sem saldo). */
 export function linhasDaPlanilhaInventario(produtos: ProdutoDoInventario[]): (string | number)[][] {
-  return [[...COLUNAS_INVENTARIO], ...produtos.map((p) => [p.codigo ?? "", p.nome, p.unidade, ""])];
+  return [[...COLUNAS_INVENTARIO], ...produtos.map((p) => [codigoDoProduto(p) ?? "", p.nome, p.unidade, ""])];
 }
 
 /** A aba de instruções da planilha */
 export const INSTRUCOES_INVENTARIO: string[][] = [
   ["Coluna", "O que preencher"],
-  ["codigo", "O código do produto no Frivo. Não altere: é por ele que a linha casa com o produto."],
+  ["codigo", "O código do produto (SKU ou, sem ele, o número). Não altere: é por ele que a linha casa com o produto."],
   ["produto", "O nome do produto (só para conferir; sem código, a linha casa pelo nome)."],
   ["unidade", "A unidade em que contar (só para conferir)."],
   ["quantidade_contada", "Quanto há no local, na unidade do produto (ex.: 3 ou 2,5). Vazio = não contado. 0 = não há nenhum."],

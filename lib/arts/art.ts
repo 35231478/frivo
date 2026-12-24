@@ -10,6 +10,7 @@
 import { numeroArt } from "@/lib/arts/rotulo";
 import { z } from "zod";
 import { diasAteDiaCivil } from "@/lib/fuso";
+import { MSG_VALOR_ALTO, VALOR_MAX } from "@/lib/valor-minimo";
 import { neutro, status } from "@/lib/ui/tokens";
 
 export const TIPOS_ART = ["INDIVIDUAL", "MULTIPLA"] as const;
@@ -128,6 +129,7 @@ export const artSchema = z.object({
   valor: z.unknown().transform((v, ctx) => {
     const n = valorDe(v);
     if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido." }); return z.NEVER; }
+    if (n !== null && n > VALOR_MAX) { ctx.addIssue({ code: "custom", message: MSG_VALOR_ALTO }); return z.NEVER; }
     return n;
   }),
   observacao: textoOpcional(500),

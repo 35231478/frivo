@@ -25,9 +25,12 @@ import { codigoCidadeTomador, type EnderecoTomador, type FiscalEmitente } from "
 import { codigoIbgeDaCidade } from "@/lib/municipios/municipios-server";
 import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
-import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
+import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
+import { clienteRetem } from "@/lib/financeiro/regra-retencao";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { servicoUnico } from "@/lib/nfse/motivo";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
@@ -68,7 +71,7 @@ export interface Ator { id: string | null; empresaId: string }
 
 const SELECT_SERVICO = {
   id: true, nome: true, codigoLc116: true, codigoMunicipal: true, aliquotaISS: true, nfseTributacao: true,
-  issRetido: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
+  issRetido: true, retInss: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
   // Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa)
   ibscbsClassTrib: true, ibscbsIndOp: true,
   // Frente F, item 7: a regra do serviço por cidade de prestação (alíquota, ISS retido, código municipal)
@@ -106,7 +109,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         contrato: { select: { observacaoNota: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
-        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } },
+        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, eventos: { where: { tipo: "RETENCOES" }, take: 1, select: { id: true } }, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
@@ -154,8 +157,22 @@ function referenciaDaNota(c: Carga): string {
 
 const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO");
 
+type ServicoDoItem = NonNullable<ItemEmissao["servico"]>;
+/**
+ * O ISS retido da nota é o que a fatura cobra: com cada serviço retendo o seu, a alíquota gravada no item; com as
+ * retenções mudadas à mão na fatura, as dela. Nas demais, o cadastro do serviço, como sempre.
+ */
+function issDaFatura(c: Carga, retencoes: Detalhamento, k: number, s: ServicoDoItem): ServicoDoItem {
+  const linha = retencoes.linhas.find((l) => l.chave === "iss");
+  const mudadaAMao = c.medicao.contasReceber.some((cr) => cr.eventos.length > 0);
+  // Pessoa física e estrangeiro não retêm (lib/financeiro/regra-retencao): a marca do serviço não vale, só a fatura
+  if (!linha?.porItem && !mudadaAMao && clienteRetem(c.medicao.cliente)) return s;
+  const aliquota = linha?.porItem ? linha.porItem[k]?.aliquota ?? null : linha?.aliquota ?? null;
+  return { ...s, issRetido: aliquota != null, aliquotaISS: aliquota ?? s.aliquotaISS };
+}
+
 /** Itens da medição com o que a emissão precisa (e se já estão numa nota viva) */
-function itensDe(c: Carga): ItemEmissao[] {
+function itensDe(c: Carga, retencoes: Detalhamento): ItemEmissao[] {
   // A nota que vai ser substituída (lib/nfse/cancelamento-server) solta os serviços para a nota nova
   const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status) && n.cancelamentoStatus !== "SUBSTITUINDO").flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
   return c.medicao.itens.map((it, k) => ({
@@ -165,7 +182,7 @@ function itensDe(c: Carga): ItemEmissao[] {
     quantidade: Number(it.quantidade),
     valorTotal: Number(it.valorTotal),
     servico: it.servico
-      ? servicoNaIncidencia({ ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null }, c.municipios[k])
+      ? issDaFatura(c, retencoes, k, servicoNaIncidencia({ ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null }, c.municipios[k]))
       : null,
     emNota: emNota.has(it.id),
     local: c.locais[k] ? rotuloMunicipio(c.locais[k]) : null,
@@ -184,6 +201,7 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
     cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
+    orgaoPublico: cl.orgaoPublico, inscricaoMunicipal: codigoCidade && codigoCidade === c.fiscal?.codigoMunicipio ? cl.inscricaoMunicipal : null,
   };
 }
 
@@ -198,16 +216,18 @@ async function preparar(empresaId: string, medicaoId: string) {
     emitenteAmbiente: c.fiscal?.emitenteAmbiente ?? null, certificadoValidoAte: c.fiscal?.certificadoValidoAte ?? null,
     tokenDisponivel: ambienteDisponivel(ambiente), producaoLiberada: producaoLiberada(),
   };
-  const itens = itensDe(c);
   // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
-  const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
+  const retencoes = detalharRetencoes({
+    ...c.medicao, itens: c.medicao.itens.map((it, k) => ({ ...it, servico: it.servico ? servicoNaIncidencia({ ...it.servico, aliquotaISS: null }, c.municipios[k]) : null })),
+  });
+  const itens = itensDe(c, retencoes);
   const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoDoTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
     ...pendenciasEmitente(emitente),
     ...pendenciasMedicao({ id: c.medicao.id, numero: c.medicao.numero, status: c.medicao.status, nfManual: nfManual(c) }, LABELS_STATUS_MEDICAO[c.medicao.status] ?? c.medicao.status),
-    ...pendenciasTomador(tomador),
+    ...pendenciasTomador(tomador, c.medicao.id),
     ...pendenciasItens(itens, opcoes),
     ...pendenciasIncidencia(grupos),
   ];
@@ -535,7 +555,7 @@ const SELECT_NOTA = {
   contaReceber: { select: { id: true, numero: true } },
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },
-  itens: { select: { descricao: true, valorTotal: true } },
+  itens: { select: { servicoId: true, descricao: true, valorTotal: true } },
   eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
@@ -549,6 +569,7 @@ export async function listarNotas(empresaId: string, filtro: { medicaoId?: strin
     medicao: n.medicao ? { id: n.medicao.id, numero: n.medicao.numero, rotulo: rotuloMedicao(n.medicao) } : null,
     statusLabel: LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status,
     valorServicos: Number(n.valorServicos), valorDesconto: Number(n.valorDesconto), aliquotaIss: n.aliquotaIss != null ? Number(n.aliquotaIss) : null,
+    servicoId: servicoUnico(n.itens),
     itens: n.itens.map((i) => ({ descricao: i.descricao, valorTotal: Number(i.valorTotal) })),
   }));
 }

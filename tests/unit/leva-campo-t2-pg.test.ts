@@ -119,6 +119,17 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
     expect((await doApp("aN")).json.execucao.atividade.tipoOs).toBeNull();
   });
 
+  it("OS reaberta: o app recebe o resumo da conclusão anterior; concluída, só o resumo dela", async () => {
+    await prisma.atividadeOs.update({ where: { id: "aN" }, data: { resumo: "Troca da contatora." } });
+    let a = (await doApp("aN")).json.execucao.atividade;
+    expect([a.resumoAnterior, a.resumo]).toEqual(["Troca da contatora.", undefined]);
+    await prisma.atividadeOs.update({ where: { id: "aN" }, data: { status: "CONCLUIDA" } });
+    a = (await doApp("aN")).json.execucao.atividade;
+    expect([a.resumoAnterior, a.resumo]).toEqual([undefined, "Troca da contatora."]);
+    await prisma.atividadeOs.update({ where: { id: "aN" }, data: { status: "AGENDADA", resumo: null } });
+    expect((await doApp("aN")).json.execucao.atividade).not.toHaveProperty("resumoAnterior");
+  });
+
   it("(8) com as abas Antes/Depois, o checklist não pede 'Foto antes'/'Foto depois' — no app, no escritório e no checklist sem sinal", async () => {
     expect(await itensNoEscritorio("osH", "aH")).toEqual(SEM_FOTOS);
     expect(await itensNoEscritorio("osP", "aP")).toEqual(SEM_FOTOS);

@@ -225,10 +225,10 @@ describe("E13: estoque vazio com o caminho do cadastro", () => {
     const html = await abrir();
     expect(html).toMatch(/<a href="\/estoque\/produtos"[^>]*data-link-cadastro-produtos[^>]*>Estoque › Produtos<\/a>/);
   });
-  it("sem acesso ao cadastro: o mesmo texto, sem link", async () => {
+  it("sem acesso ao cadastro: diz quem cadastra, sem mandar a uma tela que responde Sem permissão", async () => {
     como(montarPermissoes({ estoque: ["visualizar"] }));
     const html = await abrir();
-    expect(html).toContain("Entram aqui os produtos que controlam estoque, do cadastro em Estoque › Produtos.");
+    expect(html).toContain("O cadastro de produtos é de quem tem acesso a Configurações.");
     expect(html).not.toContain("data-link-cadastro-produtos");
   });
 });

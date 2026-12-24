@@ -30,6 +30,12 @@ describe("regra da aba Movimentações", () => {
   it("cada linha do razão diz o que aconteceu com a OS, pelo tipo e pelo sinal", () => {
     expect(acaoDoMovimento("RESERVA", -2)).toBe("Separado para a OS");
     expect(acaoDoMovimento("RESERVA", 2)).toBe("Separação desfeita");
+    // Mês do almoxarifado: o uso do material separado encerra a reserva; não é "Separação desfeita"
+    expect(acaoDoMovimento("RESERVA", 2, "Consumo — OS-4 · Filtro secador (reserva convertida em saída)")).toBe("Baixa da separação");
+    expect(acaoDoMovimento("RESERVA", 2, "Uso em campo — OS-4 · Filtro secador")).toBe("Baixa da separação");
+    expect(acaoDoMovimento("RESERVA", 2, "Separação desfeita — OS-4 · Filtro secador")).toBe("Separação desfeita");
+    expect(acaoDoMovimento("RESERVA", -2, "Separação — OS-4 · Filtro secador")).toBe("Separado para a OS");
+    expect(acaoDoMovimento("RESERVA", -2, "Consumo desfeito — OS-4 · Filtro secador")).toBe("Volta à separação");
     expect(acaoDoMovimento("SAIDA", -1)).toBe("Usado na OS");
     expect(acaoDoMovimento("SAIDA", 1)).toBe("Uso desfeito");
     expect(acaoDoMovimento("DEVOLUCAO", 1)).toBe("Devolvido ao estoque");
@@ -107,6 +113,21 @@ describe("aba Movimentações (igual ao Field)", () => {
     expect($$("[data-movimentacao]").length).toBe(1);
     await digitar($("[data-busca-movimentacoes]"), "compressor");
     expect(txt($("[data-movimentacoes-vazio]"))).toContain("Nenhum resultado para “compressor”.Limpar filtros");
+  });
+
+  it("25 por página, como no Field; a busca volta à primeira página", async () => {
+    resposta = { status: 200, corpo: { movimentacoes: Array.from({ length: 30 }, (_, i) => linha({ id: `x${i}`, produto: `Peça ${i + 1}` })) } };
+    await montar();
+    expect($$("[data-movimentacao]").length).toBe(25);
+    expect(txt($("[data-paginacao] [data-faixa]"))).toBe("1 - 25 de 30");
+    await clicar($("[data-pagina-ir=proxima]"));
+    expect($$("[data-movimentacao]").map((l) => txt(l.querySelector("p")))).toEqual(["Peça 26", "Peça 27", "Peça 28", "Peça 29", "Peça 30"]);
+    await digitar($("[data-busca-movimentacoes]"), "peça 3");
+    expect($$("[data-movimentacao]").map((l) => txt(l.querySelector("p")))).toEqual(["Peça 3", "Peça 30"]);
+    await digitar($("[data-busca-movimentacoes]"), "");
+    await escolher($("[data-por-pagina]"), "50");
+    expect($$("[data-movimentacao]").length).toBe(30);
+    localStorage.clear();
   });
 
   it("sem nenhuma: o vazio do Field com o 0, e o texto do filtro", async () => {

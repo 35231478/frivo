@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
       <GavetaVariaveis aberta={gaveta} onFechar={() => setGaveta(false)} onInserir={podeEditar ? inserir : undefined}
         variaveis={CAMPOS_MENSAGEM_RETORNO.map((marca) => ({ marca, ...VARIAVEL[marca] }))} />
 
-      {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
           <VoltarAoPadrao aplicar={() => { setDias(String(RETORNO_AVISO_DIAS_PADRAO)); setMensagem(MENSAGEM_RETORNO_PADRAO); setErro(null); }} />

@@ -74,6 +74,24 @@ describe("o topo do relatório", () => {
   });
 });
 
+describe("a volta segue o que a pessoa abre", () => {
+  const voltaDe = async (permissoes: object) => {
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { CabecalhoRelatorio } = await import("@/components/relatorios/cabecalho-relatorio");
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes(permissoes as any), children: createElement(CabecalhoRelatorio, { id: "giro-abc", icone: null, titulo: "Giro" }) })); });
+    const a = $("[data-voltar-relatorios]");
+    // No celular, a seta ao lado do título leva ao mesmo lugar
+    expect($("[data-voltar-celular]")?.getAttribute("href") ?? null).toBe(a?.getAttribute("href") ?? null);
+    return [a?.getAttribute("href") ?? null, a?.textContent?.trim() ?? null, !!$("[data-acessar-outro]")];
+  };
+  it("Financeiro volta a Relatórios; o almoxarife, à Situação de estoque; sem nenhum dos dois, sem link", async () => {
+    expect(await voltaDe({ financeiro: ["visualizar"], estoque: ["visualizar"] })).toEqual(["/financeiro/relatorios", "Relatórios", true]);
+    expect(await voltaDe({ estoque: ["visualizar"] })).toEqual(["/estoque", "Situação de estoque", false]);
+    expect(await voltaDe({ ordens: ["visualizar"] })).toEqual([null, null, false]);
+  });
+});
+
 describe("todo relatório do catálogo com o topo", () => {
   const ler = (f: string) => readFileSync(path.join(RAIZ, f), "utf8");
   const telas = ["components/financeiro", "components/estoque"].flatMap((d) => readdirSync(path.join(RAIZ, d)).filter((f) => f.endsWith(".tsx")).map((f) => [`${d}/${f}`, ler(`${d}/${f}`)] as const));

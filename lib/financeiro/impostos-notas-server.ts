@@ -3,6 +3,7 @@
  * da autorização), com a fatura de cada uma lida como a emissão a lê (os itens na ordem, o desconto e as alíquotas das
  * retenções). Sem período na URL, o mês de hoje (as guias são mensais). Permissão Financeiro › Fiscal.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -10,12 +11,31 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { RETENCOES } from "@/lib/financeiro/retencoes";
+import { SELECT_ITEM_RETENCAO } from "@/lib/financeiro/retencao-por-servico";
 import {
   federaisDaNota, federaisPorItem, filtroIssDaUrl, montarImpostosNotas, situacaoNotaDaUrl, type Federais, type NotaImpostosEntrada,
 } from "@/lib/financeiro/impostos-notas";
 
 type Sp = Record<string, string | undefined>;
 const ALIQUOTAS = Object.fromEntries(RETENCOES.map((r) => [r.campo, true])) as Record<(typeof RETENCOES)[number]["campo"], true>;
+
+const SELECT_FATURA = {
+  id: true, numero: true, avulsa: true, empresaId: true, valorTotal: true, valorLiquido: true, valorRetencoes: true, ...ALIQUOTAS,
+  itens: { orderBy: { ordem: "asc" }, select: { id: true, ...SELECT_ITEM_RETENCAO } },
+} as const satisfies Prisma.MedicaoSelect;
+
+const federaisDaFatura = (m: Prisma.MedicaoGetPayload<{ select: typeof SELECT_FATURA }>) => federaisPorItem({
+  valorTotal: Number(m.valorTotal), valorLiquido: Number(m.valorLiquido), valorRetencoes: Number(m.valorRetencoes),
+  itens: m.itens.map((i) => ({ ...i, valorTotal: Number(i.valorTotal) })),
+  retencoes: Object.fromEntries(RETENCOES.map((r) => [r.campo, m[r.campo] == null ? null : Number(m[r.campo])])),
+});
+
+/** As retenções federais de uma nota, para a tela dela: a mesma conta deste relatório. null = nota sem fatura */
+export async function federaisDaNotaEmitida(empresaId: string, nota: { medicaoId: string | null; itens: readonly { medicaoItemId: string | null }[] }): Promise<Federais | null> {
+  if (!nota.medicaoId) return null;
+  const m = await prisma.medicao.findFirst({ where: { id: nota.medicaoId, empresaId }, select: SELECT_FATURA });
+  return m && federaisDaNota(nota.itens.map((i) => i.medicaoItemId), federaisDaFatura(m));
+}
 
 export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: Date = new Date(), db: Db = prisma) {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
@@ -31,12 +51,7 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
       id: true, numero: true, autorizadaEm: true, criadoEm: true, valorServicos: true, valorDesconto: true, aliquotaIss: true, issRetido: true,
       clienteId: true, tomadorNome: true, cliente: { select: { nome: true, nomeFantasia: true } },
       itens: { select: { medicaoItemId: true } },
-      medicao: {
-        select: {
-          id: true, numero: true, avulsa: true, empresaId: true, valorTotal: true, valorLiquido: true, ...ALIQUOTAS,
-          itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, valorTotal: true } },
-        },
-      },
+      medicao: { select: SELECT_FATURA },
     },
   });
   // As federais de cada item, uma vez por fatura
@@ -46,11 +61,7 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
     let federais: Federais = { pis: 0, cofins: 0, ir: 0, csll: 0, inss: 0 };
     if (m) {
       if (!porFatura.has(m.id)) {
-        porFatura.set(m.id, federaisPorItem({
-          valorTotal: Number(m.valorTotal), valorLiquido: Number(m.valorLiquido),
-          itens: m.itens.map((i) => ({ id: i.id, tipo: i.tipo, valorTotal: Number(i.valorTotal) })),
-          retencoes: Object.fromEntries(RETENCOES.map((r) => [r.campo, m[r.campo] == null ? null : Number(m[r.campo])])),
-        }));
+        porFatura.set(m.id, federaisDaFatura(m));
       }
       federais = federaisDaNota(n.itens.map((i) => i.medicaoItemId), porFatura.get(m.id)!);
     }

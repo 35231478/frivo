@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
@@ -14,9 +14,10 @@ import { cn } from "@/lib/utils";
 import { textoSaldoNoLocal } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 
 export type Sentido = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
-export interface ProdutoTransferencia { id: string; nome: string; codigo: number | null; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null; registrado?: number }
+export interface ProdutoTransferencia { id: string; nome: string; codigo: CodigoVisto; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null; registrado?: number }
 
 const SENTIDOS: { id: Sentido; label: string }[] = [
   { id: "PARA_VEICULO", label: "Almoxarifado → veículo" },
@@ -27,12 +28,16 @@ const SENTIDOS: { id: Sentido; label: string }[] = [
  * Frente F, item 2: a transferência manual entre o almoxarifado e o veículo (Estoque › Gerenciar). Na volta, a lista
  * traz só o que já passou pelo veículo; na ida, os produtos ativos que controlam estoque. O saldo da empresa não muda.
  */
-export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produtosVolta }: {
+export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produtosVolta, abertoAoEntrar = false }: {
+  /** Veio de Ações › Transferir, na lista dos veículos */
+  abertoAoEntrar?: boolean;
   veiculoId: string; rotuloVeiculo: string;
   produtosIda: ProdutoTransferencia[]; produtosVolta: ProdutoTransferencia[];
 }) {
   const router = useRouter();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertoAoEntrar);
+  // Recarregar a página não abre a janela de novo
+  useEffect(() => { if (abertoAoEntrar) window.history.replaceState(null, "", `/estoque/veiculos?veiculo=${encodeURIComponent(veiculoId)}`); }, [abertoAoEntrar, veiculoId]);
   const [sentido, setSentido] = useState<Sentido>("PARA_VEICULO");
   const [produtoId, setProdutoId] = useState("");
   const [qtd, setQtd] = useState("");

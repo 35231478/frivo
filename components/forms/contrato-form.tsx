@@ -333,7 +333,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          // Sem ajuste gravado (contrato vindo de orçamento ou de planilha), a data não muda: o seletor não pode abrir em "Antecipar"
+          // Sem o ajuste gravado (proposta convertida, planilha, contrato antigo) o vencimento fica no dia: vazio, o campo
+          // abria na primeira opção (Antecipar) e salvar qualquer coisa mudava os vencimentos em silêncio
           ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? "MANTER",
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",

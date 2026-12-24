@@ -230,7 +230,7 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Chat | texto e foto, com e sem sinal; resposta do escritório | ok | a resposta chegou em 3 segundos |
 | Preventiva de 45 em dupla | gravar sem sinal, subir, concluir e assinar | ok | 91 gravações subiram; nada faltou |
 | Fim do dia | "Nada mais agendado hoje" | ok | |
-| OS | "Tirar as fotos" | pendente | abre o equipamento, não a câmera |
+| OS | "Tirar as fotos" | corrigido (24/12) | abre a câmera direto, no lado que falta (antes ou depois) |
 | Dupla | sem sinal nos dois | decisão | os dois começam pela mesma sala |
 
 ## Defeitos do teste de campo de 19/12, conferidos na master
@@ -248,6 +248,24 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Barra inferior cortada | ok no iPhone 390×844: a barra fica acima da barra de gestos; o fim da tela sem a barra foi corrigido (checklist do veículo) |
 | Resumo do relatório desatualizado | a conferir (reabrir e concluir de novo) |
 | Lista cortada depois de concluir | a conferir |
+
+## Uma semana de rua (24/12)
+
+Cinco serviços diferentes, de segunda à madrugada de sábado, e as condições ruins do celular. Tabelas e o que não mudou:
+`docs/app-tecnico/uma-semana.md`. Prints: `docs/varredura/prints/app-tecnico/uma-semana/`. Teste no aparelho de verdade:
+`docs/app-tecnico/roteiro-de-teste.md`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Dupla | trabalho do colega sem sinal, com a OS já concluída | corrigido | 10 das 16 respostas voltavam recusadas; agora entram, com linha no histórico |
+| Formulários | app fechado pelo sistema no meio | corrigido | serviço extra, pausa, nova OS, despesa, equipamento e materiais voltam preenchidos |
+| Meu dia, OS | celular com a data errada | corrigido | "Cheguei" sumia; o dia segue o relógio do escritório |
+| OS | versão nova publicada, celular cheio | corrigido | dizia "ainda não está no celular" com sinal; agora abre de novo sozinho |
+| Meu dia | app aberto de manhã sem sinal | corrigido | mostrava o serviço de ontem |
+| Meu dia | serviço que vira a noite | corrigido | concluído à 1h41, sumia do "Hoje" |
+| Retorno | "Cheguei" | corrigido | abria outro equipamento, não o que ficou pela metade |
+| Concluir | resumo com dois equipamentos no mesmo local | corrigido | "não atendido: Central de água gelada" não dizia qual |
+| Sincronização | sinal que cai no envio, 195 fotos, dois celulares, bateria, memória cheia | ok | nada faltou nem entrou em dobro |
 
 ## Conferência no escritório (OS-1285, como administradora)
 
@@ -293,7 +311,7 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 - Estoque por veículo:
   - o capacitor saiu do veículo que não o tinha, e o saldo do veículo pode ficar negativo sem aviso;
   - o seed de demonstração tem uma SAIDA com quantidade positiva.
-- Escritório, OS › atividade: o selo "Pausada" fica por baixo dos ícones do cartão.
+- Escritório, OS › atividade: o selo "Pausada" ficava por baixo dos ícones do cartão. Corrigido em 24/12.
 - Servidor local (`next start`): o service worker não instala.
   - A lista do modo offline tem 1440 arquivos.
   - Os de rota com `[id]` e `(.)` vêm codificados (`%5B`) e dão 404 no `next start`.

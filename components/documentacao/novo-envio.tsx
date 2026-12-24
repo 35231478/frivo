@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ChevronDown, FolderDown, Link2, Mail, Trash2, Users } from "lucide-react";
@@ -483,7 +484,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               )}
             </fieldset>
 
-            {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-envio>{erro}</p>}
+            {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-envio>{erro}</p>}
           </>
         )}
 

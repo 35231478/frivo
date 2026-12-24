@@ -1,6 +1,8 @@
 "use client";
 
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { BARRA_DIVIDIDA, CARTAO, TopoSubtela } from "@/components/tecnico/grade";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -16,7 +18,7 @@ import { BotaoDitar, Miniatura } from "@/components/tecnico/captura";
 import { BotaoCamera, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { chaveHojeBR } from "@/lib/fuso";
+import { chaveDiaBR } from "@/lib/fuso";
 import {
   CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
   FORMAS_PAGAMENTO_APP, formaDaDespesa, meioGravado, type FormaPagamentoApp, type MeioDespesa,
@@ -362,12 +364,12 @@ const valorParaCampo = (v: number) => v.toLocaleString("pt-BR", { minimumFractio
  * P-23 — `reenviar` (com `corrigir`): a recusada, com o motivo no alto; salvar reenvia ao escritório (volta a "a decidir")
  * e só depois de mudar alguma coisa.
  */
-export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFechar }: { atividadeId?: string; osNumero?: string; corrigir?: DespesaTela; reenviar?: boolean; onFechar: () => void }) {
+export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFechar: fechar }: { atividadeId?: string; osNumero?: string; corrigir?: DespesaTela; reenviar?: boolean; onFechar: () => void }) {
   const { motor, config } = useTecnico();
   const politica = config.politicaDespesas;
   // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
   const conhecidas = useDespesasConhecidas() ?? [];
-  const hoje = chaveHojeBR();
+  const hoje = chaveDiaBR(agoraMs());
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
   const [data, setData] = useState(corrigir?.data ?? hoje);
@@ -378,6 +380,13 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const meio: MeioDespesa | null = escolhida?.meio ?? null;
   const [descricao, setDescricao] = useState(corrigir?.descricao ?? "");
   const [foto, setFoto] = useState<string | null>(null);
+  // 24/12: a despesa começada (o cupom já fotografado) volta se o sistema fechar o app; a correção parte do que já existe
+  const guardado = useRascunhoGuardado({
+    chave: corrigir ? null : `despesa:${atividadeId ?? "sem-os"}`, campos: { categoria, valor, data, forma, descricao, foto },
+    preenchido: !!categoria || !!valor.trim() || !!forma || !!descricao.trim() || !!foto,
+    restaurar: (c) => { setCategoria(c.categoria); setValor(c.valor); setData(c.data); setForma(c.forma); setDescricao(c.descricao); setFoto(c.foto); },
+  });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
   // P-20: o botão do cupom abre a câmera do app (a galeria é o atalho dentro dela; sem câmera ao vivo, o botão de foto)
   const passosCupom = (): PassoFoto[] => [{ chave: "cupom", rotulo: "Foto do cupom", onFoto: (d) => setFoto(d) }];
   const [gravando, setGravando] = useState(false);
@@ -443,6 +452,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
     // g4-17: folha de baixo, como as outras do app
     <Modal aberto folha titulo={reenviar ? "Corrigir e reenviar" : corrigir ? "Corrigir despesa" : osNumero ? `Despesa · ${osNumero}` : "Lançar despesa"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-despesa data-reenvio={reenviar || undefined}>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setCategoria(null); setValor(""); setData(hoje); setForma(null); setDescricao(""); setFoto(null); guardado.dispensar(); }} />
         {/* P-23: o porquê da recusa, à vista enquanto corrige */}
         {reenviar && corrigir?.motivoRecusa && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" data-motivo-reenvio>Motivo da recusa: {corrigir.motivoRecusa}</p>}
         {/* g4-18: o rótulo "Tipo" (o que falta diz "tipo") e os tipos em linha que quebra: Valor, Dia e Foto sobem na tela */}

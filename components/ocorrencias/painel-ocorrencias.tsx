@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Pencil, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
@@ -32,6 +33,7 @@ import {
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -65,8 +67,8 @@ const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção o
 
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
-  const sp = useSearchParams();
   const caminho = usePathname();
+  const { sp, mudar } = useEnderecoNaHora(caminho);
   const abas = ABAS_OCORRENCIAS.filter((a) => a.tipos.some((t) => tipos.includes(t)));
   const [aba, setAba] = useState(abas.some((a) => a.id === abaInicial) ? abaInicial : abas[0]?.id ?? "equipamentos");
   // Situação, etapa e "só as minhas" ficam na URL (?situacao=encerradas, ?etapa=, ?minhas=1): viram etiquetas no alto da lista
@@ -138,11 +140,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
 
   const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
 
-  const navegar = (m: Record<string, string | null>) => {
-    const q = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
-    router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
-  };
+  const navegar = (m: Record<string, string | null>) => mudar(m, { manterPagina: true });
   const filtros: FiltroDef[] = [
     {
       id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => "Situação: Encerradas",
@@ -313,7 +311,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
           <dt className="text-ink-muted">Aberta</dt><dd className="text-ink">{dataHora(l.criadoEm)} ({dias(l.diasAberta)})</dd>
           <dt className="text-ink-muted">Com</dt><dd className="text-ink">{l.responsaveis.join(", ") || "Ninguém"}</dd>
           {l.os && <><dt className="text-ink-muted">OS de origem</dt><dd><Link href={`/ordens/${l.os.id}`} className="text-primary-600 hover:underline font-mono">{l.os.numero}</Link></dd></>}
-          {l.orcamento && <><dt className="text-ink-muted">Orçamento</dt><dd><Link href={`/orcamentos/${l.orcamento.id}`} className="text-primary-600 hover:underline font-mono">{l.orcamento.codigo}</Link></dd></>}
+          {l.orcamento && <><dt className="text-ink-muted">Orçamento</dt><dd><LinkSePode href={`/orcamentos/${l.orcamento.id}`} className="text-primary-600 hover:underline font-mono">{l.orcamento.codigo}</LinkSePode></dd></>}
           {l.corretiva && <><dt className="text-ink-muted">Corretiva</dt><dd><Link href={`/ordens/${l.corretiva.id}`} className="text-primary-600 hover:underline font-mono">{l.corretiva.numero}</Link></dd></>}
           {l.dispensaMotivo && <><dt className="text-ink-muted">Dispensada</dt><dd className="text-ink break-words">{l.dispensaMotivo}</dd></>}
         </dl>
@@ -528,7 +526,7 @@ function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; a
           {grupos.map((g) => (
             <li key={`${g[0].clienteId}:${g[0].unidadeId}`} className="flex items-center justify-between gap-3 py-2">
               <span className="text-sm text-ink min-w-0 break-words">{[g[0].cliente, g[0].unidade].filter(Boolean).join(" · ")} <span className="text-ink-muted">({g.length})</span></span>
-              <Link href={`/orcamentos/novo?ocorrencias=${g.map((l) => l.id).join(",")}`} target="_blank" className={cn(LINK_BOTAO, "shrink-0")}><FilePlus2 className="w-4 h-4" /> Orçamento</Link>
+              <LinkSePode semAcesso={null} href={`/orcamentos/novo?ocorrencias=${g.map((l) => l.id).join(",")}`} target="_blank" className={cn(LINK_BOTAO, "shrink-0")}><FilePlus2 className="w-4 h-4" /> Orçamento</LinkSePode>
             </li>
           ))}
         </ul>

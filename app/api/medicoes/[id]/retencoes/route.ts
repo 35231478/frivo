@@ -3,7 +3,9 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { valorACobrarDaMedicao } from "@/lib/financeiro-server";
-import { baseRetencoes, bloqueioRetencoesPorNota, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
+import { baseRetencoes, bloqueioRetencoesPorNota, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, textoAliquota, type Detalhamento, type Retencoes } from "@/lib/financeiro/retencoes";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
+import type { ColunasDoItem } from "@/lib/financeiro/retencao-por-servico";
 
 /** Caçada FA-3 */
 const MSG_RETENCAO_COM_RECEBIMENTO = "A conta já tem recebimento: as retenções não mudam mais. Estorne o recebimento antes.";
@@ -17,12 +19,11 @@ type Params = { params: Promise<{ id: string }> };
 class ConflitoConta extends Error {}
 
 const aliquota = z.number().finite().nullable().optional();
-const schema = z.object(Object.fromEntries(RETENCOES.map((d) => [d.chave, aliquota])) as Record<(typeof RETENCOES)[number]["chave"], typeof aliquota>);
+const schema = z.object(Object.fromEntries(RETENCOES.map((d) => [d.chave, aliquota])) as Record<(typeof RETENCOES)[number]["chave"], typeof aliquota>)
+  // Cada serviço com a sua retenção (o cadastro dele), no lugar de uma alíquota para a fatura inteira
+  .extend({ porServico: z.boolean().optional() });
 
-const texto = (r: Retencoes, base: number) => {
-  const d = calcularRetencoes(base, r);
-  return d.linhas.length ? d.linhas.map((l) => `${l.rotulo} ${String(l.aliquota).replace(".", ",")}%`).join(", ") : "nenhuma";
-};
+const texto = (d: Detalhamento) => (d.linhas.length ? d.linhas.map((l) => `${l.rotulo} ${textoAliquota(l)}`).join(", ") : "nenhuma");
 
 /**
  * Retenções na fonte da medição (quem marca é o usuário). Grava as alíquotas e o total retido, e a
@@ -45,7 +46,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: {
       contasReceber: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true, numero: true, status: true, valor: true, valorRecebido: true, boletoStatus: true } },
-      itens: { select: { tipo: true, valorTotal: true } },
+      itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, valorTotal: true, servicoId: true, ordemServicoId: true, orcamentoId: true } },
       notasFiscais: { select: { status: true } },
     },
   });
@@ -57,7 +58,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (porNota) return NextResponse.json({ erro: porNota }, { status: 409 });
   // Base = o valor da nota (os serviços); a conta continua sendo o líquido − retenções
   const base = baseRetencoes(medicao);
-  const invalida = motivoRetencaoInvalida(base, novas);
+  const cada = parsed.data.porServico
+    ? await retencoesHerdadas(empresaId, {
+        valorTotal: Number(medicao.valorTotal), valorLiquido: Number(medicao.valorLiquido), linhas: medicao.itens.map((i) => ({ ...i, valorTotal: Number(i.valorTotal) })),
+      }, { clienteId: medicao.clienteId, contratoId: medicao.contratoId })
+    : null;
+  const invalida = cada ? null : motivoRetencaoInvalida(base, novas);
   if (invalida) return NextResponse.json({ erro: invalida }, { status: 400 });
 
   const contas = medicao.contasReceber;
@@ -70,7 +76,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (contas.some((c) => Number(c.valorRecebido ?? 0) > 0)) return NextResponse.json({ erro: MSG_RETENCAO_COM_RECEBIMENTO }, { status: 409 });
   if (contas.length > 1) return NextResponse.json({ erro: "Esta medição tem várias contas (contratos): retenção não disponível aqui." }, { status: 409 });
 
-  const detalhe = calcularRetencoes(base, novas);
+  const detalhe = cada?.detalhe ?? calcularRetencoes(base, novas);
+  const campos = cada?.campos ?? camposDaMedicao(novas);
+  const colunas: { id: string; data: ColunasDoItem }[] = cada?.mista ? medicao.itens.map((i, k) => ({ id: i.id, data: cada.itens[k] })) : [];
   const conta = contas[0];
   const valorNovo = valorACobrarDaMedicao({ valorLiquido: medicao.valorLiquido, valorRetencoes: detalhe.total });
 
@@ -85,7 +93,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         await tx.contaReceberEvento.create({
           data: {
             empresaId, contaReceberId: conta.id, tipo: "RETENCOES", usuarioId: session.user!.id,
-            detalhe: `${texto(novas, base)} · valor ${formatarMoeda(Number(conta.valor))} → ${formatarMoeda(valorNovo)}`,
+            detalhe: `${texto(detalhe)} · valor ${formatarMoeda(Number(conta.valor))} → ${formatarMoeda(valorNovo)}`,
           },
         });
       } else if (conta) {
@@ -100,11 +108,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
         await tx.contaReceberEvento.create({
           data: {
             empresaId, contaReceberId: conta.id, tipo: "RETENCOES", usuarioId: session.user!.id,
-            detalhe: `${texto(novas, base)} · valor ${formatarMoeda(Number(conta.valor))} → ${formatarMoeda(valorNovo)}`,
+            detalhe: `${texto(detalhe)} · valor ${formatarMoeda(Number(conta.valor))} → ${formatarMoeda(valorNovo)}`,
           },
         });
       }
-      await tx.medicao.update({ where: { id }, data: { ...camposDaMedicao(novas), valorRetencoes: detalhe.total } });
+      await tx.medicao.update({ where: { id }, data: { ...campos, valorRetencoes: detalhe.total } });
+      for (const c of colunas) await tx.medicaoItem.update({ where: { id: c.id }, data: c.data });
     }));
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });

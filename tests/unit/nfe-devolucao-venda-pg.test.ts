@@ -179,6 +179,54 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     expect((await devolver(v.id, [{ ordem: 0, quantidade: 1, cfop: "1202" }])).status).toBe(404);
   });
 
+  /* ───────── Mês de quem emite nota: a NF-e conclui a fatura só de produtos ───────── */
+  const produtos = async (extra: { itens?: object[]; fatura?: object } = {}) => {
+    const v = await venda({ nota: { status: "PROCESSANDO", autorizadaEm: null, chave: null } });
+    await prisma.medicao.create({ data: { id: v.fatura, empresaId: "e1", clienteId: "c1", numero: `MED-${v.k}`, avulsa: true, status: "PC_RECEBIDO", valorTotal: 1000, valorLiquido: 1000, tokenPublico: `tm-${v.k}`,
+      itens: { create: extra.itens ?? [{ tipo: "PRODUTO", orcamentoId: v.orcamento, descricao: "Compressor", valorUnitario: 1000, valorTotal: 1000 }] }, ...extra.fatura } });
+    await prisma.contaReceber.update({ where: { id: v.conta }, data: { medicaoId: v.fatura, orcamentoId: null, status: "PREVISTO" } });
+    plug.respostas[`GET /nfe/pn-${v.id}/resumo`] = { status: 200, corpo: [{ id: `pn-${v.id}`, status: "CONCLUIDO", chave: String(v.k).padStart(44, "3"), protocolo: "1", dataAutorizacao: "2026-12-24T10:00:00-03:00" }] };
+    return v;
+  };
+  const semNota = async () => {
+    const { whereMedicaoSemNota } = await import("@/lib/nfse/nota");
+    return (await prisma.medicao.findMany({ where: { empresaId: "e1", status: "PC_RECEBIDO", ...whereMedicaoSemNota() }, select: { id: true } })).map((m: { id: string }) => m.id);
+  };
+
+  it("venda só de produtos: a NF-e autorizada conclui a fatura e libera a cobrança; cancelada a nota, a fatura volta a esperar", async () => {
+    const v = await produtos();
+    expect(await semNota()).not.toContain(v.fatura); // não espera nota de serviço
+    expect((await Promise.all([consultar(v.id), consultar(v.id)])).map((x) => x.corpo.nota.status)).toEqual(["CONCLUIDO", "CONCLUIDO"]);
+    expect(await estado(v)).toEqual(["A_RECEBER", "APROVADO", "NF_EMITIDA"]);
+    const m = await prisma.medicao.findUnique({ where: { id: v.fatura }, include: { nfs: true } });
+    expect([m.nfNumero, m.nfs.map((x: any) => [x.numero, x.url])]).toEqual([String(500 + v.k), [[String(500 + v.k), `/api/fiscal/nfe/${v.id}/arquivo?tipo=pdf`]]]);
+    const nota = await prisma.notaFiscalProduto.findUnique({ where: { id: v.id }, select: { autorizadaEm: true } });
+    expect(m.nfs[0].emitidaEm).toEqual(nota.autorizadaEm); // o dia da nota na linha do tempo da fatura
+    // o "Desfazer NF" da fatura não apaga a nota do sistema: ela se cancela na lista de notas
+    const { desfazerPasso } = await import("@/lib/faturamento/desfazer-passo-server");
+    expect(await desfazerPasso("e1", v.fatura, "DESFAZER_NF")).toEqual({ erro: "A NF-e foi emitida pelo sistema. Cancele a nota em Notas fiscais › NF-e." });
+    sefaz(v.id, "CONCLUIDO");
+    expect((await cancelar(v.id, false)).corpo.nota.status).toBe("CANCELADO");
+    expect(await estado(v)).toEqual(["A_RECEBER", "APROVADO", "PC_RECEBIDO"]);
+    expect(await prisma.medicao.findUnique({ where: { id: v.fatura }, include: { nfs: true } })).toMatchObject({ nfNumero: null, nfs: [] });
+  });
+
+  it("a nota e a venda de produtos: sai tudo junto", async () => {
+    const v = await produtos();
+    await consultar(v.id);
+    sefaz(v.id, "CONCLUIDO");
+    expect((await cancelar(v.id)).corpo.nota.status).toBe("CANCELADO");
+    expect(await estado(v)).toEqual(["CANCELADO", "CANCELADO", "CANCELADA"]);
+  });
+
+  it("com serviço na fatura, item de outra venda ou nota registrada à mão, a NF-e não mexe nela", async () => {
+    const prod = { tipo: "PRODUTO", descricao: "Compressor", valorUnitario: 500, valorTotal: 500 };
+    const a = await produtos({ itens: [prod, { ...prod, tipo: "SERVICO", descricao: "Instalação" }] });
+    const c = await produtos({ fatura: { nfNumero: "77" } });
+    for (const v of [a, c]) { await consultar(v.id); expect(await estado(v)).toEqual(["PREVISTO", "APROVADO", "PC_RECEBIDO"]); }
+    expect(await semNota()).toContain(a.fatura); // o serviço ainda espera a NFS-e
+  });
+
   /* ───────── 434: cancelar a nota e a venda ───────── */
   it("só a nota: a venda e a cobrança ficam como estão", async () => {
     const v = await venda({ fatura: true });

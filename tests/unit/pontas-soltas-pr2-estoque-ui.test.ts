@@ -201,6 +201,37 @@ describe("E8 — veículo: editar uma manutenção", () => {
   });
 });
 
+/* ───────── Caçada, 40ª volta: salvar no painel ───────── */
+describe("veículo no painel sobre a lista: salvar fecha sem perguntar \"Descartar edições?\"", () => {
+  const abrir = async () => {
+    const [{ VeiculoForm }, { PainelSobreLista }, { ProtegerSaida }] = await Promise.all([
+      import("@/components/forms/veiculo-form"), import("@/components/listagem/painel-sobre-lista"), import("@/components/ui/proteger-saida"),
+    ]);
+    await montar(createElement(PainelSobreLista, { titulo: "Veículo", rotaLista: "/veiculos" } as any,
+      createElement(ProtegerSaida, null as any, createElement(VeiculoForm, { initialData: VEICULO }))), montarPermissoes({ veiculos: ["visualizar", "gerenciar"] }));
+    const placa = $$("input").find((i) => (i as HTMLInputElement).value === "Strada") as HTMLInputElement;
+    await digitar(placa, "Strada Volcano");
+    const { confirmar } = await import("@/components/ui/avisos");
+    (confirmar as any).mockClear();
+    return confirmar as any;
+  };
+  it("gravou: não pergunta", async () => {
+    const confirmar = await abrir();
+    await clicar(botao("Salvar alterações"));
+    expect(chamadas.find((c) => c.metodo === "PUT")?.corpo.modelo).toBe("Strada Volcano");
+    expect(avisos.toast).toHaveBeenCalledWith("Veículo salvo.");
+    expect(confirmar).not.toHaveBeenCalled();
+  });
+  it("não gravou: diz o que corrigir, e o Cancelar continua perguntando", async () => {
+    respostas["PUT /api/veiculos/v1"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", campos: { ano: "Ano de fabricação: informe os quatro números, como 2022." } } };
+    const confirmar = await abrir();
+    await clicar(botao("Salvar alterações"));
+    expect(txt(caixa)).toContain("Ano de fabricação: informe os quatro números, como 2022.");
+    await clicar(botao("Cancelar"));
+    expect(confirmar).toHaveBeenCalledTimes(1);
+  });
+});
+
 /* ───────── E6 ───────── */
 describe("E6 — separar / devolver: número da OS só é link com Ordens › visualizar", () => {
   const OS = { id: "os1", numero: "OS-2026-9264", chamadoNumero: null, status: "CONCLUIDA", descricao: "Instalação de split", previsaoConclusao: null, cliente: "Hospital", unidade: null };

@@ -11,7 +11,7 @@
  *    fica no aparelho e tenta de novo, com espera crescente) e, depois de uma falha, sobe UMA gravação
  *    por vez — em rede ruim cada confirmação já fica garantida antes da próxima.
  */
-import { registrarHoraDoServidor } from "@/lib/tecnico/relogio";
+import { agoraMs, registrarHoraDoServidor } from "@/lib/tecnico/relogio";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
@@ -257,11 +257,14 @@ export class MotorSync {
   private fetch: typeof fetch;
   private online: () => boolean;
   private agora: () => number;
+  /** 24/12: a hora que vai em cada gravação e no envio, acertada pela do servidor (esperas e idades seguem o relógio do aparelho) */
+  private horaCerta: () => number;
 
   constructor(readonly banco: BancoTecnico, op: OpcoesMotor = {}) {
     this.fetch = op.fetch ?? ((...a) => globalThis.fetch(...a));
     this.online = op.online ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
     this.agora = op.agora ?? Date.now;
+    this.horaCerta = op.agora ?? agoraMs;
     this.usuarioId = op.usuarioId ?? null;
     this.prazoEnvioMs = op.prazoEnvioMs ?? PRAZO_ENVIO_MS;
     this.prazoLeituraMs = op.prazoLeituraMs ?? PRAZO_LEITURA_MS;
@@ -390,7 +393,7 @@ export class MotorSync {
   async registrar(novas: NovaOperacao[]): Promise<OperacaoFila[]> {
     const feitas: OperacaoFila[] = [];
     for (const n of novas) {
-      const op = { ...n, id: novoId(), em: new Date(this.agora()).toISOString(), criadoEm: new Date(this.agora()).toISOString(), estado: "pendente", tentativas: 0 } as OperacaoFila;
+      const op = { ...n, id: novoId(), em: new Date(this.horaCerta()).toISOString(), criadoEm: new Date(this.horaCerta()).toISOString(), acertada: true, estado: "pendente", tentativas: 0 } as OperacaoFila;
       feitas.push(await this.banco.enfileirar(op));
     }
     await this.recontar(true);
@@ -753,10 +756,12 @@ export class MotorSync {
     const pedidosFotos: string[] = [];
     let falhouRede = false;
     let recusa: string | null = null;
-    // O que é da própria pessoa (primeiro acesso, assinatura) sai primeiro: quem só consulta OS tem o envio de OS recusado
+    // O que é da própria pessoa (primeiro acesso, assinatura, fotos do veículo) sai primeiro: quem só consulta OS tem o envio de OS recusado
     // por inteiro, e a recusa encerra a rodada — atrás de uma fila de OS, a ciência da LGPD e a assinatura não sairiam
-    const daPessoa = (o: OperacaoFila) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura";
-    const paraEnviar = [...fila.filter(daPessoa), ...fila.filter((o) => !daPessoa(o))].map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, ...op }) => op);
+    const daPessoa = (o: OperacaoFila) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura" || o.tipo === "fotosVeiculo";
+    // A gravação da versão anterior do app tem a hora do aparelho: vai com a mesma correção do resto do envio
+    const desvio = this.horaCerta() - this.agora();
+    const paraEnviar = [...fila.filter(daPessoa), ...fila.filter((o) => !daPessoa(o))].map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, acertada, ...op }) => (acertada || !desvio || !op.em ? op : { ...op, em: new Date(Date.parse(op.em) + desvio).toISOString() }));
     // N5/N6/N11: o que saiu num envio sem resposta certa e já não está na fila não precisa mais ser lembrado
     const naFila = new Set(toda.map((o) => o.id));
     const antes = incertos.size;
@@ -784,7 +789,7 @@ export class MotorSync {
         // Antes de sair: se o app fechar no meio, o aparelho ainda sabe que estas podem ter chegado ao servidor
         this.gravarIncertos();
         let res: Response;
-        const corpo = JSON.stringify({ operacoes: lote, agora: new Date(this.agora()).toISOString() });
+        const corpo = JSON.stringify({ operacoes: lote, agora: new Date(this.horaCerta()).toISOString() });
         const saiuEm = this.agora();
         try {
           res = await this.pedir("/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: corpo, cache: "no-store" }, this.prazoEnvioMs);
