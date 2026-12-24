@@ -53,7 +53,7 @@ export async function avaliadasDaTela(ctx: ContextoRelatorio): Promise<OsAvaliad
   const { periodo, tecnicoId, tipoOsId } = ctx.filtros;
   const atividade: Prisma.AtividadeOsWhereInput[] = [
     ...(tipoOsId ? [whereTipo(tipoOsId)] : []),
-    ...(tecnicoId ? [{ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] }] : []),
+    ...(tecnicoId ? [whereColaborador(tecnicoId)] : []),
   ];
   return osAvaliadas(ctx.empresaId, { de: periodo.gte ?? undefined, ate: periodo.lt ?? undefined }, {
     AND: [whereOs(ctx), ...(atividade.length ? [{ atividades: { some: { AND: [{ status: "CONCLUIDA" as const }, ...atividade] } } }] : [])],
