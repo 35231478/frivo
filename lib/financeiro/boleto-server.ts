@@ -117,7 +117,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   emitida = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroBoleto("Conta não encontrada", 404);
-    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
+    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
     if (!conta) throw new ErroBoleto("Conta não encontrada", 404);
     const motivo = motivoSemBoleto(conta);
     if (motivo) throw new ErroBoleto(motivo);
