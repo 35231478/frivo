@@ -50,6 +50,8 @@ export interface ContaInadimplencia {
   previsaoRecebimento?: Date | string | null;
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
+  /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
+  parte?: (v: number, antes?: number) => number;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
@@ -64,6 +66,8 @@ export interface ParcelaVencida {
   dias: number;
   faixa: FaixaAtraso;
   saldo: number;
+  /** O saldo inteiro da conta, quando `saldo` é só a parte da pílula (a cobrança ao cliente é sempre pelo inteiro) */
+  saldoConta?: number;
   /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
   valor?: number;
   valorRecebido?: number;
@@ -108,14 +112,15 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     if (c.status !== "A_RECEBER" && c.status !== "ATRASADO") continue;
     const ate = diasAteVencimento(c.dataVencimento, agora);
     if (ate === null || ate >= 0) continue;
-    const saldo = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
+    const saldoConta = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
+    const saldo = c.parte ? c.parte(saldoConta, Number(c.valorRecebido ?? 0)) : saldoConta;
     if (saldo <= 0) continue;
     const dias = -ate;
     const venc = typeof c.dataVencimento === "string" ? c.dataVencimento : c.dataVencimento!.toISOString();
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
-      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, valor: c.valor, valorRecebido: c.valorRecebido,
+      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
       boletoStatus: c.boletoStatus ?? null,
     });
@@ -167,6 +172,9 @@ export function filtrarInadimplentes(a: AnaliseInadimplentes, f: { busca?: strin
     .sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
+/** Sem escolha em "Filtrar período por", o vencimento */
+export const BASE_INADIMPLENTES = "vencimento" as const;
+
 /** A tela da análise */
 export const URL_INADIMPLENTES = "/financeiro/relatorios/inadimplentes";
 
@@ -197,7 +205,7 @@ export function tabelaInadimplentes(clientes: ClienteInadimplente[], filtros: st
     }
   }
   return {
-    titulo: "Análise de inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
+    titulo: "Inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
     secoes: [{
       titulo: "Contas vencidas", linhas, vazio: "Nenhuma conta a receber vencida em aberto.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
@@ -262,6 +270,7 @@ export interface ContaResolvidaBruta {
   dataVencimento: Date | string | null; dataRecebimento?: Date | string | null; perdaEm?: Date | string | null;
   /** A data da renegociação (a conta nova foi criada) */
   renegociadaEm?: Date | string | null;
+  parte?: (v: number, antes?: number) => number;
 }
 
 export interface ContaResolvida {
@@ -292,6 +301,8 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
     if (!como || !quando) continue;
     const dias = diasEntre(vencimento, quando);
     if (dias < 1) continue;
+    if (c.parte) valor = c.parte(valor);
+    if (valor <= 0 && c.parte) continue;
     const ha = diasEntre(quando, hoje);
     if (ha < 0 || ha > JANELA_RESOLVIDAS_DIAS) continue;
     r.push({ id: c.id, numero: c.numero, descricao: c.descricao, clienteId: c.clienteId, clienteNome: c.clienteNome, vencimento, resolvidaEm: quando, como, dias, valor: Math.round(valor * 100) / 100 });
@@ -303,7 +314,7 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
 export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoje: string): RelatorioTabela {
   const total = lista.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100;
   return {
-    titulo: "Análise de inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
+    titulo: "Inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
     secoes: [{
       titulo: "Contas resolvidas", vazio: "Nenhuma conta resolvida.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
@@ -317,19 +328,20 @@ export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoj
 }
 
 /** Os filtros da análise em texto, no cabeçalho do Exportar */
-export function filtrosInadimplentesEmTexto(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; hoje: string }): string[] {
+export function filtrosInadimplentesEmTexto(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; hoje: string; periodo?: string | null; pilulas?: readonly string[] }): string[] {
   return [
-    `Posição em ${diaBR(o.hoje)}`, `Situação: ${ABAS_INADIMPLENTES.find((a) => a.id === o.aba)!.rotulo}`,
+    `Posição em ${diaBR(o.hoje)}`, ...(o.periodo ? [o.periodo] : []), ...(o.pilulas ?? []), `Situação: ${ABAS_INADIMPLENTES.find((a) => a.id === o.aba)!.rotulo}`,
     ...(o.faixa && o.aba !== "resolvidas" ? [`Faixa: ${FAIXAS_ATRASO.find((f) => f.id === o.faixa)!.rotulo}`] : []),
     ...(o.busca.trim() ? [`Busca: ${o.busca.trim()}`] : []),
   ];
 }
 
-/** O endereço do Exportar, com a aba, a faixa e a busca da tela */
-export function hrefExportarInadimplentes(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string }, formato: FormatoTabela): string {
+/** O endereço do Exportar, com a aba, a faixa, a busca e os filtros da tela (o período, a data e as pílulas) */
+export function hrefExportarInadimplentes(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; filtros?: Record<string, string | null> }, formato: FormatoTabela): string {
   const q = new URLSearchParams({ aba: o.aba, formato });
   if (o.faixa && o.aba !== "resolvidas") q.set("faixa", o.faixa);
   if (o.busca.trim()) q.set("busca", o.busca.trim());
+  for (const [k, v] of Object.entries(o.filtros ?? {})) if (v) q.set(k, v);
   return `/api/financeiro/relatorios/inadimplentes?${q}`;
 }
 

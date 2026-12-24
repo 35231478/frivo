@@ -14,11 +14,13 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 const AJUDA = "A regra deste serviço numa cidade. Vale quando o ISS é devido nela: no município do prestador (a regra geral) ou no local da prestação (exceção marcada). Ordem: a cidade aqui, depois a cidade em ISS por município, depois o cadastro acima. Campo vazio usa a regra seguinte.";
 const AJUDA_LOCAL = "Quando esta cidade for o local da prestação, o ISS deste serviço é devido aqui, e não no município do prestador. Só para as exceções da LC 116, art. 3º.";
 
-type Rascunho = { id?: string; cidade: string; uf: string; aliquotaISS: string; codigoMunicipal: string; issRetido: boolean; issDevidoNoLocal: boolean; observacao: string };
-const VAZIO: Rascunho = { cidade: "", uf: "", aliquotaISS: "", codigoMunicipal: "", issRetido: false, issDevidoNoLocal: false, observacao: "" };
+const CAMPO = "h-10 w-full rounded-lg border border-surface-border bg-white px-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-acento";
+
+type Rascunho = { id?: string; cidade: string; uf: string; aliquotaISS: string; codigoMunicipal: string; issRetido: boolean; issDevidoNoLocal: boolean; retInss: boolean | null; observacao: string };
+const VAZIO: Rascunho = { cidade: "", uf: "", aliquotaISS: "", codigoMunicipal: "", issRetido: false, issDevidoNoLocal: false, retInss: null, observacao: "" };
 const doRegistro = (r: RegraServicoMunicipio): Rascunho => ({
   id: r.id, cidade: r.cidade, uf: r.uf, aliquotaISS: r.aliquotaISS != null ? String(r.aliquotaISS).replace(".", ",") : "",
-  codigoMunicipal: r.codigoMunicipal ?? "", issRetido: r.issRetido, issDevidoNoLocal: r.issDevidoNoLocal, observacao: r.observacao ?? "",
+  codigoMunicipal: r.codigoMunicipal ?? "", issRetido: r.issRetido, issDevidoNoLocal: r.issDevidoNoLocal, retInss: r.retInss ?? null, observacao: r.observacao ?? "",
 });
 
 /**
@@ -80,7 +82,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
     <div data-servico-municipios className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs text-ink-muted flex items-center gap-1">
-          <MapPin className="h-3.5 w-3.5" aria-hidden /> Alíquota, ISS retido e código municipal deste serviço em cada cidade.
+          <MapPin className="h-3.5 w-3.5" aria-hidden /> Impostos deste serviço em cada cidade.
           <Dica rotulo="Impostos por cidade de prestação" texto={AJUDA} />
         </p>
         {!form && (
@@ -126,8 +128,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
             </div>
             <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               UF
-              <select value={form.uf} onChange={(e) => mudar("uf", e.target.value)} data-campo-uf-servico
-                className="h-10 rounded-lg border border-surface-border bg-white px-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-acento">
+              <select value={form.uf} onChange={(e) => mudar("uf", e.target.value)} data-campo-uf-servico className={CAMPO}>
                 <option value="">—</option>
                 {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
@@ -137,14 +138,28 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
               <Input value={form.aliquotaISS} onChange={(e) => mudar("aliquotaISS", e.target.value)} inputMode="decimal" placeholder="Da cidade" data-campo-aliquota-servico />
             </label>
           </div>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Código municipal nesta cidade
-            <Input value={form.codigoMunicipal} onChange={(e) => mudar("codigoMunicipal", e.target.value)} maxLength={20} placeholder="Vazio: o do serviço" data-campo-codigo-servico />
-          </label>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink">
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={form.issRetido} onChange={(e) => mudar("issRetido", e.target.checked)} data-campo-retido-servico /> ISS retido
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              Responsável pelo ISS
+              <select value={form.issRetido ? "tomador" : "prestador"} onChange={(e) => mudar("issRetido", e.target.value === "tomador")} data-campo-retido-servico className={CAMPO}>
+                <option value="prestador">Prestador</option>
+                <option value="tomador">Tomador (ISS retido)</option>
+              </select>
             </label>
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              Reter INSS
+              <select value={form.retInss == null ? "" : form.retInss ? "sim" : "nao"} onChange={(e) => mudar("retInss", e.target.value ? e.target.value === "sim" : null)} data-campo-inss-servico className={CAMPO}>
+                <option value="">Conforme a cidade ou o serviço</option>
+                <option value="sim">Sim</option>
+                <option value="nao">Não</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              Código municipal
+              <Input value={form.codigoMunicipal} onChange={(e) => mudar("codigoMunicipal", e.target.value)} maxLength={20} placeholder="Vazio: o do serviço" data-campo-codigo-servico />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink">
             <span className="flex items-center gap-1">
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={form.issDevidoNoLocal} onChange={(e) => mudar("issDevidoNoLocal", e.target.checked)} data-campo-local-servico /> ISS devido no local

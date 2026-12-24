@@ -49,7 +49,15 @@ export function foraDoPeriodo(linha: LinhaBanco, todos: CandidatoFrivo[], jaVist
   const vistos = new Set(jaVistos.map((c) => c.chave)), banco = Math.abs(cent(linha.valor));
   return servirNaBusca(linha, todos, { situacao: "ABERTO" }).filter((c) => cent(c.valor) === banco && !vistos.has(c.chave)).slice(0, TETO_FORA);
 }
-export const avisoForaDoPeriodo = (n: number) => (n === 1 ? "1 conta em aberto com o mesmo valor, fora do período." : `${n} contas em aberto com o mesmo valor, fora do período.`);
+/**
+ * A pesquisa por nome que não acha nada no período (o adiantamento pago dias antes de vencer a nota): as contas EM
+ * ABERTO com aquele texto e vencimento fora dele, de qualquer valor. Sem isto, a pessoa lança de novo o que já existe.
+ */
+export function foraPelaPesquisa(linha: LinhaBanco, todos: CandidatoFrivo[], q: string): CandidatoFrivo[] {
+  return servirNaBusca(linha, todos, { q, situacao: "ABERTO" }).slice(0, TETO_FORA);
+}
+export const avisoForaDoPeriodo = (n: number, pesquisa = false) =>
+  `${n === 1 ? "1 conta" : `${n} contas`} em aberto com ${pesquisa ? "esta pesquisa" : "o mesmo valor"}, fora do período.`;
 
 /* ───────── A ordem da lista (o clique no título da coluna) ───────── */
 

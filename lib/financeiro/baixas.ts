@@ -53,6 +53,8 @@ export interface BaixaAnalise {
   categorias?: string[];
   centros?: string[];
   rateio?: LinhaRateio[];
+  /** Quanto da conta já tinha sido baixado antes desta baixa, em reais (rateio.ts › pedacoDoRateio) */
+  antes?: number;
   conta?: string | null;
   pessoa?: string | null;
   nomePessoa?: string | null;
@@ -86,6 +88,10 @@ export function baixaDePagamento(p: { valor: unknown; jurosMulta?: unknown; mult
     liquido: reais(valor),
   };
 }
+
+/** O principal de uma baixa (ou da parte dela) pelo dinheiro e pelos encargos */
+export const principalDaBaixa = (b: { liquido: number; juros: number; multa: number; desconto: number; tarifa: number }): number =>
+  reais(cent(b.liquido) - cent(b.juros) - cent(b.multa) + cent(b.desconto) + cent(b.tarifa));
 
 const CHAVES = ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const;
 export function somarBaixas(baixas: readonly BaixaAnalise[]): ValoresBaixas {

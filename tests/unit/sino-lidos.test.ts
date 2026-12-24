@@ -84,6 +84,7 @@ describe("os avisos do número", () => {
     expect(m).toEqual({
       // WhatsApp PR 5: os dois alarmes das conversas entram no número
       whatsappSemResposta: "whatsappSemResposta", whatsappSemOs: "whatsappSemOs",
+      chamadosPortal: "chamadosPortal",
       osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
       ocorrenciasComigo: "ocorrenciasComigo", // A34
       documentosVencendo: "documentosVencendo", // PR 6: o mesmo aviso do número do sino

@@ -92,6 +92,21 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     return { ...os, itens: await prisma.osItemOrcamento.findMany({ where: { ordemServicoId: os.id } }) };
   };
 
+  it("orçamento já enviado: editar com `reabrir` grava e volta a Rascunho; sem ele, ou aprovado no meio, recusa", async () => {
+    logar();
+    const id = (await criar()).json.id;
+    await prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date(), visualizadoEm: new Date(), visualizacoes: 2 } });
+    const put = (d: object) => chamar("orcamentos/[id]", "PUT", { id }, { ...BASE, ...d });
+    expect((await put({ nome: "Outro nome" })).status).toBe(400);
+    expect((await orc(id)).status).toBe("ENVIADO");
+    expect((await put({ nome: "Outro nome", reabrir: true })).status).toBe(200);
+    expect(await orc(id)).toMatchObject({ nome: "Outro nome", status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 });
+    expect(await prisma.orcamentoEvento.count({ where: { orcamentoId: id, tipo: "STATUS", detalhe: { endsWith: "Rascunho" } } })).toBe(1);
+    // `reabrir` não abre o cancelado
+    await prisma.orcamento.update({ where: { id }, data: { status: "CANCELADO" } });
+    expect((await put({ nome: "De novo", reabrir: true })).status).toBe(400);
+  });
+
   it("a forma de cada parcela chega à conta; sem forma, vale a da venda", async () => {
     const id = await vendaAprovada();
     expect((await contas(id)).map((c: any) => [Number(c.valor), c.formaPagamento])).toEqual([[400, "PIX"], [600, "BOLETO"]]);
@@ -255,6 +270,40 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect((await orc(id)).status).toBe("APROVADO");
     const o = (await criar()).json.id; await aprovar(o);
     expect((await chamar("orcamentos/[id]/enviar", "POST", { id: o }, { canal: "LINK" })).status).toBe(400);
+  });
+
+  it("cancelar: a janela recebe tudo que impede de uma vez, na ordem de desfazer, e só libera com a lista vazia", async () => {
+    const id = await vendaAprovada();
+    const impacto = async () => (await chamar("orcamentos/[id]/impacto", "GET", { id })).json;
+    const textos = (i: any) => i.obstaculos.map((o: any) => o.texto.replace(/[\d/-]+$/, "#"));
+    const c = (await contas(id))[0];
+    const os = await osDe(id);
+    await prisma.contaReceber.update({ where: { id: c.id }, data: { valorRecebido: 100, boletoStatus: "EMITIDO" } });
+    const tudo = await impacto();
+    expect(tudo.bloqueio).toBeTruthy();
+    expect(textos(tudo)).toEqual([expect.stringMatching(/^Recebimento na conta/), expect.stringMatching(/^Boleto emitido na conta/), expect.stringMatching(/^Fatura .* em aberto$/), expect.stringMatching(/^OS.*vinculada$/)]);
+    expect(tudo.obstaculos.every((o: any) => o.href.startsWith("/") && o.acao)).toBe(true);
+    expect((await chamar("orcamentos/[id]", "DELETE", { id }, {})).status).toBe(409);
+    // Desfeito tudo, nada na lista e o cancelar passa
+    await prisma.contaReceber.update({ where: { id: c.id }, data: { valorRecebido: 0, boletoStatus: "CANCELADO" } });
+    await prisma.contaReceber.updateMany({ where: { id: { in: (await contas(id)).map((x: any) => x.id) } }, data: { status: "CANCELADO" } });
+    await prisma.medicao.updateMany({ where: { itens: { some: { orcamentoId: id } } }, data: { status: "CANCELADA" } });
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } });
+    expect(await impacto()).toMatchObject({ bloqueio: null, obstaculos: [] });
+    expect((await chamar("orcamentos/[id]", "DELETE", { id }, {})).status).toBe(200);
+  });
+
+  it("cancelar com contrato ou obra: o contrato mostra o motivo, sem lista que não libera; a obra entra na lista", async () => {
+    const id = await vendaAprovada();
+    const impacto = async () => (await chamar("orcamentos/[id]/impacto", "GET", { id })).json;
+    const cli = (await prisma.orcamento.findUniqueOrThrow({ where: { id } })).clienteId!;
+    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-77", titulo: "Obra", clienteId: cli, orcamentoId: id } as any });
+    await prisma.contaReceber.create({ data: { empresaId: "e1", numero: "CR-OBR-77", clienteId: cli, projetoId: obra.id, descricao: "Parcela da obra", valor: 100, dataVencimento: new Date("2026-12-30T12:00:00Z") } as any });
+    expect((await impacto()).obstaculos).toContainEqual({ texto: "Obra OBR-77 cobra este orçamento", acao: "Abrir a obra", href: `/projetos/${obra.id}?aba=financeiro`, modulo: "projetos" });
+    await prisma.contrato.create({ data: { empresaId: "e1", numero: "CT-77", tipo: "MANUTENCAO_PREVENTIVA", clienteId: cli, origemOrcamentoId: id, dataInicio: new Date("2026-12-01T12:00:00Z") } as any });
+    const com = await impacto();
+    expect(com.bloqueio).toContain("CT-77");
+    expect(com.obstaculos).toEqual([]);
   });
 
   it("Gerar notas fiscais de serviço em lote: cada linha que não emite diz o motivo", async () => {

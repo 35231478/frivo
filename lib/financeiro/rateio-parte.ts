@@ -24,11 +24,12 @@ export { SEM_CLASSIFICACAO };
 /**
  * Quanto de `valor` é da categoria e do centro do filtro. Sem filtro, ou sem rateio, o valor inteiro (a conta só está na
  * lista porque passou no filtro). `soCentros`: o encargo da baixa tem categoria própria e divide só pelos centros.
+ * `antes`: quanto da conta já tinha sido baixado antes deste valor (rateio.ts › pedacoDoRateio).
  */
-export function parteFiltrada(valor: number, linhas: readonly LinhaRateio[] | null | undefined, f: FiltroClassificacao, soCentros = false): number {
+export function parteFiltrada(valor: number, linhas: readonly LinhaRateio[] | null | undefined, f: FiltroClassificacao, soCentros = false, antes = 0): number {
   const categorias = soCentros ? [] : lista(f.categoria), centros = lista(f.centro);
   if ((!categorias.length && !centros.length) || !linhas || !temRateio(linhas) || !(valor > 0)) return valor;
-  const soma = dividirPeloRateio({ tipo: "ENTRADA", dia: "", valor, categoriaId: null }, linhas, soCentros)
+  const soma = dividirPeloRateio({ tipo: "ENTRADA", dia: "", valor, categoriaId: null }, linhas, soCentros, antes)
     .filter((p) => (!categorias.length || categorias.includes(p.categoriaId ?? SEM_CLASSIFICACAO)) && (!centros.length || centros.includes(p.centroCustoId ?? SEM_CLASSIFICACAO)))
     .reduce((s, p) => s + cent(p.valor), 0);
   return soma / 100;
@@ -52,8 +53,9 @@ export function parteDaContaReceber(
 ): ParteReceber | null {
   if (!rateios || !temRateio(rateios) || !temFiltroDeClassificacao(f)) return null;
   const linhas = linhasDoRateio(rateios);
-  const parte = (v: unknown) => parteFiltrada(Number(v ?? 0), linhas, f);
-  return { valor: parte(c.valor), valorRecebido: parte(c.valorRecebido), valorPerda: c.valorPerda == null ? null : parte(c.valorPerda) };
+  const parte = (v: unknown, antes = 0) => parteFiltrada(Number(v ?? 0), linhas, f, false, antes);
+  // A perda é o fim da conta: o que sobrou depois do que entrou
+  return { valor: parte(c.valor), valorRecebido: parte(c.valorRecebido), valorPerda: c.valorPerda == null ? null : parte(c.valorPerda, Math.max(0, cent(c.valor) - cent(c.valorPerda)) / 100) };
 }
 
 /** A parte de uma conta a pagar: o total, o que saiu e o que falta */

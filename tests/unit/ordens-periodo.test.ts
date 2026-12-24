@@ -32,7 +32,7 @@ describe("período da lista de OS", () => {
     expect(whereOrdens("e1", { periodo: "todos" }, AGORA).AND).toBeUndefined();
   });
   it("a busca, a data de abertura e as filas de trabalho olham todas: a OS antiga não some", () => {
-    for (const sp of [{ busca: "split" }, { numero: "12" }, { criadoDe: "2026-01-01" }, { conferencia: "materiais" }, { faturar: "os" }, { tecnico: "sem" }, { prazo: "atrasadas" }, { agenda: "sem" }] as Record<string, string>[]) {
+    for (const sp of [{ busca: "split" }, { numero: "12" }, { localizacao: "Edifício" }, { cep: "74000" }, { criadoDe: "2026-01-01" }, { conferencia: "materiais" }, { faturar: "os" }, { tecnico: "sem" }, { prazo: "atrasadas" }, { agenda: "sem" }] as Record<string, string>[]) {
       expect(periodoOrdens(sp, AGORA).tipo, JSON.stringify(sp)).toBe("todos");
     }
     // Escolhido na mão, vale também com a busca
@@ -71,7 +71,7 @@ describe("período da lista de OS", () => {
   it("o período convive com os outros filtros (status, busca) sem derrubá-los", () => {
     const w = whereOrdens("e1", { periodo: "hoje", status: "ABERTA,AGENDADA", busca: "split" }, AGORA);
     expect(w.status).toEqual({ in: ["ABERTA", "AGENDADA"] });
-    expect(w.OR).toHaveLength(5); // a busca (leva 4 de cadastros: + o nome fantasia do cliente)
+    expect(w.OR).toHaveLength(7); // a busca (leva 4 de cadastros: + o nome fantasia do cliente; 24/12: + o nome e a rua do local)
     expect(w.AND).toHaveLength(1); // o período
   });
 });

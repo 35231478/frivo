@@ -21,6 +21,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { agendarPush, notificarAceite } from "@/lib/push/eventos";
 import { NOTA_BAIXA_ACEITE } from "@/lib/alertas/sino";
 import { whatsappLink } from "@/lib/utils";
@@ -424,13 +425,19 @@ export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?:
     },
     select: {
       avaliacao: true, ordemServicoId: true, confirmadoEm: true,
-      ordemServico: { select: { atividades: { where: { status: "CONCLUIDA" }, select: { equipeId: true, tecnico: { select: { id: true, nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } } } } } } },
+      ordemServico: { select: { atividades: { where: { status: "CONCLUIDA" }, select: {
+        equipeId: true, ...SELECT_QUEM_CONTA, tecnico: { select: { id: true, nome: true } }, tecnicosEquipe: { select: { tecnicoId: true, tecnico: { select: { id: true, nome: true } } } },
+      } } } },
     },
   });
   return linhas.map(({ avaliacao, ordemServicoId, confirmadoEm, ordemServico }) => {
     // Quem executou a OS, sem repetir (o mesmo técnico em duas atividades conta a OS uma vez)
     const quem = new Map<string, string>();
-    for (const a of ordemServico.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((e) => e.tecnico)]) if (t) quem.set(t.id, t.nome);
+    for (const a of ordemServico.atividades) {
+      // A9: com os presentes informados pelo app, só eles (como nas horas, no prazo e na comissão): a nota não é de quem não foi
+      const contam = new Set(quemConta(a));
+      for (const t of [a.tecnico, ...a.tecnicosEquipe.map((e) => e.tecnico)]) if (t && contam.has(t.id)) quem.set(t.id, t.nome);
+    }
     return {
       ordemServicoId, avaliacao: avaliacao!, confirmadoEm, executores: [...quem].map(([id, nome]) => ({ id, nome })),
       equipeIds: [...new Set(ordemServico.atividades.map((a) => a.equipeId).filter((x): x is string => !!x))],
@@ -440,7 +447,7 @@ export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?:
 
 /**
  * A avaliação do cliente pronta para o módulo de Desempenho. A nota é da OS; cada OS avaliada conta
- * UMA vez para cada técnico que a executou — o responsável e a equipe das atividades CONCLUÍDAS da OS
+ * UMA vez para cada técnico que a executou — quem estava (lib/equipes/presentes) nas atividades CONCLUÍDAS da OS
  * (atividade cancelada ou não feita não leva a nota). `periodo`: pela data da confirmação
  * (`de` inclusive, `ate` exclusive). Só a empresa pedida; ordenado pelo nome do técnico.
  */

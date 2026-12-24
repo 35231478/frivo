@@ -27,7 +27,7 @@ const campo = (o: unknown, k: "tipo" | "id") => (o && typeof o === "object" ? (o
 const daPessoa = (o: unknown) => DA_PESSOA.has(String(campo(o, "tipo")));
 
 export async function POST(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"], ["ordens", "visualizar"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"], ["ordens", "visualizar"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   // CHAT-1.2: o app falou com o servidor (a presença que o escritório vê)
   await registrarContato(guard.session.user.id);
