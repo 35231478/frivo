@@ -44,7 +44,7 @@ export default async function FilaSeparacaoPage() {
           <PrimeiraVez frase="Nada a separar." texto="A OS com material aparece aqui." />
         ) : (
           <TabelaPro
-            tela="estoque-separacao"
+            tela="estoque-separacao" colunasNoCabecalho
             atributos={{ "data-tabela-fila": true }}
             quebra="md"
             cartoes={

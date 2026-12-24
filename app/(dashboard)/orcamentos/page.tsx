@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
+import { AtalhosOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
@@ -26,7 +26,6 @@ import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
 import { chaveCatalogo, MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
@@ -80,6 +79,8 @@ export default async function OrcamentosPage({
   const massa = temAcaoMassa(session.user.permissoes, session.user.role, "orcamentos");
   // "Novo orçamento" só para quem pode criar — a mesma regra do POST /api/orcamentos
   const podeCriar = pode(session.user.permissoes, "orcamentos", "criar", session.user.role);
+  // A venda já nasce aprovada: Nova venda pede também Orçamentos › Aprovar (a mesma regra do formulário e do menu Novo)
+  const podeVender = podeCriar && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
@@ -104,7 +105,7 @@ export default async function OrcamentosPage({
 
   // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session.user.permissoes, "ordens", "visualizar", session.user.role);
-  const topo = { podeCriar, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
+  const topo = { podeCriar, podeVender, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
   if (verVistorias && sp.vistorias === FILTRO_VISTORIAS) {
     const [quantas, v] = await Promise.all([
       contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)),
@@ -113,10 +114,9 @@ export default async function OrcamentosPage({
     return (
       <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
         <div className="space-y-3">
-          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias />
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />} />
           <div className="card overflow-hidden">
             <ConteudoUrl>
-              <BarraDaLista esquerda={<FaixaOrcamentos periodo={periodoTela(periodo)} vistorias={quantas} vendoVistorias />} />
               <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
             </ConteudoUrl>
             {v.total > 0 && (
@@ -176,8 +176,6 @@ export default async function OrcamentosPage({
   const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
   const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
-  // A faixa da lista: o período (pela data) e Todos/Vendas/Orçamentos; os quatro quadros do período embaixo
-  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} vistorias={vistorias} />;
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
   const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
   const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
@@ -185,7 +183,7 @@ export default async function OrcamentosPage({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
   });
 
-  const novoNoVazio = sp.negociacao === "VENDA"
+  const novoNoVazio = sp.negociacao === "VENDA" && podeVender
     ? <AcaoVazio rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" />
     : <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />;
 
@@ -194,7 +192,8 @@ export default async function OrcamentosPage({
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
-        {...topo} total={total} diasVencendo={diasVencendo}
+        {...topo} total={total} diasVencendo={diasVencendo} periodo={periodoTela(periodo)}
+        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} />}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
@@ -213,7 +212,6 @@ export default async function OrcamentosPage({
 
       <div className="card overflow-hidden">
         <ConteudoUrl>
-        <BarraDaLista esquerda={faixa} />
         <QuadrosOrcamentos resumo={resumo} />
         {/* Celular: um cartão por orçamento */}
         <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
@@ -238,7 +236,7 @@ export default async function OrcamentosPage({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" padrao="data" dirPadrao="desc" barra={barraSelecao}
+            tela="orcamentos" colunasNoCabecalho padrao="data" dirPadrao="desc" barra={barraSelecao}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 88, ordenar: "data", obrigatoria: true },
@@ -252,9 +250,9 @@ export default async function OrcamentosPage({
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
               { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
               { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },

@@ -18,7 +18,7 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
-import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type AberturaEmBranco, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
+import { compararDia, ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type AberturaEmBranco, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -270,7 +270,7 @@ export interface Extrato {
 
 const ORDEM_ORIGEM: Record<string, number> = { SALDO_INICIAL: 0 };
 const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
-  a.dia.localeCompare(b.dia)
+  compararDia(a.dia, b.dia)
   || (ORDEM_ORIGEM[a.origem] ?? 1) - (ORDEM_ORIGEM[b.origem] ?? 1)
   || Number(b.realizada) - Number(a.realizada)
   || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1)

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, MessageSquareWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { AvaliacaoDoCliente } from "@/components/os/avaliacao-cliente";
 import { MSG_NOME, MSG_RESSALVA, NOME_MAX, NOME_MIN, RESSALVA_MAX, RESSALVA_MIN } from "@/lib/os/aceite";
@@ -25,14 +25,15 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
   /** A empresa pede a avaliação do cliente (opção "Pedir avaliação do cliente") */
   pedirAvaliacao?: boolean;
 }) {
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const [nome, setNome] = useState(nomeSugerido ?? "");
   const [comRessalva, setComRessalva] = useState(false);
   const [ressalva, setRessalva] = useState("");
   const [nota, setNota] = useState<number | null>(null);
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
 
   async function confirmar() {
     setErro("");
@@ -49,10 +50,10 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         setErro(d.erro ?? "Não foi possível registrar a confirmação. Tente de novo.");
-        if (res.status === 409) router.refresh(); // já confirmado (ou OS reaberta): a página mostra o que vale
+        if (res.status === 409) mostrarResultado(); // já confirmado (ou OS reaberta): a página mostra o que vale
         return;
       }
-      router.refresh();
+      mostrarResultado();
     } catch { setErro(MSG_SEM_CONEXAO); } finally { setEnviando(false); }
   }
 

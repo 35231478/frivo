@@ -120,10 +120,9 @@ describe("O logo do banco: o componente", () => {
     expect(el.querySelector("svg")).not.toBeNull();
   });
 
-  it("o mesmo logo no seletor de banco, no topo do detalhe, na página da conta, nos seletores de conta e em Integrações bancárias", () => {
+  it("o mesmo logo no seletor de banco, na página da conta, nos seletores de conta e em Integrações bancárias", () => {
     expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).toMatch(/icone: <LogoBanco codigoBanco=\{b\.codigo\} banco=\{b\.nome\} \/>/);
     expect(ler("components/ui/busca-select.tsx")).toMatch(/icone\?: ReactNode;/);
-    expect(ler("components/financeiro/conta-financeira-topo.tsx")).toMatch(/<LogoBanco codigoBanco=\{conta\.codigoBanco\}/);
     expect(ler("components/financeiro/conta-financeira-editar.tsx")).toMatch(/<LogoBanco codigoBanco=\{conta\.codigoBanco\}/);
     expect(ler("components/cadastros/seletor-cadastro.tsx")).toMatch(/icone: iconeDoItem\(entidade, o\.item\)/);
     expect(ler("components/config/integracoes-bancarias.tsx")).toMatch(/<LogoBanco codigoBanco=\{b\.compe\}/);
@@ -354,7 +353,7 @@ describe("Contas financeiras: saldos do rodapé, situação e ações com nome",
     await clicar(cabecalho());
     expect(ordem()).toEqual(["itau", "principal", "caixa"]);
     expect(txt($("[data-linha-conta] [data-mais-acoes-conta]"))).toBe("Ações");
-    expect($<HTMLInputElement>("[data-busca-contas] input")!.placeholder).toBe("Pesquise pelo nome da conta");
+    expect(txt($("[data-busca-contas] label > span"))).toBe("Pesquise pelo nome da conta"); // o rótulo em cima do campo
     expect($("[data-busca-contas] [data-botao-lupa]")).not.toBeNull();
   });
 

@@ -24,6 +24,7 @@ import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -112,7 +113,7 @@ export function MedicaoForm({
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Como no orçamento: ao abrir uma medição salva (ou trocar de cliente), os itens da tabela do cliente ficam
   // marcados (o item novo recebe o preço da tabela; o já gravado mantém o seu); sem tabela, destravam
   const [motivoPrecoTabela, setMotivoPrecoTabela] = useState("");
@@ -176,6 +177,10 @@ export function MedicaoForm({
     if (servicos.length === 0 && produtos.length === 0) {
       return setErro("Adicione ao menos um serviço ou produto.");
     }
+    // A linha sem descrição não ia para o servidor, e o valor dela sumia do total sem aviso
+    if ([...servicos, ...produtos].some((l) => !l.descricao.trim() && Number(l.valorUnitario) > 0)) {
+      return setErro("Item com valor e sem descrição: informe a descrição ou exclua a linha.");
+    }
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       return setErro("Informe o motivo da alteração do preço de tabela.");
     }
@@ -214,7 +219,7 @@ export function MedicaoForm({
       ...(inicial?.versao && { versao: inicial.versao }),
     };
 
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const url = mode === "novo" ? "/api/medicoes" : `/api/medicoes/${inicial!.id}`;
       const method = mode === "novo" ? "POST" : "PUT";
@@ -226,12 +231,13 @@ export function MedicaoForm({
         return;
       }
       const saved = await res.json();
+      vaiSair();
       router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 
@@ -258,7 +264,7 @@ export function MedicaoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          <FormGrid cols={2}>
+          <FormGrid cols={3}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
                 options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
@@ -284,8 +290,6 @@ export function MedicaoForm({
                 </p>
               )}
             </FormField>
-          </FormGrid>
-          <FormGrid cols={2}>
             <FormField label="Mês de referência">
               <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))}>
                 {MESES_PT.map((m, i) => (

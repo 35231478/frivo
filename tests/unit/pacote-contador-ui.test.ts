@@ -14,6 +14,8 @@ import {
   type EnvioPacoteTela,
 } from "@/lib/contador/pacote";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const avisos = vi.hoisted(() => ({ confirmou: true, perguntas: [] as any[], toasts: [] as string[] }));
 vi.mock("@/components/ui/avisos", async (orig) => ({
@@ -142,6 +144,8 @@ describe("Configurações › Contador › Pacote mensal", () => {
     await clicar($("[data-enviar-pacote]"));
     expect(avisos.perguntas[0]).toMatchObject({ titulo: "Enviar o pacote de Novembro de 2026?", confirmarTexto: "Enviar agora" });
     expect(avisos.perguntas[0].mensagem).toContain("2 contadores com acesso");
+    // Sem a conferência do mês (falhou ou ainda carrega), a confirmação não finge que está tudo certo
+    expect(avisos.perguntas[0].mensagem).toContain("A conferência do mês não terminou: pode haver pendência.");
     expect(pedidos).toEqual([]);
 
     avisos.confirmou = true;
@@ -149,6 +153,23 @@ describe("Configurações › Contador › Pacote mensal", () => {
     expect(pedidos).toEqual([{ url: "/api/contador/pacote", corpo: { mes: "2026-11" } }]);
     expect($$("[data-pacote-envio]").map((e) => e.dataset.pacoteEnvio)).toEqual(["novo", "p1"]);
     expect(avisos.toasts).toContain("Pacote de Novembro de 2026 enviado.");
+  });
+
+  it("enviar: a confirmação repete o que falta no mês escolhido", async () => {
+    const semComprovante = { id: "pagasSemComprovante", texto: "2 despesas pagas sem comprovante nem anexo.", href: "/financeiro/contas-pagar" };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const mes = new URL(url, "http://localhost").searchParams.get("mes");
+      return json({ mes, avisos: mes === "2026-11" ? [semComprovante] : [], situacao: { fechado: false } });
+    }));
+    await tela();
+    avisos.confirmou = false;
+    await clicar($("[data-enviar-pacote]"));
+    expect(avisos.perguntas[0].mensagem).toBe("Vai para os 2 contadores com acesso, um e-mail para cada.\n\nPendente no mês:\n• 2 despesas pagas sem comprovante nem anexo.");
+    const sel = $<HTMLSelectElement>("[data-mes-pacote]")!;
+    await act(async () => { sel.value = "2026-10"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+    await clicar($("[data-enviar-pacote]"));
+    expect(avisos.perguntas[1].mensagem).toBe("Vai para os 2 contadores com acesso, um e-mail para cada.");
   });
 
   it("o servidor recusa, ou o envio sai sem ninguém receber: a tela mostra o motivo", async () => {

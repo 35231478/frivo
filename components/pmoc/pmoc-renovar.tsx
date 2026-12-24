@@ -15,6 +15,7 @@ import { rotuloFrequencia } from "@/lib/pmoc-cronograma";
 import { TEXTO_MOTIVO_FORA, avisosDaVigencia, dataValida, executoresFora, planejarRenovacao } from "@/lib/pmoc-renovacao";
 import type { PreviaRenovacao } from "@/lib/pmoc-renovacao-server";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -40,7 +41,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
   const [previa, setPrevia] = useState<PreviaRenovacao | null>(null);
   const [form, setForm] = useState({ nome: "", dataInicio: "", dataExpiracao: "" });
   const [erro, setErro] = useState("");
-  const [renovando, setRenovando] = useState(false);
+  const { salvando: renovando, comecar, terminar, vaiSair } = useSalvarUmaVez();
 
   const datasOk = dataValida(form.dataInicio) && dataValida(form.dataExpiracao) && form.dataExpiracao > form.dataInicio;
   const plano = useMemo(
@@ -59,14 +60,16 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
     } catch { setErro("Sem conexão. Tente de novo."); }
   }
   async function renovar() {
-    setErro(""); setRenovando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/renovacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC. Tente de novo."); return; }
+      vaiSair();
       setAberto(false);
-      router.push(`/pmoc/${d.id}?renovado=1`);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setRenovando(false); }
+      router.push(`/pmoc/${d.id}?renovado=1`); router.refresh();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const rotulo = (id: string) => previa?.equipamentos.find((e) => e.id === id)?.rotulo ?? "Equipamento";

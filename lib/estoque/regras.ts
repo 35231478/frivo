@@ -28,6 +28,9 @@ export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
+/** No histórico entra também a transferência entre locais, que mora em tabela própria (lib/estoque/transferencias-server) */
+export type TipoExtrato = TipoMov | "TRANSFERENCIA";
+export const LABEL_TIPO_EXTRATO: Record<TipoExtrato, string> = { ...LABEL_TIPO, TRANSFERENCIA: "Transferência" };
 export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Inventário" };
 
 /**

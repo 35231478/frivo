@@ -5,8 +5,8 @@
  *
  * - Os valores são os da DRE (lib/financeiro/dre.ts): a competência das contas e as retenções na fonte das faturas.
  * - A conta com rateio entra dividida pelas linhas do rateio (a categoria de cada linha e os centros dela), na
- *   proporção gravada: o valor do lançamento é distribuído como nas parcelas (lib/financeiro/rateio.ts ›
- *   distribuirRateio; os centavos que sobram vão para a primeira linha). Sem isso a conta inteira iria para o centro
+ *   proporção gravada, pela regra única da divisão (lib/financeiro/rateio.ts › repartirCentavos; o centavo que sobra
+ *   fica na primeira linha). Sem isso a conta inteira iria para o centro
  *   principal, e a obra que divide uma compra com outra apareceria com o custo todo.
  * - As retenções da fatura seguem os centros da conta a receber, na mesma proporção (a categoria fica a delas).
  * - O que não tem centro de custo fica na coluna "Sem centro de custo"; a última coluna é o total, que fecha com a DRE
@@ -15,8 +15,7 @@
 import {
   montarDreColunas, LINHA_FORA, type BaseDre, type CategoriaDre, type ItemEstruturaDre, type LinhaEstruturaDre, type MovimentoDre, type ResultadoDre, type SecaoDre, type ValoresDre,
 } from "@/lib/financeiro/dre";
-import { distribuirRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { reajustarValores } from "@/lib/financeiro/parcelas";
+import { pedacoDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_DRE_CENTROS = "DRE por centro de custo";
@@ -39,24 +38,17 @@ export interface MovimentoComConta extends MovimentoDre {
 
 /**
  * O movimento dividido pelo rateio da conta: uma parte por categoria e centro, somando o valor do movimento no
- * centavo. Sem rateio (menos de duas linhas), fica como está.
+ * centavo. Sem rateio (menos de duas linhas), fica como está. `antes`: quanto da conta já tinha sido baixado antes deste
+ * valor (pedacoDoRateio); assim as baixas e o que falta somam, em cada categoria, o rateio da conta.
  */
-export function dividirPeloRateio(m: MovimentoDre, linhas: readonly LinhaRateio[] | null | undefined, soCentros = false): MovimentoDre[] {
+export function dividirPeloRateio(m: MovimentoDre, linhas: readonly LinhaRateio[] | null | undefined, soCentros = false, antes = 0): MovimentoDre[] {
   if (!linhas || !temRateio(linhas) || !(Number(m.valor) > 0)) return [m];
-  const partes: { categoriaId: string | null; centroCustoId: string | null; valor: number }[] = [];
-  for (const l of distribuirRateio(linhas, Number(m.valor))) {
-    if (l.centros?.length) for (const c of l.centros) partes.push({ categoriaId: l.categoriaId, centroCustoId: c.centroCustoId, valor: c.valor });
-    else partes.push({ categoriaId: l.categoriaId, centroCustoId: null, valor: l.valor });
-  }
-  if (soCentros) {
-    // Junta por centro (a categoria fica a do movimento) e redistribui no centavo pelo valor de cada centro
-    const porCentro = new Map<string, number>();
-    for (const p of partes) porCentro.set(p.centroCustoId ?? "", (porCentro.get(p.centroCustoId ?? "") ?? 0) + Math.round(p.valor * 100));
-    const chaves = [...porCentro.keys()];
-    const valores = reajustarValores(chaves.map((k) => porCentro.get(k)! / 100), Number(m.valor));
-    return chaves.map((k, i) => ({ ...m, centroCustoId: k || null, valor: valores[i] })).filter((x) => x.valor !== 0);
-  }
-  return partes.filter((p) => p.valor !== 0).map((p) => ({ ...m, categoriaId: p.categoriaId, centroCustoId: p.centroCustoId, valor: p.valor }));
+  const partes = pedacoDoRateio(linhas, Number(m.valor), antes);
+  if (!soCentros) return partes.filter((p) => p.valor !== 0).map((p) => ({ ...m, ...p }));
+  // Junta por centro: a categoria fica a do movimento
+  const porCentro = new Map<string | null, number>();
+  for (const p of partes) porCentro.set(p.centroCustoId, (porCentro.get(p.centroCustoId) ?? 0) + Math.round(p.valor * 100));
+  return [...porCentro].filter(([, v]) => v !== 0).map(([centroCustoId, v]) => ({ ...m, centroCustoId, valor: v / 100 }));
 }
 
 export interface ColunaCentro { id: string; nome: string; ativo: boolean }

@@ -98,7 +98,7 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
-      router.push(`/ordens/${d.os.id}`);
+      router.push(`/ordens/${d.os.id}`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
 

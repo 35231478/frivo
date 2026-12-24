@@ -4,6 +4,7 @@
  *  - `montarPacote`: o ZIP do mês (notas emitidas e recebidas com XML e PDF, DRE e relação de contas em PDF e
  *    planilha, LEIA-ME). Arquivo que não vem (o PlugNotas fora do ar, nota sem XML) não derruba o pacote: entra na
  *    lista do que ficou de fora, no LEIA-ME e no histórico;
+ *  - a nota de mês anterior cancelada neste mês vai numa pasta própria: o contador já tinha recebido a nota;
  *  - `enviarPacote`: monta e manda um e-mail para cada contador com acesso. Até o limite vai anexo; acima, link com
  *    validade (só o hash do token fica no banco; o link remonta o ZIP na hora). Tudo fica no histórico;
  *  - `zipDoLink`: o ZIP pelo link do e-mail (sem login), enquanto o link vale.
@@ -33,12 +34,15 @@ import { formatarData } from "@/lib/utils";
 import { listarContadores } from "@/lib/contador/acessos-server";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
-import { arquivosDoFechamento, conferenciaDoMes } from "@/lib/contador/fechamento-server";
+import { arquivoNfe } from "@/lib/nfe/arquivos-nfe-server";
+import { TIPOS_ARQUIVO_NFE } from "@/lib/nfe/arquivos-nfe";
+import { arquivosDoFechamento, canceladasDepoisDoMes, conferenciaDoMes, NFE_DO_PACOTE, SELECT_NFE } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirTokenDoPacote, lerTokenDoPacote, tokenDoPacote } from "@/lib/contador/pacote-link";
+import { situacaoDoMesDaEmpresa } from "@/lib/financeiro/mes-fechado-server";
 import {
   HISTORICO_MAX, MSG_LINK_INDISPONIVEL, MSG_SEM_CONTADOR, MSG_SEM_EMAIL, VALIDADE_LINK_DIAS, conferirMes, leiaMe,
-  mensagemDoPacote, msgEnvioRepetido, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
+  linhaDaSituacao, mensagemDoPacote, msgEnvioRepetido, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
   JANELA_ENVIANDO_MIN,
   type EnvioPacoteTela, type ResumoPacote, type SituacaoPacote,
 } from "@/lib/contador/pacote";
@@ -90,7 +94,7 @@ function tabelaDreDoMes(dre: Awaited<ReturnType<typeof dreDaEmpresa>>, mes: stri
   };
 }
 
-export interface PacoteMontado { zip: Uint8Array; resumo: ResumoPacote }
+export interface PacoteMontado { zip: Uint8Array; resumo: ResumoPacote; nomeArquivo: string }
 
 /**
  * O pacote é do Financeiro (a NFS-e depende dele): com o Financeiro desligado não há pacote, nem pela tela nem pelo
@@ -103,7 +107,7 @@ export async function exigirFinanceiroDoPacote(empresaId: string): Promise<{ fis
 }
 
 /** O ZIP do mês. Só a empresa pedida; o que não vier entra em `resumo.pendencias`. */
-export async function montarPacote(empresaId: string, mes: string, agora: Date = new Date(), semFolha = true): Promise<PacoteMontado> {
+export async function montarPacote(empresaId: string, mes: string, agora: Date = new Date(), semFolha = true, enviando = false): Promise<PacoteMontado> {
   const dias = diasDoMes(mes);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
   const arquivos: ArquivoZip[] = [];
@@ -119,17 +123,42 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
     select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true },
     orderBy: [{ autorizadaEm: "asc" }, { criadoEm: "asc" }],
   });
-  await emLotes(emitidas, async (n) => {
+  const baixarNfseEmitida = async (n: (typeof emitidas)[number], pasta: string) => {
     const base = `nfse-${limpo(n.numero)}${n.status === "CANCELADO" ? "-cancelada" : ""}`;
     for (const tipo of ["xml", "pdf"] as const) {
       try {
         const a = await baixarNfse(n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO", tipo, n.plugnotasId!);
-        arquivos.push({ nome: `notas-emitidas/nfse/${base}.${tipo}`, bytes: a.bytes });
+        arquivos.push({ nome: `${pasta}/${base}.${tipo}`, bytes: a.bytes });
       } catch (e) {
         pendencias.push(`NFS-e emitida ${n.numero ?? n.id} (${tipo.toUpperCase()}): ${motivo(e)}`);
       }
     }
+  };
+  const baixarNfeEmitida = async (n: { id: string; serie: number; numero: number; status: string }, pasta: string) => {
+    const cancelada = n.status === "CANCELADO";
+    for (const tipo of ["xml", "pdf", ...(cancelada ? ["cancelamento-xml" as const] : [])] as const) {
+      try {
+        const a = await arquivoNfe(empresaId, n.id, tipo);
+        const nome = cancelada && tipo !== "cancelamento-xml" ? a.nome.replace(/(\.\w+)$/, "-cancelada$1") : a.nome;
+        arquivos.push({ nome: `${pasta}/${nome}`, bytes: new Uint8Array(a.bytes) });
+      } catch (e) {
+        pendencias.push(`NF-e emitida ${n.serie}/${n.numero} (${TIPOS_ARQUIVO_NFE[tipo].rotulo}): ${motivo(e)}`);
+      }
+    }
+  };
+  await emLotes(emitidas, (n) => baixarNfseEmitida(n, "notas-emitidas/nfse"));
+
+  // NF-e de produto emitidas (autorizadas ou canceladas): XML, DANFE e, na cancelada, o XML do cancelamento
+  const nfeEmitidas = !fiscal ? [] : await prisma.notaFiscalProduto.findMany({
+    where: { ...NFE_DO_PACOTE(empresaId), ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
+    select: SELECT_NFE, orderBy: [{ serie: "asc" }, { numero: "asc" }],
   });
+  await emLotes(nfeEmitidas, (n) => baixarNfeEmitida(n, "notas-emitidas/nfe"));
+
+  // A nota de mês anterior cancelada neste mês: o pacote do mês dela já foi, então o cancelamento vai neste
+  const { nfse: nfseDepois, nfe: nfeDepois } = !fiscal ? { nfse: [], nfe: [] } : await canceladasDepoisDoMes(empresaId, instante);
+  await emLotes(nfseDepois, (n) => baixarNfseEmitida(n, "notas-emitidas/canceladas-no-mes"));
+  await emLotes(nfeDepois, (n) => baixarNfeEmitida(n, "notas-emitidas/canceladas-no-mes"));
 
   // NF-e de compra importadas (XML + DANFE simplificada); a chave evita repetir a mesma NF-e da busca automática
   const compras = await prisma.notaCompra.findMany({
@@ -149,13 +178,13 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   // Notas recebidas pela busca automática (NFS-e: XML guardado + PDF do PlugNotas; NF-e: o XML)
   const recebidas = await prisma.notaRecebida.findMany({
     where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante },
-    select: { id: true, tipo: true, numero: true, serie: true, chave: true, xml: true, plugnotasId: true, ambiente: true },
+    select: { id: true, tipo: true, numero: true, serie: true, chave: true, xml: true, plugnotasId: true, ambiente: true, situacaoFiscal: true },
     orderBy: { dataEmissao: "asc" },
   });
   let nfseRecebidas = 0, nfeRecebidas = compras.length;
   await emLotes(recebidas.filter((r) => !(r.tipo === "NFE" && chavesCompra.has(r.chave))), async (r) => {
     const pasta = r.tipo === "NFE" ? "nfe" : "nfse";
-    const base = `${pasta}-${r.serie ? `${limpo(r.serie)}-` : ""}${limpo(r.numero)}`;
+    const base = `${pasta}-${r.serie ? `${limpo(r.serie)}-` : ""}${limpo(r.numero)}${r.situacaoFiscal === "CANCELADA" ? "-cancelada" : ""}`;
     if (r.tipo === "NFE") nfeRecebidas++; else nfseRecebidas++;
     if (r.xml) arquivos.push({ nome: `notas-recebidas/${pasta}/${base}.xml`, bytes: texto(r.xml) });
     else pendencias.push(`${r.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida ${r.numero} (XML): não foi guardado`);
@@ -187,19 +216,21 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm }, semFolha);
   arquivos.push(...fechamento.arquivos);
   pendencias.push(...fechamento.pendencias);
-  const avisos = avisosDoFechamento(await conferenciaDoMes(empresaId, mes, agora), mes).map((a) => a.texto);
+  // O pacote que está sendo montado já é o de depois da reabertura
+  const avisos = avisosDoFechamento({ ...(await conferenciaDoMes(empresaId, mes, agora)), enviadoAntesDeReabrir: false }, mes).map((a) => a.texto);
 
   // A ordem das pastas fica estável (os downloads em paralelo chegam fora de ordem)
   arquivos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
-  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort(),
+  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfeEmitidas: nfeEmitidas.length, canceladasNoMes: nfseDepois.length + nfeDepois.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort(),
     extratos: fechamento.extratos, comprovantes: fechamento.comprovantes, avisos,
   };
+  const situacao = linhaDaSituacao(await situacaoDoMesDaEmpresa(empresaId, mes), { mesDeHoje: chaveHojeBR(0, agora).slice(0, 7), enviando });
   const nomes = semRepetir(["LEIA-ME.txt", ...arquivos.map((a) => a.nome)]);
   const zip = montarZip([
-    { nome: nomes[0], bytes: texto(leiaMe(resumo, { empresa: nomeEmpresa, geradoEm })), data: agora },
+    { nome: nomes[0], bytes: texto(leiaMe(resumo, { empresa: nomeEmpresa, geradoEm, situacao })), data: agora },
     ...arquivos.map((a, i) => ({ ...a, nome: nomes[i + 1], data: agora })),
   ], agora);
-  return { zip, resumo };
+  return { zip, resumo, nomeArquivo: nomeDoZip(mes, nomeEmpresa) };
 }
 
 const hashDoToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -283,7 +314,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
   });
 
   try {
-    const { zip, resumo } = await montarPacote(empresaId, p.mes, agora, await pacoteSemFolha(empresaId, p.automatico ? null : p.ator.id));
+    const { zip, resumo, nomeArquivo } = await montarPacote(empresaId, p.mes, agora, await pacoteSemFolha(empresaId, p.automatico ? null : p.ator.id), true);
     const comoLink = vaiComoLink(zip.length);
     // O nonce do envio: entra na assinatura do link de cada contador (lib/contador/pacote-link)
     const nonce = comoLink ? hashDoToken(randomBytes(32).toString("base64url")) : null;
@@ -302,7 +333,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
         variaveis: { usuario_nome: c.nome, mes_referencia: rotuloMes(p.mes), mensagem_pacote: mensagem, ...(link ? { link_pacote: link } : {}) },
         referenciaId: envio.id,
         referenciaTipo: "PACOTE_CONTADOR",
-        ...(comoLink ? {} : { anexos: [{ nome: nomeDoZip(p.mes), conteudo: zip }] }),
+        ...(comoLink ? {} : { anexos: [{ nome: nomeArquivo, conteudo: zip }] }),
       });
       if (r.ok) ok++; else falhas.push(`${c.email}: ${r.erro ?? "não enviado"}`);
     }
@@ -310,7 +341,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
     const final = await prisma.pacoteContadorEnvio.update({
       where: { id: envio.id },
       data: {
-        situacao, notasEmitidas: resumo.nfseEmitidas, notasRecebidas: resumo.nfseRecebidas + resumo.nfeRecebidas,
+        situacao, notasEmitidas: resumo.nfseEmitidas + (resumo.nfeEmitidas ?? 0), notasRecebidas: resumo.nfseRecebidas + resumo.nfeRecebidas,
         arquivos: resumo.arquivos, tamanhoBytes: zip.length, comoLink, tokenHash: nonce, expiraEm,
         pendencias: resumo.pendencias, erro: falhas.length ? falhas.join("; ") : null, concluidoEm: new Date(),
       },
@@ -331,8 +362,8 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
 export async function baixarPacote(empresaId: string, mes: string, agora: Date = new Date(), semFolha = true): Promise<ArquivoGerado> {
   const erroMes = conferirMes(mes, chaveHojeBR(0, agora));
   if (erroMes) throw new ErroPacote(erroMes, 400);
-  const { zip } = await montarPacote(empresaId, mes, agora, semFolha);
-  return { bytes: zip, nomeArquivo: nomeDoZip(mes) };
+  const { zip, nomeArquivo } = await montarPacote(empresaId, mes, agora, semFolha);
+  return { bytes: zip, nomeArquivo };
 }
 
 const SELECT_LINK = { id: true, empresaId: true, competencia: true, expiraEm: true, enviadoPorId: true, tokenHash: true, destinatarios: true, empresa: { select: { ativo: true } } } as const;
@@ -360,6 +391,6 @@ async function envioDoLink(token: string) {
 export async function zipDoLink(token: string, agora: Date = new Date()): Promise<ArquivoGerado> {
   const e = await envioDoLink(token);
   if (!e.expiraEm || e.expiraEm <= agora) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 410);
-  const { zip } = await montarPacote(e.empresaId, e.competencia, agora, await pacoteSemFolha(e.empresaId, e.enviadoPorId));
-  return { bytes: zip, nomeArquivo: nomeDoZip(e.competencia) };
+  const { zip, nomeArquivo } = await montarPacote(e.empresaId, e.competencia, agora, await pacoteSemFolha(e.empresaId, e.enviadoPorId));
+  return { bytes: zip, nomeArquivo };
 }

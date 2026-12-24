@@ -215,6 +215,30 @@ describe.skipIf(!URL_PG)("anexos e fotos: repetido, recuperar, outra empresa e m
     expect(cortado.status).toBe(400);
   });
 
+  it("excluir de vez o cliente, o local e o fornecedor leva os anexos excluídos deles, e só os deles", async () => {
+    logar("e1");
+    await prisma.cliente.createMany({ data: ["novo", "fica"].map((x, i) => ({ id: `cl-${x}`, empresaId: "e1", nome: x, cpfCnpj: `44.444.444/0001-0${i}` })) });
+    await prisma.unidade.createMany({ data: ["cl-novo", "cl-fica", "cl-fica"].map((clienteId, i) => ({ id: `lo-${i}`, empresaId: "e1", clienteId, nome: `Local ${i}`, principal: i < 2 })) });
+    await prisma.fornecedor.create({ data: { id: "fo-novo", empresaId: "e1", nome: "Avulso" } });
+    const guardado = (id: string, origem: string, donoId: string, empresaId = "e1") => ({ id, origem, donoId, empresaId, nome: "doc.pdf", tipo: "application/pdf", tamanho: 3, conteudo: "abc", dados: {} });
+    await prisma.anexoExcluido.createMany({ data: [
+      guardado("x-cliente", "CLIENTE", "cl-novo"), guardado("x-local", "UNIDADE", "lo-0"), guardado("x-local-2", "UNIDADE", "lo-2"), guardado("x-forn", "FORNECEDOR", "fo-novo"),
+      guardado("x-fica", "CLIENTE", "cl-fica"), guardado("x-outra", "CLIENTE", "cl-novo", "e2"),
+    ] });
+    const restam = async () => (await prisma.anexoExcluido.findMany({ where: { id: { startsWith: "x-" } }, orderBy: { id: "asc" } })).map((a: any) => a.id);
+    const { excluirCliente, excluirFornecedorAvulso } = await import("@/lib/clientes/exclusao-server");
+    const { excluirLocal } = await import("@/lib/clientes/excluir-local");
+    expect(await excluirCliente("e1", "cl-novo")).toMatchObject({ ok: true });
+    expect(await restam()).toEqual(["x-fica", "x-forn", "x-local-2", "x-outra"]);
+    expect(await excluirLocal("lo-2", "e1")).toEqual({ ok: true });
+    expect(await excluirFornecedorAvulso("e1", "fo-novo")).toMatchObject({ ok: true });
+    expect(await restam()).toEqual(["x-fica", "x-outra"]);
+    // com histórico, o cliente não sai e nada dele se perde
+    await prisma.anexoExcluido.create({ data: guardado("x-hist", "CLIENTE", "c-e1") });
+    expect(await excluirCliente("e1", "c-e1")).toMatchObject({ ok: false, status: 409 });
+    expect(await restam()).toContain("x-hist");
+  });
+
   it("SQL aditivo: roda duas vezes; antes dele, excluir funciona e a lista vem vazia", async () => {
     logar("e1");
     await prisma.$executeRawUnsafe('DROP TABLE "anexos_excluidos"');
@@ -222,6 +246,8 @@ describe.skipIf(!URL_PG)("anexos e fotos: repetido, recuperar, outra empresa e m
     expect((await excluir(LUGARES[1], id)).status).toBeLessThan(300);
     expect(await prisma.fornecedorAnexo.findUnique({ where: { id } })).toBeNull();
     expect(await (await excluidos(LUGARES[1])).json()).toEqual([]);
+    await prisma.fornecedor.create({ data: { id: "fo-antes", empresaId: "e1", nome: "Antes do SQL" } });
+    expect(await (await import("@/lib/clientes/exclusao-server")).excluirFornecedorAvulso("e1", "fo-antes")).toMatchObject({ ok: true });
     const arquivo = path.join(RAIZ, "prisma/sql/2027-07-04_anexos_excluidos.sql");
     sql(arquivo); sql(arquivo);
     const outro = idDe((await enviar(LUGARES[1], "%PDF-1.7 com tabela", "y.pdf")).j);
