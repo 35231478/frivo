@@ -6,7 +6,7 @@
  *  - `registrarPrimeiroAcesso`: a op "primeiroAcesso" da fila do aparelho (idempotente pelo client_id do usuário).
  */
 import { prisma } from "@/lib/prisma";
-import { formatarCpfCnpj } from "@/lib/utils";
+import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 import { temModulo } from "@/lib/modulos/servidor";
 import { papeisDoUsuario } from "@/lib/comissoes/servidor";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
@@ -77,7 +77,7 @@ export async function dadosParaConferir(empresaId: string, usuarioId: string, te
     { rotulo: "Nome", valor: t.nome },
     { rotulo: "CPF", valor: t.cpf ? formatarCpfCnpj(t.cpf) : "" },
     { rotulo: "Nascimento", valor: t.dataNascimento ? t.dataNascimento.toISOString().slice(0, 10).split("-").reverse().join("/") : "" },
-    { rotulo: "Celular", valor: t.celular || t.telefone || "" },
+    { rotulo: "Celular", valor: formatarTelefone(t.celular || t.telefone || "") },
     { rotulo: "E-mail", valor: t.email || u?.email || "" },
     { rotulo: "Endereço", valor: local },
     { rotulo: "Cargo", valor: t.cargo?.nome ?? "" },

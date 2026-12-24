@@ -37,7 +37,7 @@ import {
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
-import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
+import { ROTULO_FOTOS_DEPOIS, ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, HostDaCamera, type DesfazerFoto, type PassoFoto } from "@/components/tecnico/camera-sequencia";
@@ -180,6 +180,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   //    "Equipamentos › Editar" (a mesma permissão da ligação no escritório);
   //  - os dados da externa (só na evaporadora): a correção do cadastro da empresa (A24/A30) — "Não" esconde a edição
   const podeEditarEquip = usePermissoes().pode("equipamentos", "editar");
+  const podePularFotos = usePermissoes().pode("ordens", "concluirSemFotos");
   const comModuloEquip = !so && r?.modulos?.equipamentos !== false;
   const podeExterna = {
     ligar: comModuloEquip && !!config?.cadastrarEquipamento && podeEditarEquip,
@@ -852,7 +853,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               irParaEtapa(temEtapa("antesDepois") ? "antesDepois" : f && f.antes.tem < f.antes.minimo ? "antes" : "depois");
             }}>
             <button type="button" onClick={() => { setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
-              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{ROTULO_SEGUIR_SEM_FOTO}</button>
+              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{podePularFotos ? ROTULO_SEGUIR_SEM_FOTO : ROTULO_FOTOS_DEPOIS}</button>
           </AvisoFotosMinimas>
         </Modal>
       )}

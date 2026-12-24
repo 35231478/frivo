@@ -95,7 +95,7 @@ const USUARIO = { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Em
 const COM_REABRIR: Permissoes = { ordens: { visualizar: true, editar: true, concluir: true, reabrir: true } };
 const SEM_REABRIR: Permissoes = { ordens: { visualizar: true, editar: true, concluir: true } };
 
-async function abrirOs(r: RetratoAtividade, permissoes: Permissoes = SEM_REABRIR) {
+async function abrirOs(r: RetratoAtividade, permissoes: Permissoes = SEM_REABRIR, extra: Record<string, unknown> = {}) {
   await banco.guardarRetrato(r, Date.now());
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
@@ -105,7 +105,7 @@ async function abrirOs(r: RetratoAtividade, permissoes: Permissoes = SEM_REABRIR
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root!.render(createElement(PermissoesProvider, { role: "TECNICO", permissoes,
-      children: createElement(ProvedorTecnico, { usuario: USUARIO, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(Vistas) }) }));
+      children: createElement(ProvedorTecnico, { usuario: { ...USUARIO, ...extra }, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(Vistas) }) }));
   });
   await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os", "OS aberta");
   await esperar();
@@ -145,6 +145,17 @@ describe("G12: a atividade concluída no app", () => {
     expect($("[data-reabrir-no-app]")).toBeNull();
     expect($("[data-somente-leitura-faixa]")).toBeNull();
     expect($("[data-adicionar-equipamento]")).toBeNull();
+  });
+
+  it("quem também é do escritório cobra a OS daqui; o técnico não, e a conclusão ainda no aparelho também não", async () => {
+    await abrirOs(retrato(CONCLUIDA), SEM_REABRIR, { escritorio: { cobrar: true, ficha: null } });
+    expect($("[data-cobrar-no-app]")!.getAttribute("href")).toBe("/ordens/osA?aba=cobranca");
+    expect(texto($("[data-cobrar-no-app]"))).toBe("Cobrar a OS");
+    for (const escritorio of [null, { cobrar: false, ficha: null }]) {
+      act(() => root!.unmount()); caixa!.remove();
+      await abrirOs(retrato(CONCLUIDA), SEM_REABRIR, { escritorio });
+      expect($("[data-cobrar-no-app]")).toBeNull();
+    }
   });
 
   it("sem término informado, vale a hora do toque de concluir", async () => {
