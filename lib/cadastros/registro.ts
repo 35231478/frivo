@@ -1467,7 +1467,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "naturezas-operacao": {
     entidade: "naturezas-operacao", modelo: "naturezaOperacao", singular: "natureza de operação", plural: "naturezas de operação", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
-    busca: ["nome", "cfopDentroEstado", "cfopForaEstado"], ordem: [{ ordem: "asc" }, { nome: "asc" }],
+    busca: ["nome", "cfopDentroEstado", "cfopForaEstado"], ordem: [{ ordem: "asc" }, { nome: "asc" }], excluivel: true,
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
@@ -1554,7 +1554,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "series-nfe": {
     entidade: "series-nfe", modelo: "nfeSerie", singular: "série", plural: "séries", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
-    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
+    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }], excluivel: true,
     campos: [
       { key: "serie", label: "Série", tipo: "inteiro", obrigatorio: true, placeholder: "Ex.: 1",
         ajuda: "De 0 a 889. Use a mesma série que o contador indicar." },
@@ -1608,7 +1608,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
 /**
  * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
  * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). O usuário, só o que nunca entrou no sistema
- * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio), naturezas e séries da NF-e e categorias
+ * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio) e categorias
  * financeiras (o plano delas decide). Fornecedores, centros de custo e modelos de encargos também se excluem, pelo
  * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
