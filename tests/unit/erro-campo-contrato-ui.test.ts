@@ -106,7 +106,7 @@ describe("contrato: erro no campo", () => {
   });
 
   it("prazo de atendimento recusado (servidor, caminho do zod): abre o Atendimento e mostra a mensagem lá", async () => {
-    rotas["POST /api/contratos"] = { status: 400, corpo: { erro: "Dados inválidos", campos: { "prazosAtendimento.0.horas": "Informe as horas do prazo." } } };
+    rotas["POST /api/contratos"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", campos: { "prazosAtendimento.0.horas": "Informe as horas do prazo." } } };
     await montar();
     await digitar(inicio(), "01/02/2027");
     expect(atendimento().open).toBe(false);

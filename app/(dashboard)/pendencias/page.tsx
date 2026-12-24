@@ -16,6 +16,7 @@ import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
 import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Pendências" };
 
@@ -43,10 +44,7 @@ export default async function PendenciasPage() {
       </div>
 
       {areas.length === 0 ? (
-        <Card className="text-center py-10" data-pendencias-vazio>
-          <CheckCircle2 className="w-8 h-8 text-ok mx-auto mb-2" aria-hidden />
-          <p className="text-sm text-ink-muted">Nenhuma pendência hoje.</p>
-        </Card>
+        <Card data-pendencias-vazio><PrimeiraVez icone={CheckCircle2} frase="Nenhuma pendência hoje." /></Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
           {areas.map((a) => (

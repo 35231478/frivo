@@ -25,7 +25,7 @@ export function CompletarCliente({ clienteId, aoSalvar, className }: { clienteId
   async function abrir() {
     setAbrindo(true);
     try { setValores(await CLIENTE.valoresParaCompletar(clienteId)); }
-    catch (e) { toast(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cliente.", "erro"); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cliente. Tente de novo.", "erro"); }
     finally { setAbrindo(false); }
   }
 

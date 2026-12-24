@@ -10,15 +10,17 @@ import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { FormDocumento, documentoVazio, type Pessoa, type ValoresDocumento } from "@/components/documentos-empresa/form-documento";
 import { ROTULO_SITUACAO, textoValidade, type SituacaoDocumento } from "@/lib/documentos-empresa/regras";
 import { GRUPOS_DOCUMENTO, ROTULO_GRUPO, TIPOS_COM_SITE, TIPOS_DOCUMENTO, tipoDocumento } from "@/lib/documentos-empresa/tipos";
 import type { ConfigDocumentos, DocumentoLinha } from "@/lib/documentos-empresa/servidor";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export const TOM_SITUACAO: Record<SituacaoDocumento, TomStatus> = { VALIDO: "ok", VENCENDO: "atencao", VENCIDO: "atrasado", SEM_VALIDADE: "previsto", ANTERIOR: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
@@ -38,7 +40,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   const router = useRouter();
   const caminho = usePathname();
   const sp = useSearchParams();
-  // "Mostrar anteriores" fica na URL (?anteriores=1): vira etiqueta no alto da lista
+  // "Mostrar anteriores" fica na URL (?anteriores=1): filtro único, à vista no alto da lista
   const anteriores = sp.get("anteriores") === "1";
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
@@ -58,7 +60,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     const r = await fetch(`/api/documentos-empresa${anteriores ? "?anteriores=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (!r) { setDados(null); setErroLista("Sem conexão: os documentos não foram carregados. Tente de novo."); return; }
-    if (!r.ok || !Array.isArray(d?.documentos)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar os documentos."); return; }
+    if (!r.ok || !Array.isArray(d?.documentos)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar os documentos. Tente de novo."); return; }
     setDados(d);
   }, [anteriores]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -125,11 +127,11 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
       <CabecalhoLista
         titulo="Documentos da empresa" total={dados ? filtrados.length : undefined}
         busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar documentos" rotulo="Nome, número ou responsável" atalho={false} />}
-        filtros={<BotaoFiltros tela="documentos-empresa" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
 
       {podeCriar && faltam.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm" data-faltam>
@@ -142,8 +144,12 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
         </div>
       )}
 
-      {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {dados && !filtrados.length && <p className="text-sm text-ink-muted" data-sem-documentos>{texto ? "Nada encontrado." : "Nenhum documento cadastrado. Use Novo documento para incluir."}</p>}
+      {erroLista !== null && <ErroAoCarregar oque="os documentos" motivo={erroLista} onTentar={() => void carregar()} />}
+      {dados && !filtrados.length && <div className="card">
+          {dados.documentos.length > 0
+            ? <SemResultado busca={texto.trim()} onLimpar={() => { setTexto(""); navegar(Object.fromEntries(filtros.flatMap((x) => x.params).map((k) => [k, null]))); }} data-sem-documentos />
+            : <PrimeiraVez frase="Nenhum documento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo documento" onClick={() => novo()} />} data-sem-documentos />}
+        </div>}
 
       {GRUPOS_DOCUMENTO.map((g) => {
         const doGrupo = filtrados.filter((d) => d.grupo === g);

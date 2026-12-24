@@ -19,15 +19,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { tipoOsId } = parsed.data;
 
   const [tecnico, tipo] = await Promise.all([
     prisma.tecnico.findFirst({ where: { id, empresaId, ativo: true }, select: { id: true } }),
     prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }),
   ]);
-  if (!tecnico) return NextResponse.json({ erro: "Colaborador não encontrado" }, { status: 404 });
-  if (!tipo) return NextResponse.json({ erro: "Tipo de OS não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Colaborador não encontrado. Atualize a página." }, { status: 404 });
+  if (!tipo) return NextResponse.json({ erro: "Tipo de OS não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.tecnico.update({ where: { id }, data: { competencias: { connect: { id: tipoOsId } } } });
   return NextResponse.json({ ok: true });

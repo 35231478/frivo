@@ -154,7 +154,7 @@ export type RenovacaoInput = z.infer<typeof renovacaoSchema>;
 export function errosDoZod(issues: readonly z.ZodIssue[]): { erro: string; campos: Record<string, string> } {
   const campos: Record<string, string> = {};
   for (const i of issues) { const k = String(i.path[0] ?? "geral"); if (!campos[k]) campos[k] = i.message; }
-  return { erro: Object.values(campos)[0] ?? "Dados inválidos.", campos };
+  return { erro: Object.values(campos)[0] ?? "Dados inválidos. Confira os campos e tente de novo.", campos };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -195,7 +195,7 @@ export function linhasRenovacao(d: DadosRenovacao): { rotulo: string; valor: str
   }
   if (d.contrato) {
     add("Contrato", `nº ${d.contrato.numero}`);
-    add("Vigência do contrato", d.aguardandoContrato ? `${d.contrato.vigencia} — aguardando renovação do contrato` : d.contrato.vigencia);
+    add("Vigência do contrato", d.aguardandoContrato ? `${d.contrato.vigencia}, aguardando renovação do contrato` : d.contrato.vigencia);
     add("Valor mensal", d.contrato.valorMensal);
     add("Valor do período", d.contrato.valorPeriodo);
   }

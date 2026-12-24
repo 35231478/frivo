@@ -29,7 +29,7 @@ describe("a situação e a prioridade", () => {
   it("pausada (com o motivo) quando a atividade em andamento está com a pausa aberta", () => {
     const s = situacaoDoTecnico(entrada({ emAndamento: [{ os: os("OS-4442"), iniciadaEm: min(90), pausa: { motivo: "Falta de peça/material", impedimento: true, inicio: min(10) } }] }), QUINTA_1030);
     expect(s).toEqual({ tipo: "PAUSADA", motivo: "Falta de peça/material", impedimento: true, os: os("OS-4442") });
-    expect(textoDaSituacao(s)).toBe("Pausada — Falta de peça/material");
+    expect(textoDaSituacao(s)).toBe("Pausada: Falta de peça/material");
   });
 
   it("em execução vence a pausa de OUTRA atividade (a esquecida não esconde o serviço de agora); a iniciada por último", () => {
@@ -160,13 +160,13 @@ describe("a linha e o ponto", () => {
     const imp = estado({ tipo: "PAUSADA", motivo: "Falta de peça/material", impedimento: true, os: os("OS-1") }, min(25));
     await montar(createElement("div", null, createElement(PontoPresenca, { estado: imp, agora: QUINTA_1030 }), createElement(LinhaSituacao, { estado: imp, agora: QUINTA_1030, aguardando: true })));
     expect($("[data-ponto-presenca]")).toBeNull();
-    expect(txt($("[data-situacao]"))).toBe("Pausada — Falta de peça/material · OS-1 · Sem sinal há 25 min");
+    expect(txt($("[data-situacao]"))).toBe("Pausada: Falta de peça/material · OS-1 · Sem sinal há 25 min");
     expect($("[data-presenca='SEM_SINAL']")!.parentElement!.getAttribute("title")).toBe("A mensagem fica esperando e chega quando o sinal voltar.");
     expect($("[data-situacao-texto]")!.className).toContain("text-atencao-texto");
     act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
     const almoco = estado({ tipo: "PAUSADA", motivo: "Almoço/intervalo", impedimento: false, os: null }, null);
     await montar(createElement(LinhaSituacao, { estado: almoco, agora: QUINTA_1030, aguardando: false }));
-    expect(txt($("[data-situacao]"))).toBe("Pausada — Almoço/intervalo");
+    expect(txt($("[data-situacao]"))).toBe("Pausada: Almoço/intervalo");
     expect($("[data-situacao-texto]")!.className).not.toContain("atencao");
   });
 });

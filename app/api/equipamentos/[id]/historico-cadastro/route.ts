@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const u = guard.session.user!;
   const { id } = await params;
   const equipamento = await prisma.equipamento.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true, criadoEm: true } });
-  if (!equipamento) return NextResponse.json({ erro: "Equipamento não encontrado" }, { status: 404 });
+  if (!equipamento) return NextResponse.json({ erro: "Equipamento não encontrado. Atualize a página." }, { status: 404 });
 
   const [escritorio, campo] = await Promise.all([
     prisma.equipamentoAlteracao.findMany({

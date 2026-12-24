@@ -113,7 +113,7 @@ describe("aba Vínculos (igual ao Field)", () => {
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root.render(createElement(VinculosAba, { osId: "osV", os: {}, podeEditar: true })); });
     await esperar();
-    expect(txt($("[data-vinculos-vazio]"))).toContain("Nenhum vínculo.");
+    expect(txt($("[data-vinculos-vazio]"))).toContain("Nenhum vínculo nesta OS.");
     expect($$("[data-adicionar-vinculo]")).toHaveLength(1);
     expect($("[data-vinculos-vazio] [data-adicionar-vinculo]")).not.toBeNull();
   });

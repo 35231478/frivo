@@ -25,7 +25,7 @@ const erro = (mensagem: string, status: number) => NextResponse.json({ erro: men
 /** O chamado do contato (a mesma regra da página): só OS do cliente da sessão e dentro dos locais dele */
 async function chamadoDoContato(params: Params["params"]) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return { resposta: erro("Não autorizado", 401) };
+  if (!sessao?.user) return { resposta: erro("Sessão encerrada. Entre de novo.", 401) };
   if (sessao.user.trocarSenha) return { resposta: erro(MSG_TROCA_PENDENTE_PORTAL, 403) };
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return { resposta: semModulo };
@@ -34,7 +34,7 @@ async function chamadoDoContato(params: Params["params"]) {
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
-  if (!os) return { resposta: erro("Chamado não encontrado.", 404) };
+  if (!os) return { resposta: erro("Chamado não encontrado. Atualize a página.", 404) };
   return { os, empresaId, clienteId, contatoId: sessao.user.id, autor: sessao.user.name?.trim() || sessao.user.clienteNome || "Cliente" };
 }
 

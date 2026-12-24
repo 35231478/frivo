@@ -16,7 +16,7 @@ describe("prévia dos modelos de e-mail", () => {
   it("o lembrete de vencimento sai inteiro na prévia, assunto e corpo", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "LEMBRETE_VENCIMENTO")!;
     const amostra = amostraDoModelo(t.tipo);
-    expect(substituirVariaveis(t.assunto, amostra)).toBe("Lembrete: cobrança vence em 3 dias — Sua Empresa");
+    expect(substituirVariaveis(t.assunto, amostra)).toBe("Lembrete: cobrança vence em 3 dias · Sua Empresa");
     expect(substituirVariaveis(t.corpo, amostra)).toContain("vence <strong>em 3 dias</strong>");
   });
 

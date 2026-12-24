@@ -8,10 +8,12 @@ import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { BuscaSimplesUrl, ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao } from "@/lib/localizacoes/lista-server";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 
 const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
@@ -57,6 +59,7 @@ export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEqui
   verEquipamentos: boolean;
   pode: Permissoes;
 }) {
+  const inativos = useSearchParams().get("inativos") === "1";
   return (
     <ListaUrl chave="localizacoes" qAtual={q} rota="/localizacoes">
      <SelecaoLinhasProvider idsPagina={linhas.map((l) => l.id)}>
@@ -65,10 +68,9 @@ export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEqui
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {linhas.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhuma localização encontrada</p>
-                <LimparBuscaUrl />
-              </div>
+              q || inativos
+                ? <SemResultado busca={q} data-lista-vazia />
+                : <PrimeiraVez frase="Nenhuma localização cadastrada." acao={pode.novo && <AcaoVazio rotulo="Nova localização" href="/localizacoes/nova" />} data-lista-vazia />
             ) : (
               <>
                 <ul className="md:hidden divide-y divide-surface-border" data-cartoes>

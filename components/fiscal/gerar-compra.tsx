@@ -50,7 +50,7 @@ export function GerarCompra({ nota, onFechar }: { nota: NotaRecebidaLinha; onFec
   async function enviar() {
     setSalvando(true); setErro("");
     const { ok, dados } = await pedir(url, { method: "POST", headers: J, body: JSON.stringify({ categoriaId: categoriaId || null, gerarFinanceiro: gerar }) });
-    if (!ok) { setSalvando(false); setErro(String(dados.erro ?? "Não foi possível gerar a compra.")); return; }
+    if (!ok) { setSalvando(false); setErro(String(dados.erro ?? "Não foi possível gerar a compra. Tente de novo.")); return; }
     const abrir = `/estoque/notas/${dados.notaCompraId}`;
     onFechar();
     if (!dados.nova) { toast("Esta NF-e já estava em Notas de compra. As duas foram ligadas."); router.push(abrir); return; }

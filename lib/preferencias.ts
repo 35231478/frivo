@@ -18,10 +18,10 @@ export const chaveFiltros = (tela: string) => `filtros:${tela}`;
 /** Um filtro salvo (a aba Salvos, como no Field): o nome e os parâmetros do endereço que ele liga */
 export const filtroSalvoSchema = z.object({
   nome: z.string().trim().min(1).max(60),
-  params: z.record(z.string().min(1).max(40), z.string().min(1).max(500)).refine((o) => Object.keys(o).length <= 40, "Filtros demais"),
+  params: z.record(z.string().min(1).max(60), z.string().min(1).max(2000)).refine((o) => Object.keys(o).length <= 40, "Filtros demais"),
 }).strict();
 export type FiltroSalvo = z.infer<typeof filtroSalvoSchema>;
-export const MAX_FILTROS_SALVOS = 20;
+export const MAX_FILTROS_SALVOS = 30;
 export const filtrosFavoritosSchema = z.object({ favoritos: z.array(z.string().min(1).max(60)).max(60), salvos: z.array(filtroSalvoSchema).max(MAX_FILTROS_SALVOS).optional() }).strict();
 export type FiltrosFavoritos = z.infer<typeof filtrosFavoritosSchema>;
 /** O que vem do banco ou do navegador, sem confiar: ids de texto, sem repetir */

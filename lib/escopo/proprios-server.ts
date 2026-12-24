@@ -9,7 +9,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { filtroOrcamentos, filtroOrdens, soProprios, type QuemVe } from "./proprios";
 
-export const MSG_FORA_DO_ESCOPO = "Não encontrado";
+export const MSG_FORA_DO_ESCOPO = "Registro não encontrado. Atualize a página.";
 
 /** O registro está no escopo da pessoa? (sem a marca: sempre) */
 export async function noEscopo(u: QuemVe & { empresaId?: string | null }, tipo: "orcamento" | "ordem", id: string): Promise<boolean> {

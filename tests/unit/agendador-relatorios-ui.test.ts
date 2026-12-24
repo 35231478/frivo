@@ -103,7 +103,7 @@ describe("Relatórios › Agendador de relatórios", () => {
     await act(async () => { digitar(campo, "relação de contas"); });
     expect(linhas()).toEqual(["b1"]);
     await act(async () => { digitar(campo, "nada disso"); });
-    expect($("[data-pesquisa-vazia]")?.textContent).toBe("Nenhum agendamento encontrado.");
+    expect($("[data-pesquisa-vazia]")?.textContent).toContain("Nenhum resultado para “nada disso”.");
   });
 
   it("Ações: Editar e Clonar abrem a tela cheia; Pausar troca a linha; Histórico abre os envios", async () => {

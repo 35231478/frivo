@@ -28,6 +28,7 @@ import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-
 import { ROTULO_SEM_HORARIO, pelaHora, textoDaHora } from "@/lib/calendario/grid";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface CardOs {
   /** Chave única do card (OS + dia + visita): cada visita tem o seu card. */
@@ -302,14 +303,14 @@ export function CalendarioGrid({
           return;
         }
         if (err.codigo === "MUDOU") router.refresh();
-        throw new Error(err.erro ?? "Não foi possível reagendar a OS.");
+        throw new Error(err.erro ?? "Não foi possível reagendar a OS. Tente de novo.");
       }
       const feriado = celulas.find((c) => c.dateKey === destino)?.feriado;
       toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}${feriado ? `, feriado (${feriado})` : ""}.`);
       router.refresh();
     } catch (err: any) {
       voltarNaTela(card, fromDay, destino);
-      toast(err.message ?? "Não foi possível reagendar a OS.", "erro");
+      toast(err.message ?? "Não foi possível reagendar a OS. Tente de novo.", "erro");
     }
   }
 
@@ -795,7 +796,7 @@ export function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
 export function ListaDoDia({ eventos, dimmedIds, onNavegar }: { eventos: CardOs[]; dimmedIds?: Set<string>; onNavegar: (c: CardOs) => void }) {
   return (
     <div className="space-y-2" data-lista-dia>
-      {eventos.length === 0 && <p className="text-sm text-ink-subtle text-center py-6">Nenhuma OS neste dia.</p>}
+      {eventos.length === 0 && <PrimeiraVez compacto frase="Nenhuma OS neste dia." />}
       {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
       {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
         <div key={card.chave} className="space-y-2">

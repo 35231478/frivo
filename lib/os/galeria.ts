@@ -119,7 +119,7 @@ export const ehImagem = (tipo: string) => tipo.startsWith("image/");
  *  - o técnico (modo técnico, só as atividades dele): enquanto a OS não estiver concluída ou cancelada.
  */
 export const MSG_LEGENDA_OS_ENCERRADA = "A OS já foi encerrada: a legenda agora só pode ser mudada pelo escritório.";
-export const MSG_LEGENDA_SEM_PERMISSAO = "Sem permissão para editar a OS.";
+export const MSG_LEGENDA_SEM_PERMISSAO = "Sem permissão para editar a OS. Fale com o administrador.";
 export function motivoSemEditarLegenda(q: { restrito: boolean; podeEditarOs: boolean; osEncerrada: boolean }): string | null {
   if (q.restrito) return q.osEncerrada ? MSG_LEGENDA_OS_ENCERRADA : null;
   return q.podeEditarOs ? null : MSG_LEGENDA_SEM_PERMISSAO;
