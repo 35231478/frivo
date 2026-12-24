@@ -103,10 +103,10 @@ const extratoApi = async (produtoId: string, qs = "") => {
 };
 const listaApi = async (qs = "") => {
   const l = await lib();
-  const [lista, alertas] = await Promise.all([l.listarEstoque(empresaDaSessao(), paramsDe(new URLSearchParams(qs))), l.contarAlertas(empresaDaSessao())]);
-  return { status: 200, json: comoJson({ ...lista, alertas }) };
+  const lista = await l.listarEstoque(empresaDaSessao(), paramsDe(new URLSearchParams(qs)));
+  return { status: 200, json: comoJson({ ...lista, alertas: lista.contagemSituacao }) };
 };
-const alertasApi = async () => ({ status: 200, json: await (await lib()).contarAlertas(empresaDaSessao()) });
+const alertasApi = async () => ({ status: 200, json: (await listaApi()).json.alertas });
 async function mov(produtoId: string, operacao: any, valor: number, extra: Record<string, unknown> = {}) {
   const r = await (await lib()).movimentar({ empresaId: "e1", produtoId, operacao, valor, usuarioId: "u1", ...extra });
   carimbar();

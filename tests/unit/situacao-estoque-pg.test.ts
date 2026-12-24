@@ -69,6 +69,17 @@ describe.skipIf(!URL_PG)("Situação de estoque (PostgreSQL real)", () => {
     expect(await ids("aba=esgotado")).toEqual(["c", "d"]);
   });
 
+  it("linha 732: os números da faixa acompanham a pesquisa e os filtros, e são o que a lista mostra ao clicar", async () => {
+    const faixa = async (qs = "") => (await lista(qs)).contagemSituacao;
+    expect(await faixa()).toEqual({ semEstoque: 1, abaixo: 0, negativo: 1 });
+    expect(await faixa("busca=gas")).toEqual({ semEstoque: 0, abaixo: 0, negativo: 0 });
+    expect(await faixa("busca=tubo")).toEqual({ semEstoque: 0, abaixo: 0, negativo: 1 });
+    expect(await faixa("categoria=gas")).toEqual({ semEstoque: 0, abaixo: 0, negativo: 0 });
+    // Com um deles ligado, os outros continuam contando
+    expect(await faixa("situacao=negativo")).toEqual({ semEstoque: 1, abaixo: 0, negativo: 1 });
+    expect((await lista("busca=tubo&situacao=negativo")).total).toBe(1);
+  });
+
   it("filtra por categoria, sem categoria e local; no local, o disponível é o dele", async () => {
     expect(await ids("categoria=gas")).toEqual(["a"]);
     expect(await ids("categoria=sem")).toEqual(["b"]);
@@ -127,5 +138,70 @@ describe.skipIf(!URL_PG)("Situação de estoque (PostgreSQL real)", () => {
     sessao.user = null;
     expect((await editar({ itens: [{ produtoId: "a", visto: 12, saldo: 1 }] })).status).toBe(401);
     expect(await saldo("a")).toBe(12);
+  });
+
+  describe("linha 731: a transferência no histórico do produto e no relatório de movimentações", () => {
+    const extrato = async (qs = "") => (await mod.extratoProduto("e1", "t", Object.fromEntries(new URLSearchParams(qs)) as any, new Date("2026-12-24T12:00:00Z")))!;
+    const em = (d: string) => new Date(`${d}T12:00:00.000Z`);
+    beforeAll(async () => {
+      await prisma.produto.create({ data: { id: "t", empresaId: "e1", codigo: 9, nome: "Cabo", unidade: "m" } });
+      await prisma.veiculo.create({ data: { id: "v1", empresaId: "e1", placa: "ABC1D23", modelo: "Fiorino" } });
+      const m = (operacao: any, valor: number, d: string) => mod.movimentar({ empresaId: "e1", produtoId: "t", operacao, valor, usuarioId: "ana", data: em(d) });
+      await m("ENTRADA", 20, "2026-10-01");
+      await m("SAIDA", 5, "2026-10-10");
+      await m("SAIDA", 3, "2026-10-20");
+      const loc = (id: string, d: string, quantidade: number, observacao: string | null = null) => prisma.estoqueTransferenciaLocal.create({ data: { id, empresaId: "e1", produtoId: "t", deLocalId: "alm", paraLocalId: "fil", quantidade, data: em(d), criadoPorId: "ana", observacao } });
+      await loc("tr1", "2026-10-05", 4, "Reposição da filial");
+      await loc("tr2", "2026-10-25", 2);
+      await prisma.estoqueTransferencia.create({ data: { id: "tv1", empresaId: "e1", produtoId: "t", veiculoId: "v1", quantidade: -1, criadoEm: em("2026-10-15"), criadoPorId: "ana" } });
+    });
+
+    it("entra na ordem da data, com de onde e para onde, e o saldo da empresa igual", async () => {
+      const r = await extrato();
+      expect(r.movimentacoes.map((x) => [x.tipo, x.quantidade, x.saldoApos, x.locais, x.usuario])).toEqual([
+        ["TRANSFERENCIA", 2, 12, "Almoxarifado → Filial", "Ana"],
+        ["SAIDA", -3, 12, null, "Ana"],
+        ["TRANSFERENCIA", 1, 15, "ABC1D23 · Fiorino → Almoxarifado", "Ana"],
+        ["SAIDA", -5, 15, null, "Ana"],
+        ["TRANSFERENCIA", 4, 20, "Almoxarifado → Filial", "Ana"],
+        ["ENTRADA", 20, 20, null, "Ana"],
+      ]);
+      expect([r.total, r.somaRazao]).toEqual([6, 12]);
+    });
+
+    it("os filtros: o tipo, o período, a busca na observação e a origem (que a transferência não tem)", async () => {
+      const tipos = async (qs: string) => (await extrato(qs)).movimentacoes.map((x) => x.id);
+      expect(await tipos("tipo=TRANSFERENCIA")).toEqual(["tr2", "tv1", "tr1"]);
+      expect(await tipos("tipo=SAIDA")).toHaveLength(2);
+      expect(await tipos("de=2026-10-04&ate=2026-10-06")).toEqual(["tr1"]);
+      expect(await tipos("busca=reposicao")).toEqual(["tr1"]);
+      expect(await tipos("origem=AJUSTE")).not.toContain("tr1");
+    });
+
+    it("nenhuma linha some nem se repete entre as páginas", async () => {
+      const { paginaComTransferencias, transferenciasDoEstoque } = await import("@/lib/estoque/transferencias-server");
+      const transferencias = await transferenciasDoEstoque("e1", { produtoId: "t" });
+      const movs = await prisma.movimentacaoEstoque.findMany({ where: { produtoId: "t" }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }] });
+      const pagina = async (skip: number, take: number) => (await paginaComTransferencias({ totalMovs: movs.length, transferencias, skip, take, lerMovs: async (s, n) => movs.slice(s, s + n) })).map((x: any) => x.id);
+      const todas = await pagina(0, 99);
+      expect(todas).toHaveLength(6);
+      for (const n of [1, 2, 4, 5]) {
+        const juntas: string[] = [];
+        for (let k = 0; k < 6; k += n) juntas.push(...await pagina(k, n));
+        expect(juntas, `páginas de ${n}`).toEqual(todas);
+      }
+    });
+
+    it("no relatório: a linha, o quadro por tipo e o arquivo", async () => {
+      const { movimentacoesDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
+      const { tabelaMovimentacoes } = await import("@/lib/estoque/relatorios-estoque");
+      const r = await movimentacoesDaEmpresa("e1", { mes: "2026-10" }, { comCusto: true });
+      expect(r.total).toBe(6);
+      expect(r.resumo.find((x) => x.tipo === "TRANSFERENCIA")).toMatchObject({ rotulo: "Transferência", movimentos: 3, valor: 0 });
+      const so = await movimentacoesDaEmpresa("e1", { mes: "2026-10", tipo: "TRANSFERENCIA" }, { comCusto: true, exportar: true });
+      expect(so.linhas.map((l) => [l.produto, l.quantidade, l.saldoApos, l.usuario])).toEqual([["9 · Cabo", 2, 12, "Ana"], ["9 · Cabo", 1, 15, "Ana"], ["9 · Cabo", 4, 20, "Ana"]]);
+      const t = tabelaMovimentacoes(so.linhas, so.resumo, { rotuloPeriodo: "x", tipo: so.tipo, origem: so.origem, comCusto: true, arquivo: "x" });
+      expect(t.secoes[0].linhas[0].celulas.slice(2, 5)).toEqual(["Transferência", "Almoxarifado → Filial", 2]);
+    });
   });
 });
