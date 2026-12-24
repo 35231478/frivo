@@ -1,0 +1,5 @@
+/*
+ * A régua dos formulários do financeiro e do comercial, em página, tela cheia, janela ou gaveta: as medidas do Conta Azul
+ * com folga de 2px (docs/financeiro/regua-conta-azul.md). `:root:has([data-regua])` alcança também o que abre fora do
+ * conteúdo. Só no computador: abaixo de 1024px valem o toque de 44px e a letra de 16 dos campos.
+ */

@@ -1,0 +1,5 @@
+/*
+ * A régua das janelas, gavetas, menus e avisos do financeiro e do comercial: as medidas do Conta Azul com folga de 2px
+ * (docs/financeiro/regua-conta-azul.md). Eles abrem fora do conteúdo, por isso `:root:has([data-regua])`. Só no
+ * computador: no celular valem o toque de 44px e a janela na largura toda.
+ */
