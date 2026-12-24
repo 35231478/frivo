@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       const antes = await prisma.cliente.findUnique({ where: { id: "c1" } });
       const r = await chamar("clientes/[id]", "PATCH", { telefone: "(11) 4444-1111" }, { id: "c1" });
       expect(r.status).toBe(200);
-      expect(r.json).toEqual({ id: "c1", nome: antes.nome, nomeFantasia: antes.nomeFantasia, telefone: "(11) 4444-1111", celular: null, email: "contato@hospital.com.br", cpfCnpj: antes.cpfCnpj, observacoes: antes.observacoes });
+      expect(r.json).toEqual({ id: "c1", nome: antes.nome, nomeFantasia: antes.nomeFantasia, telefone: "(11) 4444-1111", celular: null, email: "contato@hospital.com.br", cpfCnpj: antes.cpfCnpj, observacoes: antes.observacoes, tipoPessoa: antes.tipoPessoa });
       expect(await prisma.cliente.findUnique({ where: { id: "c1" } })).toMatchObject({ ...antes, telefone: "(11) 4444-1111", atualizadoEm: expect.anything() });
       // e-mail: minúsculo, e apagar é uma mudança (vira nulo)
       expect((await chamar("clientes/[id]", "PATCH", { email: "  Financeiro@Hospital.com.br ", celular: "(11) 97777-0000" }, { id: "c1" })).json).toMatchObject({ email: "financeiro@hospital.com.br", celular: "(11) 97777-0000", telefone: "(11) 4444-1111" });
@@ -195,7 +195,7 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       expect((await chamar("equipamentos/[id]", "PATCH", { nome: "Split da recepção", patrimonio: "PAT-9" }, { id: "eq1" })).json).toMatchObject({ nome: "Split da recepção", patrimonio: "PAT-9" });
       const gravado = await prisma.equipamento.findUnique({ where: { id: "eq1" } });
       // campo proibido junto de um válido: recusa tudo
-      for (const corpo of [{ unidadeId: "un9" }, { tipo: "AR_CONDICIONADO_JANELA" }, { marca: "" }, { capacidade: "9000" }, { fotos: [] }, {}, { marca: "Outra", unidadeId: "un9" }, { modelo: "Outro", capacidade: "9000" }]) {
+      for (const corpo of [{ unidadeId: "un9" }, { tipo: "AR_CONDICIONADO_JANELA" }, { marca: "" }, { modelo: "" }, { capacidade: "9000" }, { fotos: [] }, {}, { marca: "Outra", unidadeId: "un9" }, { modelo: "Outro", capacidade: "9000" }]) {
         expect((await chamar("equipamentos/[id]", "PATCH", corpo, { id: "eq1" })).status, JSON.stringify(corpo)).toBe(400);
       }
       expect(await prisma.equipamento.findUnique({ where: { id: "eq1" } })).toEqual(gravado);

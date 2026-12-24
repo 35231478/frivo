@@ -2,6 +2,7 @@
 
 import { aVista } from "@/components/ui/a-vista";
 import { fraseDoErro } from "@/lib/forms/erros";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -102,12 +103,13 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
     setErro("");
   }
 
+  const doContato = (c: Contato): ContatoFormData => ({
+    nome: c.nome, cargo: c.cargo ?? "", tipo: c.tipo,
+    telefone: c.telefone ?? "", whatsapp: c.whatsapp ?? "",
+    email: c.email ?? "", principal: c.principal,
+  });
   function abrirEditar(c: Contato) {
-    setForm({
-      nome: c.nome, cargo: c.cargo ?? "", tipo: c.tipo,
-      telefone: c.telefone ?? "", whatsapp: c.whatsapp ?? "",
-      email: c.email ?? "", principal: c.principal,
-    });
+    setForm(doContato(c));
     setEditando(c.id);
     setExpandido((prev) => { const n = new Set(prev); n.add(c.id); return n; });
     setErro("");
@@ -128,9 +130,8 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         const novo = await res.json();
         setContatos((prev) => [...prev, novo]);
       } else {
-        const res = await fetch(`/api/clientes/${clienteId}/contatos/${editando}`, {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
-        });
+        const aberto = contatos.find((c) => c.id === editando);
+        const res = await gravarConferindoMudanca(`/api/clientes/${clienteId}/contatos/${editando}`, { ...form, ...(aberto && { antes: doContato(aberto) }) });
         if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizado = await res.json();
         setContatos((prev) => prev.map((c) => (c.id === editando ? atualizado : c)));

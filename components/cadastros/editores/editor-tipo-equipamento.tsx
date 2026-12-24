@@ -86,7 +86,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
   async function salvarGeral() {
     if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome do equipamento." })) return;
     setSalvando(true);
-    const r = await salvarCadastro("tipos-equipamento", atual?.id ?? null, { nome: nome.trim(), descricao: descricao.trim() || null, icone: icone || null });
+    const r = await salvarCadastro("tipos-equipamento", atual?.id ?? null, { nome: nome.trim(), descricao: descricao.trim() || null, icone: icone || null }, atual);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     if (atual) { onSalvo(r.item); return; }

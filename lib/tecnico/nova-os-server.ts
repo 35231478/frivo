@@ -5,6 +5,7 @@
  * A busca de cliente devolve só o nome e os locais (nunca CPF, CNPJ, telefone ou e-mail) e pede 2 letras.
  */
 import { z } from "zod";
+import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { prisma } from "@/lib/prisma";
 import { semAcento } from "@/lib/listagem";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
@@ -25,7 +26,7 @@ export const novaOsAppSchema = z.object({
 });
 export type NovaOsApp = z.infer<typeof novaOsAppSchema>;
 
-export interface ClienteNovaOs { id: string; nome: string; locais: { id: string; nome: string; cidade: string | null }[] }
+export interface ClienteNovaOs { id: string; nome: string; locais: LocalParaBuscar[] }
 
 export async function buscarClientes(empresaId: string, busca: string): Promise<ClienteNovaOs[]> {
   const q = busca.trim().slice(0, 80);
@@ -39,7 +40,7 @@ export async function buscarClientes(empresaId: string, busca: string): Promise<
     where: { empresaId, id: { in: ids } },
     select: {
       id: true, nome: true, nomeFantasia: true,
-      unidades: { where: { ativo: true }, select: { id: true, nome: true, cidade: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
+      unidades: { where: { ativo: true }, select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
     },
     orderBy: [{ nome: "asc" }, { id: "asc" }],
   });

@@ -11,7 +11,7 @@ import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
 import { ACAO_OS_SUBSTITUIDA } from "@/lib/os/substituida";
 import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
-import { materialDoProdutoAvulso } from "@/lib/os/materiais-server";
+import { materiaisDosProdutosAvulsos } from "@/lib/os/materiais-server";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
@@ -51,21 +51,29 @@ async function soltarOsCancelada(tx: Prisma.TransactionClient, p: { empresaId: s
   await tx.osHistorico.create({ data: { ordemServicoId: antiga.id, usuarioId: p.usuarioId, acao: ACAO_OS_SUBSTITUIDA, detalhes: `O orçamento ${p.codigo} gerou a OS ${p.nova} no lugar desta.` } });
 }
 
-/** Copia as linhas do orçamento para a OS (na geração e quando a venda aprovada muda de itens antes de a OS começar) */
-export async function copiarItensParaOs(tx: Prisma.TransactionClient, osId: string, itens: ReturnType<typeof itensParaOs>) {
+/**
+ * Copia as linhas do orçamento para a OS (na geração e quando a venda aprovada muda de itens antes de a OS começar).
+ * Em lote, como a gravação do orçamento: uma a uma, a proposta de 120 itens passava do tempo da transação.
+ */
+export async function copiarItensParaOs(tx: Prisma.TransactionClient, empresaId: string, osId: string, itens: ReturnType<typeof itensParaOs>) {
+  const linhas = itens.map((i, ordem) => ({ ...i, ordem }));
+  const gravar = async (l: typeof linhas, materialNaOs: ReadonlyMap<string, string>) => (l.length ? await tx.osItemOrcamento.createManyAndReturn({
+    data: l.map(({ materiais: _m, materialOrigemId, ...dados }) => ({ ...dados, ordemServicoId: osId, materialId: materialOrigemId ? materialNaOs.get(materialOrigemId) ?? null : null })),
+    select: { id: true, ordem: true },
+  }) : []);
   // Em ordem (serviço → materiais dele; a peça derivada aponta para o material copiado)
-  const materialIdNaOs = new Map<string, string>();
-  for (const [ordem, i] of itens.entries()) {
-    const { materiais, materialOrigemId, ...dados } = i;
-    const item = await tx.osItemOrcamento.create({ data: { ...dados, ordemServicoId: osId, ordem, materialId: materialOrigemId ? materialIdNaOs.get(materialOrigemId) ?? null : null } });
-    for (const m of materiais) {
-      const { origemId, ...dm } = m;
-      const criadoM = await tx.osMaterial.create({ data: { ...dm, comportamento: dm.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: dm.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: osId, osItemId: item.id } });
-      if (origemId) materialIdNaOs.set(origemId, criadoM.id);
-    }
-    // QA-38: o produto avulso entra na separação da OS
-    if (dados.tipo === "PRODUTO") await materialDoProdutoAvulso(tx, item.id);
-  }
+  const servicos = await gravar(linhas.filter((i) => i.tipo === "SERVICO"), new Map());
+  const itemId = new Map(servicos.map((s) => [s.ordem, s.id]));
+  const doServico = linhas.flatMap((i) => i.materiais.map(({ origemId, ...m }) => ({ origemId, dados: { ...m, comportamento: m.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: m.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: osId, osItemId: itemId.get(i.ordem)! } })));
+  const materiais = doServico.length ? await tx.osMaterial.createManyAndReturn({ data: doServico.map((m) => m.dados), select: { id: true, osItemId: true, ordem: true } }) : [];
+  const gravado = new Map(materiais.map((m) => [`${m.osItemId}:${m.ordem}`, m.id]));
+  const materialNaOs = new Map(doServico.flatMap((m) => (m.origemId ? [[m.origemId, gravado.get(`${m.dados.osItemId}:${m.dados.ordem}`)!] as const] : [])));
+  const produtos = await gravar(linhas.filter((i) => i.tipo === "PRODUTO"), materialNaOs);
+  // QA-38: o produto avulso entra na separação da OS
+  await materiaisDosProdutosAvulsos(tx, empresaId, osId, produtos.flatMap((p) => {
+    const i = linhas[p.ordem];
+    return i.produtoId && !i.materialOrigemId ? [{ itemId: p.id, produtoId: i.produtoId, quantidade: i.quantidade, valorUnitario: i.valorUnitario }] : [];
+  }));
 }
 
 export type ResultadoGerarOs =
@@ -86,8 +94,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
       equipamentosCobertos: true,
       pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
       // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
-      servicos: { select: { id: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
-      produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true, materialId: true } },
+      servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
+      produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true, materialId: true } },
     },
   });
   if (!orc) return { tipo: "nao-encontrado" };
@@ -123,7 +131,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
           select: { id: true, numero: true },
         });
         await criarPrimeiraAtividade(tx, empresaId, criada.id, p.execucao);
-        await copiarItensParaOs(tx, criada.id, itens);
+        await copiarItensParaOs(tx, empresaId, criada.id, itens);
         await tx.orcamentoOs.create({ data: { orcamentoId: orc.id, ordemServicoId: criada.id } });
         await tx.osHistorico.create({
           data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} gerada a partir do orçamento ${orc.codigo}.` },

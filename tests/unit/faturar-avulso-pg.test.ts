@@ -400,4 +400,47 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     const ed = await chamar("cadastros/[entidade]/[id]", "PATCH", { entidade: "servicos", id: s.id }, { aliquotaINSS: "" });
     expect(ed).toMatchObject({ status: 400, json: { erro: "Informe a alíquota de INSS para reter (ou desmarque)." } });
   });
+
+  // ═══════════ Venda só de peças: receita de venda de produtos ═══════════
+
+  it("só peças entra na receita de produtos; com serviço, na da operação; a conta que já existe não muda", async () => {
+    const cria = (id: string, nome: string, extra: Record<string, unknown> = {}) => prisma.categoriaFinanceira.create({ data: { id, empresaId: "e1", nome, tipo: "RECEITA", ...extra } });
+    const contaDe = async (id: string) => prisma.contaReceber.findFirst({ where: { orcamentoId: id, excluidaEm: null }, select: { id: true, categoriaId: true } });
+    const { vendaParaOFormulario } = await import("@/lib/orcamentos/venda-server");
+    const noFormulario = async () => { const v = await vendaParaOFormulario("e1", { vendedorId: "uA", podeTrocar: false }); return [v.categoriaPadrao?.id ?? null, v.categoriaProduto?.id ?? null]; };
+    await cria("catServ", "Receitas de Serviços");
+    await prisma.categoriaPadrao.createMany({ data: ["ORCAMENTO", "MEDICAO"].map((operacao) => ({ empresaId: "e1", operacao, categoriaId: "catServ" })) });
+    // Sem categoria de produto no plano, vale a da operação
+    const antiga = await novoOrcamento({ servicos: [], produtos: [{ v: 50 }] });
+    await fin.gerarContaReceberDoOrcamento(antiga.id);
+    expect((await contaDe(antiga.id)).categoriaId).toBe("catServ");
+
+    await cria("catProd", "Receita de Produtos");
+    expect(await noFormulario()).toEqual(["catServ", "catProd"]);
+    await fin.gerarContaReceberDoOrcamento(antiga.id);
+    expect((await contaDe(antiga.id)).categoriaId).toBe("catServ");
+
+    const pecas = await novoOrcamento({ servicos: [], produtos: [{ v: 120, q: 2 }] });
+    await prisma.orcamentoDespesa.create({ data: { orcamentoId: pecas.id, descricao: "Frete", frete: true, quantidade: 1, valorUnitario: 30, valorTotal: 30 } });
+    const misto = await novoOrcamento({ produtos: [{ v: 80 }] });
+    const comDespesa = await novoOrcamento({ servicos: [], produtos: [{ v: 80 }] });
+    await prisma.orcamentoDespesa.create({ data: { orcamentoId: comDespesa.id, descricao: "Deslocamento", quantidade: 1, valorUnitario: 30, valorTotal: 30 } });
+    for (const o of [pecas, misto, comDespesa]) await fin.gerarContaReceberDoOrcamento(o.id);
+    expect([(await contaDe(pecas.id)).categoriaId, (await contaDe(misto.id)).categoriaId, (await contaDe(comDespesa.id)).categoriaId]).toEqual(["catProd", "catServ", "catServ"]);
+
+    // Faturada direto, sem a previsão antes: a conta nasce da fatura, com a mesma regra
+    const direta = await novoOrcamento({ servicos: [], produtos: [{ v: 200 }] });
+    expect((await faturarOrc(direta.id)).status).toBeLessThan(300);
+    const comServico = await novoOrcamento({ produtos: [{ v: 200 }] });
+    expect((await faturarOrc(comServico.id)).status).toBeLessThan(300);
+    const daFatura = async (orcamentoId: string) => (await prisma.contaReceber.findFirst({ where: { medicao: { itens: { some: { orcamentoId } } } }, select: { categoriaId: true } })).categoriaId;
+    expect([await daFatura(direta.id), await daFatura(comServico.id)]).toEqual(["catProd", "catServ"]);
+
+    // A escolhida em Categorias padrão vale mais que o nome; inativa, volta ao nome
+    await cria("catRevenda", "Revenda de peças");
+    await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "VENDA_PRODUTO", categoriaId: "catRevenda" } });
+    expect(await noFormulario()).toEqual(["catServ", "catRevenda"]);
+    await prisma.categoriaFinanceira.update({ where: { id: "catRevenda" }, data: { ativo: false } });
+    expect(await noFormulario()).toEqual(["catServ", "catProd"]);
+  });
 });

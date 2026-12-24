@@ -32,7 +32,7 @@ import {
   textoTrilhaPendencia, tokenTermoValido, validarLinhas, type AcaoPendencia, type CanalTermo, type PendenciaInput, type RegistroStartup, type Startup,
 } from "@/lib/projetos/entrega";
 import { ErroLinhas } from "@/lib/projetos/medicao-server";
-import { fabricanteDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { fabricanteDistinto, nomeDoEquipamento, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import {
   aplicarGarantiaDaObra, enviarDocumento, ErroProjeto, gravarGarantiaTx, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, mudarSituacaoTx, registrar, retirarGarantiaDaObra,
@@ -265,7 +265,7 @@ export async function removerEquipamentoDaObra(empresaId: string, projetoId: str
     if (!e) throw new ErroProjeto(null, MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
     await retirarGarantiaDaObra(tx, empresaId, projetoId, p.dataEntrega ? dataISO(p.dataEntrega) : null, p.garantiaMeses, [equipamentoId]);
     await tx.equipamento.updateMany({ where: { id: equipamentoId, empresaId, projetoId }, data: { projetoId: null } });
-    await registrar(tx, empresaId, projetoId, quem, "EQUIPAMENTOS", `Removeu da obra ${e.nome?.trim() || `${e.marca} ${e.modelo}`.trim()}.`);
+    await registrar(tx, empresaId, projetoId, quem, "EQUIPAMENTOS", `Removeu da obra ${nomeOuFabricante(e)}.`);
   });
   return { ok: true };
 }

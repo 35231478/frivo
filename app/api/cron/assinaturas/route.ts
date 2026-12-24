@@ -5,7 +5,7 @@ import { avisarFimDoTeste } from "@/lib/assinatura/avisos-teste";
 import { avisarFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
 import { reajustesDoDia } from "@/lib/assinatura/reajuste-servidor";
 import { conferirNotas } from "@/lib/assinatura/nota-servidor";
-import { responderRotina } from "@/lib/rotinas/servidor";
+import { mensagemDoErro, responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária da assinatura do Frivo (vercel.json): a conferência das faturas no Asaas, que corrige o que um aviso
@@ -22,8 +22,18 @@ export async function GET(req: NextRequest) {
   if (!segredoDoCronConfere(req.headers.get("authorization"), secret)) {
     return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   }
-  // A conferência das faturas no Asaas (só com a chave) e os avisos do fim do teste por e-mail (7, 3 e 1 dia)
-  return responderRotina("assinaturas", async () => ({
-    ...(await conferirAssinaturas()), ...(await conferirNotas()), ...(await avisarFimDoTeste()), ...(await avisarFimDoDesconto()), ...(await reajustesDoDia()),
-  }));
+  // A conferência das faturas no Asaas (só com a chave) e os avisos do fim do teste por e-mail (7, 3 e 1 dia). Cada passo
+  // roda mesmo que o anterior falhe: um erro na conferência não segura o aviso do fim do teste, que tem dia certo
+  return responderRotina("assinaturas", async () => {
+    const erros: string[] = [];
+    const passo = async <T extends object>(nome: string, fn: () => Promise<T>): Promise<Partial<T>> => {
+      try { return await fn(); } catch (e) { console.error(`[assinaturas] ${nome}`, mensagemDoErro(e)); erros.push(`${nome}: ${mensagemDoErro(e)}`); return {}; }
+    };
+    const conferidas = await passo("faturas", () => conferirAssinaturas());
+    // Asaas fora do ar: as notas ficam para amanhã, e os avisos por e-mail saem no dia certo
+    const notas = conferidas.foraDoAr ? {} : await passo("notas", () => conferirNotas());
+    const avisos = [await passo("fim do teste", () => avisarFimDoTeste()), await passo("fim do desconto", () => avisarFimDoDesconto()), await passo("reajustes", () => reajustesDoDia())];
+    if (erros.length) throw new Error(`Passos com erro. ${erros.join(" · ")}`);
+    return Object.assign({}, conferidas, notas, ...avisos) as object;
+  });
 }

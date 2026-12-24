@@ -232,7 +232,7 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
   it("o Exportar: Imprimir (PDF), CSV e XLS com os filtros da tela; cada lado pela permissão", async () => {
     const { NextRequest } = await import("next/server");
     const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");
-    const { lerXlsx } = await import("@/lib/folha/planilha");
+    const { dataDoExcel, lerXlsx } = await import("@/lib/folha/planilha");
     const { PDFDocument } = await import("pdf-lib");
     const pedir = (qs: string) => GET(new NextRequest(`http://localhost/api/financeiro/relatorios/relacao-contas?${qs}`));
     logar();
@@ -250,7 +250,8 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
     const xlsx = await pedir("formato=xlsx&mes=2026-12&filtro=baixa");
     const linhas = lerXlsx(Buffer.from(await xlsx.arrayBuffer()));
     expect(linhas[0][0]).toBe("Data da baixa");
-    expect(linhas.slice(1).map((l) => [l[0], l[7]])).toEqual([["03/12/2026", -2000], ["05/12/2026", 410], ["Total geral", -1590]]);
+    // A data sai como data do Excel (o número de série), e não como texto
+    expect(linhas.slice(1).map((l) => [l[0], l[7]])).toEqual([[dataDoExcel("03/12/2026")!.serie, -2000], [dataDoExcel("05/12/2026")!.serie, 410], ["Total geral", -1590]]);
 
     // Só o receber: o pagar pedido não vem; sem nenhum dos dois, 403
     logar(montarPermissoes({ financeiro: ["contasReceber"] }));

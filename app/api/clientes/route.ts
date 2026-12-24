@@ -1,6 +1,7 @@
 import { marcadoresValidos } from "@/lib/clientes/marcadores-server";
 import { variantesDocumento } from "@/lib/listagem";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
@@ -214,7 +215,16 @@ export async function POST(req: NextRequest) {
         : undefined,
     },
     include: { unidades: true },
+  }).catch(async (e: unknown) => {
+    // Duas pessoas (ou dois cliques) no mesmo CPF/CNPJ ao mesmo tempo: a segunda recebe o aviso de sempre
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return null;
+    throw e;
   });
+  if (!cliente) {
+    const dup = resto.cpfCnpj ? await cadastroComMesmoDocumento(empresaId, resto.cpfCnpj) : null;
+    const erro = dup ? msgCadastroExistente(dup) : "Já existe um cadastro com estes dados. Atualize a página.";
+    return NextResponse.json({ erro, ...(dup && { campos: { cpfCnpj: erro }, existente: dup }) }, { status: 409 });
+  }
 
   // Histórico do cadastro (como no Field): "Cliente criado por ..."
   await registrarAlteracaoClienteFora(cliente.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, cliente);

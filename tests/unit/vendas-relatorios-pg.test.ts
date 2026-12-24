@@ -236,6 +236,26 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     expect(junho.linhas.map((l) => [l.nome, l.valor])).toEqual([["Filtro de ar", 1000]]);
   });
 
+  it("orçamento cobrado em três contas: a quantidade do serviço soma 1 em Serviços prestados e na lista de itens", async () => {
+    const { itensVendidosDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const admin = { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" };
+    await prisma.orcamento.create({ data: {
+      id: "o3x", empresaId: "e1", codigo: "ORC-3X", tokenPublico: "tok-o3x", nome: "Em três vezes", clienteId: "c2", criadoPorId: "uA", status: "APROVADO", totalGeral: 1500,
+      servicos: { create: [{ servicoId: "s2", descricao: "Instalação", quantidade: 1, valorUnitario: 1500, valorTotal: 1500 }] },
+    } });
+    const ids: string[] = [];
+    for (const mes of ["01", "02", "03"]) ids.push((await receber({ cliente: "c2", valor: 500, comp: `2023-${mes}-10`, orcamentoId: "o3x" })).id);
+    const ano = { periodo: "ano", ref: "2023-01-01" };
+    const s = await itensVendidosDaEmpresa("e1", ano, AGORA);
+    expect(s.linhas.map((l) => [l.nome, l.quantidade, l.valor])).toEqual([["Instalação de split", 1, 1500]]);
+    const lista = await relatorioMontado("e1", modeloPorId("livre-itens-venda")!, ano, admin, AGORA);
+    expect(lista.quadro.total![lista.quadro.colunas.findIndex((c) => c.id === "quantidade")]).toBe(1);
+    await prisma.contaReceber.deleteMany({ where: { id: { in: ids } } });
+    await prisma.orcamento.delete({ where: { id: "o3x" } });
+  });
+
   it("os relatórios prontos de vendas somam o mesmo que a Relação de vendas; o que fica fora aparece no aviso", async () => {
     const { relatorioMontado, tabelaDoMontado } = await import("@/lib/relatorios/montado-server");
     const { modeloPorId } = await import("@/lib/relatorios/modelos");

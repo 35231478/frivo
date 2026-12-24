@@ -108,7 +108,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   async function salvar() {
     if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome do perfil." })) return;
     setSalvando(true);
-    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores });
+    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores }, item);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);

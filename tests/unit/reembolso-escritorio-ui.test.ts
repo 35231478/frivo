@@ -120,12 +120,63 @@ const D = (x: Record<string, unknown> = {}) => ({
 const REEMB = (x: Record<string, unknown> = {}) => ({ id: "cp9", numero: "CP-9", status: "PENDENTE", tipo: "AGRUPADO", dia: "2026-12-07", dadosPendentes: false, ...x });
 const APROVADA = (x: Record<string, unknown> = {}) => D({ id: "d3", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", reembolso: REEMB(), ...x });
 
-async function abrirDespesas(props: { podeDecidir?: boolean; podeAnteciparReembolso?: boolean } = {}) {
+async function abrirDespesas(props: { podeDecidir?: boolean; podeAnteciparReembolso?: boolean; podeGerir?: boolean; verFinanceiro?: boolean } = {}) {
   const { DespesasCampoView } = await import("@/components/financeiro/despesas-campo-view");
-  await montar(createElement(DespesasCampoView, { podeDecidir: props.podeDecidir ?? true, podeAnteciparReembolso: props.podeAnteciparReembolso }));
+  await montar(createElement(DespesasCampoView, { ...props, podeDecidir: props.podeDecidir ?? true }));
 }
 
 /* ───────── Financeiro › Despesas de campo ───────── */
+
+describe("Despesas de campo para quem só aprova (24/12: o Supervisor, sem o financeiro)", () => {
+  const SO_APROVA = { podeDecidir: true, podeGerir: false, verFinanceiro: false };
+  const GESTAO = "[data-menu-despesas],[data-reabrir-despesa],[data-desaprovar],[data-gaveta-excluir],[data-gaveta-corrigir],[data-gaveta-reabrir],[data-gaveta-desaprovar],a[href^='/financeiro/'],a[href^='/configuracoes']";
+  it("Aprovar e Recusar à vista; nada que o servidor recusaria (menu, excluir, corrigir, reabrir, link do financeiro)", async () => {
+    lista = [D({ podeCorrigir: true }), D({ id: "d2", status: "RECUSADA", motivoRecusa: "Sem nota" }), APROVADA()];
+    await abrirDespesas(SO_APROVA);
+    expect([$$("[data-aprovar]").length, $$("[data-recusar]").length]).toEqual([1, 1]);
+    expect($$(GESTAO).map((e) => e.outerHTML.slice(0, 90))).toEqual([]);
+    expect(texto($("[data-conta-reembolso]"))).toContain("CP-9");
+    // As categorias são do financeiro: nem o pedido sai (voltaria 403)
+    expect(pedidos.some((p) => p.url.includes("/categorias"))).toBe(false);
+    for (const id of ["d1", "d2", "d3"]) {
+      await clicar(`[data-despesa-campo=${id}] [data-ver-detalhes]`);
+      expect($$(GESTAO).map((e) => e.outerHTML.slice(0, 90))).toEqual([]);
+      await clicar($("[role=dialog] [aria-label='Fechar']"));
+    }
+  });
+  it("a própria despesa: sem Aprovar na lista nem na gaveta, fora da marcação em massa, com o porquê; a do colega segue", async () => {
+    lista = [D({ propria: true }), D({ id: "d2" })];
+    await abrirDespesas(SO_APROVA);
+    const aprovar = (id: string) => $$(`[data-despesa-campo=${id}] [data-aprovar]`).length;
+    expect([aprovar("d1"), aprovar("d2")]).toEqual([0, 1]);
+    expect([$("[data-marcar=d1]"), !!$("[data-marcar=d2]")]).toEqual([null, true]);
+    expect(texto($("[data-despesa-campo=d1] [data-despesa-propria]"))).toBe("Despesa própria: a aprovação é de outra pessoa.");
+    expect($$("[data-despesa-propria]")).toHaveLength(1);
+    await clicar("[data-marcar-todas]"); await clicar("[data-aprovar-massa]");
+    expect(posts("/lote")[0].corpo.ids).toEqual(["d2"]);
+    await clicar("[data-despesa-campo=d1] [data-ver-detalhes]");
+    expect($("[data-gaveta-aprovar]")).toBeNull();
+  });
+  it("aprovar pela tela: a prévia sem a escolha de categoria, e a aprovação sai", async () => {
+    lista = [D()];
+    responder("GET /api/despesas-campo/d1/previa", { quando: "SEMANAL", dia: "2026-12-28", agrupa: false, destino: "Dados de pagamento do cadastro", semDadosPagamento: false, grupo: null });
+    await abrirDespesas(SO_APROVA);
+    await clicar("[data-aprovar]");
+    expect($("[data-categoria-financeira]")).toBeNull();
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar").map((p) => p.url)).toEqual(["/api/despesas-campo/d1/aprovar"]);
+  });
+  it("paga pela empresa: escolhe a conta que pagou, sem a lista de categorias (que não viria)", async () => {
+    lista = [D({ pagamento: "EMPRESA" })];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { dia: "2026-11-28", meio: null, contas: [{ id: "cb1", nome: "Caixa", tipo: "CAIXA" }], sugerida: "cb1", centros: [], centroPadrao: null } });
+    await abrirDespesas(SO_APROVA);
+    await clicar("[data-aprovar]");
+    expect($("[data-conta-que-pagou]")).toBeTruthy();
+    expect($("[data-categoria-financeira]")).toBeNull();
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar")[0].corpo).toEqual({ contaBancariaId: "cb1", centroCustoId: null });
+  });
+});
 
 describe("Despesas de campo: filtros, contexto e sinais", () => {
   it("cada filtro vai para a consulta (colaborador, OS, período, categoria, sinal) e 'Limpar filtros' volta ao padrão", async () => {
@@ -609,6 +660,7 @@ describe("Configurações: Quando reembolsar e a política", () => {
     expect(posts("/politica")[0].corpo).toEqual({
       ...REEMBOLSO_PADRAO, quando: "A_CADA_N_DIAS", nDias: 14, centroCustoId: "cc1", exigeOs: true,
       limites: { COMBUSTIVEL: { porDespesa: 150.5, porDia: null }, ALIMENTACAO: { porDespesa: null, porDia: 80 } },
+      antes: REEMBOLSO_PADRAO,
     });
     expect(avisos.toast).toHaveBeenCalledWith("Salvo. Vale para as próximas despesas e aprovações.");
   });

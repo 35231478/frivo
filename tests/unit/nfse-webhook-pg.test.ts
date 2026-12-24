@@ -416,6 +416,22 @@ describe.skipIf(!URL_PG)("NFS-e: aviso automático do PlugNotas, reconciliação
       expect(await ws.reconciliarNotas({ empresaId: "e1" })).toEqual({ consultadas: 0, falhas: 1 });
     });
 
+    it("PlugNotas fora do ar: para de perguntar na terceira sem resposta; as que faltam são as primeiras da próxima rodada", async () => {
+      const n = await notaProcessando();
+      await envelhecer(n.id, 60, 11);
+      const { id: _id, plugnotasId: _p, idIntegracao: _i, ...igual } = (await prisma.notaFiscal.findUnique({ where: { id: n.id } })) as any;
+      for (const k of ["f1", "f2", "f3", "f4"]) await prisma.notaFiscal.create({ data: { ...igual, id: `fora-${k}`, plugnotasId: `pn-${k}`, ultimaConsultaEm: new Date(Date.now() - 12 * MIN) } });
+      pn.consulta = "erro500"; pn.chamadas = [];
+      expect(await ws.reconciliarNotas({ empresaId: "e1" })).toEqual({ consultadas: 0, falhas: 3 });
+      const vistas = () => new Set(pn.chamadas.map((c) => c.url.split("/").at(-1)));
+      const primeiras = vistas();
+      expect(primeiras.size).toBe(3);
+      pn.consulta = "ok"; pn.chamadas = [];
+      await ws.reconciliarNotas({ empresaId: "e1" });
+      expect(vistas().size).toBe(2);
+      expect([...vistas()].some((u) => primeiras.has(u))).toBe(false);
+    });
+
     it("cron: só com Authorization: Bearer CRON_SECRET (sem segredo configurado, desligado)", async () => {
       const n = await notaProcessando();
       await envelhecer(n.id, 10);

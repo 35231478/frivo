@@ -13,6 +13,8 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
@@ -71,13 +73,19 @@ export function VendasClientesView(p: VendasClientesViewProps) {
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasClientes(params, f)} /></div>
       </div>
 
-      {p.maiores && <Maiores {...p.maiores} pagina={p.pagina} />}
+      {p.maiores && <Maiores {...p.maiores} pagina={p.pagina} periodo={p.periodo} />}
       {p.semComprar && <SemComprar {...p.semComprar} minimo={p.minimo} pagina={p.pagina} />}
     </div>
   );
 }
 
-function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<VendasClientesViewProps["maiores"]> & { pagina?: VendasClientesViewProps["pagina"] }) {
+/** As vendas de um cliente (ou de todos): a lista que soma o número */
+const vendasDe = (periodo: PeriodoTela, cliente?: { clienteId: string; nome: string }) => (medida: string | undefined, v: number, texto: string) => (
+  <NumeroRegistros href={hrefDosRegistros({ fonte: "vendas", periodo, medida, valor: v, campos: cliente && { cliente: cliente.clienteId || cliente.nome } })} valor={v} texto={texto} />
+);
+
+function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina, periodo }: NonNullable<VendasClientesViewProps["maiores"]> & { pagina?: VendasClientesViewProps["pagina"]; periodo: PeriodoTela }) {
+  const doTotal = vendasDe(periodo);
   const maiorPct = maiorDeTodas ?? Math.max(1, ...linhas.map((l) => l.percentual));
   const quadro = useQuadroRelatorio({ titulo: "Maiores clientes" });
   return (
@@ -117,14 +125,14 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {linhas.map((l) => (
+                {linhas.map((l) => { const doCliente = vendasDe(periodo, l); return (
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-vendas={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="text-ink-muted tabular-nums mr-1.5">{l.posicao}.</span>
                       {l.clienteId ? <LinkSePode href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</LinkSePode> : l.nome}
                     </th>
-                    <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
-                    <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{doCliente(undefined, l.vendas, String(l.vendas))}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{doCliente("liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 rounded bg-surface-alt overflow-hidden" aria-hidden>
@@ -136,22 +144,22 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                     <td className={cn(celula, "text-ink-muted")}>{pct(l.acumulado)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{dataBr(l.ultima)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
-                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{doCliente("recebido", l.recebido, valor(l.recebido))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{doCliente("aberto", l.aberto, valor(l.aberto))}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{doCliente("vencido", l.vencido, valor(l.vencido))}</td>
                   </tr>
-                ))}
+                ); })}
                 <tr className="bg-surface-alt/40 font-semibold" data-cliente-vendas="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className={celula}>{total.vendas}</td>
-                  <td className={celula}>{valor(total.valor)}</td>
+                  <td className={celula}>{doTotal(undefined, total.vendas, String(total.vendas))}</td>
+                  <td className={celula}>{doTotal("liquido", total.valor, valor(total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />
                   <td className={celula} />
                   <td className={celula}>{valor(total.ticket)}</td>
                   <td className={celula} />
-                  <td className={celula}>{valor(total.recebido)}</td>
-                  <td className={celula}>{valor(total.aberto)}</td>
-                  <td className={cn(celula, total.vencido ? "text-atrasado" : "")}>{valor(total.vencido)}</td>
+                  <td className={celula}>{doTotal("recebido", total.recebido, valor(total.recebido))}</td>
+                  <td className={celula}>{doTotal("aberto", total.aberto, valor(total.aberto))}</td>
+                  <td className={cn(celula, total.vencido ? "text-atrasado" : "")}>{doTotal("vencido", total.vencido, valor(total.vencido))}</td>
                 </tr>
               </tbody>
             </table>
