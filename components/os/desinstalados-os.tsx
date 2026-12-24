@@ -74,13 +74,13 @@ export function DesinstaladosOs({ itens: iniciais }: { itens: EquipamentoDesinst
       </div>
       <ul className="space-y-2">
         {itens.map((i) => (
-          <li key={i.equipamentoId} className="flex flex-wrap items-center justify-between gap-2" data-desinstalado={i.equipamentoId}>
-            <span className="min-w-0">
+          <li key={i.equipamentoId} className="flex items-center justify-between gap-3" data-desinstalado={i.equipamentoId}>
+            <span className="min-w-0 flex-1 break-words">
               <span className="font-medium">{i.equipamento}</span>
               {i.futuras && <span className="block text-xs text-ink-muted" data-futuras>Está em {i.futuras}</span>}
               {erros[i.equipamentoId] && <span className="block text-xs text-atrasado mt-0.5" role="alert">{erros[i.equipamentoId]}</span>}
             </span>
-            <Button type="button" size="sm" variant="secondary" disabled={ocupado} loading={ocupado && itens.length === 1} onClick={() => void inativar([i])} data-inativar-desinstalado>Inativar</Button>
+            <Button type="button" size="sm" variant="secondary" className="shrink-0" disabled={ocupado} loading={ocupado && itens.length === 1} onClick={() => void inativar([i])} data-inativar-desinstalado>Inativar</Button>
           </li>
         ))}
       </ul>
