@@ -696,10 +696,11 @@ html:has(.app-tecnico-rolagem) body {
  * conversa aberta, o título e as abas da tela dão lugar às mensagens.
  */
 @media (max-width: 1023.98px) {
-  main:has([data-cartao-conversa]), main div:has([data-cartao-conversa]) { display: flex; flex-direction: column; min-height: 0; }
-  main div:has([data-cartao-conversa]) { flex: 1 1 0; }
-  [data-cartao-conversa] { flex: 1 1 0; height: auto; min-height: 16rem; }
-  div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
+  :root:has([data-escritorio]) main:has([data-cartao-conversa]),
+  :root:has([data-escritorio]) main div:has([data-cartao-conversa]) { display: flex; flex-direction: column; min-height: 0; }
+  :root:has([data-escritorio]) main div:has([data-cartao-conversa]) { flex: 1 1 0; }
+  :root:has([data-escritorio]) [data-cartao-conversa] { flex: 1 1 0; height: auto; min-height: 16rem; }
+  :root:has([data-escritorio]) div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
 }
 
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
