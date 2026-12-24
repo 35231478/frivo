@@ -97,8 +97,12 @@ describe("Pedir ajuste no link do orçamento", () => {
     expect(botoes()).toEqual([false, false, false]);
   });
 
-  it("registrada a resposta, a página nova abre no alto, onde está a confirmação; sair do formulário sem responder não rola", async () => {
-    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  it("registrada a resposta, a confirmação vem para a tela com o foco; sair do formulário sem responder não rola", async () => {
+    const { ResultadoDaResposta } = await import("@/components/public/atualizar-pagina");
+    const resultado = () => createElement(ResultadoDaResposta, { "data-aviso-ajuste": "" }, "Ajuste pedido");
+    const antes = Element.prototype.scrollIntoView;
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
     for (const [abrir, campos, confirmar] of [
       ["[data-abrir-ajuste]", ["[data-ajuste-nome]", "[data-ajuste-comentario]"], "[data-confirmar-ajuste]"],
       ["[data-abrir-recusa]", ["[data-recusa-nome]", "#recusa-motivo"], "[data-confirmar-recusa]"],
@@ -107,18 +111,17 @@ describe("Pedir ajuste no link do orçamento", () => {
       await montar();
       await clicar($(abrir));
       await clicar([...document.querySelectorAll("button")].find((b) => b.textContent === "Voltar") ?? null);
-      expect(rolar).not.toHaveBeenCalled();
       await clicar($(abrir));
       for (const c of campos) await digitar($(c), "Juliana Ramos");
       await clicar($(confirmar));
       expect(rolar, "ainda com o formulário na tela").not.toHaveBeenCalled();
-      // A página atualizada sai do servidor sem o formulário
-      await act(async () => { root.render(createElement("p", null, "Ajuste pedido")); });
+      // A página atualizada sai do servidor sem o formulário, com o aviso do resultado
+      await act(async () => { root.render(resultado()); });
       expect(rolar).toHaveBeenCalledTimes(1);
-      expect(rolar).toHaveBeenCalledWith(0, 0);
+      expect(document.activeElement).toBe($("[data-aviso-ajuste]"));
       act(() => root.unmount()); caixa.remove();
     }
-    rolar.mockRestore();
+    Element.prototype.scrollIntoView = antes;
   });
 
   it("erro do servidor fica na tela; voltar devolve os três caminhos", async () => {
