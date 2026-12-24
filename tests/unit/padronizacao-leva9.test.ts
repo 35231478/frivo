@@ -141,15 +141,15 @@ describe("sucesso é toast; o erro fica na tela", () => {
     expect(src).toMatch(/toast\(`\$\{rotuloCompetencia\(previa\.competencia\)\} fechado\./);
     expect(src).toMatch(/toast\(`\$\{rotuloCompetencia\(fechamento\.competencia\)\} reaberto/);
     // o erro continua no diálogo, onde a pessoa está
-    expect(src).toContain('setErro(d.erro ?? "Não foi possível fechar o mês.")');
-    expect(src).toContain('setErro(d.erro ?? "Não foi possível reabrir o mês.")');
+    expect(src).toContain('setErro(d.erro ?? "Não foi possível fechar o mês. Tente de novo.")');
+    expect(src).toContain('setErro(d.erro ?? "Não foi possível reabrir o mês. Tente de novo.")');
   });
 
   it("a decisão da revisão e a reclamação avisam por toast, e o erro fica no diálogo", () => {
     const src = ler(C.revisao);
     expect(src).toContain('toast(conta ? "Decisão registrada: conta no escore." : "Decisão registrada: não conta no escore.");');
     expect(src).toContain('toast("Decisão desfeita: o item voltou para a revisão.");');
-    expect(src).toContain('setErro(d.erro ?? "Não foi possível gravar a decisão.")');
+    expect(src).toContain('setErro(d.erro ?? "Não foi possível gravar a decisão. Tente de novo.")');
   });
 
   it("nada de recado verde fixado na tela", () => {
@@ -210,7 +210,7 @@ describe("as listas são as da casa", () => {
 
   it("lista vazia é a da casa em todas as telas", () => {
     for (const arq of [C.painel, C.ficha, C.revisao, C.premiacoes, C.configuracao, C.fechamento]) {
-      expect(ler(arq), arq).toContain("<ListaVazia");
+      expect(ler(arq), arq).toMatch(/<(PrimeiraVez|SemResultado)\b/);
     }
   });
 });

@@ -53,7 +53,7 @@ export function tabelaDosXml(arquivos: ArquivoXml[], cnpjEmpresa: string | null 
     if (Buffer.byteLength(a.texto, "utf8") > TAMANHO_MAX_XML) { recusados.push({ arquivo: a.nome, motivo: "Arquivo grande demais para uma NF-e (máx. 2 MB)." }); continue; }
     let n: NotaNfe;
     try { n = lerNfe(a.texto); } catch (e) {
-      recusados.push({ arquivo: a.nome, motivo: e instanceof ErroNfe ? e.message : "Não foi possível ler este XML." });
+      recusados.push({ arquivo: a.nome, motivo: e instanceof ErroNfe ? e.message : "Não foi possível ler este XML. Tente de novo." });
       continue;
     }
     if (chaves.has(n.chave)) { recusados.push({ arquivo: a.nome, motivo: "A mesma nota já está em outro arquivo." }); continue; }

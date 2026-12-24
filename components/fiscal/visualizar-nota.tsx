@@ -34,7 +34,7 @@ export function useAcoesNota({ aoExcluir }: { aoExcluir?: () => void } = {}) {
     try {
       const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas. Tente de novo.", "erro"); return; }
       toast(d.status === "CONCLUIDO" ? "Nota emitida." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Situação consultada no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -47,7 +47,7 @@ export function useAcoesNota({ aoExcluir }: { aoExcluir?: () => void } = {}) {
     try {
       const r = await fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota. Tente de novo.", "erro"); return; }
       toast(MSG_EXCLUIR_NOTA.feito);
       if (aoExcluir) aoExcluir(); else router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }

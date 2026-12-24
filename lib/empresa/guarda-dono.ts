@@ -9,7 +9,7 @@ import { ehDonoDoFrivo, MSG_SO_O_DONO_EMPRESAS } from "@/lib/anotacoes/dono";
  */
 export async function exigirDonoDoFrivo(): Promise<{ erro: NextResponse; session?: undefined } | { erro?: undefined; session: Session }> {
   const session = await auth();
-  if (!session?.user) return { erro: NextResponse.json({ erro: "Não autenticado" }, { status: 401 }) };
+  if (!session?.user) return { erro: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   if (!ehDonoDoFrivo(session.user)) return { erro: NextResponse.json({ erro: MSG_SO_O_DONO_EMPRESAS }, { status: 403 }) };
   return { session };
 }

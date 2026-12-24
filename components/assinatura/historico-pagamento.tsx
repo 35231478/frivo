@@ -9,6 +9,7 @@ import {
   ROTULO_COBRANCA, ROTULO_FORMA, dataBR, descontoDaFatura, emAberto, reais, rotuloDoCartao, type FormaPagamento, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
 import type { CobrancaTela } from "@/lib/assinatura/servidor";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_COBRANCA: Record<SituacaoCobranca, TomStatus> = { PENDENTE: "previsto", PAGA: "ok", VENCIDA: "atrasado", ESTORNADA: "atencao", CANCELADA: "previsto" };
 const SEGUNDA_VIA: Record<FormaPagamento, string> = { BOLETO: "2ª via do boleto", PIX: "2ª via do Pix", CARTAO: "Pagar com cartão" };
@@ -71,7 +72,7 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
     <section className="bg-white border border-surface-border rounded-card shadow-card" data-faturas>
       <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 py-4 border-b border-surface-border">Histórico de pagamento</h2>
       {cobrancas.length === 0 ? (
-        <p className="px-4 sm:px-5 py-6 text-sm text-ink-muted" data-sem-faturas>Nenhum pagamento ainda.</p>
+        <PrimeiraVez compacto frase="Nenhum pagamento registrado." data-sem-faturas />
       ) : (
         <>
           <div className="hidden lg:block overflow-x-auto p-4 sm:p-5">

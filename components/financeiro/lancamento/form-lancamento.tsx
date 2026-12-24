@@ -525,7 +525,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
   async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
     const res = await gravarConferindoMudanca(`${cfg.rota}/${e.id}`, { ...corpoDaEdicao(e), antes: antesDaEdicao.current });
-    if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta."); return; }
+    if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta. Tente de novo."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();
     // Empilhado no detalhe: volta para ele (ou abre o Informar), sem sair da lista
@@ -578,7 +578,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       const contaDosAnexos: string | undefined = repetir ? criada?.contas?.[0]?.id : criada?.id;
       const falhas = !cfg.temAnexo || !anexos.length ? []
         : contaDosAnexos ? (await enviarAnexos(contaDosAnexos, anexos, cfg.rota)).falhas
-          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar. Tente de novo." }));
       if (repetir) {
         const aviso = avisoRepeticao(f.repeticao.ocorrencias, cfg.plural);
         if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro");

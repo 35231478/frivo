@@ -12,6 +12,7 @@ import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades
 import { CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
 import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const nomePlanilha = (e: string) => {
   const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
@@ -52,10 +53,10 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
     try {
       const r = await fetch(`/api/importacao/lotes/${l.id}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia.");
+      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia. Tente de novo.");
       setPrevia(j);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia.");
+      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia. Tente de novo.");
     } finally {
       setCarregando(false);
     }
@@ -114,7 +115,7 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
         </div>
       )}
       {lotes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-lotes-vazio>Nenhuma importação ainda.</p>
+        <PrimeiraVez frase="Nenhuma importação feita." data-lotes-vazio />
       ) : (
         <ul className="divide-y divide-surface-border -mx-1">
           {lotes.map((l) => {
@@ -156,7 +157,7 @@ function TabelaDeArquivos({ lotes, onVer, children }: { lotes: LoteLista[]; onVe
   return (
     <section className="rounded-card border border-surface-border bg-white" data-lotes={lotes.length}>
       <h2 className="card-title px-4 py-3 border-b border-surface-border">Arquivos importados</h2>
-      {lotes.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-lotes-vazio>Nenhum arquivo importado ainda.</p> : (
+      {lotes.length === 0 ? <PrimeiraVez compacto frase="Nenhum arquivo importado." data-lotes-vazio /> : (
         <>
           <div className={cn("hidden md:grid gap-4 px-4 py-2 bg-surface-alt text-xs font-medium text-ink-muted", COLUNAS_ARQUIVOS)}><span>Arquivo</span><span>Usuário</span><span>Data</span><span>Situação</span><span className="text-right">Ações</span></div>
           <ul className="divide-y divide-surface-border">

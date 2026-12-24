@@ -170,7 +170,7 @@ describe("regras", () => {
     expect(msg({ operacao: "ENTRADA", quantidade: 1e10 })).toBe("Quantidade grande demais.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3 })).toBe("Ajuste exige o motivo (observação).");
-    expect(msg(null)).toBe("Dados inválidos.");
+    expect(msg(null)).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
     expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
@@ -310,7 +310,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
       [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
       [{ operacao: "ENTRADA", quantidade: 1, usuarioId: "uB" }, "Campo não permitido: usuarioId."],
-      [null, "Dados inválidos."],
+      [null, "Dados inválidos. Confira os campos e tente de novo."],
     ];
     for (const [corpo, erro] of casos) {
       const r = await lancarApi("p1", corpo);
@@ -323,7 +323,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
   it("produto de outra empresa ou inexistente: 404, nada gravado", async () => {
     for (const id of ["pB", "nada"]) {
       const r = await lancarApi(id, { operacao: "ENTRADA", quantidade: 5 });
-      expect([r.status, r.json.erro]).toEqual([404, "Produto não encontrado"]);
+      expect([r.status, r.json.erro]).toEqual([404, "Produto não encontrado. Atualize a página."]);
     }
     expect(db.escritas).toEqual([]);
     // a outra empresa lança no dela, sem enxergar os da e1
@@ -554,12 +554,12 @@ describe("complemento da E1", () => {
     expect(todas).toContain(">Entrada manual<");
   });
 
-  it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
+  it("lista no padrão da casa: cabeçalho de lista (busca, Mais filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
     await mov("p2", "SAIDA", 1);
     const h = await lista("aba=todos");
     expect(h).toContain("data-cabecalho-lista");
     expect(h).toContain('placeholder="Pesquisar produtos"');
-    expect(h).toContain("data-abrir-filtros");
+    expect(h).toContain("data-mais-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
     expect(h).toMatch(/data-linha="p2"[^>]*data-situacao-linha="negativo"/);
@@ -627,7 +627,7 @@ describe("telas", () => {
     expect(await lista()).not.toContain("data-contador=");
     const v = await lista("busca=zzz");
     expect(v).toContain("data-lista-vazia");
-    expect(v).toContain("Nada combina com “zzz”");
+    expect(v).toContain("Nenhum resultado para “zzz”.");
   });
 
   it("extrato: cabeçalho com saldo e mínimo, linhas na ordem, aviso de negativo; outra empresa = 404", async () => {

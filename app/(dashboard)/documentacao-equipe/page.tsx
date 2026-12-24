@@ -5,7 +5,6 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { Dica } from "@/components/ui/dica";
 import { ListaUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { ROTULO_LINK, ROTULO_VIA, type SituacaoLink } from "@/lib/documentacao/pacote";
@@ -13,6 +12,8 @@ import { listarEnvios, type EnvioDaLista } from "@/lib/documentacao/pacote-serve
 import { AcoesEnvio } from "@/components/documentacao/acoes-envio";
 import { SeloLink } from "@/components/documentacao/selo-link";
 import { TopoListaEnvios } from "@/components/documentacao/topo-lista-envios";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Documentação da equipe" };
 
@@ -125,10 +126,7 @@ export default async function DocumentacaoEquipePage({ searchParams }: { searchP
         <ConteudoUrl>
           {envios.length === 0 ? (
             <div className="bg-white rounded-card shadow-card border border-surface-border">
-              <ListaVazia
-                mensagem={busca || situacao ? "Nenhum envio com esse filtro." : "Nenhum envio. Use Novo envio para mandar os documentos da equipe a um cliente."}
-                busca={busca}
-              />
+              {busca || situacao ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum envio feito." acao={<AcaoVazio rotulo="Novo envio" href="/documentacao-equipe/novo" />} />}
             </div>
           ) : (
             <TabelaProUrl

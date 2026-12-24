@@ -15,6 +15,7 @@ import {
   FileBarChart, DollarSign, Camera, ListChecks, Wrench, Users, Clock,
   CornerDownRight, CalendarRange, AlertCircle, AlertTriangle, ExternalLink,
 } from "lucide-react";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Atividade {
   id: string; titulo: string; status: string;
@@ -85,7 +86,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
   }
 
   if (loading) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
-  if (!resumo) return <p className="text-sm text-ink-subtle text-center py-8">Sem dados.</p>;
+  if (!resumo) return <ErroAoCarregar oque="o relatório da OS" onTentar={() => { setLoading(true); carregar(); }} />;
 
   const cards = [
     { label: "Atividades", valor: resumo.totalAtividades, icone: ListChecks },
@@ -154,7 +155,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
 
         <div className="ml-5 border-l-2 border-surface-border pl-4 space-y-3 mt-2">
           {resumo.atividades.length === 0 && (
-            <p className="text-sm text-ink-subtle py-4">Nenhuma atividade nesta OS.</p>
+            <PrimeiraVez compacto frase="Nenhuma atividade nesta OS." />
           )}
           {resumo.atividades.map((a) => (
             <div key={a.id} className="relative">

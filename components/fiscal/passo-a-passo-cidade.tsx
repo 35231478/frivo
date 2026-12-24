@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Circle, Info, ListChecks, RefreshCw } from
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EstadoPasso, PassoAPassoCidade } from "@/lib/nfse/cidade";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Resposta = PassoAPassoCidade & { codigo: string; cidade: { nome: string | null; uf: string | null } | null };
 
@@ -32,9 +33,9 @@ export function PassoAPassoCidade({ codigo, versao, nomeInicial }: { codigo: str
       const r = await fetch(`/api/fiscal/cidade?codigo=${cod}`, { signal: sinal, cache: "no-store" });
       const d = await r.json().catch(() => ({}));
       if (sinal?.aborted) return;
-      if (!r.ok) { setDados(null); setErro(d.erro ?? "Não foi possível consultar a cidade."); return; }
+      if (!r.ok) { setDados(null); setErro(d.erro ?? "Não foi possível consultar a cidade. Tente de novo."); return; }
       // resposta fora do formato (não deveria acontecer): não quebra a tela
-      if (!Array.isArray(d?.passos)) { setDados(null); setErro("Não foi possível consultar a cidade."); return; }
+      if (!Array.isArray(d?.passos)) { setDados(null); setErro("Não foi possível consultar a cidade. Tente de novo."); return; }
       setDados(d as Resposta);
     } catch {
       if (!sinal?.aborted) { setDados(null); setErro("Sem conexão. Tente de novo."); }
@@ -64,7 +65,7 @@ export function PassoAPassoCidade({ codigo, versao, nomeInicial }: { codigo: str
           {!carregando && <RefreshCw className="w-3.5 h-3.5" aria-hidden />} Atualizar
         </Button>
       </div>
-      {erro && <p className="text-xs text-atrasado-texto" role="alert" data-erro-cidade>{erro}</p>}
+      {erro && <ErroAoCarregar compacto oque="o passo a passo" motivo={erro} onTentar={() => void carregar(codigo!)} data-erro-cidade />}
       {!dados && !erro && <p className="text-xs text-ink-muted">Consultando a prefeitura no emissor…</p>}
       {dados && (
         <ol className="space-y-1.5">

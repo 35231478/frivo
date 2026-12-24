@@ -35,6 +35,7 @@ import { ROTULO_EVENTO_CP, textoDoEstorno } from "@/lib/financeiro/pagamento-pag
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import type { DetalhePagar } from "@/lib/financeiro/conta-pagar-detalhe-server";
 import { ROTULOS_LANCAMENTO, movimentosDoPagar, quadroDeValores, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
@@ -109,7 +110,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (r.ok) { setD({ ...j, pagamentos: j.pagamentos ?? [], eventos: j.eventos ?? [], parcelas: j.parcelas ?? [], rateio: j.rateio ?? [], anexos: j.anexos ?? [] }); carregado.current = id; }
-        else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível carregar.");
+        else setErro(r.status === 404 ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível carregar. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
@@ -134,7 +135,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
       rodape={d && conta ? <Rodape d={d} acoes={acoes} onFechar={onFechar} abrirSecao={(s, editar) => abrirSecaoRef.current?.(s, editar)} /> : (
         <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       )}>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-detalhe>{erro}</p>}
+      {erro && <ErroAoCarregar oque="a conta" motivo={erro} onTentar={() => { setErro(""); recarregar(); }} data-erro-detalhe />}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
       {d && <AvisoMesFechado mes={d.mesFechado} />}
       {d && conta && (
@@ -354,7 +355,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
             ? <FormObservacao inicial={d.observacao ?? ""} onCancelar={() => setEditandoObs(false)}
                 onSalvar={async (texto) => { const e = await gravar({ observacao: texto.trim() || null }, "Observação salva."); if (!e) setEditandoObs(false); return e; }} />
             : d.observacao ? <p className="text-sm text-ink whitespace-pre-wrap" data-detalhe-obs>{d.observacao}</p>
-            : <p className="text-sm text-ink-muted" data-sem-observacao>Nenhuma observação.</p>}
+            : <PrimeiraVez compacto frase="Nenhuma observação." data-sem-observacao />}
         </Recolhivel>
       </div>
 
@@ -379,7 +380,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
                 chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoPagar(a.contaId, a.id), doLancamento: a.doLancamento,
               }))} />
             </div>
-          ) : <p className="text-sm text-ink-muted" data-sem-anexos>Nenhum anexo.</p>}
+          ) : <PrimeiraVez compacto frase="Nenhum anexo." data-sem-anexos />}
         </Recolhivel>
       </div>
 

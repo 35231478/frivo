@@ -13,7 +13,7 @@ export async function PATCH(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const corpo = await req.json().catch(() => null);
   if (!corpo || !ehEtapaId(corpo.etapa) || typeof corpo.dispensada !== "boolean")
-    return NextResponse.json({ erro: "Etapa inválida." }, { status: 400 });
+    return NextResponse.json({ erro: "Etapa inválida. Atualize a página e tente de novo." }, { status: 400 });
   const dispensadas = await marcarEtapa(guard.session.user!.empresaId, corpo.etapa, corpo.dispensada);
   return NextResponse.json({ ok: true, dispensadas });
 }

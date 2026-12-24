@@ -35,7 +35,7 @@ export async function gravarFotoCadastroEmCampo(ctx: ContextoExecucao, equipamen
   if (!(await carregarConfigApp(empresaId)).cadastrarEquipamento) return { ok: false, status: 403, erro: MSG_CADASTRO_DESLIGADO };
 
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { id: true, nome: true, marca: true, modelo: true, fotos: true } });
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   if (temFoto(eq.fotos)) return { ok: false, status: 409, erro: MSG_CADASTRO_JA_TEM_FOTO };
 
   const p = await prepararFotosEquipamento(empresaId, [d.dataUrl], []);
