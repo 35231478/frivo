@@ -125,7 +125,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
   }
 
   return (
-    <li className={cn("p-3 sm:p-4 grid grid-cols-[1fr_auto] sm:grid-cols-[120px_1fr_150px_auto] gap-x-3 gap-y-1 items-center", o.status === "CANCELADA" && "opacity-60")} data-os-obra={o.numero}>
+    <li className={cn("p-3 sm:p-4 grid grid-cols-[1fr_auto] sm:grid-cols-[120px_1fr_150px_auto] lg:grid-cols-[160px_1.5fr_1fr_auto] gap-x-3 gap-y-1 items-center", o.status === "CANCELADA" && "opacity-60")} data-os-obra={o.numero}>
       <div className="min-w-0">
         <Link href={`/ordens/${o.osId}`} className="text-sm font-semibold text-acento hover:underline tabular-nums">{o.numero}</Link>
         <p className="text-xs text-ink-muted tabular-nums">{dataBR(o.dia)}</p>

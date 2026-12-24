@@ -370,7 +370,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                 <th className="text-right px-2 py-2 w-28">{custo ? "Custo unit." : "Preço unit."}</th>
                 <th className="text-right px-2 py-2 w-32">Total</th>
                 {comMedido && <><th className="text-right px-2 py-2 w-24">Medido</th><th className="text-right px-2 py-2 w-24">Saldo</th></>}
-                <th className={cn("text-left px-2 py-2", custo && etapas.length ? "w-44" : "w-36")}>{custo ? (etapas.length ? "Etapa / origem" : "Grupo / origem") : "Etapa"}</th>
+                <th className={cn("text-left px-2 py-2", custo && etapas.length ? "w-44 xl:w-56 2xl:w-64" : "w-36 2xl:w-64")}>{custo ? (etapas.length ? "Etapa / origem" : "Grupo / origem") : "Etapa"}</th>
                 {editavel && <th className="w-[5.5rem]" aria-label="Ações" />}
               </tr>
             </thead>

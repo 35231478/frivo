@@ -99,7 +99,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
   ];
   return (
     <div className="space-y-4" data-aba-medicoes>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3" data-resumo-medicoes>
+      <div className={cn("grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", cartoes.length === 5 ? "xl:grid-cols-5" : cartoes.length === 6 ? "xl:grid-cols-6" : "xl:grid-cols-7")} data-resumo-medicoes>
         {cartoes.map(([rotulo, valor, k, sub]) => (
           <div key={k} className="card p-3" data-resumo={k}>
             <p className="text-xs text-ink-muted">{rotulo}</p>
@@ -136,12 +136,12 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
         </p>
         {!dados.medicoes.length ? <PrimeiraVez frase="Nenhuma medição cadastrada." data-sem-medicoes /> : (
           <div className="text-sm" data-lista-medicoes>
-            <div className="hidden sm:grid grid-cols-[7rem_1fr_10rem_8rem_8rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+            <div className="hidden sm:grid grid-cols-[7rem_1fr_10rem_8rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Medição</span><span>Período</span><span>Situação</span><span className="text-right">Medido</span><span className="text-right">A faturar</span>
             </div>
             {dados.medicoes.map((m) => (
               <button key={m.id} type="button" onClick={() => setAberta(m.id)} data-medicao={m.numero}
-                className="w-full text-left grid grid-cols-2 sm:grid-cols-[7rem_1fr_10rem_8rem_8rem] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
+                className="w-full text-left grid grid-cols-2 sm:grid-cols-[7rem_1fr_10rem_8rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
                 <span className="font-medium text-acento">{m.titulo}</span>
                 <span className="text-ink-muted sm:text-ink text-right sm:text-left">{textoPeriodo(m.periodoInicio, m.periodoFim)}</span>
                 <span><StatusPill tom={TOM_SITUACAO_MEDICAO[m.situacao]} tamanho="sm" data-situacao-medicao={m.situacao}>{LABEL_SITUACAO_MEDICAO[m.situacao]}</StatusPill></span>
@@ -442,7 +442,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
           </div>
 
           <div className="text-sm" data-grade-medicao>
-            <div className="hidden lg:grid grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+            <div className="hidden lg:grid grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] 2xl:grid-cols-[minmax(0,2fr)_4rem_repeat(5,minmax(0,1fr))_minmax(0,1.2fr)] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Item</span><span>Un.</span><span className="text-right">Contratado</span><span className="text-right">Anterior</span>
               <span className="text-right">{modo === "PCT" && editar ? "Período (%)" : "Período"}</span><span className="text-right">Acumulado</span><span className="text-right">Saldo</span><span className="text-right">Valor</span>
             </div>
@@ -452,7 +452,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
                 {c.linhas.map(({ l, erro, acumulado, saldo, valor }) => {
                   const rotulo = (t: string) => <span className="lg:hidden text-xs text-ink-muted">{t}</span>;
                   return (
-                    <div key={l.id} className="grid grid-cols-2 lg:grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] gap-x-2 gap-y-1 items-start border-t border-surface-border/60 py-2" data-linha-medicao={l.id} data-erro={erro ? "1" : undefined}>
+                    <div key={l.id} className="grid grid-cols-2 lg:grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] 2xl:grid-cols-[minmax(0,2fr)_4rem_repeat(5,minmax(0,1fr))_minmax(0,1.2fr)] gap-x-2 gap-y-1 items-start border-t border-surface-border/60 py-2" data-linha-medicao={l.id} data-erro={erro ? "1" : undefined}>
                       <span className="col-span-2 lg:col-span-1 min-w-0 text-ink"><span className="text-ink-muted tabular-nums">{l.codigo ? `${l.codigo} ` : ""}</span>{l.descricao}</span>
                       <span className="hidden lg:block text-ink-muted">{l.unidade}</span>
                       <span className="text-left lg:text-right tabular-nums">{rotulo("Contratado ")}{textoNumero(l.quantidadeContratada)}<span className="lg:hidden"> {l.unidade}</span></span>
@@ -497,7 +497,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
             <h3 className="text-sm font-semibold text-ink mb-2">Contas a receber</h3>
             <ul className="divide-y divide-surface-border/60 text-sm">
               {m.contas.map((c) => (
-                <li key={c.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_9rem_8rem] gap-x-3 gap-y-0.5 items-center" data-conta-medicao={c.numero}>
+                <li key={c.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_9rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-x-3 gap-y-0.5 items-center" data-conta-medicao={c.numero}>
                   <Link href={hrefContaReceber(c.id)} className="font-medium text-acento hover:underline tabular-nums">{c.numero}</Link>
                   <span className="text-ink-muted text-right sm:text-left">{c.documento ? LABEL_DOCUMENTO[c.documento as keyof typeof LABEL_DOCUMENTO] : "Única"}</span>
                   <span className={cn("text-xs w-fit", CLASSE_STATUS_CONTA_RECEBER[c.status] ?? "")} data-status-conta={c.status}>{LABELS_STATUS_CONTA_RECEBER[c.status] ?? c.status}</span>

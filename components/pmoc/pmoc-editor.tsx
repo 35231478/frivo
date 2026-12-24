@@ -568,9 +568,17 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       {aba === "identificacao" && (
         <fieldset disabled={somenteLeitura} className="bg-white border border-surface-border rounded-xl p-4 sm:p-6 space-y-6">
           <FormSection title="Dados gerais">
-            <FormField label="Nome do PMOC" required name="nome">
-              <Input aria-label="Nome do PMOC" value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: PMOC 2026 — Hospital Santa Clara (Matriz)" />
-            </FormField>
+            <FormGrid cols={4}>
+              <FormField label="Nome do PMOC" required name="nome" className="sm:col-span-2">
+                <Input aria-label="Nome do PMOC" value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: PMOC 2026 — Hospital Santa Clara (Matriz)" />
+              </FormField>
+              <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
+                <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
+              </FormField>
+              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
+                <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
+              </FormField>
+            </FormGrid>
             <FormGrid>
               <FormField label="Cliente" required name="clienteId" valor={form.clienteId}>
                 <SelectCadastroRapido
@@ -600,45 +608,37 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 {equipamentosDaObra.length === 1 ? "1 equipamento" : `${equipamentosDaObra.length} equipamentos`}{daObra?.numero ? ` da obra ${daObra.numero}` : " da obra"} {equipamentosDaObra.length === 1 ? "entra" : "entram"} no plano ao salvar.
               </p>
             )}
-            <FormGrid>
-              <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
-                <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
-              </FormField>
-              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
-                <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
-              </FormField>
-            </FormGrid>
           </FormSection>
 
           <FormSection title="Responsável técnico e ART">
-            {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId}
-                dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
-                <SelectCadastroRapido
-                  value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
-                  // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
-                  opcoes={opcoesRt.length ? [{ value: "", label: RT_MANUAL }, ...opcoesRt] : []}
-                  onChange={(v) => {
-                    const rt = rts.find((r) => r.id === v);
-                    setForm((f) => ({ ...f, responsavelTecnicoId: v, ...(rt ? { rtNome: rt.nome, rtCrea: rt.crea ?? f.rtCrea } : {}) }));
-                  }}
-                  entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome"
-                  permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
-                  criar={async (v) => {
-                    const t = await RESPONSAVEL_TECNICO.criar(v);
-                    setRts((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome)));
-                    setForm((f) => ({ ...f, responsavelTecnicoId: t.id, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
-                    toast("Responsável técnico cadastrado.");
-                    return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
-                  }}
-                  edicao={form.responsavelTecnicoId ? RESPONSAVEL_TECNICO.edicao((t) => {
-                    setRts((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
-                    setForm((f) => ({ ...f, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
-                  }) : undefined}
-                />
-              </FormField>
-            )}
-            <FormGrid>
+            <FormGrid cols={4}>
+              {!somenteLeitura && (
+                <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} className="sm:col-span-2"
+                  dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
+                  <SelectCadastroRapido
+                    value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
+                    // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
+                    opcoes={opcoesRt.length ? [{ value: "", label: RT_MANUAL }, ...opcoesRt] : []}
+                    onChange={(v) => {
+                      const rt = rts.find((r) => r.id === v);
+                      setForm((f) => ({ ...f, responsavelTecnicoId: v, ...(rt ? { rtNome: rt.nome, rtCrea: rt.crea ?? f.rtCrea } : {}) }));
+                    }}
+                    entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome"
+                    permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
+                    criar={async (v) => {
+                      const t = await RESPONSAVEL_TECNICO.criar(v);
+                      setRts((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome)));
+                      setForm((f) => ({ ...f, responsavelTecnicoId: t.id, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
+                      toast("Responsável técnico cadastrado.");
+                      return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
+                    }}
+                    edicao={form.responsavelTecnicoId ? RESPONSAVEL_TECNICO.edicao((t) => {
+                      setRts((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
+                      setForm((f) => ({ ...f, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
+                    }) : undefined}
+                  />
+                </FormField>
+              )}
               <FormField label="Nome do responsável técnico" name="rtNome">
                 <Input aria-label="Nome do responsável técnico" value={form.rtNome} onChange={(e) => set("rtNome", e.target.value)} placeholder="Engenheiro(a) responsável" />
               </FormField>
