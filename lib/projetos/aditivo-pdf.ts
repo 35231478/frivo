@@ -5,6 +5,7 @@
  * custos.
  */
 import { embutirFoto } from "@/lib/pdf/imagem";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { semCifrao } from "@/lib/pdf/timbre";
 import { abrirPdfDaObra, alturaAssinatura, assinaturaDoCliente, dataBR, dataHoraBR } from "@/lib/projetos/pdf-comum";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
@@ -17,8 +18,9 @@ const comSinal = (v: number, texto: (n: number) => string) => `${v < 0 ? "-" : v
 const valor = (v: number) => semCifrao(reais(v));
 const soma = (l: readonly { valor: number }[]) => Math.round(l.reduce((s, x) => s + x.valor, 0) * 100) / 100;
 
-export async function gerarPdfAditivo(a: DocumentoAditivo): Promise<AditivoPdf> {
+async function folhasDoAditivo(a: DocumentoAditivo, ajustes: AjustesFolhas) {
   const { doc, d } = await abrirPdfDaObra({
+    ajustes,
     empresa: a.empresa, obra: a.obra, nome: a.aditivo.titulo, titulo: `${a.aditivo.titulo} ao contrato`, emitidoEm: a.emitidoEm,
     // Quem lê é o cliente: "Enviado ao cliente" é a situação vista do escritório
     direita: [["Situação", a.situacao === "ENVIADO" ? "Aguardando aprovação" : a.situacaoRotulo]],
@@ -62,5 +64,9 @@ export async function gerarPdfAditivo(a: DocumentoAditivo): Promise<AditivoPdf> 
     ap && `Aprovado por ${ap.nome ?? "—"}${ap.documento ? ` (${ap.documento})` : ""} em ${dataHoraBR(ap.em)}, ${ap.origem === "LINK" ? "pelo link eletrônico" : "no documento anexado pela empresa"}.`,
     ap ? await embutirFoto(doc, ap.assinaturaUrl) : null, ap);
   d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: a.nomeArquivo };
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: a.nomeArquivo }) };
+}
+
+export async function gerarPdfAditivo(a: DocumentoAditivo): Promise<AditivoPdf> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoAditivo(a, ajustes));
 }

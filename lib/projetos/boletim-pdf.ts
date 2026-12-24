@@ -8,6 +8,7 @@
 import type { PDFImage } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { semCifrao } from "@/lib/pdf/timbre";
 import { abrirPdfDaObra, dataBR, dataHoraBR } from "@/lib/projetos/pdf-comum";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
@@ -121,8 +122,9 @@ function anexo(d: Desenho, b: Boletim) {
   }
 }
 
-export async function gerarPdfBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario } = {}): Promise<BoletimPdf> {
+async function folhasDoBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario }, ajustes: AjustesFolhas) {
   const { doc, d } = await abrirPdfDaObra({
+    ajustes,
     empresa: b.empresa, obra: b.obra, nome: `Boletim de medição, ${b.medicao.titulo},`, titulo: `Boletim de medição · ${b.medicao.titulo}`, emitidoEm: b.emitidoEm, paisagem: true,
     // quem lê é o cliente
     direita: [["Período", b.medicao.periodo], ["Situação", b.situacao === "ENVIADA" ? "Aguardando aprovação" : b.situacaoRotulo]],
@@ -132,5 +134,9 @@ export async function gerarPdfBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario 
   anexo(d, b);
   if (b.diario) await secaoDiarioPdf(d, 2, b.diario, op.lerFoto ?? ((id) => imagemFotoDiario(b.empresaId, id)));
   d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: b.nomeArquivo };
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: b.nomeArquivo }) };
+}
+
+export async function gerarPdfBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario } = {}): Promise<BoletimPdf> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoBoletim(b, op, ajustes));
 }
