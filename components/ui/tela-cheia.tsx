@@ -57,9 +57,11 @@ export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, 
  * sozinha ao chegar nele (o cliente, a pesquisa de itens). Com algo digitado nela, a escolha vem antes de salvar.
  */
 export function teclaSalvaTelaCheia(raiz: HTMLElement | null, campo: Element | null): boolean {
-  if (escFechaTelaCheia(raiz)) return true;
+  // A dica do ⓘ (o mouse parado nele ou o F1) só explica: não é uma janela por cima. O Esc continua sendo dela
+  const semA = (fora: (el: Element) => boolean) => escFechaTelaCheia(raiz, { querySelectorAll: (s: string) => [...document.querySelectorAll(s)].filter((el) => !el.matches("[data-dica]") && !fora(el)) as unknown as NodeListOf<Element> });
+  if (semA(() => false)) return true;
   if (!(campo instanceof HTMLInputElement) || !raiz?.contains(campo) || campo.getAttribute("role") !== "combobox" || campo.getAttribute("aria-expanded") !== "true" || campo.value.trim()) return false;
-  return escFechaTelaCheia(raiz, { querySelectorAll: (s: string) => [...document.querySelectorAll(s)].filter((el) => el !== campo && el.getAttribute("role") !== "listbox") as unknown as NodeListOf<Element> });
+  return semA((el) => el === campo || el.getAttribute("role") === "listbox");
 }
 
 const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([hidden]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
