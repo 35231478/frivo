@@ -62,6 +62,21 @@ async function montar(qs = "", { atividades = [ATV] as unknown[], podeCriar = tr
   await esperar();
 }
 
+describe("D-58: a obra na lista de Atividades", () => {
+  it("a linha e o cartão mostram a obra e a etapa; a visita sem obra fica como estava", async () => {
+    const obra = { id: "p1", numero: "OBR-6", titulo: "Edifício Mirante", etapa: "3º andar: evaporadoras" };
+    await montar("", { atividades: [{ ...ATV, obra }, { ...ATV, id: "a2" }] });
+    const linhas = $$("[data-etapa-da-obra]");
+    expect(linhas.map((l) => txt(l))).toEqual(Array(2).fill("OBR-6 · 3º andar: evaporadoras"));
+    expect(linhas[0].title).toBe("OBR-6 Edifício Mirante · 3º andar: evaporadoras");
+  });
+
+  it("o filtro Obra vira etiqueta com X", async () => {
+    await montar("projetoId=p1");
+    expect(txt(document.body)).toContain("Obra: ");
+  });
+});
+
 describe("o alto da lista de Atividades", () => {
   it("uma linha: título, total, busca, Filtros, Mais ações e Nova OS; Ver hoje e Colunas na faixa da tabela; sem Atualizar", async () => {
     await montar("clienteId=c1");

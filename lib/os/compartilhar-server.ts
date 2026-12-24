@@ -2,6 +2,7 @@
  * COMPARTILHAR A OS (parte 6): o "Link da OS" por e-mail ou WhatsApp, com o registro no histórico (para quem foi).
  * A regra de qual link é está em lib/os/ficha/compartilhar; o "Link de Assinatura" é o aceite (lib/os/aceite-server).
  */
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { prisma } from "@/lib/prisma";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -16,7 +17,7 @@ export const TEMPLATE_LINK_OS = "OS_LINK";
 const SELECT_OS = {
   id: true, numero: true, chamadoNumero: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
-  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
+  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
   empresa: { select: { nome: true, nomeFantasia: true } },
 } as const;
 
@@ -75,7 +76,7 @@ export async function compartilharOs(
   const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
   const numeroOs = os.chamadoNumero ?? os.numero;
   const visita = await proximaVisita(ator.empresaId, os.id);
-  const mensagem = mensagemLinkDaOs({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs, empresa, url, tipo: link.tipo, visita });
+  const mensagem = mensagemLinkDaOs({ contato: os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) ? os.contatoOrigem.nome : null, numeroOs, empresa, url, tipo: link.tipo, visita });
   const r: ResultadoCompartilhar = { url, mensagem, whatsappUrl: null, emailEnviado: false, emailPara: null, erroEmail: null };
 
   if (canal === "whatsapp") {

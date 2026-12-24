@@ -47,7 +47,8 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
   const mais = useMaisFiltrosCelular(Number(!!p.filtro) + Number(canceladas) + Number(!!p.cliente));
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
-      <CabecalhoRelatorio id="impostos-notas" titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
+      <CabecalhoRelatorio id="impostos-notas" titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS}
+        acoes={<ExportarRelatorio href={(f) => hrefImpostosNotas(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
@@ -77,7 +78,6 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
           </select>
         </label>
         </div>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefImpostosNotas(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-impostos-notas>

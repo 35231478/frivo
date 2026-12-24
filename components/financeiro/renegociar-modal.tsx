@@ -297,8 +297,8 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
 
           <section className={CARTAO} aria-label="Pagamento">
             <h3 className="font-semibold text-ink" id="rotulo-condicao-reneg">Forma de pagamento</h3>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr_1fr] gap-3 items-end">
-              <div className="inline-flex justify-self-start rounded-lg border border-surface-border p-0.5 bg-surface-alt" role="radiogroup" aria-labelledby="rotulo-condicao-reneg" data-condicao>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr_1fr] gap-3 items-start">
+              <div className="inline-flex justify-self-start sm:mt-6 rounded-lg border border-surface-border p-0.5 bg-surface-alt" role="radiogroup" aria-labelledby="rotulo-condicao-reneg" data-condicao>
                 {([["vista", "À vista"], ["parcelado", "Parcelado"]] as const).map(([k, rotulo]) => (
                   <button key={k} type="button" role="radio" aria-checked={(k === "parcelado") === parcelado} onClick={() => setParcelado(k === "parcelado")}
                     className={`px-3 py-1.5 text-sm rounded-md transition-colors ${(k === "parcelado") === parcelado ? "bg-white shadow-sm text-ink font-semibold" : "text-ink-muted hover:text-ink"}`} data-condicao-opcao={k}>

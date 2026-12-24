@@ -8,7 +8,7 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, type ClienteIA } from "@/lib/ia/assistente";
 import { pedirTextoIA } from "@/lib/ia/texto";
-import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { ehTecnico, type ContextoIA } from "@/lib/ia/base";
 import { opcaoDoPedido, relatoriosDoPedido, type OpcaoRelatorio } from "@/lib/ia/pedido-relatorio";
 
@@ -31,8 +31,8 @@ export async function acharRelatorios(pedido: string, ctx: ContextoIA, cliente?:
   const pelasPalavras = relatoriosDoPedido(pedido, grupos, agora);
   if (pelasPalavras.length || (!cliente && !process.env.ANTHROPIC_API_KEY)) return pelasPalavras;
 
-  const doTeste = await conferirIaNoTeste(ctx.empresaId);
-  if (doTeste) throw new ErroIA(doTeste, 429);
+  const limite = await conferirLimiteIa(ctx.empresaId);
+  if (limite) throw new ErroIA(limite, 429);
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) throw new ErroIA(`Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.`, 429);
   const inicio = Date.now();
   try {
@@ -45,7 +45,7 @@ export async function acharRelatorios(pedido: string, ctx: ContextoIA, cliente?:
     return o ? [o] : [];
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
-    await registrarUso({ ctx, pergunta: pedido, erro: erro.message, duracaoMs: Date.now() - inicio, origem: "relatorio" });
+    await registrarUso({ ctx, pergunta: pedido, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio, origem: "relatorio" });
     throw erro;
   }
 }

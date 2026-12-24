@@ -432,7 +432,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(com10.total - semPmoc.total).toBe(-1); // os avisos do PMOC entram no total do sino
     // quem não vê o PMOC não recebe o aviso (nem no total); a outra empresa não vê os planos desta
     semModulo();
-    expect(await sino()).toMatchObject({ pmocsVencendo: 0, pmocsExpirados: 0, total: com10.total - 2 });
+    expect(await sino()).toMatchObject({ pmocsVencendo: 0, pmocsExpirados: 0, totalGeral: com10.totalGeral - 2 });
     como(permissoesTotais(), "e2");
     expect(await sino()).toMatchObject({ pmocsVencendo: 0, pmocsExpirados: 0 });
   });

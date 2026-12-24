@@ -167,9 +167,17 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local · {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>`,
     botaoLabel: "Acompanhar no portal", botaoVar: "link_portal" },
+  // "Ninguém foi": as horas, o endereço e as fotos registradas da visita (lib/os/comprovante-visita), nas linhas do e-mail
+  { tipo: "COMPROVANTE_VISITA", nome: "Comprovante da visita", assunto: "Registro da visita da OS {{numero_os}} · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o registro da visita da ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
+    botaoLabel: "Ver o relatório e as fotos", botaoVar: "link_documento" },
   // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
   { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
+  // O dia que deu errado: a visita segue no mesmo dia e hora, com outro técnico (só com "Avisar os clientes" marcado)
+  { tipo: "VISITA_OUTRO_TECNICO", nome: "Outro técnico na visita", assunto: "Outro técnico na visita · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> será feita por outro técnico. O dia e a hora não mudam: <strong>{{data_visita}}</strong>.</p>`,
     botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,

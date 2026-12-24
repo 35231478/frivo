@@ -20,6 +20,13 @@ describe("o aviso na ficha", () => {
     expect(html([os(1)])).toContain('href="/ordens/o1"');
     expect(texto(html([1, 2, 3, 4, 5, 6, 7].map(os)))).toMatch(/^7 OS marcadas com este veículo\. .* OS-5 \(28\/12\) e mais 2$/);
   });
+  it("com o botão que passa as de hoje em diante de uma vez, só as atrasadas e as sem data pedem a OS (#2181)", () => {
+    const antes = { osId: "a", numero: "OS-A", dia: "2020-01-02" }, depois = { osId: "d", numero: "OS-D", dia: "2099-01-02" };
+    const frase = (...l: (typeof antes)[]) => texto(renderToStaticMarkup(createElement(AvisoOsMarcadas, { ordens: l, passaJunto: true })));
+    expect(frase(antes, depois)).toMatch(/^2 OS marcadas com este veículo\. Em 1 atrasada ou sem data, troque o veículo na OS\./);
+    expect(frase(depois)).toMatch(/^1 OS marcada com este veículo\. OS-D/);
+    expect(frase(antes)).toMatch(/^1 OS marcada com este veículo\. Troque o veículo na OS\./);
+  });
 });
 
 describe.skipIf(!URL_PG)("as OS marcadas do veículo (PostgreSQL real)", () => {

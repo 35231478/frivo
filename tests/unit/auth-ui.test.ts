@@ -144,7 +144,7 @@ describe("esqueci minha senha", () => {
   const form = async () => { const { EsqueciSenhaForm } = await import("@/components/auth/esqueci-senha-form"); return createElement(EsqueciSenhaForm); };
 
   it("manda o e-mail e mostra a mensagem genérica do servidor", async () => {
-    rotas["POST /api/publico/esqueci-senha"] = { json: { ok: true, mensagem: "Se este e-mail estiver cadastrado, você vai receber…" } };
+    rotas["POST /api/publico/esqueci-senha"] = { json: { ok: true, mensagem: "Se este e-mail estiver cadastrado, o link chega…" } };
     await montar(form);
     await digitar($('input[type="email"]'), " ana@x.com ");
     await enviar();

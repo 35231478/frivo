@@ -32,7 +32,7 @@ export type AtendimentosDasVisitas = Record<string, LinhaDaVisita[] | "erro" | n
  * para o "Precisa de você" e o "N de M feitos" das visitas recolhidas. Recarrega a visita quando o status dela muda,
  * como antes.
  */
-export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: string; status: string }[], tentativa = 0): AtendimentosDasVisitas {
+export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: string; status: string }[], tentativa: number | string = 0): AtendimentosDasVisitas {
   const [dados, setDados] = useState<AtendimentosDasVisitas>({});
   const chave = visitas.map((a) => `${a.id}:${a.status}`).join("|");
   useEffect(() => {

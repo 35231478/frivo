@@ -5,6 +5,8 @@ import Link from "next/link";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { cn } from "@/lib/utils";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import type { Analise, StatusLinha } from "@/lib/folha/importacao";
@@ -159,12 +161,6 @@ export function ImportarPlanilha() {
                 ? <>Serão gravados <strong>{plural(analise.resumo.novos, "colaborador novo", "colaboradores novos")}</strong> e <strong>{plural(analise.resumo.atualizar, "atualização", "atualizações")}</strong>.</>
                 : "Nenhuma linha para gravar."}
             </p>
-            <div className="flex gap-2">
-              <Button type="button" variant="secondary" onClick={recomecar}>Cancelar</Button>
-              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
-                Confirmar importação
-              </Button>
-            </div>
           </div>
         </section>
       )}
@@ -186,6 +182,19 @@ export function ImportarPlanilha() {
           </div>
         </section>
       )}
+
+      <RodapeTelaCheia>
+        <RodapeAcoes>
+          {analise && etapa !== "feito" && (
+            <>
+              <Button type="button" variant="secondary" onClick={recomecar}>Trocar planilha</Button>
+              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
+                Confirmar importação
+              </Button>
+            </>
+          )}
+        </RodapeAcoes>
+      </RodapeTelaCheia>
     </div>
   );
 }

@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
 
   it("05: informar o pagamento da conta da Enel", async () => {
     const p = await preparar("05", "preparar_baixa", (f) => ({ lado: "pagar", quem: trecho(f, /d[ao] (\S+) (?:hoje|hj)/) }), "Informar pagamento");
-    expect(p.linhas).toEqual(["Conta: CP-p2, Enel Energia", "Descrição: Despesa p2", "Valor: R$ 640,00", "Data: 15/12/2026", "Conta de pagamento: Inter PJ", "Forma: a definir"]);
+    expect(p.linhas).toEqual(["Conta: CP-p2, Enel Energia", "Descrição: Despesa p2", "Valor: R$ 640,00", "Situação: Paga (antes: Em aberto)", "Data: 15/12/2026", "Conta de pagamento: Inter PJ", "Forma: a definir"]);
     expect(p.registros).toEqual([{ rotulo: "CP-p2", href: "/financeiro/contas-pagar?conta=p2" }]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Pagamento de R$ 640,00 na CP-p2."]);
@@ -180,7 +180,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
 
   it("06: o cliente pagou no Pix", async () => {
     const p = await preparar("06", "preparar_baixa", (f) => ({ lado: "receber", quem: trecho(f, /^o (.+?) pagou/), valor: numero(f, /os (\d+)/), forma: "PIX" }), "Informar recebimento");
-    expect(p.linhas).toEqual(["Conta: CR-r4, Bom Preço", "Descrição: Mensalidade r4", "Valor: R$ 2.750,00", "Data: 15/12/2026", "Conta de recebimento: Inter PJ", "Forma: Pix"]);
+    expect(p.linhas).toEqual(["Conta: CR-r4, Bom Preço", "Descrição: Mensalidade r4", "Valor: R$ 2.750,00", "Situação: Recebida (antes: Em aberto)", "Data: 15/12/2026", "Conta de recebimento: Inter PJ", "Forma: Pix"]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Recebimento de R$ 2.750,00 na CR-r4."]);
     const c = await receber("r4");
@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
   it("09: pagamento de parte da conta", async () => {
     const p = await preparar("09", "preparar_baixa", (f) => ({ lado: "pagar", quem: trecho(f, /\d+ da (.+?) (?:hoje|hj)/), valor: numero(f, /so (\d+)/) }), "Informar pagamento");
     expect(p.linhas).toContain("Valor: R$ 500,00");
-    expect(p.linhas).toContain("Continua em aberto: R$ 750,00");
+    expect(p.linhas).toContain("Em aberto: R$ 750,00 (antes: R$ 1.250,00)");
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Pagamento de R$ 500,00 na CP-p1. Continua em aberto: R$ 750,00."]);
     const c = await pagar("p1");

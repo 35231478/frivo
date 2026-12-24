@@ -1,3 +1,4 @@
+import { inicioHojeBR } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { calcularMetricas, metricasPorTecnico, type AtividadeBase, type MetricasApp, type PeriodoDias } from "@/lib/metricas-app/painel";
 
@@ -12,7 +13,8 @@ export interface PainelMetricasApp {
  * lib/metricas-app/painel.ts). Tudo pelo `empresaId`: nada de outra empresa entra.
  */
 export async function carregarPainelMetricas(empresaId: string, dias: PeriodoDias, agora = new Date()): Promise<PainelMetricasApp> {
-  const desde = new Date(agora.getTime() - dias * 86_400_000);
+  // Dias inteiros de Brasília, com hoje (a regra dos "Últimos N dias" de lib/periodo): o número não muda ao longo do dia
+  const desde = inicioHojeBR(agora, 1 - dias);
   const linhas = await prisma.atividadeOs.findMany({
     where: { empresaId, status: "CONCLUIDA", concluidaEm: { gte: desde, lte: agora } },
     select: {
