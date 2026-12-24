@@ -141,7 +141,8 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
   const servicos = ordenar(o.servicos);
   const produtos = ordenar(o.produtos);
   const despesas = ordenar(o.despesas ?? []);
-  const v = versaoCliente({ ...o, servicos, produtos, despesas });
+  // Sem imposto a embutir: o grupo que fica como está (o desconto que devolve exatamente o ISS inclusive) sai pelo preço de lista
+  const v = versaoCliente({ ...o, servicos, produtos, despesas, issAliquota: 0 });
   const t = calcularOrcamento({ ...o, servicos, produtos, despesas });
   const precosServ = peloPrecoAprovado(servicos.map(totalDoItem), servicos.map((s) => s.quantidade), { bruto: t.subtotalServicos, aprovado: t.totalServicos }) ?? v.servicos;
   const precosProd = peloPrecoAprovado(produtos.map(totalDoItem), produtos.map((p) => p.quantidade), { bruto: t.subtotalProdutos, aprovado: t.totalProdutos }) ?? v.produtos;

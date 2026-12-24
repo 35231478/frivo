@@ -181,14 +181,19 @@ export interface VersaoCliente {
   despesas: ItemCliente[];
   totalDespesas: number;
   totalGeral: number;
+  /**
+   * O que falta para as linhas fecharem com o total quando nenhuma linha pode levar o centavo (R$): 3 × 199,40 = 598,20
+   * num total de 598,19 dá −0,01. O documento mostra numa linha própria; 0 = as linhas já fecham.
+   */
+  arredondamentoServicos: number;
   /** Havia ISS para embutir (o documento mostra a nota discreta "valores com impostos inclusos") */
   impostosInclusos: boolean;
 }
 
 /**
  * O que o CLIENTE vê: os serviços com o ISS embutido nos preços (proporcional a cada item e ao
- * desconto), sem linha de ISS. As contas fecham: Σ itens = subtotal; subtotal − desconto =
- * total dos serviços com ISS; total geral igual ao interno.
+ * desconto), sem linha de ISS. As contas fecham: quantidade × unitário = total da linha; Σ itens = subtotal;
+ * subtotal − desconto + arredondamento = total dos serviços com ISS; total geral igual ao interno.
  */
 export function versaoCliente(e: EntradaCalculo): VersaoCliente {
   const t = calcularOrcamento(e);
@@ -208,20 +213,51 @@ export function versaoCliente(e: EntradaCalculo): VersaoCliente {
       ...base,
       servicos: e.servicos.map((it, i) => ({ quantidade: num(it.quantidade), valorUnitario: unitarioDoItem(it, totaisServ[i]), valorTotal: totaisServ[i] })),
       subtotalServicos: t.subtotalServicos, descontoServicos: t.descontoServicos, totalServicos: t.totalServicos,
+      arredondamentoServicos: 0,
       impostosInclusos: false,
     };
   }
   // Fator do imposto sobre os serviços líquidos; o subtotal "com imposto" cresce na mesma proporção
   const fator = t.totalServicos / t.servicosLiquidos;
-  const subtotalServicos = t.descontoServicos === 0 ? t.totalServicos : round2(t.subtotalServicos * fator);
-  const descontoServicos = round2(subtotalServicos - t.totalServicos);
-  const valores = repartir(subtotalServicos, totaisServ);
+  const comDesconto = t.descontoServicos > 0;
+  const linhas = linhasQueFecham(comDesconto ? round2(t.subtotalServicos * fator) : t.totalServicos, e.servicos, comDesconto);
+  const subtotalServicos = round2(linhas.reduce((s, l) => s + l.valorTotal, 0));
+  // O total aprovado não muda: o centavo que as linhas não levaram sai no desconto ou, sem ele, em Arredondamento
+  const sobra = round2(subtotalServicos - t.totalServicos);
+  const descontoServicos = comDesconto && sobra > 0 ? sobra : 0;
   return {
     ...base,
-    servicos: e.servicos.map((it, i) => ({ quantidade: num(it.quantidade), valorUnitario: unitarioDoTotal(valores[i], it.quantidade), valorTotal: valores[i] })),
-    subtotalServicos, descontoServicos, totalServicos: t.totalServicos,
+    servicos: linhas, subtotalServicos, descontoServicos, totalServicos: t.totalServicos,
+    arredondamentoServicos: descontoServicos > 0 ? 0 : -sobra || 0,
     impostosInclusos: true,
   };
+}
+
+/** Até aqui a sobra cabe calada numa linha; mais que isso (quantidade grande), aparece em Arredondamento */
+const SOBRA_NA_LINHA = 0.05;
+
+/**
+ * O valor com imposto repartido nas linhas, em que quantidade × unitário é o total da linha (3 × 612,50 = 1.837,50, e não
+ * 1.837,49). A sobra de centavo vai para uma linha que a aceita sem desmentir a conta: a de quantidade 1 ou a de total
+ * digitado (R$ 100,00 em 3 un.). Com desconto, a sobra fica nele, e as linhas não mudam.
+ */
+function linhasQueFecham(alvo: number, itens: ItemCalculo[], comDesconto: boolean): ItemCliente[] {
+  const totais = itens.map(totalDoItem);
+  const valores = repartir(alvo, totais);
+  const digitado = (i: number) => totais[i] !== totalDoUnitario(itens[i].quantidade, itens[i].valorUnitario);
+  const linhas = itens.map((it, i) => {
+    const valorUnitario = unitarioDoTotal(valores[i], it.quantidade);
+    return { quantidade: num(it.quantidade), valorUnitario, valorTotal: digitado(i) ? valores[i] : totalDoUnitario(it.quantidade, valorUnitario) };
+  });
+  const sobra = round2(alvo - linhas.reduce((s, l) => s + l.valorTotal, 0));
+  if (comDesconto || !sobra || Math.abs(sobra) > SOBRA_NA_LINHA) return linhas;
+  const cabe = (l: ItemCliente, i: number) => (l.quantidade === 1 || digitado(i)) && l.valorTotal + sobra > 0;
+  const qual = linhas.reduce((m, l, i) => (cabe(l, i) && (m < 0 || l.valorTotal > linhas[m].valorTotal) ? i : m), -1);
+  if (qual >= 0) {
+    const valorTotal = round2(linhas[qual].valorTotal + sobra);
+    linhas[qual] = { ...linhas[qual], valorTotal, valorUnitario: unitarioDoTotal(valorTotal, linhas[qual].quantidade) };
+  }
+  return linhas;
 }
 
 /**
