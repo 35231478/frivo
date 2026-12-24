@@ -332,6 +332,19 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  // Esc fecha o sino, e o foco volta para o botão dele
+  useEffect(() => {
+    if (!sinoAberto) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      setSinoAberto(false);
+      sinoRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [sinoAberto]);
+
   const total = alertas?.total ?? 0;
   // O número do sino é o total das pendências (lib/alertas/resumo); a notificação por ler acende o ponto
   const naoLidas = alertas?.notificacoes ?? 0;
