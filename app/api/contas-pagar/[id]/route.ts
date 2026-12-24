@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { LABELS_FORMA_PAGAMENTO, formatarMoeda } from "@/lib/utils";
 import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouPagar } from "@/lib/ao-mesmo-tempo/quem-server";
@@ -22,6 +22,8 @@ import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/pro
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
+import { chaveDoDestino, destinoComPix, lerChavePix } from "@/lib/financeiro/chave-pix";
+import { deduzirTipo, mascararChave, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { CANCELAVEL, MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, ehPagaPorInteiro, motivoEdicaoContaPagar, motivoNaoCancelarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
@@ -66,6 +68,7 @@ const camposDaConta = (c: Prisma.ContaPagarGetPayload<{ include: { categoriaFina
   codigoReferencia: { rotulo: "Código de referência", valor: c.codigoReferencia },
   previsaoPagamento: { rotulo: "Previsão de pagamento", valor: c.previsaoPagamento, tipo: "dia" },
   boleto: { rotulo: "Boleto", valor: c.linhaDigitavel },
+  chavePix: { rotulo: "Chave PIX", valor: chaveDoDestino(c.pagamentoDestino) },
   rateio: { rotulo: "Rateio", valor: temRateio(rateio) ? rateio : null, texto: temRateio(rateio) ? "alterado" : "sem rateio", tipo: "rateio" },
 });
 
@@ -167,6 +170,12 @@ async function editar(req: NextRequest, { params }: Params) {
   // Boleto: ausente = não mexe; "" ou null = tira; senão confere os DVs
   const boleto = boletoParaGravar(d.boleto);
   if (!boleto.ok) return NextResponse.json({ erro: boleto.erro }, { status: 400 });
+  // Chave Pix: ausente = não mexe; "" ou null = tira. A do reembolso vem do cadastro do colaborador e não muda aqui
+  const pix = d.chavePix ? lerChavePix(d.chavePix) : null;
+  if (pix && !pix.ok) return erroNoCampo("chavePix", pix.erro);
+  const destinoAtual = (existente.pagamentoDestino ?? null) as DestinoPagamento | null;
+  const chaveAtual = chaveDoDestino(destinoAtual), chaveNova = pix?.ok ? pix.chave : null;
+  const mudaPix = d.chavePix !== undefined && !existente.reembolsoTipo && chaveNova !== chaveAtual;
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -293,9 +302,15 @@ async function editar(req: NextRequest, { params }: Params) {
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
         previsaoPagamento: d.previsaoPagamento === undefined ? undefined : d.previsaoPagamento ? new Date(d.previsaoPagamento.slice(0, 10)) : null,
         ...boleto.dados,
+        ...(mudaPix && { pagamentoDestino: pix?.ok ? destinoComPix(pix, { nome: fornecedor.nome ?? existente.fornecedor, documento: fornecedor.documento ?? existente.fornecedorCnpj }, destinoAtual) as unknown as Prisma.InputJsonValue : Prisma.DbNull }),
       },
     });
     if (linhasNovas) await gravarRateioPagar(tx, { empresaId, contaId: id, linhas: linhasNovas });
+    // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
+    if (mudaPix) await registrarEventoCP({
+      empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
+      detalhe: `Chave PIX: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`,
+    }, tx);
     // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
     await registrarEventoCP({
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,

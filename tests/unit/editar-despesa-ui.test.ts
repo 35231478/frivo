@@ -222,6 +222,16 @@ describe("Editar despesa no formulário comum", () => {
     expect(puts()[0].corpo).toMatchObject({ boleto: BOLETO, previsaoPagamento: "2026-12-18" });
   });
 
+  it("a chave Pix de quem recebe fica abaixo da forma; a chave que não existe não vai ao servidor", async () => {
+    await editar({ chavePix: null });
+    await digitar($('[data-campo-nome="chavePix"] input'), "123.456");
+    await clicar($("[data-salvar]"));
+    expect(puts()).toHaveLength(0);
+    await digitar($('[data-campo-nome="chavePix"] input'), "contas@fornecedor.exemplo");
+    await clicar($("[data-salvar]"));
+    expect(puts()[0].corpo).toMatchObject({ chavePix: "contas@fornecedor.exemplo" });
+  });
+
   it("a aba Anexo mostra os arquivos da conta (gravam na hora)", async () => {
     await editar();
     expect(chamadas.some((c) => c.url === "/api/contas-pagar/cp1/anexos")).toBe(true);

@@ -7,8 +7,11 @@ import { InputData } from "@/components/ui/input-data";
 import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
+import { CampoChavePix } from "@/components/financeiro/campo-chave-pix";
+import { lerChavePix } from "@/lib/financeiro/chave-pix";
 import { CampoObra } from "@/components/financeiro/lancamento/nova-despesa";
 import { FormLancamento, type CamposDaConta, type EdicaoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
 import {
   AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, ocorrenciasValidas, type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
@@ -44,6 +47,8 @@ export interface ContaDoEditar {
   codigoReferencia: string | null;
   observacao: string | null;
   linhaDigitavel: string | null;
+  /** A chave Pix de quem recebe; ausente = a conta não aceita aqui (reembolso: a chave é a do cadastro do colaborador) */
+  chavePix?: string | null;
   projetoId: string | null;
   rateio: LinhaRateio[];
   recorrenciaId: string | null;
@@ -92,6 +97,8 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
   }, [focoBoleto]);
   const [projetoId, setProjetoId] = useState(conta.projetoId ?? "");
   const [boleto, setBoleto] = useState(conta.linhaDigitavel ?? "");
+  const [chavePix, setChavePix] = useState(conta.chavePix ?? "");
+  const comPix = (e: { forma: string }) => conta.chavePix !== undefined && (e.forma === "PIX" || !!conta.chavePix);
   const [previsao, setPrevisao] = useState(conta.previsaoPagamento ?? "");
   // A conta de uma repetição: o alcance do ajuste é escolha, não suposição. A paga em parte muda só ela.
   const daRecorrencia = !!conta.recorrenciaId;
@@ -165,16 +172,20 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
         ),
         // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
         abaixoDaForma: (e) => (
-          <div id="boleto" className="max-w-xl scroll-mt-20">
-            <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
+          <div className="space-y-4">
+            {comPix(e) && <div className="max-w-xl"><CampoChavePix valor={chavePix} onChange={setChavePix} fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? null} /></div>}
+            <div id="boleto" className="max-w-xl scroll-mt-20">
+              <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
+            </div>
           </div>
         ),
       }}
-      validarEncaixes={() => {
+      validarEncaixes={(e) => {
         const c: Record<string, string> = {};
         if (conta.paga) return c;
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
         if (boleto.replace(/\D/g, "")) { const b = lerBoleto(boleto); if (!b.ok) c.boleto = `Boleto: ${b.erro}`; }
+        if (comPix(e) && chavePix.trim()) { const k = lerChavePix(chavePix); if (!k.ok) c.chavePix = k.erro; }
         if (pedeTermino && !ocorrenciasValidas(Number(ocorrenciasFim))) c.ocorrencias = MSG_TERMINO_INVALIDO;
         return c;
       }}
@@ -183,6 +194,7 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
         ...((conta.contraparteTravada || (conta.fornecedorTexto && !e.contraparteId)) && { fornecedorId: undefined, tecnicoId: undefined }),
         ...(conta.aceitaObra && { projetoId: projetoId || null }),
         boleto: boleto.trim() || null,
+        ...(comPix(e) && { chavePix: chavePix.trim() || null }),
         previsaoPagamento: previsao || null,
         ...(daRecorrencia && !jaPagaEmParte && { escopo }),
         ...(pedeTermino && { ocorrencias: Number(ocorrenciasFim) }),
