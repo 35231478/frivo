@@ -308,8 +308,8 @@ export default async function OrcamentosPage({
           />
         </div>
         {/* Sem nenhum, o cabeçalho da tabela continua à vista, como no Conta Azul */}
-        {orcamentos.length === 0 && (temFiltro(sp)
-          ? <SemResultado busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
+        {orcamentos.length === 0 && (temFiltro(sp, ["tipo"])
+          ? <SemResultado filtros={["tipo"]} busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
           : periodo.tipo !== "todos"
             ? <SemResultado frase={`Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}.`} acao={<><VerTodoPeriodo />{podeCriar && novoNoVazio}</>} />
             : <PrimeiraVez frase="Nenhum orçamento cadastrado." acao={podeCriar && novoNoVazio} />)}

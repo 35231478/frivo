@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
 import { BOTAO, Quadro, SemPermissao, type Marcas, type QUEM_LIBERA } from "./sem-dado-quadro";
 
 /** Tira do endereço a pesquisa e os filtros; aba, ordem e período ficam (lib/listagem/tem-filtro.ts) */
-export function LimparDoEndereco({ rotulo }: { rotulo: string }) {
+export function LimparDoEndereco({ rotulo, filtros }: { rotulo: string; /** eFiltro › daTela */ filtros?: readonly string[] }) {
   const router = useRouter();
   const caminho = usePathname();
   const sp = useSearchParams();
-  if (![...sp.keys()].some((k) => eFiltro(k))) return null;
+  if (![...sp.keys()].some((k) => eFiltro(k, filtros))) return null;
   function limpar() {
-    const fica = new URLSearchParams([...sp.entries()].filter(([k]) => !eFiltro(k) && k !== "pagina"));
+    const fica = new URLSearchParams([...sp.entries()].filter(([k]) => !eFiltro(k, filtros) && k !== "pagina"));
     router.replace(fica.size ? `${caminho}?${fica}` : caminho, { scroll: false });
   }
   return <button type="button" onClick={limpar} className={BOTAO} data-limpar-sem-resultado>{rotulo}</button>;
