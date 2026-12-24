@@ -52,16 +52,9 @@ const configuracaoSchema = z.object({
   clienteWhatsappObrigatorio: z.boolean().optional(),
   clienteTelefoneObrigatorio: z.boolean().optional(),
   clienteCepObrigatorio: z.boolean().optional(),
-  clienteRtObrigatorio: z.boolean().optional(),
-  clienteArtObrigatorio: z.boolean().optional(),
   clienteExigirUnidade: z.boolean().optional(),
-  clienteExigirDocumento: z.boolean().optional(),
-  osExigirFoto: z.boolean().optional(),
-  osPermitirSemContrato: z.boolean().optional(),
   // A19: o "Em andamento" ao vivo nas telas do escritório
   osAndamentoAoVivo: z.boolean().optional(),
-  osExigirQuestionario: z.boolean().optional(),
-  osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),
   // Lote 8: a garantia do serviço, em dias contados da conclusão da OS
   garantiaServicoDias: z.number({ invalid_type_error: "Informe os dias da garantia." }).int("Use um número inteiro de dias.")
@@ -123,13 +116,6 @@ const configuracaoSchema = z.object({
       const r = v === null ? null : lerRegrasSituacao(v);
       return !r || regrasSituacaoNoPadrao(r) ? Prisma.DbNull : (r as unknown as Prisma.InputJsonObject);
     }),
-  notifEmailAbrirOs: z.boolean().optional(),
-  notifEmailConcluirOs: z.boolean().optional(),
-  notifWhatsappAbrirOs: z.boolean().optional(),
-  notifWhatsappConcluirOs: z.boolean().optional(),
-  mostrarMapa: z.boolean().optional(),
-  mostrarDistancia: z.boolean().optional(),
-  mostrarTecnicoProximo: z.boolean().optional(),
   // Caçada CF4-3: a cor do portal é #RRGGBB (antes "azul" gravava e o portal ficava sem a cor); as boas-vindas têm teto
   portalCorPrimaria: z.string().trim().regex(/^#[0-9a-f]{6}$/i, "Cor do portal: use o formato #RRGGBB.").nullable().optional(),
   portalLogo: z.string().nullable().optional(),
@@ -220,12 +206,28 @@ const configuracaoSchema = z.object({
 /**
  * "Exigir assinatura do cliente na OS" saiu da tela (não fazia nada: o aceite do cliente cobre), e
  * "Corrigir maiúsculas e minúsculas ao digitar" também (anotação 07/12: o texto fica como foi digitado).
+ * Os outros nunca tiveram quem os lesse: sem tela e sem efeito.
  * As colunas continuam no banco, então os campos são tirados do que sai — e do que chega, porque uma
  * tela aberta antes da atualização ainda manda a configuração inteira de volta, com eles dentro.
  */
-const semCampoMorto = <T extends { osExigirAssinatura?: unknown; corrigirDigitacao?: unknown }>(
-  { osExigirAssinatura: _semUso, corrigirDigitacao: _semCorrecao, ...resto }: T,
-) => resto;
+type CampoMorto = "osExigirAssinatura" | "corrigirDigitacao"
+  | "clienteRtObrigatorio" | "clienteArtObrigatorio" | "clienteExigirDocumento"
+  | "osExigirFoto" | "osPermitirSemContrato" | "osExigirQuestionario" | "osPermitirEdicaoConcluida"
+  | "notifEmailAbrirOs" | "notifEmailConcluirOs" | "notifWhatsappAbrirOs" | "notifWhatsappConcluirOs"
+  | "mostrarMapa" | "mostrarDistancia" | "mostrarTecnicoProximo";
+const semCampoMorto = <T extends { [K in CampoMorto]?: unknown }>({
+  osExigirAssinatura: _semUso, corrigirDigitacao: _semCorrecao,
+  clienteRtObrigatorio: _rt, clienteArtObrigatorio: _art, clienteExigirDocumento: _documento,
+  osExigirFoto: _foto, osPermitirSemContrato: _semContrato, osExigirQuestionario: _questionario, osPermitirEdicaoConcluida: _edicao,
+  notifEmailAbrirOs: _emailAbrir, notifEmailConcluirOs: _emailConcluir, notifWhatsappAbrirOs: _whatsAbrir, notifWhatsappConcluirOs: _whatsConcluir,
+  mostrarMapa: _mapa, mostrarDistancia: _distancia, mostrarTecnicoProximo: _proximo,
+  ...resto
+}: T) => resto;
+
+/** O que a tela do Portal mostra: quem só visualiza Configurações lê o valor da empresa, nunca o padrão */
+const CAMPOS_DO_PORTAL = new Set([
+  "portalCorPrimaria", "portalLogo", "portalBoasVindas", "portalAceiteObrigatorio", "preventivaToleranciaDias", "portalVideosPorChamado", "portalVideosPorDia",
+]);
 
 export async function GET() {
   const session = await auth();
@@ -241,11 +243,13 @@ export async function GET() {
     });
   }
 
-  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente
+  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente.
+  // Com Configurações › visualizar, também os campos da tela do Portal (ela abre em leitura)
   const { permissoes, role } = session.user!;
   const { id, ...tudo } = semCampoMorto(config);
   if (pode(permissoes, "configuracoes", "gerenciar", role)) return NextResponse.json({ id, ...tudo });
-  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente"))) });
+  const vePortal = pode(permissoes, "configuracoes", "visualizar", role);
+  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente") || (vePortal && CAMPOS_DO_PORTAL.has(campo)))) });
 }
 
 export async function PUT(req: NextRequest) {

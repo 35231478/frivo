@@ -84,6 +84,21 @@ describe("Configurações › Portal do cliente", () => {
     expect(puts()[0].corpo).toMatchObject({ portalVideosPorChamado: 3, portalVideosPorDia: 7 });
   });
 
+  it("Voltar ao padrão preenche também os dois limites de vídeo, e só o Salvar grava", async () => {
+    leitura = { status: 200, corpo: { portalVideosPorChamado: 3, portalVideosPorDia: 7, preventivaToleranciaDias: 5 } };
+    await abrir();
+    await clicar("[data-voltar-ao-padrao]");
+    expect([$<HTMLInputElement>("[data-videos-chamado]")!.value, $<HTMLInputElement>("[data-videos-dia]")!.value]).toEqual(["5", "10"]);
+    expect(puts()).toHaveLength(0);
+    await clicar("[data-salvar-portal]");
+    expect(puts()[0].corpo).toMatchObject({ portalVideosPorChamado: 5, portalVideosPorDia: 10, preventivaToleranciaDias: 0 });
+  });
+
+  it("quem só visualiza vê o que a empresa escolheu, não o padrão", async () => {
+    await abrir(montarPermissoes({ configuracoes: ["visualizar"] }));
+    expect($<HTMLInputElement>("[data-config-tolerancia-preventiva] input")!.value).toBe("5");
+  });
+
   it("sem conexão ao salvar: avisa (antes ficava mudo)", async () => {
     gravacao = "offline";
     await abrir();
