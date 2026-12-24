@@ -288,7 +288,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await tela();
     await marcar(TODAS);
     await abrirAcao("valor");
-    expect(resumo()).toBe("2 serão alteradas, 4 ignoradas (2 recebida · 1 boleto emitido: cancele o boleto para mudar · 1 já tem recebimento: o valor não muda)");
+    expect(resumo()).toBe("2 serão alteradas, 4 ignoradas (2 recebidas · 1 boleto emitido: cancele o boleto para mudar · 1 já tem recebimento: o valor não muda)");
     await clicar($("[data-confirmar-lote]"));
     expect(erroNoCampo()).toBe("Informe o novo valor, maior que zero.");
     await digitar($("[data-valor-lote]"), "0,50");

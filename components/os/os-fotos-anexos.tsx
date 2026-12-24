@@ -610,7 +610,7 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-ink">Legenda <span className="text-atrasado" aria-hidden="true">*</span></span>
           <Input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} required aria-required="true" autoFocus
-            error={tentou && !valida} data-legenda-nova onKeyDown={(e) => { if (e.key === "Enter") salvar(); }} />
+            error={tentou && !valida} data-legenda-nova onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); salvar(); } }} />
           <span className="block text-xs text-ink-muted text-right tabular-nums">{legenda.length}/{LEGENDA_MAX}</span>
         </label>
         {(erro || (tentou && !valida)) && (

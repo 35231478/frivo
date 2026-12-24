@@ -323,7 +323,7 @@ export interface ResumoLote {
   ignoradas: ItemLote[];
   /** Soma do saldo das elegíveis (o que a baixa vai registrar) */
   total: number;
-  /** Quantas por motivo, para o resumo curto ("2 já recebidas · 1 cancelada") */
+  /** Quantas por motivo, para o resumo curto ("2 já foram recebidas · 1 cancelada") */
   porMotivo: { motivo: string; n: number }[];
 }
 export function resumoLote(itens: { id: string; numero: string; motivo: string | null; saldo: number }[]): ResumoLote {
@@ -338,9 +338,29 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
-/** "1 já foi recebida · 2 cancelada": quantas por motivo, sem repetir "conta" */
+/**
+ * O motivo é escrito para uma conta ("já foi recebida", "não está agendada"); com mais de uma, o verbo e a situação vão
+ * para o plural. O que não muda com a quantidade ("sem boleto emitido", "em perda") fica como está.
+ */
+const NO_PLURAL: [RegExp, string][] = [
+  [/^já existe um boleto emitido para esta conta/, "já têm boleto emitido"],
+  [/^(já )?foi ([a-zà-ú]+)/, "$1foram $2s"],
+  [/^((?:já|não) )está (agendada|cancelada)/, "$1estão $2s"],
+  [/^((?:já|não) )está /, "$1estão "],
+  [/^(já )?tem /, "$1têm "],
+  [/^recebida\/cancelada /, "recebidas/canceladas "],
+  [/^(já )?(recebida|cancelada|paga|pago|parcelada|renegociada)(?=[ :]|$)/, "$1$2s"],
+  [/não tem (?=pagamento|recebimento)/, "não têm "],
+  [/não pode ser (excluída|cancelada)/, "não podem ser $1s"],
+  [/^([^:]*) não (muda|recebe|emite)(?= |:|$)/, "$1 não $2m"],
+];
+const motivoCurto = (motivo: string, n: number) => {
+  const um = motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, "").toLowerCase();
+  return n === 1 ? um : NO_PLURAL.reduce((t, [de, para]) => t.replace(de, para), um);
+};
+/** "1 já foi recebida · 2 canceladas": quantas por motivo, sem repetir "conta" */
 export const textoIgnoradas = (porMotivo: { motivo: string; n: number }[]) =>
-  porMotivo.map((m) => `${m.n} ${m.motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, "").toLowerCase()}`).join(" · ");
+  porMotivo.map((m) => `${m.n} ${motivoCurto(m.motivo, m.n)}`).join(" · ");
 
 /**
  * O aviso do canto depois do lote (como no Conta Azul, sem janela para fechar): o que foi feito, com a soma quando há, e
