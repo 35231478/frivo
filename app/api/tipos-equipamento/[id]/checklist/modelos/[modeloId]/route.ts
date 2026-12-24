@@ -20,10 +20,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, modeloId } = await params;
   const empresaId = guard.session.user!.empresaId;
   const modelo = await prisma.checklistModelo.findFirst({ where: { id: modeloId, empresaId, tipoEquipamentoId: id }, select: { id: true, tiposOsIds: true } });
-  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = editarSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
 
   if ("ativo" in d) {

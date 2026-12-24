@@ -194,7 +194,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     await prisma.veiculo.create({ data: { id: "vF", empresaId: "e1", placa: "RTA4F21", modelo: "Strada" } });
     const base = { placa: "RTA4F21", modelo: "Strada", documentos: [] };
     como(montarPermissoes({ veiculos: ["visualizar", "gerenciar"] }));
-    expect(await rota("api/veiculos/[id]", "PUT", { ...base, status: "INATIVO", motivoInativacao: "Vendido" }, { id: "vF" })).toEqual({ status: 403, json: { erro: "Sem permissão para inativar veículos" } });
+    expect(await rota("api/veiculos/[id]", "PUT", { ...base, status: "INATIVO", motivoInativacao: "Vendido" }, { id: "vF" })).toEqual({ status: 403, json: { erro: "Sem permissão para inativar veículos. Fale com o administrador." } });
     expect((await prisma.veiculo.findUnique({ where: { id: "vF" } })).status).toBe("ATIVO");
 
     como();
@@ -264,7 +264,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     sessao.atual = null;
     expect((await rota("api/tecnicos", "GET")).status).toBe(401);
     como(montarPermissoes({ estoque: ["visualizar", "gerenciar"], relatorios: ["visualizar"] }));
-    expect(await rota("api/tecnicos", "GET")).toEqual({ status: 403, json: { erro: "Sem permissão para esta ação" } });
+    expect(await rota("api/tecnicos", "GET")).toEqual({ status: 403, json: { erro: "Sem permissão para esta ação. Fale com o administrador." } });
     for (const [modulo, acao] of [["equipes", "visualizar"], ["ordens", "visualizar"], ["calendario", "visualizar"], ["pmoc", "visualizar"], ["contratos", "visualizar"], ["veiculos", "visualizar"], ["financeiro", "visualizar"], ["orcamentos", "visualizar"]] as const) {
       como(montarPermissoes({ [modulo]: [acao] }));
       const r = await rota("api/tecnicos", "GET");

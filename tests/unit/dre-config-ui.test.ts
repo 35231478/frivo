@@ -112,7 +112,7 @@ describe("Configurar DRE: a tela", () => {
   });
 
   it("nome repetido e erro da rota aparecem no rodapé e a tela continua aberta; Restaurar padrão desfaz", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ erro: "Sem permissão." }), { status: 403 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: 403 }));
     vi.stubGlobal("fetch", fetchMock);
     await montar();
     const enviar = () => act(async () => { $("#configurar-dre")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
@@ -124,7 +124,7 @@ describe("Configurar DRE: a tela", () => {
     await clicar($("[data-restaurar-padrao]"));
     expect(itens()).toHaveLength(16);
     await enviar();
-    expect(txt($("[data-erro-configurar]"))).toBe("Sem permissão.");
+    expect(txt($("[data-erro-configurar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(nav.push).not.toHaveBeenCalled();
   });
 });

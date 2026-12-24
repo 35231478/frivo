@@ -15,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id } = await params;
@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     limiteDoCliente(empresaId, id), locaisDoCliente(empresaId, id),
     prisma.cliente.findFirst({ where: { id, empresaId }, select: { portalAutogestao: true } }),
   ]);
-  if (!limite) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!limite) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ...limite, locais, autogestao: cliente?.portalAutogestao === true });
 }
 
@@ -36,7 +36,7 @@ const limiteSchema = z.object({
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id } = await params;
@@ -45,14 +45,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (semPortal) return semPortal;
 
   const parsed = limiteSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos", campo: "limite" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: "limite" }, { status: 400 });
   const { limite, autogestao } = parsed.data;
   // Por empresa: um id de cliente de outra empresa não muda nada (404)
   const { count } = await prisma.cliente.updateMany({
     where: { id, empresaId },
     data: { ...(limite !== undefined ? { portalLimiteAcessos: limite } : {}), ...(autogestao !== undefined ? { portalAutogestao: autogestao } : {}) },
   });
-  if (!count) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!count) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   // Baixar o limite não tira o acesso de ninguém: só não entra ninguém novo até liberar vaga. Desligar a autogestão
   // não tira ninguém: só o Administrador deixa de ver "Pessoas" no portal
   const [situacao, cliente] = await Promise.all([

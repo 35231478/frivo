@@ -9,7 +9,7 @@ import { gravarPreferenciaEmailDe, lerPreferenciaEmailDe } from "@/lib/notificac
  */
 export async function GET() {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const pref = await lerPreferenciaEmailDe(u.id);
   return NextResponse.json(tiposEmailDoUsuario(u.permissoes, u.role).map((t) => ({ id: t.id, rotulo: t.rotulo, dica: t.dica, ligado: emailLigado(pref, t.id) })));
@@ -18,7 +18,7 @@ export async function GET() {
 /** PUT { TIPO: boolean, … }: liga/desliga; tipos que a pessoa não recebe são ignorados. */
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   await gravarPreferenciaEmailDe(u.id, tiposEmailDoUsuario(u.permissoes, u.role), lerPreferenciaEmail(await req.json().catch(() => null)));
   return NextResponse.json({ ok: true });

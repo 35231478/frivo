@@ -17,7 +17,7 @@ const schema = z.object({
   motivo: z.string().max(500).optional().nullable(),
   /** RECUPERAR: o que o cliente pagou (sem valor = o saldo inteiro) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().refine(diaQueExiste, "Data do recebimento inválida").optional().nullable(),
+  data: z.string().refine(diaQueExiste, "Data do recebimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
 });

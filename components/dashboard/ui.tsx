@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { MenuPainel, type ItemMenuPainel } from "@/components/dashboard/menu-painel";
 import { cn } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Peças da Visão geral (18/12, hierarquia do Conta Azul): o título da seção com a ação à direita, o cartão branco do
@@ -69,14 +70,10 @@ export function Painel({ id, titulo, children, className, link, menu = [] }: {
   );
 }
 
-export function Vazio({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink-muted text-center py-6">{children}</p>;
-}
-
 export function BlocoComErro({ id, titulo }: { id: string; titulo: string }) {
   return (
     <Painel id={id} titulo={titulo}>
-      <p className="text-sm text-ink-muted py-4 text-center">Não foi possível carregar agora.</p>
+      <ErroAoCarregar compacto oque="este bloco" />
     </Painel>
   );
 }

@@ -6,10 +6,10 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { filtrosDaAgenda } from "@/lib/portal/agenda-filtros";
 import { textoTecnicosDaOs, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
-import { CalendarDays, CheckCircle2 } from "lucide-react";
-import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { servicoParaOCliente } from "@/lib/portal/inicio";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const LIMITE_PROXIMAS = 50;
 const LIMITE_HISTORICO = 30;
@@ -24,7 +24,7 @@ const ATIVIDADES_TECNICOS = {
   },
 };
 
-export const metadata: Metadata = { title: "Portal — Agenda" };
+export const metadata: Metadata = { title: "Portal · Agenda" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalAgenda(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
@@ -96,12 +96,12 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
       )}
 
       <PortalSecao titulo="Próximas visitas" apoio={proximas.length || undefined} corpo="lista" data-agenda-proximas>
-        {proximas.length === 0 ? <PortalVazio compacto icone={CalendarDays} titulo="Nenhuma visita agendada" /> : proximas.map((o) => linha(o, <span className="font-medium text-ink tabular-nums">{formatarData(o.previsaoConclusao)}</span>))}
+        {proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita agendada." /> : proximas.map((o) => linha(o, <span className="font-medium text-ink tabular-nums">{formatarData(o.previsaoConclusao)}</span>))}
         {proximas.length >= LIMITE_PROXIMAS && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_PROXIMAS} próximas.</p>}
       </PortalSecao>
 
       <PortalSecao titulo="Visitas realizadas" corpo="lista" data-agenda-realizadas>
-        {historico.length === 0 ? <PortalVazio compacto icone={CheckCircle2} titulo="Nenhuma visita registrada" /> : historico.map((o) => linha(o, <span className="text-xs text-ink-muted tabular-nums">{formatarDataHora(o.dataConclusao)}</span>))}
+        {historico.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita registrada." /> : historico.map((o) => linha(o, <span className="text-xs text-ink-muted tabular-nums">{formatarDataHora(o.dataConclusao)}</span>))}
         {historico.length >= LIMITE_HISTORICO && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_HISTORICO} últimas. As anteriores estão em Chamados, aba Concluídos.</p>}
       </PortalSecao>
     </div>

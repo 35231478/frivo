@@ -138,7 +138,7 @@ describe("o seletor na tela", () => {
     expect($("[data-sugestoes-equipamento]")).toBeNull();
     expect($$("[data-opcao-equipamento]").map((b) => b.getAttribute("data-opcao-equipamento"))).toEqual(["eR", "sem"]);
     await digitarBusca("cozinha");
-    expect(txt($("[data-busca-vazia]"))).toBe("Nenhum equipamento encontrado");
+    expect(txt($("[data-busca-vazia]"))).toBe("Nenhum resultado para “cozinha”.Limpar pesquisa");
     expect($("[data-opcao-equipamento='sem']")).not.toBeNull();
   });
 

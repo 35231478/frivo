@@ -107,7 +107,7 @@ describe.skipIf(!URL_PG)("Leva 7A — Estoque (PostgreSQL real)", () => {
     como(montarPermissoes({ estoque: ["visualizar", "separar"] }));
     const r = await lancar("p1", { operacao: "ENTRADA", quantidade: 10 });
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para esta ação");
+    expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await movimentos()).toHaveLength(0);
     expect(await saldo()).toBe(0);
   });
@@ -210,7 +210,7 @@ describe.skipIf(!URL_PG)("Leva 7A — Estoque (PostgreSQL real)", () => {
     const antes = await saldo();
     const r = await separar("os1", [{ id: "m1", quantidade: 4 }]);
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para esta ação");
+    expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     const m = await prisma.osMaterial.findUnique({ where: { id: "m1" } });
     expect(Number(m.quantidadeSeparada)).toBe(0);
     expect(m.estadoSeparacao).toBeNull();

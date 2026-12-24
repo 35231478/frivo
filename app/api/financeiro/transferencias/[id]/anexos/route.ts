@@ -9,7 +9,7 @@ import { SELECT_ANEXO_TRANSFERENCIA, anexoTransferenciaParaView, anexosDaTransfe
 
 type Params = { params: Promise<{ id: string }> };
 
-const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Transferência não encontrada." }, { status: 404 });
+const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Transferência não encontrada. Atualize a página." }, { status: 404 });
 
 /** Os anexos da transferência (só os dados; o arquivo sai em /anexos/[anexoId]). De outra empresa: 404. */
 export async function GET(_: NextRequest, { params }: Params) {

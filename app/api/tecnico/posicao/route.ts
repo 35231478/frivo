@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   // CHAT-1.2: o app falou com o servidor (a presença que o escritório vê; a posição em si não entra na linha)
   await registrarContato(guard.session.user.id);
   const parsed = envioPosicoesSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Posição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Posição inválida. Atualize a página e tente de novo." }, { status: 400 });
   const { user } = guard.session;
   const tecnico = await tecnicoDaSessao(guard.session);
   // Usuário sem técnico ligado não aparece no mapa: nada a gravar (e nada a tentar de novo)

@@ -163,8 +163,8 @@ describe("aceite do cliente: a prova e os textos", () => {
     expect(tpl).toMatchObject({ botaoLabel: "Ver o relatório e confirmar", botaoVar: "link_documento" });
     const vars = { empresa_nome: "Clima Total", cliente_nome: "Hospital Santa Clara", numero_os: "OS-123" };
     // QA-17: o número que já traz "OS-" não sai dobrado ("da OS OS-123")
-    expect(substituirVariaveis(tpl.assunto, vars)).toBe("Confirme o serviço da OS-123 — Clima Total");
-    expect(substituirVariaveis(tpl.assunto, { ...vars, numero_os: "4471" })).toBe("Confirme o serviço da OS 4471 — Clima Total");
+    expect(substituirVariaveis(tpl.assunto, vars)).toBe("Confirme o serviço da OS-123 · Clima Total");
+    expect(substituirVariaveis(tpl.assunto, { ...vars, numero_os: "4471" })).toBe("Confirme o serviço da OS 4471 · Clima Total");
     const corpo = substituirVariaveis(tpl.corpo, vars);
     expect(corpo).toContain("Hospital Santa Clara");
     expect(corpo).toContain("OS-123");
@@ -203,7 +203,7 @@ describe("aceite do cliente: as pendências do portal e o gate do novo chamado",
     expect(gateDoChamado({ obrigatorio: true, pendentes: 1, emergencia: true })).toBe("EMERGENCIA");
     expect(gateDoChamado({ obrigatorio: true, pendentes: 9, emergencia: true })).toBe("EMERGENCIA");
     expect(gateDoChamado({ obrigatorio: true, pendentes: -1 })).toBe("LIVRE");
-    expect(MSG_GATE).toBe("Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.");
+    expect(MSG_GATE).toBe("Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.");
   });
 });
 

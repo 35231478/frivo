@@ -11,7 +11,7 @@ export async function contextoDaRenegociacao(empresaId: string, clienteId: strin
     where: { id: clienteId, empresaId },
     select: { id: true, nome: true, nomeFantasia: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, reguaCobrancaAtiva: true, whatsappFaturamento: true, celular: true, telefone: true },
   });
-  if (!cliente) throw new ErroConta(404, "Cliente não encontrado.");
+  if (!cliente) throw new ErroConta(404, "Cliente não encontrado. Atualize a página.");
   const [empresa, bancos, bloqueio, emailAtivo, emails, encargos] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
