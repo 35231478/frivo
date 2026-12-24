@@ -1,36 +1,29 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. AL, AM e AN já estão na master (#2234, commit `56285db56`). Na fila, nesta ordem: AO + AP + AQ, AR e AS.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AQ já está tudo na master (#2234, commit `56285db56`, e #2235, commit `cf09742a2`). Na fila, nesta ordem: AR, AS e AT.
 
 ## Situação
 
 | Pacote | PRs | Ramo | Ponta | Vai para a master em |
 |---|---|---|---|---|
 | AL, AM e AN | 95 | `claude/pacote-fila-24-12-an` | `c2d9edb66` | #2234, já na master |
-| AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235 |
-| AP | 21 | `claude/soma-ap` | `80da4579b` | #2235 |
-| AQ | 13 | `claude/soma-aq` | `547d95605` | #2235 |
-| AR | 28 | `claude/soma-ar` | a ponta do ramo | PR próprio, sobre o #2235 |
-| AS | 22 | `claude/soma-as` | a ponta do ramo | sem PR ainda |
+| AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235, já na master |
+| AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
+| AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
+| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `4c18e0de3` | #2286, com a CI rodando |
+| AS | 22 | `claude/soma-as` | `8eb888a7b` | sem PR ainda |
+| AT | 15 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
-- **#2235 (AO + AP + AQ):** ramo `claude/pacote-fila-24-12-aq`, base já em `master`. Não recebe mais push: conserto novo vai para o AR.
-- **AR e AS:** cada ramo já contém os anteriores.
+- **AR, AS e AT:** cada ramo já contém os anteriores.
 
 ## O que já passou e o que falta testar
-
-### AO + AP + AQ (#2235)
-
-- **Passou na CI, na ponta `547d95605`:** suíte inteira (8 de 8 partes), tipos e build. O robô ainda rodava.
-- **AO, em outra nuvem:** suíte sem banco inteira e 9 de 12 partes com banco. As falhas já estão corrigidas na ponta.
-- **AO, orçamentos:** roteiro clicado em 1440 e 390, com o mesmo total no link, no PDF, na OS, na venda, na obra e na fatura.
-- **AP, em outra nuvem:** build e telas em 1440 e 390.
-- **Falta:** conferir as telas do AQ em 1440 e 390 (sessão Detalhe do lançamento).
 
 ### AR
 
 - **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228. A ponta `711193fc5` do #2022 também está nele.
 - **Passou:** tipos do projeto inteiro sem erro, as travas do projeto e os testes ligados aos arquivos mudados (6.890 sem banco e 1.249 com banco).
-- **Em teste:** suíte inteira, dividida em quatro partes entre quatro nuvens, e telas em 1440 e 390. As correções chegam em `claude/soma-ar-correcoes`.
+- **Suíte inteira:** fica por conta da CI do #2286. Fora dela, cerca de 350 arquivos de um quarto da suíte passaram, e outra nuvem segue com outro quarto.
+- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato e fatura iguais aos prints. Conciliação, Frivo IA e ficha da OS em conferência. As correções chegam em `claude/soma-ar-correcoes`.
 - **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
 
 ### AS
@@ -39,11 +32,24 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189), #2238, #2242 e #2245 (em ajuste em Cadastros).
 - **Passou:** os 73 arquivos de teste sem banco que os PRs mudaram, os testes de comissão com banco, as travas de linguagem e de empresa em toda consulta. Os tipos do código deram dois erros, já corrigidos; os testes com banco dos PRs e as outras travas seguem rodando.
 - **Falta:** suíte inteira, build e telas.
+- **Em teste, na sessão do AO:** suíte sem banco, build e documento do PMOC.
 - **Olhar primeiro:**
   - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
   - comissão do técnico: regra inativada não apaga a prevista (#2246), agora com a leitura em lote do AQ;
   - documento do PMOC de um local só: o contato responsável sai uma vez (#2237);
   - listas de Configurações: Marcas, Unidades, Locais de estoque e Categorias de produto seguem o botão Ações do Conta Azul, e as demais têm Editar e Excluir na linha (#2251).
+
+### AT
+
+- **PRs, na ordem:** #2257, #2258, #2260, #2261, #2262, #2273, #2263, #2264, #2265, #2269, #2266, #2267, #2268, #2271 e #2272.
+- **Fora até novo aviso:** #2259 (em correção) e #2270 (espera decisão do dono do produto).
+- **Conflitos:** seis, só de linhas vizinhas; os dois lados ficaram.
+- **Passou:** só a junção. Tipos e testes dos arquivos mudados começaram em 24/12, 11h20.
+- **Falta:** suíte inteira, build e telas.
+- **Olhar primeiro:**
+  - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
+  - ficha da OS: o equipamento desinstalado (#2260) junto do aviso de alteração por outra pessoa;
+  - app do técnico: a visita não iniciada ontem (#2258) junto dos veículos na despesa.
 
 ## Arquivos de SQL
 
@@ -57,6 +63,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AN | `2027-07-15_orcamento_pavimento_ambiente.sql` |
 | AO | `2027-07-16_orcamento_desconto_pavimento.sql` |
 | AR | `2027-07-15_despesa_litros_veiculo.sql` |
+| AT | `2027-07-15_equipamento_faixa_temperatura.sql` |
 
 ## Decisões de 24/12
 
@@ -71,8 +78,8 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **#2235:** com a CI verde, merge.
-2. **AR:** com as quatro partes da suíte verdes, abrir o PR sobre o #2235, ou sobre a `master` se ele já tiver entrado.
-3. **AS:** juntar em `claude/soma-as` a ponta do AR, rodar suíte, build e telas e abrir o PR.
+1. **AR:** com a CI do #2286 verde, merge.
+2. **AS:** rodar suíte, build e telas e abrir o PR sobre a `master`.
+3. **AT:** o mesmo, depois do AS.
 4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
