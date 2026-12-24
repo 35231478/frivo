@@ -21,6 +21,6 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, situacaoAudioUrl: { not: null }, atividade: { empresaId: guard.session.user.empresaId, ...filtroEscopo(escopo), ...daOs(filtroOrdens(guard.session.user)) } },
     select: { situacaoAudioUrl: true },
   });
-  if (!v?.situacaoAudioUrl) return NextResponse.json({ erro: "Áudio não encontrado" }, { status: 404 });
+  if (!v?.situacaoAudioUrl) return NextResponse.json({ erro: "Áudio não encontrado. Atualize a página." }, { status: 404 });
   return respostaAudio(v.situacaoAudioUrl, `situacao-${id}`);
 }

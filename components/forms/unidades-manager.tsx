@@ -31,6 +31,7 @@ import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderec
 import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -203,7 +204,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
   const cnpjConsultado = useRef("");
   async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
-    if (!cnpjValido(digitos)) { setErro("CNPJ inválido."); return; }
+    if (!cnpjValido(digitos)) { setErro("CNPJ inválido. Confira o campo."); return; }
     cnpjConsultado.current = digitos;
     setConsultandoCnpj(true); setErro("");
     try {
@@ -227,7 +228,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // Locais (07/12): copiar e compartilhar levam o nome, o endereço numa linha e o link do mapa
   async function copiarEndereco(u: Unidade) {
     try { await navigator.clipboard.writeText(textoDoLocal(u)); toast("Endereço copiado."); }
-    catch { toast("Não foi possível copiar o endereço.", "erro"); }
+    catch { toast("Não foi possível copiar o endereço. Tente de novo.", "erro"); }
   }
   async function compartilharEndereco(u: Unidade) {
     const texto = textoDoLocal(u);
@@ -296,7 +297,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal. Tente de novo."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
       // O formulário único continua aberto: o Salvar seguinte não pode desmarcar o principal
       if (unico) { setForm((f) => ({ ...f, principal: true })); toast("Local principal alterado."); aoSalvarUnico?.({ ...unidades[0], principal: true }); }
@@ -438,7 +439,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
 
       {ordenadas.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum local cadastrado.</p>
+        <PrimeiraVez compacto frase="Nenhum local cadastrado." data-enderecos-vazio />
       )}
 
       {/* Leva H: lista enxuta — nome, selo Principal e o endereço numa linha; as ações ao lado (sem sanfona) */}

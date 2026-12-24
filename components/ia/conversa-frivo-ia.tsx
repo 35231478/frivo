@@ -257,7 +257,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       const res = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMensagens((m) => [...m, { papel: "assistente", texto: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento.", erro: true }]);
+        setMensagens((m) => [...m, { papel: "assistente", texto: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo.", erro: true }]);
         return;
       }
       const resumo = resumoDaLeitura(d as LeituraCompleta, guardarDocumento(d as LeituraCompleta, arquivo));

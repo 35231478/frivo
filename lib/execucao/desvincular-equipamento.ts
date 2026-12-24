@@ -271,7 +271,7 @@ export async function removidosDaOs(empresaId: string, osId: string): Promise<Re
   }));
 }
 
-export const MSG_REMOVIDO_NAO_ACHADO = "Registro removido não encontrado.";
+export const MSG_REMOVIDO_NAO_ACHADO = "Registro removido não encontrado. Atualize a página.";
 export const MSG_JA_RECUPERADO = "Este registro já foi recuperado.";
 export const MSG_RECUPERAR_CONCLUIDA = "OS concluída: o que foi apagado não volta mais.";
 export const MSG_RECUPERAR_CONFLITO = "O equipamento voltou à OS com respostas nos mesmos itens: as respostas antigas não podem ser recuperadas por cima.";

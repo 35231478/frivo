@@ -49,7 +49,7 @@ export function LinkRelatorioAtividade({
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}/link-curto`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || typeof d.link !== "string") { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível gerar o link." }); return; }
+      if (!res.ok || typeof d.link !== "string") { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível gerar o link. Tente de novo." }); return; }
       setCurto(d.link);
       if (await copiarTexto(d.link)) avisarCopiado();
       else setMsg({ tipo: "erro", texto: `Não foi possível copiar. Selecione e copie: ${d.link}` });
@@ -70,7 +70,7 @@ export function LinkRelatorioAtividade({
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}/link-relatorio`, { method: novo ? "POST" : "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || typeof d.link !== "string") { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível trocar o link." }); return; }
+      if (!res.ok || typeof d.link !== "string") { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível trocar o link. Tente de novo." }); return; }
       setCurto(typeof d.linkCurto === "string" ? d.linkCurto : null);
       onNovoLink(d.link);
       setMsg({ tipo: "ok", texto: novo ? "Novo link gerado. O anterior não abre mais." : "Link cancelado. Não abre mais." });

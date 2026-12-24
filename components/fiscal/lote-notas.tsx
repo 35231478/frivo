@@ -61,7 +61,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
     setBaixando(true);
     try {
       const r = await fetch(`/api/fiscal/notas/lote?${qs}`);
-      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.erro ?? "Não foi possível montar o zip.", "erro"); return; }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.erro ?? "Não foi possível montar o zip. Tente de novo.", "erro"); return; }
       const nome = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "notas-fiscais.zip";
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");

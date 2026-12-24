@@ -19,7 +19,7 @@ const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(
 const schema = z.object({
   /** Sem valor = o que falta receber (baixa total) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida")
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida. Confira o dia, o mês e o ano.")
     .refine((v) => !baixaFutura(v), msgBaixaFutura("Data do recebimento")),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
 
   const enc = { juros: d.juros ?? 0, multa: d.multa ?? 0, desconto: d.desconto ?? 0, tarifa: d.tarifa ?? 0 };

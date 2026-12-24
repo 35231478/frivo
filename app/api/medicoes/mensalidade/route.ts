@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     where: { id: sp.get("contratoId")!, empresaId },
     select: { id: true, numero: true, valorMensal: true, periodicidade: true, nfseReferencia: true, servicoId: true, dataInicio: true, dataFim: true },
   });
-  if (!ct) return NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 });
+  if (!ct) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
 
   // O mesmo valor do Faturar o mês: a parcela prevista da competência; sem ela, o valor do contrato naquele mês
   const valor = valorMensalDe(ct) > 0

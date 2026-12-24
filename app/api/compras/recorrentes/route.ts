@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   const p = recorrenciaSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar e marca ao gravar a regra
   const escolha = await prepararEscolha(u, "fornecedor", p.data.fornecedorId, "fornecedorId");
   if (!escolha.ok) return escolha.resposta;

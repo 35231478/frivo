@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   const r = await decidirAlteracao(guard.session.user!.empresaId, guard.session.user!.id, id, parsed.data.acao);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r.dados);

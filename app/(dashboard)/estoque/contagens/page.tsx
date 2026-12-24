@@ -10,6 +10,7 @@ import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { listarContagens, pessoasQueContam } from "@/lib/estoque/contagem-server";
 import { ABAS_INVENTARIO, daAbaInventario, ehAbaInventario, type AbaInventario } from "@/lib/estoque/contagem";
 import { ListaInventarios } from "@/components/estoque/contagem/lista-inventarios";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Inventários" };
 export const dynamic = "force-dynamic";

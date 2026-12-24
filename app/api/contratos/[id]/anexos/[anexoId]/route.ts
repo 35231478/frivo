@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const anexo = await prisma.anexoContrato.findFirst({ where: { id: anexoId, contratoId: id, empresaId } });
-  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
 
   // Binário com o tipo decidido pelos BYTES (nosniff + sandbox) — resolve também o anexo grande
   // que estourava o limite de resposta quando ia como JSON base64.
@@ -32,7 +32,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const era = await prisma.anexoContrato.findFirst({ where: { id: anexoId, contratoId: id, empresaId }, select: { nome: true } });
-  if (!(await excluirAnexo({ origem: "CONTRATO", empresaId, donoId: id, anexoId, usuarioId: session.user!.id }))) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  if (!(await excluirAnexo({ origem: "CONTRATO", empresaId, donoId: id, anexoId, usuarioId: session.user!.id }))) return NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
   await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "CONTRATO", acao: "Excluiu o anexo do contrato", nome: era?.nome });
   return NextResponse.json({ ok: true });
 }
