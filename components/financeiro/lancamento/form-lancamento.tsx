@@ -830,7 +830,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </div>
           )}
           <h2 id="titulo-condicao" className={tituloCartao}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+          <div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
             {edicao || umaConta || repetir ? null : (
               <FormField label="Parcelamento" required>
                 <Select value={String(f.parcelamento)} data-parcelamento
@@ -868,13 +868,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </div>
               </FormField>
             )}
-            <FormField label="Forma de pagamento" hint={destaque("forma").hint} className={cn(parcelado && "col-span-2 lg:col-span-1", !!aoLadoDoVencimento && "col-span-2 sm:col-span-1", destaque("forma").className)}>
+            <FormField label="Forma de pagamento" hint={destaque("forma").hint} className={cn(parcelado && "col-span-2 lg:col-span-1", destaque("forma").className)}>
               <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
                 <option value="">Selecione…</option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={cn("col-span-2 lg:col-span-1", !!aoLadoDoVencimento && "sm:col-span-1")}
+            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={aoLadoDoVencimento ? undefined : "col-span-2 lg:col-span-1"}
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>

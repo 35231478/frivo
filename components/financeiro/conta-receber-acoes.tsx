@@ -829,7 +829,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
           </Bloco>
         )}
         <Bloco titulo="Condição de pagamento" dados={{ "data-bloco": "editar-condicao" }}>
-          <div className={cn("grid grid-cols-2 gap-x-4 gap-y-3", comNsu ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+          <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3", comNsu ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
             <FormField label="Vencimento">
               <InputData value={vencimento} onChange={setVencimento} disabled={!!travas.vencimento} aria-label="Vencimento" />
               {travas.vencimento && <p className="text-xs text-ink-muted mt-1" data-trava-vencimento>{travas.vencimento}</p>}
@@ -838,13 +838,13 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
             <FormField label="Previsão de recebimento" dica="A data em que o cliente disse que paga. Não muda o vencimento, a situação da conta nem os juros do boleto.">
               <div data-editar-previsao><InputData value={previsao} onChange={setPrevisao} aria-label="Previsão de recebimento" /></div>
             </FormField>
-            <FormField label="Forma de pagamento" className="col-span-2 sm:col-span-1">
+            <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
                 <option value="">Não definida</option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label="Conta de recebimento" className="col-span-2 sm:col-span-1" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
+            <FormField label="Conta de recebimento" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
               <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : "Não definida"} onChange={setContaBancariaId} nome="contaBancariaId" />
               {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
             </FormField>
