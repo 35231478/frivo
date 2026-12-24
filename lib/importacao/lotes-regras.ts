@@ -145,6 +145,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
+  // Veículo no Financeiro (D-44): o fornecedor da manutenção segura o desfazer
+  manutencoesVeiculo: "manutenções de veículos",
   checklistsDiarios: "checklists diários", colaboradoresPadrao: "colaboradores com este veículo padrão", atividadesOs: "atividades de OS",
   clientesResponsavel: "clientes (responsável técnico)", contratosResponsavel: "contratos (responsável técnico)",
   atividadesEquipe: "atividades de OS", atividadesPresente: "atividades de OS (presente)", atividadesEquipes: "atividades de OS",

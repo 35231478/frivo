@@ -399,7 +399,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       )}
 
       {orcamento.dataVenda && orcamento.observacaoPagamento?.trim() && (
-        <section className="py-5 border-t border-surface-border break-inside-avoid" data-observacao-pagamento-documento>
+        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-observacao-pagamento-documento>
           <Rotulo>Observações de pagamento</Rotulo>
           <p className="text-sm print:text-xs text-ink whitespace-pre-line">{orcamento.observacaoPagamento}</p>
         </section>
@@ -510,7 +510,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Bloco de assinatura */}
       {orcamento.status === "APROVADO" && orcamento.assinaturaUrl && (
-        <section className="py-5 border-t-2 border-success-500 break-inside-avoid">
+        <section className="py-5 print:py-3.5 border-t-2 border-success-500 break-inside-avoid">
           <p className={cn(DOC.titulo, "text-success-700")}>Aprovação digital</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1 text-sm print:text-xs">
@@ -541,7 +541,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       )}
       {/* Aprovação registrada pela equipe ("Cliente aprovou" por telefone, WhatsApp...): sem assinatura nem CPF */}
       {orcamento.status === "APROVADO" && !orcamento.assinaturaUrl && orcamento.assinadoPor && (
-        <section className="py-5 border-t-2 border-success-500 break-inside-avoid" data-aprovacao-equipe>
+        <section className="py-5 print:py-3.5 border-t-2 border-success-500 break-inside-avoid" data-aprovacao-equipe>
           {/* DOC-52: "registrada pela equipe" é detalhe interno; ao cliente, só "Aprovação" com quem e quando */}
           <p className={cn(DOC.titulo, "text-success-700")}>Aprovação</p>
           <div className="space-y-1 text-sm">

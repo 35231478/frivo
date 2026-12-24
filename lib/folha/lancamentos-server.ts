@@ -94,6 +94,10 @@ export async function criarLancamento(empresaId: string, colaboradorId: string, 
   if (fora) throw new ErroLancamento(fora, 409);
   const erroData = erroDaData(d.data, competencia);
   if (erroData) throw new ErroLancamento(erroData, 400, "data");
+  // O demitido no mês entra na folha com o que trabalhou: hora extra depois da saída é engano na data
+  if (d.tipo === "HORA_EXTRA" && !pessoa.ativo && pessoa.dataDemissao && d.data > pessoa.dataDemissao.toISOString().slice(0, 10)) {
+    throw new ErroLancamento("A data é depois da demissão", 400, "data");
+  }
   return comFolhaAberta(empresaId, competencia, (tx) => tx.folhaLancamento.create({
     data: { empresaId, colaboradorId, competencia, ...dadosGravados(d), criadoPorId: autor.id, criadoPorNome: autor.nome, criadoEm: new Date() },
     select: { id: true },
