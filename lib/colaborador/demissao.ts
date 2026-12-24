@@ -15,7 +15,7 @@ export function lerDemissao(corpo: unknown, dataAdmissao: Date | null = null): D
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
   if (!m) return { ok: false, campo: "data", erro: "Informe a data da demissão." };
   const data = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
-  if (Number.isNaN(data.getTime()) || data.getUTCDate() !== Number(m[3])) return { ok: false, campo: "data", erro: "Data da demissão inválida." };
+  if (Number.isNaN(data.getTime()) || data.getUTCDate() !== Number(m[3])) return { ok: false, campo: "data", erro: "Data da demissão inválida. Confira o campo." };
   if (dataAdmissao && data.getTime() < Date.UTC(dataAdmissao.getUTCFullYear(), dataAdmissao.getUTCMonth(), dataAdmissao.getUTCDate())) {
     return { ok: false, campo: "data", erro: "A demissão não pode ser antes da admissão." };
   }

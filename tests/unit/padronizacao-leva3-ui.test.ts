@@ -176,9 +176,9 @@ describe("Formulários", () => {
   it("recusa do servidor ao salvar: o motivo aparece na gaveta, sem toast, e a lista não muda", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-formulario='f2'] [data-abrir-formulario]"));
-    respostas["PUT /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PUT /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-salvar-formulario]", gaveta()!));
-    expect(txt($("[data-erro-formulario]", gaveta()!))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-formulario]", gaveta()!))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["f1", "f2"]);
   });
@@ -204,11 +204,11 @@ describe("Formulários", () => {
   it("Arquivar recusado pelo servidor: a linha CONTINUA na lista e o motivo aparece no modal", async () => {
     await abrir(GERENCIA);
     respostas["GET /api/formularios/f2/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
-    respostas["DELETE /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["DELETE /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-formulario='f2'] [data-inativar-formulario]"));
     expect($("[data-avisos]", modalInativar()!)).toBeNull();
     await clicar(botao("Sim, arquivar", modalInativar()!));
-    expect(txt(modalInativar())).toContain("Sem permissão para esta ação");
+    expect(txt(modalInativar())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["f1", "f2"]);
   });
@@ -226,7 +226,7 @@ describe("Formulários", () => {
     expect(txt($("[data-total-formularios]"))).toBe("1 formulário");
     await digitar($("[data-formularios] input[placeholder='Pesquisar formulário']"), "zzz");
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum formulário encontrado");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “zzz”.Limpar filtros");
   });
 
   it("sem nenhum formulário: estado vazio próprio (e o botão de criar para quem gerencia)", async () => {
@@ -279,12 +279,12 @@ describe("Checklists de veículo", () => {
   it("Inativar RECUSADO pelo servidor: o modelo continua na lista (antes sumia da tela mesmo com 403)", async () => {
     await abrir(GERENCIA);
     respostas["GET /api/checklist-templates/ck1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Já foi preenchido 12 vezes: os preenchimentos continuam no histórico."] } };
-    respostas["DELETE /api/checklist-templates/ck1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["DELETE /api/checklist-templates/ck1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-modelo='ck1'] [data-inativar-modelo]"));
     expect(txt($("[data-avisos]", modalInativar()!))).toContain("Já foi preenchido 12 vezes: os preenchimentos continuam no histórico.");
     await clicar(botao("Sim, inativar", modalInativar()!));
     expect(gravacoes()).toEqual([{ url: "/api/checklist-templates/ck1", metodo: "DELETE", corpo: { motivo: "" } }]);
-    expect(txt(modalInativar())).toContain("Sem permissão para esta ação");
+    expect(txt(modalInativar())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["ck1", "ck2"]);
   });
@@ -411,7 +411,7 @@ describe("Modelos de e-mail", () => {
 
   it("sem modelo nenhum e sem a permissão: não oferece carregar (só o aviso)", async () => {
     await abrir(SO_VE, []);
-    expect(txt($("[data-sem-modelos]"))).toContain("Nenhum modelo próprio: os e-mails saem com o texto padrão.");
+    expect(txt($("[data-sem-modelos]"))).toContain("Nenhum modelo próprio.Os e-mails saem com o texto padrão.");
     expect($("[data-carregar-padroes]")).toBeNull();
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
   });
@@ -435,9 +435,9 @@ describe("Modelos de e-mail", () => {
 
   it("carregar padrões recusado: avisa o motivo e a lista fica como estava", async () => {
     await abrir(GERENCIA);
-    respostas["POST /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-carregar-padroes]"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(txt($("[data-total-modelos-email]"))).toContain("1 modelo");
   });
 });
@@ -469,7 +469,7 @@ describe("QR Code", () => {
     // resposta de erro que NEM é JSON com { erro }: a tela mostra o texto de reserva
     respostas["PUT /api/configuracoes/qr-code"] = { status: 500, corpo: "falhou" };
     await clicar($("[data-salvar-qr]"));
-    expect(txt($("[data-erro-qr]"))).toBe("Não foi possível salvar.");
+    expect(txt($("[data-erro-qr]"))).toBe("Não foi possível salvar. Tente de novo.");
     expect(await toasts()).toHaveLength(1);
   });
 });
@@ -564,11 +564,11 @@ describe("Dados da empresa", () => {
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
     expect(logo()).not.toBeNull();
-    respostas["DELETE /api/empresa/logo"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["DELETE /api/empresa/logo"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar(botao("Excluir", $("[data-acoes-logo]")!));
     await clicar($("[data-confirmar-sim]"));
     expect(gravacoes()).toEqual([{ url: "/api/empresa/logo", metodo: "DELETE", corpo: null }]);
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(logo()).not.toBeNull();
   });
 

@@ -18,6 +18,7 @@ import {
 } from "@/lib/relatorios/agendador";
 import { nomeDoPeriodo } from "@/lib/relatorios/agendador-periodos";
 import { semAcento } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoEnvioAgendado, TomStatus> = { ENVIANDO: "previsto", ENVIADO: "ok", PARCIAL: "atencao", FALHOU: "atrasado" };
 export const URL_AGENDADOR = "/financeiro/agendador";
@@ -49,7 +50,7 @@ function detalheEnvio(e: EnvioAgendadoTela): string {
 }
 
 function Historico({ envios }: { envios: EnvioAgendadoTela[] }) {
-  if (!envios.length) return <p className="text-sm text-ink-muted px-4 py-3" data-historico-vazio>Nenhum envio ainda.</p>;
+  if (!envios.length) return <PrimeiraVez compacto frase="Nenhum envio feito." data-historico-vazio />;
   return (
     <ul className="divide-y divide-surface-border" data-historico>
       {envios.map((e) => (
@@ -146,7 +147,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
   async function alternarAtivo(a: AgendamentoTela) {
     const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !a.ativo }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Agendamento não alterado. Tente de novo.", "erro"); return; }
+    if (!r.ok) { toast(j.erro ?? "Agendamento não alterado. Tente de novo. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
   }
@@ -238,7 +239,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
           <div className="max-w-md"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar agendamentos" /></div>
           <BarraSelecao ocupado={ocupado !== null} onExcluir={excluir} />
           {visiveis.length === 0
-            ? <p className="rounded-card border border-surface-border bg-white px-4 py-8 text-center text-sm text-ink-muted" data-pesquisa-vazia>Nenhum agendamento encontrado.</p>
+            ? <div className="card"><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
             : (
               <TabelaPro tela="agendador-relatorios" colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
                 ordenacao={{ ativa: ordem.por, dir: ordem.dir, onOrdenar: (k) => setOrdem((o) => ({ por: k as Ordem, dir: o.por === k && o.dir === "asc" ? "desc" : "asc" })) }}

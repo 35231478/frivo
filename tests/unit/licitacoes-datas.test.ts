@@ -83,7 +83,7 @@ describe("validação", () => {
     expect(erros({ tipo: "SESSAO", dia: "2027-04-02" })).toEqual(["tipo: Escolha o tipo."]); // a sessão é do cartão
     expect(erros({ tipo: "OUTRA", dia: "2027-04-02" })).toEqual(["descricao: Diga que data é."]);
     expect(erros({ tipo: "VISITA", dia: "02/04/2027" })).toEqual(["dia: Data inválida."]);
-    expect(erros({ tipo: "VISITA", dia: "2027-04-02", hora: "25:00" })).toEqual(["hora: Hora inválida."]);
+    expect(erros({ tipo: "VISITA", dia: "2027-04-02", hora: "25:00" })).toEqual(["hora: Hora inválida. Use o formato 00:00."]);
   });
 });
 

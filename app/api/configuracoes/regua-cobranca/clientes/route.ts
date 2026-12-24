@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o cliente." }, { status: 400 });
   const empresaId = guard.session.user!.empresaId;
   if (!(await definirClienteNaRegua(empresaId, parsed.data.clienteId, parsed.data.ativa))) {
-    return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+    return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   }
   return NextResponse.json({ clientesFora: await clientesForaDaRegua(empresaId) });
 }

@@ -226,7 +226,7 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     const vence = new Map(contas.map((c: any) => [c.id, c.dataVencimento.toISOString().slice(0, 10)]));
     expect.soft(logs.filter((l: any) => /vence hoje/.test(l.assunto) && vence.get(l.referenciaId) !== l.enviadoEm.toISOString().slice(0, 10))).toEqual([]);
     // Os detalhes no dia 20: a cobrança de setembro do c2, em atraso, uma vez por mês
-    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(" — ")[0]}`))
+    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(" · ")[0]}`))
       .toEqual(["10", "11", "12"].map((m) => `2027-${m}-20 Cobrança em atraso`));
     // ART que vence em 31/07: um aviso por etapa. A repetição da rodada dobrada é corrigida no PR 1325; aqui, só que nenhum faltou
     expect.soft([...new Set(correio.enviados.filter((e) => /^ART/.test(e.assunto)).map((e) => e.dia))]).toEqual(["2027-07-02", "2027-07-24"]);

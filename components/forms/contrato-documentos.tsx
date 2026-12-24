@@ -9,6 +9,7 @@ import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
 import { AnexosExcluidos } from "@/components/anexos/excluidos";
 import { ACCEPT_ANEXO, DIAS_ANEXO_EXCLUIDO, podeVisualizarInline, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
 import { Upload, FileText, Image as ImageIcon, File, Trash2, Eye, FileCheck } from "lucide-react";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Anexo {
   id: string;
@@ -22,7 +23,7 @@ interface Anexo {
 function formatarTamanho(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 function iconeDoTipo(tipo: string) {
@@ -106,7 +107,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
       </>}
 
       {anexos.length === 0 ? (
-        <p className="text-sm text-ink-muted py-2">Nenhum documento anexado.</p>
+        <PrimeiraVez compacto frase="Nenhum documento anexado." />
       ) : (
         <div className="space-y-2">
           {anexos.map((a) => (

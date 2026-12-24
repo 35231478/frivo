@@ -13,7 +13,7 @@ export const maxDuration = 30;
 
 export async function GET() {
   const ctx = await contextoDaSessao();
-  if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!ctx) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
   const inicio = Date.now();
   const cartoes = await suaSemana(ctx);

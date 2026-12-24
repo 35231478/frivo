@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string; comentarioId: string }> };
 /** PATCH /api/portal/chamados/[id]/comentarios/[comentarioId] { texto } — o cliente corrige o próprio comentário em até 15 minutos. */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;

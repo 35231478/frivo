@@ -62,10 +62,10 @@ export async function GET(_: NextRequest, { params }: Params) {
     const existe = escopo.restrito && await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true } });
     return existe
       ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 })
-      : NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+      : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
   const execucao = await carregarExecucao(empresaId, cartao.osId, atividadeId);
-  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   const { clienteId, unidadeId } = execucao.os;
   // OS cancelada no escritório: o app mostra a atividade como cancelada (só leitura) e sem nada que fale com o cliente
   const osCancelada = execucao.os.status === "CANCELADA";
