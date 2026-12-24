@@ -51,7 +51,8 @@ describe("dois jeitos de filtrar, um por módulo", () => {
     const escreve = (texto: RegExp) => ["app", "components"].flatMap(arquivos).filter((f) => texto.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))).sort();
     expect(escreve(/\/>\s*Filtrar\s*[{<]/)).toEqual(["components/listagem/gaveta-filtros.tsx"]);
     // A janela "Buscar lançamento" da conciliação não é lista: o botão dela só mostra as situações
-    expect(escreve(/>\s*Mais filtros\s*[{<]/)).toEqual(["components/financeiro/conciliacao/buscar-lancamento.tsx", "components/listagem/mais-filtros.tsx"]);
+    // A DRE no celular (#1707): o botão só mostra e recolhe os filtros que o computador já tem à vista
+    expect(escreve(/>\s*Mais filtros\s*[{<]/)).toEqual(["components/financeiro/conciliacao/buscar-lancamento.tsx", "components/financeiro/dre-view.tsx", "components/listagem/mais-filtros.tsx"]);
   });
 
   it("Mais filtros abre o menu com os nomes: nada de painel, de rascunho nem de Aplicar filtros", () => {
