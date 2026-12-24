@@ -25,6 +25,7 @@ import { CancelarDocumento } from "@/components/colaborador/cancelar-documento";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
 import type { DocumentoLinha } from "@/lib/colaborador/documentos-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** O contrato congelado no momento da assinatura, quando a pessoa veio pela admissão digital. */
 export interface ContratoAssinado {
@@ -206,9 +207,7 @@ export function DocumentosColaborador({
       )}
 
       {vazio ? (
-        <p className="text-sm text-ink-subtle py-6 text-center border border-dashed border-surface-border rounded-lg">
-          Nenhum documento nesta ficha.
-        </p>
+        <PrimeiraVez frase="Nenhum documento nesta ficha." />
       ) : (
           <TabelaPro
             tela="documentos-colaborador" quebra="sm" colunas={COLUNAS_DOCUMENTOS} atributos={{ "data-tabela-documentos": true }}

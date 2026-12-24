@@ -61,7 +61,7 @@ describe("Exportar dados — tela", () => {
     expect($$("[data-parte]").map((b) => [b.dataset.parte, b.textContent, b.getAttribute("aria-checked")])).toEqual([
       ["tudo", "Tudo", "true"], ["cadastros", "Cadastros", "false"], ["operacao", "Operação", "false"], ["financeiro", "Financeiro", "false"],
     ]);
-    expect($("[data-exportar-vazio]")?.textContent).toBe("Nenhuma exportação ainda.");
+    expect($("[data-exportar-vazio]")?.textContent).toBe("Nenhuma exportação feita.");
     const fotos = $("[data-com-fotos]") as HTMLInputElement;
     expect(fotos.checked).toBe(true);
     await act(async () => { $('[data-parte="financeiro"]')!.click(); });

@@ -505,7 +505,7 @@ export async function decidirRevisao(empresaId: string, id: string, d: { decisao
       comissao: { select: { usuarioId: true, ordemServicoId: true, lancamentos: LANCAMENTOS_FECHADOS } },
     },
   });
-  if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada" };
+  if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada. Atualize a página." };
   if (r.comissao.usuarioId === autor.usuarioId) return { ok: false, status: 403, erro: MSG_REVISAR_PROPRIA };
   if (r.situacao === d.decisao) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
   const troca = r.situacao !== "A_REVISAR";

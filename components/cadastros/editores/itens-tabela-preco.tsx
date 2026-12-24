@@ -6,6 +6,7 @@ import { Minus, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { margemSobreVenda } from "@/lib/estoque/preco";
@@ -64,8 +65,8 @@ const Rotulo = ({ children }: { children: React.ReactNode }) => <span className=
  * preço cadastrado, o preço nesta tabela e a margem (sobre a venda, só para quem vê custo). O item fora da tabela mostra
  * o preço que vale para ele: o da regra de ajuste ou o cadastrado. Sem `onMudar`, só leitura (tela de detalhes).
  */
-export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMudar, regra, veCusto, carregando, selecao, acoes }: {
-  catalogo: CatalogoItem[]; erroCatalogo?: boolean; itens: ItemEdit[]; onMudar?: (itens: ItemEdit[]) => void; regra: RegraTabela | null; veCusto: boolean; carregando?: boolean;
+export function ItensTabelaPreco({ catalogo, erroCatalogo = false, onTentarCatalogo = () => window.location.reload(), itens, onMudar, regra, veCusto, carregando, selecao, acoes }: {
+  catalogo: CatalogoItem[]; erroCatalogo?: boolean; onTentarCatalogo?: () => void; itens: ItemEdit[]; onMudar?: (itens: ItemEdit[]) => void; regra: RegraTabela | null; veCusto: boolean; carregando?: boolean;
   /** Marcar itens gravados para o reajuste em massa */
   selecao?: { marcados: ReadonlySet<string>; alternar: (dbId: string) => void };
   acoes?: React.ReactNode;
@@ -91,8 +92,9 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
   const filtrar = (f: () => void) => { f(); setMostrar(POR_VEZ); };
 
   const vazio = aba === "adicionados" && !itens.length
-    ? regra ? "Nenhum item com preço próprio: vale a regra de ajuste para o catálogo." : "Nenhum item adicionado."
-    : filtrado ? "Nenhum item com este filtro." : "Nenhum serviço ou produto cadastrado.";
+    ? regra ? <PrimeiraVez compacto frase="Nenhum item com preço próprio." texto="Vale a regra de ajuste para o catálogo." data-sem-itens /> : <PrimeiraVez compacto frase="Nenhum item adicionado." data-sem-itens />
+    : filtrado ? <SemResultado compacto busca={q.trim()} onLimpar={() => filtrar(() => { setQ(""); setTipo("TODOS"); })} data-sem-itens />
+      : <PrimeiraVez compacto frase="Nenhum serviço ou produto cadastrado." data-sem-itens />;
   return (
     <div className="space-y-3" data-itens-tabela>
       <AbasSituacao
@@ -115,8 +117,8 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
           {onMudar && <Button type="button" size="sm" variant="secondary" disabled={!dentro.length} onClick={() => remover(dentro)} data-remover-todos><Minus className="w-4 h-4" /> Remover todos{filtrado && dentro.length ? ` (${dentro.length})` : ""}</Button>}
         </div>
       </div>
-      {erroCatalogo && <p className="text-sm text-atrasado-texto" role="alert" data-erro-catalogo>Não foi possível carregar o catálogo. Feche e abra a tabela de novo.</p>}
-      {carregando ? <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p> : !visiveis.length ? <p className="text-sm text-ink-muted text-center py-6" data-sem-itens>{vazio}</p> : (
+      {erroCatalogo && <ErroAoCarregar compacto oque="o catálogo" onTentar={onTentarCatalogo} data-erro-catalogo />}
+      {carregando ? <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p> : !visiveis.length ? (!erroCatalogo || aba === "adicionados") && vazio : (
         <div className="border border-surface-border rounded-lg overflow-hidden">
           <table className="block sm:table w-full text-sm">
             <thead className="hidden sm:table-header-group bg-surface-page text-xs text-ink-muted border-b border-surface-border">

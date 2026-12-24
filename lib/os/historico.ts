@@ -93,7 +93,7 @@ export function traduzir(e: EventoHistorico): { titulo: string; detalhe: string 
   if (e.acao === ACAO_STATUS_AUTO) return { titulo: textoStatusOs(depoisDaSeta(e.detalhes)) ?? "Status da OS atualizado", detalhe: null };
   if (e.acao === ACAO_STATUS_ATIVIDADE) {
     const alvo = depoisDaSeta(e.detalhes);
-    return { titulo: (alvo && TITULO_ATIVIDADE[alvo]) || "Status da atividade alterado", detalhe: atividadeDoDetalhe(e.detalhes) };
+    return { titulo: (alvo && TITULO_ATIVIDADE[alvo]) || "Situação da atividade alterada", detalhe: atividadeDoDetalhe(e.detalhes) };
   }
   if (e.acao === "Atividade editada") {
     const atv = atividadeDoDetalhe(e.detalhes);

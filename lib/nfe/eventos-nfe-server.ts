@@ -35,7 +35,7 @@ type NotaEvento = {
 
 async function carregar(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: SELECT_EVENTO });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   return n;
 }
 

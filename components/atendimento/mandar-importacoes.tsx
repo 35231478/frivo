@@ -21,7 +21,7 @@ export function MandarParaImportacoes({ mensagemId }: { mensagemId: string }) {
       toast(d.repetido ? "Este arquivo já estava em Importações." : d.lido ? "Foi para Importações. Confira lá antes de lançar." : "Foi para Importações. Preencha os dados lá.");
       setEstado({ id: d.id });
     } catch {
-      toast("Sem conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
       setEstado("livre");
     }
   }

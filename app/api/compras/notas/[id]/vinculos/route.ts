@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = corpoSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o pedido de compra." }, { status: 400 });
   const nota = await prisma.notaCompra.findFirst({ where: { id, empresaId: user.empresaId }, select: { status: true } });
-  if (!nota) return NextResponse.json({ erro: "Nota não encontrada." }, { status: 404 });
+  if (!nota) return NextResponse.json({ erro: "Nota não encontrada. Atualize a página." }, { status: 404 });
   if (nota.status !== "LANCADA") return NextResponse.json({ erro: "Lance a nota antes: o vínculo usa os produtos e as quantidades já conferidos." }, { status: 409 });
   try {
     const r = await prisma.$transaction((tx) => vincularNota(tx, { empresaId: user.empresaId, usuarioId: user.id, notaId: id, pedidoId: parsed.data.pedidoId }));

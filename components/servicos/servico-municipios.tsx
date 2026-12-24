@@ -9,6 +9,7 @@ import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
 import { resumoRegraServico, rotuloMunicipio, type RegraServicoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "A regra deste serviço numa cidade. Vale quando o ISS é devido nela: no município do prestador (a regra geral) ou no local da prestação (exceção marcada). Ordem: a cidade aqui, depois a cidade em ISS por município, depois o cadastro acima. Campo vazio usa a regra seguinte.";
 const AJUDA_LOCAL = "Quando esta cidade for o local da prestação, o ISS deste serviço é devido aqui, e não no município do prestador. Só para as exceções da LC 116, art. 3º.";
@@ -30,12 +31,13 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const base = servicoId ? `/api/servicos/${servicoId}/municipios` : null;
 
   const carregar = useCallback(async () => {
     if (!base) return;
     const r = await fetch(base).catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    if (r?.ok) { setLista(await r.json()); setFalhou(false); } else setFalhou(true);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -49,7 +51,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
       method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
     }).catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setForm(null);
     toast(id ? "Cidade salva." : "Cidade incluída no serviço.");
     await carregar();
@@ -58,15 +60,15 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   async function tirar(r: RegraServicoMunicipio) {
     if (!base) return;
     const ok = await confirmar({
-      titulo: `Tirar ${rotuloMunicipio(r)} deste serviço?`,
+      titulo: `Remover ${rotuloMunicipio(r)} deste serviço?`,
       mensagem: "Volta a valer ISS por município ou o cadastro acima. Notas e faturas já feitas não mudam.",
-      confirmarTexto: "Tirar do serviço", perigo: true,
+      confirmarTexto: "Remover do serviço", perigo: true,
     });
     if (!ok) return;
     setErro("");
     const res = await fetch(`${base}/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível tirar."); return; }
-    toast(`${rotuloMunicipio(r)} saiu do serviço.`);
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível remover. Tente de novo."); return; }
+    toast(`${rotuloMunicipio(r)} removida do serviço.`);
     await carregar();
   }
 
@@ -88,8 +90,9 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
         )}
       </div>
 
+      {falhou && !lista && <ErroAoCarregar compacto oque="as cidades" onTentar={() => void carregar()} />}
       {lista && lista.length === 0 && !form && (
-        <p data-sem-cidades-servico className="text-xs text-ink-muted">Nenhuma cidade com regra própria: vale o cadastro acima.</p>
+        <PrimeiraVez compacto frase="Nenhuma cidade com regra própria." texto="Vale o cadastro acima." data-sem-cidades-servico />
       )}
       {lista && lista.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border" data-lista-cidades-servico>
@@ -104,7 +107,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button type="button" className="rounded p-1.5 text-ink-muted hover:bg-atrasado-claro hover:text-atrasado-texto focus-visible:ring-2 focus-visible:ring-acento"
-                aria-label={`Tirar ${rotuloMunicipio(r)} deste serviço`} onClick={() => tirar(r)} data-tirar-cidade-servico>
+                aria-label={`Remover ${rotuloMunicipio(r)} deste serviço`} onClick={() => tirar(r)} data-tirar-cidade-servico>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>

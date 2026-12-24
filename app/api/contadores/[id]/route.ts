@@ -32,5 +32,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { ok: _ok, ...resto } = r;
     return NextResponse.json(resto);
   }
-  return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 }

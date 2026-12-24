@@ -5,7 +5,7 @@ import { podeGerirPessoas, pessoasDoCliente } from "@/lib/portal/pessoas-server"
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { PessoasPortal } from "@/components/portal/pessoas-portal";
 
-export const metadata: Metadata = { title: "Portal — Pessoas" };
+export const metadata: Metadata = { title: "Portal · Pessoas" };
 export const dynamic = "force-dynamic";
 
 /**

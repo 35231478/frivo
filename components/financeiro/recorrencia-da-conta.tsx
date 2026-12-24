@@ -48,7 +48,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       const res = await fetch(`/api/contas-pagar/${conta.id}/tornar-recorrente`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento. Tente de novo."); return; }
       toast(`Conta ${conta.numero} agora se repete. As próximas já estão abertas.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -109,7 +109,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
       const res = await fetch(url as string, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta. Tente de novo."); return; }
       toast(escopo === "ESTA_E_PROXIMAS"
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
         : `Conta ${conta.numero} cancelada. A repetição continua.`);

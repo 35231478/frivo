@@ -22,6 +22,7 @@ import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } from "@/components/os/desvincular-equipamento";
 import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
+import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 interface Props {
   osId: string;
@@ -48,6 +49,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo Equipamentos some o vínculo (adicionar, lista da unidade, cadastro
   // rápido) — mas o que JÁ está vinculado continua aqui, com checklist e fotos. Razão é razão.
@@ -61,7 +63,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
 
   const base = `/api/ordens/${osId}/atividades/${atividadeId}`;
   const carregar = useCallback(() => {
-    fetch(`${base}/execucao`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setExecucao(d)).catch(() => {});
+    fetch(`${base}/execucao`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setFalhou(false); setExecucao(d); }).catch(() => setFalhou(true));
   }, [base]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -87,7 +89,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErro(d.erro ?? "Não foi possível vincular.");
+        setErro(d.erro ?? "Não foi possível vincular. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitos(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -127,7 +129,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       const d = await res.json().catch(() => ({}));
       // O servidor achou registros (observação, material): a pergunta, com o que existe
       if (res.status === 409 && d.existe && e) { setPergunta({ e, existe: d.existe }); return; }
-      setErro(d.erro ?? "Não foi possível remover."); return;
+      setErro(d.erro ?? "Não foi possível remover. Tente de novo."); return;
     }
     carregar();
   }
@@ -135,7 +137,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   async function desvincularCom(e: EquipamentoTela, d: { modo: "apagar" } | { modo: "mover"; destinoId: string }): Promise<string | null> {
     const res = await fetch(`${base}/equipamentos/${e.vinculoId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => null);
     if (!res) return "Sem conexão. Tente de novo.";
-    if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover.";
+    if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover. Tente de novo.";
     setPergunta(null);
     carregar();
     carregarRemovidos();
@@ -146,7 +148,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     setErro("");
     const res = await fetch(`/api/ordens/${osId}/equipamentos-removidos/${removidoId}`, { method: "POST" }).catch(() => null);
     if (!res) { setErro("Sem conexão. Tente de novo."); return; }
-    if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar."); return; }
+    if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar. Tente de novo."); return; }
     carregar();
     carregarRemovidos();
   }
@@ -189,6 +191,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
         </div>
       )}
 
+      {falhou && !execucao && <ErroAoCarregar compacto oque="os equipamentos da atividade" onTentar={carregar} />}
       {execucao && equipamentos.length === 0 && !mostraAdd && temEquipamentos && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-2 flex items-start gap-1.5" data-sem-equipamento>
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -204,7 +207,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
             className="w-full rounded-lg border border-surface-border bg-white pl-8 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-acento/30 focus:border-acento" />
         </label>
       )}
-      {grande && filtrados.length === 0 && <p className="text-xs text-ink-muted" data-vinculados-vazio>Nenhum equipamento encontrado.</p>}
+      {grande && filtrados.length === 0 && <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-vinculados-vazio />}
 
       <div className="space-y-1.5">
         {filtrados.slice(0, lotes.mostrados).map((e) => {
