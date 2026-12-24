@@ -26,6 +26,7 @@ import {
   ehAberto, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
 import {
   aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
@@ -105,6 +106,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
+  const devolucoes = useMemo(() => paresDeDevolucao(pares.map((p) => p.linha)), [pares]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
@@ -295,7 +297,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             <CadastrosCompartilhados>
             {visiveis.slice(0, desenhar).map((p) => (
-              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
+              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} outroLado={devolucoes.get(p.linha.id)} achado={parDe(p)} hoje={hoje} outras={outras}
                 categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
                 onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} onRegra={setComRegra} aoMudar={atualizar} />
