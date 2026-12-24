@@ -266,6 +266,14 @@ describe("Editar despesa no formulário comum", () => {
     expect(puts()[0].corpo).toMatchObject({ dataCompetencia: null, categoriaId: null, dataVencimento: null });
   });
 
+  it("como no Conta Azul, Habilitar rateio fica ao lado da categoria; a ordem é a da receita", async () => {
+    await editar({});
+    const t = txt($("[data-bloco=informacoes]"));
+    const lugares = ["Código", "ompetência", "Habilitar rateio", "Categoria", "Descrição", "Centro de custo", "Valor"].map((r) => t.indexOf(r));
+    expect(lugares).not.toContain(-1);
+    expect([...lugares].sort((x, y) => x - y)).toEqual(lugares);
+  });
+
   it("a conta com rateio desligado no Editar manda rateio null (tira)", async () => {
     const rateio = [
       { categoriaId: "cat1", valor: 1500, percentual: 60, centros: [] },
