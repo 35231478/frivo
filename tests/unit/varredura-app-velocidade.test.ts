@@ -141,7 +141,7 @@ describe("g1-09 e g2-71: o que só carrega quando abre", () => {
   it("a casca carrega a OS, o Chat, o Perfil e o Desempenho sob demanda; o contador do chat fica à parte", () => {
     const casca = ler("components/tecnico/app-tecnico.tsx");
     for (const [modulo, nome] of [["execucao", "VistaOs"], ["chat", "VistaChat"], ["perfil", "PerfilTecnico"], ["desempenho", "DesempenhoTecnico"]]) {
-      expect(casca).toContain(`const ${nome} = dynamic(() => import("@/components/tecnico/${modulo}")`);
+      expect(casca).toContain(`telaSobDemanda(() => import("@/components/tecnico/${modulo}").then((m) => m.${nome}))`);
       expect(casca).not.toMatch(new RegExp(`^import \\{[^}]*\\b${nome}\\b[^}]*\\} from`, "m"));
     }
     expect(casca).toMatch(/from "@\/components\/tecnico\/chat-nao-lidas"/);

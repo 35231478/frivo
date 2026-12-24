@@ -31,6 +31,7 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
   return (
     <ItensTabela
       titulo={titulo} dica={dica} nome="servicos" comGrupo
+      rotuloBusca="Selecione ou crie um item"
       labelAdicionar="Pesquisar serviço ou produto por nome ou código..."
       chaveDaLinha={(i) => (i < servicos.length ? `servicos.${i}` : `produtos.${i - servicos.length}`)}
       catalogo={catalogo} itens={itens} cadastros={cadastros}

@@ -38,6 +38,7 @@ export function ItensDoContrato({ itens, onChange, desconto, onDesconto, catalog
         titulo="Itens"
         dica="Os serviços cobrados em cada cobrança do contrato. Eles vão para a medição e para a NFS-e, um por linha, com o serviço do catálogo (código fiscal e retenções)."
         labelAdicionar="Pesquisar serviço por nome ou código..."
+        rotuloBusca="Selecione ou crie um item"
         catalogo={catalogo}
         itens={itens}
         onChange={onChange}

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { MAX_MOTIVO } from "@/lib/checklist-diario/regras";
+import { KM_MAXIMO } from "@/lib/veiculos/hodometro";
 
 const id = z.string().min(1).max(64);
 const chave = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dia inválido.");
@@ -30,6 +31,11 @@ export const envioDiarioSchema = z.discriminatedUnion("situacao", [
     templateId: id,
     itens: z.array(itemEnviadoSchema).max(200),
     observacaoGeral: z.string().max(2000).nullable().optional(),
+    /** O hodômetro: ausente = o app de antes, ou sem leitura no painel. Na correção, sem foto nova fica a que já estava */
+    hodometro: z.object({
+      km: z.number().int("Quilometragem inválida.").min(0, "Quilometragem inválida.").max(KM_MAXIMO, "Quilometragem inválida."),
+      foto: z.string().max(3_000_000, "Foto grande demais.").nullable().optional(),
+    }).strict().optional(),
     /** D13 — corrige o checklist feito HOJE (até o fim do dia): item sem foto nova mantém a que já estava */
     correcao: z.literal(true).optional(),
   }).strict(),

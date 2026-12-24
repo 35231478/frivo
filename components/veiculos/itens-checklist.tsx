@@ -13,10 +13,12 @@ const FOTO_MAXIMA = 3 * 1024 * 1024;
  * Os itens de um checklist de veículo, agrupados por categoria — o MESMO bloco para preencher, ver o
  * detalhe e corrigir depois. `somenteLeitura` mostra as respostas sem campo nenhum.
  */
-export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLeitura, reduzirFoto, grupoApp }: {
+export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLeitura, reduzirFoto, grupoApp, faltando }: {
   itens: ItemDoModelo[];
   /** App do técnico: o nome do grupo como rótulo (sem caixa alta nem faixa) */
   grupoApp?: boolean;
+  /** O item obrigatório sem resposta no "Enviar": marcado, com o aviso nele */
+  faltando?: string | null;
   respostas: Record<string, RespostaDoItem | undefined>;
   onResposta?: (itemId: string, r: RespostaDoItem) => void;
   onErro?: (mensagem: string) => void;
@@ -58,11 +60,13 @@ export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLe
               const r = atual(it.id);
               const alerta = itemGeraAlerta(it, r.valor);
               return (
-                <div key={it.id} className="p-4 space-y-2" data-item-checklist={it.id}>
+                <div key={it.id} className={cn("p-4 space-y-2 scroll-mt-24", faltando === it.id && "bg-atrasado-claro")} data-item-checklist={it.id} data-item-faltando={faltando === it.id || undefined}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-ink">{it.descricao}{it.obrigatorio && !somenteLeitura && <span className="text-atrasado ml-0.5">*</span>}</p>
                     {alerta && <span className="text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded-full shrink-0" data-alerta-item>Alerta</span>}
                   </div>
+
+                  {faltando === it.id && <p className="text-sm font-semibold text-atrasado-texto" data-aviso-item>{it.tipo === "FOTO" ? "Foto obrigatória" : "Resposta obrigatória"}</p>}
 
                   {itemDeOpcao(it.tipo) && (somenteLeitura ? (
                     <p className={cn("text-sm", r.valor ? (alerta ? "text-atencao-texto font-semibold" : "text-ink") : "text-ink-subtle")} data-valor-item>{r.valor ?? "Sem resposta"}</p>

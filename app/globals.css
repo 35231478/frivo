@@ -584,11 +584,19 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] [data-form-grade="3"] > * { grid-column: span 4; }
   [data-form-secao] [data-form-grade="2"] > .sm\:col-span-2 { grid-column: span 12; }
   [data-form-secao] [data-form-grade="3"] > .sm\:col-span-2 { grid-column: span 8; }
+  [data-form-secao] [data-form-grade="3"] > [data-meia-linha] { grid-column: span 6; }
   [data-form-secao] [data-form-grade] > [data-form-campo]:has(textarea) { grid-column: 1 / -1; }
   [data-form-secao] [data-form-grade] > [data-form-campo][data-campo-curto] { grid-column: span 3; }
   [data-form-secao] > [data-form-campo] { max-width: calc(37.5% - 0.5rem); }
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
+}
+
+/* Venda, orçamento e contrato: o título de cada cartão é igual ao do Conta Azul (frase, em destaque). Os subtítulos de
+   dentro de um cartão que abre e fecha continuam pequenos */
+[data-orcamento-form] .card-padded > [data-form-secao] > h3:first-child,
+form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-child {
+  padding-bottom: 0; border-bottom-width: 0; font-size: 1rem; line-height: 1.5rem; letter-spacing: 0; text-transform: none; color: theme("colors.ink.DEFAULT");
 }
 
 /* Tabelas de relatório do financeiro no espaço apertado (abaixo de 1920 px de CSS: o zoom do navegador em 1366 e em

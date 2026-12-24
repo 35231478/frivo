@@ -198,9 +198,12 @@ export function secoesPrazos(p: PainelPrazos): SecaoTabela[] {
 }
 
 const COLUNAS_VEICULO = [{ titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 34 }, { titulo: "Situação", largura: 18 }, { titulo: "Dias de uso", tipo: "numero" as const }, { titulo: "Tempo percorrido" }];
+/** Os quilômetros só entram quando o hodômetro já é registrado (lib/veiculos/hodometro) */
+const comKm = (l: readonly { km?: number | null }[]) => l.some((v) => v.km !== undefined);
+const colunasVeiculo = (km: boolean) => [...COLUNAS_VEICULO, ...(km ? [{ titulo: "Km rodados", tipo: "numero" as const }] : [])];
 /** A situação do veículo no período, como nos cartões */
 export const situacaoVeiculo = (v: Pick<LinhaVeiculoRelatorio, "usado" | "status">) => (v.usado ? "Em uso" : v.status === "MANUTENCAO" ? "Em manutenção" : "Sem uso");
-const linhaVeiculo = (v: LinhaVeiculoRelatorio) => ({ celulas: [v.placa, v.modelo, situacaoVeiculo(v), v.dias, textoHorasMin(v.horas)] });
+const linhaVeiculo = (v: LinhaVeiculoRelatorio) => ({ celulas: [v.placa, v.modelo, situacaoVeiculo(v), v.dias, textoHorasMin(v.horas), ...(v.km !== undefined ? [v.km ?? ""] : [])] });
 
 export function secoesVeiculos(p: PainelVeiculos): SecaoTabela[] {
   return [
@@ -209,8 +212,8 @@ export function secoesVeiculos(p: PainelVeiculos): SecaoTabela[] {
       linhas: [...([["Em uso", p.emUso], ["Sem uso", p.parados], ["Em manutenção", p.manutencao]] as const).map(([r, v]) => ({ celulas: [r, v] })), { celulas: ["Total", p.total], estilo: "total" as const }],
     },
     {
-      titulo: "Uso por veículo", vazio: VAZIO, colunas: COLUNAS_VEICULO,
-      linhas: p.veiculos.length ? [...p.veiculos.map(linhaVeiculo), { celulas: ["Total", "", "", p.usos, textoHorasMin(p.horas)], estilo: "total" as const }] : [],
+      titulo: "Uso por veículo", vazio: VAZIO, colunas: colunasVeiculo(comKm(p.veiculos)),
+      linhas: p.veiculos.length ? [...p.veiculos.map(linhaVeiculo), { celulas: ["Total", "", "", p.usos, textoHorasMin(p.horas), ...(comKm(p.veiculos) ? [p.km ?? ""] : [])], estilo: "total" as const }] : [],
     },
     secaoSerie("Veículos usados por dia", "Dias de uso", p.serie),
   ];
@@ -256,7 +259,7 @@ export function secoesClimatizacao(p: PainelClimatizacao): SecaoTabela[] {
 }
 
 export const textoDias = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "dia" : "dias"}`;
-const linhaUso = (u: LinhaUsoRelatorio) => ({ celulas: [textoPonto(u.dia), u.placa, u.modelo, u.colaboradores.join(", "), u.ordens.join(", "), u.checklist ? "Feito" : "", textoHorasMin(u.horas)] });
+const linhaUso = (u: LinhaUsoRelatorio) => ({ celulas: [textoPonto(u.dia), u.placa, u.modelo, u.colaboradores.join(", "), u.ordens.join(", "), u.checklist ? "Feito" : "", textoHorasMin(u.horas), ...(u.hodometro !== undefined ? [u.hodometro ?? ""] : [])] });
 const linhaDespesa = (d: LinhaDespesaRelatorio) => ({ celulas: [textoPonto(d.dia), d.colaborador, d.tipo, d.descricao ?? "", d.os ?? "", d.cliente ?? "", ROTULO_DESPESA[d.situacao], d.valor] });
 const linhaPmoc = (x: LinhaPmocRelatorio) => ({ celulas: [textoPonto(x.dia), x.cliente, x.local, x.equipamento, x.servico, x.numero ?? "", ROTULO_SITUACAO_PMOC[x.situacao]] });
 const linhaRetorno = (x: LinhaRetornoRelatorio) => ({ celulas: [x.numero, x.cliente, x.local ?? "", x.equipamento ?? "", formatarData(x.aberta), x.garantia ? "Sim" : "", x.origem, x.dias === null ? "" : textoDias(x.dias), x.tecnicos.join(", ")] });
@@ -297,9 +300,10 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
     }];
   }
   const lista = (colunas: SecaoTabela["colunas"], linhas: SecaoTabela["linhas"]): SecaoTabela[] => [{ titulo, vazio: VAZIO, larguraPrimeiraPdf: 80, colunas, linhas }];
-  if (l.tipo === "veiculos") return lista(COLUNAS_VEICULO, l.linhas.map(linhaVeiculo));
-  if (l.tipo === "usos") return lista([{ titulo: "Dia", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 26 }, { titulo: "Colaboradores", largura: 34 }, { titulo: "OS", largura: 26 }, { titulo: "Checklist", largura: 12 }, { titulo: "Tempo percorrido", largura: 16 }],
-    l.total ? [...l.linhas.map(linhaUso), { celulas: ["Total", "", "", "", "", "", textoHorasMin(l.horas)], estilo: "total" }] : []);
+  if (l.tipo === "veiculos") return lista(colunasVeiculo(comKm(l.linhas)), l.linhas.map(linhaVeiculo));
+  if (l.tipo === "usos") return lista([{ titulo: "Dia", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 26 }, { titulo: "Colaboradores", largura: 34 }, { titulo: "OS", largura: 26 }, { titulo: "Checklist", largura: 12 }, { titulo: "Tempo percorrido", largura: 16 },
+    ...(l.linhas.some((u) => u.hodometro !== undefined) ? [{ titulo: "Hodômetro (km)", tipo: "numero" as const }] : [])],
+    l.total ? [...l.linhas.map(linhaUso), { celulas: ["Total", "", "", "", "", "", textoHorasMin(l.horas), ...(l.linhas.some((u) => u.hodometro !== undefined) ? [""] : [])], estilo: "total" }] : []);
   if (l.tipo === "despesas") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Tipo", largura: 20 }, { titulo: "Descrição", largura: 34 }, { titulo: "OS", largura: 14 }, { titulo: "Cliente", largura: 30 }, { titulo: "Situação", largura: 22 }, { titulo: "Valor (R$)", tipo: "valor" }],
     l.total ? [...l.linhas.map(linhaDespesa), { celulas: ["Total", "", "", "", "", "", "", l.valor], estilo: "total" }] : []);
   if (l.tipo === "pmoc") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Cliente", largura: 32 }, { titulo: "Local", largura: 26 }, { titulo: "Equipamento", largura: 32 }, { titulo: "Serviço", largura: 24 }, { titulo: "OS", largura: 14 }, { titulo: "Situação", largura: 16 }], l.linhas.map(linhaPmoc));

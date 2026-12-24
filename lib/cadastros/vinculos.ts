@@ -26,10 +26,10 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
-  produto: [["OrcamentoIaItem", "produtoId"]],
+  produto: [["OrcamentoIaItem", "produtoId"], ["NotaFiscalProdutoItem", "produtoId"]],
   servico: [["OrcamentoIaItem", "servicoId"], ["Contrato", "servicosNFSeIds", true]],
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
-  tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"]],
+  tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"], ["ChecklistModelo", "tiposOsIds", true]],
   // A nota guarda a natureza e a série só pelo id (sem chave estrangeira)
   naturezaOperacao: [["NotaFiscalProduto", "naturezaId"]],
   nfeSerie: [["NotaFiscalProduto", "serieId"]],
@@ -83,7 +83,7 @@ const NOMES: Record<string, [string, string]> = {
   ReajusteContrato: ["reajuste aplicado", "reajustes aplicados"], Orcamento: ["orçamento", "orçamentos"], OrcamentoOs: ["OS", "OS"],
   Projeto: ["obra", "obras"], PmocOcorrencia: ["ocorrência do PMOC", "ocorrências do PMOC"], PmocExecucao: ["execução do PMOC", "execuções do PMOC"],
   PmocEquipamento: ["plano PMOC", "planos PMOC"], WhatsappVinculo: ["conversa do WhatsApp", "conversas do WhatsApp"],
-  OsPendenciaOrcamento: ["pendência de orçamento", "pendências de orçamento"], NotaFiscalProduto: ["nota fiscal de produto", "notas fiscais de produto"],
+  OsPendenciaOrcamento: ["pendência de orçamento", "pendências de orçamento"], NotaFiscalProduto: ["nota fiscal de produto", "notas fiscais de produto"], NotaFiscalProdutoItem: ["item de nota fiscal de produto", "itens de nota fiscal de produto"],
   ProjetoOs: ["OS da obra", "OS da obra"], ProjetoApontamento: ["apontamento da obra", "apontamentos da obra"], ProjetoDiarioNota: ["anotação do diário", "anotações do diário"],
   ProjetoPendencia: ["pendência da obra", "pendências da obra"], ProjetoTermoEntrega: ["termo de entrega", "termos de entrega"],
   ProjetoMedicao: ["medição da obra", "medições da obra"], ProjetoAditivo: ["aditivo", "aditivos"], ProjetoParcela: ["parcela com conta gerada", "parcelas com conta gerada"],

@@ -109,7 +109,7 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
 
     // De novo: nada falta, nada entra em dobro
     const p2 = await enviar({ arquivo: arquivo(), etapa: "previa" });
-    expect([p2.json.faltam, p2.json.resumo.criar, p2.json.resumo.erros]).toEqual([{ categorias: [], centros: [], pessoas: [] }, 0, 4]);
+    expect([p2.json.faltam, p2.json.resumo.criar, p2.json.resumo.erros, p2.json.resumo.fora]).toEqual([{ categorias: [], centros: [], pessoas: [] }, 0, 0, 4]);
     expect((await enviar({ arquivo: arquivo(), etapa: "confirmar" })).status).toBe(400);
   });
 

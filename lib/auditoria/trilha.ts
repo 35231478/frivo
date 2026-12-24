@@ -28,6 +28,7 @@ export const GRUPOS_TRILHA = {
   LICITACAO: { lugar: "configuracoes", rotulo: "Licitações" },
   DOCUMENTO: { lugar: "configuracoes", rotulo: "Documentos da empresa" },
   PMOC: { lugar: "configuracoes", rotulo: "PMOC" },
+  INTEGRACAO: { lugar: "configuracoes", rotulo: "Integrações bancárias" },
   // Conta bancária, categoria, centro de custo e grupo do DRE: a permissão é a da própria página (Fluxo de caixa)
   CADASTRO_FINANCEIRO: { lugar: "financeiro", ler: ["financeiro", "fluxoCaixa"] },
   COMISSAO: { lugar: "financeiro", ler: ["desempenho", "gerenciar"] },

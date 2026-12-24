@@ -20,7 +20,7 @@ export function RespostaPublica({ token }: { token: string }) {
   return <AprovacaoPublica token={token} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
 }
 
-const DICA_AJUSTE = "Conte o que precisa mudar: itens, quantidades, prazo ou condição de pagamento.";
+const DICA_AJUSTE = "Itens, quantidades, prazo ou condição de pagamento";
 const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo. Registramos seu nome, a data e a hora e o endereço IP deste pedido.";
 
 /** PC2-13: pedir ajuste, sem recusar. O orçamento volta para a revisão do escritório, que recebe o aviso */
@@ -95,7 +95,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
   async function confirmar() {
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe seu nome.");
-    if (motivo.trim().length < MOTIVO_RECUSA_MIN) return setErro("Informe o motivo da recusa (ou escolha um abaixo).");
+    if (motivo.trim().length < MOTIVO_RECUSA_MIN) return setErro("Informe o motivo da recusa.");
     setEnviando(true);
     try {
       const res = await fetch(`/api/publico/orcamentos/${token}/recusar`, {
@@ -142,14 +142,14 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
               key={m}
               type="button"
               onClick={() => setMotivo(m)}
-              className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors", motivo === m ? "border-acento bg-acento-claro text-acento" : "border-surface-border text-ink-muted hover:border-acento hover:text-acento")}
+              className={cn("min-h-[44px] rounded-full border px-3.5 text-sm transition-colors sm:min-h-[32px] sm:px-2.5 sm:text-xs", motivo === m ? "border-acento bg-acento-claro text-acento" : "border-surface-border text-ink-muted hover:border-acento hover:text-acento")}
               data-motivo-rapido={m}
             >
               {m}
             </button>
           ))}
         </div>
-        <textarea id="recusa-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_RECUSA_MAX} className={campo} placeholder="Conte o que não atendeu (ajuda a empresa a melhorar a proposta)" disabled={enviando} data-recusa-motivo />
+        <textarea id="recusa-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_RECUSA_MAX} className={campo} placeholder="O que não atendeu" disabled={enviando} data-recusa-motivo />
       </div>
       <p className="text-xs text-ink-muted">Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta resposta.</p>
       <Button variant="danger" onClick={confirmar} loading={enviando} className="w-full justify-center" data-confirmar-recusa>

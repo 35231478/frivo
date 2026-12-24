@@ -14,7 +14,7 @@ async function html(token = "tk") {
   return renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token }) }));
 }
 const BOLETO = {
-  empresa: "Termofrio", numero: "CR-947", valor: 4050, vencimento: new Date("2026-12-17T00:00:00Z"),
+  empresa: "Termofrio", logo: "data:image/png;base64,LOGO", numero: "CR-947", valor: 4050, vencimento: new Date("2026-12-17T00:00:00Z"),
   linhaDigitavel: "07790.00116 01234", pix: "00020101pix", qrPix: "data:image/png;base64,AAA", urlPdf: "/api/publico/boleto/tk",
 };
 
@@ -26,6 +26,7 @@ describe("página pública do boleto", () => {
     const h = await html();
     expect(h).toContain("max-w-md");
     expect(h).toContain("Termofrio");
+    expect(h).toContain('src="data:image/png;base64,LOGO"');
     expect(h).toMatch(/R\$\s?4\.050,00/);
     expect(h).toContain("17/12/2026");
     expect(h).toContain('src="data:image/png;base64,AAA"');
@@ -38,7 +39,7 @@ describe("página pública do boleto", () => {
   it("sem Pix no boleto: sem QR nem código Pix, o boleto continua", async () => {
     dados.atual = { ...BOLETO, pix: null, qrPix: null };
     const h = await html();
-    expect(h).not.toContain("data:image/png");
+    expect(h).not.toContain("data-qr-pix");
     expect(h).not.toContain("00020101pix");
     expect(h).toContain("07790.00116 01234");
   });

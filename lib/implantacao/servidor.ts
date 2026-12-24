@@ -38,7 +38,7 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
     prisma.servico.count({ where: { empresaId, ativo: true } }),
     prisma.ordemServico.count({ where: { empresaId } }),
     prisma.contaBancaria.count({ where: { empresaId, ativo: true } }),
-    prisma.contaBancaria.count({ where: { empresaId, ativo: true, saldoInicialEm: { not: null } } }),
+    prisma.contaBancaria.count({ where: { empresaId, ativo: true, saldoInicialEm: { not: null }, saldoInicial: { not: 0 } } }),
     prisma.categoriaFinanceira.count({ where: { empresaId, ativo: true, grupo: false } }),
     prisma.centroCusto.count({ where: { empresaId, ativo: true } }),
     prisma.fornecedor.count({ where: { empresaId, ativo: true } }),

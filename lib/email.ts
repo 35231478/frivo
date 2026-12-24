@@ -10,7 +10,7 @@ import { descriptografar } from "@/lib/crypto";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeDados, quadroDeValores, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -72,7 +72,7 @@ async function visualDaEmpresa(empresaId: string) {
 type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
 
 /** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
-async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[] }) {
+async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[]; dados?: { rotulo: string; valor: string | null | undefined }[] }) {
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === tipo);
   const vars: Record<string, string> = {
     empresa_nome: v.dados.nome,
@@ -82,7 +82,7 @@ async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: str
     ...p.variaveis,
   };
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeDados(p.dados) + quadroDeValores(p.valores);
   const logo = await logoEmLinha(v.logoDoCadastro);
   const html = montarEmailHtml({
     empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
@@ -112,6 +112,8 @@ export async function enviarEmail(empresaId: string, p: {
   variaveis: Record<string, string>;
   /** Linhas de valor depois do texto (rótulo e valor; a última em destaque). Saem também no modelo que a empresa editou */
   valores?: { rotulo: string; valor: string }[];
+  /** Linhas de dado depois do texto (o local e o técnico da visita); a vazia não sai. Saem também no modelo que a empresa editou */
+  dados?: { rotulo: string; valor: string | null | undefined }[];
   referenciaId?: string;
   referenciaTipo?: string;
   /**
