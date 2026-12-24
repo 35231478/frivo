@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } from "@/components/medicao/medicao-documento";
 import { desfazerDaFatura } from "@/lib/faturamento/desfazer-passo-server";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
@@ -114,7 +115,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     // As cobranças de verdade: na conta parcelada, o boleto e o dinheiro estão nas parcelas, ligadas ao lançamento
     prisma.contaReceber.findMany({
       where: { AND: [{ empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, cobrancasDaMedicao(medicao.id)] },
-      select: { status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, valor: true, valorRecebido: true },
+      select: { id: true, status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, valor: true, valorRecebido: true },
     }),
   ]);
   // FX-20: a conta de recebimento das cobranças, quando é uma só; senão, a padrão da empresa
@@ -135,7 +136,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const semAprovacao = faturaSemAprovacao({ ...medicao, tipoFaturamento: medicao.cliente.tipoFaturamento });
   const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: cobrancas, semAprovacao });
   const liquido = Number(medicao.valorLiquido) - Number(medicao.valorRetencoes);
-  const { recebido, falta } = recebidoDaFatura(liquido, cobrancas);
+  // Caçada 29ª volta: o dinheiro da conta renegociada entra na conta nova, que não é da fatura
+  const renegociado = await recebidoPelaRenegociacao(prisma, empresaId, cobrancas);
+  const { recebido, falta } = recebidoDaFatura(liquido, cobrancas.map((c) => ({ ...c, valorRecebido: Number(c.valorRecebido) + (renegociado.get(c.id)?.recebido ?? 0) })));
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
   const obra = obras.get(medicao.id) ?? null;
