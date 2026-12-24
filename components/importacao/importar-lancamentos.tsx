@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ChevronDown, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
@@ -38,7 +38,8 @@ export function ImportarLancamentos({ voltar, abrir = false }: { voltar: { href:
   );
 }
 
-function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: string; acao: string }; onFechar: () => void }) {
+/** `inicial`: arquivo já escolhido em outra tela (vários de uma vez) */
+export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar: { href: string; rotulo: string; acao: string }; onFechar: () => void; inicial?: File; onImportado?: (r: ResultadoLancamentos) => void }) {
   const [etapa, setEtapa] = useState<Etapa>("arquivo");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaLancamentos | null>(null);
@@ -99,6 +100,12 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
     } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setOcupado(""); }
   }
 
+  const comecou = useRef(false);
+  useEffect(() => {
+    if (!inicial || comecou.current) return;
+    comecou.current = true;
+    escolher(inicial);
+  });
   function escolher(f: File | undefined) {
     if (inputRef.current) inputRef.current.value = "";
     if (!f) return;
@@ -123,7 +130,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       const r = await fetch(API, { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível importar. Tente de novo."); return; }
-      setResultado(d); setEtapa("feito");
+      setResultado(d); setEtapa("feito"); onImportado?.(d);
     } catch { setErro("Sem conexão. Veja nos arquivos importados se ela entrou antes de tentar de novo."); } finally { setOcupado(""); }
   }
   /** A planilha inteira, com o motivo nas linhas erradas: só com elas, a pessoa corrigiria e perderia as outras */

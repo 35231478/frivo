@@ -4,8 +4,10 @@ import Link from "next/link";
 import { FileUp } from "lucide-react";
 import { ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { VariosArquivos } from "@/components/importacao/varios-arquivos";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { assuntosLiberados } from "@/lib/importacao/reconhecer";
 import { planilhasDaCentral } from "@/lib/importacao/central";
 import { IMPORTACOES } from "@/lib/importacao/entidades";
 
@@ -19,6 +21,7 @@ export function ImportarDadosClient() {
   const linha = "flex items-center justify-between gap-3 px-4 py-3";
   return (
     <div className="space-y-5" data-importar-dados>
+      <VariosArquivos liberados={assuntosLiberados(pode, modulos.tem)} />
       {grupos.map((g) => (
         <section key={g.titulo}>
           <h2 className="text-sm font-semibold text-ink mb-2">{g.titulo}</h2>

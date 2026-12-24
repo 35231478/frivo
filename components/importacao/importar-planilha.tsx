@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -135,8 +135,10 @@ async function baixarErros(entidade: EntidadeImportacao, erros: LinhaErro[], tip
  * importação de uma lista (Contas a receber › Importar ▾ › Por planilha manualmente). `depois`: o que aparece junto
  * do resultado (ex.: o link de volta para a lista).
  */
-export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota = false }: {
-  entidade: EntidadeImportacao; onConcluido?: () => void; depois?: ReactNode;
+export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota = false, inicial }: {
+  entidade: EntidadeImportacao; onConcluido?: (r?: { criados: number; atualizados: number }) => void; depois?: ReactNode;
+  /** Arquivo já escolhido em outra tela (vários de uma vez): abre direto na conferência */
+  inicial?: File;
   /** Clientes pelos XML das NF-e de venda (lib/importacao/xml-nfe), no lugar da planilha */
   pelaNota?: boolean;
 }) {
@@ -181,7 +183,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         if (d.analise) { setAnalise(d.analise); setFiltro("erro"); }
         setErro(d.erro ?? "Não foi possível ler a planilha. Tente de novo."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(); }
+      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(d); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Sem conexão. Tente de novo.");
@@ -189,8 +191,14 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
     }
   }
 
-  function escolher(lista: FileList | null | undefined) {
-    const fs = [...(lista ?? [])];
+  const comecou = useRef(false);
+  useEffect(() => {
+    if (!inicial || comecou.current) return;
+    comecou.current = true;
+    escolher([inicial]);
+  });
+  function escolher(lista: ArrayLike<File> | null | undefined) {
+    const fs = Array.from(lista ?? []);
     if (inputRef.current) inputRef.current.value = "";
     if (!fs.length) return;
     // Arquivo novo: a ligação de colunas da planilha anterior não vale para ele
