@@ -10,6 +10,8 @@ import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } 
 import { desfazerDaFatura } from "@/lib/faturamento/desfazer-passo-server";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
+import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
+import { URL_NFE_NA_FATURA } from "@/lib/nfe/fatura-da-nfe-server";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
@@ -29,7 +31,7 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
-import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
+import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -69,6 +71,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         } },
         // PR2: a linha do tempo (a nota autorizada) e as OS cobradas pelo relatório de medição completa
         notasFiscais: { select: { status: true, autorizadaEm: true } },
+        nfs: { where: { url: { startsWith: URL_NFE_NA_FATURA } }, select: { emitidaEm: true } },
         relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, select: { ordemServico: { select: { id: true, numero: true } } } },
         // D9: o que impede excluir o rascunho vem na mesma leitura (antes era uma segunda consulta da medição)
         _count: SELECT_EXCLUSAO_MEDICAO._count,
@@ -80,7 +83,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
   ]);
   // PR2: o próximo passo usa as mesmas condições dos botões (NFS-e: módulo e permissão; boleto: banco e permissão)
-  const emiteNota = pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal"));
+  // Venda só de produtos: a nota é a NF-e do orçamento, para quem pode emitir
+  const vendaDeProdutos = medicao.contratoId || medicao.notasFiscais.length ? null : vendaSoDeProdutos(medicao.itens);
+  const nfeDaVenda = pode(u.permissoes, "financeiro", "emitirNfe", u.role) ? vendaDeProdutos : null;
+  const emiteNota = !!nfeDaVenda || (!vendaDeProdutos && pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal")));
 
   if (!medicao || !empresa) notFound();
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
@@ -134,7 +140,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   });
   // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
   const semAprovacao = faturaSemAprovacao({ ...medicao, tipoFaturamento: medicao.cliente.tipoFaturamento });
-  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: cobrancas, semAprovacao });
+  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, nfe: medicao.nfs, contas: cobrancas, semAprovacao });
   const liquido = Number(medicao.valorLiquido) - Number(medicao.valorRetencoes);
   // Caçada 29ª volta: o dinheiro da conta renegociada entra na conta nova, que não é da fatura
   const renegociado = await recebidoPelaRenegociacao(prisma, empresaId, cobrancas);
@@ -205,9 +211,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
-      {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
+      {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço); só de produtos, a NF-e da venda */}
       <div className="card-padded" id="nfse">
-        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario motivoTravado={motivoNaoEmitirNota(medicao)} />
+        {nfeDaVenda
+          ? <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: nfeDaVenda }} abrirEmissao={abrirEmissao} daFatura />
+          : <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario motivoTravado={motivoNaoEmitirNota(medicao)} />}
       </div>
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}

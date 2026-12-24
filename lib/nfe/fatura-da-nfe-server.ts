@@ -20,7 +20,7 @@ const urlDaNota = (id: string) => `${URL_NFE_NA_FATURA}${id}/arquivo?tipo=pdf`;
 export async function concluirFaturaDaNfe(notaId: string): Promise<void> {
   const n = await prisma.notaFiscalProduto.findUnique({
     where: { id: notaId },
-    select: { id: true, empresaId: true, status: true, origem: true, numero: true, orcamentoId: true, contaReceber: { select: { medicaoId: true } } },
+    select: { id: true, empresaId: true, status: true, origem: true, numero: true, autorizadaEm: true, orcamentoId: true, contaReceber: { select: { medicaoId: true } } },
   });
   if (!n || n.status !== "CONCLUIDO" || n.origem === "DEVOLUCAO") return;
   const daVenda = [
@@ -38,7 +38,7 @@ export async function concluirFaturaDaNfe(notaId: string): Promise<void> {
       const numero = String(n.numero);
       const { count } = await tx.medicao.updateMany({ where: { ...where, id }, data: { status: "NF_EMITIDA", nfNumero: numero } });
       if (!count) return; // outra consulta chegou antes, ou alguém registrou a nota à mão
-      await tx.medicaoNf.create({ data: { medicaoId: id, numero, url: urlDaNota(n.id) } });
+      await tx.medicaoNf.create({ data: { medicaoId: id, numero, url: urlDaNota(n.id), emitidaEm: n.autorizadaEm ?? new Date() } });
       await liberarCobrancasDaMedicao(id, tx);
     });
   }
