@@ -76,6 +76,13 @@ describe("precosAprovadosNaOs: a OS cobra o que o cliente aprovou", () => {
     expect(precosAprovadosNaOs(itensDaOs(), null).every((p) => p === null)).toBe(true);
   });
 
+  it("produto digitado com observação: a OS leva a observação no texto e segue pelo preço aprovado; a OS antiga, sem ela, também", () => {
+    const orc: OrcamentoDaOs = { ...ORC, servicos: [], produtos: [{ descricao: "Duto flexível", observacao: "Térreo · Loja 1", quantidade: 2, valorUnitario: 50, valorTotal: 100 }], descontoProdutos: 10 };
+    for (const descricao of ["Duto flexível — Térreo · Loja 1", "Duto flexível"]) {
+      expect(precosAprovadosNaOs([{ descricao, quantidade: 2, valorTotal: 100, tipo: "PRODUTO", produtoId: null }], orc)).toEqual([{ valorTotal: 90, valorUnitario: 45 }]);
+    }
+  });
+
   it("unitário do item = total aprovado ÷ quantidade (a linha da nota fecha)", () => {
     const p = precosAprovadosNaOs(itensDaOs(), ORC);
     expect(p[0]).toEqual({ valorTotal: 1755, valorUnitario: 585 });

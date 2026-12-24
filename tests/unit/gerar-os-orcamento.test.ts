@@ -51,6 +51,15 @@ describe("itensParaOs", () => {
   });
 });
 
+describe("a observação da linha na OS", () => {
+  const evap = (observacao: string | null) => ({ descricao: "Evaporadora cassete", observacao, quantidade: 1, valorUnitario: 7012.83, valorTotal: 7012.83 });
+  it("vai junto do nome, em uma linha: o mesmo item em vários ambientes não vira linhas iguais", () => {
+    expect(itensParaOs([{ id: "s1", ...evap("  Térreo · Loja 1\nforro alto ") }], [evap("Subsolo · Garagem"), evap(null), evap("   ")]).map((i) => i.descricao)).toEqual([
+      "Evaporadora cassete — Térreo · Loja 1 forro alto", "Evaporadora cassete — Subsolo · Garagem", "Evaporadora cassete", "Evaporadora cassete",
+    ]);
+  });
+});
+
 describe("descricaoDaOs", () => {
   it("nome do orçamento com o código e, se houver, o resumo", () => {
     expect(descricaoDaOs({ codigo: "ORC-0007", nome: "Troca de compressor", descricao: "  Split da recepção.  " })).toBe("Troca de compressor (orçamento ORC-0007)\n\nSplit da recepção.");

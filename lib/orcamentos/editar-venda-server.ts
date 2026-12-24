@@ -47,7 +47,10 @@ async function travaDosItensDaOs(db: Db, os: { id: string; numero: string; statu
   ]);
   if (materiais) return `A OS ${os.numero} já tem material separado: os itens não mudam.`;
   const retrato = (ls: { descricao: string; quantidade: unknown; valorTotal: unknown }[]) => JSON.stringify(ls.map((l) => [l.descricao, Number(l.quantidade), Number(l.valorTotal)]));
-  if (itens.some((i) => i.executado || i.materialCampoId) || retrato(itens) !== retrato(itensParaOs(orc.servicos, orc.produtos))) return `Os itens da OS ${os.numero} foram alterados nela: mude os itens pela OS.`;
+  // A OS gerada antes de a observação ir junto tem só o nome
+  const semObservacao = <T extends { observacao: string | null }>(ls: T[]) => ls.map((l) => ({ ...l, observacao: null }));
+  const daVenda = [itensParaOs(orc.servicos, orc.produtos), itensParaOs(semObservacao(orc.servicos), semObservacao(orc.produtos))].map(retrato);
+  if (itens.some((i) => i.executado || i.materialCampoId) || !daVenda.includes(retrato(itens))) return `Os itens da OS ${os.numero} foram alterados nela: mude os itens pela OS.`;
   return null;
 }
 

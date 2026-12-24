@@ -3,6 +3,7 @@
  * A OS nasce com o cliente, o endereço (unidade) e os itens do orçamento; os itens entram como
  * NÃO executados (a execução marca). Um orçamento gera no máximo uma OS.
  */
+import { descricaoNaOs } from "@/lib/orcamentos/descricao-na-os";
 
 /** Por que o orçamento não pode gerar OS (null = pode). */
 export function motivoNaoGerarOs(o: { status: string; tipo: string }): string | null {
@@ -13,7 +14,7 @@ export function motivoNaoGerarOs(o: { status: string; tipo: string }): string | 
 
 interface MaterialOrc { id?: string; produtoId?: string | null; descricao: string; unidade?: string | null; comportamento: string; quantidade: unknown; quantidadePadrao: unknown; valorVendaUnit: unknown; custoUnit?: unknown; origem: string; kitNome?: string | null; ordem?: number | null; escalaComprimento?: boolean | null; arredondaCima?: boolean | null; quantidadePorMetro?: unknown; alteradoMao?: boolean | null }
 interface ItemOrcamento {
-  id?: string; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem?: number | null;
+  id?: string; descricao: string; observacao?: string | null; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem?: number | null;
   servicoId?: string | null; produtoId?: string | null;
   /** E3.3: a linha de serviço com materiais e a peça derivada (materialId) */
   valorBase?: unknown; ajusteMateriais?: unknown; valorManual?: boolean | null; materiais?: MaterialOrc[] | null; materialId?: string | null;
@@ -44,7 +45,7 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 export function itensParaOs(servicos: ItemOrcamento[], produtos: ItemOrcamento[]): ItemParaOs[] {
   const ordenar = (l: ItemOrcamento[]) => [...l].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
   const linha = (i: ItemOrcamento, tipo: "SERVICO" | "PRODUTO", orcamentoServicoId: string | null): ItemParaOs => ({
-    descricao: i.descricao.trim().slice(0, 500),
+    descricao: descricaoNaOs(i),
     quantidade: Number(i.quantidade),
     valorUnitario: Number(i.valorUnitario),
     valorTotal: Number(i.valorTotal),
