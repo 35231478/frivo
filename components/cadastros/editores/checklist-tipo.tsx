@@ -10,7 +10,9 @@ import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { ROTULO_TIPO_RESPOSTA, TIPOS_RESPOSTA, UNIDADES_SUGERIDAS, type TipoRespostaItem } from "@/lib/checklist/tipo";
 import { NOME_GERAL, TEXTO_GERAL, textoValePara } from "@/lib/checklist/modelos";
+import { listaPronta, NOME_SERVICO_PRONTO, resumoDaLista, SERVICOS_PRONTOS, type ServicoPronto } from "@/lib/checklist/prontos";
 import { confirmar } from "@/components/ui/avisos";
+import { Select } from "@/components/ui/select";
 import {
   aplicarFaixasSugeridas, ehCalculada, GASES, GRANDEZA, grandezaDoItem, NOME_GAS, type Gas, type Grandeza, type MudancaFaixa,
 } from "@/lib/checklist/faixas";
@@ -63,6 +65,8 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
   const [modeloId, setModeloId] = useState<string | null>(null);
   const [modelos, setModelos] = useState<ModeloTela[]>([]);
   const [tiposOs, setTiposOs] = useState<TipoOsOpcao[]>([]);
+  // A chave do tipo de fábrica (split, câmara fria…): decide as listas prontas
+  const [chaveEnum, setChaveEnum] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [editandoModelo, setEditandoModelo] = useState<ModeloTela | "novo" | null>(null);
 
@@ -82,6 +86,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         setSugestao(Array.isArray(d.sugestao) ? d.sugestao : []);
         setModelos(Array.isArray(d.modelos) ? d.modelos : []);
         setTiposOs(Array.isArray(d.tiposOs) ? d.tiposOs : []);
+        setChaveEnum(typeof d.tipo?.chaveEnum === "string" ? d.tipo.chaveEnum : null);
         setSujo(false);
       } catch { if (vivo) setErroLeitura("Sem conexão. Tente de novo."); }
     })();
@@ -146,7 +151,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       onEscolher={escolherModelo} onNovo={() => setEditandoModelo("novo")} onEditar={(m) => setEditandoModelo(m)} />
   );
   const modal = editandoModelo && (
-    <ModalModelo tipoId={tipoId} tiposOs={tiposOs} modelo={editandoModelo === "novo" ? null : editandoModelo} temGeral={(modelos[0]?.itens ?? 0) > 0} modelos={modelos}
+    <ModalModelo tipoId={tipoId} chaveEnum={chaveEnum} tiposOs={tiposOs} modelo={editandoModelo === "novo" ? null : editandoModelo} temGeral={(modelos[0]?.itens ?? 0) > 0} modelos={modelos}
       onFechar={() => setEditandoModelo(null)}
       onSalvo={(id, texto) => { setEditandoModelo(null); setMsg({ tipo: "ok", texto }); if (id !== undefined && id !== modeloId) setModeloId(id); else setRecarga((n) => n + 1); }} />
   );
@@ -339,13 +344,21 @@ function BarraModelos({ modelos, tiposOs, modeloId, podeEditar, onEscolher, onNo
 }
 
 /** Criar ou editar um modelo: nome, "Vale para os tipos de OS…" e (ao criar) começar com a cópia do geral; inativar/reativar */
-function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onSalvo }: {
-  tipoId: string; tiposOs: TipoOsOpcao[]; modelo: ModeloTela | null; temGeral: boolean; modelos: ModeloTela[];
+function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, onFechar, onSalvo }: {
+  tipoId: string; chaveEnum: string | null; tiposOs: TipoOsOpcao[]; modelo: ModeloTela | null; temGeral: boolean; modelos: ModeloTela[];
   onFechar: () => void; onSalvo: (id: string | null | undefined, texto: string) => void;
 }) {
   const [nome, setNome] = useState(modelo?.nome ?? "");
   const [tipos, setTipos] = useState<string[]>(modelo?.tiposOsIds ?? []);
-  const [copiar, setCopiar] = useState(temGeral);
+  // Com o que o modelo novo começa: a cópia do geral, a lista pronta de um serviço, ou vazio
+  const [inicio, setInicio] = useState<"GERAL" | "VAZIO" | ServicoPronto>(temGeral ? "GERAL" : "VAZIO");
+  const pronto = inicio === "GERAL" || inicio === "VAZIO" ? null : inicio;
+  function escolherInicio(v: typeof inicio) {
+    // O nome acompanha a lista enquanto ninguém escreveu outro
+    const eraSugerido = !nome.trim() || (!!pronto && nome === NOME_SERVICO_PRONTO[pronto]);
+    if (eraSugerido) setNome(v === "GERAL" || v === "VAZIO" ? "" : NOME_SERVICO_PRONTO[v]);
+    setInicio(v);
+  }
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const base = `/api/tipos-equipamento/${tipoId}/checklist/modelos`;
@@ -368,8 +381,8 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
     if (modelo?.id) {
       if (await enviar(`${base}/${modelo.id}`, "PATCH", { nome: nome.trim(), tiposOsIds: tipos })) onSalvo(undefined, "Modelo salvo.");
     } else {
-      const d = await enviar(base, "POST", { nome: nome.trim(), tiposOsIds: tipos, copiarDoGeral: copiar });
-      if (d?.id) onSalvo(d.id, copiar ? "Modelo criado com os itens do Geral. Tire o que a corretiva não precisa e salve." : "Modelo criado. Adicione os itens e salve.");
+      const d = await enviar(base, "POST", { nome: nome.trim(), tiposOsIds: tipos, copiarDoGeral: inicio === "GERAL", ...(pronto && { pronto }) });
+      if (d?.id) onSalvo(d.id, pronto ? "Modelo criado com a lista pronta. Confira os itens e as faixas." : inicio === "GERAL" ? "Modelo criado com os itens do Geral. Tire o que a corretiva não precisa e salve." : "Modelo criado. Adicione os itens e salve.");
     }
   }
   async function alternarAtivo() {
@@ -381,6 +394,19 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
   return (
     <Modal aberto titulo={modelo?.id ? "Editar modelo de checklist" : "Novo modelo de checklist"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-modelo>
+        {!modelo?.id && (
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold text-ink">Começar com</span>
+            <Select value={inicio} onChange={(e) => escolherInicio(e.target.value as typeof inicio)} name="inicio-modelo" data-inicio-modelo>
+              {temGeral && <option value="GERAL">Itens do {NOME_GERAL}</option>}
+              <option value="VAZIO">Sem itens</option>
+              <optgroup label="Listas prontas">
+                {SERVICOS_PRONTOS.map((s) => <option key={s} value={s}>{NOME_SERVICO_PRONTO[s]}</option>)}
+              </optgroup>
+            </Select>
+            {pronto && <span className="block text-xs text-ink-muted" data-resumo-pronto>{resumoDaLista(listaPronta(pronto, chaveEnum))}</span>}
+          </label>
+        )}
         <label className="block space-y-1.5">
           <span className="text-sm font-semibold text-ink">Nome do modelo</span>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Ex.: Corretiva (curto)" name="nome-modelo" />
@@ -402,12 +428,6 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
           </div>
           <p className="text-xs text-ink-muted">Os tipos de OS que não estão em nenhum modelo usam o {NOME_GERAL}.</p>
         </fieldset>
-        {!modelo?.id && temGeral && (
-          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer" data-copiar-geral>
-            <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={copiar} onChange={(e) => setCopiar(e.target.checked)} />
-            <span className="text-sm text-ink">Começar com os itens do {NOME_GERAL} (para enxugar)</span>
-          </label>
-        )}
         {erro && <p role="alert" className="text-sm rounded-lg px-3 py-2 border bg-atrasado-claro border-atrasado/20 text-atrasado-texto">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {modelo?.id ? (

@@ -33,7 +33,7 @@ function api() {
     if (u.includes("/checklist/modelos")) return metodo === "POST" ? json(respostaPost.corpo, respostaPost.status) : json({ ok: true });
     const m = doModelo(u);
     if (metodo === "PUT") return json({ itens: corpo.itens.map((i: any, n: number) => ({ id: i.id ?? `novo${n}`, ...i })), modelos });
-    return json({ tipo: { id: "te1", nome: "Split" }, modeloId: m, modelos, tiposOs: TIPOS_OS, itens: m ? CURTO : GERAL, sugestao: [] });
+    return json({ tipo: { id: "te1", nome: "Split", chaveEnum: "AR_CONDICIONADO_SPLIT" }, modeloId: m, modelos, tiposOs: TIPOS_OS, itens: m ? CURTO : GERAL, sugestao: [] });
   }));
 }
 
@@ -113,7 +113,8 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     const modal = $("[data-modal-modelo]")!;
     expect($$("[data-tipo-os-opcao]").map((l) => l.getAttribute("data-tipo-os-opcao"))).toEqual(["toPrev", "toCorr"]);
     expect($$("[data-tipo-os-opcao]").every((l) => l.className.includes("min-h-[44px]"))).toBe(true);
-    expect(($("[data-copiar-geral] input") as HTMLInputElement).checked).toBe(true);
+    expect($<HTMLSelectElement>("[name=inicio-modelo]")!.value).toBe("GERAL");
+    expect([...$("[name=inicio-modelo]")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Itens do Geral", "Sem itens", "Instalação", "Manutenção corretiva", "Desinstalação", "Limpeza química", "Vistoria"]);
     // sem nome / sem tipo: a tela avisa sem chamar o servidor
     await clicar($("[data-salvar-modelo]"));
     expect(texto(modal.querySelector("[role=alert]"))).toBe("Dê um nome ao modelo (ex.: Corretiva curto).");
@@ -134,6 +135,28 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     expect(texto($("[role=status]"))).toBe("Modelo criado com os itens do Geral. Tire o que a corretiva não precisa e salve.");
   });
 
+  it("24/12, lista pronta: o nome acompanha a lista até alguém escrever outro, a quantidade aparece e o servidor recebe o serviço", async () => {
+    modelos = [GERAL_LINHA];
+    await montar();
+    await clicar($("[data-novo-modelo]"));
+    const escolher = async (v: string) => { await act(async () => { const s = $<HTMLSelectElement>("[name=inicio-modelo]")!; s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }); await esperar(); };
+    await escolher("INSTALACAO");
+    expect($<HTMLInputElement>("input[name='nome-modelo']")!.value).toBe("Instalação");
+    expect(texto($("[data-resumo-pronto]"))).toMatch(/^\d+ itens, \d+ com medição$/);
+    await escolher("CORRETIVA");
+    expect($<HTMLInputElement>("input[name='nome-modelo']")!.value).toBe("Manutenção corretiva");
+    await valor($<HTMLInputElement>("input[name='nome-modelo']"), "Conserto");
+    await escolher("DESINSTALACAO");
+    expect($<HTMLInputElement>("input[name='nome-modelo']")!.value).toBe("Conserto");
+    await clicar($('[data-tipo-os-opcao="toCorr"] input'));
+    respostaPost = { status: 201, corpo: { id: "mNovo" } };
+    modelos = [GERAL_LINHA, { id: "mNovo", nome: "Conserto", tiposOsIds: ["toCorr"], ativo: true, itens: 9 }];
+    await clicar($("[data-salvar-modelo]"));
+    expect(chamadas.filter((c) => c.metodo === "POST").at(-1)!.corpo).toEqual({ nome: "Conserto", tiposOsIds: ["toCorr"], copiarDoGeral: false, pronto: "DESINSTALACAO" });
+    await esperarAte(() => !!$("[role=status]"), "aviso");
+    expect(texto($("[role=status]"))).toBe("Modelo criado com a lista pronta. Confira os itens e as faixas.");
+  });
+
   it("'Editar modelo' grava nome e tipos; 'Inativar' pede confirmação; modelo inativo avisa", async () => {
     modelos = [GERAL_LINHA, CORR_LINHA];
     await montar();
@@ -141,7 +164,7 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     await esperarAte(() => !!$("[data-editar-modelo]"), "editar");
     await clicar($("[data-editar-modelo]"));
     expect(($('[data-tipo-os-opcao="toCorr"] input') as HTMLInputElement).checked).toBe(true);
-    expect($("[data-copiar-geral]")).toBeNull(); // só ao criar
+    expect($("[name=inicio-modelo]")).toBeNull(); // só ao criar
     await clicar($('[data-tipo-os-opcao="toPrev"] input'));
     await clicar($("[data-salvar-modelo]"));
     expect(chamadas.filter((c) => c.metodo === "PATCH").at(-1)).toMatchObject({ url: "/api/tipos-equipamento/te1/checklist/modelos/mCorr", corpo: { nome: "Corretiva (curto)", tiposOsIds: ["toCorr", "toPrev"] } });
