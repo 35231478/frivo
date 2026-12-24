@@ -6,6 +6,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { statusNoApp } from "@/lib/tecnico/somente-leitura";
@@ -252,6 +253,6 @@ export async function comecadasAntes(empresaId: string, tecnicoId: string, agora
 
 /** O cartão de UMA atividade (cabeçalho da execução no app). */
 export async function cartaoDaAtividade(empresaId: string, atividadeId: string, filtro: Prisma.AtividadeOsWhereInput = {}) {
-  const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId, ...filtro }, select: SELECT_CARTAO });
+  const a = await lerPorPartes({ where: { id: atividadeId, empresaId, ...filtro }, select: SELECT_CARTAO } satisfies Prisma.AtividadeOsFindFirstArgs, (x) => prisma.atividadeOs.findFirst(x), 3);
   return a ? (await cartoesDe([a]))[0] : null;
 }
