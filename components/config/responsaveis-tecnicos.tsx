@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 /**
  * Configurações › Dados da empresa: a LISTA de responsáveis técnicos (anotação do Edione, 08/12). Mesmo padrão da lista
  * de endereços do cliente: nome com o selo Principal, a linha de baixo com o registro, e as ações ao lado.
@@ -50,6 +51,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
   /** Tornar principal: é dado da empresa (Configurações › gerenciar) */
   podePrincipal: boolean;
 }) {
+  const router = useRouter();
   const [lista, setLista] = useState<Item[]>(() => ordenarRts(inicial));
   const [editando, setEditando] = useState<"novo" | string | null>(null);
   const [form, setForm] = useState<Form>(FORM_VAZIO);
@@ -137,6 +139,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
       setLista((l) => ordenarRts([...l.filter((x) => x.id !== item.id), item]));
       setEditando(null);
       toast(novo ? "Responsável técnico adicionado." : "Responsável técnico atualizado.");
+      router.refresh();
       // Gravou, mas com ressalva (e-mail repetido entre colaboradores, login de painel que não muda): avisa como a ficha
       for (const a of Array.isArray(t.avisos) ? t.avisos : []) if (typeof a === "string") toast(a, "info");
       // O primeiro da lista já nasce principal (a empresa não fica sem o padrão dos documentos)
@@ -154,6 +157,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     }).catch(() => null);
     if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => ordenarRts(l.map((x) => ({ ...x, principal: x.id === id }))));
+    router.refresh();
     if (!silencioso) toast("Responsável técnico principal alterado.");
   }
 
@@ -171,6 +175,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => l.filter((x) => x.id !== t.id));
     toast("Responsável técnico removido da lista.");
+    router.refresh();
   }
 
   function renderForm() {

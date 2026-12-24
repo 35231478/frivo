@@ -83,7 +83,7 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado, configurarEm }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado, configurarEm, recarregarQuando }: {
   /** A empresa ainda não configurou a emissão: o endereço de Dados fiscais, no lugar de "Nenhuma nota emitida." */
   configurarEm?: string | null;
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
@@ -95,6 +95,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   secundario?: boolean;
   /** Fatura que ainda espera a aprovação ou o pedido (motivoNaoEmitirNota): o "Emitir NFS-e" fica travado, com o motivo */
   motivoTravado?: string | null;
+  /** A situação da origem: mudou (ex.: fatura cancelada), o quadro busca de novo. Sem isso, o "Emitir NFS-e" ficava na fatura cancelada */
+  recarregarQuando?: string;
 }) {
   const router = useRouter();
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notaExcluida?: boolean; notas: Nota[] } | null>(null);
@@ -113,7 +115,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       setDados(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [query]);
-  useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => { void carregar(); }, [carregar, recarregarQuando]);
   // A situação de alguma nota mudou depois de aberta a tela (autorizada, rejeitada, emitida): a situação, a linha do tempo e
   // o próximo passo da fatura são do servidor e só acompanham se a página for relida
   const situacaoDasNotas = dados ? dados.notas.map((n) => `${n.id}:${n.status}`).join("|") : null;

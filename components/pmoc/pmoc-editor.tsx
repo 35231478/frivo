@@ -357,7 +357,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           if (!r?.ok) toast((r ? (await r.json().catch(() => null))?.erro : null) ?? "Os equipamentos da obra não entraram no plano. Adicione na aba Equipamentos.", "erro");
         }
         vaiSair();
-        router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return;
+        router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); router.refresh(); return;
       }
       const antes = pmoc!;
       setPmoc(serializar(d)); setRemoverArt(false); setHistoricoVersao((v) => v + 1);

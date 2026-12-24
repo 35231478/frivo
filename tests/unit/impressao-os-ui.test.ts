@@ -11,6 +11,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { CONFIG_RELATORIO_PADRAO } from "@/lib/relatorio-os/config";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 vi.mock("@/components/ui/avisos", async (original) => {
   const real = await original<typeof import("@/components/ui/avisos")>();
   return { ...real, toast: vi.fn(real.toast) };

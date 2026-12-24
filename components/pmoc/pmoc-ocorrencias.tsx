@@ -278,7 +278,7 @@ function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocor
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento. Tente de novo."); return; }
       vaiSair();
-      router.push(`/orcamentos/${d.id}`);
+      router.push(`/orcamentos/${d.id}`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (
@@ -325,7 +325,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
       vaiSair();
-      router.push(`/ordens/${d.id}`);
+      router.push(`/ordens/${d.id}`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (

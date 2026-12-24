@@ -185,7 +185,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
-      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
+      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : medicao.status === "CANCELADA" ? 0 : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
@@ -212,11 +212,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
       <div className="card-padded" id="nfse">
-        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} />
+        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />
       </div>
 
-      {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}
-      <div className="card-padded py-3">
+      {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção. Na cancelada não há líquido a receber */}
+      {medicao.status !== "CANCELADA" && <div className="card-padded py-3">
         <ResumoRetencoes
           medicaoId={medicao.id}
           base={baseRetencoes(medicao)}
@@ -233,7 +233,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           podeEditar={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)}
           bloqueio={bloqueioRetencoes}
         />
-      </div>
+      </div>}
 
       <div className="card-padded">
         <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />

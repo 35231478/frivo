@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
@@ -25,6 +26,7 @@ const COLUNAS: ColunaPro[] = [
  * fica na própria linha. Sem Configurações › Gerenciar: só leitura, sem o botão Salvar.
  */
 export function NumeracaoClient({ inicial, podeEditar }: { inicial: NumeracaoTela[]; podeEditar: boolean }) {
+  const router = useRouter();
   const [linhas, setLinhas] = useState(inicial);
   const [valores, setValores] = useState<Record<string, string>>(Object.fromEntries(inicial.map((n) => [n.tipo, String(n.proximo)])));
   const [salvando, setSalvando] = useState<TipoNumeracao | null>(null);
@@ -59,6 +61,7 @@ export function NumeracaoClient({ inicial, podeEditar }: { inicial: NumeracaoTel
       setLinhas((ls) => ls.map((l) => (l.tipo === n.tipo ? { ...l, proximo: j.proximo, exemplo: j.exemplo, configurado: true } : l)));
       setMsgs((m) => ({ ...m, [n.tipo]: undefined }));
       toast(`Numeração salva: o próximo ${n.rotulo.toLowerCase()} sai como ${j.exemplo}.`);
+      router.refresh();
     } catch {
       setMsgs((m) => ({ ...m, [n.tipo]: { texto: "Sem conexão. Tente de novo." } }));
     } finally { setSalvando(null); }
