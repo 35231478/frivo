@@ -675,7 +675,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoEscritorio();
     const depois = await sino();
     expect(doAceite(depois)).toEqual({ aceitesRessalva: 1, aceiteRessalvaOsId: comRessalva.id, aceitesConfirmados: 2, aceiteConfirmadoOsId: noLocal.id });
-    expect(depois.total).toBe(antes.total + 3); // os três entram no número do sino
+    // a ressalva pede ação e entra no total; a confirmação só informa (Outros alertas). Os três continuam na lista do sino
+    expect([depois.total - antes.total, depois.totalGeral - antes.totalGeral]).toEqual([1, 3]);
     // Idempotente: reler não muda; tentar confirmar de novo (409) não cria outro aviso
     expect(await erro(chamar(R_PUBLICO, "POST", { token: (await aceite(simples.id)).token }, { nome: "Outra Pessoa" }))).toMatch(/^409/);
     expect(doAceite(await sino())).toEqual(doAceite(depois));

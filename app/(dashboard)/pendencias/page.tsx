@@ -27,7 +27,7 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Pendências" };
 
-const AJUDA = "O que precisa de ação hoje, por área, conforme o perfil. O número do sino e a aba Pendências mostram o mesmo total.";
+const AJUDA = "O que precisa de ação hoje, por área, conforme o perfil. As contas do dia entram no total.";
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
