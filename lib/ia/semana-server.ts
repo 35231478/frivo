@@ -237,7 +237,8 @@ async function cartaoFaturamento(ctx: ContextoIA): Promise<Montado | null> {
 /* ───────── técnicos com agenda vazia ───────── */
 
 async function cartaoAgenda(ctx: ContextoIA): Promise<Montado | null> {
-  if (ehTecnico(ctx) || !podeVer(ctx, "ordens")) return null;
+  // A agenda da equipe: só para quem abre a Agenda e vê a de todos (com "Ver só os próprios", o colega sairia livre por engano)
+  if (ehTecnico(ctx) || !podeVer(ctx, "ordens") || !podeVer(ctx, "calendario") || Object.keys(escopoOs(ctx)).length) return null;
   const agora = ctx.agora ?? new Date();
   const hoje = chaveDiaBR(agora);
   const uteis = diasUteis(hoje);

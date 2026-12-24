@@ -52,7 +52,10 @@ export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promi
     verClientes
       ? prisma.cliente.findMany({ where: { empresaId: ctx.empresaId }, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select: { nome: true, nomeFantasia: true } })
       : [],
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, take: MAX_NOMES, select: { nome: true } }),
+    // Quem não vê OS, agenda nem equipe (o contador, por exemplo) não recebe o nome de colaborador
+    (["ordens", "calendario", "equipes"] as const).some((m) => podeCtx(ctx, m))
+      ? prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, take: MAX_NOMES, select: { nome: true } })
+      : [],
     ehTecnico(ctx)
       ? prisma.usuario.findFirst({ where: { id: ctx.usuarioId, empresaId: ctx.empresaId }, select: { email: true } })
         .then((u) => (u ? tecnicoDoUsuario(ctx.empresaId, u.email) : null))

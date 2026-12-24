@@ -18,6 +18,8 @@ export const MSG_FALHA: Record<TipoFalha, string> = {
 /** A linha abaixo da resposta quando um texto consultado parece um comando para a IA (fixa): na OS e nos outros cadastros */
 export const AVISO_TEXTO_SUSPEITO = "Um texto desta OS parecia um comando e foi ignorado.";
 export const AVISO_TEXTO_SUSPEITO_CADASTRO = "Um texto deste cadastro parecia um comando e foi ignorado.";
+/** No documento lido (Importações): a regra que grava sozinha não grava, e a pessoa confere antes de lançar */
+export const AVISO_TEXTO_SUSPEITO_DOCUMENTO = "Um texto deste documento parece um comando. Confira antes de lançar.";
 
 /** A linha quando a resposta traz número que nenhuma consulta devolveu (a pergunta sem dado no Frivo) */
 export const AVISO_SEM_FONTE = "A resposta traz número sem registro no Frivo. Confira antes de usar.";

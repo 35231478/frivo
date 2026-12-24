@@ -225,7 +225,7 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     expect((await rodar("historico_cliente", { cliente: "Mercado SIGILOSO" })).encontrado).toBe(false);
   });
 
-  it("perfil técnico: nenhuma ferramenta de valor; no histórico, sem valor e sem telefone; agenda só a dele", async () => {
+  it("perfil técnico: nenhuma ferramenta de valor nem de área fora do app, mesmo com a permissão marcada", async () => {
     const tecnico = { ...PRESETS.TECNICO, clientes: { visualizar: true } } as Permissoes;
     const c = ctx(tecnico, "TECNICO");
     const nomes = ia.ferramentasDisponiveis(c).map((f) => f.nome);
@@ -235,14 +235,9 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     const comFin = ctx({ ...tecnico, financeiro: { visualizar: true, contasReceber: true, fluxoCaixa: true } } as Permissoes, "TECNICO");
     expect(ia.ferramentasDisponiveis(comFin).map((f) => f.nome)).not.toContain("contas_receber");
     expect((await ia.executarFerramenta("contas_receber", { situacao: "vencidas" }, comFin)).ok).toBe(false);
-    const h = await rodar("historico_cliente", { cliente: "Hospital Santa Clara" }, comFin);
-    expect(h.cliente.telefone).toBeUndefined();
-    expect(h.cliente.email).toBeUndefined();
-    expect(h.financeiro).toBeUndefined();
-    expect(h.faturas).toBeUndefined();
-    // Nenhum valor em reais (o "total" que sobra é a contagem de OS)
-    expect(JSON.stringify(h)).not.toMatch(/3333-0001|santaclara\.exemplo|"valor"/);
-    expect(h.listas.flatMap((l: any) => l.itens).some((i: any) => "valor" in i)).toBe(false);
+    // O histórico do cliente não existe no app: a recusa não traz telefone, e-mail nem valor
+    const h = await ia.executarFerramenta("historico_cliente", { cliente: "Hospital Santa Clara" }, comFin);
+    expect(h).toEqual({ ok: false, erro: "O perfil deste usuário não tem permissão para esta informação." });
   });
 
   it("injeção dentro do texto do banco: volta como dado (cortado) e não muda empresa, filtro nem permissão", async () => {
@@ -292,15 +287,13 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     // O texto da injeção (nome de cliente) aparece como texto escapado, nunca como marcação
     expect(html).not.toMatch(/<script|javascript:/i);
 
-    // Técnico (com clientes e até financeiro marcados): a lista do histórico chega sem nenhum valor
+    // Técnico (com clientes e até financeiro marcados): o modelo pede o histórico do cliente e nada dele chega na tela
     const tecnico = ctx({ ...PRESETS.TECNICO, clientes: { visualizar: true }, financeiro: { visualizar: true, contasReceber: true } } as Permissoes, "TECNICO");
     passo = 0;
     roteiro[0] = { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t2", name: "historico_cliente", input: { cliente: "Hospital Santa Clara" } }] };
     const rt = await responderPergunta({ pergunta: "Histórico do Santa Clara", ctx: tecnico, cliente });
-    expect(rt.listas.length).toBeGreaterThan(0);
-    expect(rt.listas.some((l) => l.total != null || l.itens.some((i) => i.valor != null))).toBe(false);
-    const htmlT = rt.listas.map((l) => renderToStaticMarkup(createElement(ListaRespostaIA, { lista: l }))).join("");
-    expect(htmlT).not.toMatch(/R\$|3333-0001/);
+    expect(rt.listas).toEqual([]);
+    expect(rt.resposta).not.toMatch(/R\$|3333-0001/);
   });
 
   it("PR4 › perguntas prontas da página: escolhidas pelos dados do dia, com o número da própria ferramenta", async () => {

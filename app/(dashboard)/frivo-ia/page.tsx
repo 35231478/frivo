@@ -20,7 +20,7 @@ export default async function FrivoIaPage() {
   const session = await exigirSessao();
   const u = session.user;
   const ctx: ContextoIA = {
-    empresaId: u.empresaId, usuarioId: u.id!, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role,
+    empresaId: u.empresaId, usuarioId: u.id!, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, tecnicoId: u.tecnicoId ?? null,
     desligados: await modulosDesligados(u.empresaId),
   };
   // O portão das rotas de módulo já barra /frivo-ia com o módulo desligado; aqui é a segunda trava

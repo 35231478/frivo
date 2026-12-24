@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, soProprios } from "@/lib/escopo/proprios";
-import { dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
+import { dataBR, diaBR, ehTecnico, escopoOs, escopoOsDaFicha, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { porNome } from "@/lib/ia/nomes-server";
 import { acharEquipamentosIA, lugarDoEquipamento, rotuloEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
@@ -89,7 +89,7 @@ async function historicoDoEquipamento(i: { equipamento: string }, ctx: ContextoI
     };
   }
   const e = achados[0];
-  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOs(ctx));
+  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOsDaFicha(ctx));
   const veOs = podeCtx(ctx, "ordens");
   const itens: ItemListaIA[] = [...eventos].sort((a, b) => b.data.localeCompare(a.data)).map((x) => ({
     rotulo: `${x.os.numero} · ${t(x.titulo, 80)}`,
