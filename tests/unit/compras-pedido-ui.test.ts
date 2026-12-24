@@ -412,3 +412,47 @@ describe("pedido no celular: um botão principal e os três pontos", () => {
     expect($("[data-item=enviar-email]")!.hasAttribute("data-desabilitado")).toBe(true);
   });
 });
+
+describe("pedido aberto na página: a régua do detalhe (docs/financeiro/regua-das-telas.md)", () => {
+  async function abrir(p: Partial<PedidoTela> = {}) {
+    const { PedidoPainel } = await import("@/components/compras/pedido-painel");
+    const { TelaCheia } = await import("@/components/ui/tela-cheia");
+    await renderizar(createElement(TelaCheia, { titulo: "Pedido PCI-1", lista: "/compras/pedidos" } as any,
+      createElement(PedidoPainel, { inicial: { ...PEDIDO, podeReceber: true, podeEnviar: true, podeEditar: true, podeDuplicar: true, ...p } as PedidoTela, semNumero: true })));
+  }
+  const rodape = () => $$("[data-rodape-tela-cheia] :is(button, a)").map(texto);
+
+  it("ações só no rodapé: Voltar, Outras ações, Editar e Receber, nesta ordem", async () => {
+    await abrir();
+    expect(rodape()).toEqual(["Voltar", "Outras ações", "Editar", "Receber"]);
+    expect($("[data-acoes-pedido]") ?? $("[data-acoes-pedido-celular]")).toBeNull();
+  });
+
+  it("Outras ações só com texto; o envio pelo menu é o mesmo de antes", async () => {
+    await abrir();
+    await clicar($("[data-outras-acoes]"));
+    expect($$("[role=menu] [data-item]").map(texto)).toEqual(expect.arrayContaining(["Baixar PDF", "Enviar por e-mail", "Enviar por WhatsApp", "Clonar", "Cancelar"]));
+    expect($$("[role=menu] [data-item] svg")).toHaveLength(0);
+    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 200, corpo: { ok: true, status: "COTANDO" } };
+    await clicar($("[data-item=enviar-email]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ canal: "EMAIL" });
+  });
+
+  it("blocos na ordem do detalhe e rótulo em cima do valor", async () => {
+    await abrir();
+    const titulos = $$("[data-tela-cheia-corpo] h3").map(texto);
+    expect(titulos.slice(0, 2)).toEqual(["Informações da compra", "Itens da compra"]);
+    expect(titulos.at(-1)).toBe("Histórico");
+    expect($$("[data-dados-pedido] dt").map(texto).slice(0, 2)).toEqual(["Fornecedor", "Situação"]);
+  });
+
+  it("encerrado: Reabrir é a ação principal; sem fornecedor, Receber fica no menu com o motivo", async () => {
+    await abrir({ status: "CONCLUIDO", podeEditar: false, podeReceber: false, podeReabrir: true });
+    expect(rodape().at(-1)).toBe("Reabrir");
+    act(() => root.unmount()); caixa.remove();
+    await abrir({ fornecedor: null });
+    expect(rodape().at(-1)).toBe("Editar");
+    await clicar($("[data-outras-acoes]"));
+    expect($("[data-item=receber]")!.getAttribute("title")).toBe("Escolha o fornecedor (Editar) antes de receber.");
+  });
+});

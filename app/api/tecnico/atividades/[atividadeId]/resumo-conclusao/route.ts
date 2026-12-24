@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { dadosDaConclusao, gerarResumoConclusao } from "@/lib/ia/resumo-conclusao";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
@@ -37,11 +37,11 @@ export async function POST(_: NextRequest, { params }: Params) {
   if (dados === null) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   if (!dados) return NextResponse.json({ texto: null }, { headers: SEM_CACHE });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
-  const doMes = await bloqueioDoMes(ctx.empresaId);
-  if (doMes) return NextResponse.json({ erro: doMes, fallback: true }, { status: 429, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }
+  const limite = await conferirLimiteIa(ctx.empresaId, { automatica: true });
+  if (limite) return NextResponse.json({ erro: limite, fallback: true }, { status: 429, headers: SEM_CACHE });
 
   const uso = { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, permissoes: {} as Permissoes };
   const pergunta = "[app] resumo da conclusão IA";
@@ -53,7 +53,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[resumo-conclusao-ia] erro inesperado:", e);
-    await registrarUso({ ctx: uso, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
+    await registrarUso({ ctx: uso, pergunta, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ erro: erro.message, fallback: true }, { status: erro.status, headers: SEM_CACHE });
   }
 }

@@ -8,8 +8,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { ErroIA, LIMITE_POR_HORA, MODELO_IA, custoUsd, perguntasNaUltimaHora, type Uso } from "@/lib/ia/assistente";
+import { avisarLimiteIa, conferirLimiteIa } from "@/lib/ia/limite-server";
 import {
   INSTRUCOES_ORCAMENTO, contextoDoOrcamento, lerResposta, montarMensagens,
   type DocParaPergunta, type MensagemIA, type SegmentoIA,
@@ -37,8 +37,8 @@ export class ErroConversa extends ErroIA {
 /** Pode perguntar agora? null = pode; senão a mensagem e o status */
 export async function conferirLimites(empresaId: string, usuarioId: string): Promise<{ erro: string; status: number } | null> {
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return { erro: MSG_LIMITE_HORA, status: 429 };
-  const doMes = await bloqueioDoMes(empresaId);
-  return doMes ? { erro: doMes, status: 429 } : null;
+  const limite = await conferirLimiteIa(empresaId);
+  return limite ? { erro: limite, status: 429 } : null;
 }
 
 const paraTela = (m: { id: string; papel: string; texto: string; citacoes: Prisma.JsonValue; criadoEm: Date }): MensagemIA => ({
@@ -182,5 +182,7 @@ export async function registrarUsoOrcamento(d: {
     });
   } catch (e) {
     console.error("[ia-orcamento] não foi possível registrar o uso:", e instanceof Error ? e.message : e);
+    return;
   }
+  if (d.resultado?.custoUsd) await avisarLimiteIa(d.empresaId);
 }

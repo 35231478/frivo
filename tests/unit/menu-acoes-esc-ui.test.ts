@@ -50,6 +50,7 @@ describe("Menu de ações: Esc", () => {
     gatilho.focus();
     await clicar(gatilho);
     expect($("[data-menu-acoes]")).not.toBeNull();
+    gatilho.focus(); // aberto pelo teclado, o foco entra no 1º item; aqui, ele volta ao ⋮
     expect($("[data-menu-acoes]")!.contains(document.activeElement)).toBe(false);
     const ev = await esc(gatilho);
     expect($("[data-menu-acoes]")).toBeNull();

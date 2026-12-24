@@ -54,6 +54,21 @@ describe.skipIf(!URL_PG)("Atividades do dia (PostgreSQL real)", () => {
   });
   const ids = async (sp: Record<string, string> = {}) => (await carregar("e1", sp, DIA, AGORA, quem)).visitas.map((v) => v.id);
 
+  it("o inativo só entra nas opções quando já está no filtro, e o de outra empresa nunca (43ª volta)", async () => {
+    const nomes = async (sp: Record<string, string>) => (await carregar("e1", sp, DIA, AGORA, quem)).opcoes;
+    await prisma.tecnico.update({ where: { id: "t2" }, data: { ativo: false } });
+    await prisma.cliente.update({ where: { id: "c2" }, data: { ativo: false } });
+    try {
+      expect((await nomes({})).colaboradores.map((o) => o.value)).toEqual(["t1"]);
+      const o = await nomes({ tecnicoId: "t2", clienteId: "c2,cx" });
+      expect(o.colaboradores.map((x) => x.label)).toEqual(["Técnico 1", "Técnico 2 (inativo)"]);
+      expect(o.clientes.map((x) => x.value).sort()).toEqual(["c1", "c2"]);
+    } finally {
+      await prisma.tecnico.update({ where: { id: "t2" }, data: { ativo: true } });
+      await prisma.cliente.update({ where: { id: "c2" }, data: { ativo: true } });
+    }
+  });
+
   it("só as do dia e da empresa, da primeira para a última, com a sem horário no fim; a solicitação pendente fica fora", async () => {
     const d = await carregar("e1", {}, DIA, AGORA, quem);
     expect(d.visitas.map((v) => v.id)).toEqual(["a2", "a4", "a1", "a3"]);

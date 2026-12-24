@@ -4,7 +4,7 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { empresaTemModulo, MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
@@ -69,10 +69,10 @@ export async function POST(req: NextRequest) {
 
   // Foto ou PDF: a leitura com IA (o tamanho antes, para não contar como pedido)
   if (r.tipo === "imagem" && bytes!.length > TAMANHO_MAX_FOTO) return NextResponse.json({ erro: "Foto maior que 5 MB. Envie um arquivo menor." }, { status: 413 });
-  const doMes = await bloqueioDoMes(empresaId);
-  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429 });
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA)
     return NextResponse.json({ erro: "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão." }, { status: 429 });
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) return NextResponse.json({ erro: limite, fallback: true }, { status: 429 });
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[contas a pagar] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
   const inicio = Date.now();
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora. Tente de novo.";
     const status = conhecido ? e.status : 502;
     // Em ia_uso fica o motivo técnico; na tela, o texto da leitura (sem falar de IA nem de chave)
-    await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });
+    await registrarUso({ ctx, pergunta, erro: mensagem, gasto: e instanceof ErroOcr || e instanceof ErroDocumento ? e.gasto : undefined, duracaoMs: Date.now() - inicio });
     const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
     return NextResponse.json({ erro: `${naTela}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
   }

@@ -10,7 +10,7 @@ import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server
 import { aplicarCurtos, linhasLongas, marcaDasLinhas } from "@/lib/tecnico/antes-de-comecar";
 import { ORIGEM_IA_APP, encurtarTextos } from "@/lib/ia/antes-de-comecar";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 
 export const maxDuration = 60;
@@ -59,11 +59,11 @@ export async function POST(_: NextRequest, { params }: Params) {
 
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
   const usuarioId = guard.session.user.id;
-  const doMes = await bloqueioDoMes(empresaId);
-  if (doMes) return NextResponse.json({ erro: doMes, fallback: true }, { status: 429, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }
+  const limite = await conferirLimiteIa(empresaId, { automatica: true });
+  if (limite) return NextResponse.json({ erro: limite, fallback: true }, { status: 429, headers: SEM_CACHE });
   const uso = { empresaId, usuarioId, permissoes: permissoes as Permissoes, role };
   const pergunta = "[app] antes de começar IA";
   const inicio = Date.now();
@@ -74,7 +74,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[antes-de-comecar-ia] erro inesperado:", e);
-    await registrarUso({ ctx: uso, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio, origem: ORIGEM_IA_APP });
+    await registrarUso({ ctx: uso, pergunta, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio, origem: ORIGEM_IA_APP });
     return NextResponse.json({ erro: erro.message, fallback: true }, { status: erro.status, headers: SEM_CACHE });
   }
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { contextoDaOs, gerarDescricaoOrcamento, temBaseParaDescricao } from "@/lib/ia/descricao-orcamento";
 import type { ContextoIA } from "@/lib/ia/ferramentas";
 
@@ -44,11 +44,11 @@ export async function POST(req: NextRequest) {
   if (!temBaseParaDescricao(entrada, os)) {
     return NextResponse.json({ erro: "Adicione ao menos um item (ou abra o orçamento a partir de uma OS) para a IA ter o que descrever." }, { status: 400 });
   }
-  const doMes = await bloqueioDoMes(ctx.empresaId);
-  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429 });
   }
+  const limite = await conferirLimiteIa(ctx.empresaId);
+  if (limite) return NextResponse.json({ erro: limite }, { status: 429 });
 
   const pergunta = `[orçamento] descrição IA${os ? ` — ${os.numero}` : ""}`;
   const inicio = Date.now();
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento.", 502);
     if (!(e instanceof ErroIA)) console.error("[orcamento-ia] erro inesperado:", e);
-    await registrarUso({ ctx, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
+    await registrarUso({ ctx, pergunta, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ erro: erro.message }, { status: erro.status });
   }
 }

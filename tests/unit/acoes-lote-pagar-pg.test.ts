@@ -99,6 +99,31 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  it("Definir como pago com juros por conta: somam ao pagamento e ao total, como na linha; o estorno tira; receber e outras ações recusam", async () => {
+    const atrasada = await cp({ valorTotal: 1000, dataVencimento: dia("2026-11-10") }), noPrazo = await cp({ valorTotal: 200 });
+    const parcial = await cp({ valorTotal: 500 });
+    await pagar(parcial.id, 100); await recalcular(parcial.id);
+    const alheia = await cp({ empresaId: "e2" });
+    const ids = [atrasada.id, noPrazo.id, parcial.id];
+    const r = await lote({ acao: "baixar", ids: [...ids, alheia.id], data: "2026-11-11", encargos: { [atrasada.id]: 20.33, [parcial.id]: 0, [alheia.id]: 9 } });
+    expect(r.status).toBe(200);
+    expect(r.json.total).toBe(1620.33);
+    expect(brl(r.json.feitas[0].detalhe)).toBe("R$ 1.020,33 em 11/11/2026, com R$ 20,33 de juros ou multa");
+    const paga = await conta(atrasada.id);
+    expect([paga.status, Number(paga.valorTotal), Number(paga.valorPago), Number(paga.saldoRestante)]).toEqual(["PAGO_TOTAL", 1020.33, 1020.33, 0]);
+    expect([Number(paga.pagamentos[0].valor), Number(paga.pagamentos[0].jurosMulta)]).toEqual([1020.33, 20.33]);
+    expect(Number((await conta(noPrazo.id)).valorTotal)).toBe(200);
+    expect((await conta(parcial.id)).pagamentos.at(-1)).toMatchObject({ jurosMulta: null });
+    expect((await conta(alheia.id)).pagamentos).toEqual([]);
+    // Desfeito: o total volta ao que era
+    expect((await lote({ acao: "emAberto", ids: [atrasada.id] })).status).toBe(200);
+    const volta = await conta(atrasada.id);
+    expect([Number(volta.valorTotal), Number(volta.saldoRestante)]).toEqual([1000, 1000]);
+    expect((await lote({ acao: "agendar", ids: [atrasada.id], encargos: { [atrasada.id]: 1 } })).status).toBe(400);
+    expect((await lote({ acao: "baixar", ids: [atrasada.id], data: "2026-11-11", encargos: { [atrasada.id]: -1 } })).status).toBe(400);
+    expect((await lote({ acao: "baixar", ids: ["x"], data: "2026-11-11", encargos: { x: 1 } }, "receber")).status).toBe(400);
+  });
+
   it("Definir como em aberto: estorna cada pagamento que vale, como a linha (riscado, quem, motivo; juros saem do total)", async () => {
     const duas = await cp({ valorTotal: 1000 });
     await pagar(duas.id, 300); await pagar(duas.id, 200, { dataPagamento: dia("2026-12-05") });

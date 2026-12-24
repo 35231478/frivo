@@ -6,7 +6,7 @@ import { carregarExecucao } from "@/lib/execucao/dados";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, type RespostaIA } from "@/lib/ia/assistente";
-import { bloqueioDoMes } from "@/lib/ia/limite-mes";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { ORIGEM_CONTAR, contarComIA, osDoPmoc, outrosQueResponderam, podeContar } from "@/lib/ia/contar-server";
 import { contextoContar } from "@/lib/tecnico/contar";
 import type { Permissoes } from "@/lib/permissoes";
@@ -44,8 +44,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, corpo.data.equipamentoId ? { equipamentoId: corpo.data.equipamentoId } : {});
   if (!ctx.ok) return ctx.resposta;
-  const doMes = await bloqueioDoMes(ctx.empresaId);
-  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429, headers: SEM_CACHE });
   }
@@ -63,7 +61,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const uso = { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, permissoes: {} as Permissoes };
   const inicio = Date.now();
-  const { resultado, uso: gasto, erro } = await contarComIA(corpo.data.fala, contexto, { comModelo: !!process.env.ANTHROPIC_API_KEY });
+  // No limite do mês (ou do teste), a regra segue lendo a fala; só o modelo para
+  const comModelo = !!process.env.ANTHROPIC_API_KEY && !(await conferirLimiteIa(ctx.empresaId));
+  const { resultado, uso: gasto, erro } = await contarComIA(corpo.data.fala, contexto, { comModelo });
   // o registro: o que o modelo gastou, ou só a regra (custo zero), com a origem do pedido
   const ferramentas = ["contar:regra", ...(gasto ? ["contar:modelo"] : [])];
   const registro: RespostaIA = gasto

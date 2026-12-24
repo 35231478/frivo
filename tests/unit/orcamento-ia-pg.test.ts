@@ -362,7 +362,7 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
 
   it("os limites: por hora da pessoa e por mês da empresa (o gasto da outra empresa não conta)", async () => {
     const { conferirLimites } = await import("@/lib/ia/orcamento/conversa-server");
-    const { gastoDoMes } = await import("@/lib/ia/limite-mes");
+    const { gastoDoMes } = await import("@/lib/ia/limite-server");
     const { LIMITE_POR_HORA } = await import("@/lib/ia/assistente");
     expect(await conferirLimites("e1", "uAna")).toBeNull();
 

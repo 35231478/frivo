@@ -54,6 +54,7 @@ export function descontoPorMeses(empresaId: string, contratoId: string, e: Entra
   return recusaComo((m) => new ErroDesconto(m), () => prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroDesconto("Contrato não encontrado. Atualize a página.", 404);
+    // sem-empresa: o contrato foi trancado com a empresa acima
     const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: CONTRATO });
     if (c.status !== "ATIVO") throw new ErroDesconto("O contrato não está Ativo: não há cobrança prevista para o desconto.");
     const previstas = await previstasDe(tx, c, agora);

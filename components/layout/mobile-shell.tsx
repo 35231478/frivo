@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { cn } from "@/lib/utils";
+import { useCampoAVista } from "@/components/ui/campo-a-vista";
 import { Sidebar } from "./sidebar";
 import { ligarVoltar } from "@/components/ui/camadas";
 
@@ -15,6 +16,7 @@ import { ligarVoltar } from "@/components/ui/camadas";
 export function MobileShell({ session, avatarUrl }: { session: Session; avatarUrl?: string | null }) {
   const [aberto, setAberto] = useState(false);
   const toqueInicio = useRef<{ x: number; y: number } | null>(null);
+  useCampoAVista();
 
   useEffect(() => {
     function toggle() { setAberto((v) => !v); }
@@ -32,9 +34,9 @@ export function MobileShell({ session, avatarUrl }: { session: Session; avatarUr
 
   // App do gestor (o escritório no celular): o voltar do aparelho fecha só a camada de cima (Filtros, gavetas, modais),
   // como no app do técnico (D15, components/ui/camadas). Antes, com os Filtros abertos, o voltar do Android saía da
-  // tela. Só em tela de toque estreita: no computador o voltar do navegador continua como sempre.
+  // tela. Só em tela de toque, o tablet deitado incluído: no computador o voltar do navegador continua como sempre.
   useEffect(() => {
-    const mq = window.matchMedia("(pointer: coarse) and (max-width: 1023px)");
+    const mq = window.matchMedia("(pointer: coarse)");
     const aplicar = () => ligarVoltar(mq.matches);
     aplicar();
     mq.addEventListener("change", aplicar);

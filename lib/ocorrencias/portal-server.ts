@@ -73,6 +73,10 @@ export async function atencaoNoPortal(empresaId: string): Promise<boolean> {
   return c.ligadas && c.portalAtencao;
 }
 
+/** Parados primeiro; entre iguais, a ordem de antes (o mais antigo em cima) */
+export const paradosPrimeiro = <T extends { tipo: TipoOcorrencia }>(itens: T[]): T[] =>
+  [...itens].sort((a, b) => Number(b.tipo === "PARADO") - Number(a.tipo === "PARADO"));
+
 export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, agora = new Date()): Promise<EquipamentoAtencao[]> {
   if (!(await atencaoNoPortal(c.empresaId))) return [];
   const linhas = await prisma.pmocOcorrencia.findMany({
@@ -95,7 +99,8 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
     })),
     inicioDaPrimeiraFoto(equipIds),
   ]);
-  return linhas.map((l, i) => {
+  // O parado vem antes do que está em atenção: o Início mostra só os primeiros, e na rede grande o parado ficava de fora
+  return paradosPrimeiro(linhas.map((l, i) => {
     const tipo = l.tipo as TipoOcorrencia;
     const etapa = (l.etapa as EtapaOcorrencia | null) ?? etapaDa({ situacao: l.situacao, dispensadaEm: l.dispensadaEm, confirmarEm: l.confirmarEm, orcamento: l.orcamento, corretiva: corretivaDa(l) });
     const e = l.equipamento!;
@@ -111,5 +116,5 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
       etapa: ROTULO_ETAPA_CLIENTE[etapa] ?? ROTULO_ETAPA_CLIENTE.A_ORCAR,
       foto: problema ? rotaFotoOcorrenciaPortal(l.id, problema.id) : fotoDoEquipamentoPortal(l.equipamentoId!, fotoEquip.get(l.equipamentoId!), e.atualizadoEm),
     };
-  });
+  }));
 }
