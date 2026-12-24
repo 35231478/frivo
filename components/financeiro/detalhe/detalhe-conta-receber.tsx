@@ -146,7 +146,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
 /** A categoria como os detalhes mostram: a do cadastro, a de antes do cadastro ou o traço */
 const nomeDaCategoria = (d: DetalheConta) => (d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—");
 /** Os blocos do "Informar recebimento" */
-function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDoLancamento {
+export function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDoLancamento {
   return {
     tipo: "receita", id: d.id, pessoa: d.cliente.nome, codigoReferencia: d.codigoReferencia ?? null, competencia: d.dataCompetencia ?? null,
     categoriaId: d.categoriaId ?? null, categoria: nomeDaCategoria(d),

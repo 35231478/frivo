@@ -61,7 +61,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
 }
 
 /** Os blocos do "Informar pagamento" */
-function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
+export function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
   return {
     tipo: "despesa", id: d.id, pessoa: d.reembolso?.tecnico.nome ?? d.fornecedor.nome, codigoReferencia: d.codigoReferencia, competencia: d.dataCompetencia,
     categoriaId: d.categoriaId, categoria: d.categoria ? `${d.categoria.nome}${d.categoria.ativo ? "" : " (inativa)"}` : "—",
