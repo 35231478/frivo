@@ -4,7 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { hrefFornecedorAvulso, podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { excluirFornecedorAvulso } from "@/lib/clientes/exclusao-server";
-import { dadosFornecedorAvulso } from "@/lib/clientes/fornecedor-avulso-server";
+import { dadosFornecedorAvulso, gravarPartesDoFornecedor } from "@/lib/clientes/fornecedor-avulso-server";
+import { valoresDoFormulario } from "@/lib/clientes/fornecedor-valores";
+import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { CAMPOS_DO_FORNECEDOR, ENDERECO_JUNTO } from "@/lib/clientes/edicao-simultanea";
 
 /** Edita o cadastro só de fornecedor (sem cliente ligado). Outra empresa ou já ligado a um cliente: 404. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -14,11 +18,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
     return NextResponse.json({ erro: "Sem permissão para editar fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const { id } = await params;
-  const atual = await prisma.fornecedor.findFirst({ where: { id, empresaId: u.empresaId, clienteId: null }, select: { id: true } });
+  const atual = await prisma.fornecedor.findFirst({ where: { id, empresaId: u.empresaId, clienteId: null } });
   if (!atual) return NextResponse.json({ erro: "Cadastro não encontrado. Atualize a página." }, { status: 404 });
-  const r = await dadosFornecedorAvulso(u.empresaId, await req.json().catch(() => null), id);
+  // 35ª volta: duas pessoas no mesmo cadastro (lib/ao-mesmo-tempo/cadastro)
+  const { antes, gravarPorCima, ...corpo } = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const gravado = valoresDoFormulario(atual);
+  const juntas = conferirCadastro({ antes, enviado: corpo, gravado, campos: CAMPOS_DO_FORNECEDOR, juntos: ENDERECO_JUNTO });
+  if (gravarPorCima !== true && juntas.conflitos.length) return NextResponse.json(corpoMudou(null, juntas.conflitos), { status: 409 });
+  const r = await dadosFornecedorAvulso(u.empresaId, comOQueFica(corpo, gravado, juntas.fica), id);
   if ("resposta" in r) return r.resposta;
-  await prisma.fornecedor.update({ where: { id }, data: r.dados });
+  await prisma.$transaction(async (tx) => {
+    await tx.fornecedor.update({ where: { id }, data: r.dados });
+    await gravarPartesDoFornecedor(tx, u.empresaId, id, r.partes);
+  });
   return NextResponse.json({ id, href: hrefFornecedorAvulso(id) });
 }
 

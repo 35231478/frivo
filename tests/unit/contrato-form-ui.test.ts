@@ -13,7 +13,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { chaveHojeBR } from "@/lib/fuso";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
-import { blocoDe, escolherFrequencia, frequenciaNaTela, quantidadesNaTela } from "../util/contrato-form";
+import { blocoDe, escolherFrequencia, escolherIntervalo, passoNaTela } from "../util/contrato-form";
 import { abrirBusca, escolherNaBusca, limparBusca, opcoesDaBusca, valorDaBusca } from "../util/busca-select";
 
 const nav = vi.hoisted(() => ({ sp: new URLSearchParams(), push: [] as string[] }));
@@ -122,6 +122,22 @@ describe("uma página só, na ordem da venda", () => {
     expect(document.body.textContent).not.toContain("Recorrência de OS");
   });
 
+  it("salvou: o Salvar fica travado até a tela trocar (outro clique não cria um segundo contrato); com erro, volta a valer", async () => {
+    await montar();
+    rotas["POST /api/contratos"] = undefined; // a API recusa
+    const salvar = () => $<HTMLButtonElement>("[data-salvar-contrato]")!;
+    await clicar(salvar());
+    expect([salvar().disabled, nav.push]).toEqual([false, []]);
+    rotas["POST /api/contratos"] = { id: "ct-novo" };
+    await clicar(salvar());
+    expect(nav.push).toEqual(["/contratos/ct-novo"]);
+    expect(salvar().disabled).toBe(true);
+    await act(async () => { salvar().form!.requestSubmit(); });
+    await flush();
+    expect(chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/contratos")).toHaveLength(2); // a recusada e a gravada
+    expect(nav.push).toHaveLength(1);
+  });
+
   it("os planos de manutenção ficam em Atendimento: no novo, o aviso; no salvo, os planos ligados e o atalho; sem o módulo PMOC, nada", async () => {
     await montar();
     expect(bloco("atendimento").querySelector("[data-planos-depois]")!.textContent).toContain("Salve o contrato para criar o plano de manutenção");
@@ -167,7 +183,7 @@ describe("uma página só, na ordem da venda", () => {
     expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe(String(Number(hoje.slice(8))));
     expect($("[data-primeira-venda]")!.textContent).toBe(br(hoje));
     expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
-    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
+    expect(passoNaTela(caixa)).toBe(1);
     expect($<HTMLSelectElement>("[data-vencer-no]")!.value).toBe("DIAS");
     const datas = $("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",");
     expect(datas).toHaveLength(4);
@@ -181,6 +197,13 @@ describe("uma página só, na ordem da venda", () => {
     await act(async () => { vencer.value = "10"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
     expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",").every((d) => d.endsWith("-10"))).toBe(true);
     expect($('input[name="diasAposVencimento"]')).toBeNull();
+    // Início no passado: o primeiro vencimento é o que será criado (do mês atual em diante)
+    const mes = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7)) - 1;
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, `01/01/${Number(hoje.slice(0, 4)) - 1}`);
+    const termino = $<HTMLSelectElement>("[data-termino]")!;
+    await act(async () => { termino.value = "24"; termino.dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush();
+    expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",")[0]).toBe(`${Math.floor(mes / 12)}-${String((mes % 12) + 1).padStart(2, "0")}-10`);
   });
 
   it("No dia da geração grava 0 dias (vazio, no dia 1, valeria 30)", async () => {
@@ -213,8 +236,7 @@ describe("uma página só, na ordem da venda", () => {
 
   it("cobrança: 1, 2, 3 ou 6 meses e 1 ano", async () => {
     await montar();
-    expect(quantidadesNaTela(caixa)).toEqual(["1", "2", "3", "6"]);
-    for (const f of ["BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "MENSAL"]) { await escolherFrequencia(caixa, f); expect(frequenciaNaTela(caixa)).toBe(f); }
+    for (const n of [2, 3, 4, 6, 12, 18, 24, 60, 1]) { await escolherIntervalo(caixa, n); expect(passoNaTela(caixa)).toBe(n); }
   });
 
   it("os blocos recolhidos trazem o que saiu da frente: fiscal, atendimento, reajuste e opções avançadas", async () => {
@@ -351,7 +373,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     expect($("[data-local-pendente]")).toBeNull();
     expect($$("[data-local]").map((e) => e.getAttribute("data-local"))).toEqual(["u-filial"]);
     // Tipo e periodicidade do contrato existente são mantidos
-    expect(frequenciaNaTela(caixa)).toBe("TRIMESTRAL");
+    expect(passoNaTela(caixa)).toBe(3);
     expect($<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("LOCACAO");
   });
 
@@ -501,10 +523,17 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect((await salvar()).periodicidade).toBe("ANUAL");
   });
 
+  it("caçada, 38ª volta: sem ajuste gravado (veio de orçamento ou de planilha), abrir e salvar mantém a data; antes gravava Antecipar", async () => {
+    nav.sp = new URLSearchParams();
+    await montar(permissoesTotais(), editarCt({ ajusteFinsDeSemana: null }));
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    expect((await salvar()).ajusteFinsDeSemana).toBe("MANTER");
+  });
+
   it("contrato antigo semanal/quinzenal abre como mensal (o seletor não oferece os dois)", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt({ periodicidade: "QUINZENAL" }));
-    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
+    expect(passoNaTela(caixa)).toBe(1);
   });
 
   it("sem Financeiro › Medições: as chaves aparecem travadas, com o porquê; o salvar não mexe nelas", async () => {
@@ -523,7 +552,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 
   it("com a permissão: liga o automático, libera a aprovação automática; desligar o automático desliga a aprovação; ⓘ fora de botão; período na nota vai junto", async () => {
     nav.sp = new URLSearchParams();
-    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    // Sem a resposta do PUT: a gravação é recusada e a tela continua aberta, para salvar mais de uma vez
     await montar(permissoesTotais(), editarCt());
     expect($("[data-automacao-sem-permissao]")).toBeNull();
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true); // só com o automático ligado
@@ -589,7 +618,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 
   it("PR3-B: NFS-e e boleto automáticos — cada um pede a sua permissão; ligam com o automático; desligar o automático desliga os dois; sem serviço avisa", async () => {
     nav.sp = new URLSearchParams();
-    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    // Sem a resposta do PUT: a gravação é recusada e a tela continua aberta, para salvar mais de uma vez
     // Só Medições: as duas chaves travadas, com o porquê
     await montar({ ...permissoesVazias(), contratos: { visualizar: true, editar: true }, clientes: { visualizar: true }, financeiro: { visualizar: true, medicoes: true } }, editarCt({ faturamentoAutomatico: true }));
     expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([true, true]);

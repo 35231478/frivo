@@ -5,6 +5,9 @@ import { useOrigem } from "@/components/relatorio/use-origem";
 import { whatsappLink } from "@/lib/utils";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
+/** No celular, 44 px de altura e o nome curto: os três botões cabem numa linha (Field, linha 167) */
+const BOTAO = "inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors max-md:min-h-[44px]";
+
 interface Props {
   /** Só o escritório envia: para quem abriu o link, fica o Imprimir / PDF */
   comEnvio?: boolean;
@@ -19,6 +22,12 @@ interface Props {
   consulta?: string;
   /** Os nomes dos botões no idioma do relatório (sem eles, em português) */
   rotulos?: { imprimir: string; email: string };
+}
+
+/** O nome inteiro no computador e para o leitor de tela; o curto só aos olhos, no celular */
+function Nome({ inteiro, curto }: { inteiro: string; curto?: string }) {
+  if (!curto) return <>{inteiro}</>;
+  return <><span className="max-sm:sr-only">{inteiro}</span><span className="sm:hidden" aria-hidden>{curto}</span></>;
 }
 
 export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whatsappDestino, publicPath, consulta = "", rotulos, comEnvio = true }: Props) {
@@ -36,15 +45,15 @@ export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whats
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
-        <Printer className="w-4 h-4" /> {rotulos?.imprimir ?? "Imprimir / PDF"}
+      <a href={printUrl} target="_blank" rel="noopener" className={BOTAO}>
+        <Printer className="w-4 h-4" aria-hidden /> <Nome inteiro={rotulos?.imprimir ?? "Imprimir / PDF"} curto={comEnvio ? "PDF" : undefined} />
       </a>
       {comEnvio && (<>
-        <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
-          <Mail className="w-4 h-4" /> {rotulos?.email ?? "Enviar por E-mail"}
+        <a href={mailto} className={BOTAO}>
+          <Mail className="w-4 h-4" aria-hidden /> <Nome inteiro={rotulos?.email ?? "Enviar por E-mail"} curto="E-mail" />
         </a>
-        <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
-          <MessageCircle className="w-4 h-4" /> WhatsApp
+        <a href={wpp} target="_blank" rel="noopener" className={BOTAO}>
+          <MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp
         </a>
       </>)}
     </div>

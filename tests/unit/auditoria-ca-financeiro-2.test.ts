@@ -17,7 +17,7 @@ describe("auditoria padrão CA, parte 2", () => {
     expect(ler("components/cadastros/telas/centros-custo.tsx")).toContain("padraoCa");
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toContain("excluirSemUso(entidade, item,");
     // a aba Todos não ganha uma segunda Situação
-    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/\(aba === "todos" \|\| contaAzul\) && !colunasDef\.some\(\(c\) => c\.label === "Situação"\)/);
+    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/\(aba === "todos" \|\| contaAzul \|\| def\.situacaoSempre\) && !colunasDef\.some\(\(c\) => c\.label === "Situação"\)/);
     // o excluir conta todos os vínculos do centro antes de apagar
     const srv = ler("lib/cadastros/servidor.ts");
     for (const rel of ["contasPagar", "contasReceber", "rateiosPagar", "rateiosReceber", "recorrenciasPagar", "recorrenciasReceber", "contratos", "fornecedoresPadrao", "notasCompra", "conciliacaoAutomacoes"]) {
@@ -38,6 +38,8 @@ describe("auditoria padrão CA, parte 2", () => {
     expect(t).toContain("data-analise-categorias");
     expect(t).toMatch(/\/financeiro\/fluxo-caixa\/categorias\?/);
     expect(t).toMatch(/q\.set\("contas", conta\.id\)/);
+    // Linha 724: o item do menu tem o nome da janela que ele abre
+    expect(t).toMatch(/id="ver-arquivados"[^\n]*>Ver lançamentos arquivados</);
   });
 
   it("Painel: Relação de contas a receber/pagar acima de A receber e A pagar", () => {

@@ -14,6 +14,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const COR_MEDICAO: Record<string, string> = {
   RASCUNHO: "bg-surface-linha text-ink-muted",
@@ -65,7 +66,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     : materiaisCampo === "A_PARTE" ? "Nada a medir nesta OS: o material de campo é faturado à parte, na aba Produtos."
       : "Nada a medir nesta OS: o material de campo entra na medição do mês do contrato.";
   const [medicoes] = useState(iniciais);
-  const [gerando, setGerando] = useState(false);
+  const { salvando: gerando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [erro, setErro] = useState("");
 
   // Orçamento de ponta a ponta (22/12): os itens pelo preço que o cliente aprovou (desconto e ISS do orçamento de
@@ -94,14 +95,16 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     && faturamento.faturas.length === 0 && pode("financeiro", "medicoes");
 
   async function gerarMedicao() {
-    setErro(""); setGerando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
+      vaiSair();
       router.push(`/financeiro/faturas/${data.id}`);
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   return (
@@ -109,16 +112,17 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {/* Resumo */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="bg-surface-page rounded-lg p-2 sm:p-3 text-center">
+      {/* No celular, uma linha por valor: em três colunas, R$ 12.345,67 quebrava no meio do número */}
+      <div className="grid sm:grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-surface-page rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center">
           <p className="text-xs text-ink-muted">Orçamento total</p>
           <p className="text-base sm:text-lg font-bold text-ink tabular-nums break-words" data-total-orcamento-os>{formatarMoeda(totalOrcamento)}</p>
         </div>
-        <div className="bg-ok-claro rounded-lg p-2 sm:p-3 text-center">
+        <div className="bg-ok-claro rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center">
           <p className="text-xs text-ok">Executado</p>
           <p className="text-base sm:text-lg font-bold text-ok-texto tabular-nums break-words" data-total-executado-os>{formatarMoeda(totalExecutado)}</p>
         </div>
-        <div className="bg-acento-claro rounded-lg p-2 sm:p-3 text-center">
+        <div className="bg-acento-claro rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center">
           <p className="text-xs text-acento">{temContrato ? "Medido" : "Faturado"}</p>
           <p className="text-base sm:text-lg font-bold text-acento tabular-nums break-words" data-total-faturado-os>{formatarMoeda(totalFaturado)}</p>
         </div>

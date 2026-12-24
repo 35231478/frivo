@@ -29,9 +29,9 @@ describe("menu lateral de 16/12: Operacional", () => {
       [null, ["Atendimento"]],
       // Comparação com o Field (23/12): Clientes com Localizações; Atividades do dia; Histórico de viagens
       ["Clientes", ["Clientes e fornecedores", "Localizações"]],
-      ["Operações", ["Ordens de serviço", "Atividades", "Atividades do dia", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
+      ["Operações", ["Ordens de serviço", "Atividades", "Atividades do dia", "Agenda", "Linha do tempo", "Mapa", "Solicitações", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
-      ["Estoque", ["Situação de estoque", "Produtos", "Tabelas de preços", "Categorias de produto", "Marcas", "Unidades de medida", "Locais de estoque", "Notas de compra", "Separar e devolver", "Movimentações manuais", "Inventários", "Pedidos de compra", "Fornecedores", "Configurar estoque"]],
+      ["Estoque", ["Situação de estoque", "Produtos", "Tabelas de preços", "Categorias de produto", "Marcas", "Unidades de medida", "Locais de estoque", "Notas de compras", "Separar e devolver", "Movimentações manuais", "Inventários", "Pedidos de compra", "Fornecedores", "Configurar estoque"]],
       ["Comercial", ["Orçamentos", "Serviços", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
       ["Equipes", ["Colaboradores", "Equipes", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos", "Histórico de viagens"]],

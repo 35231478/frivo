@@ -20,7 +20,7 @@ import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -168,7 +168,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; reajustes: { anoReferencia: number | null }[] },
+  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: { anoReferencia: number | null }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
@@ -177,7 +177,8 @@ function dadosDaRenovacao(
   // Renovado, o contrato segue: o fim atual não segura o reajuste
   const base = contratoDaRegra({ ...c, status: "ATIVO", dataFim: null });
   const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
-  const junto = reajusteNaRenovacao(sugestaoReajuste(base, decididos, hoje));
+  const sugestao = sugestaoReajuste(base, decididos, hoje);
+  const junto = reajusteNaRenovacao(sugestao);
   const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
   const valor = Number(c.valorMensal);
   let reajuste: DadosRenovacao["reajuste"] = null;
@@ -194,8 +195,9 @@ function dadosDaRenovacao(
   return {
     contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),
     // D3: a prévia da numeração das parcelas (o início e a periodicidade do contrato)
-    inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade,
+    inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
+    ...indiceNaRenovacao(base, sugestao),
     valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
   };
 }

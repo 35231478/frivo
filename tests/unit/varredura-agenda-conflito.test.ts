@@ -21,8 +21,8 @@ describe("Agenda: conflito de horário ao reagendar (VO-39)", () => {
 
   it("a rota do arrastar recusa com 409 e a lista, e aceita com confirmarConflito", () => {
     const rota = ler("app/api/ordens/[id]/route.ts");
-    expect(rota).toMatch(/conflitosDaVisita\(empresaId, ativ, quando\)/);
-    expect(rota).toMatch(/if \(conflitos\.length && body\?\.confirmarConflito !== true\) \{/);
+    expect(rota).toMatch(/conflitosDaVisita\(tx, empresaId, ativ, quando\)/);
+    expect(rota).toMatch(/if \(conflitos\.length && body\?\.confirmarConflito !== true\) return/);
     expect(rota).toMatch(/Conflito de horário: \$\{conflitos\.join\(", "\)\}\.`, conflitos \}, \{ status: 409 \}/);
     // a visita "sem horário" não conflita (fica sem hora no dia)
     expect(rota).toMatch(/const conflitos = semHorario \? \[\] :/);

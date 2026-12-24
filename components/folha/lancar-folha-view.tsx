@@ -107,6 +107,7 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
         <p className="font-medium text-ink">{nome}</p>
         <p className="text-xs text-ink-muted">{l.descricao}{partes.length > 0 && ` · ${partes.join(" · ")}`}</p>
         {l.colaboradorId && l.demitidos > 0 && <p className="mt-1 text-xs text-atencao-texto" data-demitido-no-mes><span className="first-letter:uppercase inline-block">{DEMITIDO_NO_MES}</span>. O acerto é pago na rescisão.</p>}
+        {l.admissao && podeLancar(l) && <p className="mt-1 text-xs text-atencao-texto" data-admitido-no-mes>Admissão em {formatarData(l.admissao.em)}: o salário proporcional é {formatarMoeda(l.admissao.valor)} ({l.admissao.dias} de 30 dias). Ajuste o valor antes de lançar.</p>}
         <p className="md:hidden text-xs text-ink-muted">{categoria} · vence {formatarData(l.vencimento)}</p>
         {l.lancada && (
           <p className="mt-1 text-xs" data-ja-lancada>

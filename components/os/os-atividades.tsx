@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { nomeComEspecialidades, textoEspecialidades } from "@/lib/atividade-equipe";
@@ -70,12 +71,13 @@ export const ATIVIDADES_MAX = 20;
  * `novaNoTopo` + `cabecalho`: no painel, o título vem de fora e o botão "Nova atividade" fica no topo
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
+ * `depoisDaLista`: o que vem depois da última atividade (no Field, elas começam no alto da coluna).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
-  novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
+  novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode; depoisDaLista?: ReactNode;
   /**
    * Ficha da OS (parte 2): o atendimento da visita (equipamentos, relato, checklist, fotos, adicionais, relatório) no
    * topo do cartão aberto. Com ele, as visitas que já começaram abrem sozinhas e a lista de equipamentos (adicionar,
@@ -360,7 +362,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           <Input type="number" value={form.duracaoMin} onChange={(e) => setForm((f) => ({ ...f, duracaoMin: e.target.value }))} placeholder="120" />
         </FormField>
       </FormGrid>
-      <FormField label="Observação">
+      <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
         <Textarea value={form.observacao} onChange={(e) => setForm((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
       </FormField>
       {erroForm && <ErroModal texto={erroForm} />}
@@ -475,7 +477,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <SemResultado compacto frase="Nenhuma atividade nesta situação." onLimpar={() => setFiltro("")} data-filtro-vazio />
       )}
       {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
-      <LinhaDoTempoAtividades atividades={atividades} />
+      {!field && <LinhaDoTempoAtividades atividades={atividades} />}
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
@@ -505,7 +507,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
           onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
         return (
-          <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
+          <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
               className="flex items-center justify-between w-full p-3 text-left hover:bg-surface-page transition-colors">
               <div className="flex items-center gap-3 min-w-0">
@@ -559,6 +561,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         );
       })}
 
+      {field && <LinhaDoTempoAtividades atividades={atividades} />}
+      {depoisDaLista}
       {!novaNoTopo && formularioNova}
       {!novaNoTopo && botaoNova}
 
@@ -606,7 +610,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               <Input type="number" value={formEdicao.duracaoMin} onChange={(e) => setFormEdicao((f) => ({ ...f, duracaoMin: e.target.value }))} />
             </FormField>
           </FormGrid>
-          <FormField label="Observação">
+          <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
             <Textarea value={formEdicao.observacao} onChange={(e) => setFormEdicao((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
           </FormField>
           {erroModal && <ErroModal texto={erroModal} />}
@@ -742,7 +746,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
     .filter((t: any) => t?.id && t.id !== (a.tecnico?.id ?? a.tecnicosEquipe?.[0]?.tecnico?.id)).map((t: any) => [t.id, t])).values()] as any;
   const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
-    <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
+    <div className={cn("bg-white border border-surface-border rounded-card overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">

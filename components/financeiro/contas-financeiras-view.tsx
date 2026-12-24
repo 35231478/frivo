@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha, BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -250,13 +252,13 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
     // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
     return podeVerDetalhe
-      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="alvo-44 hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
     <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline"><Upload className="w-3.5 h-3.5" aria-hidden /> Importar</Link>
+      className="alvo-44 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline"><Upload className="w-3.5 h-3.5" aria-hidden /> Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
   const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada. Use Nova conta financeira para incluir." : "Nenhuma conta inativa.";
@@ -271,13 +273,28 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {/* Como no Conta Azul: Nova conta financeira e Configurar conciliação (a mesma janela de dentro da conta) */}
             {podeEditar && (
               <Button type="button" onClick={() => setEditando("nova")} data-nova-conta>
-                <Plus className="w-4 h-4" /> Nova conta financeira
+                <Plus className="w-4 h-4" aria-hidden /> <span>Nova<span className="max-sm:sr-only"> conta financeira</span></span>
               </Button>
             )}
             {preferencias && podeVerDetalhe && (
-              <Button type="button" variant="secondary" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
-                <Settings2 className="w-4 h-4" /> Configurar conciliação
-              </Button>
+              <>
+                <Button type="button" variant="secondary" className="max-md:hidden" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
+                  <Settings2 className="w-4 h-4" /> Configurar conciliação
+                </Button>
+                <div className="md:hidden order-first" data-menu-topo-celular>
+                  <MenuAcoes rotulo="Mais ações">
+                    {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                  </MenuAcoes>
+                </div>
+              </>
+            )}
+            {/* No celular, só o Nova conta fica à vista */}
+            {preferencias && podeVerDetalhe && (
+              <span className="sm:hidden" data-mais-opcoes-contas>
+                <MenuAcoes rotulo="Mais opções">
+                  {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                </MenuAcoes>
+              </span>
             )}
           </>
         )}
@@ -285,11 +302,13 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       {preferencias && <ConfigurarConciliacao aberto={configurando} onFechar={() => setConfigurando(false)} preferencias={preferencias} />}
 
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
           <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação das contas"
             contagem={{ ativas: ativas.length, inativas: inativas.length }} />
-          <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-contas>
-            <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquise pelo nome da conta" rotulo="Pesquisar contas financeiras" botaoLupa />
+          <div className="contents" data-busca-contas>
+          <CaixaPesquisa rotulo="Pesquise pelo nome da conta" className="sm:w-80">
+            <CampoBusca valor={busca} onChange={setBusca} placeholder="Nome da conta" rotulo="Pesquisar contas financeiras" />
+          </CaixaPesquisa>
           </div>
         </div>
 
@@ -297,12 +316,12 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           <div className="border border-surface-border rounded-lg">
             {busca.trim()
               ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
-              : <PrimeiraVez frase={aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa."}
+              : <PrimeiraVez frase={aba === "ativas" ? fraseVazia("conta", { feminino: true, inativos: inativas.length }) : "Nenhuma conta inativa."}
                   acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
         ) : (
           <TabelaPro
-            tela="contas-financeiras" className="border border-surface-border rounded-lg overflow-hidden"
+            tela="contas-financeiras" colunasNoCabecalho className="border border-surface-border rounded-lg overflow-hidden"
             atributos={{ "data-tabela-contas": true }}
             ordenacao={{
               ativa: ordem?.col ?? null, dir: ordem?.dir ?? "asc",
@@ -368,23 +387,23 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
         )}
 
         {aba === "ativas" && !busca.trim() && (
-          <dl className="border border-surface-border rounded-lg text-sm" data-rodape-contas>
+          <dl className="border border-surface-border rounded-lg text-sm [&_dd]:whitespace-nowrap" data-rodape-contas>
             {([["bancos", "Em bancos"], ["caixinha", "Em caixinha"], ["cartoes", "Cartões de crédito"]] as const).filter(([g]) => grupos[g].quantas > 0).map(([g, rotulo]) => (
               <div key={g} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-grupo={g}>
                 <dt className="text-ink-muted">{rotulo} <span className="text-xs text-ink-subtle">({grupos[g].quantas})</span></dt>
-                <dd className={cn("tabular-nums", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
               </div>
             ))}
             {/* Movimentos sem conta (o "(Em branco)" do Conta Azul): aparecem enquanto houver (pergunta 2) */}
             {emBranco !== 0 && (
               <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-em-branco>
                 <dt className="inline-flex items-center gap-1 text-ink-muted">{ROTULO_SEM_CONTA}<Dica texto={DICA_SEM_CONTA} rotulo={ROTULO_SEM_CONTA} /></dt>
-                <dd className={cn("tabular-nums", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
               </div>
             )}
             <div className="flex items-center justify-between gap-3 px-4 py-3" data-saldo-total>
               <dt className="font-semibold text-ink">Saldo de todas as contas</dt>
-              <dd className={cn("tabular-nums font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
+              <dd className={cn("tabular-nums whitespace-nowrap font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
             </div>
           </dl>
         )}

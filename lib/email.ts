@@ -20,10 +20,17 @@ import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
-import { motivoNaoUsarRemetente } from "@/lib/email-remetente";
+import { deQuem, motivoNaoUsarRemetente } from "@/lib/email-remetente";
 import { amostraParaLer } from "@/lib/email-variaveis";
+import { grupoDoTipo, MSG_NINGUEM_RECEBE, semQuemParou } from "@/lib/mensagens/parar";
+import { apiDeAvisos, paginaDeAvisos, tokenDeAvisos } from "@/lib/mensagens/parar-link";
+import { quemParou } from "@/lib/mensagens/parar-server";
 
-export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
+export interface ResultadoEmail {
+  ok: boolean; erro?: string; para?: string; cc?: string[];
+  /** Ninguém para receber (inclusive quem parou de receber este aviso): não é falha do envio */
+  semDestinatario?: boolean;
+}
 
 /** O endereço do sistema (links nos e-mails que saem sem um pedido do navegador, ex.: o relatório automático) */
 export function baseUrl(): string {
@@ -69,7 +76,8 @@ async function visualDaEmpresa(empresaId: string) {
   ]);
   return empresa && { empresa, dados: empresaDoEmail(empresa), cor: visual?.portalCorPrimaria, logoDoCadastro: visual?.portalLogo || empresa.logo };
 }
-type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
+/** `pararUrl`: o link "Parar de receber" do rodapé, só no aviso opcional */
+type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>> & { pararUrl?: string | null };
 
 /** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
 async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[]; dados?: { rotulo: string; valor: string | null | undefined }[] }) {
@@ -86,7 +94,7 @@ async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: str
   const logo = await logoEmLinha(v.logoDoCadastro);
   const html = montarEmailHtml({
     empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
-    cor: v.cor, logoSrc: logo ? `cid:${CID_LOGO}` : null,
+    cor: v.cor, logoSrc: logo ? `cid:${CID_LOGO}` : null, pararUrl: v.pararUrl,
   });
   return { assunto: substituirVariaveis(assuntoBase, vars), html, logo };
 }
@@ -97,11 +105,16 @@ const anexoDoLogo = (logo: Buffer | null) => (logo ? [{ filename: "logo.png", co
  * De quem sai: o e-mail fixo do modelo, quando o domínio dele ainda é o verificado da empresa; senão, o de
  * Configurações › E-mail (o domínio pode ter mudado depois: o e-mail não deixa de sair por isso).
  */
-function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string | null }, fixo: string | null | undefined) {
+function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string | null }, fixo: string | null | undefined, empresa: string) {
   const usaFixo = !!fixo && !motivoNaoUsarRemetente(fixo, cfg.remetente);
   const endereco = usaFixo ? fixo : cfg.remetente!;
-  return { from: cfg.nomeRemetente ? `${cfg.nomeRemetente} <${endereco}>` : endereco, fixo: usaFixo ? fixo : null };
+  return { from: deQuem(cfg.nomeRemetente, endereco, empresa), fixo: usaFixo ? fixo : null };
 }
+
+/** O botão "Cancelar inscrição" do provedor de e-mail. De um clique só com um destinatário: com cópia, não dá para saber quem clicou */
+const cabecalhoParar = (token: string, pessoas: number) => (pessoas === 1
+  ? { "List-Unsubscribe": `<${apiDeAvisos(baseUrl(), token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+  : { "List-Unsubscribe": `<${paginaDeAvisos(baseUrl(), token)}>` });
 
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
 export async function enviarEmail(empresaId: string, p: {
@@ -128,13 +141,24 @@ export async function enviarEmail(empresaId: string, p: {
    * da conexão no meio é tentada de novo na hora: se a primeira já tinha sido aceita, o provedor só confirma.
    */
   chaveUnica?: string;
-  /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído) */
-  antesDeEnviar?: () => Promise<unknown>;
+  /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído), com quem vai receber */
+  antesDeEnviar?: (destinos: string[]) => Promise<unknown>;
 }): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
-  const destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
+  let destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
   if (!destinos.length) return { ok: false, erro: "Destinatário sem e-mail." };
+
+  // Aviso que não é obrigatório: não vai para quem parou de receber, e leva o link para parar
+  const grupo = grupoDoTipo(p.tipo);
+  const parados = grupo && await quemParou(empresaId, grupo, [...destinos, ...(p.cc ?? [])]);
+  let parar: string | null = null;
+  if (grupo && parados) {
+    const quem = semQuemParou(destinos, p.cc ?? [], parados);
+    if (!quem) return { ok: false, erro: MSG_NINGUEM_RECEBE, semDestinatario: true };
+    destinos = quem.para; p = { ...p, cc: quem.cc };
+    parar = baseUrl() ? tokenDeAvisos({ empresaId, grupo, emails: [...destinos, ...quem.cc] }) : null;
+  }
 
   const visual = await visualDaEmpresa(empresaId);
   if (!visual) return { ok: false, erro: "Empresa não encontrada. Atualize a página." };
@@ -145,12 +169,12 @@ export async function enviarEmail(empresaId: string, p: {
   const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
-  const { assunto, html, logo } = await montarMensagem(visual, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
+  const { assunto, html, logo } = await montarMensagem({ ...visual, pararUrl: parar && paginaDeAvisos(baseUrl(), parar) }, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
   let ok = true, erro: string | undefined;
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail);
+    const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
     // ele, o de quem chama (ex.: o comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do
     // sistema (Varredura EML-02)
@@ -160,8 +184,8 @@ export async function enviarEmail(empresaId: string, p: {
       ...anexoDoLogo(logo),
     ];
     const attachments = anexos.length ? anexos : undefined;
-    const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any;
-    await p.antesDeEnviar?.();
+    const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
+    await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
     const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
     let res = await mandar();
     if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
@@ -170,10 +194,10 @@ export async function enviarEmail(empresaId: string, p: {
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
   await prisma.emailLog.create({
-    data: { empresaId, para: destinos.join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
+    data: { empresaId, para: [...destinos, ...(p.cc ?? [])].join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
   }).catch((e) => console.error("[email] registro", (e as Error)?.message));
 
-  return { ok, erro };
+  return { ok, erro, para: destinos.join(", "), cc: p.cc };
 }
 
 /**
@@ -190,7 +214,7 @@ export async function enviarEmailInterno(
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
+    const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
     return { ok: true };
@@ -208,7 +232,7 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
+    const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
     return { ok: true };
@@ -227,7 +251,7 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   // Os dados da empresa são os dela; do exemplo, só os do cliente e do documento
   const exemplo = Object.fromEntries(Object.entries(amostraParaLer(m.tipo)).filter(([v]) => !v.startsWith("empresa_")));
   const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, { variaveis: exemplo });
-  const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail);
+  const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail, visual.dados.nome);
   try {
     const anexos = anexoDoLogo(logo);
     const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({
@@ -366,7 +390,7 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
  * digitável (o banco ainda emitindo), não manda: a rotina tenta de novo.
  */
 export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean } = {}): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
@@ -398,7 +422,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
 }
 
 export async function enviarLembreteVencimento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
@@ -420,7 +444,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
  * "receber lembretes" do cliente vale. Só LÊ o boleto (o link, quando há): a emissão não muda.
  */
 export async function enviarLembreteRegua(contaReceberId: string, etapa: number, unico?: { chaveUnica: string; antesDeEnviar: (para: string) => Promise<unknown> }): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE, semDestinatario: true };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
@@ -430,7 +454,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
     tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: () => unico.antesDeEnviar([dest.para, ...(dest.cc ?? [])].filter(Boolean).join(", ")) } : {}),
+    ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: (destinos: string[]) => unico.antesDeEnviar(destinos.join(", ")) } : {}),
     variaveis: {
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
@@ -439,7 +463,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
     },
   });
   // Para quem foi (o histórico da parcela mostra)
-  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+  return r;
 }
 
 /**
@@ -468,7 +492,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { pixChave: true } }),
     prisma.contaReceber.findMany({
       where: { id: { in: contas }, empresaId, clienteId, excluidaEm: null }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } },
+      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } },
     }),
   ]);
   if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
@@ -486,11 +510,11 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
       }))),
     },
   });
-  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+  return r;
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
@@ -524,13 +548,17 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   return r;
 }
 
+/** Quem recebe o orçamento e os lembretes dele: o contato A/C primeiro; os de comunicação de orçamentos, em cópia */
+async function destinatariosDoOrcamento(o: { unidadeId: string | null; cliente: { id: string; emailsCopia: string[] }; contatoCliente: { email: string | null; ativo: boolean } | null }) {
+  const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
+  return montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
+}
+
 export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
-  // O contato A/C do orçamento recebe primeiro; os de comunicação de orçamentos vão em cópia
-  const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
-  const dest = montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
+  const dest = await destinatariosDoOrcamento(o);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
@@ -548,16 +576,17 @@ const TIPO_TPL_ORC: Record<TipoLembreteOrc, string> = {
 };
 
 export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLembreteOrc): Promise<ResultadoEmail> {
-  const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true } });
+  const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
-  const dest = montarDestinatarios(await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId }), o.cliente);
+  const dest = await destinatariosDoOrcamento(o); // os mesmos que receberam o orçamento
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
-  return enviarEmail(o.empresaId, {
+  const r = await enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
     variaveis: { cliente_nome: nomeExibido(o.cliente), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
+  return { ...r, para: dest.para, cc: dest.cc };
 }
 
 /**

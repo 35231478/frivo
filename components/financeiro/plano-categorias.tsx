@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, FileUp, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AcoesDaPagina } from "@/components/ui/acoes-da-pagina";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
@@ -11,6 +12,7 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -18,9 +20,11 @@ import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadast
 import { permissaoCriarCadastro, permissaoEditarCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ConfigurarCategoriasPadrao } from "@/components/financeiro/categorias-padrao";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { ExcluirCategoriaEmUso } from "@/components/financeiro/excluir-categoria";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CADASTROS } from "@/lib/cadastros/registro";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
 import { corDado } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
 import {
@@ -61,7 +65,11 @@ const textoUso = (u?: UsoCategoria) => (u && partesDoUso(u).join(" · ")) || "Se
  * embaixo, coladas na tabela, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
  * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
-export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean } = {}) {
+export function PlanoCategorias({ abrirPadrao = false, noTopo }: {
+  abrirPadrao?: boolean;
+  /** Os botões na linha do título da página (components/ui/acoes-da-pagina); em Configurações, na barra da lista */
+  noTopo?: boolean;
+} = {}) {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
   // As categorias já usadas: o Excluir pede a nova categoria
@@ -77,7 +85,11 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   const [padraoAberto, setPadraoAberto] = useState(abrirPadrao);
   const [criandoPlano, setCriandoPlano] = useState(false);
 
+  const [importando, setImportando] = useState(false);
   const podeCriar = usePodeCriar(permissaoCriarCadastro(DEF));
+  const { pode } = usePermissoes();
+  const reqBaixar = PERMISSOES_EXPORTACAO["categorias-financeiras"];
+  const podeBaixar = !reqBaixar || reqBaixar.some(([m, a]) => pode(m, a));
   const podeEditar = usePodeCriar(permissaoEditarCadastro(DEF));
 
   const carregar = useCallback(async () => {
@@ -151,24 +163,27 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   return (
     <div className="space-y-4" data-plano-categorias>
       {/* A barra das listas de Configurações: situação (com o número), busca e os botões à direita, o principal por último */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3" data-barra-categorias>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3" data-barra-categorias>
         {aba !== "CLASSIFICAR" && (
           <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <AbasSituacao abas={SITUACOES} valor={situacao} contagem={contagem} onChange={setSituacao} rotulo="Situação das categorias" />
           </div>
         )}
-        <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
-          <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
+        <div className="contents" data-busca-categorias>
+        <CaixaPesquisa>
+          <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
+        </CaixaPesquisa>
         </div>
-        <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
-          <BaixarPlanilha entidade="categorias-financeiras" className="flex-1 sm:flex-none" />
-          {podeCriar && <ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} className="flex-1 sm:flex-none" />}
-          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="flex-1 sm:flex-none" data-configurar-padrao>
+        <AcoesDaPagina noTopo={noTopo}>
+          {/* No celular, só o Cadastrar fica à vista: planilha e categorias padrão vão para o ⋮ */}
+          <BaixarPlanilha entidade="categorias-financeiras" className="hidden sm:inline-flex" />
+          {podeCriar && <span className="hidden sm:contents"><ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} /></span>}
+          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="hidden sm:inline-flex" data-configurar-padrao>
             <Settings2 className="w-4 h-4" /> Configurar categorias padrão
           </Button>
           {podeCriar && (
             <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
-              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover w-full sm:w-auto"
+              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover flex-1 sm:flex-none"
               gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
                 <>
@@ -178,7 +193,19 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               )}
             </MenuAcoes>
           )}
-        </div>
+          <span className="sm:hidden" data-mais-opcoes-categorias>
+            <MenuAcoes rotulo="Mais opções">
+              {(fechar) => (
+                <>
+                  {podeCriar && <ItemMenu id="importar-planilha" icone={FileUp} onClick={() => { fechar(); setImportando(true); }}>Importar planilha</ItemMenu>}
+                  {podeBaixar && <ItemMenu id="baixar-planilha" icone={Download} download href="/api/importacao/categorias-financeiras/exportar" onClick={fechar}>Baixar planilha</ItemMenu>}
+                  <ItemMenu id="configurar-padrao" icone={Settings2} onClick={() => { fechar(); setPadraoAberto(true); }}>Configurar categorias padrão</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          </span>
+        </AcoesDaPagina>
+        <GavetaImportacao entidade="categorias-financeiras" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => void carregar()} />
       </div>
 
       {/* Receita / Despesa / A classificar: em blocos da mesma largura, colados na tabela */}
@@ -440,7 +467,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
   const [novoGrupo, setNovoGrupo] = useState(false);
   const grupos = itens.filter((c) => c.grupo && c.tipo === f.tipo && (c.ativo !== false || c.id === f.grupoId))
     .sort((a, b) => (a.codigo ?? "").localeCompare(b.codigo ?? "", "pt-BR", { numeric: true }));
-  const titulo = `${f.id ? "Editar" : "Nova"} ${f.grupo ? "grupo" : "categoria"} ${deTipo(f.tipo)}`;
+  const titulo = `${f.id ? "Editar" : "Nova"} categoria ${deTipo(f.tipo)}`;
 
   // O Enter do formulário não passa pelo `loading` do botão: sem esta trava, Enter repetido gravava várias (caçada C-4)
   const gravando = useRef(false);
@@ -500,34 +527,25 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
       }
     >
       <form className="space-y-4" data-form-categoria onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-        {f.grupo ? (
-          <div className="grid grid-cols-[110px_1fr] gap-3">
-            <FormField label="Número" error={erros.codigo} hint={f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01"}>
-              <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
-            </FormField>
-            <FormField label="Nome do grupo" required error={erros.nome}>
-              <div className="relative">
-                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
-                {cor}
-              </div>
-            </FormField>
+        {/* Grupo e categoria na mesma gaveta, com o mesmo campo Descrição, como no Conta Azul (auditoria, linha 712) */}
+        <FormField label="Descrição" required error={erros.nome}>
+          <div className="relative">
+            <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
+            {cor}
           </div>
+        </FormField>
+        {f.grupo ? (
+          <FormField label="Número" error={erros.codigo} hint={f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01"} dica="Ordena os grupos e, na DRE automática, define a linha em que entram.">
+            <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
+          </FormField>
         ) : (
-          <>
-            <FormField label="Descrição" required error={erros.nome}>
-              <div className="relative">
-                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
-                {cor}
-              </div>
-            </FormField>
-            <FormField label="Aparecer dentro da categoria" error={erros.grupoId} dica="O grupo em que ela fica na lista e nos relatórios. Mudar de grupo não muda os lançamentos.">
-              <BuscaSelect
-                value={f.grupoId} onChange={(v) => setF((x) => ({ ...x, grupoId: v }))} placeholder="Sem grupo" rotulo="Aparecer dentro da categoria"
-                options={grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))} atributos={{ "data-campo": "grupoId" }}
-                acao={{ rotulo: "Novo grupo…", onClick: () => setNovoGrupo(true) }}
-              />
-            </FormField>
-          </>
+          <FormField label="Aparecer dentro da categoria" error={erros.grupoId} dica="O grupo em que ela fica na lista e nos relatórios. Mudar de grupo não muda os lançamentos.">
+            <BuscaSelect
+              value={f.grupoId} onChange={(v) => setF((x) => ({ ...x, grupoId: v }))} placeholder="Sem grupo" rotulo="Aparecer dentro da categoria"
+              options={grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))} atributos={{ "data-campo": "grupoId" }}
+              acao={{ rotulo: "Novo grupo…", onClick: () => setNovoGrupo(true) }}
+            />
+          </FormField>
         )}
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>

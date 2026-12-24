@@ -136,7 +136,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       {aberta && !souQuemConta && <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm" data-contando>Em contagem por {dados.responsavel}. O resumo fecha quando o inventário for concluído.</p>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-resumo>
+      <div id="resumo" className="scroll-mt-20 grid grid-cols-2 sm:grid-cols-4 gap-2" data-resumo>
         <Numero rotulo="Contados" valor={`${r.contados}`} detalhe={r.naoContados ? `${r.naoContados} ${r.naoContados === 1 ? "não contado" : "não contados"}` : undefined} />
         <Numero rotulo="Sem diferença" valor={`${r.iguais}`} />
         <Numero rotulo="Sobras" valor={`${r.sobras}`} detalhe={formatarMoeda(r.valorSobra)} tom="ok" />
@@ -160,7 +160,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       <FaixaQuantidade rotuloAcessivel="Produtos do inventário" ativa={vista} onEscolher={(id) => setVista(id === vista ? "todos" : id as Vista)}
         partes={[
-          { id: "todos", rotulo: "Todos", cor: "text-ink", q: partes.todos.length },
+          { id: "todos", rotulo: "Todos", cor: "text-acento", q: partes.todos.length },
           { id: "diferencas", rotulo: "Com diferença", cor: "text-atrasado-texto", q: partes.diferencas.length },
           { id: "naoContados", rotulo: "Não contados", cor: "text-atencao-texto", q: partes.naoContados.length },
         ]} />

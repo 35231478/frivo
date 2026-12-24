@@ -53,6 +53,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const [equipamentoIds, fatura] = await Promise.all([equipamentosDaOs(empresaId, id), osJaFaturada(id).then((f) => f ?? materialJaFaturado(id))]);
   const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: id });
+  // Já é garantia deste mesmo serviço (duas telas abertas, clique repetido): nada muda e o histórico não repete
+  if (os.emGarantia && servico && os.garantiaDeOsId === servico.osId) return NextResponse.json({ emGarantia: true, garantiaDeOsId: servico.osId });
   const { permissoes, role } = guard.session.user;
   const cortesia = { pode: pode(permissoes, "ordens", "garantiaCortesia", role), motivo: lerMotivoCortesia(corpo.data.motivo) };
   const motivo = motivoNaoMarcarGarantia({ servico, temFatura: !!fatura, cancelada: os.status === "CANCELADA", cortesia });

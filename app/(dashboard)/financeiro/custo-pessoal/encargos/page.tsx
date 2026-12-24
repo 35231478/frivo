@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { PageHeader } from "@/components/ui/page-header";
 import { ModelosEncargosTela } from "@/components/cadastros/telas/modelos-encargos";
 import { AVISO_GESTAO } from "@/lib/folha/calculo";
 
@@ -23,13 +22,6 @@ export default async function ModelosEncargosPage() {
   const user = session.user;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Modelos de encargos" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
-      {/* Cadastro padronizado (lib/cadastros): os modelos padrão são criados na primeira listagem */}
-      <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <ModelosEncargosTela />
-      </div>
-    </div>
-  );
+  // Cadastro padronizado (lib/cadastros): os modelos padrão são criados na primeira listagem
+  return <ModelosEncargosTela titulo="Modelos de encargos" ajuda={AJUDA} voltar="/financeiro/custo-pessoal" />;
 }

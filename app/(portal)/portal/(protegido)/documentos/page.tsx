@@ -50,7 +50,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : "";
 
-  const [relatorios, contratos, planosTodos] = await Promise.all([
+  const [relatoriosLidos, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
       // SEG-11: a medição completa é o valor do serviço: só para quem tem "Ver valores"
       // Caçada PC5-9: o relatório da OS cancelada abre em "Documento cancelado": não entra na lista
@@ -58,7 +58,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
-        ordemServico: { select: { numero: true, descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
+        ordemServico: { select: { numero: true, dataConclusao: true, descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
       },
       orderBy: { criadoEm: "desc" }, take: LIMITE_RELATORIOS,
     }),
@@ -72,11 +72,15 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
     modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
   ]);
 
+  // A data é a do serviço (o relatório pode ser gerado dias depois), e a ordem segue a data mostrada
+  const relatorios = relatoriosLidos.map((r) => ({ ...r, dia: (r.tipo !== "MEDICAO" && r.ordemServico?.dataConclusao) || r.criadoEm }))
+    .sort((a, b) => b.dia.getTime() - a.dia.getTime());
+
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
-  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.map((p) => p.unidadeId), meusLocais, agora) : [];
-  // O PMOC é por local: com o filtro, só o do local escolhido
-  const planos = local ? planosTodos.filter((p) => p.unidadeId === local) : planosTodos;
+  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.flatMap((p) => p.locais.map((l) => l.unidadeId)), meusLocais, agora) : [];
+  // Com o filtro, só os planos que cobrem o local escolhido (o plano de vários locais é gravado num só)
+  const planos = local ? planosTodos.filter((p) => p.locais.some((l) => l.unidadeId === local)) : planosTodos;
   const locaisSemPlano = local ? locaisSemPlanoTodos.filter((l) => l.unidadeId === local) : locaisSemPlanoTodos;
   const nomeDoLocal = locais.find((l) => l.id === local)?.nome;
 
@@ -92,10 +96,10 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         </div>
       ))}
 
-      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
+      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
-        {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} /> : relatorios.map((r) => {
+        {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} texto="O relatório de cada serviço concluído aparece aqui." /> : relatorios.map((r) => {
           const os = r.ordemServico;
           // PC-16: o título é o serviço (o mesmo dos Chamados); o número, o local e o dia ficam de apoio, sem "·"
           const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
@@ -109,7 +113,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
                   {/* Relatório único (d): o número é o da OS (o REL-n fica só no banco) */}
                   <span className="font-mono">{os?.numero ?? r.numero}</span>
                   {r.tipo !== "MEDICAO" && !local && os?.unidade && <span className="truncate">{os.unidade.nome}</span>}
-                  <span className="tabular-nums">{formatarData(r.criadoEm)}</span>
+                  <span className="tabular-nums">{formatarData(r.dia)}</span>
                 </span>
               }
               direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
@@ -135,7 +139,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         )}
 
         <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
-          {contratos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contrato disponível." /> : contratos.map((c) => (
+          {contratos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contrato disponível." texto="O contrato de manutenção aparece aqui quando houver." /> : contratos.map((c) => (
             <PortalLinha key={c.id} principal={`Contrato ${c.numero}`} apoio={`Vigência ${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`}
               href={c.documento || undefined} externo data-status-contrato={c.status}
               direita={<>

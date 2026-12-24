@@ -1,14 +1,17 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { resumoDasFotos, resumoDosDocumentos } from "@/lib/veiculos/edicao-simultanea";
 import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { RODAPE_DO_PAINEL, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import Link from "next/link";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -31,6 +34,7 @@ import {
   ExternalLink, Pencil, Wallet,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
@@ -41,6 +45,7 @@ import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVen
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -66,6 +71,9 @@ interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataV
 const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
 export interface ContaDaDespesa { numero: string; status: string }
+
+/** O valor do formulário (texto) no campo de dinheiro. Em type="number", "1.500,50" virava 1,50 */
+const reaisOuNulo = (v: string | number | null | undefined) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 function formatarPlaca(v: string): string {
   const s = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
@@ -101,8 +109,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const veiculoId = initialData?.id as string | undefined;
 
   const [aba, setAba] = useState<Aba>(() => (initialData && ABAS_VEICULO.includes(abaInicial as Aba) ? (abaInicial as Aba) : "identificacao"));
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Enquanto a conferência do CRLV está aberta, o formulário manual fica escondido (evita salvar sem conferir)
   const [conferindo, setConferindo] = useState(false);
 
@@ -141,6 +150,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       pagoAte: d.pago && d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
     })),
   );
+  // O que a tela abriu (lib/ao-mesmo-tempo/cadastro): o servidor só troca o que esta pessoa mexeu
+  const [aoAbrir] = useState(() => ({ ...form, documentos: resumoDosDocumentos(documentos), fotos: resumoDasFotos(fotos, fotosRotulos) }));
   const docRef = useRef<HTMLInputElement>(null);
   const docIdx = useRef<number | null>(null);
 
@@ -212,21 +223,19 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     if (!form.placa.trim()) { setErro("Placa é obrigatória."); setAba("identificacao"); return; }
     if (!form.modelo.trim()) { setErro("Modelo é obrigatório."); setAba("identificacao"); return; }
     if (documentos.some((d) => !d.nome.trim())) { setErro("Preencha o nome de todos os documentos."); setAba("documentos"); return; }
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const url = isEditing ? `/api/veiculos/${veiculoId}` : "/api/veiculos";
-      const res = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form, fotos: await aliviarFotos(fotos), fotosRotulos, documentos,
-          ...(inativandoPeloStatus && { motivoInativacao }),
-          quilometragemAtual: form.quilometragemAtual || null,
-          proximaRevisaoKm: form.proximaRevisaoKm || null,
-          proximaRevisaoData: form.proximaRevisaoData || null,
-          seguroVencimento: form.seguroVencimento || null,
-        }),
-      });
+      const res = await gravarConferindoMudanca(url, {
+        ...form, fotos: await aliviarFotos(fotos), fotosRotulos, documentos,
+        ...(inativandoPeloStatus && { motivoInativacao }),
+        quilometragemAtual: form.quilometragemAtual || null,
+        proximaRevisaoKm: form.proximaRevisaoKm || null,
+        proximaRevisaoData: form.proximaRevisaoData || null,
+        seguroVencimento: form.seguroVencimento || null,
+        // As fotos vão mais leves: se ninguém trocou nenhuma aqui, o servidor deixa as gravadas
+        ...(isEditing && { antes: aoAbrir, fotosMexidas: JSON.stringify(resumoDasFotos(fotos, fotosRotulos)) !== JSON.stringify(aoAbrir.fotos) }),
+      }, isEditing ? "PUT" : "POST");
       if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o veículo."); return; }
       const salvo = await res.json().catch(() => ({}));
@@ -235,10 +244,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
       // A despesa do documento num mês fechado não foi lançada: o motivo fica na tela
       if (salvo?.despesas?.aviso) toast(salvo.despesas.aviso, "erro");
+      vaiSair();
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   // Responsável e equipe: escolher ou cadastrar na hora; para corrigir o cadastro, o nome abre o cadastro dele em
@@ -321,7 +331,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   <FormField label="Vencimento"><InputData value={doc.dataVencimento ?? ""} onChange={(v) => updDoc(i, "dataVencimento", v || null)} /></FormField>
                   {despesa && (
                     <FormField label="Valor" dica="Com valor e vencimento, vira conta a pagar ao salvar.">
-                      <Input type="number" step="0.01" min="0" inputMode="decimal" value={doc.valor} onChange={(e) => updDoc(i, "valor", e.target.value)} placeholder="0,00" data-valor-despesa />
+                      <InputDinheiro valor={reaisOuNulo(doc.valor)} onChange={(v) => updDoc(i, "valor", v == null ? "" : String(v))} data-valor-despesa />
                     </FormField>
                   )}
                 </div>
@@ -488,15 +498,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   return (
     <div className="space-y-5">
-      {erro && (
-        <div className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3">
-          <AlertCircle className="w-4 h-4 shrink-0" /> {erro}
-        </div>
-      )}
       <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" />
 
       <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
-        <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist" aria-label="Seções do veículo">
+        <nav ref={faixaDeAbas} className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist" aria-label="Seções do veículo">
           {ABAS.map((t) => {
             const ativa = aba === t.id;
             return (
@@ -515,7 +520,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           })}
         </nav>
 
-        <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 space-y-8 min-w-0", aba === "checklists" && "hidden")}>
+        <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
             {/* Os dados primeiro (a primeira linha visível sem rolar, como no Field); o leitor do CRLV, o pedido de fotos
@@ -582,7 +587,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {/* ABA 3 — Documentos */}
           <div className={cn("space-y-6", aba !== "documentos" && "hidden")}>
             <FormSection title="Vencimento do seguro">
-              <FormField label="Data de vencimento do seguro" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
+              <FormField label="Vencimento" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
@@ -645,7 +650,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       {conferindo ? null : somenteLeitura ? (
         <p data-somente-leitura className="flex items-center justify-end gap-1.5 text-xs text-ink-muted pt-1"><Lock className="w-3.5 h-3.5" /> Somente leitura: requer a permissão Veículos › gerenciar.</p>
       ) : (
-        <div className="flex items-center justify-end gap-3 pt-1">
+        <div className={cn("flex flex-wrap items-center justify-end gap-3", painel ? RODAPE_DO_PAINEL : "pt-1")} data-rodape-veiculo>
+          {/* Ao lado do Salvar: com o rodapé preso, o aviso no alto ficaria fora da tela */}
+          {erro && (
+            <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 min-w-0 sm:mr-auto" data-erro>
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> <span>{erro}</span>
+            </div>
+          )}
           <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="button" loading={salvando} onClick={salvar} data-salvar-veiculo>{isEditing ? "Salvar alterações" : "Cadastrar veículo"}</Button>
         </div>
@@ -760,7 +771,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
                 </div>
                 <p className="text-xs text-ink-muted mt-1">
                   {formatarData(mn.dataRealizacao)}
-                  {mn.quilometragem != null && ` · ${mn.quilometragem} km`}
+                  {mn.quilometragem != null && ` · ${Number(mn.quilometragem).toLocaleString("pt-BR")} km`}
                   {mn.custo != null && ` · ${formatarMoeda(Number(mn.custo))}`}
                   {mn.fornecedor && ` · ${mn.fornecedor.nome}`}
                 </p>
@@ -801,7 +812,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
             <CampoCadastro papel="fornecedor" soDoTipo value={m.fornecedorId} onChange={(v) => setM((s) => ({ ...s, fornecedorId: v }))} nome="fornecedorId" placeholder="Oficina ou loja" initialLabel={manutencoes.find((x) => x.id === editando)?.fornecedor?.nome} />
           </FormField>
           <FormGrid cols={3}>
-            <FormField label="Custo"><Input type="number" step="0.01" value={m.custo} onChange={(e) => setM((s) => ({ ...s, custo: e.target.value }))} placeholder="0,00" /></FormField>
+            <FormField label="Custo"><InputDinheiro aria-label="Custo" valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
             <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
             <FormField label="Próxima — Km"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
           </FormGrid>

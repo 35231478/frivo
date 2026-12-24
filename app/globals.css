@@ -19,6 +19,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* Texto comprido sem espaço (nome de arquivo, código, e-mail) quebra no fim da linha. Sem isso, passava da caixa e
+     sumia cortado no celular. Quem corta de propósito (truncate, whitespace-nowrap) continua igual */
+  body { overflow-wrap: break-word; }
   /* No papel o fundo é branco: o cinza da tela aparecia numa faixa acima do conteúdo (QA-58) */
   @media print {
     html, body { background-color: theme("colors.surface.DEFAULT") !important; }
@@ -664,6 +667,52 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
 /* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
    mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
+
+/*
+ * Toque de 44 px nas telas do escritório abaixo de lg (docs/padrao-celular.md): botões e campos das peças comuns, também
+ * nas janelas que abrem fora do <main>. `data-escritorio` fica na casca do escritório: o app do colaborador, o portal e as
+ * páginas públicas usam as mesmas peças e não mudam. No computador, nada muda.
+ */
+@media (max-width: 1023.98px) {
+  :root:has([data-escritorio]) :is(.btn-primary, .btn-success, .btn-outline, .btn-secondary, .btn-danger, .btn-ghost, [data-botao]) { min-height: 2.75rem; min-width: 2.75rem; }
+  :root:has([data-escritorio]) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], .sr-only), select, button[role="tab"], button[role="option"], button[role="menuitem"], button[role="combobox"], button[aria-haspopup="listbox"]) { min-height: 2.75rem; }
+  /* h-9 é a altura padrão dos controles no computador: no toque, o botão, o link e o grupo de escolha crescem */
+  :root:has([data-escritorio]) :is(button, a).h-9 { min-height: 2.75rem; }
+  /* os botões escritos à mão nas telas (rounded-lg com py-1 a py-2.5), com o texto já centralizado */
+  :root:has([data-escritorio]) :is(button, a.inline-flex, a.flex).rounded-lg:is(.py-1, .py-1\.5, .py-2, .py-2\.5) { min-height: 2.75rem; }
+  :root:has([data-escritorio]) [role="group"].h-9 { height: auto; }
+  :root:has([data-escritorio]) [role="group"] > :is(button, a) { min-height: 2.75rem; }
+  :root:has([data-escritorio]) .alvo-44 { position: relative; }
+  :root:has([data-escritorio]) .alvo-44::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  [data-menu-celular] :is(nav a, nav button, a[href^="/configuracoes"], a[href="/instalar"]), [data-menu-celular] [data-seletor-modulo] { min-height: 2.75rem; }
+  [data-menu-celular] [data-favoritar-menu] { min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center; right: 0; }
+}
+
+/* Mapa no celular: o + e o - com 44 px */
+@media (max-width: 1023.98px) {
+  :root:has([data-escritorio]) .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/*
+ * Conversas da equipe e Atendimento abaixo de lg: o cartão ocupa o que sobra entre o topo e a barra de baixo, com aviso
+ * no topo ou sem ele. A conta fixa (100dvh - 11rem) não via a barra, e o campo da resposta ficava atrás dela. Com a
+ * conversa aberta, o título e as abas da tela dão lugar às mensagens.
+ */
+@media (max-width: 1023.98px) {
+  :root:has([data-escritorio]) main:has([data-cartao-conversa]),
+  :root:has([data-escritorio]) main div:has([data-cartao-conversa]) { display: flex; flex-direction: column; min-height: 0; }
+  :root:has([data-escritorio]) main div:has([data-cartao-conversa]) { flex: 1 1 0; }
+  :root:has([data-escritorio]) [data-cartao-conversa] { flex: 1 1 0; height: auto; min-height: 16rem; }
+  :root:has([data-escritorio]) div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
+}
 
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
 @layer components {

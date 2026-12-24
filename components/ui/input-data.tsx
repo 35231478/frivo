@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent as KeyboardEventReact } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as KeyboardEventReact } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, MESES_PT } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { chaveDiaBR } from "@/lib/fuso";
-import { useCampo } from "@/components/ui/campo-contexto";
+import { juntarIds, useCampo } from "@/components/ui/campo-contexto";
 
 /** ISO (aaaa-mm-dd) → "dd/mm/aaaa" */
 export function isoParaBr(iso: string | null | undefined): string {
@@ -13,11 +13,15 @@ export function isoParaBr(iso: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-/** "dd/mm/aaaa" → ISO, ou null se a data não existir (31/02, 00/13…) */
+/** Ano fora daqui é erro de digitação ("0206"): passava, e a conta vencia no ano 206 */
+const ANO_MIN = 1900, ANO_MAX = 2199;
+
+/** "dd/mm/aaaa" → ISO, ou null se a data não existir (31/02, 00/13, ano 0206…) */
 export function brParaIso(br: string): string | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br);
   if (!m) return null;
   const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (a < ANO_MIN || a > ANO_MAX) return null;
   const dt = new Date(Date.UTC(a, mes - 1, d));
   if (dt.getUTCFullYear() !== a || dt.getUTCMonth() !== mes - 1 || dt.getUTCDate() !== d) return null;
   return `${m[3]}-${m[2]}-${m[1]}`;
@@ -50,6 +54,28 @@ export function mascararData(digitado: string): string {
   return [n.slice(0, 2), n.slice(2, 4), n.slice(4, 8)].filter(Boolean).join("/");
 }
 
+const VERBO_GRAVAR = /^(Salvar|Cadastrar|Criar|Registrar|Lançar|Gerar|Confirmar|Informar|Aplicar)\b/;
+
+/**
+ * O clique que tirou o foco da data errada e caiu num "Salvar" não vale: gravaria a data de antes sem dar tempo de ler o
+ * aviso. O próximo toque ou tecla já é outra ação (o pointerdown deste clique veio antes do blur).
+ */
+function segurarOSalvarDesteClique() {
+  const soltar = () => {
+    document.removeEventListener("click", noClique, true);
+    document.removeEventListener("pointerdown", soltar, true);
+    document.removeEventListener("keydown", soltar, true);
+  };
+  const noClique = (e: MouseEvent) => {
+    soltar();
+    const b = (e.target as Element | null)?.closest?.("button");
+    if (b && (b.type === "submit" || VERBO_GRAVAR.test((b.textContent ?? "").trim()))) { e.preventDefault(); e.stopPropagation(); }
+  };
+  document.addEventListener("click", noClique, true);
+  document.addEventListener("pointerdown", soltar, true);
+  document.addEventListener("keydown", soltar, true);
+}
+
 /**
  * UX-8 (G1): data SEMPRE em dd/mm/aaaa, qualquer que seja o idioma do sistema operacional
  * (o <input type="date"> nativo mostra mm/dd/yyyy num navegador em inglês). Continua com o
@@ -64,6 +90,10 @@ export function mascararData(digitado: string): string {
  * Sem mouse: digita-se a data (as barras entram sozinhas; "5", "0503" e "050326" se completam ao sair do campo), H põe
  * a data de hoje, ↑ e ↓ andam um dia, e Alt+↓ (ou F4) abre o calendário. O botão do calendário fica fora do Tab: o Tab
  * vai de campo em campo.
+ *
+ * Data que não existe ou pela metade ("31/02/2026", "10/01/2") não fica na tela ao sair do campo: o valor entregue seria
+ * o anterior, e era ele que se salvava. No campo obrigatório ela esvazia, e o formulário recusa; nos outros, volta a
+ * última data certa, como no Conta Azul. Nos dois casos o aviso diz o que houve.
  */
 export function InputData({ value, defaultValue, onChange, name, id, className, placeholder = "dd/mm/aaaa", title, disabled, "aria-label": ariaLabel, referencia, destaque, rotuloDestaque = "dia da visita" }: {
   value?: string;
@@ -93,6 +123,8 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
   const daCasa = !!(referencia || destaque);
   const [aberto, setAberto] = useState(false);
 
+  const [aviso, setAviso] = useState("");
+
   // Valor vindo de fora (ex.: reset do formulário) prevalece
   useEffect(() => {
     if (!controlado) return;
@@ -113,32 +145,52 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
   }
 
   const campo = useCampo();
+  const avisoId = useId();
+  // O aviso cobre o que está embaixo: some sozinho
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(""), 8000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  /** Ao sair do campo (ou Enter): completa a data, ou não deixa a que não existe parecer que vale. Devolve se ficou certa */
+  function conferir(): boolean {
+    if (!texto || brParaIso(texto)) return true;
+    const completo = completarData(texto, chaveDiaBR(new Date()));
+    if (completo) { setTexto(completo); aplicar(brParaIso(completo)!); return true; }
+    const antes = isoParaBr(iso);
+    // Uma data antiga já gravada assim: quem só passou pelo campo não perde nada
+    if (texto === antes) return true;
+    const volta = campo?.obrigatorio ? "" : antes;
+    setAviso(volta ? `${texto} não é uma data. Ficou ${volta}.` : `${texto} não é uma data.`);
+    setTexto(volta);
+    if (!volta && iso) aplicar("");
+    return false;
+  }
+
   // Data que não existe, ou o FormField de fora diz que o campo está com erro
-  const invalida = (texto.length === 10 && !brParaIso(texto)) || !!campo?.invalido;
+  const invalida = (texto.length === 10 && !brParaIso(texto)) || (!!aviso && !texto) || !!campo?.invalido;
 
   return (
     <div className={cn("relative", className)}>
       <input
         ref={texto$} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
-        aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={campo?.descricaoId} data-input-data value={texto}
+        aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={juntarIds(campo?.descricaoId, aviso && avisoId)} data-input-data value={texto}
         aria-keyshortcuts="H ArrowUp ArrowDown Alt+ArrowDown"
         onKeyDown={(e) => {
           if (e.ctrlKey || e.metaKey) return;
           const hoje = chaveDiaBR(new Date());
-          const por = (novo: string) => { e.preventDefault(); setTexto(isoParaBr(novo)); aplicar(novo); };
+          const por = (novo: string) => { e.preventDefault(); setAviso(""); setTexto(isoParaBr(novo)); aplicar(novo); };
           if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") { e.preventDefault(); abrirCalendario(); return; }
           if (e.altKey) return;
+          if (e.key === "Enter") { if (!conferir()) e.preventDefault(); return; }
           if (e.key === "h" || e.key === "H") { por(hoje); return; }
           if (e.key === "ArrowUp" || e.key === "ArrowDown") por(somarDias(brParaIso(texto) ?? hoje, brParaIso(texto) ? (e.key === "ArrowUp" ? 1 : -1) : 0));
         }}
-        onBlur={() => {
-          if (texto.length === 10) return;
-          const completo = completarData(texto, chaveDiaBR(new Date()));
-          if (completo) { setTexto(completo); aplicar(brParaIso(completo)!); }
-        }}
+        onBlur={() => { if (!conferir()) segurarOSalvarDesteClique(); }}
         onChange={(e) => {
           const t = mascararData(e.target.value);
-          setTexto(t);
+          setTexto(t); setAviso("");
           if (!t) aplicar("");
           else { const i = brParaIso(t); if (i) aplicar(i); }
         }}
@@ -164,7 +216,7 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
           <CalendarioDoMes
             valor={iso} referencia={referencia} destaque={destaque} rotuloDestaque={rotuloDestaque} rotulo={ariaLabel}
             ignorar={botao}
-            onEscolher={(dia) => { setTexto(isoParaBr(dia)); aplicar(dia); setAberto(false); texto$.current?.focus(); }}
+            onEscolher={(dia) => { setAviso(""); setTexto(isoParaBr(dia)); aplicar(dia); setAberto(false); texto$.current?.focus(); }}
             onFechar={(devolverFoco) => { setAberto(false); if (devolverFoco) botao.current?.focus(); }}
           />
         )
@@ -172,11 +224,13 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
         /* Calendário do aparelho (invisível): escolheu, vira dd/mm/aaaa no campo */
         <input
           ref={nativo} type="date" tabIndex={-1} aria-hidden value={iso}
-          onChange={(e) => { setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
+          onChange={(e) => { setAviso(""); setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
           className="absolute right-0 bottom-0 w-0 h-0 opacity-0 pointer-events-none"
         />
       )}
       {name && <input type="hidden" name={name} value={iso} />}
+      {/* Por cima do que está embaixo: se empurrasse a tela, o clique que tirou o foco daqui se perderia */}
+      {aviso && <p id={avisoId} role="alert" data-aviso-data className="absolute left-0 top-full z-20 mt-1 max-w-[18rem] rounded-md border border-atrasado/30 bg-white px-2 py-1 text-xs text-atrasado-texto shadow-elevated">{aviso}</p>}
     </div>
   );
 }

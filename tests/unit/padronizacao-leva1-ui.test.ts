@@ -182,6 +182,10 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     expect(campo("Descrição")!.value).toBe("Visita mensal");
     // edição complexa: link para o cadastro completo, em outra aba (não perde este formulário)
     const link = [...painel()!.querySelectorAll("a")].find((a) => txt(a) === "Abrir cadastro completo")!;
+    // o link vem antes dos botões: o rodapé da janela é o último e encosta na borda de baixo
+    const rodape = [...painel()!.querySelectorAll("button")].find((b) => txt(b) === "Cancelar")!.parentElement!;
+    expect(rodape.nextElementSibling).toBeNull();
+    expect(link.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(link.getAttribute("href")).toBe("/configuracoes?secao=tipos-os");
     expect(link.getAttribute("target")).toBe("_blank");
     // o botão diz só "Salvar" (não "Salvar e selecionar": nada é selecionado aqui)
@@ -555,7 +559,9 @@ describe("Tipos de OS no padrão", () => {
     expect($$("table thead th").map(txt).filter(Boolean)).toEqual(expect.arrayContaining(["Tipo", "Descrição", "Equipamento", "Prazo padrão", "Em uso"]));
     // a coluna "Prazo padrão" entrou antes de "Em uso" (os tipos da fixture não têm padrão: "—")
     // R5: a coluna "Pede orçamento" entrou depois de "Equipamento" (sem escolha = Não pede, mesmo sem exigir equipamento)
-    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(0, 6).map(txt))).toEqual([
+    // A primeira célula é a caixa de seleção das ações em lote
+    expect(linhas().map((l) => !!l.querySelector("td:first-child input[type='checkbox']"))).toEqual([true, true]);
+    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 7).map(txt))).toEqual([
       ["Manutenção preventiva", "Visita mensal do contrato", "Exige para concluir", "Não pede", "—", "3 atividades"],
       ["Visita técnica", "—", "Não exige", "Não pede", "—", "1 atividade"],
     ]);
@@ -565,7 +571,7 @@ describe("Tipos de OS no padrão", () => {
     expect(cartoes[1].querySelector("[data-exige-equipamento='nao']")).not.toBeNull();
     // os cartões são só do celular e a tabela só do desktop
     expect($("[data-cartoes]")!.className).toContain("sm:hidden");
-    // nos dois, só o Editar (como no Field): Inativar fica no rodapé do registro aberto
+    // no cartão, o Editar e o ⋮ com o resto
     expect(cartoes[0].querySelector("button[aria-label='Editar Manutenção preventiva']")).not.toBeNull();
     expect(cartoes[0].querySelector("button[aria-label^='Inativar tipo de OS ']")).toBeNull();
   });
@@ -590,12 +596,15 @@ describe("Tipos de OS no padrão", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ nome: "Corretiva", prazoExecucaoDias: "5" });
   });
 
-  it("com permissão: Novo e Editar à vista, Inativar no Mais ações do registro aberto; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
+  it("com permissão: Novo e Editar à vista, Inativar e Excluir no Ações da linha e do registro aberto; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
     await abrir();
     expect($("[data-acao='novo-cadastro'] .sm\\:inline")?.textContent).toBe("Novo tipo de OS");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
     expect($$("table button[aria-label^='Inativar tipo de OS ']")).toHaveLength(0);
-    expect($$("table thead th").map(txt)).not.toContain("Ações");
+    // O Ações da linha tem o que o registro aberto tem: inativar e excluir sem abrir a ficha
+    await clicar($("table tr[data-linha='t2'] [data-mais-acoes-registro]"));
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar", "Excluir"]);
+    await clicar($("table tr[data-linha='t2'] [data-mais-acoes-registro]"));
     await clicar($("table button[aria-label='Editar Visita técnica']"));
     // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais ações
     expect(painel()!.querySelector("[data-situacao-no-rodape]")).toBeNull();
@@ -746,35 +755,30 @@ describe("Tipos de problema (portal) no padrão", () => {
 
 describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
   const TELAS = [
-    ["categorias-produto", "TelaCategoriasProduto", "Categorias de produto", "categorias-produto", "/configuracoes"],
-    ["centros-custo", "TelaCentrosCusto", "Centros de custo", "centros-custo", "/configuracoes/financeiras"],
-    ["cargos", "TelaCargos", "Cargos", "cargos", "/configuracoes"],
+    ["categorias-produto", "TelaCategoriasProduto", "Categorias de produto", "categorias-produto"],
+    ["centros-custo", "TelaCentrosCusto", "Centros de custo", "centros-custo"],
+    ["cargos", "TelaCargos", "Cargos", "cargos"],
+    ["marcas", "TelaMarcas", "Marcas", "marcas"],
+    ["unidades-medida", "TelaUnidadesMedida", "Unidades de medida", "unidades-medida"],
+    ["locais-estoque", "TelaLocaisEstoque", "Locais de estoque", "locais-estoque"],
+    ["motivos-pausa", "TelaMotivosPausa", "Motivos de pausa", "motivos-pausa"],
   ] as const;
 
-  it.each(TELAS)("%s: cabeçalho → cartão → cadastro padrão; Novo só com permissão; nenhuma instrução solta", async (arquivo, exportado, titulo, entidade, voltar) => {
+  it.each(TELAS)("%s: título, total e Novo na mesma linha; Novo só com permissão; nenhuma instrução solta", async (arquivo, exportado, titulo, entidade) => {
     const mod: any = await import(/* @vite-ignore */ `@/components/config/telas/${arquivo}`);
     await montar(createElement(mod[exportado]));
-    const tela = $("[data-tela-cadastro-apoio]")!;
-    expect(tela, "usa TelaCadastroApoio").not.toBeNull();
-    // ordem do esqueleto: o cabeçalho vem antes do cartão, e o cadastro está dentro do cartão
-    const [cabecalho, cartao] = [...tela.children];
-    expect(tela.children).toHaveLength(2);
-    expect(txt(cabecalho.querySelector("h1"))).toBe(titulo);
-    expect(cabecalho.querySelector("[data-voltar]")!.getAttribute("href")).toBe(voltar);
-    expect(txt(cabecalho.querySelector("p")).length).toBeGreaterThan(5);
-    expect(cartao.className).toContain("rounded-card");
-    expect(cartao.className).toContain("p-4 sm:p-6");
-    expect(cartao.querySelector(`[data-cadastro='${entidade}']`)).not.toBeNull();
-    // o padrão de lista: abas, busca e Novo
-    expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativos", "inativos", "todos"]);
-    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
-    expect(txt($("[data-acao='novo-cadastro']"))).toMatch(/^Nov[oa] /);
+    const tela = $("[data-tela-cadastro-lista]")!;
+    expect(tela, "usa o cabeçalho de lista").not.toBeNull();
+    expect(txt(tela.querySelector("h1"))).toBe(titulo);
+    expect(tela.querySelector(`[data-cadastro='${entidade}']`)).not.toBeNull();
+    expect(tela.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
+    expect($("[data-acao='novo-cadastro']")).not.toBeNull();
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
     // largura: nenhuma tela mais estreita que as outras
     for (let n: Element | null = tela; n && n !== caixa; n = n.parentElement) expect(n.className, "tela mais estreita que as outras").not.toMatch(/max-w-/);
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(mod[exportado]), SEM_CONFIG);
-    expect($("[data-tela-cadastro-apoio]")).not.toBeNull();
+    expect($("[data-tela-cadastro-lista]")).not.toBeNull();
     expect($("[data-acao='novo-cadastro']")).toBeNull();
   });
 
@@ -805,7 +809,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     // A barra das outras listas: situação (Ativas / Inativas / Todas), busca e os botões à direita; embaixo, as abas de tipo
     expect($$("[data-barra-categorias] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
     expect($$("[data-abas-em-bloco] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
-    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
+    expect(cartao.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
     expect(txt(cartao)).toContain("3.01 Receitas de serviços");
     expect($("[data-cadastrar]")).not.toBeNull();
     for (const n of tela.querySelectorAll("p")) if (!n.closest("[role='tooltip']")) expect(txt(n).length, txt(n)).toBeLessThan(110);

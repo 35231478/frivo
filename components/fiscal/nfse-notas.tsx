@@ -20,6 +20,7 @@ import { rotuloLc116 } from "@/lib/nfse/servico";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
 import { toast } from "@/components/ui/avisos";
 import { EmailsInput } from "@/components/ui/emails-input";
+import { MSG_EXCLUIR_PRONTA } from "@/lib/nfse/central";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -72,6 +73,8 @@ const TOM: Record<string, TomStatus> = {
 /** NBS e deduções: preparados e desligados até a validação com o contador (lib/nfse/campos-desligados) */
 const TEXTO_DESLIGADO = "Desligado: falta validar com o contador.";
 const TEXTO_CSRF = "No Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF.";
+const TEXTO_SEM_SERVICO = "Itens sem o serviço do catálogo (de onde vêm o código e o ISS): escolha o serviço de cada um.";
+const TEXTO_SEM_SERVICO_VER = "Itens sem o serviço do catálogo (de onde vêm o código e o ISS):";
 /** A tela consulta a cada 6 s, por até ~3 min; depois, só no botão */
 const INTERVALO_MS = 6_000;
 const MAX_RODADAS = 30;
@@ -91,7 +94,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   motivoTravado?: string | null;
 }) {
   const router = useRouter();
-  const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notas: Nota[] } | null>(null);
+  const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notaExcluida?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
   const [emitindo, setEmitindo] = useState(false);
   const [atualizando, setAtualizando] = useState<string | null>(null);
@@ -190,6 +193,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
         </p>
       )}
       {dados.medicaoId && dados.notas.length === 0 && <PrimeiraVez compacto frase="Nenhuma nota emitida." />}
+      {dados.notaExcluida && <p className="text-xs text-ink-muted" data-nota-excluida>{MSG_EXCLUIR_PRONTA.naFatura}</p>}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
       )}
@@ -334,8 +338,12 @@ export function EnviarNotaPorEmailModal({ notaId, onFechar }: { notaId: string; 
 }
 
 /* ───────── Emitir: pré-validação + prévia das notas ───────── */
-export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, onEmitido }: {
+export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, onEmitido, somenteVer = false, onEmitir }: {
   medicaoId: string; origem: "OS" | "MEDICAO"; ordemServicoId?: string; onFechar: () => void; onEmitido: () => void;
+  /** "Visualizar NFS-e" da linha pronta para envio: a nota como vai sair, sem nada editável e sem enviar */
+  somenteVer?: boolean;
+  /** Na visualização, o botão que passa para a emissão */
+  onEmitir?: () => void;
 }) {
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erro, setErro] = useState("");
@@ -429,13 +437,14 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
   const t = previa?.tomador;
+  const acao = somenteVer ? "Visualizar NFS-e" : "Emitir NFS-e";
   return (
-    <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="2xl">
+    <Modal aberto onFechar={onFechar} titulo={previa ? `${acao} — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : acao} tamanho="2xl">
       {!previa ? (
         erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
           : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
-        <div className="space-y-4" data-emitir-nfse>
+        <div className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
           {erro && <MotivoFalha motivo={erro} clienteId={previa.medicao.clienteId} dados={{ "data-erro-emissao": "" }} />}
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>
@@ -459,11 +468,11 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               </ul>
               {previa.itensSemServico.length > 0 && (
                 <div className="space-y-2 pt-1" data-itens-sem-servico>
-                  <p className="text-sm text-atrasado-texto">Itens sem o serviço do catálogo (de onde vêm o código e o ISS): escolha o serviço de cada um.</p>
+                  <p className="text-sm text-atrasado-texto">{somenteVer ? TEXTO_SEM_SERVICO_VER : TEXTO_SEM_SERVICO}</p>
                   {previa.itensSemServico.map((it) => (
                     <div key={it.id} className="grid sm:grid-cols-[1fr_16rem] gap-2 items-center" data-item-sem-servico={it.id}>
                       <span className="text-sm text-ink">{it.descricao} <span className="text-ink-muted">· {formatarMoeda(it.valorTotal)}</span></span>
-                      <SeletorCadastro entidade="servicos" filtrar={servicosVendidos} semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />
+                      {!somenteVer && <SeletorCadastro entidade="servicos" filtrar={servicosVendidos} semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />}
                     </div>
                   ))}
                 </div>
@@ -504,7 +513,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     <CampoNota rotulo="E-mail na nota" data-email-nota>{t.email}</CampoNota>
                     <div className="sm:col-span-2 lg:col-span-4" data-emails-nota>
                       <span className="block text-xs text-ink-muted mb-1">E-mails que recebem o PDF e o XML</span>
-                      <EmailsInput value={emails} onChange={setEmails} placeholder="email@cliente.com" />
+                      {somenteVer ? <p className="text-sm text-ink">{emails.join(", ") || "—"}</p> : <EmailsInput value={emails} onChange={setEmails} placeholder="email@cliente.com" />}
                       <p className="text-xs text-ink-muted mt-1">Pelo “Enviar por e-mail” da nota autorizada. À prefeitura vai só o “E-mail na nota”.</p>
                     </div>
                   </div>
@@ -525,7 +534,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                         </div>
                         <label className="block sm:col-span-2">
                           <span className="block text-xs text-ink-muted mb-1">Descrição do serviço (vai impressa na nota; “|” quebra a linha)</span>
-                          <textarea
+                          <textarea readOnly={somenteVer}
                             value={texto} onChange={(e) => setDisc((d) => ({ ...d, [g.chave]: e.target.value }))} rows={4}
                             className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
                             data-discriminacao={g.chave}
@@ -558,7 +567,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     </BlocoNota>
 
                     <BlocoNota titulo="ISS – Imposto sobre serviço" data-bloco-nota="iss">
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {/* A última coluna tem a largura do botão: dividida em quatro iguais, "Meu cliente" passava por baixo dos Totais */}
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
                         <CampoNota rotulo="ISS (%)" obrigatorio data-iss-aliquota>{`${String(g.aliquota).replace(".", ",")}%`}</CampoNota>
                         <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(g.valorDesconto)}</CampoNota>
                         <div data-campo-desligado="deducoes">
@@ -613,21 +623,22 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
           {rascunho && (
             <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2" data-rascunho-salvo>
               <span>{fraseRascunho(rascunho)}</span>
-              <button type="button" onClick={descartarRascunho} disabled={salvandoRascunho} className="text-acento hover:underline disabled:opacity-50" data-acao="descartar-rascunho">
+              {!somenteVer && <button type="button" onClick={descartarRascunho} disabled={salvandoRascunho} className="text-acento hover:underline disabled:opacity-50" data-acao="descartar-rascunho">
                 Descartar rascunho
-              </button>
+              </button>}
             </p>
           )}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
-            <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-            {n > 0 && (
+            <Button variant="secondary" onClick={onFechar}>{somenteVer ? "Fechar" : "Cancelar"}</Button>
+            {somenteVer && onEmitir && <Button onClick={onEmitir} data-acao="ir-emitir"><Send className="w-4 h-4" /> Emitir NFS-e</Button>}
+            {!somenteVer && n > 0 && (
               <Button variant="secondary" onClick={salvarRascunho} loading={salvandoRascunho} disabled={rascunhoInvalido} data-acao="salvar-rascunho">
                 <Save className="w-4 h-4" /> Salvar rascunho
               </Button>
             )}
-            <Button onClick={emitir} loading={enviando} disabled={bloqueado} data-acao="confirmar-emissao">
+            {!somenteVer && <Button onClick={emitir} loading={enviando} disabled={bloqueado} data-acao="confirmar-emissao">
               <Send className="w-4 h-4" /> {n > 1 ? `Emitir ${n} notas` : "Emitir a nota"}{previa.ambiente === "HOMOLOGACAO" ? " (homologação)" : ""}
-            </Button>
+            </Button>}
           </div>
         </div>
       )}

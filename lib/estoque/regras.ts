@@ -28,6 +28,9 @@ export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
+/** No histórico entra também a transferência entre locais, que mora em tabela própria (lib/estoque/transferencias-server) */
+export type TipoExtrato = TipoMov | "TRANSFERENCIA";
+export const LABEL_TIPO_EXTRATO: Record<TipoExtrato, string> = { ...LABEL_TIPO, TRANSFERENCIA: "Transferência" };
 export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Inventário" };
 
 /**
@@ -123,6 +126,8 @@ export interface EntradaComCusto {
   quantidade: number; custoUnitario: number; saldoApos: number;
   /** Ajuste de custo médio: o médio passa a ser `custoUnitario`, sem mexer na quantidade */
   redefine?: boolean;
+  /** O separado para OS naquele momento: já saiu do saldo, mas ainda é da empresa, pelo custo médio */
+  separado?: number;
 }
 
 /**
@@ -139,23 +144,25 @@ export interface EntradaComCusto {
  *  - DEVOLUÇÃO AO FORNECEDOR (quantidade negativa, pelo custo da compra): desfaz a entrada na média,
  *        novo = (saldo antes × médio antes − devolvido × custo) ÷ saldo depois
  *    (saldo depois zero ou negativo, ou médio novo negativo: o médio fica como estava).
- * O saldo de antes vem do próprio razão (saldo depois − quantidade). Arredondado a 4 casas (a do custo unitário).
+ * O saldo de antes vem do próprio razão (saldo depois − quantidade), mais o SEPARADO para OS naquele momento: ele vale pelo
+ * custo médio no valor do estoque, então pesa na média. Arredondado a 4 casas (a do custo unitário).
  */
 export function custoMedioMovel(entradas: readonly EntradaComCusto[]): number | null {
   let medio: number | null = null;
   for (const e of entradas) {
     if (!(e.custoUnitario >= 0) || !Number.isFinite(e.custoUnitario)) continue;
     if (e.redefine) { medio = e.custoUnitario; continue; }
+    const apos = e.saldoApos + (e.separado ?? 0);
     if (e.quantidade < 0) {
       if (medio == null) continue;
-      const antes = arred(e.saldoApos - e.quantidade), depois = arred(e.saldoApos);
+      const antes = arred(apos - e.quantidade), depois = arred(apos);
       if (!(antes > 0) || !(depois > 0)) continue;
       const novo: number = (antes * medio + e.quantidade * e.custoUnitario) / depois;
       if (novo >= 0) medio = novo;
       continue;
     }
     if (!(e.quantidade > 0)) continue;
-    const antes: number = medio == null ? 0 : Math.max(0, arred(e.saldoApos - e.quantidade));
+    const antes: number = medio == null ? 0 : Math.max(0, arred(apos - e.quantidade));
     medio = (antes * (medio ?? 0) + e.quantidade * e.custoUnitario) / (antes + e.quantidade);
   }
   return medio == null ? null : Math.round(medio * 10_000) / 10_000;

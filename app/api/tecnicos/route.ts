@@ -7,10 +7,12 @@ import { avisoOutrosColaboradores, outrosColaboradoresComEmail } from "@/lib/col
 import { validarFoto } from "@/lib/anexos-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { tecnicoSchema } from "@/lib/validations";
-import { Prisma } from "@prisma/client";
+import { Prisma, TipoTecnico } from "@prisma/client";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { semCamposForaDaFicha } from "@/lib/colaborador/ficha";
 import { veDadosPessoais, type Acao, type Permissoes } from "@/lib/permissoes";
 import { conferirPerfilNaFicha, gravarPerfilNoLogin, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { searchParams } = new URL(req.url);
-  const tipo = searchParams.get("tipo");
+  const tipo = daLista(searchParams.get("tipo"), TipoTecnico);
   const tipoOsId = searchParams.get("tipoOsId");
 
   // manter=: a pessoa que o registro em edição já usa vem junto, mesmo inativa
@@ -142,8 +144,8 @@ export async function POST(req: NextRequest) {
 
   await gravarPerfilNoLogin(empresaId, perfil.login, session.user!.id);
 
-  // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
-  const { salario: _, ...resto } = tecnico;
+  // Salário, pagamento e dados da admissão têm tela e permissão próprias: não voltam na resposta do cadastro geral
+  const resto = semCamposForaDaFicha(tecnico);
   const { cpf: _cpf, rg: _rg, ...semDocumentos } = resto;
   const resposta = veDadosPessoais(session.user!.permissoes as Permissoes, session.user!.role) ? resto : semDocumentos;
   // E-mail repetido entre colaboradores: grava, mas avisa (o vínculo com o login do app fica ambíguo)

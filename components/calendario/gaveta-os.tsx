@@ -31,8 +31,8 @@ import { ErroAoCarregar } from "@/components/ui/sem-dado";
 export const MSG_SEM_PERMISSAO_EDITAR = "Só leitura: sem permissão para editar OS.";
 export const MSG_OS_INATIVADA = "OS cancelada. Para editar, use “Reabrir” na página da OS.";
 
-/** O dia do cartão ("AAAA-MM-DD"): a chave é `${os.id}:${dia}` */
-export const diaDoCartao = (card: Pick<CardOs, "chave" | "id">) => card.chave.slice(card.id.length + 1);
+/** O dia do cartão ("AAAA-MM-DD"): a chave é `${os.id}:${dia}` e, com visita, `:${atividadeId}` */
+export const diaDoCartao = (card: Pick<CardOs, "chave" | "id">) => card.chave.slice(card.id.length + 1, card.id.length + 11);
 
 export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
   card: CardOs;
@@ -72,7 +72,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
 
   const abrirCompleta = (
     <Link href={`/ordens/${card.id}`} data-abrir-os-completa
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:text-acento-hover">
+      className="alvo-44 inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:text-acento-hover">
       <ExternalLink className="w-4 h-4" aria-hidden /> Abrir a OS
     </Link>
   );

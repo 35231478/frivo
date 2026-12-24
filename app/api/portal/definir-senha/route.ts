@@ -3,8 +3,9 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { problemaSenha, SENHA_MAXIMA } from "@/lib/acesso/senha";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
+import { lembrarEmpresaDoPortal } from "@/lib/portal/empresa-lembrada";
 import { apagarCookiePortal } from "@/lib/portal/sessao-cookie-portal";
-import { definirSenhaPortal, MENSAGEM_ERRO_TOKEN_PORTAL } from "@/lib/portal/recuperacao";
+import { definirSenhaPortal, empresaDoLinkPortal, MENSAGEM_ERRO_TOKEN_PORTAL } from "@/lib/portal/recuperacao";
 
 /**
  * Pública: define a nova senha do contato do portal pelo link assinado (uso único).
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest) {
     await registrarTentativa("DEFINIR_SENHA", { ip });
     return NextResponse.json({ erro: MENSAGEM_ERRO_TOKEN_PORTAL[r.erro] }, { status: 400 });
   }
+  // A tela seguinte é a de entrar: já com a marca da empresa que convidou
+  await lembrarEmpresaDoPortal(await empresaDoLinkPortal(token).catch(() => null));
   // Aparelho com o portal aberto por OUTRO contato: sem isto, a senha era criada e a pessoa caía na conta do outro
   const res = NextResponse.json({ ok: true });
   apagarCookiePortal(res, req.cookies.getAll().map((c) => c.name));

@@ -106,7 +106,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         contrato: { select: { observacaoNota: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
-        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
+        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
@@ -323,6 +323,8 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       select: { id: true },
     });
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
+    // Emitir desfaz o "Excluir nota" da linha pronta: se a nota falhar, a fatura volta a contar como "em aberto"
+    await tx.nfseRascunho.updateMany({ where: { medicaoId, empresaId, excluidaEm: { not: null } }, data: { excluidaEm: null, excluidaPorId: null } });
     const criadas = [];
     for (const g of grupos) {
       const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));

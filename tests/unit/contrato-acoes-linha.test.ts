@@ -129,7 +129,7 @@ describe("ficha: o ?acao= abre o diálogo", () => {
     const { EditarContrato } = await import("@/components/contratos/editar-contrato");
     const proxima = { id: "cr1", refAno: 2027, refMes: 1, vencimento: "2027-01-10", valor: 500, numero: 2, total: 12 };
     window.history.replaceState(null, "", "/contratos/ct-1?acao=editar");
-    await montar(createElement(EditarContrato, { contratoId: "ct-1", proxima, periodicidade: "MENSAL", abrirAoCarregar: true }));
+    await montar(createElement(EditarContrato, { contratoId: "ct-1", proxima, repeticao: { periodicidade: "MENSAL" }, abrirAoCarregar: true }));
     expect(window.location.search).toBe("");
     const d = $("[data-dialogo-editar-contrato]")!;
     expect([...d.querySelectorAll("[data-editar-o-que]")].map((e) => e.textContent)).toEqual([

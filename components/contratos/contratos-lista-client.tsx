@@ -14,7 +14,7 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, passoCobranca, rotuloPeriodicidade, textoFrequencia, FREQUENCIA_OUTRA } from "@/lib/financeiro/contrato-previsao";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO, LABELS_PERIODICIDADE } from "@/lib/utils";
 import { textoPercentual } from "@/lib/contratos/reajuste";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
@@ -29,14 +29,16 @@ import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
 import { Button } from "@/components/ui/button";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface ContratoView {
-  id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
+  id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; intervaloMeses?: number | null; valorMensal: number | null;
   dataInicio: string; dataFim: string | null; status: string; vencido: boolean; vencendo: boolean;
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
   /** A cobrança em aberto mais antiga do contrato (previsão ou conta liberada) */
@@ -133,16 +135,16 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     ativos: { q: resumo.ativos, v: resumo.valorMensalTotal }, todos: { q: resumo.ativos, v: resumo.valorMensalTotal },
   };
   const faixa: ItemFaixa[] = [
-    { id: "encerrados", rotulo: "Encerrados", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos com a situação Encerrado. O valor é a soma por mês, em reais." },
+    { id: "encerrados", rotulo: "Encerrados", v: c.encerrados.v, q: c.encerrados.q, cor: "text-atrasado-texto", dica: "Contratos com a situação Encerrado. O valor é a soma por mês." },
     {
-      id: "vencendo", rotulo: "Próximos do término", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
+      id: "vencendo", rotulo: "Próximos do término", v: c.vencendo.v, q: c.vencendo.q, cor: "text-atencao-texto",
       dica: `Contratos ativos que terminam nos próximos ${resumo.diasAviso} dias (os dias de aviso da empresa, em Configurações).`,
     },
     {
       id: "ativos", rotulo: "Ativos", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
       dica: `Contratos com a situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
     },
-    { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
+    { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-acento", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
   const escolherQuadro = (id: string) => setParams({ status: QUADROS[id as Quadro] || null, cancelados: null });
 
@@ -157,7 +159,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
 
   const campoBusca = (atalho = true) => (
     <CampoBusca
-      valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar contratos" rotulo="Pesquisar por número ou cliente"
+      valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar" rotulo="Pesquisar por número ou cliente"
       sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente} atalho={atalho}
     />
   );
@@ -179,15 +181,16 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <div data-topo-contratos>
       <CabecalhoLista
         titulo="Contratos" ajuda={<Dica texto={AJUDA} rotulo="Contratos" lado="direita" />} total={total} carregando={pendente}
-        busca={campoBusca()}
-        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} /><BotoesTopo botoes={[imprimir]} /></>}
+        filtros={<BotoesTopo botoes={[imprimir]} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
+      <LinhaPesquisa className="mt-3" busca={campoBusca()} maisFiltros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />} />
       </div>
       <BarraPresa filtros="[data-topo-contratos]" busca={campoBusca(false)} periodo={null}
         paginas={<PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={setParams} alta />} />
       <FiltrosAplicados filtros={etiquetas} navegar={setParams} />
+      <PainelDaLista>
       <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
       {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
       {c.vencidos.q > 0 && status !== "VENCIDO" && (
@@ -209,12 +212,12 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               <Link prefetch={false} href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
                 {ct.nome && <p className="text-sm text-ink break-words" data-nome-contrato>{ct.nome}</p>}
-                <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
+                <p className="text-xs text-ink-muted">{rotuloPeriodicidade(ct)} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ct.vencido ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atrasado-claro text-atrasado-texto">Vencido</span>
                     : ct.vencendo ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atencao-claro text-atencao-texto">Vencendo</span>
                     : <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS[ct.status])}>{LABELS_STATUS[ct.status] ?? ct.status}</span>}
-                  <span className="ml-auto text-sm font-semibold text-ink">{formatarMoeda(ct.valorMensal)}<span className="text-xs font-normal text-ink-muted">{passoCobranca(ct.periodicidade) > 1 ? ` · ${textoFrequencia(passoCobranca(ct.periodicidade))}` : "/mês"}</span></span>
+                  <span className="ml-auto text-sm font-semibold text-ink">{formatarMoeda(ct.valorMensal)}<span className="text-xs font-normal text-ink-muted">{passoCobranca(ct) > 1 ? ` · ${textoFrequencia(passoCobranca(ct))}` : "/mês"}</span></span>
                 </div>
               </Link>
               {ct.reajusteRecente && <CifraoReajuste r={ct.reajusteRecente} />}
@@ -223,7 +226,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           ))}
         </ul>
         <TabelaPro
-          tela="contratos" atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
+          tela="contratos" colunasNoCabecalho atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
           barraDireita={
@@ -268,14 +271,14 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                   <span className={cn(PLANILHA.nome, "truncate")}>{ct.cliente}</span>
                 </span>
               ),
-              frequencia: <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", COR_FREQ[ct.periodicidade])}>{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade}</span>,
+              frequencia: <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", COR_FREQ[ct.periodicidade])}>{rotuloPeriodicidade(ct)}</span>,
               valor: (
                 <span className={PLANILHA.numero}>
                   {ct.valorMensal != null ? valorSemMoeda(ct.valorMensal) : "—"}
-                  {passoCobranca(ct.periodicidade) > 1 && <span className="block text-[11px] font-normal text-ink-muted">{textoFrequencia(passoCobranca(ct.periodicidade))}</span>}
+                  {passoCobranca(ct) > 1 && <span className="block text-[11px] font-normal text-ink-muted">{textoFrequencia(passoCobranca(ct))}</span>}
                 </span>
               ),
-              ano: <span className={cn(PLANILHA.numero, PLANILHA.apagado)}>{ct.valorMensal != null ? formatarMoeda(ct.valorMensal * 12 / passoCobranca(ct.periodicidade)) : "—"}</span>,
+              ano: <span className={cn(PLANILHA.numero, PLANILHA.apagado)}>{ct.valorMensal != null ? formatarMoeda(ct.valorMensal * 12 / passoCobranca(ct)) : "—"}</span>,
               inicio: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{formatarData(ct.dataInicio)}</span>,
               proximoVencimento: <ProximoVencimento pv={ct.proximoVencimento ?? null} hoje={hoje} />,
               fim: <Termino ct={ct} hoje={hoje} />,
@@ -302,6 +305,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo="contratos" onNavegar={setParams} irPara />
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }
@@ -412,7 +416,7 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
   const formas = Object.entries(LABELS_FORMA_PAGAMENTO).map(([value, label]) => ({ value, label }));
   const status = OPCOES_STATUS(diasAviso);
   // CO-20: as mesmas frequências que o formulário do contrato aceita (Semanal e Quinzenal não existem lá)
-  const frequencias = PERIODICIDADES_COBRANCA.map((value) => ({ value, label: LABELS_PERIODICIDADE[value] ?? value }));
+  const frequencias = [...PERIODICIDADES_COBRANCA.map((value) => ({ value, label: LABELS_PERIODICIDADE[value] ?? value }) as { value: string; label: string }), { value: FREQUENCIA_OUTRA, label: "Outro intervalo" }];
   const rotuloDe = (ops: { value: string; label: string }[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";
   const reais = (v: string) => formatarMoeda(Number(v));

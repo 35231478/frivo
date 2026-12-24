@@ -33,6 +33,7 @@ const props = {
   ano: 2026, ver: "ambos", meses: f.meses, total: f.total,
   gruposRecebimento: f.gruposRecebimento, gruposPagamento: f.gruposPagamento,
   contas: [{ id: "inter", nome: "Inter PJ" }], escolhidas: ["inter"], contasParam: "inter", mesDoDiario: "2026-12",
+  filtroDaCategoria: { Serviços: "srv", "Juros recebidos": "jur", "Sem categoria": "sem" }, podeReceber: false, podePagar: false,
   centros: null, opcoesCentro: [{ valor: "cc-a", rotulo: "Obras" }, { valor: "cc-b", rotulo: "Frota" }],
 };
 
@@ -119,7 +120,7 @@ describe("F6: a tela do fluxo mensal", () => {
     await montar({ ver: "diferenca" });
     const jan = $$('[data-linha-mensal="recebimentos"] [data-mes="2026-01"]');
     expect(jan.map(txt)).toEqual(["700,00", "500,00", "-200,00"]);
-    expect(jan.map((e) => !!e.querySelector("[data-abrir-valor]"))).toEqual([true, true, false]);
+    expect(jan.map((e) => !!e.querySelector("[data-abrir-valor], a"))).toEqual([true, true, false]);
   });
 
   it("com centro de custo: sem as linhas de saldo e com o resultado do mês; a pílula mostra o centro", async () => {
@@ -129,16 +130,27 @@ describe("F6: a tela do fluxo mensal", () => {
     expect(txt($('[data-chip="centros"] [data-chip-rotulo]'))).toBe("Obras");
   });
 
-  it("clicar no valor abre os lançamentos do mês, do lado e da linha; o saldo não abre", async () => {
+  it("sem a permissão da lista, clicar no previsto abre a gaveta dos lançamentos do mês, do lado e da linha; o saldo não abre", async () => {
     const busca = vi.fn(async () => new Response(JSON.stringify({ titulo: "Realizado: Serviços", periodo: "jan/2026", filtros: [], total: 500, linhas: [], links: [] })));
     vi.stubGlobal("fetch", busca);
     await montar();
     expect($('[data-linha-mensal="saldoFinal"] [data-abrir-valor]')).toBeNull();
-    await clicar($('[data-linha-mensal="recebimentos"] [data-mes="2026-01"][data-lado="realizado"] [data-abrir-valor]'));
+    await clicar($('[data-linha-mensal="recebimentos"] [data-mes="2026-01"][data-lado="previsto"] [data-abrir-valor]'));
     const url = new URL(String((busca.mock.calls as unknown[][]).map((c) => c[0]).find((u) => String(u).includes("/lancamentos"))), "http://x");
     expect(url.pathname).toBe("/api/financeiro/fluxo-caixa/lancamentos");
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ ano: "2026", mes: "2026-01", lado: "realizado", tipo: "recebimentos", contas: "inter" });
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ ano: "2026", mes: "2026-01", lado: "previsto", tipo: "recebimentos", contas: "inter" });
     vi.unstubAllGlobals();
+  });
+
+  it("como no Conta Azul, o valor é link: o realizado abre o Extrato; o previsto, Contas a receber ou a pagar", async () => {
+    await montar({ podeReceber: true, podePagar: true });
+    const href = (linha: string, lado: string) => $(`[data-linha-mensal="${linha}"] [data-mes="2026-01"][data-lado="${lado}"] a`)?.getAttribute("href");
+    expect(href("recebimentos", "realizado")).toBe("/financeiro/extrato?mes=2026-01&card=RECEITAS_REALIZADAS&contas=inter");
+    expect(href("recebimentos", "previsto")).toBe("/financeiro/contas-receber?periodo=todos&previsto=1&prevDe=2026-01-01&prevAte=2026-01-31&contas=inter");
+    await clicar($('[data-abrir-grupo="recebimentos"]'));
+    expect($('[data-categoria-mensal="Serviços"] [data-mes="total"][data-lado="realizado"] a')!.getAttribute("href")).toBe("/financeiro/extrato?de=2026-01-01&ate=2026-12-31&card=RECEITAS_REALIZADAS&categoria=srv&contas=inter");
+    // O saldo continua sem link; sem a permissão da lista, o previsto abre a gaveta
+    expect($('[data-linha-mensal="saldoFinal"] a')).toBeNull();
   });
 
   it("passar o mouse num mês mostra os números", async () => {

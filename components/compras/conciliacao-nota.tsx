@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRightLeft, Check, Link2, Loader2, PackagePlus, Save, Search, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Check, Lightbulb, Link2, Loader2, PackagePlus, Save, Search, Sparkles, X } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -11,11 +11,12 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { Dica } from "@/components/ui/dica";
-import { avisoCusto, converterItem, formatarFator, lerNumero, mesmaUnidade } from "@/lib/estoque/preco";
+import { avisoCusto, converterItem, formatarFator, lerNumero, mesmaUnidade, unidadeTributavelDoProduto } from "@/lib/estoque/preco";
 import { formatarNcm } from "@/lib/compras/rotulos";
 import { PrecoVenda, type PrecoDefinido } from "@/components/estoque/preco-venda";
 import { corpoFinanceiro, FinanceiroNotaEditor, financeiroInicial, type FinanceiroNota, type FinanceiroUi } from "@/components/compras/financeiro-nota";
-import { SugestoesPedido, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
+import { SugestoesPedido } from "@/components/compras/pedido-da-nota";
+import type { SugestaoPedidoTela } from "@/lib/compras/conciliacao";
 import { fatorDoCadastro, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { useModulos } from "@/components/providers/modulos-provider";
 
@@ -41,6 +42,8 @@ export interface ItemConciliacao {
   /** o que o de-para deste fornecedor aprendeu para este código */
   fatorAprendido: { unidade: string | null; fator: number } | null;
   produto: ProdutoConciliacao | null;
+  /** Sem vínculo: o produto do cadastro que parece ser este item (só sugere) */
+  parecido?: ProdutoConciliacao | null;
   /** veio vinculado pelo de-para (aprendido de nota anterior deste fornecedor) */
   aprendido: boolean;
   /** preço de venda já definido nesta nota (rascunho salvo), aplicado ao produto só ao lançar */
@@ -85,7 +88,7 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
  */
-export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes = [], automaticoId = null }: {
+export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes: sugestoesDoServidor = [], automaticoId: automaticoDoServidor = null }: {
   notaId: string; itens: ItemConciliacao[];
   /** De quem é a nota: a conversão do cadastro pode ser só deste fornecedor */
   fornecedorId?: string | null;
@@ -129,6 +132,10 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
     return !!e && (e.modo === "existente" || e.nome.trim().length >= 2) && fatorEfetivo(i, e, fatores[i.id] ?? "") != null;
   };
   const vinculados = itens.filter(completo).length;
+  const { sugestoes, automaticoId } = useSugestoes(notaId, { sugestoes: sugestoesDoServidor, automaticoId: automaticoDoServidor }, itens.map((i) => {
+    const e = escolhas[i.id];
+    return { itemId: i.id, produtoId: e?.modo === "existente" ? e.produto.id : null, fator: fatorEfetivo(i, e, fatores[i.id] ?? "") };
+  }));
   type CorpoItem = ({ itemId: string; produtoId: string } | { itemId: string; novo: { nome: string; unidade: string | null } }) & { fator?: number; preco?: PrecoDefinido | null };
   const corpoItens = () => itens.flatMap((i): CorpoItem[] => {
     const e = escolhas[i.id];
@@ -245,6 +252,26 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   );
 }
 
+/** Os pedidos sugeridos, refeitos quando a pessoa liga ou troca um produto (sem gravar nada). Falhou: ficam os da página */
+function useSugestoes(notaId: string, doServidor: { sugestoes: SugestaoPedidoTela[]; automaticoId: string | null }, itens: { itemId: string; produtoId: string | null; fator: number | null }[]) {
+  const chave = JSON.stringify(itens);
+  const inicial = useRef(chave);
+  const [r, setR] = useState<{ chave: string; sugestoes: SugestaoPedidoTela[]; automaticoId: string | null } | null>(null);
+  useEffect(() => {
+    if (chave === inicial.current) return;
+    const abortar = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const resp = await fetch(`/api/compras/notas/${notaId}/sugestoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: `{"itens":${chave}}`, signal: abortar.signal });
+        const j = await resp.json();
+        if (resp.ok && Array.isArray(j.sugestoes)) setR({ chave, sugestoes: j.sugestoes, automaticoId: j.automaticoId ?? null });
+      } catch { /* sem rede: ficam as sugestões que já estavam na tela */ }
+    }, 400);
+    return () => { clearTimeout(t); abortar.abort(); };
+  }, [chave, notaId]);
+  return r && chave !== inicial.current ? r : doServidor;
+}
+
 function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: Escolha; onChange: (e: Escolha) => void }) {
   if (escolha?.modo === "existente") {
     const aprendido = item.aprendido && item.produto?.id === escolha.produto.id;
@@ -283,6 +310,13 @@ function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: 
   }
   return (
     <div className="space-y-1.5" data-vinculo="pendente">
+      {item.parecido && (
+        <div className="flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50/50 px-3 py-2" data-produto-parecido={item.parecido.id}>
+          <Lightbulb className="w-4 h-4 text-primary-600 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-ink truncate" title={item.parecido.nome}>Parecido no cadastro: <strong>{item.parecido.nome}</strong></p>
+          <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => onChange({ modo: "existente", produto: item.parecido! })} data-usar-parecido={item.numeroItem}>Usar</Button>
+        </div>
+      )}
       <BuscaProduto onEscolher={(p) => onChange({ modo: "existente", produto: p })} rotulo={`Pesquisar produto para o item ${item.numeroItem}`} />
       <button type="button" onClick={() => onChange({ modo: "novo", nome: item.descricaoFornecedor, unidade: item.unidade })}
         className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline" data-criar-novo={item.numeroItem}>
@@ -317,7 +351,7 @@ function Linha({ fornecedorId, item, escolha, fatorTxt, onFator, podePrecificar,
     produtoId: produto.id, produto: produto.nome, unidade: un, custoAnterior: produto.custo, custoNovo: conv.custoUnitario, preco: produto.preco, margemAlvo: produto.margemVenda,
   }) : null;
   const divergencias = produto ? CAMPOS_FISCAIS.flatMap(([c, rot]) => {
-    const daNota = item.fiscal[c];
+    const daNota = c === "unidadeTributavel" ? unidadeTributavelDoProduto(item.fiscal[c], item.unidade, un) : item.fiscal[c];
     const doCadastro = produto.fiscal[c];
     return daNota && doCadastro && daNota.trim() !== doCadastro.trim() ? [`${rot}: cadastro ${doCadastro} · nota ${daNota}`] : [];
   }) : [];
@@ -353,13 +387,13 @@ function Linha({ fornecedorId, item, escolha, fatorTxt, onFator, podePrecificar,
             rascunho={{ valor: preco && preco !== "invalido" ? preco : null, onChange: onPreco }} />
         </div>
       )}
-      <Fiscal item={item} divergencias={divergencias} />
+      <Fiscal item={item} unidade={un} divergencias={divergencias} />
     </div>
   );
 }
 
-function Fiscal({ item, divergencias }: { item: ItemConciliacao; divergencias: string[] }) {
-  const f = item.fiscal;
+function Fiscal({ item, unidade, divergencias }: { item: ItemConciliacao; unidade: string; divergencias: string[] }) {
+  const f = { ...item.fiscal, unidadeTributavel: unidadeTributavelDoProduto(item.fiscal.unidadeTributavel, item.unidade, unidade) };
   const partes = [f.ncm && `NCM ${formatarNcm(f.ncm)}`, f.cest && `CEST ${f.cest}`, f.gtin && `GTIN ${f.gtin}`, f.origemMercadoria && `origem ${f.origemMercadoria}`, f.unidadeTributavel && `un. trib. ${f.unidadeTributavel}`].filter(Boolean);
   if (!partes.length && !divergencias.length) return null;
   return (

@@ -1,14 +1,16 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -32,7 +34,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { PLANILHA } from "@/lib/planilha";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
@@ -43,13 +45,16 @@ import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type C
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
-import { BotaoNovo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { CaixaPesquisa, LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 import { opcoesDeUnidade } from "@/lib/estoque/unidades-medida";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -98,6 +103,8 @@ export interface CadastroPadraoProps {
    * o ⓘ, total, busca; Filtros, Mais ações e Novo à direita). Sem título (a gaveta de Configurações), a barra de sempre.
    */
   titulo?: string;
+  /** Com o título: a página de onde esta tela é aberta (a seta de voltar) */
+  voltar?: string;
   /**
    * Uma seção a mais, no fim da visualização e da edição de um registro JÁ GRAVADO (ex.: os anexos do fornecedor, que
    * gravam sozinhos, cada um na hora). `modo` diz onde ela está: na visualização, só consulta.
@@ -107,9 +114,13 @@ export interface CadastroPadraoProps {
    * Lista no padrão do Conta Azul (`padraoContaAzul` no registro): os itens próprios do menu Ações da linha. `antes` vem no
    * alto (Ver saldo, Lançar entrada) e `depois` logo após o Clonar (Gerar etiqueta).
    */
-  menuLinha?: (item: Item, fechar: () => void) => { antes?: ReactNode; depois?: ReactNode };
+  menuLinha?: (item: Item, fechar: () => void, recarregar: () => void) => { antes?: ReactNode; depois?: ReactNode };
   /** As ações próprias da lista no menu Ações em lote da barra fixa */
   itensLote?: ItemLote[];
+  /** Itens próprios no menu Mais opções do topo (ex.: Reajustes de preço) */
+  maisOpcoes?: AcaoLista[];
+  /** O nome do que esta tela lista, quando é um recorte do cadastro (ex.: Kits de produtos) */
+  chamar?: { singular: string; plural: string };
   /** Outros jeitos de criar, na setinha do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
   outrosNovos?: { id: string; rotulo: string; icone: AcaoLista["icone"]; valores: Record<string, string> }[];
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
@@ -118,8 +129,6 @@ export interface CadastroPadraoProps {
   esconder?: (parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Item | null) => boolean;
   /** Filtro que esta tela já aplica e não mostra (ex.: Kits de produtos = os produtos do formato Kit) */
   filtroFixo?: Record<string, string>;
-  /** Como esta tela chama o registro, quando não é o nome do cadastro (constante fora do componente). Ex.: kit de produtos */
-  chamar?: { singular: string; plural: string };
   /** Uma mudança de fora (ex.: entrada lançada pelo menu) pede para reler a lista: o número muda, a lista relê */
   recarregarQuando?: number;
   /**
@@ -127,6 +136,11 @@ export interface CadastroPadraoProps {
    * "Ações ▾" na linha (Editar, Excluir e Inativar) e o formulário em tela cheia, com um cartão por grupo de campos.
    */
   padraoCa?: boolean;
+  /**
+   * A lista em cartões agrupados, no computador e no celular, no lugar da tabela (ex.: Usuários por perfil). `ordem` é a
+   * coluna que o servidor usa para os grupos virem inteiros de página em página; `conteudo` é o miolo do cartão.
+   */
+  cartoesEmGrupos?: { ordem: string; grupo: (item: Item) => { id: string; titulo: string; cor?: string; /** Depois dos outros */ porUltimo?: boolean }; conteudo: (item: Item, editar: (() => void) | null) => ReactNode };
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -171,7 +185,7 @@ const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" 
 // Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
 export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
-  : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
+  : c.tipo === "data" ? String(v).slice(0, 10) : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 /** Na edição da lista o dinheiro sai com os centavos (60,80), como na coluna que ele substitui */
 const valorDaCelula = (c: CampoCadastro, v: unknown) => {
   const texto = valorParaForm(c, v);
@@ -195,9 +209,13 @@ function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ati
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<string, number> }
 const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa }: CadastroPadraoProps) {
+/** Cadastros do financeiro e do comercial sem o desenho próprio do Conta Azul: a escolha das colunas também fica no cabeçalho */
+const DO_FINANCEIRO = new Set<string>(["fornecedores", "tabelas-preco", "categorias-produto", "naturezas-operacao", "regras-fiscais", "series-nfe"]);
+
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
-  const def = useMemo(() => (chamar ? { ...CADASTROS[entidade], ...chamar } : CADASTROS[entidade]), [entidade, chamar]);
+  const base = CADASTROS[entidade];
+  const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
   const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -267,7 +285,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const consulta = new URLSearchParams({ ...(def.faixas ? { ativo: "todos", aba } : { ativo: FILTRO_ABA[aba] }), pagina: String(pagina), por: String(porPagina) });
   if (qUrl.trim()) consulta.set("q", qUrl.trim());
   for (const fl of def.filtros ?? []) { const v = filtroFixo?.[fl.param] ?? sp.get(fl.param); if (v) consulta.set(fl.param, v); }
-  if (ordem.campo) { consulta.set("ordem", ordem.campo); consulta.set("dir", ordem.dir); }
+  if (cartoesEmGrupos) consulta.set("ordem", cartoesEmGrupos.ordem);
+  else if (ordem.campo) { consulta.set("ordem", ordem.campo); consulta.set("dir", ordem.dir); }
   const chaveConsulta = consulta.toString();
 
   const pedido = useRef(0);
@@ -295,7 +314,9 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const avisarSalvo = () => toast(`${Titulo} ${editando === "novo" ? "criad" : "atualizad"}${def.feminino ? "a" : "o"}.`);
   const ordenar = (campo: string) => { const o = proximaOrdem(ordem, campo); mudarUrl({ ordem: o.campo, dir: o.dir === "desc" ? "desc" : null }, true); };
   const vazio = def.faixas && aba !== abaPadrao ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} nesta situação.`
-    : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
+    : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : fraseVazia(def.singular, { feminino: def.feminino, inativos: def.faixas ? 0 : contagem?.inativos });
+  // Lista vazia por causa de um filtro da tela (Tipo, Categoria…): o vazio é do filtro, não do cadastro
+  const filtrosDaUrl = (def.filtros ?? []).map((fl) => fl.param).filter((q) => !filtroFixo?.[q] && sp.get(q));
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros). Cada ícone ocupa 32 px (28 do botão e o espaço) e
@@ -319,9 +340,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       </MenuAcoes>
     );
   };
-  // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
-  // ações do registro aberto, como no Field (a linha fica só com o Editar)
-  const situacaoForaDaLinha = !!titulo && !(def.editorProprio && Editor);
+  // No cabeçalho de lista (titulo), a linha do computador tem o Editar e o botão Ações (Clonar, Inativar ou Reativar e
+  // Excluir), o mesmo menu do registro aberto; sem título, os ícones na linha
+  const situacaoForaDaLinha = !!titulo;
+  // O cartão do celular não repete a situação que já é coluna do cadastro (tabela de preços, centro de custo)
+  const temColunaSituacao = colunasDef.some((c) => c.label === "Situação" && !c.oculta);
   const clonar = (item: Item) => { setVendo(null); setValoresNovo(valoresDoNovo?.(item) ?? {}); setOrigemClone(item); setEditando("novo"); };
   const fecharEditor = () => { setEditando(null); setOrigemClone(null); };
   const fecharRegistro = () => { setVendo(null); setEditando(null); setOrigemClone(null); };
@@ -345,21 +368,25 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     </>
   );
   // O Mais ações do registro aberto (cabeçalho de lista): Clonar, Inativar ou Reativar e Excluir; sem nenhuma, nada
-  const maisAcoes = (item: Item, daLinha = false, nome?: string) => {
+  const maisAcoes = (item: Item, daLinha = false, nome?: string, noCartao = false) => {
+    const podeEditarAqui = noCartao && podeCad("editar");
     const podeClonar = !!def.clonavel && podeCad("criar");
     const podeSituacao = podeCad(item.ativo ? "inativar" : "reativar");
     const podeExcluir = !!def.excluivel && podeCad("inativar");
-    if (!podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
+    if (!podeEditarAqui && !podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
     return (
       <MenuAcoes rotulo={daLinha ? `Ações de ${item.nome}` : nome ?? "Mais ações"} dadosGatilho={{ "data-mais-acoes-registro": item.id }}
         {...(nome && { gatilho: <>{nome}<ChevronDown className="w-4 h-4" aria-hidden /></>, classeGatilho: "btn-secondary h-9 py-0" })}>
         {(fecharMenu) => (
           <>
-            {daLinha && menuLinha?.(item, fecharMenu).antes}
+            {podeEditarAqui && (
+              <ItemMenu id="editar-registro" icone={Pencil} onClick={() => { fecharMenu(); setEditando(item); }} dados={{ "data-editar-cadastro": item.id }}>Editar</ItemMenu>
+            )}
+            {daLinha && menuLinha?.(item, fecharMenu, () => void carregar()).antes}
             {podeClonar && (
               <ItemMenu id="clonar-registro" icone={Copy} onClick={() => { fecharMenu(); clonar(item); }} dados={{ "data-clonar-cadastro": item.id }}>Clonar</ItemMenu>
             )}
-            {daLinha && menuLinha?.(item, fecharMenu).depois}
+            {daLinha && menuLinha?.(item, fecharMenu, () => void carregar()).depois}
             {podeSituacao && (
               <ItemMenu id="situacao-registro" icone={RefreshCw} onClick={() => { fecharMenu(); setInativando(item); }} dados={{ "data-situacao-registro": item.id }}>
                 {item.ativo ? "Inativar" : "Reativar"}
@@ -375,7 +402,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       </MenuAcoes>
     );
   };
-  // Como no Conta Azul: o Editar e o botão Ações com o menu; no cartão do celular, só o ⋮ (o toque no título edita)
+  // Como no Conta Azul: o Editar e o botão Ações com o menu; no cartão do celular, só o ⋮, com o Editar dentro
   const acoesContaAzul = (item: Item, cartao: boolean) => (
     <div className="flex items-center justify-end gap-1">
       {!cartao && podeCad("editar") && (
@@ -383,7 +410,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           <Pencil className="w-4 h-4" />
         </button>
       )}
-      {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
+      {cartao ? maisAcoes(item, true, undefined, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
   // Cadastros curtos (Categorias, Marcas): Editar e Excluir com o nome à vista; o resto, no menu
@@ -398,7 +425,19 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       )}
     </div>
   );
-  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : (
+  /** Cabeçalho de lista: o Editar à vista e o resto no botão Ações, como em Produtos; no cartão do celular, no ⋮ */
+  const acoesComMenu = (item: Item, cartao: boolean) => (
+    <div className="flex items-center justify-end gap-1">
+      {acoesLinha?.(item, () => void carregar())}
+      {podeCad("editar") && (
+        <button type="button" onClick={() => setEditando(item)} className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title={`Editar ${item.nome}`} aria-label={`Editar ${item.nome}`}>
+          <Pencil className="w-4 h-4" />
+        </button>
+      )}
+      {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
+    </div>
+  );
+  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
     <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
@@ -406,13 +445,13 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           <Pencil className="w-4 h-4" />
         </button>
       )}
-      {!situacaoForaDaLinha && def.clonavel && podeCad("criar") && (
+      {def.clonavel && podeCad("criar") && (
         <button type="button" onClick={() => clonar(item)} data-clonar-cadastro={item.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Clonar" aria-label={`Clonar ${item.nome}`}>
           <Copy className="w-4 h-4" />
         </button>
       )}
-      {!situacaoForaDaLinha && situacao(item)}
+      {situacao(item)}
     </AcoesLinha>
   );
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
@@ -508,8 +547,24 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     );
   };
 
-  // Com os três blocos em cima (padraoCa), a lista encosta neles
-  const moldura = cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
+  // Produtos e Serviços: os três quadros de Clientes, com o número grande (auditoria do Conta Azul, linha 704)
+  const abasDoAlto = contaAzul && !def.faixas ? (
+    <FaixaQuantidade rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
+      partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-acento" }))} />
+  ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />;
+  // Página no padrão do Conta Azul: filtros, quadros, barra de seleção e tabela num painel só (auditoria, linha 682)
+  const noPainel = !!titulo && contaAzul;
+  const Caixa = noPainel ? PainelDaLista : Fragment;
+  // Com os três blocos em cima (padraoCa), a lista encosta neles; no painel, a moldura é a dele
+  const moldura = noPainel ? "" : cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
+
+  // Nas telas como as do Conta Azul o rótulo Pesquisar fica em cima e o campo só diz Pesquisar
+  const campoBusca = (
+    <CampoBusca
+      valor={busca} onChange={setBusca} placeholder={padraoCa || (contaAzul && titulo) ? "Pesquisar" : `Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
+      sugerir={sugerir} carregando={carregando && !!dados}
+    />
+  );
 
   return (
     <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0} filtroFixo={filtroFixo}>
@@ -517,14 +572,9 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         {typeof aviso === "function" ? aviso(() => void carregar()) : aviso}
         {titulo ? (
           <AltoPaginaCadastro
-            titulo={titulo} def={def} entidade={entidade} ajuda={ajuda} total={dados?.total} carregando={carregando && !!dados}
-            busca={(
-              <CampoBusca
-                valor={busca} onChange={setBusca} placeholder={`Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
-                sugerir={sugerir} carregando={carregando && !!dados}
-              />
-            )}
-            navegar={mudarUrl} sp={sp} semFiltro={filtroFixo}
+            titulo={titulo} voltar={voltar} def={def} entidade={entidade} ajuda={ajuda} total={dados?.total} carregando={carregando && !!dados}
+            busca={campoBusca}
+            navegar={mudarUrl} sp={sp} maisOpcoes={maisOpcoes} semFiltro={filtroFixo}
             atualizar={atualizar ? () => void carregar() : undefined}
             // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
             planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
@@ -536,11 +586,12 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 : <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }}
                     opcoes={outrosNovos?.map((o) => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } }))} />
             )}
-            abas={<AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />}
+            // Nos centros de custo a situação fica nos três blocos colados na tabela
+            abas={!padraoCa && abasDoAlto}
           />
         ) : (
         /* Abas + busca + Novo */
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <div className={cn("flex flex-col sm:flex-row sm:flex-wrap gap-3", padraoCa ? "sm:items-end" : "sm:items-center")}>
           {!padraoCa && (
             <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />
@@ -548,12 +599,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             </div>
           )}
           {/* A busca não fica espremida: com pouco espaço, os botões descem para a linha de baixo */}
-          <div className="flex-1 sm:min-w-[240px] sm:max-w-sm">
-            <CampoBusca
-              valor={busca} onChange={setBusca} placeholder={`Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
-              sugerir={sugerir} carregando={carregando && !!dados}
-            />
-          </div>
+          {padraoCa ? <CaixaPesquisa>{campoBusca}</CaixaPesquisa> : <div className="flex-1 sm:min-w-[240px] sm:max-w-sm">{campoBusca}</div>}
           {/* Filtros por vínculo (ex.: produtos por categoria): na URL, valem também no "selecionar todos do filtro" */}
           {(def.filtros ?? []).map((fl) => (
             <FiltroVinculo key={fl.param} filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => mudarUrl({ [fl.param]: v || null })} />
@@ -580,16 +626,17 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         </div>
         )}
 
+        <Caixa>
+        {noPainel && <FiltrosNoPainel def={def} sp={sp} navegar={mudarUrl} semFiltro={filtroFixo} busca={campoBusca} />}
+        {noPainel && <div className={cn("print:hidden", def.faixas && "px-3 py-2")}>{abasDoAlto}</div>}
         {contaAzul && (edicao ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm print:hidden" data-barra-edicao>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm print:hidden" data-barra-edicao>
             <span className="tabular-nums text-ink" aria-live="polite">{mudadas.length} {mudadas.length === 1 ? "registro alterado" : "registros alterados"}</span>
             <Button type="button" variant="secondary" size="sm" onClick={sairDaEdicao} disabled={salvandoEdicao} data-cancelar-edicao>Cancelar</Button>
             <Button type="button" size="sm" onClick={() => void salvarEdicao()} loading={salvandoEdicao} disabled={!mudadas.length} data-salvar-edicao>Salvar</Button>
           </div>
         ) : (
-          <div className="print:hidden">
-            {def.massa && massa && <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} />}
-          </div>
+          def.massa && massa && <div className="px-3 py-2 print:hidden"><BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /></div>
         ))}
         <div>
         {padraoCa && (
@@ -604,7 +651,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           <div className={moldura}>
             {qUrl.trim()
               ? <SemResultado busca={qUrl.trim()} onLimpar={() => setBusca("")} />
-              : <PrimeiraVez frase={vazio} acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
+              : filtrosDaUrl.length ? <SemResultado onLimpar={() => mudarUrl(Object.fromEntries(filtrosDaUrl.map((q) => [q, null])))} />
+              : <PrimeiraVez frase={vazio} acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 ? (
                 <div className="flex flex-wrap justify-center gap-2">
                   <AcaoVazio rotulo={`Criar primeir${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
@@ -612,16 +660,18 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}
           </div>
         ) : (
-          <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
+          <div className={cn("transition-opacity", !noPainel && "space-y-3", carregando && "opacity-60")} aria-busy={carregando}>
+            {cartoesEmGrupos ? <CartoesEmGrupos itens={itens} def={cartoesEmGrupos} editar={podeCad("editar") ? setEditando : null} acoes={(i) => acoes(i, true)} /> : (<>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
-            <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3")} data-cartoes>
+            <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3", noPainel && "p-3")} data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
                     {massa && <span className="pt-0.5"><CheckboxLinha id={item.id} rotulo={item.nome} /></span>}
-                    {/* pr-10: o menu do cartão fica no canto, só ao lado do título; os dados usam a largura toda */}
-                    <div className="min-w-0 flex-1 [&>:first-child]:pr-10">
+                    {/* O espaço dos botões do canto fica só ao lado do título (um, dois ou três botões); os dados usam a largura toda */}
+                    <div className={cn("min-w-0 flex-1", !situacaoForaDaLinha || contaAzul || padraoCa ? "[&>:first-child]:pr-10"
+                      : cn("[&>:first-child]:min-h-9", acoesLinha ? "[&>:first-child]:pr-32" : "[&>:first-child]:pr-20"))}>
                       {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão; com visualização, o
                           título abre a gaveta de leitura (o lápis, ao lado, edita) */}
                       {visualiza && abrirLinha ? (
@@ -634,7 +684,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                           {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </div>
                       )}
-                      {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
+                      {!item.ativo && !temColunaSituacao && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
@@ -653,7 +703,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
             <TabelaPro
               tela={`cadastro-${entidade}`} quebra="sm" className={cn(moldura, "overflow-hidden")}
-              colunasNoCabecalho={padraoCa} // o ⊕ no fim do cabeçalho: a tabela encosta nos três blocos, sem a faixa do Colunas no meio
+              colunasNoCabecalho={padraoCa || contaAzul || DO_FINANCEIRO.has(entidade)} // o ⊕ no fim do cabeçalho, sem a faixa do Colunas no meio
               ordenacao={{ ativa: ordem.campo, dir: ordem.dir, onOrdenar: ordenar }}
               colunas={[
                 ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
@@ -666,13 +716,10 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                   classe: "truncate",
                 })),
                 // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
-                ...((aba === "todos" || contaAzul) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                ...((aba === "todos" || contaAzul || def.situacaoSempre) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: def.tituloSituacao ?? "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
-                // No cabeçalho de lista, só o Editar (como no Field): a coluna estreita, com o título "Editar"
-                contaAzul
-                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 124, alinhar: "direita" as const, classe: "py-0.5" }
-                  : situacaoForaDaLinha
-                  ? { id: "acoes", titulo: "Editar", fixa: true, grudada: true, largura: acoesLinha ? 84 : 52, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }
+                contaAzul || (situacaoForaDaLinha && !def.acoesComNome && !padraoCa)
+                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: contaAzul || !acoesLinha ? 124 : 156, alinhar: "direita" as const, classe: "py-0.5" }
                   : { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.acoesComNome ? 184 : larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
@@ -685,17 +732,21 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                   ...Object.fromEntries(colunasDef.map((col, i) => [col.key, celulaDaTabela(col, item, i)])),
                   situacao: (
                     <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", item.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-alt text-ink-muted")}>
-                      {item.ativo ? "Ativo" : "Inativo"}
+                      {`${item.ativo ? "Ativ" : "Inativ"}${def.feminino ? "a" : "o"}`}
                     </span>
                   ),
                   acoes: padraoCa ? <AcoesComBotao>{acoes(item)}</AcoesComBotao> : acoes(item),
                 },
               }))}
             />
-            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
+            </>)}
+            <div className={noPainel ? "px-4 py-3" : undefined}>
+              <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
+            </div>
           </div>
         )}
         </div>
+        </Caixa>
       </div>
 
       {def.editorProprio && Editor ? (
@@ -748,6 +799,35 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   );
 }
 
+/** Os cartões agrupados (`cartoesEmGrupos`): o título do grupo com o total da página e um cartão por registro */
+function CartoesEmGrupos({ itens, def, editar, acoes }: { itens: Item[]; def: NonNullable<CadastroPadraoProps["cartoesEmGrupos"]>; editar: ((i: Item) => void) | null; acoes: (i: Item) => ReactNode }) {
+  const grupos = new Map<string, { titulo: string; cor?: string; porUltimo?: boolean; itens: Item[] }>();
+  for (const i of itens) {
+    const { id, ...g } = def.grupo(i);
+    grupos.set(id, { ...g, itens: [...(grupos.get(id)?.itens ?? []), i] });
+  }
+  return (
+    <div className="space-y-6" data-cartoes>
+      {[...grupos].sort(([, a], [, b]) => Number(!!a.porUltimo) - Number(!!b.porUltimo)).map(([id, g]) => (
+        <section key={id} data-grupo-cartoes={id}>
+          <h3 className="flex items-center gap-2 mb-2 text-sm font-semibold text-ink">
+            {g.cor && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.cor }} aria-hidden />}
+            {g.titulo} <span className="font-normal text-ink-muted tabular-nums">{g.itens.length}</span>
+          </h3>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-3">
+            {g.itens.map((i) => (
+              <li key={i.id} data-cartao={i.id} className={cn("relative border border-surface-border rounded-lg bg-white p-4", !i.ativo && "text-ink-muted")}>
+                {def.conteudo(i, editar && (() => editar(i)))}
+                <div className="absolute top-2.5 right-2">{acoes(i)}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** A lista ainda sem nenhum registro: importar a planilha, ao lado do criar */
 function ImportarNoVazio({ entidade, plural, onConcluido }: { entidade: EntidadeImportacao; plural: string; onConcluido: () => void }) {
   const [aberto, setAberto] = useState(false);
@@ -764,7 +844,8 @@ export { ErroAoCarregar };
 
 function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; primeira: boolean }) {
   const v = item[col.key];
-  if (col.formato === "moeda") return <span className="tabular-nums whitespace-nowrap">{v != null && v !== "" ? formatarMoeda(Number(v)) : "—"}</span>;
+  if (col.formato === "moeda") return <span className="tabular-nums whitespace-nowrap">{v != null && v !== "" ? (col.label.includes("(R$)") ? valorSemMoeda(Number(v)) : formatarMoeda(Number(v))) : "—"}</span>; // o R$ já está no título
+  if (col.formato === "data") return <span className="tabular-nums whitespace-nowrap">{isoParaBr(v ? String(v) : null) || "—"}</span>;
   if (col.formato === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{v != null && v !== "" ? String(v) : "—"}</span>;
   if (col.formato === "cor-nome") {
     return (
@@ -779,14 +860,42 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
 }
 
 
+/** Os filtros por vínculo do cadastro no menu Mais filtros, com etiqueta */
+function filtrosDoCadastro(def: DefCadastro, sp: { get: (k: string) => string | null }, navegar: (m: Record<string, string | null>) => void, semFiltro?: Record<string, string>): FiltroDef[] {
+  return (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
+    id: fl.param, label: fl.rotulo, params: [fl.param],
+    etiqueta: () => {
+      const v = sp.get(fl.param) ?? "";
+      const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
+      return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
+    },
+    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
+  }));
+}
+
+/** Produtos, Serviços e Tabelas de preços: a pesquisa e o Mais filtros dentro do painel da lista, em cima dos quadros */
+function FiltrosNoPainel({ def, sp, navegar, semFiltro, busca }: {
+  def: DefCadastro; sp: { get: (k: string) => string | null }; navegar: (m: Record<string, string | null>) => void; semFiltro?: Record<string, string>; busca: ReactNode;
+}) {
+  const filtros = filtrosDoCadastro(def, sp, navegar, semFiltro);
+  return (
+    <div>
+      <div className="p-3 print:hidden" data-faixa-filtros>
+        <LinhaPesquisa busca={busca} maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />} />
+      </div>
+      <div className="px-3 pb-3 empty:hidden print:hidden"><FiltrosAplicados comMenu filtros={filtros} navegar={navegar} /></div>
+    </div>
+  );
+}
+
 /**
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
  * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
-function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha }: {
-  titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
+function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha, maisOpcoes = [] }: {
+  titulo: string; voltar?: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
   busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
-  atualizar?: () => void; novo: ReactNode; abas: ReactNode;
+  atualizar?: () => void; novo: ReactNode; abas: ReactNode; maisOpcoes?: AcaoLista[];
   /** Filtros que a tela já aplica sozinha */
   semFiltro?: Record<string, string>;
   /** Padrão Conta Azul: troca a tabela pelas células editáveis (só na tabela do computador) */
@@ -796,15 +905,7 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
 }) {
   const { pode } = usePermissoes();
   const [importando, setImportando] = useState(false);
-  const filtros: FiltroDef[] = (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
-    id: fl.param, label: fl.rotulo, params: [fl.param],
-    etiqueta: () => {
-      const v = sp.get(fl.param) ?? "";
-      const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
-      return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
-    },
-    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
-  }));
+  const filtros = filtrosDoCadastro(def, sp, navegar, semFiltro);
   const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
   const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
   const acoes: AcaoLista[] = [
@@ -822,13 +923,14 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
     ...(planilhas ? [{ id: "importar-planilha", rotulo: "Importar", icone: FileUp, onClick: () => setImportando(true), dados: { "data-acao": "importar-planilha", "data-importar": planilhas.entidade } } as AcaoLista] : []),
     ...(planilhas && podeBaixar ? [{ id: "baixar-planilha", rotulo: "Exportar", icone: Download, href: `/api/importacao/${planilhas.entidade}/exportar`, download: true, dados: { "data-acao": "baixar-planilha" } } as AcaoLista] : []),
     ...(editarEmPlanilha ? [{ id: "editar-planilha", rotulo: "Editar em planilha", icone: TableProperties, onClick: editarEmPlanilha, dados: { "data-editar-na-lista": "" } } as AcaoLista] : []),
+    ...maisOpcoes,
     // O menu fecha antes de a janela de impressão abrir
     { id: "imprimir-lista", rotulo: "Imprimir", icone: Printer, separar: true, onClick: () => setTimeout(() => window.print(), 0), dados: { "data-acao": "imprimir-lista" } },
   ];
   if (def.padraoContaAzul) return (
     <div className="space-y-3" data-topo-conta-azul>
       <CabecalhoLista
-        titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
+        titulo={titulo} voltar={voltar} total={total} carregando={carregando} atualizarSozinha={false}
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         // Só o Novo é botão cheio; Importar, Exportar, Editar em planilha e Imprimir ficam em Mais opções
         maisAcoes={opcoes.length === 1 ? (
@@ -841,24 +943,13 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
-      <LinhaComFiltros>
-      <div className="flex items-end gap-2 print:hidden" data-faixa-filtros>
-        <div className="flex-1 sm:flex-none sm:w-80 min-w-0">
-          <span className="block text-xs font-medium text-ink-muted mb-1" aria-hidden>Pesquisar</span>
-          {busca}
-        </div>
-        {filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
-      </div>
-      </LinhaComFiltros>
-      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
-      <div className="print:hidden">{abas}</div>
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );
   return (
     <div className="space-y-2">
       <CabecalhoLista
-        titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
+        titulo={titulo} voltar={voltar} total={total} carregando={carregando} atualizarSozinha={false}
         larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
@@ -916,6 +1007,7 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
   if (v == null || v === "") return "—";
   if (c.tipo === "select") return c.opcoes?.find((o) => o.value === String(v))?.label ?? String(v);
   if (c.tipo === "moeda") return formatarMoeda(Number(v));
+  if (c.tipo === "data") return isoParaBr(String(v));
   if (c.tipo === "cor") return <span className="inline-flex items-center gap-2"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: String(v) }} />{String(v)}</span>;
   return c.formatar ? c.formatar(String(v)) : String(v);
 }
@@ -1218,7 +1310,7 @@ export function CampoCadastroForm({ campo: c, valores, mudar, bloqueado, classNa
 }
 
 /** Controles que mudam sem evento de digitação: o erro some pelo valor */
-const SEM_DIGITACAO = new Set(["select", "cadastro", "booleano", "cor"]);
+const SEM_DIGITACAO = new Set(["select", "cadastro", "booleano", "cor", "data"]);
 
 /** O formato óbvio conferido ao sair do campo (e-mail, valor, CNPJ/CPF, telefone) */
 function formatoDoCampo(c: CampoCadastro): Formato | undefined {
@@ -1252,6 +1344,7 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
       </label>
     );
   }
+  if (c.tipo === "data") return <InputData id={id} value={valor} onChange={onChange} disabled={disabled} />;
   if (c.tipo === "cor") {
     return (
       <div className="flex items-center gap-2">

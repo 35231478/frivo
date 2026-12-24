@@ -14,9 +14,10 @@
  */
 import type { Prisma } from "@prisma/client";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { principalDaBaixa } from "@/lib/financeiro/baixas";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
+import { SEM_CLASSIFICACAO, idsDoFiltro, parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 
 export const ROTULO_FOLHA = "Folha de pagamento";
 export const MSG_FOLHA = "Lançamento de folha: é preciso a permissão Custo de pessoal.";
@@ -116,23 +117,34 @@ const semNome = <T extends LinhaComValor>(g: T[], id: string): T => ({
   valor: g.reduce((s, l) => s + cent(l.valor), 0) / 100, centroCustoId: comum(g, (l) => l.centroCustoId), agrupadas: g.length,
 });
 
+/** A categoria e o centro do resto: nenhum do cadastro e também não "sem categoria", que é um filtro */
+const FORA_DO_FILTRO = "fora-do-filtro";
+
 /**
  * Com filtro de categoria ou centro, a conta de folha com rateio vira duas linhas antes de juntar: a parte do filtro,
  * que fica com a categoria e o centro dele, e o resto, que não passa no filtro. A soma das duas é a linha, então o saldo
- * não muda, e a folha juntada mostra a mesma parte que a lista de quem vê a folha.
+ * não muda, e a folha juntada mostra a mesma parte que a lista de quem vê a folha. Com mais de uma categoria ou centro
+ * no filtro, uma linha para cada.
  */
 export function separarParteDaFolha<T extends LinhaComValor & { rateio?: unknown; encargo?: unknown }>(
   linhas: readonly T[], ehFolha: (l: T) => boolean, rateioDe: (l: T) => readonly LinhaRateio[] | null | undefined, f: { categoria?: string; centro?: string },
+  /** Quanto da conta já tinha sido baixado antes da linha (rateio-posicao-server) */
+  antesDe: (l: T) => number = () => 0,
 ): T[] {
   if (!temFiltroDeClassificacao(f)) return [...linhas];
+  const ou = (ids: readonly string[]) => (ids.length ? ids : [undefined]);
+  const pedidos = ou(idsDoFiltro(f.categoria)).flatMap((categoria) => ou(idsDoFiltro(f.centro)).map((centro) => ({ categoria, centro })));
+  const id = (pedido: string | undefined, daLinha: string | null) => (pedido === undefined ? daLinha : pedido === SEM_CLASSIFICACAO ? null : pedido);
   return linhas.flatMap((l) => {
     const rateio = ehFolha(l) ? rateioDe(l) : null;
     if (!rateio || !temRateio(rateio)) return [l];
     // O encargo da baixa tem categoria própria: do rateio, só os centros
-    const parte = cent(parteFiltrada(l.valor, rateio, f, !!l.encargo)), resto = cent(l.valor) - parte;
+    const daParte = l.encargo ? pedidos.filter((p, i) => pedidos.findIndex((x) => x.centro === p.centro) === i) : pedidos, antes = antesDe(l);
+    const partes = daParte.map((p) => ({ ...p, valor: cent(parteFiltrada(l.valor, rateio, p, !!l.encargo, antes)) })).filter((p) => p.valor);
+    const resto = cent(l.valor) - partes.reduce((s, p) => s + p.valor, 0);
     return [
-      ...(parte ? [{ ...l, valor: parte / 100, rateio: undefined, categoriaId: (!l.encargo && f.categoria) || l.categoriaId, centroCustoId: f.centro || l.centroCustoId }] : []),
-      ...(resto ? [{ ...l, valor: resto / 100, rateio: undefined, categoriaId: null, centroCustoId: null }] : []),
+      ...partes.map((p) => ({ ...l, valor: p.valor / 100, rateio: undefined, categoriaId: l.encargo ? l.categoriaId : id(p.categoria, l.categoriaId), centroCustoId: id(p.centro, l.centroCustoId) })),
+      ...(resto ? [{ ...l, valor: resto / 100, rateio: undefined, categoriaId: FORA_DO_FILTRO, centroCustoId: FORA_DO_FILTRO }] : []),
     ];
   });
 }
@@ -156,7 +168,7 @@ export const juntarFolhaDaCompetencia = <T extends LinhaDeCompetencia>(linhas: r
   (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k || "sem"}`), dia: g.map((l) => l.dia).sort().at(-1)!, condicao: "", repeticao: false }),
 );
 
-interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; conta?: string | null; rateio?: LinhaRateio[] }
+interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; conta?: string | null; rateio?: LinhaRateio[]; antes?: { aberto: number; baixado: number; perda: number } }
 
 /** A parcela de folha com rateio, dividida por categoria e centro (centavos): a linha juntada não guarda o rateio de ninguém */
 function dividirParcela<T extends ParcelaComData>(p: T): T[] {
@@ -164,7 +176,7 @@ function dividirParcela<T extends ParcelaComData>(p: T): T[] {
   const partes = new Map<string, T>();
   for (const campo of ["aberto", "baixado"] as const) {
     if (!p[campo]) continue;
-    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: p[campo] / 100, categoriaId: null }, p.rateio)) {
+    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: p[campo] / 100, categoriaId: null }, p.rateio, false, (p.antes?.[campo] ?? 0) / 100)) {
       const k = `${x.categoriaId ?? ""}|${x.centroCustoId ?? ""}`;
       const parte = partes.get(k) ?? { ...p, rateio: undefined, aberto: 0, baixado: 0, categorias: x.categoriaId ? [x.categoriaId] : [], centros: x.centroCustoId ? [x.centroCustoId] : [] };
       parte[campo] += cent(x.valor);
@@ -185,8 +197,8 @@ export const juntarFolhaDaRelacao = <T extends ParcelaComData>(parcelas: readonl
   }),
 );
 
-interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number; contaId?: string; origem?: string | null; pessoa?: string | null; vencimento?: string | null; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[] }
-const VALORES_DA_BAIXA = ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const;
+interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number; contaId?: string; origem?: string | null; pessoa?: string | null; vencimento?: string | null; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[]; antes?: number }
+const VALORES_DA_BAIXA = ["juros", "multa", "desconto", "tarifa", "liquido"] as const;
 
 /** O pagamento de folha com rateio em uma linha por categoria e centro: só a primeira conta como baixa */
 function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
@@ -194,7 +206,7 @@ function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
   const partes = new Map<string, T>();
   for (const campo of VALORES_DA_BAIXA) {
     if (!(b[campo] > 0)) continue;
-    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: b[campo], categoriaId: null }, b.rateio)) {
+    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: b[campo], categoriaId: null }, b.rateio, false, campo === "liquido" ? b.antes ?? 0 : 0)) {
       const k = `${x.categoriaId ?? ""}|${x.centroCustoId ?? ""}`;
       const parte = partes.get(k) ?? {
         ...b, rateio: undefined, agrupadas: partes.size ? 0 : b.agrupadas, principal: 0, juros: 0, multa: 0, desconto: 0, tarifa: 0, liquido: 0,
@@ -204,7 +216,7 @@ function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
       partes.set(k, parte);
     }
   }
-  return partes.size ? [...partes.values()] : [{ ...b, rateio: undefined }];
+  return partes.size ? [...partes.values()].map((x) => ({ ...x, principal: principalDaBaixa(x) })) : [{ ...b, rateio: undefined }];
 }
 /** A Análise de pagamentos: uma baixa por dia, conta bancária, categoria e centro de custo */
 export const juntarFolhaDasBaixas = <T extends BaixaDaFolha>(baixas: readonly T[], daFolha: ReadonlySet<string>): T[] => juntarFolha(

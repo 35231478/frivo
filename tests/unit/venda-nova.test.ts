@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { lerPlano, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, tituloDoFormulario, vencimentoSugerido } from "@/lib/orcamentos/venda";
+import { lerPlano, motivoPlanoDaVenda, planoComValor, planoDaVenda, planoNoTotal, tituloDoFormulario, vencimentoSugerido } from "@/lib/orcamentos/venda";
 import { dataTermino, maxOcorrencias, mesesDasOcorrencias, ocorrenciasDosMeses } from "@/lib/orcamentos/recorrencia";
 import { orcamentoSchema } from "@/lib/validations";
 import { tituloArquivoOrcamento } from "@/lib/orcamentos/proposta";
@@ -51,6 +51,18 @@ describe("parcelas da venda", () => {
     expect(novo.map((p) => p.valor)).toEqual([300, 200]);
     expect(planoNoTotal(plano, 1000)).toBe(plano);
   });
+  it("a entrada digitada redivide o que falta nas seguintes, sem perder centavo; na última ou acima do total, não mexe", () => {
+    const v = (p: { valor: number }[]) => p.map((x) => x.valor);
+    const plano = planoDaVenda(1000, 4, "2027-01-10");
+    const comEntrada = planoComValor(plano, 0, 300, 1000);
+    expect(v(comEntrada)).toEqual([300, 233.34, 233.33, 233.33]);
+    expect(motivoPlanoDaVenda(1000, comEntrada)).toBeNull();
+    expect(v(planoComValor(comEntrada, 1, 100, 1000))).toEqual([300, 100, 300, 300]); // a entrada fica
+    expect(v(planoComValor(plano, 3, 10, 1000))).toEqual([250, 250, 250, 10]);
+    expect(v(planoComValor(plano, 0, 5000, 1000))).toEqual([5000, 250, 250, 250]);
+    expect(comEntrada.map((p) => p.vencimento)).toEqual(plano.map((p) => p.vencimento));
+  });
+
   it("à vista só pede o vencimento; parcelada tem que somar o total", () => {
     expect(motivoPlanoDaVenda(100, [])).toBe("Informe o vencimento.");
     expect(motivoPlanoDaVenda(100, planoDaVenda(100, 1, "2027-01-10"))).toBeNull();
@@ -67,14 +79,15 @@ describe("parcelas da venda", () => {
 
 describe("recorrência: Término em Personalizar (após N ocorrências)", () => {
   it("as ocorrências viram a vigência do contrato, na frequência escolhida, até 120 meses", () => {
-    expect(mesesDasOcorrencias(18, "MENSAL")).toBe(18);
-    expect(mesesDasOcorrencias(9, "BIMESTRAL")).toBe(18);
-    expect(mesesDasOcorrencias(5, "ANUAL")).toBe(60);
-    expect(mesesDasOcorrencias(999, "TRIMESTRAL")).toBe(120);
-    expect(mesesDasOcorrencias(0, "MENSAL")).toBe(1);
-    expect(maxOcorrencias("SEMESTRAL")).toBe(20);
-    expect(ocorrenciasDosMeses(18, "BIMESTRAL")).toBe(9);
-    expect(dataTermino("2027-01-01", mesesDasOcorrencias(9, "BIMESTRAL"))).toBeTruthy();
+    expect(mesesDasOcorrencias(18, 1)).toBe(18);
+    expect(mesesDasOcorrencias(9, 2)).toBe(18);
+    expect(mesesDasOcorrencias(5, 12)).toBe(60);
+    expect(mesesDasOcorrencias(999, 3)).toBe(120);
+    expect(mesesDasOcorrencias(0, 1)).toBe(1);
+    expect(maxOcorrencias(6)).toBe(20);
+    expect([mesesDasOcorrencias(3, 4), mesesDasOcorrencias(2, 18), maxOcorrencias(24)]).toEqual([12, 36, 5]);
+    expect(ocorrenciasDosMeses(18, 2)).toBe(9);
+    expect(dataTermino("2027-01-01", mesesDasOcorrencias(9, 2))).toBeTruthy();
   });
 });
 

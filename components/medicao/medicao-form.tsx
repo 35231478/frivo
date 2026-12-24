@@ -17,12 +17,14 @@ import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/or
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { LABELS_TIPO_MEDICAO, MESES_PT, formatarMoeda } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -40,6 +42,8 @@ interface ContratoOpt {
 interface MedicaoInicial {
   id?: string;
   numero?: string;
+  /** O atualizadoEm da fatura aberta (lib/ao-mesmo-tempo) */
+  versao?: string;
   clienteId: string;
   contratoId?: string | null;
   tipo: string;
@@ -109,7 +113,7 @@ export function MedicaoForm({
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Como no orçamento: ao abrir uma medição salva (ou trocar de cliente), os itens da tabela do cliente ficam
   // marcados (o item novo recebe o preço da tabela; o já gravado mantém o seu); sem tabela, destravam
   const [motivoPrecoTabela, setMotivoPrecoTabela] = useState("");
@@ -177,9 +181,11 @@ export function MedicaoForm({
       return setErro("Informe o motivo da alteração do preço de tabela.");
     }
 
+    const idsGravados = new Set([...(inicial?.servicos ?? []), ...(inicial?.produtos ?? [])].map((i) => i.id));
     const mapItem = (it: ItemTabela, t: "SERVICO" | "PRODUTO") => ({
-      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1)
-      id: it.id,
+      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1).
+      // A linha nova não manda id: assim o servidor sabe qual item outra pessoa removeu
+      id: idsGravados.has(it.id) ? it.id : undefined,
       tipo: t,
       servicoId: t === "SERVICO" ? it.catalogoId ?? null : null,
       produtoId: t === "PRODUTO" ? it.catalogoId ?? null : null,
@@ -206,17 +212,14 @@ export function MedicaoForm({
       descontoPercent: Number(descontoPercent) || 0,
       itens,
       motivoPrecoTabela: pedirMotivo ? motivoPrecoTabela.trim() : null,
+      ...(inicial?.versao && { versao: inicial.versao }),
     };
 
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const url = mode === "novo" ? "/api/medicoes" : `/api/medicoes/${inicial!.id}`;
       const method = mode === "novo" ? "POST" : "PUT";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await gravarConferindoMudanca(url, payload, method);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");
@@ -224,12 +227,13 @@ export function MedicaoForm({
         return;
       }
       const saved = await res.json();
+      vaiSair();
       router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 

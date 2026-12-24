@@ -11,6 +11,7 @@ import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } fro
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -31,7 +32,7 @@ export interface ListaInventariosProps {
 }
 
 const TOM: Record<SituacaoContagem, TomStatus> = { ABERTA: "atencao", CONFERENCIA: "acento", APROVADA: "ok", CANCELADA: "previsto" };
-const COR: Record<AbaInventario, string> = { concluidos: "text-ok-texto", andamento: "text-atencao-texto", todos: "text-ink" };
+const COR: Record<AbaInventario, string> = { concluidos: "text-ok-texto", andamento: "text-atencao-texto", todos: "text-acento" };
 const NOVO_PLANILHA = { id: "planilha", rotulo: "Novo inventário via planilha", icone: FileSpreadsheet, href: "/estoque/contagens/nova?via=planilha", dados: { "data-novo-inventario-planilha": "" } };
 
 export function ListaInventarios(props: ListaInventariosProps) {
@@ -70,9 +71,10 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
         maisAcoes={gestor ? <><BotoesTopo botoes={botoes} /><MaisAcoes acoes={[]} soCelular={[{ ...NOVO_PLANILHA, icone: FileUp }]} /></> : undefined}
         novo={gestor ? <BotaoNovo rotulo="Novo inventário" href="/estoque/contagens/nova" dados={{ "data-novo-inventario": "" }} /> : null}
       />
+      <PainelDaLista>
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Período de criação do inventário." />}
-        busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
+        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Período de criação" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
         paramBusca="q" navegar={navegar} filtros={[]}
       />
       <FaixaQuantidade rotuloAcessivel="Inventários por situação" ativa={aba} onEscolher={(id) => navegar({ aba: id === "todos" || id === aba ? null : id, pagina: null })}
@@ -80,7 +82,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="inventarios" quebra="md" vazia={vazia}
+            tela="inventarios" colunasNoCabecalho quebra="md" vazia={vazia}
             colunas={[
               { id: "data", titulo: "Data do inventário", largura: 150, obrigatoria: true },
               { id: "conclusao", titulo: "Data de conclusão", largura: 150 },
@@ -134,8 +136,16 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40"><PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="inventários" /></div>
       </div>
+      </PainelDaLista>
     </div>
   );
+}
+
+/** O Excluir fica à vista em todo inventário, como no Conta Azul; só o que ninguém começou sai de fato (excluirContagem) */
+function motivoNaoExcluir(c: LinhaInventario): string | null {
+  if (c.situacao === "APROVADA") return "O inventário concluído já ajustou o estoque e fica no histórico.";
+  if (c.situacao === "CANCELADA") return "O inventário cancelado fica no histórico, com o motivo.";
+  return c.contados > 0 ? "Já há produtos contados. Use Cancelar inventário, com o motivo." : null;
 }
 
 /** Ações da linha: abrir, o resumo, a planilha e, no inventário ainda aberto, trocar quem conta, cancelar ou excluir */
@@ -150,12 +160,12 @@ function Acoes({ c, gestor, pessoas }: { c: LinhaInventario; gestor: boolean; pe
         {(fechar) => (
           <>
             {contar(c) && <ItemMenu id="continuar" icone={ArrowRight} href={`/estoque/contagens/${c.id}/contar`}>{c.contados ? "Continuar" : "Contar"}</ItemMenu>}
-            {gestor && !contar(c) && aberto && <ItemMenu id="visualizar" icone={Eye} href={`/estoque/contagens/${c.id}`}>Visualizar</ItemMenu>}
-            {gestor && !(aberto && !contar(c)) && <ItemMenu id="resumo" icone={Table2} href={`/estoque/contagens/${c.id}`}>Ver resumo</ItemMenu>}
+            {gestor && <ItemMenu id="visualizar" icone={Eye} href={`/estoque/contagens/${c.id}`}>Visualizar</ItemMenu>}
+            {gestor && !aberto && <ItemMenu id="resumo" icone={Table2} href={`/estoque/contagens/${c.id}#resumo`}>Ver resumo</ItemMenu>}
             {gestor && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/estoque/contagens/${c.id}/exportar`} download>Exportar planilha</ItemMenu>}
             {gestor && aberto && <ItemMenu id="trocar" icone={UserRoundCog} onClick={() => { fechar(); setJanela("trocar"); }}>Trocar quem conta</ItemMenu>}
             {gestor && emAberto && c.contados > 0 && <ItemMenu id="cancelar" icone={X} perigo onClick={() => { fechar(); setJanela("cancelar"); }}>Cancelar inventário</ItemMenu>}
-            {gestor && emAberto && c.contados === 0 && <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }}>Excluir</ItemMenu>}
+            {gestor && <ItemMenu id="excluir" icone={Trash2} perigo desabilitado={!!motivoNaoExcluir(c)} motivo={motivoNaoExcluir(c)} onClick={() => { fechar(); void excluir(); }}>Excluir</ItemMenu>}
           </>
         )}
       </MenuAcoes>

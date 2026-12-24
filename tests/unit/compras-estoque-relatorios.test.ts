@@ -72,6 +72,20 @@ describe("Giro e curva ABC", () => {
     expect(t.linhas.find((l) => l.celulas[0] === "P7")!.celulas[k("Ajustes")]).toBe(-2);
   });
 
+  it("o separado para OS ainda é da empresa: entra no valor em estoque, sem mexer no saldo, no consumo nem no giro", () => {
+    const p = { id: "s", nome: "Suporte", codigo: 9, unidade: "un", categoria: null, custoMedio: 41.2647 };
+    const razao = [
+      { produtoId: "s", dia: "2026-01-02", tipo: "ENTRADA" as const, origem: "COMPRA" as const, quantidade: 15, saldoApos: 15 },
+      { produtoId: "s", dia: "2026-01-03", tipo: "RESERVA" as const, origem: "OS" as const, quantidade: -4, saldoApos: 11 },
+    ];
+    const d = { de: "2026-01-01", ate: "2026-12-31" };
+    const sem = giroEAbc([p], razao, d, "2026-01-10").linhas[0], com = giroEAbc([{ ...p, reservado: 4 }], razao, d, "2026-01-10").linhas[0];
+    expect([sem.valorEstoque, com.valorEstoque]).toEqual([453.91, 618.97]); // 618,97 = o Custo total da Situação de estoque
+    expect({ ...com, valorEstoque: 0 }).toEqual({ ...sem, valorEstoque: 0 });
+    // Tudo separado e sem movimento no período: o produto continua no relatório
+    expect(giroEAbc([{ ...p, reservado: 4 }], [], d, "2026-01-10").linhas.map((l) => l.valorEstoque)).toEqual([165.06]);
+  });
+
   it("o futuro não conta: o período que passa de hoje dá o mesmo; o movimento depois do fim fica fora", () => {
     const mes = giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-31" }, "2026-03-10");
     expect(mes.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura])).toEqual(r.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura]));
@@ -101,8 +115,8 @@ describe("Movimentações", () => {
       { tipo: "ENTRADA", quantidade: 40, custoUnitario: 10 }, { tipo: "ENTRADA", quantidade: 2.5, custoUnitario: 3.3333 },
       { tipo: "SAIDA", quantidade: -30, custoUnitario: null }, { tipo: "RESERVA", quantidade: 5, custoUnitario: null },
     ]);
-    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 1, 0], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 0, 0]]);
-    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
+    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 1, 0], ["Transferência", 0, 0], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 0, 0]]);
+    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, locais: null, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
     const com = tabelaMovimentacoes([linha], res, { rotuloPeriodo: "março de 2026", tipo: "SAIDA", origem: "OS", comCusto: true, arquivo: "x" });
     expect(com.filtros).toEqual(["Período: março de 2026", "Tipo: Saída", "Origem: Ordem de serviço"]);
     expect(com.secoes[0].linhas[0].celulas).toEqual(["12 · Gás", "03/03/2026, 10:05", "Saída", "Ordem de serviço", -2, "kg", 8, null, null, "Ana", "OS 7"]);

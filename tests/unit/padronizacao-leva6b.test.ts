@@ -28,7 +28,7 @@ describe("prioridade nº 1 — o que grava só aparece para quem pode", () => {
     // o botão mora no topo da lista (parte 18a), que recebe a mesma regra
     expect(src).toMatch(/const topo = \{ podeCriar,/);
     expect(src).toMatch(/<TopoListaOrcamentos\s+\{\.\.\.topo\} total=\{total\}/);
-    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toMatch(/novo=\{podeCriar \? \(\s*<>\s*<BotaoNovo rotulo="Nova venda"[\s\S]*?novoOrcamento[\s\S]*?\) : null\}/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toMatch(/novo=\{podeCriar \? \(\s*<>\s*<BotaoNovo rotulo="Nova venda de produto"[\s\S]*?VENDA_DE_SERVICO, novoOrcamento[\s\S]*?\) : null\}/);
     expect(ler("app/api/orcamentos/route.ts")).toContain('exigirPermissao("orcamentos", "criar")');
   });
 

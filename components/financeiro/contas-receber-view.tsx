@@ -45,12 +45,13 @@ import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSp
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, comOValorAtual, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { numeroNoConjunto, recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -58,11 +59,13 @@ import {
   ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
   migrarPreferenciaReceber, valorAReceber, type OrigemFiltro,
 } from "@/lib/financeiro/lista-receber";
+import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
+import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -134,6 +137,8 @@ export interface FiltrosReceber {
   conta?: string;
   /** "Mostrar cancelados" ligado (conta como filtro além do período) */
   cancelados?: string;
+  /** "1": só o que forma o Previsto do Fluxo de caixa mensal */
+  previsto?: string;
   /** FIN-12: "pendente" = só as vencidas há mais de DIAS_SEM_AVISO dias sem aviso ao cliente (alerta do painel) */
   aviso?: string;
   /** "problema" = só os boletos com problema (lib/financeiro/boleto-problema; o cartão do banco abre assim) */
@@ -185,14 +190,14 @@ interface PropsReceber {
 /** Os valores que a lista mostra e soma: os da conta ou, no filtro, os da parte dela (as ações usam sempre os da conta) */
 const naLista = (c: ContaView): ContaView => (c.parte ? { ...c, ...c.parte } : c);
 
-/** A faixa do resumo (Parte 5): o valor na cor do significado; um ⓘ só, no Total */
+/** A faixa do resumo (Parte 5): o valor na cor do significado; a quantidade de cada quadro fica no ⓘ */
 const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCIDO", rotulo: "Vencidos (R$)", cor: "text-atrasado-texto" },
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "RECEBIDO", rotulo: "Recebidos (R$)", cor: "text-ok-texto" },
   // "Perdas" fica fora da faixa (o total segue no painel de totais): 5, como no Conta Azul
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber; recebidos, pelo que já entrou, no todo ou em parte. A conta renegociada sai, e no lugar dela entram as parcelas novas; o que já tinha sido recebido nela continua em Recebidos." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber; recebidos, pelo que já entrou, no todo ou em parte. A conta renegociada sai, e no lugar dela entram as parcelas novas; o que já tinha sido recebido nela continua em Recebidos." },
 ];
 
 /** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */
@@ -323,14 +328,14 @@ function ContasReceberCorpo({
       <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
         opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", nomesDeCategorias(filtros.categoria, categorias)), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-        opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
+        opcoes={comOValorAtual(categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` })), filtros.categoria, nomesDeCategorias(filtros.categoria, categorias))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
+        opcoes={comOValorAtual(centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` })), filtros.centro ?? "", nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
     { id: "forma", label: "Forma de recebimento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de recebimento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
@@ -385,6 +390,8 @@ function ContasReceberCorpo({
       </select>
     ) },
     filtroCancelados(navegar),
+    // Só na lista aberta pelo Fluxo de caixa mensal: tirar a etiqueta volta às contas todas
+    ...(filtros.previsto ? [filtroCancelados(navegar, ROTULO_PREVISTO_DO_FLUXO, "previsto")] : []),
   ];
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
@@ -418,7 +425,7 @@ function ContasReceberCorpo({
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // O detalhe aberto, quando a conta está nesta página: a gaveta ganha Editar e Informar recebimento (os da linha)
@@ -430,10 +437,10 @@ function ContasReceberCorpo({
       <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
       {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a receber" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de empurrar a página para o lado */}
-      <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
+      <div className="flex flex-wrap max-md:flex-nowrap items-center justify-between gap-3" data-topo-lista>
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
         <h1 className="page-title min-w-0 lg:truncate">Contas a receber</h1>
-        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
+        <div className="flex flex-wrap max-md:flex-nowrap max-md:shrink-0 items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
           {podeFaturarMes && (
@@ -449,10 +456,10 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (a tela dela, só do receber, no mês da
+                // Na ordem do Conta Azul: os Inadimplentes, a Relação (a tela dela, só do receber, no mês da
                 // lista) e a página dos relatórios
                 <>
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
@@ -474,12 +481,12 @@ function ContasReceberCorpo({
             {sincroniza && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden" data-menu-topo-celular>
+          <div className="md:hidden order-first" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
                   {podeFaturarMes && <ItemMenu id="faturar-mes" icone={Receipt} href="/financeiro/faturar">Faturar o mês</ItemMenu>}
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.receita}>Importar com ajuda da IA</ItemMenu>}
@@ -513,7 +520,8 @@ function ContasReceberCorpo({
         {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
-      <div className="print:hidden" data-barra-filtros-receber>
+      <PainelDaLista>
+      <div className="p-3 print:hidden" data-barra-filtros-receber>
       <BarraFiltros
         compacto
         periodo={barraPeriodo("Pela data de vencimento.")}
@@ -525,7 +533,7 @@ function ContasReceberCorpo({
       </div>
       <BarraPresa filtros="[data-barra-filtros-receber]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
-      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
+      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card || "TOTAL"} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">
@@ -550,10 +558,10 @@ function ContasReceberCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
-                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", saiSemEspaco: 2 },
+                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", dica: "A data em que o valor entrou. Na conta em aberto, um traço.", dicaVisivel: true, saiSemEspaco: 2 },
                 // Número da parcela: "3/12" (parcelado, repetição, contrato); contrato sem fim, só "7". Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
                 { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da conta na série: parcela da venda, repetição ou cobrança do contrato. Contrato sem fim mostra só o número." },
-                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
+                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aReceber", titulo: "A receber (R$)", alinhar: "direita", largura: 124, ordenar: "aReceber" },
                 { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
@@ -712,6 +720,7 @@ function ContasReceberCorpo({
           )}
         </div>
       </div>
+      </PainelDaLista>
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe}
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} categorias={categorias} fundo="[data-lista-receber]"
         contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />
@@ -806,7 +815,7 @@ function MarcaPerda({ valor }: { valor: number }) {
 }
 
 /** FIN-21: algum filtro além do período (busca, card, Conta, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "previsto", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 

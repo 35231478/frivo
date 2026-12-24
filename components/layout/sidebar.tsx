@@ -44,8 +44,6 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
-  /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
-  exceto?: [string, Acao];
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -122,6 +120,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
+          // Solicitações (Field): os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. OS › Visualizar
+          { href: "/solicitacoes", icone: Inbox, label: "Solicitações", modulo: "ordens", acao: "visualizar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
           { href: "/projetos", icone: Building2, label: "Obras" },
         ],
@@ -146,8 +146,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
           { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+          // A mesma lista, com o mesmo nome, está no Financeiro (linha 660): as NF-e e as NFS-e dos fornecedores
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compras", modulo: "estoque", abas: [
             { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
           ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
@@ -232,12 +232,12 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
-      // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
-      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
-      // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
-      // acima é a busca automática das NFS-e)
-      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", exceto: ["estoque", "visualizar"] },
+      // Notas de compras (linha 660): um nome só nos dois menus e um item só. Quem vê o estoque ou tem o fiscal (o
+      // contador) abre a lista única; os outros, ou a empresa sem o módulo Estoque, a das notas que chegam sozinhas
+      { href: "/estoque/notas", icone: FileInput, label: "Notas de compras", modulo: "financeiro", juntoCom: ["estoque", "visualizar"], abas: [
+        { href: "/estoque/notas", modulo: "financeiro", acao: "fiscal" },
+        { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+      ] },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
@@ -392,12 +392,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
     if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
-    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;
@@ -798,7 +797,7 @@ function SeletorBotao({ ativo, ativoBg, onClick, icone: Icone, label, colapsada 
     <button
       onClick={onClick}
       title={colapsada ? label : undefined}
-      aria-pressed={ativo}
+      aria-pressed={ativo} data-seletor-modulo=""
       className={cn(
         "flex items-center justify-center rounded-md text-xs font-medium transition-colors",
         colapsada ? "py-2" : "gap-1.5 py-2 px-2",

@@ -24,12 +24,12 @@ import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Textarea } from "@/components/ui/textarea";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
-import { localPadrao, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
+import { localPadrao, quantidadeRegistrada, textoSaldoNoLocal, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
 import { DIAS_ATRAS, DICA_TIPO_MANUAL, exigeMotivo, LABEL_TIPO_MANUAL, TIPOS_MANUAIS, type TipoManual } from "@/lib/estoque/movimentacao-manual";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { PLANILHA } from "@/lib/planilha";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface Linha { _k: string; produtoId: string; quantidade: string; custo: number | null }
 let seq = 0;
@@ -80,7 +80,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
   const [observacao, setObservacao] = useState(edicao?.observacao ?? "");
   const [linhas, setLinhas] = useState<Linha[]>(() => (edicao ? [{ _k: "e", produtoId: edicao.produto.id, quantidade: numeroParaCampo(edicao.quantidade), custo: edicao.custo }] : [nova(produtoInicial)]));
   const [passo, setPasso] = useState(0);
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const { itens: produtos } = useCadastro("produtos");
   const saldos = useSaldos(linhas.map((l) => l.produtoId));
 
@@ -130,16 +130,16 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
       tipo, ...(mexeuNaData && { data: dia, hora }), ...(!soCusto && { localId: local }), ...(transferencia && { paraLocalId: para }),
       observacao: observacao.trim() || null, ...(edicao ? item(linhas[0]) : { itens: linhas.map((l) => ({ produtoId: l.produtoId, ...item(l) })) }),
     };
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const r = await enviarConferindoRepetida(edicao ? `/api/estoque/movimentacoes/${edicao.id}` : "/api/estoque/movimentacoes", corpo, edicao ? "PUT" : "POST");
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a movimentação."); return; }
-      marcarFormularioSalvo();
+      vaiSair();
       toast(edicao ? "Movimentação alterada" : linhas.length > 1 ? `${FEITA[tipo]}: ${linhas.length} produtos` : FEITA[tipo]);
       for (const a of (d.avisos ?? []) as string[]) toast(a, "erro");
       if (tela) tela.voltar({ salvo: true }); else { router.push("/estoque/movimentacoes"); router.refresh(); }
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const opcoesLocal = (atual: string) => locais.filter((l) => l.ativo || l.id === atual).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>);
@@ -198,7 +198,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
         <div className="min-w-0">
           <p className="lg:hidden text-xs font-medium text-ink-muted">Saldo no local</p>
           <p className={cn(PLANILHA.numero, "py-2 text-sm", falta ? "text-atrasado-texto font-semibold" : "text-ink-muted")} title={nomeLocal(local)} data-saldo-local>
-            {!l.produtoId || !s ? "—" : soCusto ? formatarQtd(s.locais.reduce((t, x) => t + (x.quantidade ?? 0), 0)) : saldo == null ? "sem contagem" : formatarQtd(saldo)} {l.produtoId && s && saldo != null ? unidade : ""}
+            {!l.produtoId || !s ? "—" : soCusto ? formatarQtd(s.locais.reduce((t, x) => t + quantidadeRegistrada(x), 0)) : saldo == null ? textoSaldoNoLocal(noLocal!, unidade) : formatarQtd(saldo)} {l.produtoId && s && saldo != null ? unidade : ""}
           </p>
         </div>
         {soCusto ? (

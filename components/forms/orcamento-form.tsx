@@ -28,7 +28,7 @@ import { TotaisBloco } from "@/components/orcamento/totais-bloco";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
-  BlocoRecolhido, TipoESituacao, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
+  BlocoRecolhido, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
 } from "@/components/orcamento/venda-campos";
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
@@ -38,7 +38,9 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera } from "lucide-react";
+import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
+import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
+import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
@@ -53,7 +55,7 @@ import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salv
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
+import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
@@ -70,6 +72,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -96,6 +99,7 @@ type EquipamentoOpt = EquipamentoDaProposta;
 interface PropostaInicial {
   valorMensal?: number | null;
   frequenciaContrato?: string | null;
+  intervaloContrato?: number | null;
   diaExecucao?: number | null;
   dataInicioContrato?: Date | string | null;
   vigenciaMeses?: number | null;
@@ -200,6 +204,8 @@ interface OrcamentoFormProps {
   criarVenda?: boolean;
   /** Venda ou orçamento já aprovado: salvar atualiza a OS e a cobrança (lib/orcamentos/editar-venda-server) */
   aprovada?: { travaItens: string | null };
+  /** Já enviado ou recusado: o Salvar devolve a Rascunho */
+  reabre?: boolean;
   /**
    * Venda recorrente = o contrato (23/12, como no Conta Azul: um formulário só). Quem abre a tela entrega o formulário do
    * contrato (components/contratos/novo-contrato) e ele toma o lugar deste enquanto o tipo for Venda recorrente; os
@@ -262,6 +268,7 @@ function propostaInicialToState(p?: PropostaInicial): PropostaState {
   return {
     valorMensal: toInput(p.valorMensal),
     frequenciaContrato: p.frequenciaContrato ?? "MENSAL",
+    intervaloContrato: p.intervaloContrato ?? null,
     diaExecucao: toInput(p.diaExecucao),
     dataInicioContrato: p.dataInicioContrato ? chaveDiaCivil(p.dataInicioContrato) : "",
     // Proposta gravada sem vigência = contrato por prazo indeterminado; o orçamento comum que vira recorrente abre com 12
@@ -318,6 +325,7 @@ export function OrcamentoForm({
   itemInicial,
   criarVenda = false,
   aprovada,
+  reabre = false,
   contrato,
   soContrato,
   padroes,
@@ -466,7 +474,7 @@ export function OrcamentoForm({
 
   // ERRO NO CAMPO: cada erro no campo dele (cliente, linhas da tabela, valor mensal, motivo); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // A tabela de preços do cliente (ou nenhuma = catálogo geral). Trocar o cliente busca de novo: a tabela
   // (ou a ausência dela) é sempre a do cliente escolhido agora. `tabelaInativa`: ligada mas inativa (valem os preços
   // padrão, e a tela avisa). `tabelaDoClienteId`: decide o que a busca oferece (lib/precos/catalogo-cliente)
@@ -670,9 +678,17 @@ export function OrcamentoForm({
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
+  const nomeDoCliente = clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null;
+  const clienteDoNome = useRef(nomeDoCliente);
+  useEffect(() => {
+    if (!nomeDoCliente || nomeDoCliente === clienteDoNome.current) return;
+    const antes = clienteDoNome.current;
+    clienteDoNome.current = nomeDoCliente;
+    setNome((n) => nomeComOutroCliente(n, antes, nomeDoCliente));
+  }, [nomeDoCliente]);
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
-    cliente: clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null,
+    cliente: nomeDoCliente,
     itens: [...servicos, ...produtos].map((i) => i.descricao),
   });
 
@@ -822,12 +838,14 @@ export function OrcamentoForm({
       // Clone: a trilha do orçamento novo e a do original registram a cópia
       ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
       ...(mode === "editar" && inicial?.versao ? { versao: inicial.versao } : {}),
+      ...(reabre ? { reabrir: true } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
       Object.assign(payload, {
         valorMensal: proposta.valorMensal || null,
         frequenciaContrato: proposta.frequenciaContrato || null,
+        intervaloContrato: proposta.intervaloContrato,
         diaExecucao: proposta.diaExecucao || null,
         dataInicioContrato: proposta.dataInicioContrato || null,
         vigenciaMeses: proposta.vigenciaMeses || null,
@@ -848,10 +866,11 @@ export function OrcamentoForm({
       });
     }
 
-    setSalvando(true);
+    if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
     const seguir = (registro: string, comAviso = false) => {
+      vaiSair();
       if (!comAviso && aoImprimir) return void window.location.replace(aoImprimir);
       if (!comAviso && seguinte === "outra") return void window.location.replace(modoVenda === "ORCAMENTO" ? "/orcamentos/novo" : `/orcamentos/novo?venda=${ehAvulsa ? "avulsa" : "recorrente"}`);
       abrirFichaCriada(registro, { substituir: true });
@@ -919,7 +938,7 @@ export function OrcamentoForm({
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 
@@ -1047,7 +1066,7 @@ export function OrcamentoForm({
       {!embutido && clienteId && <AtalhoDoCliente clienteId={clienteId} inadimplente={!!destinos.cliente?.inadimplente} />}
     </FormField>
   );
-  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} error={validadeEm && validadeEm < chaveHojeBR() ? "Data já passou: o orçamento não será enviado nem aprovado." : undefined} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
       <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
     </FormField>;
   const formulario = (
@@ -1095,6 +1114,12 @@ export function OrcamentoForm({
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
           Orçamento de {ocorrencias.resumo}. Ao criar, as pendências ficam ligadas a ele.
+        </p>
+      )}
+
+      {reabre && (
+        <p className="flex items-start gap-1.5 text-sm text-atencao-texto" role="note" data-edita-reabrindo>
+          <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{AVISO_EDITA_REABRINDO}
         </p>
       )}
 
@@ -1319,9 +1344,12 @@ export function OrcamentoForm({
     return contrato({
       tipo: (
         <FormGrid cols={3}>
-          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} />
+          <div className="sm:col-span-2" data-meia-linha>
+            <TipoDaVenda valor={modoVenda} onChange={(m) => { mudarModo(m); venda.voltarSituacao(); }} podeAprovar={podeAprovarVenda} soContrato={soContrato} />
+          </div>
         </FormGrid>
       ),
+      onProposta: soContrato ? undefined : () => venda.setSituacao("EM_ANDAMENTO"),
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
     });

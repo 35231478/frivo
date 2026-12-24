@@ -39,7 +39,7 @@ export async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean
 /** O raio do campo que já veio preenchido, como no Conta Azul (o que a dica diz: de onde veio) */
 function Raio({ texto, dado, className }: { texto: string; dado?: string; className?: string }) {
   return (
-    <span className={cn("pointer-events-auto absolute top-1/2 -translate-y-1/2 inline-flex rounded bg-primary-100 p-1 text-primary-700", className)} title={texto} data-sugestao={dado}>
+    <span className={cn("pointer-events-auto inline-flex rounded bg-primary-100 p-1 text-primary-700", className)} title={texto} data-sugestao={dado}>
       <Zap className="w-3.5 h-3.5" aria-hidden /><span className="sr-only">{texto}</span>
     </span>
   );
@@ -225,15 +225,16 @@ export const ParConciliacao = memo(function ParConciliacao({
                     <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>
                     <span className="relative block">
                       <input value={r.descricao} onChange={(e) => mudar({ descricao: e.target.value })} maxLength={300} className={cn(campo, descSugerida && "border-primary-500 pr-10")} data-campo-conc="descricao" />
-                      {descSugerida && <Raio texto={ORIGEM_DESCRICAO[sugestao?.descricao ? "AUTOMACAO" : "BANCO"]} className="right-2" />}
+                      {descSugerida && <Raio texto={ORIGEM_DESCRICAO[sugestao?.descricao ? "AUTOMACAO" : "BANCO"]} className="absolute top-1/2 -translate-y-1/2 right-2" />}
                     </span>
                     {erro("descricao")}
                   </label>
                   <div>
                     <span className="block text-sm font-medium text-ink mb-1">Categoria <span className="text-atrasado">*</span></span>
-                    <span className={cn("relative block", catSugerida && "[&_[data-busca-select]]:border-primary-500 [&_[data-busca-select]]:pr-16")}>
-                      <SeletorCategoria tipo={entrada ? "RECEITA" : "DESPESA"} valor={r.categoriaId} onChange={(v) => mudar({ categoriaId: v })} itens={categorias} placeholder="Selecione…" nome="categoriaId" />
-                      {catSugerida && <Raio texto={ORIGEM_CATEGORIA[sugestao!.origem]} dado={sugestao!.origem} className="right-9" />}
+                    {/* O raio vai dentro do campo, junto do Limpar e da seta: por cima dele, sobrava um vão */}
+                    <span className={cn("block", catSugerida && "[&_[data-busca-select]]:border-primary-500")}>
+                      <SeletorCategoria tipo={entrada ? "RECEITA" : "DESPESA"} valor={r.categoriaId} onChange={(v) => mudar({ categoriaId: v })} itens={categorias} placeholder="Selecione…" nome="categoriaId"
+                        selo={catSugerida ? <Raio texto={ORIGEM_CATEGORIA[sugestao!.origem]} dado={sugestao!.origem} /> : undefined} />
                     </span>
                     {erro("categoriaId")}
                   </div>

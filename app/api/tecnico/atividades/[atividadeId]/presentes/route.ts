@@ -10,7 +10,7 @@ const SEM_CACHE = { "Cache-Control": "private, no-store" };
 const corpoSchema = z.object({ tecnicoIds: z.array(z.string().min(1).max(64)).min(1).max(50) }).strict();
 
 async function guarda() {
-  const guard = await exigirAlgumaPermissao([["ordens", "visualizar"], ["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "visualizar"], ["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return { resposta: guard.resposta };
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return { resposta: semApp };

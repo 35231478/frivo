@@ -22,12 +22,15 @@ import { osAtrasada } from "@/lib/os/prazo-execucao";
 import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
-import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
+import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloCurtoDoPeriodo, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
+import { versaoDaAgenda } from "@/lib/calendario/versao-server";
+import { nomeDoFeriado } from "@/lib/dias-uteis";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 import { anoDoEndereco, inteiroEntre, mesDoEndereco } from "@/lib/listagem/valor-do-endereco";
 
@@ -38,6 +41,9 @@ export const metadata: Metadata = { title: "Agenda" };
 function chave(d: Date) {
   return chaveDiaCivil(d);
 }
+
+/** A chave do cartão: a OS, o dia e a visita (a OS pela data prevista não tem visita) */
+const chaveDoCartao = (osId: string, dia: string, atividadeId?: string | null) => `${osId}:${dia}${atividadeId ? `:${atividadeId}` : ""}`;
 
 /** A legenda: a barra de cada status, como aparece à esquerda do cartão (5 cores, uma por status) */
 const LEGENDA: GrupoStatus[] = ["aberta", "deslocamento", "andamento", "concluida", "atrasada"];
@@ -103,6 +109,8 @@ export default async function CalendarioPage({
   // O cliente e o local já escolhidos no filtro, quando não têm OS no período (o seletor continua mostrando o nome)
   const clienteFiltro = sp.clienteId ?? "", unidadeFiltro = sp.unidadeId ?? "";
   // CAL-02: tudo numa rodada só (a caixa do WhatsApp também); clientes e locais dos filtros saem das OS do período
+  // A versão é lida ANTES das OS: o que mudar no meio da leitura aparece na próxima pergunta (lib/calendario/versao-server)
+  const versao = await versaoDaAgenda(empresaId, { gte: periodo.gte, lt: new Date(periodo.lte.getTime() + 1) });
   const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas] = await Promise.all([
     prisma.ordemServico.findMany({
       where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
@@ -161,39 +169,38 @@ export default async function CalendarioPage({
   // O cartão de hoje da visita em curso → o cartão do dia dela (o total conta a visita uma vez)
   const cartaoDeOrigem = new Map<string, string>();
   for (const os of ordens) {
-    // Um card por DIA em que a OS tem atividade agendada (antes só a 1ª atividade
-    // aparecia e as visitas seguintes sumiam do calendário). Sem atividade no
-    // período, o card fica na previsão de conclusão.
-    const porDia = new Map<string, { data: Date; ativ: (typeof os.atividades)[number] | null; desde?: string | null }>();
-    // Dias em que ALGUMA atividade da OS está "Em deslocamento" (o cartão do dia é um só, pela 1ª atividade)
-    const diasEmDeslocamento = new Set<string>();
+    // Um card por VISITA agendada. Era um por dia: a segunda visita do mesmo dia (outra equipe, à tarde) não aparecia, e o
+    // filtro por técnico não achava a OS. Sem atividade no período, o card fica na previsão de conclusão.
+    const cartoes: { k: string; data: Date; ativ: (typeof os.atividades)[number] | null; desde?: string | null }[] = [];
     for (const at of os.atividades) {
       if (!at.dataAgendada) continue;
       const d = new Date(at.dataAgendada);
       const k = posicaoNoCalendario(d, true).chave;
       if (!chavesGrid.has(k)) continue;
-      if (!porDia.has(k)) porDia.set(k, { data: d, ativ: at });
-      if (estadoVisivelDaAtividade(at, hoje) === "EM_DESLOCAMENTO") diasEmDeslocamento.add(k);
+      if (at.status === "CANCELADA" && os.atividades.length > 1) continue; // a visita cancelada não esconde nem repete a que vale
+      cartoes.push({ k, data: d, ativ: at });
     }
     // Sem atividade no período: a OS fica na DATA PREVISTA (agenda) ou, sem ela, no dia do prazo
     const semAtividade = os.previsaoConclusao ?? os.prazoExecucao;
-    if (porDia.size === 0 && semAtividade) {
+    if (cartoes.length === 0 && semAtividade) {
       const d = new Date(semAtividade);
       const k = posicaoNoCalendario(d, false).chave;
-      if (chavesGrid.has(k)) porDia.set(k, { data: d, ativ: null });
+      if (chavesGrid.has(k)) cartoes.push({ k, data: d, ativ: null });
     }
 
     const seguindo = os.atividades.find((at) => emCurso.has(at.id));
-    if (seguindo && !porDia.get(chaveHoje)?.ativ) {
-      porDia.set(chaveHoje, { data: seguindo.dataAgendada ?? seguindo.iniciadaEm ?? hoje, ativ: seguindo, desde: desdeQuandoEmCurso(seguindo) });
-      if (seguindo.dataAgendada) cartaoDeOrigem.set(`${os.id}:${chaveHoje}`, `${os.id}:${chaveDiaBR(seguindo.dataAgendada)}`);
+    if (seguindo && !cartoes.some((c) => c.k === chaveHoje && c.ativ)) {
+      const semVisita = cartoes.findIndex((c) => c.k === chaveHoje);
+      if (semVisita >= 0) cartoes.splice(semVisita, 1);
+      cartoes.push({ k: chaveHoje, data: seguindo.dataAgendada ?? seguindo.iniciadaEm ?? hoje, ativ: seguindo, desde: desdeQuandoEmCurso(seguindo) });
+      if (seguindo.dataAgendada) cartaoDeOrigem.set(chaveDoCartao(os.id, chaveHoje, seguindo.id), chaveDoCartao(os.id, chaveDiaBR(seguindo.dataAgendada), seguindo.id));
     }
 
     // Atrasada é o PRAZO de execução (o próprio ou, sem ele, o dia previsto) — a regra única
     const atrasada = osAtrasada(os, hoje);
-    for (const [k, { data: posData, ativ, desde }] of porDia) {
+    for (const { k, data: posData, ativ, desde } of cartoes) {
       const card: CardOs = {
-        chave: `${os.id}:${k}`,
+        chave: chaveDoCartao(os.id, k, ativ?.id),
         id: os.id,
         numero: os.numero,
         chamadoNumero: os.chamadoNumero,
@@ -227,7 +234,7 @@ export default async function CalendarioPage({
         projetoId: os.projetoVinculo?.projeto.id ?? null,
         obra: os.projetoVinculo ? `${os.projetoVinculo.projeto.numero} ${os.projetoVinculo.projeto.titulo}${os.projetoVinculo.etapa ? ` · ${os.projetoVinculo.etapa.nome}` : ""}` : null,
         atrasada,
-        deslocamento: diasEmDeslocamento.has(k),
+        deslocamento: !!ativ && estadoVisivelDaAtividade(ativ, hoje) === "EM_DESLOCAMENTO",
       };
       (eventosPorDia[k] ??= []).push(card);
     }
@@ -241,7 +248,7 @@ export default async function CalendarioPage({
   // Células para o grid client
   const celulas: CelulaDia[] = dias.map((d, idx) => {
     const inMonth = view === "semanal" ? true : d.getUTCMonth() === mes - 1;
-    return { dateKey: chave(d), dayNum: d.getUTCDate(), inMonth, isToday: chaveDiaBR(hoje) === chave(d), rowIndex: Math.floor(idx / 7) };
+    return { dateKey: chave(d), dayNum: d.getUTCDate(), inMonth, feriado: nomeDoFeriado(chave(d)), isToday: chaveDiaBR(hoje) === chave(d), rowIndex: Math.floor(idx / 7) };
   });
   // A semana que só tem dias do mês seguinte não ocupa uma linha da tela (novembro/2026 cabe em 5)
   while (celulas.length > 7 && celulas.slice(-7).every((c) => !c.inMonth)) celulas.length -= 7;
@@ -268,6 +275,7 @@ export default async function CalendarioPage({
   const rotuloAvancar = view === "semanal" ? "Próxima semana" : "Próximo mês";
   // Na Semana o nome do mês sozinho mentiria quando ela atravessa o mês: vai o intervalo
   const rotuloPeriodo = rotuloDoPeriodo(view, dias, mes, ano);
+  const rotuloCurto = rotuloCurtoDoPeriodo(view, dias, mes, ano);
 
   return (
     <SolicitacoesGaveta totalInicial={solicitacoesPendentes + whatsappAbertas.total} canalWhatsapp={veWhatsapp} tiposOs={tiposOs.map((t) => ({ id: t.id, nome: t.nome }))}>
@@ -275,27 +283,27 @@ export default async function CalendarioPage({
         o resto da tela é da grade */}
     <div className="card overflow-visible -mt-2 sm:-mt-3">
         {/* Barra única: título · mês · visão (no celular o mês desce para a 2ª linha) */}
-        <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 gap-y-2" data-barra-calendario>
+        <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 max-sm:gap-x-1.5 gap-y-2" data-barra-calendario>
           <div className="order-1 flex items-center gap-2 min-w-0">
-            <CalendarDays className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+            <CalendarDays className="w-5 h-5 text-ink-muted shrink-0 max-sm:hidden" aria-hidden />
             <h1 className="page-title text-lg sm:text-xl flex items-center gap-1.5">Agenda <Dica texto={AJUDA} rotulo="Agenda" lado="direita" /></h1>
           </div>
 
           <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center gap-2 sm:pl-3 sm:border-l sm:border-surface-border">
-            <Link prefetch={false} href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
-            <Link prefetch={false} href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></Link>
-            <div className="ml-1 text-base font-bold text-ink leading-tight whitespace-nowrap" data-rotulo-periodo>{rotuloPeriodo}</div>
+            <Link prefetch={false} href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className={cn("p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt", ALVO_TOQUE_LG)}><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+            <Link prefetch={false} href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className={cn("p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt", ALVO_TOQUE_LG)}><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+            <div className="ml-1 text-base font-bold text-ink leading-tight whitespace-nowrap" data-rotulo-periodo><span className="sm:hidden">{rotuloCurto}</span><span className="hidden sm:inline">{rotuloPeriodo}</span></div>
             <Link prefetch={false} href={baseParams({ mes: hojeBR.mes + 1, ano: hojeBR.ano, dia: hojeBR.dia })}
-              className="ml-1 inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
+              className="ml-1 inline-flex items-center px-3 py-1 max-lg:min-h-11 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
               Hoje
             </Link>
           </div>
 
-          <div className="order-2 sm:order-3 ml-auto flex items-center gap-2">
-            <AtualizarCalendario />
+          <div className="order-2 sm:order-3 ml-auto flex items-center gap-2 max-sm:gap-1.5 max-[379px]:[&_a]:px-2">
+            <AtualizarCalendario de={chave(dias[0])} ate={chave(dias[dias.length - 1])} versao={versao} />
             <div className="flex rounded-lg border border-surface-border overflow-hidden text-sm">
-              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
-              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
+              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 max-sm:px-2.5 py-1.5", ALVO_TOQUE_LG, view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
+              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 max-sm:px-2.5 py-1.5", ALVO_TOQUE_LG, view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
             </div>
             {/* OP M12 (prints do Field, 18/12): como no Calendário do Field, a Nova OS também fica no topo da Agenda */}
             {podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}

@@ -51,7 +51,7 @@ async function montar(el: ReactElement, permissoes: Permissoes = permissoesTotai
 
 /* ───────── o servidor de mentira: o GET da OS, o PUT dos campos, o PATCH da visita ───────── */
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
-const servidor = { trava: null as string | null, getStatus: 200, patchOk: true };
+const servidor = { trava: null as string | null, getStatus: 200, patchOk: true, atividades: [] as any[], tecnicoOk: true };
 const OS_BASE = {
   id: "a1", numero: "OS-0147", chamadoNumero: null, status: "AGENDADA", prioridade: "NORMAL", responsavelId: null, responsavel: null,
   previsaoConclusao: "2026-11-17T00:00:00.000Z", prazoExecucao: null, descricao: "Preventiva do chiller", observacoes: "",
@@ -59,14 +59,17 @@ const OS_BASE = {
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
 beforeEach(() => {
   chamadas.length = 0;
-  servidor.trava = null; servidor.getStatus = 200; servidor.patchOk = true;
+  servidor.trava = null; servidor.getStatus = 200; servidor.patchOk = true; servidor.atividades = []; servidor.tecnicoOk = true;
   nav.push.mockReset(); nav.refresh.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url), metodo = init?.method ?? "GET";
     const corpo = init?.body ? JSON.parse(String(init.body)) : null;
     chamadas.push({ url: u, metodo, corpo });
     if (u.startsWith("/api/usuarios")) return json([{ id: "u9", nome: "Ana Souza" }]);
-    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava }) : json({ erro: "Registro não encontrado. Atualize a página." }, servidor.getStatus);
+    if (u.startsWith("/api/tecnicos")) return json([{ id: "t1", nome: "Felipe Araújo", competencias: [] }, { id: "t2", nome: "Diego Santana", competencias: [], veiculoId: null }]);
+    if (u.startsWith("/api/equipes") || u.startsWith("/api/veiculos")) return json([]);
+    if (u.includes("/atividades/")) return servidor.tecnicoOk ? json({ id: "at-1" }) : json({ erro: "Colaborador inválido." }, 400);
+    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava, atividades: servidor.atividades }) : json({ erro: "Registro não encontrado. Atualize a página." }, servidor.getStatus);
     if (metodo === "PUT") return json({ ...OS_BASE, ...corpo });
     if (metodo === "PATCH") return servidor.patchOk ? json({ ok: true }) : json({ erro: "Não é possível reagendar OS concluída ou cancelada." }, 422);
     return json({}, 404);
@@ -105,7 +108,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     expect(nav.push, "nada de router.push").not.toHaveBeenCalled();
     expect(chamadas.find((c) => c.metodo === "GET" && c.url === "/api/ordens/a1"), "buscou a OS").toBeTruthy();
     expect(gaveta()).toBeTruthy();
-    expect(tituloDaGaveta()).toBe("Editar a OS OS-0147");
+    expect(tituloDaGaveta()).toBe("Editar a OS-0147");
     expect($<HTMLTextAreaElement>("[data-descricao-os]")!.value).toBe("Preventiva do chiller");
     // o link conferido é o DA gaveta (a casca "Carregando…" também o tem, e ainda anima a saída)
     expect($<HTMLAnchorElement>("[data-abrir-os-completa]", gaveta()!.closest('[role="dialog"]')!)!.getAttribute("href")).toBe("/ordens/a1");
@@ -215,7 +218,7 @@ describe("Calendário — a gaveta em LEITURA (quem não edita vê, não muda)",
     expect(gaveta()).toBeTruthy();
     expect(gaveta()!.hasAttribute("data-somente-leitura")).toBe(true);
     expect(txt($("[data-motivo-leitura]"))).toBe(MSG_SEM_PERMISSAO_EDITAR);
-    expect(tituloDaGaveta(), "o título não promete editar").toBe("OS OS-0147");
+    expect(tituloDaGaveta(), "o título não promete editar").toBe("OS-0147");
     expect($("[data-salvar-os]")).toBeNull();
     expect($("[data-fechar-os]")).toBeTruthy();
     expect(soltos(), "todos os campos travados").toEqual([]);
@@ -285,7 +288,56 @@ describe("Calendário — a gaveta pelos outros caminhos", () => {
     expect($("[data-motivo-leitura]")).toBeNull();
     expect($("[data-abrir-os-completa]")).toBeNull();
     expect($("[data-salvar-os]")).toBeTruthy();
-    expect(tituloDaGaveta()).toBe("Editar a OS OS-0147");
+    expect(tituloDaGaveta()).toBe("Editar a OS-0147");
     await blur(null);
+  });
+
+  /* ── celular: trocar o técnico na própria gaveta ── */
+  const VISITA = { id: "at-1", status: "AGENDADA", titulo: "Preventiva", tecnicoId: "t1", tecnico: { id: "t1", nome: "Felipe Araújo" }, tecnicosEquipe: [], equipamentos: [] };
+  const escolherDiego = async () => {
+    await clicar($("[data-trocar-tecnico]"));
+    await clicar($$("[data-tecnico-celular] [role=option]").find((o) => txt(o).includes("Diego Santana")));
+  };
+
+  it("celular: Trocar técnico abre a lista já aberta e o Salvar grava só quem executa, pela rota do Editar atividade", async () => {
+    servidor.atividades = [VISITA];
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect($("[data-tecnico-celular]")!.className, "só abaixo de lg").toContain("lg:hidden");
+    expect(txt($("[data-tecnico-celular]"))).toContain("Felipe Araújo");
+    expect(chamadas.some((c) => c.url.startsWith("/api/tecnicos")), "a lista só é lida ao tocar").toBe(false);
+    await escolherDiego();
+    await clicar($("[data-salvar-os]"));
+    const gravacoes = chamadas.filter((c) => c.metodo !== "GET");
+    expect(gravacoes.map((c) => `${c.metodo} ${c.url}`)).toEqual(["PUT /api/ordens/a1/atividades/at-1"]);
+    expect(gravacoes[0].corpo).toMatchObject({ tecnicoIds: ["t2"], responsavelId: "t2", antes: { tecnicoIds: ["t1"], responsavelId: "t1" } });
+    expect(gaveta(), "fechou ao salvar").toBeNull();
+  });
+
+  it("celular: o servidor recusou o técnico: a gaveta fica aberta com o motivo e o dia não é gravado", async () => {
+    servidor.atividades = [VISITA]; servidor.tecnicoOk = false;
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    await escolherDiego();
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await clicar($("[data-salvar-os]"));
+    expect(txt($("[data-erro-os]"))).toContain("Colaborador inválido.");
+    expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(false);
+  });
+
+  it("visita concluída: mostra quem executa, sem o botão de trocar", async () => {
+    servidor.atividades = [{ ...VISITA, status: "CONCLUIDA" }];
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect(txt($("[data-tecnico-celular]"))).toContain("Felipe Araújo");
+    expect($("[data-trocar-tecnico]")).toBeNull();
+  });
+
+  it("sem permissão de editar: mostra quem executa, sem o botão de trocar", async () => {
+    servidor.atividades = [VISITA];
+    await abrirCalendario(EVENTOS, montarPermissoes({ ordens: ["visualizar"] }));
+    await clicar(cartao("2026-11-17"));
+    expect($("[data-tecnico-celular]")).toBeTruthy();
+    expect($("[data-trocar-tecnico]")).toBeNull();
   });
 });

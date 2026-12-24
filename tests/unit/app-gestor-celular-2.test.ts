@@ -79,21 +79,21 @@ describe("funil da lista de orçamentos no celular", () => {
   it("o Aguardando pedido desce para a linha de baixo e os quatro quadros do período ficam em duas linhas, à vista", () => {
     const c = ler("components/orcamento/orcamentos-periodo.tsx");
     // antes: o período ocupava a faixa e os contadores ficavam com 19 px (cortados, sem como tocar)
-    expect(c).toMatch(/<div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>/);
-    expect(c).toMatch(/<ContadoresLista className="max-md:basis-full" contadores=/);
+    expect(ler("components/listagem/linha-pesquisa.tsx")).toMatch(/\{depois && <div className="[^"]*max-sm:basis-full/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain("depois={atalhos}");
     expect(c).toContain("max-md:[&_[data-cards]]:grid-cols-2");
   });
 });
 
 describe("topo de Contas a pagar e Contas a receber no celular deitado", () => {
   for (const [f, titulo] of [["components/financeiro/contas-pagar-view.tsx", "Contas a pagar"], ["components/financeiro/contas-receber-view.tsx", "Contas a receber"]]) {
-    it(`${titulo}: o título não corta; abaixo do lg os botões descem para a linha de baixo`, () => {
+    it(`${titulo}: o título não corta; no celular em pé, tudo numa linha; entre md e lg os botões descem`, () => {
       const c = ler(f);
       // antes: sm:truncate cortava em "Contas a…" com o aparelho deitado (844 px, botões do computador ao lado)
       expect(c).toContain(`<h1 className="page-title min-w-0 lg:truncate">${titulo}</h1>`);
-      expect(c).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>/);
+      expect(c).toMatch(/<div className="flex flex-wrap max-md:flex-nowrap items-center justify-between gap-3" data-topo-lista>/);
       // os botões do computador (que aparecem a partir de 768 px) também quebram linha em vez de passar da tela
-      expect(c).toContain('<div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>');
+      expect(c).toContain('<div className="flex flex-wrap max-md:flex-nowrap max-md:shrink-0 items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>');
       expect(c).toContain('<div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>');
     });
   }

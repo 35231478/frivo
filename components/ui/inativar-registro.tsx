@@ -144,7 +144,7 @@ export function InativarRegistro({
         <button
           type="button" onClick={abrir} data-inativar-registro={ativo ? "inativar" : "reativar"} {...atributos}
           className={cn(
-            "inline-flex items-center gap-1.5 text-sm border rounded-lg px-3 py-2 transition-colors bg-white",
+            "inline-flex items-center gap-1.5 text-sm border rounded-lg px-3 py-2 min-h-[44px] transition-colors bg-white",
             ativo ? "text-atrasado border-atrasado/20 hover:bg-atrasado-claro" : "text-ok-texto border-ok/20 hover:bg-ok-claro",
             className,
           )}
@@ -173,11 +173,8 @@ export function InativarRegistro({
           )}
           {!bloqueado && <AvisosImpacto avisos={impacto?.avisos} />}
 
-          {ativo && !bloqueado && impacto?.usuarioVinculado && pode("configuracoes", "gerenciar") && (
-            <label className="flex items-start gap-2 text-sm text-ink bg-surface-alt rounded-lg px-3 py-2" data-inativar-usuario>
-              <input type="checkbox" checked={inativarUsuario} onChange={(e) => setInativarUsuario(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600" />
-              <span>Também inativar o usuário de login <strong>{impacto.usuarioVinculado.email}</strong> (ele perde o acesso ao sistema na hora).</span>
-            </label>
+          {ativo && !bloqueado && impacto?.usuarioVinculado && (
+            <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />
           )}
 
           {ativo && comMotivo && !bloqueado && (
@@ -217,6 +214,18 @@ export function InativarRegistro({
       </Modal>,
       document.body)}
     </>
+  );
+}
+
+/** Inativar o usuário de login junto com o colaborador (Inativar e Demitir). Só para quem pode inativar usuários */
+export function OpcaoInativarLogin({ email, marcado, onMarcar }: { email: string; marcado: boolean; onMarcar: (v: boolean) => void }) {
+  const { pode } = usePermissoes();
+  if (!pode("configuracoes", "gerenciar")) return null;
+  return (
+    <label className="flex items-start gap-2 text-sm text-ink bg-surface-alt rounded-lg px-3 py-2" data-inativar-usuario>
+      <input type="checkbox" checked={marcado} onChange={(e) => onMarcar(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600" />
+      <span>Inativar também o login <strong>{email}</strong>. O acesso termina na hora.</span>
+    </label>
   );
 }
 

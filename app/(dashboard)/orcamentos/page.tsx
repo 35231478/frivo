@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
+import { AtalhosOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
@@ -26,10 +26,9 @@ import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
+import { chaveCatalogo, MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -113,10 +112,9 @@ export default async function OrcamentosPage({
     return (
       <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
         <div className="space-y-3">
-          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias />
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />} />
           <div className="card overflow-hidden">
             <ConteudoUrl>
-              <BarraDaLista esquerda={<FaixaOrcamentos periodo={periodoTela(periodo)} vistorias={quantas} vendoVistorias />} />
               <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
             </ConteudoUrl>
             {v.total > 0 && (
@@ -131,7 +129,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -146,6 +144,9 @@ export default async function OrcamentosPage({
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
+    // Filtro Produto/Serviço: só os itens do catálogo que estão em algum orçamento
+    prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -173,8 +174,6 @@ export default async function OrcamentosPage({
   const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
   const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
-  // A faixa da lista: o período (pela data) e Todos/Vendas/Orçamentos; os quatro quadros do período embaixo
-  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} vistorias={vistorias} />;
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
   const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
   const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
@@ -191,7 +190,8 @@ export default async function OrcamentosPage({
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
-        {...topo} total={total} diasVencendo={diasVencendo}
+        {...topo} total={total} diasVencendo={diasVencendo} periodo={periodoTela(periodo)}
+        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} />}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
@@ -201,12 +201,15 @@ export default async function OrcamentosPage({
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
+          { param: "catalogo", rotulo: "Produto/Serviço", busca: true, vazio: "Nenhum produto ou serviço em orçamento.", opcoes: [
+            ...produtosUsados.map((p) => ({ value: chaveCatalogo("PRODUTO", p.id), label: p.nome })),
+            ...servicosUsados.map((s) => ({ value: chaveCatalogo("SERVICO", s.id), label: s.nome })),
+          ] },
         ]}
       />
 
       <div className="card overflow-hidden">
         <ConteudoUrl>
-        <BarraDaLista esquerda={faixa} />
         <QuadrosOrcamentos resumo={resumo} />
         {/* Celular: um cartão por orçamento */}
         <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
@@ -231,7 +234,7 @@ export default async function OrcamentosPage({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" padrao="data" dirPadrao="desc" barra={barraSelecao}
+            tela="orcamentos" colunasNoCabecalho padrao="data" dirPadrao="desc" barra={barraSelecao}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 88, ordenar: "data", obrigatoria: true },
@@ -245,9 +248,9 @@ export default async function OrcamentosPage({
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
               { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
               { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },

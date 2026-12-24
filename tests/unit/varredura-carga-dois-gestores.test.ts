@@ -43,12 +43,13 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
 describe("VO-45 — conflito conferido e gravado juntos", () => {
   const rota = ler("lib/despacho/mover-server.ts");
   it("trava a visita e o dia de cada executor (em ordem, sem deadlock) antes de conferir", () => {
-    expect(rota).toMatch(/SELECT id FROM atividades_os WHERE id = \$\{ativ\.id\} FOR UPDATE/);
-    expect(rota).toMatch(/for \(const t of \[\.\.\.executores\]\.sort\(\)\) await tx\.\$executeRaw`SELECT pg_advisory_xact_lock\(hashtext\(\$\{`agenda-dia:\$\{t\}:\$\{dia\}`\}\)\)`/);
+    expect(rota).toMatch(/SELECT id FROM atividades_os WHERE id = \$\{atividadeId\} FOR UPDATE/);
+    expect(rota).toMatch(/await travarVisitaNoDia\(tx, ativ\.id, executores, dia\);/);
+    expect(rota).toMatch(/for \(const t of \[\.\.\.new Set\(executores\)\]\.sort\(\)\) await tx\.\$executeRaw`SELECT pg_advisory_xact_lock\(hashtext\(\$\{`agenda-dia:\$\{t\}:\$\{dia\}`\}\)\)`/);
   });
   it("a conferência usa a transação (vê o que o outro acabou de gravar) e confere de novo a visita travada", () => {
     expect(rota).toMatch(/visitasDosTecnicosNoDia\(tx, empresaId, executores/);
-    expect(rota).toMatch(/if \(!agora \|\| \[\.\.\.deNovo\]\.sort\(\)\.join\(\) !== \[\.\.\.atuais\]\.sort\(\)\.join\(\)/);
+    expect(rota).toMatch(/if \(!agora \|\| agora\.status !== "AGENDADA" \|\| \[\.\.\.deNovo\]\.sort\(\)\.join\(\) !== \[\.\.\.atuais\]\.sort\(\)\.join\(\)/);
     expect(rota).not.toMatch(/visitasDosTecnicosNoDia\(prisma,/);
   });
 });

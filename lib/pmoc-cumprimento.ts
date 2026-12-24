@@ -3,9 +3,11 @@
  *
  * Cada execução que o cronograma gerou (lib/pmoc-cronograma › ExecucaoExistente: item × equipamento × competência,
  * com a OS) tem UMA situação:
- *  - REALIZADA: o técnico marcou o equipamento como atendido na OS, ou a OS foi concluída com ele;
+ *  - REALIZADA: o técnico marcou o equipamento como atendido na OS, ou a OS foi concluída com ele (e sem a marca de
+ *    "não atendido");
  *  - ATRASADA: a OS segue aberta, a data (a da agenda; sem ela, a prevista) já passou e a visita não começou;
- *  - NAO_REALIZADA: a data passou e a OS foi cancelada, apagada ou concluída sem este equipamento;
+ *  - NAO_REALIZADA: a data passou e a OS foi cancelada, apagada, concluída sem este equipamento ou concluída com ele
+ *    marcado como NÃO ATENDIDO pelo técnico (parado, sem acesso), com o motivo;
  *  - CANCELADA: OS cancelada (ou apagada) com data que ainda não chegou — não conta para nada;
  *  - PREVISTA: ainda não chegou a data, ou a visita está em andamento (lib/os/comecou).
  *
@@ -24,11 +26,15 @@ export const ROTULO_SITUACAO: Record<SituacaoExecucao, string> = {
 /** O dia da execução ("AAAA-MM-DD"): o da agenda da OS, quando há; senão o que o cronograma previu */
 export const diaDaExecucao = (x: Pick<ExecucaoExistente, "dataPrevista" | "os">) => chaveDiaBR(x.os?.dataAgendada ?? x.dataPrevista);
 
-/** O equipamento foi atendido nesta OS? Marcado como feito, ou a OS concluída com ele dentro */
+/** O motivo do "não atendido" que o técnico gravou neste equipamento (null = não marcou, ou foi feito em outra visita) */
+const motivoNaoAtendido = (x: Pick<ExecucaoExistente, "equipamentoId" | "os">) =>
+  (x.os && !x.os.feitos.includes(x.equipamentoId) ? x.os.naoAtendidos?.[x.equipamentoId] ?? null : null);
+
+/** O equipamento foi atendido nesta OS? Marcado como feito, ou a OS concluída com ele dentro e sem "não atendido" */
 export function equipamentoAtendido(x: Pick<ExecucaoExistente, "equipamentoId" | "os">): boolean {
   const os = x.os;
   if (!os) return false;
-  return os.feitos.includes(x.equipamentoId) || (os.status === "CONCLUIDA" && os.equipamentoIds.includes(x.equipamentoId));
+  return os.feitos.includes(x.equipamentoId) || (os.status === "CONCLUIDA" && os.equipamentoIds.includes(x.equipamentoId) && !motivoNaoAtendido(x));
 }
 
 /** A situação de UMA execução em `hoje` ("AAAA-MM-DD", o dia no Brasil) */
@@ -37,8 +43,21 @@ export function situacaoDaExecucao(x: Pick<ExecucaoExistente, "equipamentoId" | 
   const venceu = diaDaExecucao(x) < hoje;
   const semOs = !x.os || x.os.status === "CANCELADA";
   if (semOs) return venceu ? "NAO_REALIZADA" : "CANCELADA";
-  if (x.os!.status === "CONCLUIDA") return "NAO_REALIZADA"; // concluída sem este equipamento
+  if (x.os!.status === "CONCLUIDA") return "NAO_REALIZADA"; // concluída sem este equipamento, ou com ele não atendido
   return venceu && !x.os!.comecou ? "ATRASADA" : "PREVISTA";
+}
+
+/** Onde a visita (OS) do plano está */
+export type SituacaoVisita = "POR_VIR" | "EM_ANDAMENTO" | "ATRASADA" | "CONCLUIDA" | "CANCELADA";
+export const ROTULO_VISITA: Record<SituacaoVisita, string> = { POR_VIR: "Por vir", EM_ANDAMENTO: "Em andamento", ATRASADA: "Atrasadas", CONCLUIDA: "Concluídas", CANCELADA: "Canceladas" };
+
+const NAO_COMECOU = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"];
+
+/** `dia` e `hoje`: "AAAA-MM-DD". A OS que já começou não está atrasada nem por vir */
+export function situacaoDaVisita(status: string, dia: string | null, hoje: string): SituacaoVisita {
+  if (status === "CONCLUIDA" || status === "CANCELADA") return status;
+  if (!NAO_COMECOU.includes(status)) return "EM_ANDAMENTO";
+  return dia && dia < hoje ? "ATRASADA" : "POR_VIR";
 }
 
 export interface ContagemCumprimento {
@@ -66,6 +85,8 @@ export interface ExecucaoClassificada {
   dia: string;
   situacao: SituacaoExecucao;
   osId: string | null; osNumero: string | null; osStatus: string | null;
+  /** O que o técnico escreveu ao marcar o equipamento como não atendido */
+  naoAtendido?: string;
 }
 
 export interface CumprimentoDoPlano {
@@ -93,9 +114,11 @@ export function cumprimentoDoPlano(execucoes: ExecucaoExistente[], vigencia: { d
   for (const x of execucoes) {
     if (x.periodo < de || x.periodo > ate) continue;
     const situacao = situacaoDaExecucao(x, hoje);
+    const motivo = situacao === "NAO_REALIZADA" ? motivoNaoAtendido(x) : null;
     const c: ExecucaoClassificada = {
       execucaoId: x.id, cronogramaId: x.cronogramaId, equipamentoId: x.equipamentoId, periodo: x.periodo,
       dia: diaDaExecucao(x), situacao, osId: x.os?.id ?? null, osNumero: x.os?.numero ?? null, osStatus: x.os?.status ?? null,
+      ...(motivo ? { naoAtendido: motivo } : {}),
     };
     classificadas.push(c);
     somar(total, situacao);
@@ -112,9 +135,10 @@ export function cumprimentoDoPlano(execucoes: ExecucaoExistente[], vigencia: { d
   };
 }
 
-/** Por que não foi realizada: "OS cancelada", "OS concluída sem este equipamento" ou "OS excluída" */
-export function motivoNaoRealizada(x: Pick<ExecucaoClassificada, "osId" | "osStatus">): string {
+/** Por que não foi realizada: "equipamento não atendido", "OS cancelada", "OS concluída sem este equipamento" ou "OS excluída" */
+export function motivoNaoRealizada(x: Pick<ExecucaoClassificada, "osId" | "osStatus" | "naoAtendido">): string {
   if (!x.osId) return "OS excluída";
+  if (x.osStatus === "CONCLUIDA" && x.naoAtendido) return "equipamento não atendido";
   return x.osStatus === "CONCLUIDA" ? "OS concluída sem este equipamento" : "OS cancelada";
 }
 

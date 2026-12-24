@@ -16,7 +16,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
-  "/configuracoes/frivo-ia", "/configuracoes/historico", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
+  "/configuracoes/frivo-ia", "/configuracoes/historico", "/configuracoes/horario-comercial", "/configuracoes/feriados", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
   "/configuracoes/kits-material", "/configuracoes/locais-estoque", "/configuracoes/unidades-medida", "/configuracoes/marcadores", "/configuracoes/marcas", "/configuracoes/classificacoes", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa", "/configuracoes/nfe-produto",
   "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
   "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/produtos/etiquetas", "/configuracoes/qr-code",
@@ -46,7 +46,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/imprimir", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
   "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",
+  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos", "/solicitacoes",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
   "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/qrcode", "/veiculos/viagens",
 ];
