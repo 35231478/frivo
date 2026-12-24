@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const previa = await previaDoPeriodo(id, guard.session.user!.empresaId);
-  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(previa);
 }
 
@@ -26,7 +26,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const user = guard.session.user!;
   return responder(async () => {
     const r = await trazerDoPeriodo(id, user.empresaId, user.id);
-    if (!r) throw new (await import("@/lib/pmoc-ocorrencias-server")).ErroOcorrencia("PMOC não encontrado", 404);
+    if (!r) throw new (await import("@/lib/pmoc-ocorrencias-server")).ErroOcorrencia("PMOC não encontrado. Atualize a página.", 404);
     return r;
   });
 }

@@ -69,10 +69,10 @@ describe("PMOC: o alto da lista", () => {
     expect($("[data-novo-pmoc]")).toBeNull();
   });
 
-  it("Status, OS atrasadas e Inativos viram etiquetas; o X tira só aquele", async () => {
+  it("Situação, OS atrasadas e Inativos viram etiquetas; o X tira só aquele", async () => {
     nav.qs = "status=VENCENDO&atrasadas=1&inativos=1";
     await montar();
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Status: Vencendo em até 30 dias", "Só com OS atrasadas", "Com os inativos"]);
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Vencendo em até 30 dias", "Só com OS atrasadas", "Com os inativos"]);
     await clicar($("[data-tirar-etiqueta='atrasadas']"));
     expect(ultimaUrl()).not.toContain("atrasadas");
     expect(ultimaUrl()).toContain("status=VENCENDO");

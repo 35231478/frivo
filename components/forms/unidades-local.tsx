@@ -16,6 +16,7 @@ import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
 import { cn, comparaNatural } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -210,7 +211,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
   return (
     <div className="space-y-2">
       {ordenadas.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum outro local.</p>
+        <PrimeiraVez compacto frase="Nenhum outro local." data-enderecos-vazio />
       )}
 
       {ordenadas.length > 0 && (

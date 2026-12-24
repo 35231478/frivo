@@ -9,6 +9,8 @@
  * sem efeito), para não mudar o resultado de quem não os informa.
  */
 
+import { plural } from "@/lib/texto/plural";
+
 export type TipoAmbiente = "quarto" | "sala" | "cozinha" | "escritorio" | "loja" | "salao" | "galpao";
 
 export const TIPOS_AMBIENTE: { valor: TipoAmbiente; rotulo: string; comercial: boolean; basePorM2: number }[] = [
@@ -96,8 +98,8 @@ export function calcularAmbiente(e: EntradaAmbiente): ResultadoAmbiente {
   const equipamento = equipamentoDoAmbiente(btuRecomendado, comercial);
   const extras = [
     `${area} m² (${comercial ? "comercial" : "residencial"})`,
-    `${pessoas} pessoa(s)`,
-    ...(aparelhos ? [`${aparelhos} aparelho(s)`] : []),
+    plural(pessoas, "pessoa", "pessoas"),
+    ...(aparelhos ? [plural(aparelhos, "aparelho", "aparelhos")] : []),
     ...(e.solTarde ? ["sol da tarde"] : []),
     ...(e.cobertura ? ["cobertura"] : []),
   ].join(", ");

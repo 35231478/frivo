@@ -109,7 +109,7 @@ describe("Aguardando você", () => {
     expect(fat.valor).toMatch(/150,00$/);
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
     expect(ped).toMatchObject({ principal: "Pedido de compra", apoio: ["3 serviços sem pedido"], acao: "Enviar" });
-    expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Fim da vigência 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
+    expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Data de término: 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
   });
 
   it("VP-02: uma fatura em aberto mostra 'Vencimento'; com mais de uma, 'Próximo vencimento'", () => {

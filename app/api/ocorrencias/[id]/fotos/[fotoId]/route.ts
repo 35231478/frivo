@@ -15,8 +15,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (g.erro) return g.resposta;
   const { id, fotoId } = await params;
   const d = await detalheOcorrencia(g.ator.empresaId, id, g.ator.tipos);
-  if (!d?.fotos.some((f) => f.id === fotoId)) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+  if (!d?.fotos.some((f) => f.id === fotoId)) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   const foto = await prisma.fotoAtendimento.findFirst({ where: { id: fotoId, empresaId: g.ator.empresaId }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
-  if (!foto) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+  if (!foto) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   return respostaFotoAtendimento(g.ator.empresaId, foto, { miniatura: req.nextUrl.searchParams.get("tam") === "mini" });
 }

@@ -18,6 +18,7 @@ import { Disponivel } from "@/components/orcamento/estoque-margem";
 import type { SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
 import { totalDaConta } from "@/lib/arredondar";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const uid = () => Math.random().toString(36).slice(2);
 const sinal = (v: number) => (v > 0 ? `+${formatarMoeda(v)}` : v < 0 ? `−${formatarMoeda(-v)}` : formatarMoeda(0));
@@ -113,8 +114,8 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
     if (!produtoId) return;
     setCarregando(true); setErro("");
     try {
-      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material." });
-      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material."); return; }
+      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material. Tente de novo." });
+      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material. Tente de novo."); return; }
       onChange({ materiais: [...ms, { ...d.material, id: uid() }] });
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
@@ -148,7 +149,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
       {aberto && (
         <div className="px-2 pb-2 space-y-1.5" data-planilha-materiais>
           {erro && <p role="alert" className="text-xs text-atrasado-texto">{erro}</p>}
-          {ms.length === 0 ? <p className="text-xs text-ink-subtle italic px-1" data-sem-materiais>Nenhum material.</p> : (
+          {ms.length === 0 ? <PrimeiraVez compacto frase="Nenhum material." data-sem-materiais /> : (
             <div className="rounded border border-surface-border bg-white text-xs" role="table" aria-label="Materiais do serviço">
               <div role="row" className={cn("hidden sm:grid gap-x-2 border-b border-surface-border bg-surface-alt px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted", colunas)}>
                 <span role="columnheader">Material</span>

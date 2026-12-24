@@ -23,6 +23,7 @@ import {
 } from "@/lib/relatorios/montador";
 import { API_MONTADO, ROTULO_BASE, URL_MONTADO, type ModeloRelatorio } from "@/lib/relatorios/modelos";
 import type { Base } from "@/lib/relatorios/fontes";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MontadoViewProps {
   modelo: ModeloRelatorio;
@@ -169,7 +170,7 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
           </>
         )}>
         {quadro.registros === 0 ? (
-          <p className="px-3 py-10 text-center text-sm text-ink-muted" data-vazio>Nenhum registro no período.</p>
+          <SemResultado periodo frase="Nenhum registro no período." data-vazio />
         ) : (
           <table className="min-w-full text-sm">
             <thead className={CABECALHO_PRESO}>

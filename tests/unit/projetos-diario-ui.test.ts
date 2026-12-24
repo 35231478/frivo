@@ -120,7 +120,7 @@ describe("o diário de obra", () => {
   it("vazio: a mensagem; trocar o período pede de novo; o período recusado cai no campo", async () => {
     respostas[`GET ${URL_D}`] = { status: 200, corpo: { dias: [] } };
     await abrir(PROJETO(), permissoesTotais(), "diario", false);
-    expect(texto($("[data-diario-vazio]"))).toBe("Nenhum registro no período.");
+    expect(texto($("[data-diario-vazio]"))).toBe("Nenhum registro no período.Escolha outro período.");
     respostas["GET /api/projetos/p1/diario?de=2026-12-01&ate=2026-11-01"] = { status: 400, corpo: { erro: "Período inválido.", campos: { ate: "Período inválido." } } };
     await digitar($("[data-periodo-diario] input[aria-label='Fim do período']"), "01/11/2026");
     expect(pedidos.map((p) => p.url)).toContain("/api/projetos/p1/diario?de=2026-12-01&ate=2026-11-01");

@@ -302,7 +302,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar a anotação.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar a anotação. Tente de novo.", "erro"); return; }
       // As imagens sobem depois: a anotação já está salva e nunca se perde por causa de uma imagem
       let falhou: string | null = null;
       let falhas = 0;
@@ -361,7 +361,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
     const ok = await confirmar({ titulo: "Tirar a imagem?", mensagem: "A imagem sai desta anotação.", confirmarTexto: "Tirar", perigo: true });
     if (!ok) return;
     const r = await fetch(urlDaImagem(anotacaoId, imagemId), { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível tirar a imagem.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível tirar a imagem. Tente de novo.", "erro"); return; }
     await carregar();
   }
 
@@ -369,7 +369,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
     const r = await fetch(`/api/anotacoes/${id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
     }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível mudar o status.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação. Tente de novo.", "erro"); return; }
     setAberto(null);
     await carregar();
   }

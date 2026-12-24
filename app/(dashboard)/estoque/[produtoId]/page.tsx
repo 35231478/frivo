@@ -20,9 +20,10 @@ import { BarraExtrato } from "@/components/estoque/estoque-barra";
 import { RecalcularSaldo } from "@/components/estoque/recalcular-saldo";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { PrecoVenda } from "@/components/estoque/preco-venda";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Histórico de movimentações" };
 
@@ -151,11 +152,9 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         <div className="card overflow-hidden">
           <ConteudoUrl>
           {movimentacoes.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm font-medium text-ink">{filtrado ? "Nenhuma movimentação com esses filtros" : "Nenhuma movimentação ainda"}</p>
-              <p className="text-xs text-ink-muted">{filtrado ? "Mude o período ou os filtros." : podeLancar ? "Use Nova movimentação para a primeira entrada." : "Quando houver entradas ou saídas, elas aparecem aqui."}</p>
-              {filtrado && <LimparBuscaUrl />}
-            </div>
+            filtrado
+              ? <SemResultado busca={busca} periodo={periodo.tipo !== "todos"} />
+              : <PrimeiraVez frase="Nenhuma movimentação registrada." texto={podeLancar ? "A primeira entrada sai em Nova movimentação." : undefined} />
           ) : (
             <>
               <ul className="md:hidden divide-y divide-surface-border" data-cartoes>

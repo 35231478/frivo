@@ -15,6 +15,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface SituacaoContratosViewProps {
   periodo: PeriodoTela;
@@ -75,8 +76,8 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>
-          {nada ? "Nenhum contrato com cobrança no período." : "Nenhum contrato nesta situação."}
+        <div className="card">
+          {nada ? <SemResultado periodo frase="Nenhum contrato com cobrança no período." data-vazio /> : <SemResultado frase="Nenhum contrato nesta situação." data-vazio />}
         </div>
       ) : (
         <div {...quadro.cartao} data-tabela-situacao-contratos>

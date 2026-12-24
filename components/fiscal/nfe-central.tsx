@@ -19,7 +19,7 @@ import {
 import { useState } from "react";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
-import { CampoBusca, ListaVazia, Paginacao } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -36,12 +36,13 @@ import { formatarDocumento } from "@/lib/documento";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloNumeroNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
+import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { toast } from "@/components/ui/avisos";
 import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
 import { ORIGEM_DEVOLUCAO, podeDevolverNfe } from "@/lib/nfe/devolucao-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** O filtro "Situação" (Mais filtros): os grupos dos cartões e os de dentro de Pendentes */
 const SITUACOES: { id: GrupoNfe; rotulo: string }[] = [
@@ -85,7 +86,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
     try {
       const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação. Tente de novo.", "erro"); return; }
       toast("Situação atualizada.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
@@ -97,7 +98,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
     try {
       const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}/devolucao`, { method: "PUT" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast([d?.erro ?? "Não foi possível enviar de novo.", ...(d?.pendencias ?? []).slice(0, 2).map((p: { texto: string }) => p.texto)].join(" "), "erro"); return; }
+      if (!r.ok) { toast([d?.erro ?? "Não foi possível enviar de novo. Tente de novo.", ...(d?.pendencias ?? []).slice(0, 2).map((p: { texto: string }) => p.texto)].join(" "), "erro"); return; }
       toast("Devolução enviada de novo. Aguardando a SEFAZ.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
@@ -155,7 +156,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 
       <div className="card overflow-hidden">
         {emAberto ? <ListaEmAberto dados={dados} onVoltar={() => navegar({ situacao: null })} /> : dados.notas.length === 0 ? (
-          <ListaVazia mensagem={`Nenhuma NF-e em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}`} busca={filtros.q || undefined} onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
+          filtros.q ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma NF-e em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
         ) : (
           <>
             <div data-tabela-rolagem>
@@ -398,7 +399,7 @@ function ListaEmAberto({ dados, onVoltar }: { dados: DadosCentralNfe; onVoltar: 
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden />Ver as notas
         </button>
       </div>
-      {!dados.pendentes.length ? <ListaVazia mensagem="Nenhum orçamento aprovado com produtos sem NF-e" /> : (
+      {!dados.pendentes.length ? <PrimeiraVez frase="Nenhum orçamento aprovado com produtos sem NF-e." /> : (
         <ul className="divide-y divide-surface-border" data-pendentes-nfe>
           {dados.pendentes.map((o) => (
             <li key={o.id} className="p-3 flex flex-wrap items-center justify-between gap-2" data-pendente={o.id}>

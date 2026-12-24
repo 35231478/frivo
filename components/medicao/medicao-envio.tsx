@@ -27,7 +27,7 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
   // Pelo portal, a impressão também diz Fatura (PC2-12)
   const printUrl = soImprimir ? `/medicao/${token}/imprimir?origem=${ORIGEM_PORTAL}` : `/medicao/${token}/imprimir`;
 
-  const assunto = `${referenciaNota({ numero, avulsa })} — ${empresaNome}`;
+  const assunto = `${referenciaNota({ numero, avulsa })} · ${empresaNome}`;
   const ola = saudacao();
   const corpo = avulsa
     ? `${ola}\n\nSegue a fatura nº ${numeroFatura(numero)}:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`

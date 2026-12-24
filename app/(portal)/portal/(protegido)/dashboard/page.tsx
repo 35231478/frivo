@@ -17,7 +17,7 @@ import { planosDoPortal } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
 import { emAndamento, itensAguardando, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
 import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada, ultimaVisitaDoCliente } from "@/lib/portal/inicio-server";
-import { diaBR, PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { diaBR, PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -29,8 +29,9 @@ import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-serve
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Início" };
+export const metadata: Metadata = { title: "Portal · Início" };
 export const dynamic = "force-dynamic";
 
 const ABERTOS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
@@ -165,7 +166,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
       {nada && (
         <div className="bg-white rounded-card border border-surface-border shadow-card">
-          <PortalVazio icone={CalendarDays} titulo="Nenhuma pendência" />
+          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência." />
         </div>
       )}
 

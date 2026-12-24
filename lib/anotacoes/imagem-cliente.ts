@@ -56,7 +56,7 @@ export async function enviarImagem(anotacaoId: string, img: ImagemPronta): Promi
     const r = await fetch(`/api/anotacoes/${encodeURIComponent(anotacaoId)}/imagens`, { method: "POST", body: fd });
     if (r.ok) return { ok: true };
     const d = await r.json().catch(() => ({}));
-    return { ok: false, erro: d.erro ?? "Não foi possível anexar a imagem." };
+    return { ok: false, erro: d.erro ?? "Não foi possível anexar a imagem. Tente de novo." };
   } catch {
     return { ok: false, erro: "Sem conexão. Tente de novo." };
   }

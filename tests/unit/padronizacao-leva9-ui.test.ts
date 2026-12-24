@@ -103,9 +103,9 @@ describe("fechar e reabrir o mês avisam por toast", () => {
   it("fechar recusado pelo servidor: o erro fica no diálogo, sem toast e sem fechar a tela", async () => {
     await abrirFechamento();
     await clicar("[data-fechar]");
-    responder("POST /api/desempenho/fechamentos", { erro: "Sem permissão para esta ação" }, 403);
+    responder("POST /api/desempenho/fechamentos", { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar("[data-confirmar-fechar]");
-    expect(texto($("[data-erro-fechar]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-fechar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.toasts).toEqual([]);
     expect($("[data-modal-fechar]")).not.toBeNull();
   });
@@ -179,9 +179,9 @@ describe("a revisão avisa e pergunta", () => {
 
   it("erro do servidor ao excluir: fica na tela, sem toast", async () => {
     await abrirRevisao();
-    responder("DELETE /api/desempenho/penalidades/pe1", { erro: "Sem permissão para esta ação" }, 403);
+    responder("DELETE /api/desempenho/penalidades/pe1", { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar("[data-excluir]");
-    expect(texto($("[data-erro-revisao]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-revisao]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.toasts).toEqual([]);
   });
 });

@@ -80,7 +80,7 @@ describe("E3 — Compras dentro da OS / orçamento / obra", () => {
     respostas["GET /api/pedidos-compra?ordemServicoId=os1"] = { status: 200, corpo: [] };
     await secao({ ordemServicoId: "os1" }, montarPermissoes({ ordens: ["visualizar"], compras: ["visualizar"] }));
     expect($("[data-solicitar-compra]")).toBeNull();
-    expect(txt(caixa)).toContain("Nenhum pedido de compra para este registro.");
+    expect(txt(caixa)).toContain("Nenhum pedido de compra.");
 
     await secao({ ordemServicoId: "os1" }, montarPermissoes({ ordens: ["visualizar", "editar"] }));
     expect($("[data-solicitar-compra]")).toBeTruthy();
