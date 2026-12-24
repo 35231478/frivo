@@ -211,7 +211,7 @@ function AvisoDoConvite({ convite, empresaNome, onFechar }: { convite: Convite; 
           : <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-ok-texto" aria-hidden />}
         <span>
           {!link && reativado
-            ? <>Acesso de <strong>{contador.nome}</strong> reativado. Ele entra com a senha que já tinha (ou pelo “Esqueci minha senha”).</>
+            ? <>Acesso de <strong>{contador.nome}</strong> reativado. A senha é a mesma de antes, ou uma nova pelo “Esqueci minha senha”.</>
             : emailEnviado
               ? <>Convite enviado para <strong>{contador.email}</strong>. O link vale até {formatarDataHora(expiraEm)}.</>
               : <>O e-mail não saiu{erroEmail ? ` (${erroEmail.replace(/\.+$/, "")})` : ""}. Copie o link e mande para {contador.nome}; ele vale até {formatarDataHora(expiraEm)}.</>}
