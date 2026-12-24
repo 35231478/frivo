@@ -9,16 +9,16 @@ import { PENDENCIAS, type AreaComPendencias, type AreaPendencia, type IconePende
 import type { AvisoDoNumero } from "@/lib/alertas/lidos";
 import { hrefChecklistsComAlertas, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
-import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { AVISO_PEDIDO_PARADO, urlDoAvisoOs, type AvisoDaLista } from "@/lib/listas/avisos-os";
 
 export const CHAVE_DISPENSADOS = "sino:dispensados";
 
 type Contagem = Partial<Record<string, unknown>>;
 /** Com área, o alerta pede ação: fica na área dele em Pendências e entra no total. Sem área, só informa (Outros alertas) */
 interface DefSoNoSino { rotulo: string; href: string | ((d: Contagem) => string); area?: AreaPendencia; tom?: TomPendencia; icone?: IconePendencia }
-/** O aceite e a avaliação: uma OS só abre a OS; várias, a lista com as mesmas OS do número (/ordens?aviso=…), como no sino */
-const hrefOs = (campo: string, id: string, aviso: string) => (d: Contagem) =>
-  umOuLista(Number(d[campo]) || 0, d[id] as string | null | undefined, (os) => `/ordens/${os}`, `/ordens?aviso=${aviso}&periodo=todos`);
+/** Como no sino: uma OS só abre ela; mais de uma, a lista com as mesmas OS do número (lib/listas/avisos-os) */
+const hrefOs = (campo: string, idDaOs: string, aviso: AvisoDaLista, ordem = "") => (d: Contagem) =>
+  umOuLista(Number(d[campo]) || 0, d[idDaOs] as string | null | undefined, (id) => `/ordens/${id}`, urlDoAvisoOs(aviso) + ordem);
 
 /**
  * Os alertas que só o sino mostra (os outros estão no catálogo de Pendências): o rótulo é o do sino
@@ -42,7 +42,7 @@ export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendiment
   pmocsExpirados: { rotulo: "PMOC expirados", area: "operacao", tom: "atrasado", icone: "pmoc", href: "/pmoc?status=EXPIRADO" },
   separacoesPendentes: { rotulo: "OS com material a separar", area: "estoque", tom: "acento", icone: "estoque", href: "/estoque/separacao" },
   devolucoesPendentes: { rotulo: "OS com material a devolver", area: "estoque", tom: "atencao", icone: "estoque", href: "/estoque/devolucao" },
-  pedidosAtrasados: { rotulo: "Pedido do cliente atrasado", area: "financeiro", tom: "atencao", icone: "pedidoCliente", href: `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc` },
+  pedidosAtrasados: { rotulo: "Pedido do cliente atrasado", area: "financeiro", tom: "atencao", icone: "pedidoCliente", href: hrefOs("pedidosAtrasados", "pedidoAtrasadoOsId", AVISO_PEDIDO_PARADO, "&sort=criadoEm&dir=asc") },
   nfPedidos: { rotulo: "NF chegou nos seus pedidos", href: "/compras/pedidos?periodo=todos" },
   prazosVencidos: { rotulo: "Etapas com prazo vencidas", area: "operacao", tom: "atrasado", icone: "atrasada", href: "/ordens/etapas?status=ATRASADO" },
   etapasVencendoHoje: { rotulo: "Etapas vencendo hoje", area: "operacao", tom: "atencao", icone: "atrasada", href: "/ordens/etapas?status=VENCE_HOJE" },
