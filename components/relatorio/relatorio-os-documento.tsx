@@ -21,6 +21,8 @@ import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
+import { topoDaOs } from "@/lib/relatorio-os/topo-os";
+import { ContagemDaOs, ForaDoNormal, IndiceDaOs } from "@/components/relatorio/topo-da-os";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
 /**
@@ -47,6 +49,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
+  const topo = topoDaOs(d, ve);
   // DOC-20: linha para assinar só de quem existe e ainda não assinou (sem RT, sem a linha do RT)
   // Um bloco só (23/12), com todas as assinaturas lado a lado: as dos formulários, a aprovação, o aceite, a do RT, a de
   // quem executou. A linha em branco do cliente só quando ninguém do cliente assinou (assinaturaDoCliente).
@@ -86,8 +89,11 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           {/* Parte 7: o Resumo da OS (IA ou à mão), como no Field; a contagem fica embaixo */}
           {d.resumoOs && <p className="text-sm text-ink mt-0.5 whitespace-pre-wrap" data-resumo-os-relatorio>{d.resumoOs}</p>}
           {d.resultado.texto && <p className={d.resumoOs ? "text-xs text-ink-muted mt-1.5" : "text-sm text-ink mt-0.5"}>{resultadoNoIdioma(d.resultado, idioma)}</p>}
+          <ContagemDaOs topo={topo} idioma={idioma} />
         </section>
       )}
+      {ve("resultado") && <ForaDoNormal topo={topo} idioma={idioma} />}
+      {ve("resultado") && <IndiceDaOs topo={topo} idioma={idioma} />}
 
       {/* ── A25: previsto x vinculado (só quando a OS tem previsto e ele é diferente dos vinculados) ── */}
       {ve("previstoVinculado") && d.previstoVinculado && (
