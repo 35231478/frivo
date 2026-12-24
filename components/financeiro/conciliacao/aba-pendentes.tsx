@@ -222,7 +222,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
-              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
             {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
           </div>

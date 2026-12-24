@@ -76,6 +76,7 @@ export function AtalhosTeclado() {
             <ul className="divide-y divide-surface-border">
               <li className="flex items-center justify-between py-2" data-atalho-busca><span className="text-ink">Pesquisar no sistema</span><span className="inline-flex items-center gap-1"><Tecla>Ctrl</Tecla>+<Tecla>K</Tecla></span></li>
               <li className="flex items-center justify-between py-2"><span className="text-ink">Ir para a busca da lista</span><Tecla>/</Tecla></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Da busca para as linhas da lista</span><span className="inline-flex items-center gap-1"><Tecla>↓</Tecla><Tecla>↑</Tecla></span></li>
               <li className="flex items-center justify-between py-2"><span className="text-ink">Esta lista de atalhos</span><Tecla>?</Tecla></li>
             </ul>
           </section>
