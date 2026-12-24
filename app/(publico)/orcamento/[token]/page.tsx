@@ -97,7 +97,7 @@ export default async function OrcamentoPublicoPage({
           <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
-            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors"
           >
             <Printer className="w-4 h-4" /> Imprimir / PDF
           </Link>
