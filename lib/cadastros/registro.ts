@@ -274,6 +274,10 @@ export interface DefCadastro {
    * vista e formulário em tela cheia (components/cadastros/cadastro-padrao)
    */
   padraoContaAzul?: boolean;
+  /** O título da coluna da situação, quando o Conta Azul usa outro (Serviços: Status) */
+  tituloSituacao?: string;
+  /** A coluna da situação aparece em todas as abas, e não só em Todos (Locais de estoque, como no Conta Azul) */
+  situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
@@ -766,7 +770,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
     // Como no Conta Azul: Ações na linha, cadastro em tela cheia, Clonar e Excluir (só sem uso)
-    visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, soComCusto: ["valorCusto"],
+    visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, tituloSituacao: "Status", soComCusto: ["valorCusto"],
     editarNaLista: { nome: "nome", codigo: "codigo", valorCusto: "valorCusto", valorPadrao: "valorPadrao" },
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
@@ -801,10 +805,10 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "observacaoFiscal", label: "Observação fiscal", tipo: "textarea", grupo: "Outros tributos" },
     ],
     colunas: [
-      { key: "nome", label: "Nome", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
+      { key: "nome", label: "Nome do serviço", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
       { key: "tipo", label: "Tipo", rotulos: LABEL_TIPO_SERVICO, ordenar: "tipo" },
       { key: "valorCusto", label: "Valor de custo (R$)", formato: "moeda", ordenar: "valorCusto" },
-      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
       { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116", oculta: true },
@@ -1115,7 +1119,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },

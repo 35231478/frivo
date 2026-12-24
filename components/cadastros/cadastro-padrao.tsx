@@ -667,7 +667,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                   classe: "truncate",
                 })),
                 // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
-                ...((aba === "todos" || contaAzul) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                ...((aba === "todos" || contaAzul || def.situacaoSempre) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: def.tituloSituacao ?? "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 // No cabeçalho de lista, só o Editar (como no Field): a coluna estreita, com o título "Editar"
                 contaAzul
