@@ -176,6 +176,9 @@ describe("uma página só, na ordem da venda", () => {
     expect($$(seletor).map((e) => e.getAttribute("data-bloco-recolhido") ?? marcas.find((m) => e.hasAttribute(m)))).toEqual([
       ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas",
     ]);
+    // Número antes do cliente, como no Conta Azul
+    const rotulos = $$("[data-informacoes-contrato] label").map((l) => l.textContent!.replace("*", "").trim());
+    expect(rotulos.findIndex((r) => r.startsWith("Número do contrato"))).toBeLessThan(rotulos.findIndex((r) => r.startsWith("Cliente")));
     for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
     const t = pagina().textContent!;
     for (const campo of ["Cliente", "Número do contrato", "Repetir venda a cada", "Data de início", "Dia da geração das vendas", "Data da primeira venda", "Término", "Data de término",

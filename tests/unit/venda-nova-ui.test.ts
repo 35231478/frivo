@@ -110,6 +110,9 @@ describe("a tela muda com o tipo", () => {
     expect(campos().some((c) => c.startsWith("Validade"))).toBe(true);
     expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
     expect($("[data-vendedor-venda]")).not.toBeNull();
+    // Categoria, centro de custo e vendedor, nesta ordem; as Informações fiscais já abertas
+    expect(campos().filter((c) => /^(Categoria financeira|Centro de custo|Vendedor)/.test(c)).map((c) => c.split(" ")[0])).toEqual(["Categoria", "Centro", "Vendedor"]);
+    expect($<HTMLDetailsElement>("[data-bloco-recolhido=informacoes-fiscais]")!.open).toBe(true);
     // A ordem do Conta Azul: tipo, situação, número, cliente e data
     expect(campos().slice(0, 7).filter((c) => /^(Situação|Número|Cliente|Data)/.test(c)).map((c) => c.split(" ")[0])).toEqual(["Situação", "Número", "Cliente", "Data"]);
 
