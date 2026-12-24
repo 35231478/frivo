@@ -720,7 +720,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "unidadeUso", secao: SECAO_ESTOQUE, label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO], unidadeDaEmpresa: true,
         ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
       },
-      { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
+      { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Na unidade do estoque. Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
       { key: "conversoesCompra", label: GRUPO_CONVERSAO, tipo: "estruturado", grupo: GRUPO_CONVERSAO },
       { key: "profundidadeCm", grupo: GRUPO_MEDIDAS, label: "Profundidade (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "larguraCm", grupo: GRUPO_MEDIDAS, label: "Largura (cm)", tipo: "numero", placeholder: "0,00" },
