@@ -15,9 +15,9 @@ export async function empresaComecouAgora(empresaId: string): Promise<boolean> {
 }
 
 async function contar(empresaId: string, email: string | null | undefined): Promise<ContagemPrimeirosPassos> {
-  const [empresa, colaboradores, logins, orcamento, aguardandoAprovacao, os, visita, osSemVisita, concluida, recebida] = await Promise.all([
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, endereco: true, cidade: true } }),
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true, email: { not: null } }, select: { email: true }, take: 200 }),
+  const [empresa, colaboradores, logins, orcamento, aguardandoAprovacao, os, visita, osSemVisita, concluida, osACobrar, recebida] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, endereco: true, cidade: true, logo: true } }),
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, orderBy: { criadoEm: "asc" }, select: { id: true, email: true, tipoEquipe: true }, take: 200 }),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { email: true }, take: 200 }),
     prisma.orcamento.findFirst({ where: { empresaId }, select: { id: true } }),
     prisma.orcamento.findFirst({ where: { empresaId, status: { in: ["RASCUNHO", "ENVIADO"] } }, orderBy: { criadoEm: "asc" }, select: { id: true } }),
@@ -25,16 +25,21 @@ async function contar(empresaId: string, email: string | null | undefined): Prom
     prisma.atividadeOs.findFirst({ where: { empresaId, OR: [{ dataAgendada: { not: null } }, { iniciadaEm: { not: null } }] }, select: { id: true } }),
     prisma.ordemServico.findFirst({ where: { empresaId, status: { in: ["ABERTA", "AGUARDANDO_ATENDIMENTO"] }, atividades: { none: { dataAgendada: { not: null } } } }, orderBy: { criadoEm: "asc" }, select: { id: true } }),
     prisma.ordemServico.findFirst({ where: { empresaId, status: "CONCLUIDA" }, select: { id: true } }),
+    prisma.ordemServico.findFirst({ where: { empresaId, status: "CONCLUIDA", contratoId: null, emGarantia: false, medicaoItens: { none: { medicao: { status: { not: "CANCELADA" } } } } }, orderBy: { criadoEm: "asc" }, select: { id: true } }),
     prisma.contaReceberRecebimento.findFirst({ where: { empresaId }, select: { id: true } }),
   ]);
   const minusculo = (s: string | null) => (s ?? "").trim().toLowerCase();
   const comLogin = new Set(logins.map((u) => minusculo(u.email)));
   const eu = minusculo(email ?? null);
+  const semLogin = colaboradores.find((t) => t.tipoEquipe === "CAMPO" && !comLogin.has(minusculo(t.email)));
+  const faltaNaEmpresa = ([["nome", "razão social"], ["cnpj", "CNPJ"], ["endereco", "endereço"], ["cidade", "cidade"]] as const)
+    .filter(([k]) => !preenchido(empresa?.[k])).map(([, r]) => r);
   return {
-    dadosEmpresa: preenchido(empresa?.nome) && preenchido(empresa?.cnpj) && preenchido(empresa?.endereco) && preenchido(empresa?.cidade),
+    dadosEmpresa: !faltaNaEmpresa.length, faltaNaEmpresa, temLogo: preenchido(empresa?.logo),
     comApp: colaboradores.some((t) => comLogin.has(minusculo(t.email))),
+    semConvite: semLogin ? { id: semLogin.id } : null,
     euAtendo: !!eu && colaboradores.some((t) => minusculo(t.email) === eu),
-    orcamento, aguardandoAprovacao, osSemVisita, temOs: !!os, temVisita: !!visita, osConcluida: !!concluida, recebeu: !!recebida,
+    orcamento, aguardandoAprovacao, osSemVisita, temOs: !!os, temVisita: !!visita, osConcluida: !!concluida, osACobrar, recebeu: !!recebida,
   };
 }
 
@@ -49,6 +54,7 @@ export async function carregarPrimeirosPassos(u: UsuarioDaSessao & { email?: str
   const podeAqui = (m: string, a: string) => pode(u.permissoes, m, a as never, u.role ?? undefined);
   return resumirPrimeirosPassos(montarPrimeirosPassos(c, {
     equipe: podeAqui("equipes", "gerenciar"),
+    acesso: podeAqui("configuracoes", "gerenciar"),
     orcamentos: empresaTemModulo(desligados, "orcamentos") && podeAqui("orcamentos", "criar"),
     ordens: podeAqui("ordens", "criar"),
     financeiro: empresaTemModulo(desligados, "financeiro") && podeAqui("financeiro", "contasReceber"),
