@@ -33,7 +33,8 @@ e-mails. A varredura anterior está em `docs/varredura/portal-cliente-17-12.md`.
 | PC3-13 | Recusar orçamento | Motivos rápidos pequenos para o dedo | 44 px no celular | Orçamento |
 | PC3-14 | E-mail e WhatsApp do orçamento | Só citavam aprovar e recusar | Citam também o pedido de ajuste | Orçamento |
 | PC3-15 | Relatório da OS e confirmação | "Documento eletrônico · Frivo" no rodapé | "Documento eletrônico" | Orçamento |
-| PC3-16 | Portal no celular | Botões menores que 44 px (Sair, abas, links de pessoas, PDF e XML) | 44 px | Entrada e Faturas |
+| PC3-16 | Portal e links no celular | Botões menores que 44 px (Sair, abas, filtro de local, links dos quadros e de pessoas, PDF e XML, Imprimir, idioma, Ver mais) | 44 px | Todos |
+| PC3-17 | Topo dos e-mails | O logo escuro sumia sobre a cor da empresa | Fundo branco atrás do logo | E-mails |
 
 ## O que confere
 
