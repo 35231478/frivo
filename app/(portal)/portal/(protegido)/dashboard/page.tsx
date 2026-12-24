@@ -30,6 +30,7 @@ import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { oQueApareceNoInicio } from "@/lib/portal/inicio-vazio";
 
 export const metadata: Metadata = { title: "Portal · Início" };
 export const dynamic = "force-dynamic";
@@ -172,7 +173,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
       {nada && (
         <div className="bg-white rounded-card border border-surface-border shadow-card">
-          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência." />
+          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência."
+            texto={oQueApareceNoInicio({ chamados: verChamados, visitas: !!permissoes.verOS, orcamentos: !!filtroOrcamentos, faturas: !!permissoes.verFinanceiro })} />
         </div>
       )}
 
