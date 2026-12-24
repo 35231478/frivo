@@ -62,7 +62,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, podePedirConvite, convite, 
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-5" noValidate>
       <div>
         {/* O gerenciador de senhas do aparelho guarda a senha com o e-mail certo */}
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}

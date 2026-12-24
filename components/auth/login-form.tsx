@@ -10,6 +10,7 @@ import { loginSchema, type LoginInput } from "@/lib/validations";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { MSG_SESSAO_EXPIRADA } from "@/lib/acesso/sem-sessao";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
+import { CHAVE_EMAIL_DO_LOGIN } from "@/lib/acesso/senha";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -69,8 +70,17 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: emailFixo ?? searchParams.get("email") ?? "" }, shouldFocusError: false });
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: emailFixo ?? "" }, shouldFocusError: false });
+  useEffect(() => {
+    if (!senhaDefinida) return;
+    try {
+      const email = sessionStorage.getItem(CHAVE_EMAIL_DO_LOGIN);
+      if (email) setValue("email", email);
+      sessionStorage.removeItem(CHAVE_EMAIL_DO_LOGIN);
+    } catch { /* sem storage */ }
+  }, [senhaDefinida, setValue]);
   // ERRO NO CAMPO: o e-mail/senha mal digitados ficam no campo; e-mail ou senha errados (o servidor não diz qual,
   // para não revelar se a conta existe) e o bloqueio ficam na faixa do topo
   const erros = useErrosDoFormulario({ rhf: errors });
@@ -140,7 +150,7 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
   if (segundaEtapa) {
     return (
       <ErrosDoFormulario valor={errosCodigo}>
-      <form ref={errosCodigo.ref} onSubmit={(e) => { e.preventDefault(); void enviarCodigo(); }} className="space-y-5" noValidate data-segunda-etapa>
+      <form ref={errosCodigo.ref} method="post" onSubmit={(e) => { e.preventDefault(); void enviarCodigo(); }} className="space-y-5" noValidate data-segunda-etapa>
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-6 h-6 text-primary-600 shrink-0 mt-0.5" aria-hidden />
           <div>
@@ -200,9 +210,10 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
     );
   }
 
+  // method="post": antes de o JavaScript carregar, o navegador envia sozinho, e no padrão (get) a senha iria no endereço
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={handleSubmit(onSubmit, () => erros.focar())} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={handleSubmit(onSubmit, () => erros.focar())} className="space-y-5" noValidate>
       {senhaDefinida && !erro && (
         <div className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-center gap-2" role="status">
           <AlertCircle className="w-4 h-4 shrink-0" />

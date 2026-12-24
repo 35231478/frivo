@@ -20,3 +20,6 @@ export function problemaSenha(senha: string): string | null {
   if (!/\d/.test(senha)) return "A senha precisa ter pelo menos um número.";
   return null;
 }
+
+/** O e-mail de quem acabou de criar a senha, para a tela de login: guardado só nesta aba, nunca no endereço */
+export const CHAVE_EMAIL_DO_LOGIN = "frivo:email-do-login";

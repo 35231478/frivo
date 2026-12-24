@@ -208,7 +208,20 @@ describe("definir senha pelo link de recuperação", () => {
     await digitar(senha, "Nina-senha-7");
     await digitar(confirmar, "Nina-senha-7");
     await enviar();
-    expect(nav.push).toEqual(["/login?senha=definida&email=nina%40x.com"]);
+    // O e-mail segue só nesta aba, nunca no endereço, e a tela de login já o mostra
+    expect(nav.push).toEqual(["/login?senha=definida"]);
+    act(() => root.unmount());
+    caixa.remove();
+    nav.sp = new URLSearchParams("senha=definida");
+    await montar(async () => createElement((await import("@/components/auth/login-form")).LoginForm));
+    expect($<HTMLInputElement>('input[type="email"]')!.value).toBe("nina@x.com");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("a tela de login não preenche o e-mail pelo endereço", async () => {
+    nav.sp = new URLSearchParams("email=nina@x.com");
+    await montar(async () => createElement((await import("@/components/auth/login-form")).LoginForm));
+    expect($<HTMLInputElement>('input[type="email"]')!.value).toBe("");
   });
 
   it("link vencido: mostra o erro e “Pedir um novo link”", async () => {
