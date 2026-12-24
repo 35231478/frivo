@@ -29,6 +29,7 @@ const itau = vi.hoisted(() => ({
   avisos: [] as any[],
   hosts: new Set<string>(),
   recusarToken: false,
+  consultaFora: false,
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("https", async () => {
@@ -53,6 +54,7 @@ vi.mock("https", async () => {
       return [204, null];
     }
     if (host === "secure.api.cloud.itau.com.br" && caminho.startsWith("/boletoscash/v2/boletos?")) {
+      if (itau.consultaFora) return [503, { mensagem: "Serviço indisponível" }];
       const q = new URLSearchParams(caminho.split("?")[1]);
       const nn = q.get("nosso_numero")!;
       if (!(nn in itau.situacao)) return [404, { mensagem: "Boleto não encontrado" }];
@@ -184,6 +186,7 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(itau.avisos).toHaveLength(0); // modo teste não registra aviso
     const id = await novaConta();
     const r = await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2026-12-28" });
+    expect([r.status, r.json.teste]).toEqual([409, true]); // a janela mostra como aviso; ninguém conta como emitido
     expect(r.json.erro).toMatch(/^Itaú em modo teste: o banco conferiu este boleto e ele está certo, mas não foi registrado/);
     const [e] = chamadasA("api.itau.com.br/cash_management/v2/boletos", "POST");
     expect(e.corpo.data).toMatchObject({ etapa_processo_boleto: "validacao", beneficiario: { id_beneficiario: "150000572639" },
@@ -237,6 +240,40 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(Number((await integ()).nossoNumeroProximo)).toBe(antes + 20);
   });
 
+  it("pago a menor: entra só o que o banco recebeu, o resto fica em aberto e outra conferência não recebe de novo", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, {});
+    const nn = (await conta(id)).boletoNossoNumero;
+    itau.situacao[nn] = "Paga"; itau.pagamento[nn] = { valor: "000000000000065000", data: "2026-12-27" };
+    const { conferirBoletoDaConta } = await import("@/lib/financeiro/boleto-conferir-server");
+    await conferirBoletoDaConta("e1", id);
+    await conferirBoletoDaConta("e1", id);
+    const c = await conta(id);
+    expect(c).toMatchObject({ status: "A_RECEBER", boletoStatus: "PAGO" });
+    expect(Number(c.valorRecebido)).toBe(650);
+    expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta), Number(r.desconto), r.origem, r.contaBancariaId])).toEqual([[650, 0, 0, "BOLETO", "kItau"]]);
+    const ev = await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: id, tipo: "RECEBIMENTO_PARCIAL" } });
+    expect(ev.detalhe.replace(/\u00a0/g, " ")).toContain("em aberto R$ 50,00");
+  });
+
+  it("desconto combinado na emissão: pago com ele, a conta quita com desconto; o PDF traz multa, juros, desconto e a mensagem", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { descontoValor: 50, mensagem: "Entregar na recepção" });
+    const nn = (await conta(id)).boletoNossoNumero;
+    const pdf = await import("@/lib/bancos/itau-pdf");
+    const gerar = vi.spyOn(pdf, "gerarPdfBoletoItau");
+    expect((await chamar("contas-receber/[id]/boleto/pdf", "GET", { id })).status).toBe(200);
+    const instrucoes = gerar.mock.calls.at(-1)![0].instrucoes!.map((l) => l.replace(/\u00a0/g, " "));
+    gerar.mockRestore();
+    expect(instrucoes[0]).toMatch(/^Após o vencimento, multa de \d+,\d\d% e juros de \d+,\d\d% ao mês\.$/);
+    expect(instrucoes.slice(1)).toEqual(["Desconto de R$ 50,00 até 28/12/2026.", "Entregar na recepção"]);
+    itau.situacao[nn] = "Paga"; itau.pagamento[nn] = { valor: "000000000000065000", data: "2026-12-27" };
+    await (await import("@/lib/financeiro/boleto-conferir-server")).conferirBoletoDaConta("e1", id);
+    const c = await conta(id);
+    expect(c.status).toBe("RECEBIDO");
+    expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.desconto)])).toEqual([[700, 50]]);
+  });
+
   it("PDF montado pelo Frivo; vencimento novo (PATCH data_vencimento); cancelar = baixa no Itaú", async () => {
     const id = await novaConta();
     await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2026-12-28" });
@@ -247,6 +284,27 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(chamadasA(`/boletos/${boletoId}/data_vencimento`, "PATCH")[0].corpo).toEqual({ data_vencimento: "2027-01-05" });
     expect((await chamar("contas-receber/[id]/boleto", "DELETE", { id })).json).toEqual({ ok: true, boletoStatus: "CANCELADO" });
     expect(chamadasA(`/boletos/${boletoId}/baixa`, "PATCH")[0].corpo).toEqual({});
+  });
+
+  it("vencimento novo com a consulta fora do ar: os códigos do vencimento antigo saem, e a conferência traz os certos", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2026-12-28" });
+    const codigo = (await conta(id)).boletoCodigoBarras;
+    expect(codigo).toBeTruthy();
+    itau.consultaFora = true;
+    expect((await chamar("contas-receber/[id]/boleto", "PATCH", { id }, { vencimento: "2027-01-05" })).status).toBe(200);
+    itau.consultaFora = false;
+    let c = await conta(id);
+    expect([c.boletoLinhaDigitavel, c.boletoCodigoBarras, c.boletoStatus]).toEqual([null, null, "EMITIDO"]);
+    // O PDF busca os códigos na hora; sem eles, diz por quê em vez de sair sem barras e sem valor
+    expect((await chamar("contas-receber/[id]/boleto/pdf", "GET", { id })).status).toBe(200);
+    itau.consultaFora = true;
+    const semCodigo = await chamar("contas-receber/[id]/boleto/pdf", "GET", { id });
+    expect([semCodigo.status >= 400, semCodigo.json.erro]).toEqual([true, expect.stringMatching(/ainda não informou o código de barras/)]);
+    itau.consultaFora = false;
+    await (await import("@/lib/financeiro/boleto-conferir-server")).conferirBoletoDaConta("e1", id);
+    c = await conta(id);
+    expect([!!c.boletoLinhaDigitavel, c.boletoCodigoBarras]).toEqual([true, codigo]);
   });
 
   it("aviso do Itaú: OAuth2 com Basic; o aviso só dispara a consulta; pago no banco = recebido, com juros, no caixa do Itaú", async () => {
@@ -276,6 +334,23 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta), r.contaBancariaId, r.data.toISOString().slice(0, 10)])).toEqual([[700, 7, "kItau", "2026-12-18"]]);
     const depois = await integ();
     expect(depois.ultimoAvisoTexto).toBe(`boleto pago ${c.numero}`);
+  });
+
+  it("aguardando pagamento e vencido no Itaú: a conta não baixa e a conferência diária segue até o pagamento com multa e juros", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, {});
+    const nn = (await conta(id)).boletoNossoNumero;
+    const { conferirBoletosEmAberto } = await import("@/lib/financeiro/boleto-conferir-server");
+    for (const situacao of ["Aguardando Pagamento", "emPagamento", "Vencida"]) {
+      itau.situacao[nn] = situacao;
+      await conferirBoletosEmAberto("e1");
+      expect(await conta(id), situacao).toMatchObject({ status: "A_RECEBER", boletoStatus: "EMITIDO", recebimentos: [] });
+    }
+    itau.situacao[nn] = "Paga"; itau.pagamento[nn] = { valor: "000000000000072100", data: "2027-01-10" };
+    await conferirBoletosEmAberto("e1");
+    const paga = await conta(id);
+    expect(paga).toMatchObject({ status: "RECEBIDO", boletoStatus: "PAGO" });
+    expect(paga.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta)])).toEqual([[700, 21]]);
   });
 
   it("com o Inter e o Itaú ligados, a emissão nova continua pelo Inter (o de sempre)", async () => {

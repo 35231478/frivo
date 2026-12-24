@@ -1,3 +1,4 @@
+import { doFiltroSalvo } from "@/lib/periodo";
 import { z } from "zod";
 
 /**
@@ -22,12 +23,28 @@ export const filtroSalvoSchema = z.object({
 }).strict();
 export type FiltroSalvo = z.infer<typeof filtroSalvoSchema>;
 export const MAX_FILTROS_SALVOS = 30;
-export const filtrosFavoritosSchema = z.object({ favoritos: z.array(z.string().min(1).max(60)).max(60), salvos: z.array(filtroSalvoSchema).max(MAX_FILTROS_SALVOS).optional() }).strict();
+export const filtrosFavoritosSchema = z.object({ favoritos: z.array(z.string().min(1).max(60)).max(60), salvos: z.array(filtroSalvoSchema).max(MAX_FILTROS_SALVOS).optional(),
+  /** O nome do filtro salvo com que a lista abre para esta pessoa, no começo do dia */
+  abrirCom: z.string().min(1).max(60).optional() }).strict();
 export type FiltrosFavoritos = z.infer<typeof filtrosFavoritosSchema>;
 /** O que vem do banco ou do navegador, sem confiar: ids de texto, sem repetir */
 export function lerFiltrosFavoritos(v: unknown): FiltrosFavoritos {
   const r = filtrosFavoritosSchema.safeParse(v);
-  return { favoritos: r.success ? [...new Set(r.data.favoritos)] : [], ...(r.success && r.data.salvos?.length ? { salvos: r.data.salvos } : {}) };
+  const salvos = r.success ? r.data.salvos ?? [] : [];
+  // "Abrir com" só vale enquanto o filtro salvo existe
+  const abrirCom = r.success && salvos.some((s) => s.nome === r.data.abrirCom) ? r.data.abrirCom : undefined;
+  return { favoritos: r.success ? [...new Set(r.data.favoritos)] : [], ...(salvos.length ? { salvos } : {}), ...(abrirCom ? { abrirCom } : {}) };
+}
+/** Onde o navegador guarda a cópia dos filtros da pessoa (a gaveta escreve; a lista lê ao abrir) */
+export const chaveLocalFiltros = (tela: string, usuarioId?: string | null) => (usuarioId ? `frivo:${chaveFiltros(tela)}:${usuarioId}` : `frivo:${chaveFiltros(tela)}`);
+/** A query do filtro com que a lista abre, ou null (nenhum escolhido, ou guardado ilegível) */
+export function queryDoAbrirCom(guardado: string | null | undefined): string | null {
+  if (!guardado) return null;
+  try {
+    const f = lerFiltrosFavoritos(JSON.parse(guardado));
+    const s = f.salvos?.find((x) => x.nome === f.abrirCom);
+    return s ? new URLSearchParams(doFiltroSalvo(s.params)).toString() || null : null;
+  } catch { return null; }
 }
 
 /** Largura mínima e máxima de uma coluna, em px (a mínima é a do componente; a máxima evita JSON absurdo) */

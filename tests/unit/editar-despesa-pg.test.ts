@@ -156,6 +156,38 @@ describe.skipIf(!URL_PG)("Editar despesa e colaborador no seletor (PostgreSQL re
     expect((await editar(doBolso, { fornecedorId: "f1", tecnicoId: null })).status).toBe(409);
   });
 
+  it("despesa paga: categoria, competência, centro e rateio mudam com registro no histórico; o resto pede estorno e o mês fechado segura", async () => {
+    await prisma.categoriaFinanceira.createMany({ data: ["Aluguel", "Energia"].map((nome, i) => ({ id: `cx${i}`, empresaId: "e1", nome, tipo: "DESPESA" })) });
+    await prisma.centroCusto.createMany({ data: [{ id: "ccx", empresaId: "e1", nome: "Oficina" }] });
+    const { json: { id } } = await nova({ descricao: "Conta de luz", categoriaId: "cx0", dataCompetencia: "2026-01-10", dataVencimento: "2026-02-10", contaBancariaId: "inter" });
+    // Quitada na migração: situação e data do pagamento gravadas, sem a linha do pagamento
+    await prisma.contaPagar.update({ where: { id }, data: { status: "PAGO_TOTAL", valorPago: 900, saldoRestante: 0, dataPagamento: new Date("2026-02-08") } });
+
+    for (const corpo of [{ valorTotal: 800 }, { dataVencimento: "2026-03-10" }, { contaBancariaId: null }, { formaPagamento: "PIX" }, { categoriaId: "cx1", descricao: "Outra" }]) {
+      expect(await editar(id, corpo)).toEqual({ status: 409, json: { erro: "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento." } });
+    }
+    expect((await prisma.contaPagar.findUnique({ where: { id } })).categoriaId).toBe("cx0");
+
+    expect((await editar(id, { categoriaId: "cx1", dataCompetencia: "2026-02-01", centroCustoId: "ccx" })).status).toBe(200);
+    const c = await prisma.contaPagar.findUnique({ where: { id } });
+    expect([c.categoriaId, c.centroCustoId, c.dataCompetencia.toISOString().slice(0, 10), c.status, Number(c.valorPago), c.dataPagamento.toISOString().slice(0, 10)])
+      .toEqual(["cx1", "ccx", "2026-02-01", "PAGO_TOTAL", 900, "2026-02-08"]);
+    const eventos = () => prisma.contaPagarEvento.findMany({ where: { contaPagarId: id, tipo: "EDITADA" }, orderBy: { criadoEm: "asc" } });
+    expect((await eventos())[0].detalhe).toBe("Competência: 10/01/2026 → 01/02/2026; Categoria: Aluguel → Energia; Centro de custo: — → Oficina");
+
+    const linha = (categoriaId: string, valor: number) => ({ categoriaId, valor, percentual: valor / 9, centros: [] });
+    expect((await editar(id, { rateio: [linha("cx0", 450), linha("cx1", 450)] })).status).toBe(200);
+    expect((await eventos())[1].detalhe).toContain("Rateio: sem rateio → 2");
+
+    await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-02", acao: "FECHAR", usuarioId: "uA", usuarioNome: "Ana Souza" } });
+    // Sair do mês fechado e entrar nele: os dois são recusados
+    expect((await editar(id, { dataCompetencia: "2026-03-01" })).json.erro).toContain("Fevereiro de 2026 está fechado");
+    const outra = (await nova({ categoriaId: "cx0", dataCompetencia: "2026-03-10" })).json.id;
+    await prisma.contaPagar.update({ where: { id: outra }, data: { status: "PAGO_TOTAL", valorPago: 900, saldoRestante: 0 } });
+    expect((await editar(outra, { dataCompetencia: "2026-02-10" })).status).toBe(409);
+    await prisma.financeiroFechamento.deleteMany({ where: { empresaId: "e1" } });
+  });
+
   it("isolamento: na outra empresa o colaborador daqui não serve", async () => {
     como("e2");
     expect((await nova({ tecnicoId: "t1" })).status).toBe(400);

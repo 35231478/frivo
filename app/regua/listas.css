@@ -2,6 +2,7 @@
  * A régua das listas do financeiro e do comercial: as medidas do Conta Azul na mesma largura de tela, com folga de 2px
  * (docs/financeiro/regua-conta-azul.md). Só no computador: abaixo de 1024px valem o toque de 44px e os cartões. No papel,
  * a folha manda. As listas do operacional (Field) não têm `data-regua` e não mudam.
+ * A janela aberta de dentro da barra, do topo ou da linha tem a medida dela (janelas.css): as regras de botão a pulam.
  */
 @media screen and (min-width: 1024px) {
   [data-regua="conta-azul"] {
@@ -16,10 +17,10 @@
   /* Botões do topo: 24px de altura, letra de 13 e 16px entre um e outro. O campo de pesquisa e o Mais filtros que
      ficam na linha do título têm a altura de campo */
   [data-regua] :is([data-topo-botoes], div:has(> [data-topo-notas]), [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista] > div:has([data-botao-novo], [data-acao])) { column-gap: var(--regua-margem); }
-  [data-regua] :is([data-topo-botoes], div:has(> [data-topo-notas]), [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista]) :is(button, a):not([data-voltar], [data-dica], [data-mais-filtros], [data-tela-cheia], [role^="menuitem"], [data-busca-lista] *) {
+  [data-regua] :is([data-topo-botoes], div:has(> [data-topo-notas]), [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista]) :is(button, a):not([data-voltar], [data-dica], [data-mais-filtros], [data-tela-cheia], [role^="menuitem"], [data-busca-lista] *, [data-modal] *, [data-gaveta] *, [data-confirmacao] *) {
     height: var(--regua-botao); min-height: 0; padding-block: 0; padding-inline: 8px; font-size: 13px; line-height: 16px;
   }
-  [data-regua] :is([data-topo-botoes], div:has(> [data-topo-notas]), [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista]) :is(button, a):not([data-dica], [role^="menuitem"]) span { font-size: 13px; line-height: 16px; }
+  [data-regua] :is([data-topo-botoes], div:has(> [data-topo-notas]), [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista]) :is(button, a):not([data-dica], [role^="menuitem"], [data-modal] *, [data-gaveta] *, [data-confirmacao] *) span { font-size: 13px; line-height: 16px; }
 
   /* O painel: 16px de margem por dentro; filtros, faixa e tabela na mesma linha vertical */
   [data-regua] [data-painel-lista] { padding: var(--regua-margem); }
@@ -56,12 +57,12 @@
   /* Barra de seleção: 41px até o cabeçalho, contagem de 11 e botões de 24 */
   [data-regua] :is([data-barra-selecao], [data-barra-massa]) { font-size: 11px; }
   [data-regua] :is([data-barra-contagem], [data-barra-massa] [data-contagem]) { font-size: 11px; }
-  [data-regua] :is([data-barra-selecao], [data-barra-massa]) button:not([role^="menuitem"], [data-dica]) { height: var(--regua-botao); min-height: 0; padding-block: 0; font-size: 13px; }
+  [data-regua] :is([data-barra-selecao], [data-barra-massa]) button:not([role^="menuitem"], [data-dica], [data-modal] *, [data-gaveta] *, [data-confirmacao] *) { height: var(--regua-botao); min-height: 0; padding-block: 0; font-size: 13px; }
 
   /* Tabela: cabeçalho de 40px; a linha segue --regua-linha. O botão da linha tem 24px e 2px de folga em cima e embaixo:
      ocupa os 28 de antes, e a linha não encolhe */
   [data-regua] table[data-tabela-planilha] > thead > tr > th { height: var(--regua-cabecalho); }
   [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] > td { height: var(--regua-linha); }
   [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] [data-icones-linha] button:has(> svg:last-child),
-  [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] :is(button, a).border { height: var(--regua-botao); min-height: 0; margin-block: 2px; }
+  [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] :is(button, a).border:where(:not([data-modal] *, [data-gaveta] *, [data-confirmacao] *)) { height: var(--regua-botao); min-height: 0; margin-block: 2px; }
 }

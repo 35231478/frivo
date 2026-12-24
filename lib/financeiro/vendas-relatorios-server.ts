@@ -65,6 +65,41 @@ async function valorDosParcelados(empresaId: string, contas: readonly { id: stri
   return new Map(ids.map((id) => [id, porLancamento.get(id) ?? 0]));
 }
 
+/** As contas que são venda, com competência no período (o filtro largo; o dia exato é o de diaDaReceita) */
+const ondeVendas = (empresaId: string, periodo: ReturnType<typeof lerPeriodo>) => ({
+  empresaId, excluidaEm: null, status: { not: "CANCELADO" as const }, lancamentoId: null,
+  AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
+});
+
+type ContaVendida = Parameters<typeof diaDaReceita>[0] & { id: string; status: string; valor: unknown };
+/** As contas do período com o valor de cada venda em centavos: as parcelas que valem e o imposto retido somado de volta */
+async function comValorDaVenda<T extends ContaVendida>(
+  empresaId: string, contas: readonly T[], retencoes: readonly { contaId: string; total: number }[], dias: { de: string; ate: string }, db: Db,
+): Promise<{ conta: T; dia: string; centavos: number }[]> {
+  const retido = new Map<string, number>();
+  for (const r of retencoes) retido.set(r.contaId, (retido.get(r.contaId) ?? 0) + cent(r.total));
+  const doDia = contas.map((conta) => ({ conta, dia: diaDaReceita(conta) })).filter(({ dia }) => dia >= dias.de && dia <= dias.ate);
+  const parcelados = await valorDosParcelados(empresaId, doDia.map((x) => x.conta), db);
+  // Com todas as parcelas canceladas, não sobra venda
+  return doDia.filter(({ conta }) => parcelados.get(conta.id) !== 0)
+    .map((x) => ({ ...x, centavos: (parcelados.get(x.conta.id) ?? cent(Number(x.conta.valor))) + (retido.get(x.conta.id) ?? 0) }));
+}
+
+/**
+ * Só o dia e o valor de cada venda do período: os mesmos da Relação de vendas, sem os nomes e a situação. É a conta do
+ * Gráfico de vendas do Painel financeiro, para a barra e a lista que ela abre darem o mesmo total.
+ */
+export async function valoresDasVendas(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<{ dia: string; valor: number }[]> {
+  const [contas, retencoes] = await Promise.all([
+    db.contaReceber.findMany({
+      where: ondeVendas(empresaId, lerPeriodo(dias, agora)),
+      select: { id: true, status: true, valor: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true },
+    }),
+    retencoesDoPeriodo(empresaId, dias, agora, db),
+  ]);
+  return (await comValorDaVenda(empresaId, contas, retencoes, dias, db)).map((v) => ({ dia: v.dia, valor: v.centavos / 100 }));
+}
+
 /**
  * As vendas com competência entre `de` e `ate` (o filtro largo no banco; o dia exato, pela regra da competência).
  * `comSituacao`: com o recebido, o em aberto e o vencido de cada uma (a lista de "sem comprar" não precisa).
@@ -74,26 +109,15 @@ export async function vendasDaEmpresa(
 ): Promise<Venda[]> {
   const periodo = lerPeriodo(dias, agora);
   const [contas, retencoes] = await Promise.all([
-    idsDe(db.contaReceber.findMany({
-      where: {
-        empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
-        AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
-      },
-      select: { id: true },
-    })).then((ids) => lerVendas(empresaId, ids, db)),
+    idsDe(db.contaReceber.findMany({ where: ondeVendas(empresaId, periodo), select: { id: true } })).then((ids) => lerVendas(empresaId, ids, db)),
     retencoesDoPeriodo(empresaId, dias, agora, db),
   ]);
-  const retido = new Map<string, number>();
-  for (const r of retencoes) retido.set(r.contaId, (retido.get(r.contaId) ?? 0) + cent(r.total));
-  const doDia = contas.filter((c) => { const dia = diaDaReceita(c); return dia >= dias.de && dia <= dias.ate; });
-  const parcelados = await valorDosParcelados(empresaId, doDia, db);
-  // Com todas as parcelas canceladas, não sobra venda
-  const noPeriodo = doDia.filter((c) => parcelados.get(c.id) !== 0);
-  const sit = o.comSituacao ? await situacoesDasVendas(empresaId, noPeriodo, hojeBR(agora), db) : null;
-  return noPeriodo.map((c) => {
+  const noPeriodo = await comValorDaVenda(empresaId, contas, retencoes, dias, db);
+  const sit = o.comSituacao ? await situacoesDasVendas(empresaId, noPeriodo.map((v) => v.conta), hojeBR(agora), db) : null;
+  return noPeriodo.map(({ conta: c, dia, centavos }) => {
     return {
-      contaId: c.id, clienteId: c.clienteId ?? "", cliente: nomeCliente(c.cliente), dia: diaDaReceita(c),
-      valor: ((parcelados.get(c.id) ?? cent(Number(c.valor))) + (retido.get(c.id) ?? 0)) / 100,
+      contaId: c.id, clienteId: c.clienteId ?? "", cliente: nomeCliente(c.cliente), dia,
+      valor: centavos / 100,
       vendedorId: c.vendedor?.id ?? null, vendedor: c.vendedor?.nome ?? null,
       descricao: c.descricao, origem: origemDaVenda(c), href: hrefContaReceber(c.id),
       ...(sit ? { situacao: sit.get(c.id) } : {}),

@@ -27,7 +27,8 @@ import {
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
-import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, ehDiaCivil, partesBR } from "@/lib/fuso";
+import { baixarAvisosResolvidos } from "@/lib/notificacoes/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { encarregadosDoTecnico, tecnicoDoLogin } from "@/lib/chat/encarregado-servidor";
 import { NOME_ENCARREGADO } from "@/lib/chat/canais";
@@ -188,6 +189,16 @@ async function aindaNaoAvisados<T extends { chave: string }>(empresaId: string, 
   return itens.filter((i) => !feitos.has(i.chave)).slice(0, MAX_AVISOS_CONFERENCIA);
 }
 
+/** A hora de Brasília a partir da qual a atividade esquecida de outro dia avisa de novo */
+export const HORA_DA_REPETICAO = 7;
+/** As que ainda não avisaram nenhuma vez (a que já avisou em outro dia espera a hora da repetição) */
+async function semAvisoDeOutroDia<T extends { a: { id: string } }>(empresaId: string, itens: T[]): Promise<T[]> {
+  const jaAvisou = new Set((await prisma.pushEnvio.findMany({
+    where: { empresaId, tipo: "ATIVIDADE_ESQUECIDA", OR: itens.map((i) => ({ chave: { startsWith: `esquecida:${i.a.id}:` } })) }, distinct: ["chave"], select: { chave: true },
+  })).map((e) => e.chave.split(":")[1]));
+  return itens.filter((i) => !jaAvisou.has(i.a.id));
+}
+
 /** Confere as atividades esquecidas da empresa e avisa: o técnico da atividade e o escritório. */
 export async function verificarEsquecidas(empresaId: string, agora: Date = new Date()) {
   const where = await whereAtividadesEsquecidas(empresaId, agora);
@@ -195,15 +206,18 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
     where, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
     select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } } },
   });
+  await baixarAvisosResolvidos(empresaId, new Set(atividades.map((a) => a.id)), agora);
   if (!atividades.length) return 0;
   const escritorio = await usuariosDaEmpresa(empresaId);
   const hoje = chaveDiaBR(agora);
-  const itens = atividades.map((a) => {
+  const todas = atividades.map((a) => {
     const desde = a.iniciadaEm ?? a.dataAgendada ?? agora;
     // Leva campo (item 18): a que passou a noite em andamento avisa de novo, uma vez por dia (técnico e escritório); no
     // dia em que começou, um aviso só
     return { a, desde, chave: `esquecida:${a.id}:${desde.toISOString()}${chaveDiaBR(desde) !== hoje ? `:dia:${hoje}` : ""}` };
   });
+  // A repetição do dia espera a manhã: com uma tela aberta de madrugada, o aviso saía logo depois da meia-noite
+  const itens = partesBR(agora).hora >= HORA_DA_REPETICAO ? todas : await semAvisoDeOutroDia(empresaId, todas);
   await comResumoDePush(async () => { for (const { a, desde, chave } of await aindaNaoAvisados(empresaId, itens)) {
     const base = { osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), desde, tecnico: a.tecnico?.nome ?? null };
     const tecnicos = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
@@ -211,6 +225,8 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
       mensagem: (q) => paraQuem(q, msgEsquecida(base, true, urlAppAtividade(a.id)), a.ordemServico.id) });
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServico.id }, usuarios: escritorio.filter((u) => !tecnicos.includes(u)), chave,
       mensagem: msgEsquecida(base, false, urlOs(a.ordemServico.id)) });
+    // Uma linha por ler por atividade: a de hoje no lugar da de ontem
+    await prisma.pushEnvio.updateMany({ where: { empresaId, chave: { startsWith: `esquecida:${a.id}:`, not: chave }, lidoEm: null }, data: { lidoEm: agora } });
   } });
   return atividades.length;
 }

@@ -175,14 +175,18 @@ export function situacaoDaRespostaItau(json: any): string {
   return s ? semAcento(String(s)).trim().toUpperCase() : "";
 }
 
-/** O que a conta faz com a situação do Itaú */
+/**
+ * O que a conta faz com a situação do Itaú. Só o que diz que o dinheiro entrou vale como pago: "Aguardando Pagamento" e
+ * "emPagamento" ainda são boleto em aberto. O vencido também continua em aberto: no Itaú ele é pago depois do dia, com
+ * multa e juros, e a conferência precisa seguir olhando para ele até o pagamento ou a baixa.
+ */
 export function conferenciaItau(situacao: string): Conferencia {
   const s = situacao.toUpperCase();
   if (!s) return "DESCONHECIDA";
-  if (/PAG|LIQUID/.test(s)) return "PAGO";
+  if (/AGUARD|PENDENTE|EM_?\s?PAGAMENTO|A PAGAR|NAO (FOI )?(PAG|LIQUID)/.test(s)) return "EM_ABERTO";
+  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] POR (PAGAMENTO|LIQUIDACAO)/.test(s)) return "PAGO";
   if (/BAIX|CANCEL|EXCLU/.test(s)) return "CANCELADO";
-  if (/VENCID/.test(s)) return "VENCIDO";
-  if (/ABERT|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
+  if (/ABERT|VENCID|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
   return "DESCONHECIDA";
 }
 
@@ -212,6 +216,13 @@ export function dataPagamentoItau(json: any, reserva: Date): Date {
   // Meio-dia de Brasília: o dia do pagamento não muda com o fuso
   return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T15:00:00.000Z`) : reserva;
 }
+
+/**
+ * O que a pessoa colou do e-mail do banco, sem o que vem junto: o nome do campo ("Client ID:", "Secret:", "Bearer"),
+ * aspas e quebras de linha no meio. Credencial não tem espaço.
+ */
+export const semRotulo = (v: string) => v.trim()
+  .replace(/^(client[_ -]?id|(client[_ -]?)?secret|token([_ -]tempor[aá]rio)?)\s*[:=]\s*/i, "").replace(/^bearer\s+/i, "").replace(/[\s"'“”]/g, "");
 
 /** A recusa do banco em português, com os campos quando ele manda */
 export function textoErroItau(json: any): string {
@@ -336,6 +347,23 @@ export function mesmoSegredo(a: string, b: string): boolean {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
+
+/**
+ * Falha antes de o Itaú responder, em português. Só as duas primeiras falam em certificado: são as que barram a conexão
+ * antes de o banco ler o pedido (lib/bancos/itau.ts, naoChegou). As outras podem ter chegado: o boleto pode ter saído.
+ */
+export function textoRedeItau(mensagem: string | null | undefined): string | null {
+  const m = String(mensagem ?? "").toLowerCase();
+  if (/key values mismatch/.test(m)) return "O certificado e a chave do Itaú não são do mesmo par: envie os dois arquivos do mesmo pedido.";
+  if (/alert certificate expired|alert number 45/.test(m)) return "O Itaú recusou o certificado: ele venceu. Envie o novo em Configurações › Integrações bancárias.";
+  if (/alert handshake failure|alert number 40|alert certificate required|alert number 116|alert access denied|alert number 49/.test(m)) {
+    return "O Itaú recusou o certificado: confira se ele é desta aplicação e se é o par certo de certificado e chave.";
+  }
+  if (/etimedout|ehostunreach|enetunreach|econnaborted|epipe|eproto|ssl routines/.test(m)) return "Não foi possível falar com o Itaú agora; tente de novo em alguns minutos.";
+  return null;
+}
+/** A conexão caiu sem dizer o motivo: no Testar conexão, o que conferir se repetir */
+export const DICA_CONEXAO_ITAU = "Se repetir, confira se o certificado é da mesma aplicação deste Client ID.";
 
 /** O texto do modo teste: o banco validou e não registrou */
 export const TEXTO_VALIDACAO_ITAU =

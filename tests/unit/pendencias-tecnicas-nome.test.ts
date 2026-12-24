@@ -22,7 +22,7 @@ describe("Pendências técnicas: o nome novo, as chaves de sempre", () => {
   it("sino e push: o nome novo; o link segue para /ocorrencias", () => {
     const item = (PENDENCIAS as Record<string, any>).ocorrenciasComigo;
     expect(item.rotulo).toBe("Pendências técnicas a tratar");
-    expect(item.href({ ocorrenciasComigo: 2, ocorrenciaComigoId: null })).toBe("/ocorrencias");
+    expect(item.href({ ocorrenciasComigo: 2, ocorrenciaComigoId: "a", ocorrenciaComigoAba: "reclamacoes" })).toBe("/ocorrencias?minhas=1&aba=reclamacoes");
     expect(TIPOS_PUSH.find((t) => t.id === "OCORRENCIA")!.rotulo).toBe("Pendências técnicas a tratar");
     expect(msgOcorrencia({ id: "o1", motivo: "Nova", tipo: "Parado", titulo: "Split" })).toMatchObject({ url: "/ocorrencias?id=o1", acao: "Ver a pendência" });
   });

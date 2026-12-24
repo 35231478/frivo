@@ -8,10 +8,12 @@
  * estavam assim no dia; duas rodadas ao mesmo tempo não mandam duas vezes (trava por contrato durante o envio).
  * Só com os módulos Financeiro e Contratos ligados (a mesma regra da rotina de faturamento).
  */
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarLembreteVencimento } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
@@ -46,17 +48,18 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string 
     });
     for (const c of doDia) if (!todos.some((t) => t.id === c.id)) todos.push({ ...c, inicio, ateODia });
   }
-  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soAtivas(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
+  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
   const contratos = todos.filter((c) => ligadas.has(c.empresaId));
   const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0 };
 
-  for (const ct of contratos) {
+  for (const ct of enquantoDerTempo(contratos)) {
     // A trava dura até o e-mail ficar registrado: a rodada que chega junto não manda outro
     const r = await prisma.$transaction(async (tx) => {
       const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`detalhes-contrato:${ct.id}`})) AS livre`;
       return livre ? enviarDoContrato(ct, agora) : "jaEnviados" as const;
     }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[contratos] detalhes da cobrança", ct.id, e); return "falhas" as const; });
     resumo[r]++;
+    if (r === "falhas") await falhaNaRotina(ct.empresaId, new Error("O e-mail com os detalhes da cobrança não saiu."));
   }
   return resumo;
 }

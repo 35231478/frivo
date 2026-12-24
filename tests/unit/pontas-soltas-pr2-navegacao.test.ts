@@ -55,11 +55,10 @@ describe("N8: indicadores do painel inicial com o filtro que a lista aceita", ()
     }
   });
 
-  it("Faturamento: cada mês abre o card Total do período naquele mês", () => {
+  it("Gráfico de vendas: cada mês abre a Relação de vendas daquele mês", () => {
     const sp = params(hrefFaturamentoMes("2026-07"));
-    const periodo = lerPeriodo(sp, AGORA, { permitirTodos: true });
-    expect(periodo.tipo).toBe("mes");
-    expect(JSON.stringify(whereListaReceber("e1", sp, periodo, AGORA))).toContain(JSON.stringify(condCardPeriodoReceber("TOTAL", AGORA)));
+    expect(lerPeriodo(sp, AGORA).tipo).toBe("mes");
+    expect(hrefFaturamentoMes("2026-07")).toBe("/financeiro/relatorios/vendas-relacao?mes=2026-07");
   });
 
   it("as listas de equipamentos e da frota seguem lendo os filtros de aviso", () => {

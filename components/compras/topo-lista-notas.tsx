@@ -17,6 +17,7 @@ import { situacoesDaLista } from "@/lib/compras/rotulos";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import type { TipoNotaRecebida } from "@/lib/notas-recebidas/regras";
 import { Calculator, KeyRound } from "lucide-react";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
 
@@ -49,15 +50,14 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
     setImportando(false);
     if (pediuImportar) navegar({ importar: null });
   }
-  const rotuloDe = (ops: { value: string; label: string }[], v: string | null) => ops.find((o) => o.value === v)?.label ?? v ?? "";
   const filtros: FiltroDef[] = [
     {
       // `status` é o nome antigo do parâmetro (links guardados)
-      id: "situacao", label: "Situação", params: ["situacao", "status"], etiqueta: () => `Situação: ${rotuloDe(situacoes, sp.get("situacao") || sp.get("status"))}`,
+      id: "situacao", label: "Situação", params: ["situacao", "status"], etiqueta: () => etiquetaDeOpcao("Situação", sp.get("situacao") || sp.get("status"), situacoes),
       render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={situacoes} />,
     },
     ...(tipo === "NFE" ? [{
-      id: "data", label: "Data do período", params: ["data"], etiqueta: () => `Período pela ${rotuloDe(DATAS, sp.get("data")).toLowerCase()}`,
+      id: "data", label: "Data do período", params: ["data"], etiqueta: () => (sp.get("data") === "entrada" ? "Período pela entrada (lançamento)" : null),
       render: () => <FiltroSelectUrl param="data" vazio="Emissão" rotulo="Data do período" className="w-full" opcoes={DATAS} />,
     }] : []),
   ];

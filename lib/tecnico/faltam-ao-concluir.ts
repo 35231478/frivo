@@ -18,6 +18,7 @@
  *
  * Regra pura, no aparelho (sem sinal também: retrato + fila, lib/tecnico/offline/estado).
  */
+import { MOTIVO_MARCADO_AO_CONCLUIR } from "@/lib/tecnico/motivos-nao-atendido";
 import { equipamentosAFazer } from "@/lib/tecnico/offline/estado";
 import type { EquipamentoTela, ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
@@ -77,9 +78,9 @@ export const DICA_FALTAM_AO_CONCLUIR = "Entram no relatório como não atendidos
 export const ROTULO_MARCAR_NAO_ATENDIDOS = "Marcar como não atendidos";
 /**
  * P-21: o motivo que o botão grava em cada um — o mesmo campo do "Não atendido" de um equipamento (a observação do
- * vínculo), que sai no relatório como "Motivo: …". O técnico troca o motivo no próprio equipamento.
+ * vínculo). O resumo ao cliente não o repete. O técnico troca o motivo no próprio equipamento.
  */
-export const MOTIVO_MARCADO_AO_CONCLUIR = "Marcado ao concluir a atividade.";
+export { MOTIVO_MARCADO_AO_CONCLUIR };
 
 /**
  * P-21: as operações do "Marcar como não atendidos" — a MESMA do "Não atendido" de um equipamento (A15/A16: `feito:
