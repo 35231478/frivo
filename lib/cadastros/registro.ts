@@ -916,12 +916,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Nunca saem em resposta nenhuma: o hash da senha, o segredo e os códigos de recuperação da verificação em duas
     // etapas (cifrado e em hash, mas são da pessoa), o passo usado e as marcas de sessão (aparelho ativo, "Sair")
     ocultos: ["senha", "totpSegredo", "totpUltimoPasso", "totpRecuperacao", "sessaoAtiva", "sessoesEncerradas"],
-    incluir: { perfilAcesso: { select: { id: true, nome: true, cor: true, ativo: true } } },
+    incluir: { perfilAcesso: { select: { id: true, nome: true, cor: true, ativo: true, tipo: true } } },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, caixa: "nome" },
       { key: "email", label: "E-mail", tipo: "email", obrigatorio: true },
     ],
-    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
+    // Por perfil: os administradores primeiro (o papel) e cada perfil junto, na ordem dos cartões da tela
+    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => [{ role: dir }, { perfilAcesso: { nome: dir } }, { nome: "asc" }] }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
       email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
