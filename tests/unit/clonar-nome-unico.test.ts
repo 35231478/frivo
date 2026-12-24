@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { arquivosDaLinguagem } from "./despoluicao-ratchet.test";
 
-const PROIBIDO = /(?:>|["'`])\s*(?:Duplicar|Criar cópia)\b/;
+const PROIBIDO = /(?:>|["'`]|^)\s*(?:Duplicar|Criar cópia)\b/;
 
 describe("Clonar em todo o sistema", () => {
   it("nenhum botão, menu ou dica diz Duplicar nem Criar cópia", () => {
@@ -16,7 +16,7 @@ describe("Clonar em todo o sistema", () => {
     expect(achados).toEqual([]);
   });
   it.each([
-    ["components/cadastros/telas/perfis-acesso.tsx", "Clonar ${p.nome}"], ["components/config/telas/formularios.tsx", "Clonar ${f.nome}"],
+    ["components/cadastros/telas/perfis-acesso.tsx", "            Clonar\n          </ItemMenu>"], ["components/config/telas/formularios.tsx", ">Clonar</ItemMenu>"],
     ["components/config/formularios/construtor.tsx", "Clonar a pergunta"], ["components/config/checklist-templates-client.tsx", "Clonar ${t.nome}"],
     ["components/contratos/outras-acoes-contrato.tsx", ">Clonar</ItemMenu>"], ["components/os/ficha/cabecalho-ficha.tsx", ">Clonar OS<"],
     ["components/pmoc/pmoc-editor.tsx", ">Clonar</ItemMenu>"],

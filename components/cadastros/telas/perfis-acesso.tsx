@@ -66,7 +66,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
                 if (r.ok) { toast(`Perfil clonado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
               } finally { gravando.current = false; setDuplicando(false); }
             }}>
-            Duplicar
+            Clonar
           </ItemMenu>
         ),
       })}
