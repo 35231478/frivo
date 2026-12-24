@@ -447,6 +447,13 @@ function ContasPagarCorpo({
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">
+        {/* No alto: os cards são só das contas, e este é o valor que falta para o total de onde a pessoa veio */}
+        {compras && (
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-b border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-compras>
+            <p className="text-ink"><Link href="/compras/pedidos" className="font-medium hover:underline">Pedidos de compra em aberto</Link> <span className="text-xs text-ink-muted">{compras.quantidade} {compras.quantidade === 1 ? "pedido" : "pedidos"}, sem conta a pagar</span></p>
+            <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(compras.total)}</strong>{" · "}total com as contas <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong></p>
+          </div>
+        )}
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -600,12 +607,6 @@ function ContasPagarCorpo({
           <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-folha>
             <p className="font-medium text-ink">Folha de pagamento <span className="text-xs font-normal text-ink-muted">{folha.quantidade} {folha.quantidade === 1 ? "conta" : "contas"}</span></p>
             <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(folha.total)}</strong>{" · "}em aberto {formatarMoeda(folha.aberto)}</p>
-          </div>
-        )}
-        {compras && (
-          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-compras>
-            <p className="font-medium text-ink"><Link href="/compras/pedidos" className="hover:underline">Pedidos de compra em aberto</Link> <span className="text-xs font-normal text-ink-muted">{compras.quantidade} {compras.quantidade === 1 ? "pedido" : "pedidos"}, sem conta a pagar</span></p>
-            <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(compras.total)}</strong></p>
           </div>
         )}
         {comStatus.length > 0 && <div className="print:hidden"><PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-pagar"
