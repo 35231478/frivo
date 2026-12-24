@@ -20,7 +20,7 @@ import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
-import { SeletorExecucao, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { camposAlterados } from "@/lib/edicao-contexto";
 import { chaveDiaCivil, chaveHojeBR, ehDiaCivil, horaBR } from "@/lib/fuso";
@@ -28,7 +28,7 @@ import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
-import { MSG_SEM_EXECUTOR_TELA, rotuloEquipe } from "@/lib/atividade-equipe";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
@@ -221,7 +221,7 @@ export function EditarOs({
     if (!form.clienteId && trocaCliente) faltando.clienteId = "Selecione o cliente da OS.";
     if (!form.descricao.trim()) faltando.descricao = "Descreva o serviço da OS.";
     const mudouTecnico = !!execucao && JSON.stringify(corpoExecucao(execucao)) !== JSON.stringify(corpoExecucao(execInicial));
-    if (mudouTecnico && !temExecutor(execucao)) faltando.executor = MSG_SEM_EXECUTOR_TELA;
+    if (mudouTecnico && !temExecutor(execucao)) faltando.executor = msgSemExecutor(execucao);
     if (!erros.validar(faltando)) return;
     const alterados = camposAlterados(inicial(), form, CAMPOS);
     // OS sem visita com o dia apagado: a OS sai da agenda (o PATCH só move, não apaga)

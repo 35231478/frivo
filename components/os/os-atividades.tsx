@@ -12,8 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, ehMsgSemExecutor, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -190,7 +190,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   async function salvarEdicao() {
     if (!editando) return;
     if (!formEdicao.titulo.trim()) { setErroModal("O título é obrigatório."); return; }
-    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(msgSemExecutor(tecnicosEdicao)); return; }
     if (horaRuimEdicao) { setErroModal(horaRuimEdicao); return; }
     setProcessando(true); setErroModal("");
     try {
@@ -260,7 +260,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function criarAtividade(refazer: string[] = []) {
     setErroForm(""); setConflitosNova([]);
-    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(msgSemExecutor(tecnicosNova)); return; }
     if (horaRuimNova) { setErroForm(horaRuimNova); return; }
     setSalvando(true);
     try {
@@ -348,7 +348,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         />
       </FormField>
       <FormField label="Quem executa" required>
-        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
         <FormField label="Data/hora do agendamento">
@@ -596,7 +596,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </p>
           )}
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
             <FormField label="Data/hora do agendamento">

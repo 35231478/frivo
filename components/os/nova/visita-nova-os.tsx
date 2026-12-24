@@ -11,9 +11,8 @@ import { Input } from "@/components/ui/input";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, type OpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, type OpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { OBSERVACAO_MAX, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { lerDuracao } from "@/lib/os/nova-os";
 import { cn } from "@/lib/utils";
@@ -36,7 +35,7 @@ export const corpoVisita = (v: VisitaNova, tipoOsId: string) => ({ tipoOsId: tip
 /** O que falta na atividade para a OS poder ser aberta. null = nada */
 export function erroDaVisita(v: VisitaNova, tecnicos: OpcoesExecucao["tecnicos"], tipoOsId: string): string | null {
   if (v.horaRuim) return v.horaRuim;
-  if (!temExecutor(v.execucao)) return MSG_SEM_EXECUTOR_TELA;
+  if (!temExecutor(v.execucao)) return msgSemExecutor(v.execucao);
   const sem = semCompetenciaNoTipo(v.execucao, tecnicos, tipoOsId);
   return sem.length ? msgSemCompetencia(sem.map((t) => t.nome)) : null;
 }

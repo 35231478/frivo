@@ -145,6 +145,8 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível habilitar a competência. Tente de novo.", "erro"); return; }
       onCompetencia?.(tecnicoId);
+      // Integrante da equipe escolhida que tinha ficado de fora: habilitado, entra na atividade
+      if (foraDaEquipe.includes(tecnicoId)) adicionar(tecnicoId);
       toast("Colaborador habilitado neste tipo de OS.", "sucesso");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setHabilitando(false); }
   }
@@ -187,7 +189,8 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   // QA-36: o atalho de habilitar começa por quem trava a atividade (escolhido e sem a competência), depois os ocultos
   const opcoesHabilitar = [
     ...semCompetencia.map((t) => ({ value: t.id, label: `${t.nome} (nesta atividade)` })),
-    ...ocultos.map((t) => ({ value: t.id, label: t.nome })),
+    ...ocultos.filter((t) => foraDaEquipe.includes(t.id)).map((t) => ({ value: t.id, label: `${t.nome} (da equipe escolhida)` })),
+    ...ocultos.filter((t) => !foraDaEquipe.includes(t.id)).map((t) => ({ value: t.id, label: t.nome })),
   ];
   // QA-36: com o campo já acusando o erro (ao salvar), a mensagem fica só lá; aqui ela aparece ao escolher
   const campoComErro = !!useCampo()?.invalido;
@@ -216,8 +219,9 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     setTrocando(false);
   }
 
-  // Quem trava a atividade (escolhido sem a competência) abre o atalho sozinho: é a saída do erro
-  const mostrarAtalho = !enxuto || verCompetencias || semCompetencia.length > 0;
+  // Quem trava a atividade (escolhido sem a competência, ou equipe em que ninguém a tem) abre o atalho: é a saída do erro
+  const equipeVazia = equipesSel.length > 0 && !valor.tecnicoIds.length;
+  const mostrarAtalho = !enxuto || verCompetencias || semCompetencia.length > 0 || equipeVazia;
   const habilitar = opcoesHabilitar.length > 0 && (
     <div data-ocultos-competencia className="text-[11px] text-ink-muted space-y-1.5">
       {ocultosCompetencia > 0 && enxuto && (
@@ -271,7 +275,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     const resp = valor.responsavelId;
     const outros = valor.tecnicoIds.filter((id) => id !== resp);
     const aptos = tecnicos.filter((t) => temCompetencia(t.id));
-    const mostrarCompetencias = verCompetencias || semCompetencia.length > 0;
+    const mostrarCompetencias = verCompetencias || semCompetencia.length > 0 || equipeVazia;
     return (
       <div className="space-y-4" data-seletor-tecnicos data-atribuicao-cartoes>
         {(carregando || equipes.length > 0 || escolhidas.length > 0) && (
