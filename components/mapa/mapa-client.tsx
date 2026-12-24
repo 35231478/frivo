@@ -22,6 +22,7 @@ import { ROTULO_SEM_POSICAO, frescor, ordenarParaLista, textoBateria, textoVisto
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
+import { ROTULO_ATRASO, SEM_ATRASO, hrefDoAtraso, type AtrasoDoDia } from "@/lib/operacao/atraso-do-dia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
@@ -75,7 +76,8 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null }: {
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null, atraso = SEM_ATRASO }: {
+  /** As atividades em atraso, pela regra da lista de Atividades (lib/operacao/atraso-do-dia-server) */ atraso?: AtrasoDoDia;
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -99,6 +101,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const [enquadrar, setEnquadrar] = useState(0);
   const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
   const [otimizador, setOtimizador] = useState(false);
+  const [soAtraso, setSoAtraso] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
   const [tamanho, setTamanho] = useState(0);
   const areaMapa = useRef<HTMLDivElement>(null);
@@ -153,10 +156,14 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   // O filtro: técnico e equipe valem para técnicos e atividades; tipo e situação, só para as atividades
   const equipeDe = useMemo(() => new Map(tecnicos.map((t) => [t.id, t.equipeIds])), [tecnicos]);
   const tecnicoPassa = useCallback((id: string) => (!filtros.tecnico || id === filtros.tecnico) && (!filtros.equipe || (equipeDe.get(id) ?? []).includes(filtros.equipe)), [filtros.tecnico, filtros.equipe, equipeDe]);
-  const atividadesFiltradas = useMemo(() => atividades.filter((a) =>
+  const atividadesDoFiltro = useMemo(() => atividades.filter((a) =>
     (!filtros.tecnico && !filtros.equipe ? true : a.tecnicoIds.some(tecnicoPassa))
     && (!filtros.tipo || a.tipoOs?.id === filtros.tipo) && (!filtros.situacao || a.situacao === filtros.situacao)), [atividades, filtros, tecnicoPassa]);
-  const pinos = useMemo(() => atividadesFiltradas.filter(temCoordenada).map((a): AtividadeNoMapa => ({ ...a, lat: a.unidade!.lat!, lng: a.unidade!.lng! })), [atividadesFiltradas]);
+  const emAtraso = useMemo(() => atividadesDoFiltro.filter((a) => atraso.doDia[a.id]), [atividadesDoFiltro, atraso]);
+  // Sem nenhuma em atraso, o recorte se desfaz: a tela não fica vazia depois que a última começa
+  const recorte = soAtraso && emAtraso.length > 0;
+  const atividadesFiltradas = recorte ? emAtraso : atividadesDoFiltro;
+  const pinos = useMemo(() => atividadesFiltradas.filter(temCoordenada).map((a): AtividadeNoMapa => ({ ...a, lat: a.unidade!.lat!, lng: a.unidade!.lng!, atraso: atraso.doDia[a.id] ?? null })), [atividadesFiltradas, atraso]);
   const semEndereco = useMemo(() => atividadesFiltradas.filter((a) => !temCoordenada(a)), [atividadesFiltradas]);
 
   const lista = useMemo(() => ordenarParaLista(dados.tecnicos).filter((t) => tecnicoPassa(t.id)), [dados.tecnicos, tecnicoPassa]);
@@ -229,6 +236,13 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             <div className="px-3 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-barra-dia>
               <InputData value={dia} aria-label="Dia das atividades" className="w-36" onChange={(iso) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) router.push(`?dia=${iso}`); }} />
               <span className="text-sm font-semibold text-ink hidden sm:inline" data-dia-extenso>{diaPorExtenso(dia)}</span>
+              {emAtraso.length > 0 && (
+                <button type="button" onClick={() => setSoAtraso(!recorte)} aria-pressed={recorte} data-so-atraso
+                  title={recorte ? "Voltar a ver todas as atividades" : "Ver no mapa só as atividades em atraso"}
+                  className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", recorte ? "bg-atrasado text-white" : "bg-atrasado-claro text-atrasado-texto hover:ring-1 hover:ring-atrasado/40")}>
+                  {ROTULO_ATRASO[dia === hoje ? "PASSOU_HORARIO" : "ATRASADA"]} · {emAtraso.length}
+                </button>
+              )}
               <span className="ml-auto flex items-center gap-1.5">
                 <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
                 <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
@@ -249,6 +263,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             {SITUACOES.map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={estiloSituacao(s)} aria-hidden />{ROTULO_SITUACAO[s]}</span>
             ))}
+            {emAtraso.length > 0 && <span className="inline-flex items-center gap-1.5" data-legenda-atraso><span className="w-3 h-3 rounded-full bg-white ring-2 ring-atrasado" aria-hidden />Em atraso</span>}
           </p>
         </section>
 
@@ -340,6 +355,12 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 Atividades do dia <span className="font-medium text-ink-muted" data-total-atividades>· {atividadesFiltradas.length}</span>
                 {pinos.length !== atividadesFiltradas.length && <span className="font-medium text-ink-muted"> ({pinos.length} no mapa)</span>}
               </h2>
+              {(emAtraso.length > 0 || atraso.outrosDias > 0) && (
+                <p className="px-4 pb-2 text-xs flex flex-wrap items-center gap-x-3 gap-y-1" data-atraso-do-dia>
+                  {emAtraso.length > 0 && <Link href={hrefDoAtraso(dia === hoje ? "PASSOU_HORARIO" : "ATRASADA", dia)} prefetch={false} className="font-semibold text-atrasado-texto hover:underline" data-ver-atraso>{ROTULO_ATRASO[dia === hoje ? "PASSOU_HORARIO" : "ATRASADA"]}: {emAtraso.length}</Link>}
+                  {atraso.outrosDias > 0 && <Link href={hrefDoAtraso("ATRASADA")} prefetch={false} className="font-semibold text-atrasado-texto hover:underline" data-atrasadas-outros-dias>Atrasadas de outros dias: {atraso.outrosDias}</Link>}
+                </p>
+              )}
               {atividadesFiltradas.length === 0 && <SemResultado compacto periodo frase="Nenhuma atividade neste dia." texto="Escolha outro dia." data-sem-atividades />}
               {semEndereco.length > 0 && (
                 <>

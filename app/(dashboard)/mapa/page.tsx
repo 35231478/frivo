@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { chaveDiaBR } from "@/lib/fuso";
 import { mapaDoEscritorio } from "@/lib/os/andamento-ao-vivo-server";
 import { atividadesDoDia, lerDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import { atrasoDoDia } from "@/lib/operacao/atraso-do-dia-server";
 import { MapaClient } from "@/components/mapa/mapa-client";
 import { prisma } from "@/lib/prisma";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -28,9 +29,10 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
-  const [inicial, atividades, cadastro] = await Promise.all([
+  const [inicial, atividades, cadastro, atraso] = await Promise.all([
     mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true }),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true, latitude: true, longitude: true } }),
+    atrasoDoDia(u.empresaId, u, dia, agora),
   ]);
   const empresa = cadastro && typeof cadastro.latitude === "number" && typeof cadastro.longitude === "number" && (cadastro.latitude || cadastro.longitude)
     ? { nome: cadastro.nomeFantasia || cadastro.nome, lat: cadastro.latitude, lng: cadastro.longitude } : null;
@@ -52,6 +54,7 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
       tiposOs={tiposOs}
       perto={perto}
       empresa={empresa}
+      atraso={atraso}
     />
   );
 }
