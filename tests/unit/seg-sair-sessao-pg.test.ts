@@ -41,7 +41,9 @@ beforeEach(() => {
   });
 });
 
-const cookieDe = (res: Response, nome: string) => res.headers.getSetCookie().find((x) => x.startsWith(`${nome}=`)) ?? "";
+/** As linhas do cookie: um só, ou em pedaços (.0, .1…), como o Auth.js divide acima de 4 KB */
+const linhasDe = (res: Response, nome: string) => res.headers.getSetCookie().filter((x) => x.startsWith(`${nome}=`) || /^\.\d+=/.test(x.startsWith(nome) ? x.slice(nome.length) : ""));
+const cookieDe = (res: Response, nome: string) => linhasDe(res, nome)[0] ?? "";
 
 /** O que o formulário de login faz: csrf → credenciais. Devolve o cookie da sessão (nome=valor). */
 async function entrar(h: Handlers, base: string, campos: Record<string, string>, nome: string, ip: string) {
@@ -54,7 +56,7 @@ async function entrar(h: Handlers, base: string, campos: Record<string, string>,
   }));
   const linha = cookieDe(res, nome);
   expect(linha, "o login gravou o cookie").not.toBe("");
-  return { cookie: linha.split(";")[0], linha };
+  return { cookie: linhasDe(res, nome).map((x) => x.split(";")[0]).join("; "), linha };
 }
 
 /** O "Sair" do Auth.js (o mesmo que o menu, o app do colaborador e o portal chamam) */
@@ -109,7 +111,10 @@ describe.skipIf(!URL_PG)("SEG-15: o Sair corta o acesso na hora; portal com 7 di
       expect((await sessao(handlers, "/api/auth", celular.cookie)).user?.email).toBe("marina@polar.test");
 
       const res = await sair(handlers, "/api/auth", notebook.cookie);
-      expect(cookieDe(res, COOKIE)).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i); // o cookie é apagado, como sempre
+      // o cookie é apagado, como sempre: cada pedaço dele
+      const apagados = linhasDe(res, COOKIE);
+      expect(apagados.map((x) => x.split("=")[0]).sort()).toEqual(notebook.cookie.split("; ").map((x) => x.split("=")[0]).sort());
+      for (const linha of apagados) expect(linha).toMatch(/^[^=]+=;.*(Max-Age=0|Expires=Thu, 01 Jan 1970)/i);
 
       // quem copiou o cookie antes do Sair (outro navegador, um proxy, o aparelho perdido) não entra mais
       expect((await sessao(handlers, "/api/auth", notebook.cookie)).user).toBeNull();
