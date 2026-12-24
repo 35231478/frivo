@@ -1,3 +1,4 @@
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 
 /**
@@ -46,7 +47,10 @@ export function lerPreferenciaEmail(valor: unknown): PreferenciaEmail {
 export const emailLigado = (pref: PreferenciaEmail, tipo: TipoEmail) =>
   pref[tipo] ?? DEF_TIPOS_EMAIL.find((t) => t.id === tipo)?.padrao ?? true;
 
-/** Os tipos que ESTA pessoa recebe (pelo perfil de acesso): a tela só oferece esses, e o PUT só grava esses. */
-export function tiposEmailDoUsuario(permissoes: Permissoes | null | undefined, role: string): DefTipoEmail[] {
-  return DEF_TIPOS_EMAIL.filter((t) => !t.exige.length || t.exige.some(([m, a]) => pode(permissoes, m, a, role)));
+/**
+ * Os tipos que ESTA pessoa recebe (pelo perfil de acesso, com o módulo do aviso ligado na empresa): a tela só oferece
+ * esses, e o PUT só grava esses.
+ */
+export function tiposEmailDoUsuario(permissoes: Permissoes | null | undefined, role: string, desligados: ModulosDesligados): DefTipoEmail[] {
+  return DEF_TIPOS_EMAIL.filter((t) => !t.exige.length || t.exige.some(([m, a]) => pode(permissoes, m, a, role) && !permissaoDeModuloDesligado(desligados, m, a)));
 }

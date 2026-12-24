@@ -65,7 +65,9 @@ async function sino() {
 describe("sino", () => {
   it("abre em Todas: cada acontecimento com título, texto e hora, por dia; as pendências na aba delas", async () => {
     await sino();
-    expect(txt($("[data-botao-sino]"))).toBe("1"); // o número é o das não lidas
+    expect(txt($("[data-botao-sino]"))).toBe("3"); // o número é o das pendências, o mesmo da aba
+    expect($("[data-sino-ponto]")).not.toBeNull(); // a não lida acende o ponto
+    expect($("[data-botao-sino]").getAttribute("aria-label")).toBe("Notificações, 1 não lida, 3 pendências");
     await clicar("[data-botao-sino]");
     expect($$("[data-aba-sino]").map(txt)).toEqual(["Todas (2)", "Favoritas (1)", "Pendências (3)"]);
     expect(txt($("[data-dia-notificacoes] h3"))).toBe("Hoje");
@@ -78,7 +80,7 @@ describe("sino", () => {
     expect($("[data-sino-rodape]").getAttribute("href")).toBe("/pendencias");
   });
 
-  it("o envelope marca e o número cai na hora; o toque abre e fecha o sino; a estrela favorita", async () => {
+  it("o envelope marca e o ponto apaga na hora; o toque abre e fecha o sino; a estrela favorita", async () => {
     await sino();
     await clicar("[data-botao-sino]");
     await clicar("[data-notificacao=n1] [data-favoritar]");
@@ -86,7 +88,8 @@ describe("sino", () => {
     lista = { ...lista, naoLidas: 0 };
     await clicar("[data-notificacao=n1] [data-marcar-lida]");
     expect($("[data-notificacao=n1] [data-ponto]").getAttribute("data-ponto")).toBe("lida");
-    expect(txt($("[data-botao-sino]"))).toBe("");
+    expect($("[data-sino-ponto]")).toBeNull();
+    expect(txt($("[data-botao-sino]"))).toBe("3"); // ler a notificação não resolve pendência
     expect(gravadas).toEqual([{ id: "n1", favorita: true }, { id: "n1", lida: true }]);
     await clicar("[data-notificacao=n1] a");
     expect($("[data-sino-menu]")).toBeNull();

@@ -4,6 +4,8 @@
  * Excluir não apaga: guarda quem e quando (`excluidaEm`), e a transferência sai de todas as somas.
  */
 import type { Prisma } from "@prisma/client";
+import { diferencas, type CampoTrilha } from "@/lib/auditoria/trilha";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -25,6 +27,10 @@ export type ResultadoTransferencia =
   | { ok: true; id: string }
   | { ok: false; status: number; erro: string; campos?: Record<string, string>; repetida?: true };
 
+const CAMPOS_DA_TRILHA: readonly CampoTrilha[] = [
+  { key: "origem", label: "Conta de origem" }, { key: "destino", label: "Conta de destino" }, { key: "data", label: "Data", formato: "data" },
+  { key: "valor", label: "Valor", formato: "moeda" }, { key: "descricao", label: "Descrição" },
+];
 const naoEncontrada: ResultadoTransferencia = { ok: false, status: 404, erro: "Transferência não encontrada. Atualize a página." };
 
 /** O dia gravado: o dia civil à meia-noite UTC (como as outras datas de dia do financeiro) */
@@ -79,8 +85,12 @@ export async function criarTransferencia(
   return { ok: true, id: t.id };
 }
 
-export async function editarTransferencia(empresaId: string, id: string, d: TransferenciaDados, agora = new Date(), db: Db = prisma): Promise<ResultadoTransferencia> {
-  const antes = await db.transferenciaConta.findFirst({ where: { id, empresaId, excluidaEm: null }, select: { contaOrigemId: true, contaDestinoId: true, data: true, valor: true } });
+/** O que mudou fica no Financeiro › Histórico, com quem editou (a transferência não tem tabela de eventos) */
+export async function editarTransferencia(empresaId: string, id: string, d: TransferenciaDados, agora = new Date(), db: Db = prisma, usuarioId: string | null = null): Promise<ResultadoTransferencia> {
+  const antes = await db.transferenciaConta.findFirst({
+    where: { id, empresaId, excluidaEm: null },
+    select: { contaOrigemId: true, contaDestinoId: true, data: true, valor: true, descricao: true, contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } } },
+  });
   if (!antes) return naoEncontrada;
   const soDescricao = antes.contaOrigemId === d.contaOrigemId && antes.contaDestinoId === d.contaDestinoId
     && antes.data.toISOString().slice(0, 10) === d.data && Math.round(Number(antes.valor) * 100) === Math.round(Number(d.valor) * 100);
@@ -90,10 +100,14 @@ export async function editarTransferencia(empresaId: string, id: string, d: Tran
   }
   const campos = await conferir(empresaId, d, agora, antes, db);
   if (campos) return { ok: false, status: 400, erro: Object.values(campos)[0], campos };
-  await db.transferenciaConta.update({
+  const depois = await db.transferenciaConta.update({
     where: { id },
     data: { contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, data: diaGravado(d.data), valor: d.valor, descricao: d.descricao },
+    select: { data: true, valor: true, descricao: true, contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } } },
   });
+  const daTrilha = (t: typeof depois) => ({ origem: t.contaOrigem.nome, destino: t.contaDestino.nome, data: t.data, valor: t.valor, descricao: t.descricao });
+  const mudancas = diferencas(CAMPOS_DA_TRILHA, daTrilha(antes), daTrilha(depois));
+  if (mudancas.length) await registrarTrilha({ empresaId, usuarioId, grupo: "TRANSFERENCIA", acao: "Editou a transferência", nome: depois.descricao, mudancas });
   return { ok: true, id };
 }
 

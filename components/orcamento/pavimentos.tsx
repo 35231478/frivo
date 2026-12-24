@@ -10,6 +10,10 @@ import {
   MAX_NOME_GRUPO, agruparItens, copiarPavimento, emOrdem, grupoDaLinha, linhasComFaixas, mesmoNome, moverLinha, passoDaLinha, proximoAmbiente, proximoPavimento,
   rotuloDoGrupo, temGrupos, type Alvo, type DoGrupo, type Faixa,
 } from "@/lib/orcamentos/grupos";
+import { Percent } from "lucide-react";
+import { EntradaDesconto } from "@/components/orcamento/entrada-desconto";
+import { round2 } from "@/lib/arredondar";
+import type { DescontoDoPavimento, ParteDoDesconto } from "@/lib/orcamentos/desconto-pavimento";
 
 /**
  * Pavimento e ambiente na tabela de itens do orçamento (components/orcamento/itens-unicos). O grupo é o texto de cada
@@ -23,6 +27,12 @@ const novoId = () => Math.random().toString(36).slice(2);
 
 interface Pavimentos {
   ativo: boolean;
+  /** O desconto do pavimento; null = a tela não tem */
+  descontoDe: ((pavimento: string) => { valor: number; tipo: DescontoDoPavimento["tipo"]; emReais: number }) | null;
+  darDesconto: (pavimento: string, d: Omit<DescontoDoPavimento, "pavimento">) => void;
+  /** O pavimento com o campo do desconto aberto, ainda sem valor */
+  descontando: string | null;
+  abrirDesconto: (pavimento: string) => void;
   /** Os títulos que vêm antes da linha; "" = depois da última */
   antes: Map<string, Faixa[]>;
   destinos: Destino[];
@@ -50,15 +60,26 @@ const deChave = (k: string): Destino => { const [pavimento, ambiente] = JSON.par
 const mesmo = (a: Destino, b: Destino) => mesmoNome(a.pavimento, b.pavimento) && mesmoNome(a.ambiente, b.ambiente);
 const SEM: Destino = { pavimento: null, ambiente: null };
 
+/** O desconto de cada pavimento (o formulário guarda; lib/orcamentos/desconto-pavimento) */
+export interface DescontosDosPavimentos {
+  lista: DescontoDoPavimento[]; partes: ParteDoDesconto[]; onChange: (l: DescontoDoPavimento[]) => void;
+  /** Onde entra o item que o formulário põe por fora da tabela (Medir ambiente e as sugestões): o "Adicionar em" de agora */
+  destinoAtual?: { current: Destino | null };
+}
+const DescontosCtx = createContext<DescontosDosPavimentos | null>(null);
+export const DescontosDosPavimentosProvider = DescontosCtx.Provider;
+
 /**
  * As linhas na ordem dos grupos e o que a tabela precisa para mostrá-los. `gravar` recebe a lista inteira; com pavimento,
  * cada linha leva a posição dela na tela (`ordem`).
  */
 export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: T[], valor: (l: T) => number, gravar: (lista: T[]) => void) {
+  const descontos = useContext(DescontosCtx);
   // O grupo criado e ainda sem item existe só na tela
   const [criados, setCriados] = useState<Destino[]>([]);
   const [escolhido, setDestino] = useState<Destino | null>(null);
   const [novo, setNovo] = useState<string | null>(null);
+  const [descontando, setDescontando] = useState<string | null>(null);
   const todas = useMemo(() => [...servicos, ...produtos], [servicos, produtos]);
   const agrupado = temGrupos(todas);
   const ativo = agrupado || criados.length > 0;
@@ -102,7 +123,14 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
     const destino = (escolhido && (destinos.find((d) => mesmo(d, escolhido)) ?? (escolhido.pavimento ? null : SEM))) ?? (ultima ? grupoDaLinha(ultima) : destinos.at(-1) ?? SEM);
     const doGrupo = (f: Destino, l: DoGrupo) => mesmoNome(l.pavimento, f.pavimento) && (!f.ambiente || mesmoNome(l.ambiente, f.ambiente));
     const trocar = (mudar: (l: T) => T) => salvar(linhas.map(mudar));
+    const semDescontoDe = (nome: unknown) => (descontos?.lista ?? []).filter((d) => !mesmoNome(d.pavimento, nome));
     return {
+      descontoDe: descontos ? (nome) => {
+        const d = descontos.lista.find((x) => mesmoNome(x.pavimento, nome));
+        return { valor: d?.valor ?? 0, tipo: d?.tipo ?? "VALOR", emReais: descontos.partes.find((x) => mesmoNome(x.pavimento, nome))?.valor ?? 0 };
+      } : null,
+      descontando, abrirDesconto: setDescontando,
+      darDesconto: (pavimento, d) => descontos?.onChange([...semDescontoDe(pavimento), { pavimento, valor: d.valor, tipo: d.tipo }]),
       ativo, antes, destinos, destino, novo,
       setDestino: (d) => { setNovo(null); setDestino(d); },
       grupoDe: (id) => { const l = linhas.find((x) => x.id === id); return l ? grupoDaLinha(l) : SEM; },
@@ -112,6 +140,12 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
         const de: Destino = { pavimento: f.pavimento, ambiente: f.ambiente };
         const para = (l: Destino): Destino => (f.nivel === "pavimento" ? { pavimento: nome, ambiente: l.ambiente } : { pavimento: l.pavimento, ambiente: nome });
         setNovo(null);
+        // O desconto acompanha o nome novo; ao juntar com um pavimento que já tem desconto, vale o dele
+        const doDesconto = f.nivel === "pavimento" ? descontos?.lista.find((d) => mesmoNome(d.pavimento, f.pavimento)) : undefined;
+        if (doDesconto) {
+          const outros = semDescontoDe(f.pavimento);
+          descontos!.onChange(outros.some((d) => mesmoNome(d.pavimento, nome)) ? outros : [...outros, { ...doDesconto, pavimento: nome }]);
+        }
         setCriados((c) => c.map((x) => (doGrupo(de, x) ? para(x) : x)));
         if (escolhido && doGrupo(de, escolhido)) setDestino(para(escolhido));
         if (agrupado) trocar((l) => (doGrupo(de, l) ? { ...l, ...para(grupoDaLinha(l)) } : l));
@@ -119,6 +153,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       remover: (f) => {
         const de: Destino = { pavimento: f.pavimento, ambiente: f.ambiente };
         setNovo(null); setDestino(null);
+        if (f.nivel === "pavimento" && descontos?.lista.length) descontos.onChange(semDescontoDe(f.pavimento));
         setCriados((c) => c.filter((x) => !doGrupo(de, x)));
         if (agrupado) trocar((l) => (doGrupo(de, l) ? { ...l, pavimento: f.ambiente ? l.pavimento : null, ambiente: null } : l));
       },
@@ -147,12 +182,14 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       soltar: (id, alvo) => { const l = moverLinha(linhas, id, alvo); if (l) salvar(l); },
       passo: (id, n) => { const l = passoDaLinha(linhas, id, n); if (l) salvar(l); },
     };
-  }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor, descontos, descontando]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido */
+  if (descontos?.destinoAtual) descontos.destinoAtual.current = ativo ? ctx.destino : null;
+
+  /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido, se não veio com o dela */
   const aoMudar = (lista: T[]) => {
     const conhecidas = new Set(todas.map((l) => l.id));
-    salvar(ativo ? lista.map((l) => (conhecidas.has(l.id) ? l : { ...l, ...ctx.destino })) : lista);
+    salvar(ativo ? lista.map((l) => (conhecidas.has(l.id) || l.pavimento ? l : { ...l, ...ctx.destino })) : lista);
   };
   return { linhas, aoMudar, ctx };
 }
@@ -166,7 +203,7 @@ export function FaixasAntes({ id }: { id: string }) {
   const p = useContext(Ctx);
   const faixas = p?.ativo ? p.antes.get(id) : null;
   if (!p || !faixas?.length) return null;
-  return <>{faixas.map((f) => <TituloDoGrupo key={chaveDe(f)} faixa={f} p={p} />)}</>;
+  return <>{faixas.map((f) => <TituloComDesconto key={chaveDe(f)} faixa={f} p={p} />)}</>;
 }
 
 function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
@@ -174,6 +211,7 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   const [nome, setNome] = useState(f.nome);
   const campo = useRef<HTMLInputElement>(null);
   const novo = p.novo === chaveDe(f);
+  const desconto = pavimento && f.pavimento ? p.descontoDe?.(f.pavimento) ?? null : null, aberto = mesmoNome(p.descontando, f.pavimento);
   useEffect(() => setNome(f.nome), [f.nome]);
   useEffect(() => { if (novo) { campo.current?.focus({ preventScroll: true }); campo.current?.select(); campo.current?.scrollIntoView?.({ block: "nearest" }); } }, [novo]);
   const guardar = () => { const n = nome.replace(/\s+/g, " ").trim(); if (!n) setNome(f.nome); else if (n !== f.nome) p.renomear(f, n); };
@@ -196,6 +234,11 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
           pavimento ? "font-semibold" : "font-medium")} />
       {/* No celular os botões do pavimento ficam embaixo do nome; o ambiente só tem o de remover, na mesma linha */}
       <span className={cn("flex items-center justify-end", pavimento && "max-sm:order-last max-sm:w-full")}>
+        {desconto && !desconto.valor && !aberto && (
+          <button type="button" onClick={() => p.abrirDesconto(f.pavimento!)} className={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")} data-dar-desconto>
+            <Percent className="h-3.5 w-3.5" aria-hidden /> Desconto
+          </button>
+        )}
         {pavimento && (
           <button type="button" onClick={() => p.adicionarAmbiente(f.pavimento!)} className={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")} data-adicionar-ambiente>
             <Plus className="h-3.5 w-3.5" aria-hidden /> Adicionar ambiente
@@ -298,7 +341,7 @@ export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
         // A linha muda de lugar no DOM e perde o foco: volta para a alça dela
         requestAnimationFrame(() => alca.current?.focus());
       }}
-      className={cn("inline-flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
+      className={cn("inline-flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
         "sm:absolute sm:left-0 sm:top-1/2 sm:h-7 sm:w-3 sm:-translate-y-1/2 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/linha:opacity-100", arrastando && "text-primary-600 sm:opacity-100")}>
       <GripVertical className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden />
     </button>
@@ -324,6 +367,21 @@ export function GrupoDaLinha({ id }: { id: string }) {
   );
 }
 
+/** Embaixo do título do pavimento: o desconto dele e quanto fica. Só com desconto, ou depois de tocar em "Desconto" */
+function DescontoDoTitulo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
+  const desconto = f.nivel === "pavimento" && f.pavimento ? p.descontoDe?.(f.pavimento) : null;
+  if (!desconto || !(desconto.valor > 0 || mesmoNome(p.descontando, f.pavimento))) return null;
+  return (
+    <div role="row" className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-surface-border bg-surface-alt px-3 py-1.5 text-sm" data-desconto-do-pavimento>
+      <span className="text-ink-muted">Desconto do pavimento</span>
+      <span className="w-44 sm:w-48"><EntradaDesconto valor={desconto} onChange={(d) => p.darDesconto(f.pavimento!, d)} rotulo={`Desconto de ${f.nome}`} /></span>
+      <span className="whitespace-nowrap tabular-nums text-atrasado-texto" data-valor-do-desconto>− {formatarMoeda(desconto.emReais)}</span>
+      <span className="whitespace-nowrap text-right font-semibold tabular-nums text-ink sm:min-w-28" data-total-do-pavimento>{formatarMoeda(round2(f.subtotal - desconto.emReais))}</span>
+    </div>
+  );
+}
+const TituloComDesconto = (props: { faixa: Faixa; p: Pavimentos }) => <><TituloDoGrupo {...props} /><DescontoDoTitulo {...props} /></>;
+
 function EscolhaDoGrupo({ p, valor, onMudar, rotulo, className }: { p: Pavimentos; valor: Destino; onMudar: (d: Destino) => void; rotulo: string; className?: string }) {
   const atual = p.destinos.find((d) => mesmo(d, valor)) ?? SEM;
   return (
@@ -342,7 +400,7 @@ export function DestinoDoItem() {
   const titulos = p.antes.get("") ?? [];
   return (
     <>
-      {titulos.length > 0 && <div className="overflow-hidden rounded-lg border border-surface-border">{titulos.map((f) => <TituloDoGrupo key={chaveDe(f)} faixa={f} p={p} />)}</div>}
+      {titulos.length > 0 && <div className="overflow-hidden rounded-lg border border-surface-border">{titulos.map((f) => <TituloComDesconto key={chaveDe(f)} faixa={f} p={p} />)}</div>}
       <label className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted" data-destino-do-item>
         Adicionar em
         <EscolhaDoGrupo p={p} valor={p.destino} onMudar={p.setDestino} rotulo="Pavimento e ambiente do próximo item" className="h-11 border-surface-border bg-white px-2 text-sm sm:h-9" />

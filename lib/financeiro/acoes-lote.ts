@@ -248,7 +248,7 @@ export const COM_PAGAMENTO = "Já tem pagamento lançado.";
 
 export function motivoNaoPagarPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada não recebe baixa.";
-  if (c.status === "PAGO_TOTAL" || Number(c.saldoRestante) <= 0) return "Esta conta já foi paga.";
+  if (c.status === "PAGO_TOTAL" || Number(c.saldoRestante) <= 0) return "Esta conta já foi paga. Atualize a página.";
   return null;
 }
 export function motivoNaoMudarVencimentoPagar(c: ContaPagarLote, params?: ParamsVencimento): string | null {
@@ -272,7 +272,7 @@ export function motivoNaoDefinirEmAbertoPagar(c: ContaPagarLote): string | null 
 /** Agendado (pergunta 5): só a conta em aberto; não mexe em saldo, status nem nos cards */
 export function motivoNaoAgendar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada.";
-  if (c.status === "PAGO_TOTAL") return "Esta conta já foi paga.";
+  if (c.status === "PAGO_TOTAL") return "Esta conta já foi paga. Atualize a página.";
   if (c.agendadoEm) return JA_AGENDADA;
   return null;
 }
@@ -355,8 +355,10 @@ const NO_PLURAL: [RegExp, string][] = [
   [/não pode ser (excluída|cancelada)/, "não podem ser $1s"],
   [/^([^:]*) não (muda|recebe|emite)(?= |:|$)/, "$1 não $2m"],
 ];
+/** O que houve, sem o próximo passo ("Atualize a página."): cabe no meio do resumo */
+export const soOMotivo = (t: string) => t.trim().replace(/\. (Atualize|Escolha|Confira|Informe|Fale|Tente) .*$/, "").replace(/\.$/, "");
 const motivoCurto = (motivo: string, n: number) => {
-  const t = motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, ""), um = t.charAt(0).toLowerCase() + t.slice(1);
+  const t = soOMotivo(motivo).replace(/^(Esta conta|Conta) /, ""), um = t.charAt(0).toLowerCase() + t.slice(1);
   return n === 1 ? um : NO_PLURAL.reduce((t, [de, para]) => t.replace(de, para), um);
 };
 /**
@@ -439,7 +441,7 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   if (acao === "baixar") {
     if (!dados.data || !dia.test(dados.data)) return "Informe a data.";
-    if (Number.isNaN(new Date(`${dados.data}T00:00:00Z`).getTime())) return "Data inválida.";
+    if (Number.isNaN(new Date(`${dados.data}T00:00:00Z`).getTime())) return "Data inválida. Confira o dia, o mês e o ano.";
     // D-14: a baixa não tem data futura (a mesma regra do Informar recebimento ou pagamento)
     if (baixaFutura(dados.data)) return msgBaixaFutura(tipo === "pagar" ? "Data do pagamento" : "Data do recebimento");
   }
@@ -449,7 +451,7 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
     if (v.modo === "datas") {
       const datas = [v.vencimento, v.previsao].filter((x): x is string => !!x);
       if (!datas.length) return `Informe o novo vencimento ou a nova previsão de ${tipo === "pagar" ? "pagamento" : "recebimento"}.`;
-      return datas.every((x) => dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime())) ? null : "Data inválida.";
+      return datas.every((x) => dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime())) ? null : "Data inválida. Confira o dia, o mês e o ano.";
     }
     const nome = v.campo === "previsao" ? `a nova previsão de ${tipo === "pagar" ? "pagamento" : "recebimento"}` : v.campo === "ambos" ? "a nova data" : "a nova data de vencimento";
     if (v.modo === "data" && (!dia.test(v.data) || Number.isNaN(new Date(`${v.data}T00:00:00Z`).getTime()))) return `Informe ${nome}.`;
@@ -459,7 +461,7 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
   if (acao === "valor") {
     const v = Number(dados.valor);
     if (!dados.valor || !Number.isFinite(v) || v <= 0) return "Informe o novo valor, maior que zero.";
-    if (v > MAX_VALOR || cent(v) !== v) return "Valor inválido.";
+    if (v > MAX_VALOR || cent(v) !== v) return "Valor inválido. Confira o campo.";
   }
   if (acao === "conta" && !dados.contaBancariaId) return `Escolha a conta de ${tipo === "pagar" ? "pagamento" : "recebimento"}.`;
   return null;

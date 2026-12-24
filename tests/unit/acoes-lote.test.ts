@@ -30,7 +30,7 @@ describe("Contas a Receber — elegibilidade = regras da ação individual (cont
     // Aberta com recebimento parcial: baixa (quita o resto) e vencimento sim; cancelar não
     expect(motivoLoteReceber("baixar", cr({ valorRecebido: 300 }))).toBeNull();
     expect(motivoLoteReceber("vencimento", cr({ valorRecebido: 300 }))).toBeNull();
-    expect(motivoLoteReceber("cancelar", cr({ valorRecebido: 300 }))).toBe("Já tem recebimento parcial: não pode ser cancelada.");
+    expect(motivoLoteReceber("cancelar", cr({ valorRecebido: 300 }))).toBe("Já tem recebimento parcial: estorne antes de cancelar.");
     // Boleto emitido: a baixa total pode; vencimento e cancelar não (o banco já tem o boleto)
     expect(motivoLoteReceber("baixar", cr({ boletoStatus: "EMITIDO" }))).toBeNull();
     expect(motivoLoteReceber("vencimento", cr({ boletoStatus: "EMITIDO" }))).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
@@ -47,8 +47,8 @@ describe("Contas a Pagar — elegibilidade", () => {
     expect(motivoNaoPagarPagar(cp())).toBeNull();
     expect(motivoNaoPagarPagar(cp({ status: "VENCIDO" }))).toBeNull();
     expect(motivoNaoPagarPagar(cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 }))).toBeNull();
-    expect(motivoNaoPagarPagar(cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }))).toBe("Esta conta já foi paga.");
-    expect(motivoNaoPagarPagar(cp({ saldoRestante: 0 }))).toBe("Esta conta já foi paga.");
+    expect(motivoNaoPagarPagar(cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }))).toBe("Esta conta já foi paga. Atualize a página.");
+    expect(motivoNaoPagarPagar(cp({ saldoRestante: 0 }))).toBe("Esta conta já foi paga. Atualize a página.");
     expect(motivoNaoPagarPagar(cp({ status: "CANCELADO" }))).toBe("Conta cancelada não recebe baixa.");
   });
   it("vencimento: paga e cancelada ficam como estão; sem vencimento só com data única", () => {
@@ -76,9 +76,9 @@ describe("resumo: quem entra, quem fica de fora e por quê; a soma é do saldo d
       cr({ id: "4", numero: "CR-4", valor: 800, valorRecebido: 300 }), cr({ id: "5", numero: "CR-5", status: "ATRASADO", valor: 0.1 }),
     ]);
     expect(r.elegiveis.map((i) => i.numero)).toEqual(["CR-1", "CR-2", "CR-4", "CR-5"]);
-    expect(r.ignoradas.map((i) => [i.numero, i.motivo])).toEqual([["CR-3", "Esta conta já foi recebida."]]);
+    expect(r.ignoradas.map((i) => [i.numero, i.motivo])).toEqual([["CR-3", "Esta conta já foi recebida. Atualize a página."]]);
     expect(r.total).toBe(2000.1); // 1000 + 500 + 500 (falta) + 0,10
-    expect(r.porMotivo).toEqual([{ motivo: "Esta conta já foi recebida.", n: 1 }]);
+    expect(r.porMotivo).toEqual([{ motivo: "Esta conta já foi recebida. Atualize a página.", n: 1 }]);
   });
   it("motivos agrupados e ordenados por quantidade; pagar soma o saldo restante", () => {
     const r = resumoPagar("cancelar", [
@@ -138,7 +138,7 @@ describe("vencimento novo", () => {
 describe("validação do pedido (antes de tocar em qualquer conta)", () => {
   it("baixar exige a data; vencimento exige data válida ou dias ≠ 0 até ±730; cancelar exige motivo (3+)", () => {
     expect(motivoPedidoInvalido("baixar", {})).toBe("Informe a data.");
-    expect(motivoPedidoInvalido("baixar", { data: "2026-13-40" })).toBe("Data inválida.");
+    expect(motivoPedidoInvalido("baixar", { data: "2026-13-40" })).toBe("Data inválida. Confira o dia, o mês e o ano.");
     expect(motivoPedidoInvalido("baixar", { data: "2026-11-05" })).toBeNull();
     expect(motivoPedidoInvalido("vencimento", {})).toBe("Escolha como alterar o vencimento.");
     expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "data", data: "" } })).toBe("Informe a nova data de vencimento.");

@@ -115,7 +115,7 @@ function PlanoRecolhido({ p, podePedir, local }: { p: PlanoPortal; podePedir: bo
 
 function CartaoPlano({ p, podePedir, local }: { p: PlanoPortal; podePedir: boolean; local: string | null }) {
   // O plano de vários locais: o contato de um local (D-21) e quem filtrou a tela abrem o documento só daquele local
-  const locais = locaisDoCartao(p).filter((l) => l.temDocumento), escolhido = p.soDocumento ? p.unidadeId : local;
+  const locais = locaisDoCartao(p).filter((l) => l.temDocumento), escolhido = local ?? (p.parcial && locais.length === 1 ? locais[0].unidadeId : null);
   const umLocal = locais.some((l) => l.unidadeId === escolhido) ? escolhido : null;
   const documento = (id: string | null) => `/api/portal/pmocs/${encodeURIComponent(p.id)}/documento?${id ? `local=${encodeURIComponent(id)}&` : ""}inline=1`;
   const registro = registroCompletoRt({ crea: p.rtCrea, registroUf: p.rtRegistroUf, rnp: p.rtRnp });
@@ -146,9 +146,12 @@ function CartaoPlano({ p, podePedir, local }: { p: PlanoPortal; podePedir: boole
           )}
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
-          <a href={documento(umLocal)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
-            <Download className="w-4 h-4" aria-hidden /> {umLocal ? "Documento do local" : "Documento do plano"}
-          </a>
+          {/* O contato de um local que o plano não cobre não tem documento: a rota responde que não encontrou */}
+          {(!p.parcial || locais.length > 0) && (
+            <a href={documento(umLocal)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
+              <Download className="w-4 h-4" aria-hidden /> {umLocal ? "Documento do local" : "Documento do plano"}
+            </a>
+          )}
           {p.temArt && (
             <a href={`/api/portal/pmocs/${encodeURIComponent(p.id)}/art?inline=1`} target="_blank" rel="noopener noreferrer" className={botao} data-art-plano>
               <ScrollText className="w-4 h-4" aria-hidden /> ART

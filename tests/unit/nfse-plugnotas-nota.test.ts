@@ -86,7 +86,7 @@ describe("consultarNfse", () => {
 
   it("erro que não é 404: lança (sem o token)", async () => {
     rotas["GET /nfse/consultar/pn1"] = { status: 401, corpo: { error: { message: "Unauthorized" } } };
-    expect((await erroDe(consultarNfse("HOMOLOGACAO", { id: "pn1", idIntegracao: "n1", cnpj: "1" })))!.message).toMatch(/^O PlugNotas recusou o acesso/);
+    expect((await erroDe(consultarNfse("HOMOLOGACAO", { id: "pn1", idIntegracao: "n1", cnpj: "1" })))!.message).toMatch(/^O emissor de NFS-e recusou o acesso/);
     rotas["GET /nfse/consultar/pn1"] = { status: 500, corpo: {} };
     expect((await erroDe(consultarNfse("HOMOLOGACAO", { id: "pn1", idIntegracao: "n1", cnpj: "1" })))!.incerto).toBe(true);
   });

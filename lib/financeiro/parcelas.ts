@@ -129,7 +129,7 @@ export interface ContaParcelavel {
  */
 export function motivoNaoParcelar(c: ContaParcelavel): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "PARCELADO") return "Esta conta já está parcelada.";
+  if (c.status === "PARCELADO") return "Esta conta já está parcelada. Atualize a página.";
   if (c.lancamentoId) return "Esta já é uma parcela.";
   if (c.status === "RECEBIDO") return "Conta recebida não se parcela.";
   if (c.status === "CANCELADO") return "Conta cancelada não se parcela.";
@@ -167,7 +167,7 @@ export const recebidaEmParte = (c: ContaSaldo) => saldoDaConta(c) > 0 && Number(
 export function motivoValorRecebimento(c: ContaSaldo, valor: number): string | null {
   if (!(cent(valor) > 0)) return "Informe um valor maior que zero.";
   const saldo = saldoDaConta(c);
-  if (cent(valor) > cent(saldo)) return `O valor passa do que falta receber (${brl(saldo)}).`;
+  if (cent(valor) > cent(saldo)) return `O valor passa do que falta receber (${brl(saldo)}). Lance a sobra em Juros ou em uma nova receita.`;
   return null;
 }
 

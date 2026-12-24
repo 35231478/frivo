@@ -283,6 +283,34 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     expect(c.corpo.nota).toMatchObject({ status: "REJEITADO", motivo: "O PlugNotas não recebeu a nota. Envie de novo." });
   });
 
+  it("Enviar de novo mantém o texto editado, até vazio e na 2ª vez; sem edição, acompanha a natureza de agora", async () => {
+    logar("u1", "e1");
+    const REGRA = "Documento emitido por ME ou EPP optante pelo Simples Nacional.";
+    const falha = { status: 400, corpo: { error: { message: "Falha na validação do JSON de NFe" } } };
+    const enviado = () => plug.chamadas.filter((c) => c.metodo === "POST").at(-1)!.json[0].informacoesComplementares;
+    const recusada = async (n: number, info?: string) => {
+      const id = `crT${n}`;
+      await prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c1", numero: `REC-T${n}`, descricao: "Venda (fictícia)", valor: 30 } });
+      plug.respostas["POST /nfe"] = falha;
+      return (await emitir({ origem: { tipo: "RECEITA", id }, linhas: [{ produtoId: "pTubo", quantidade: 1, valorUnitario: 30 }], informacoesComplementares: info })).corpo.nota.id as string;
+    };
+    const editada = await recusada(1, "Entregar no portão 2."), primeira = enviado();
+    const vazia = await recusada(2, ""), padrao = await recusada(3);
+    expect(primeira).toContain("Entregar no portão 2.");
+    await prisma.naturezaOperacao.updateMany({ where: { empresaId: "e1" }, data: { informacoesComplementares: "Texto novo da natureza." } });
+    // 1º reenvio recusado de novo, 2º aceito: o texto não se perde nem se repete
+    await reenviarNota(editada);
+    expect(enviado()).toBe(primeira);
+    plug.respostas = {};
+    await reenviarNota(editada);
+    expect(enviado()).toBe(primeira);
+    await reenviarNota(vazia);
+    expect(enviado()).toBe(REGRA);
+    await reenviarNota(padrao);
+    expect(enviado()).toBe(`Texto novo da natureza. ${REGRA}`);
+    await prisma.naturezaOperacao.updateMany({ where: { empresaId: "e1" }, data: { informacoesComplementares: null } });
+  });
+
   it("ISOLAMENTO: a empresa B não vê a proposta nem a nota da A", async () => {
     logar("u2", "e2");
     expect((await pedirProposta({ origem: ORC })).status).toBe(404);

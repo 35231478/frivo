@@ -61,7 +61,7 @@ describe("quem pode ser parcelado", () => {
     expect(motivoNaoParcelar(aberta)).toBeNull();
     expect(motivoNaoParcelar({ ...aberta, status: "ATRASADO" })).toBeNull();
     expect(motivoNaoParcelar({ ...aberta, excluidaEm: new Date() })).toBe("Esta conta foi excluída.");
-    expect(motivoNaoParcelar({ ...aberta, status: "PARCELADO" })).toBe("Esta conta já está parcelada.");
+    expect(motivoNaoParcelar({ ...aberta, status: "PARCELADO" })).toBe("Esta conta já está parcelada. Atualize a página.");
     expect(motivoNaoParcelar({ ...aberta, lancamentoId: "l1" })).toBe("Esta já é uma parcela.");
     expect(motivoNaoParcelar({ ...aberta, status: "RECEBIDO" })).toBe("Conta recebida não se parcela.");
     expect(motivoNaoParcelar({ ...aberta, status: "CANCELADO" })).toBe("Conta cancelada não se parcela.");
@@ -94,7 +94,7 @@ describe("baixa parcial: recebido × em aberto", () => {
   it("valor do recebimento: > 0 e até o saldo; o saldo inteiro quita; com boleto emitido só a baixa total", () => {
     const c = { valor: 1000, valorRecebido: 400, status: "A_RECEBER" };
     expect(motivoValorRecebimento(c, 0)).toBe("Informe um valor maior que zero.");
-    expect(motivoValorRecebimento(c, 600.01)).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect(motivoValorRecebimento(c, 600.01)).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\. Lance a sobra em Juros ou em uma nova receita\.$/);
     expect(motivoValorRecebimento(c, 600)).toBeNull();
     expect(quitaConta(c, 600)).toBe(true);
     expect(quitaConta(c, 599.99)).toBe(false);
@@ -124,8 +124,8 @@ describe("travas da gestão com parcelas e baixa parcial", () => {
   });
   it("com recebimento parcial: não cancela nem exclui; valor travado; recebe o resto", () => {
     const r = { ...conta, valorRecebido: 400 };
-    expect(motivoNaoCancelar(r)).toBe("Já tem recebimento parcial: não pode ser cancelada.");
-    expect(motivoNaoExcluir(r)).toBe("Já tem recebimento: não pode ser excluída.");
+    expect(motivoNaoCancelar(r)).toBe("Já tem recebimento parcial: estorne antes de cancelar.");
+    expect(motivoNaoExcluir(r)).toBe("Já tem recebimento: estorne antes de excluir.");
     expect(travasDaConta(r)).toEqual({ valor: "Já tem recebimento: o valor não muda.", vencimento: null });
     expect(motivoNaoReceber(r)).toBeNull();
   });

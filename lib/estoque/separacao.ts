@@ -184,7 +184,7 @@ export type PlanoSeparacao =
 export function planoSeparacao(m: MaterialSeparavel, alvo: number): PlanoSeparacao {
   if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro não pode ser separado." };
   if (fechado(m)) return { ok: false, erro: `Material já ${LABEL_ESTADO_SEPARACAO[m.estadoSeparacao!].toLowerCase()}: a separação não muda mais.` };
-  if (!Number.isFinite(alvo) || alvo < 0) return { ok: false, erro: "A quantidade separada não pode ser negativa." };
+  if (!Number.isFinite(alvo) || alvo < 0) return { ok: false, erro: "A quantidade separada não pode ser negativa. Informe zero ou mais." };
   if (!temAteTresCasas(alvo)) return { ok: false, erro: "Use no máximo 3 casas decimais." };
   const a = arred(alvo);
   if (a > arred(m.quantidade)) return { ok: false, erro: `A separação não pode passar do necessário (${formatarQtd(m.quantidade)} ${m.unidade}).` };
@@ -205,7 +205,7 @@ export function planoConsumo(m: MaterialSeparavel, consumido: number): PlanoCons
   if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro não pode ser baixado." };
   if (m.estadoSeparacao === "CONSUMIDO") return { ok: false, erro: "Consumo já informado: desfaça para informar de novo." };
   if (m.estadoSeparacao === "DEVOLVIDO") return { ok: false, erro: "Material já devolvido." };
-  if (!Number.isFinite(consumido) || consumido < 0) return { ok: false, erro: "A quantidade consumida não pode ser negativa." };
+  if (!Number.isFinite(consumido) || consumido < 0) return { ok: false, erro: "A quantidade consumida não pode ser negativa. Informe zero ou mais." };
   if (!temAteTresCasas(consumido)) return { ok: false, erro: "Use no máximo 3 casas decimais." };
   const c = arred(consumido);
   if (c === 0 && m.quantidadeSeparada <= 0) return { ok: false, erro: "Nada a baixar: material não separado e consumo zero." };
@@ -283,7 +283,7 @@ export function avisoSaldoSeparacao(saldo: number, separarAgora: number, unidade
 /* ───────── Corpos dos POSTs ───────── */
 const corpoAlvos = (msgQuantidade: string) => z.object({
   materiais: z.array(z.object({
-    id: z.string().trim().min(1, "Material inválido.").max(40, "Material inválido."),
+    id: z.string().trim().min(1, "Material inválido. Escolha outro.").max(40, "Material inválido. Escolha outro."),
     quantidade: numeroBr(msgQuantidade),
   }).strict()).min(1, "Informe ao menos um material.").max(200, "Materiais demais de uma vez."),
 }).strict();
@@ -295,7 +295,7 @@ export const consumoSchema = corpoAlvos("Informe a quantidade consumida.");
 export type CorpoConsumo = z.infer<typeof consumoSchema>;
 /** POST /api/ordens/[id]/devolucao — os materiais a devolver (devolve tudo o que há a devolver de cada um) */
 export const devolucaoSchema = z.object({
-  materiais: z.array(z.string().trim().min(1, "Material inválido.").max(40, "Material inválido.")).min(1, "Informe ao menos um material.").max(200, "Materiais demais de uma vez."),
+  materiais: z.array(z.string().trim().min(1, "Material inválido. Escolha outro.").max(40, "Material inválido. Escolha outro.")).min(1, "Informe ao menos um material.").max(200, "Materiais demais de uma vez."),
 }).strict();
 
 /**

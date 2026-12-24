@@ -34,6 +34,8 @@ export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
 
 /** O tipo do modelo de e-mail (lib/email-templates) */
 export const TEMPLATE_VISITA_REMARCADA = "VISITA_REMARCADA";
+/** A troca de técnico, no mesmo dia e hora: só quando a pessoa marca "Avisar os clientes" */
+export const TEMPLATE_OUTRO_TECNICO = "VISITA_OUTRO_TECNICO";
 export const ACAO_HISTORICO_AVISO = "Cliente avisado da remarcação";
 export const ACAO_HISTORICO_SEM_AVISO = "Cliente não avisado da remarcação";
 export const ACAO_HISTORICO_TROCA = "Técnico trocado";

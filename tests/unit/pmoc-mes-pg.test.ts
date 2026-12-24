@@ -163,6 +163,23 @@ describe.skipIf(!URL_PG)("PMOC: o mês que não foi feito (PostgreSQL real)", ()
     expect(await prisma.osVinculo.count()).toBe(1);
   });
 
+  it("VER SÓ OS PRÓPRIOS: a visita de OS que a pessoa não abre não aparece nem muda pelo plano; a dela, sim", async () => {
+    const restrito = montarPermissoes({ pmoc: ["visualizar", "editar"], ordens: ["visualizar", "editar", "excluir", "verSoProprios"] });
+    await prisma.ordemServico.update({ where: { id: "os210" }, data: { vendedorId: "ana" } });
+    await prisma.ordemServico.updateMany({ where: { id: { not: "os210" } }, data: { vendedorId: null, criadoPorId: "paula" } });
+    como("ana", restrito);
+    expect((await ler()).visitas.map((v) => v.osId)).toEqual(["os210"]);
+    const j = await agir({ acao: "justificar", motivo: "Cliente fechado", cancelar: true, osIds: ["os110", "os210"] });
+    expect(j.json.resultados.map((r: { osId: string; ok: boolean }) => [r.osId, r.ok])).toEqual([["os110", false], ["os210", true]]);
+    expect((await prisma.ordemServico.findUnique({ where: { id: "os110" } })).status).not.toBe("CANCELADA");
+    expect((await agir({ acao: "remarcar", visitas: [{ osId: "os110", dia: "2026-11-20" }] })).json.resultados[0].ok).toBe(false);
+    expect((await agir({ acao: "nova-visita", osId: "os109", dia: "2026-11-20", equipamentoIds: ["q12"] })).status).toBe(404);
+    como();
+    expect((await agir({ acao: "justificar", motivo: "Cliente fechado", osIds: ["os110"] })).status).toBe(200);
+    como("ana", restrito);
+    expect((await agir({ acao: "retirar", osId: "os110" })).status).toBe(409);
+  });
+
   it("PERMISSÕES e MULTIEMPRESA", async () => {
     como("ana", montarPermissoes({ pmoc: ["visualizar"] }));
     expect(await ler()).toMatchObject({ podeEditar: false, podeCancelar: false });

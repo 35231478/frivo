@@ -305,6 +305,39 @@ describe("d) a medição vale ao digitar", () => {
   });
 });
 
+describe("24/12: o sinal de menos (o teclado de números do iPhone não tem)", () => {
+  const gravadas = async () => (await fila()).filter((o) => o.tipo === "resposta").map((o) => o.dados);
+  const sinal = (id: string) => $(`[data-item='${id}'] [data-sinal-de-menos]`);
+  it("na câmara fria: antes ou depois do número, um toque; na corrente e no insuflamento não aparece", async () => {
+    itens = [med("iCam", "Temperatura da câmara ao chegar", "°C", 1), med("iIns", "Temperatura de insuflamento", "°C", 2), med("iCor", "Corrente", "A", 3)];
+    await abrirEquipamento();
+    await clicar($("[data-etapa='checklist']"));
+    expect([!!sinal("iCam"), !!sinal("iIns"), !!sinal("iCor")]).toEqual([true, false, false]);
+    const campo = $<HTMLInputElement>("[data-item='iCam'] input[data-campo-medicao]")!;
+    await clicar(sinal("iCam"));
+    expect([campo.value, document.activeElement === campo, sinal("iCam")!.getAttribute("aria-pressed")]).toEqual(["-", true, "true"]);
+    await new Promise((r) => setTimeout(r, 700)); await esperar();
+    expect(await gravadas()).toEqual([]); // só o sinal não é resposta
+    await digitar(campo, "-18");
+    await esperarAte(async () => (await gravadas()).length === 1, "gravou");
+    await act(async () => { campo.blur(); }); await esperar();
+    await clicar(sinal("iCam")); // já gravado: troca e grava na hora
+    await esperarAte(async () => (await gravadas()).at(-1)?.valor === 18, "trocou o sinal");
+    expect(campo.value).toBe("18");
+  });
+  it("só o sinal, sem número: ao sair, o campo volta a vazio, sem erro e sem gravar", async () => {
+    itens = [med("iCam", "Temperatura interna da câmara", "°C", 1)];
+    await abrirEquipamento();
+    await clicar($("[data-etapa='checklist']"));
+    await clicar(sinal("iCam"));
+    const campo = $<HTMLInputElement>("[data-item='iCam'] input[data-campo-medicao]")!;
+    await act(async () => { campo.blur(); }); await esperar();
+    expect(campo.value).toBe("");
+    expect(texto($("[data-item='iCam']"))).not.toContain("inválido");
+    expect(await gravadas()).toEqual([]);
+  });
+});
+
 describe("e) a busca de materiais abre com o estoque do veículo", () => {
   it("o que está no veículo: saldo positivo, por nome; sem saldo (controle desligado): nada", () => {
     expect(estoqueDoVeiculo(CATALOGO).map((p) => p.id)).toEqual(["pFita", "pGas"]);

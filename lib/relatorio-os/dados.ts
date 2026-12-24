@@ -17,6 +17,7 @@
  *    registrado nas atividades em que ele foi atendido. OS antiga concluída sem nenhum vínculo: o
  *    equipamento principal da OS conta como atendido (era assim que se registrava).
  */
+import { responsavelDoLocal, SELECT_RESPONSAVEL_LOCAL, type ContatoDoLocal } from "@/lib/localizacoes/responsavel";
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
@@ -173,7 +174,8 @@ export interface RelatorioOsDados {
   contrato: ContratoInfo | null;
   /** O plano PMOC de que a OS veio (o nome; o RT e a ART dele vão em assinaturas.responsavel) */
   pmoc: { nome: string } | null;
-  local: { nome: string; endereco: string } | null;
+  /** `responsavel`: o contato responsável pelo local, com o cargo (null = não informado) */
+  local: { nome: string; endereco: string; responsavel?: string | null } | null;
   equipe: { atividade: string; tecnicos: string | null; veiculo: string | null }[];
   /** `relato`: o texto do técnico que vai no fim do `texto` (o relatório em outro idioma remonta os números e o põe depois) */
   resultado: { texto: string; relato?: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
@@ -277,7 +279,7 @@ export interface OsParaRelatorio {
   quantidadePrevista?: number | null;
   empresa: EmpresaInfo;
   cliente: ClienteInfo & { email?: string | null; emailsFaturamento?: string[] | null; celular?: string | null; whatsappFaturamento?: string | null };
-  unidade: { nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null } | null;
+  unidade: { nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null; contatoResponsavel?: ContatoDoLocal } | null;
   contrato: ContratoInfo | null;
   /** O plano PMOC de que a OS veio (ausente em quem monta o relatório sem carregá-lo) */
   pmoc?: PmocDaOs | null;
@@ -298,10 +300,13 @@ export interface RelatorioRef { numero: string; observacao: string | null; assin
 export { valorResposta } from "@/lib/relatorio-os/formulario-lido";
 const ehImagem = (url: string | null) => !!url && /^data:image\//.test(url);
 /** Os formulários de uma atividade: os da atividade (sem equipamento) e os do equipamento */
-const formulariosDaAtividade = (a: { id: string; respostas: Resposta[] }) => formulariosDasRespostas(a.id, a.respostas, "ra");
+export const formulariosDaAtividade = (a: { id: string; respostas: Resposta[] }) => formulariosDasRespostas(a.id, a.respostas, "ra");
 const formulariosDoEquipamento = (a: { id: string }, rs: (Resposta & { equipamentoId: string })[]) => formulariosDasRespostas(a.id, rs, "re");
+/** O veículo da visita: "ABC1D23 — Fiat Fiorino" */
+export const veiculoDaAtividade = (v: { placa: string | null; marca?: string | null; modelo?: string | null } | null | undefined): string | null =>
+  v ? [v.placa, [v.marca, v.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null;
 /** As assinaturas colhidas nos formulários de uma visita (os da atividade e os do equipamento) */
-const assinaturasDaAtividade = (a: { id: string; respostas: Resposta[]; respostasEquipamento: (Resposta & { equipamentoId: string })[] }) =>
+export const assinaturasDaAtividade = (a: { id: string; respostas: Resposta[]; respostasEquipamento: (Resposta & { equipamentoId: string })[] }) =>
   assinaturasDosFormularios([...formulariosDaAtividade(a), ...formulariosDoEquipamento(a, a.respostasEquipamento)]);
 
 /**
@@ -532,7 +537,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     const linha = {
       // Leva J: "João Silva — especialista em VRF e Chiller" (Configurações › Impressão da OS, padrão ligado)
       atividade: a.titulo, tecnicos: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
-      veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+      veiculo: veiculoDaAtividade(a.veiculo),
     };
     if ((linha.tecnicos || linha.veiculo) && !equipe.some((x) => x.tecnicos === linha.tecnicos && x.veiculo === linha.veiculo)) equipe.push(linha);
   }
@@ -555,7 +560,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
       data: a.iniciadaEm ?? a.dataAgendada ?? null, inicio, fim, real,
       duracaoMin: inicio && fim ? Math.max(0, Math.round((fim.getTime() - inicio.getTime()) / 60_000)) : real ? null : a.duracaoMin,
       colaborador: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
-      veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+      veiculo: veiculoDaAtividade(a.veiculo),
       conclusao: textoDoTecnico(a) || null,
     };
   };
@@ -612,6 +617,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     local: os.unidade ? {
       nome: os.unidade.nome,
       endereco: enderecoStr({ endereco: os.unidade.logradouro, numero: os.unidade.numero, bairro: os.unidade.bairro, cidade: os.unidade.cidade, estado: os.unidade.estado, cep: os.unidade.cep }),
+      responsavel: responsavelDoLocal(os.unidade.contatoResponsavel),
     } : null,
     equipe,
     resultado: { texto, relato: relatos.join(" ").slice(0, 280), atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
@@ -779,7 +785,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
     include: {
       empresa: true,
       cliente: true,
-      unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+      unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: SELECT_RESPONSAVEL_LOCAL } },
       contrato: { select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } } },
       ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
       equipamento: { select: SELECT_EQUIP },

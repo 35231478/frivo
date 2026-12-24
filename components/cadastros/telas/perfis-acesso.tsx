@@ -42,7 +42,6 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
           </span>
         );
         if (col === "tipo") return TIPOS_PERFIL_LABEL[p.tipo] ?? p.tipo;
-        if (col === "descricao") return p.descricao ? <span className="block truncate" title={p.descricao}>{p.descricao}</span> : "—";
         if (col === "situacao") return (
           <StatusPill tom={p.ativo ? "ok" : "previsto"} tamanho="sm" data-situacao-perfil={p.ativo ? "ativo" : "inativo"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
         );
@@ -62,7 +61,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
               if (gravando.current) return;
               gravando.current = true; setDuplicando(true); setErro(""); fechar();
               try {
-                const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
+                const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {}, exigirDoisFatores: p.exigirDoisFatores === true });
                 if (r.ok) { toast(`Perfil clonado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
               } finally { gravando.current = false; setDuplicando(false); }
             }}>

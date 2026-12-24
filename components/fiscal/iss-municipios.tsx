@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
@@ -139,6 +140,7 @@ export function IssMunicipios() {
               <Input value={form.aliquotaISS} onChange={(e) => mudar("aliquotaISS", e.target.value)} inputMode="decimal" placeholder="Do serviço" data-campo-aliquota-iss />
             </label>
           </div>
+          <AvisoIssAlto valor={form.aliquotaISS} />
           <div className="flex items-center gap-1.5">
             <label className="flex items-center gap-1.5 text-sm text-ink">
               <input type="checkbox" checked={form.issDevidoNoLocal} onChange={(e) => mudar("issDevidoNoLocal", e.target.checked)} data-campo-iss-devido-no-local />

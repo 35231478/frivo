@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
-import { envioPosicoesSchema } from "@/lib/tecnico/posicao";
-import { registrarPosicoes } from "@/lib/tecnico/posicao-server";
+import { envioNegadaSchema, envioPosicoesSchema } from "@/lib/tecnico/posicao";
+import { esquecerPosicao, registrarPosicoes } from "@/lib/tecnico/posicao-server";
 import { registrarContato } from "@/lib/chat/presenca-servidor";
 
 /**
@@ -12,19 +12,27 @@ import { registrarContato } from "@/lib/chat/presenca-servidor";
  *
  * Só grava com "Rastrear localização dos técnicos" ligado na empresa. A posição é sempre a do
  * técnico ligado ao usuário logado: ninguém envia a posição de outra pessoa. A resposta diz se o
- * rastreamento está ligado, para o app parar de capturar quando a empresa desliga.
+ * rastreamento está ligado, para o app parar de capturar quando a empresa desliga. Leitura de fora do expediente não é
+ * guardada; localização negada no celular (`permissao: "NEGADA"`) apaga a última posição.
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   // CHAT-1.2: o app falou com o servidor (a presença que o escritório vê; a posição em si não entra na linha)
   await registrarContato(guard.session.user.id);
-  const parsed = envioPosicoesSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Posição inválida. Atualize a página e tente de novo." }, { status: 400 });
+  const corpo = await req.json().catch(() => null);
+  const negada = envioNegadaSchema.safeParse(corpo).success;
+  const parsed = envioPosicoesSchema.safeParse(corpo);
+  if (!negada && !parsed.success) return NextResponse.json({ erro: "Posição inválida. Atualize a página e tente de novo." }, { status: 400 });
   const { user } = guard.session;
   const tecnico = await tecnicoDaSessao(guard.session);
   // Usuário sem técnico ligado não aparece no mapa: nada a gravar (e nada a tentar de novo)
   if (!tecnico) return NextResponse.json({ rastreio: false, gravada: false }, { headers: { "Cache-Control": "private, no-store" } });
-  const resultado = await registrarPosicoes({ empresaId: user.empresaId, tecnicoId: tecnico.id, usuarioId: user.id ?? null }, parsed.data);
+  const ator = { empresaId: user.empresaId, tecnicoId: tecnico.id, usuarioId: user.id ?? null };
+  if (!parsed.success) {
+    await esquecerPosicao(ator);
+    return NextResponse.json({ gravada: false }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  const resultado = await registrarPosicoes(ator, parsed.data);
   return NextResponse.json(resultado, { headers: { "Cache-Control": "private, no-store" } });
 }

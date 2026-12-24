@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { MODOS_DESFAZER, opcoesDoDesfazer, type ModoDesfazer, type PreviaDesfazer } from "@/lib/financeiro/conciliacao-desfazer";
+import { MODOS_DESFAZER, MSG_DESFAZER, opcoesDoDesfazer, type ModoDesfazer, type PreviaDesfazer } from "@/lib/financeiro/conciliacao-desfazer";
 
 const MSG_LINHA_PENDENTE = "A linha do banco volta para as conciliações pendentes da conta.";
 const MSG_OUTRA_CONTA = "A linha da outra conta, conciliada com esta transferência, também volta para as pendentes.";
@@ -109,7 +109,7 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
         })}
       </div>
 
-      <p className="text-xs text-ink-muted">{MSG_LINHA_PENDENTE} {NADA_CANCELA}</p>
+      <p className="text-xs text-ink-muted">{MSG_LINHA_PENDENTE} {previa.tarifa > 0 && <span data-tarifa-sai>{MSG_DESFAZER.tarifaSai(formatarMoeda(previa.tarifa))} </span>}{NADA_CANCELA}</p>
 
       <FormField label="Motivo (opcional)">
         <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" placeholder="Fica no histórico do lançamento" data-motivo-desfazer />

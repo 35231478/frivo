@@ -50,6 +50,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const sessaoPortal = await getPortalSession().catch(() => null);
   const aprovadoPorContatoId = await contatoQueAprovou(sessaoPortal?.user, orcamento);
 
+  // Assinou no aparelho da equipe ("Assinar agora"): o IP é o da empresa, e a linha do tempo diz de quem é o aparelho
+  const equipe = await import("@/lib/auth").then((m) => m.auth()).catch(() => null);
+  const aparelhoDe = equipe?.user?.empresaId === orcamento.empresaId ? equipe.user.name ?? "um usuário da empresa" : null;
+
   const r = await prisma.orcamento.updateMany({
     where: { id: orcamento.id, status: "ENVIADO" },
     data: {
@@ -67,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
     return naoResponde(agora?.status ?? "");
   }
-  await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: nome, ip });
+  await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: aparelhoDe ? `${nome}, no aparelho de ${aparelhoDe}` : nome, ip });
   // COM-1: a comissão do vendedor nasce na aprovação, congelada (regra e valor de hoje)
   await comissoesNaAprovacao(orcamento.empresaId, orcamento.id);
   // O escritório recebe o push "Orçamento aprovado" (depois da resposta)

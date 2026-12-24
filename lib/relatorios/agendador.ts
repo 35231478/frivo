@@ -317,3 +317,7 @@ export function tabelaDre(dre: Dre, base: "competencia" | "caixa", ate: string):
     }],
   };
 }
+
+/** O aviso ao salvar: quem está na lista e não é usuário da empresa */
+export const mensagemDeFora = (emails: string[]) =>
+  `${emails.length > 1 ? "Não são de usuários ativos da empresa" : "Não é de usuário ativo da empresa"}: ${emails.join(", ")}. Os relatórios têm dados financeiros. Confira antes de confirmar.`;

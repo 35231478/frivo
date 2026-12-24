@@ -67,6 +67,6 @@ describe("D5: E-mail sem as notificações que ninguém envia", () => {
     for (const t of ["Enviar relatório/medição ao gerar", "Lembrete de vencimento", "Cobrança vencida", "OS aberta", "Contrato para assinatura"]) {
       expect(c.textContent, t).not.toContain(t);
     }
-    for (const t of ["Enviar boleto ao emitir", "Confirmação de pagamento", "Orçamento enviado"]) expect(c.textContent, t).toContain(t);
+    for (const t of ["Enviar boleto ao emitir", "Confirmação de pagamento"]) expect(c.textContent, t).toContain(t);
   });
 });

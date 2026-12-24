@@ -159,7 +159,7 @@ describe("Contas a Receber", () => {
     respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: {
       ok: true, total: 2000.1, resumo: { pedidas: 5, feitas: 4, ignoradas: 1 },
       feitas: [{ id: "cr1", numero: "CR-1", detalhe: "R$ 1.000,00 em 15/11/2026" }, { id: "cr2", numero: "CR-2", detalhe: "R$ 500,00 em 15/11/2026" }, { id: "cr4", numero: "CR-4", detalhe: "R$ 500,00 em 15/11/2026" }, { id: "cr5", numero: "CR-5", detalhe: "R$ 0,10 em 15/11/2026" }],
-      ignoradas: [{ id: "cr3", numero: "CR-3", motivo: "Esta conta já foi recebida." }],
+      ignoradas: [{ id: "cr3", numero: "CR-3", motivo: "Esta conta já foi recebida. Atualize a página." }],
     } };
     await telaCR();
     await marcar("[data-tabela-receber]", ["cr1", "cr2", "cr3", "cr4", "cr5"]);
@@ -167,7 +167,7 @@ describe("Contas a Receber", () => {
     expect(txt($('[role="dialog"] h3'))).toBe("Definir como recebido — 5 contas");
     expect($("[data-form-lote=baixar]")).not.toBeNull();
     expect(txt($("[data-resumo-lote] > p"))).toBe("4 serão baixadas (R$ 2.000,10), 1 ignorada (1 já foi recebida)");
-    expect($$("[data-resumo-lote] [data-ignorada]").map((l) => txt(l))).toEqual(["CR-3 Esta conta já foi recebida."]);
+    expect($$("[data-resumo-lote] [data-ignorada]").map((l) => txt(l))).toEqual(["CR-3 Esta conta já foi recebida. Atualize a página."]);
     expect($<HTMLInputElement>('[data-form-lote] input[aria-label="Data"]')!.value).toBe("15/11/2026"); // padrão: hoje
     expect(txt($("[data-confirmar-lote]"))).toBe("Definir como recebido (4)");
     await escolher($("[data-forma-lote]"), "PIX");
@@ -215,7 +215,7 @@ describe("Contas a Receber", () => {
     // FIN-09b: a frase diz o que acontece; "é cancelamento, não exclusão" fica na (i), presente no DOM fechada
     expect(txt($("[data-form-lote=cancelar] > p"))).toContain("saem dos valores a receber");
     expect(document.body.textContent).toContain("é cancelamento, não exclusão");
-    expect(txt($("[data-resumo-lote] > p"))).toBe("1 será cancelada, 2 ignoradas (1 recebida não pode ser cancelada · 1 já tem recebimento parcial: não pode ser cancelada)");
+    expect(txt($("[data-resumo-lote] > p"))).toBe("1 será cancelada, 2 ignoradas (1 recebida: estorne o recebimento antes de cancelar · 1 já tem recebimento parcial: estorne antes de cancelar)");
     await clicar($("[data-confirmar-lote]"));
     expect(txt($("[data-form-lote] [data-erro-campo]"))).toBe("Informe o motivo do cancelamento.");
     await digitar($("[data-motivo-lote]"), "Duplicada");
@@ -233,7 +233,7 @@ describe("Contas a Receber", () => {
     await marcar("[data-tabela-receber]", ["cr3"]);
     expect($("[data-abrir-renegociar]")).not.toBeNull();
     await abrirAcao("baixar");
-    expect($("[data-acao-lote=baixar]")!.getAttribute("title")).toBe("Esta conta já foi recebida.");
+    expect($("[data-acao-lote=baixar]")!.getAttribute("title")).toBe("Esta conta já foi recebida. Atualize a página.");
     expect($('[role="dialog"]')).toBeNull();
     const semPerdas = permissoesTotais(); semPerdas.financeiro.perdas = false;
     await telaCR(semPerdas);

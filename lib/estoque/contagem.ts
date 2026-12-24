@@ -65,8 +65,8 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export function lerDataInventario(v: string | null | undefined, agora = new Date()): { data: Date | null; erro?: string } {
   if (!v) return { data: hojeDiaCivil(agora) };
   const data = DIA.test(v) ? diaCivilDeChave(v) : null;
-  if (!data || chaveDiaCivil(data) !== v) return { data: null, erro: "Data inválida." };
-  if (data > hojeDiaCivil(agora)) return { data: null, erro: "A data não pode ser depois de hoje." };
+  if (!data || chaveDiaCivil(data) !== v) return { data: null, erro: "Data inválida. Confira o dia, o mês e o ano." };
+  if (data > hojeDiaCivil(agora)) return { data: null, erro: "A data não pode ser depois de hoje. Informe hoje ou um dia anterior." };
   if (data < hojeDiaCivil(agora, -DIAS_INVENTARIO)) return { data: null, erro: `A data pode ser de até ${DIAS_INVENTARIO} dias atrás.` };
   return { data };
 }
@@ -99,13 +99,13 @@ export type AbrirContagem = Omit<CamposAbrir, "descricao"> & Partial<Pick<Campos
 export const trocarQuemContaSchema = z.object({ responsavelId: id("Escolha quem vai contar.") }).strict();
 
 const quantidade = numeroBr("Informe a quantidade.")
-  .refine((n) => n >= 0, "A quantidade não pode ser negativa.")
+  .refine((n) => n >= 0, "A quantidade não pode ser negativa. Informe zero ou mais.")
   .refine((n) => n < 1_000_000_000, "Quantidade grande demais.")
   .refine(temAteTresCasas, `Use no máximo ${CASAS} casas decimais.`);
 
 /** Um item contado (vem da fila do celular: pode chegar atrasado e repetido). `contadoEm` é a hora do aparelho. */
 export const lancamentoContagemSchema = z.object({
-  produtoId: id("Produto inválido."),
+  produtoId: id("Produto inválido. Escolha outro."),
   quantidade,
   contadoEm: z.string().datetime({ offset: true }).optional(),
 }).strict();

@@ -19,6 +19,7 @@ import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 const schema = z.object({
   /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
@@ -90,7 +91,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
-  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Cliente é obrigatório");
+  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Escolha o cliente.");
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
@@ -138,9 +139,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   });
   /** O mesmo aviso ao cliente do Informar recebimento */
   const avisarRecebida = async (contaId: string) => {
-    if (!d.baixaEm) return;
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    await enviarConfirmacaoPagamento(contaId).catch(() => {});
+    if (d.baixaEm) await confirmarQuitadas([contaId]);
   };
 
   if (regra) {

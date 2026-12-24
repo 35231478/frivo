@@ -398,7 +398,6 @@ function OpcoesEscolha({ c, n, somenteLeitura, avaliado, onChange }: {
   const adicionar = () => { gravar([...ops, ""]); setFocarUltima(true); };
   // OS igual ao Field (parte 3): os pontos de cada opção, pelo texto dela
   const pontos = (c.pontos && typeof c.pontos === "object" && !Array.isArray(c.pontos) ? c.pontos : {}) as Record<string, number | string>;
-  const comPontos = avaliado || Object.keys(pontos).length > 0;
   const gravarPontos = (opcao: string, v: string) => onChange((x) => {
     const atual = { ...((x.pontos && typeof x.pontos === "object" && !Array.isArray(x.pontos) ? x.pontos : {}) as Record<string, number | string>) };
     if (v.trim() === "") delete atual[opcao]; else atual[opcao] = Number(v);
@@ -427,7 +426,7 @@ function OpcoesEscolha({ c, n, somenteLeitura, avaliado, onChange }: {
                   onChange={(e) => gravar(ops.map((x, j) => (j === i ? e.target.value : x)))}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }}
                   className="h-8 text-sm flex-1 min-w-0 max-w-sm" />
-                {comPontos && (
+                {avaliado && (
                   <>
                     <Input type="number" inputMode="numeric" step={1} value={pontos[o] ?? ""} placeholder="0" disabled={somenteLeitura || !o.trim()}
                       aria-label={`Pergunta ${n}, pontos da opção ${i + 1}`} title="Pontos desta opção" data-pontos-opcao

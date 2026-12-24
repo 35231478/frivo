@@ -17,8 +17,9 @@ import { camposDaVenda, conferirVenda } from "@/lib/orcamentos/venda-server";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
-import { msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
+import { MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
+import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
@@ -89,7 +90,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Mudança simples de status (enviar, cancelar, reprovar) — só as transições da lista
-  if (body.status && Object.keys(body).length === 1) {
+  // A recusa pode trazer o motivo que o cliente disse
+  if (body.status && Object.keys(body).every((k) => k === "status" || (k === "motivo" && body.status === "REPROVADO"))) {
     const novo = String(body.status);
     if (novo === existente.status) return NextResponse.json(existente);
     // Transições da equipe: lib/orcamentos/ciclo.ts (aprovar é só do cliente, pelo link, com assinatura)
@@ -110,7 +112,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
     }
     const agora = new Date();
+    const motivoRecusa = novo === "REPROVADO" && typeof body.motivo === "string" ? body.motivo.trim().slice(0, MOTIVO_RECUSA_MAX) || null : null;
     const atualizado = await prisma.$transaction(async (tx) => {
+     // O que o cliente recebeu fica guardado antes de voltar a rascunho
+     if (novo === "RASCUNHO") await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
      const o = await tx.orcamento.update({
       where: { id },
       data: {
@@ -120,7 +125,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
         ...(novo === "RASCUNHO" && { enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
         ...(novo === "CANCELADO" && { lembretesAtivos: false }),
         // Recusa registrada pela equipe (o cliente avisou por fora do link)
-        ...(novo === "REPROVADO" && { recusadoEm: agora, recusadoPor: `Registrado por ${session.user!.name ?? "usuário"}`, recusaMotivo: null, recusadoIp: null, respostaVistaEm: agora }),
+        ...(novo === "REPROVADO" && { recusadoEm: agora, recusadoPor: `Registrado por ${session.user!.name ?? "usuário"}`, recusaMotivo: motivoRecusa, recusadoIp: null, respostaVistaEm: agora }),
       },
      });
      // Opção A (P2): cancelar leva junto a previsão antiga (conta PREVISTO da aprovação), com motivo e evento
@@ -131,7 +136,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (novo === "CANCELADO") await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(empresaId, { id, codigo: existente.codigo }, session.user!.id));
     await registrarEvento({
       empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: session.user!.id,
-      detalhe: `${LABELS_STATUS_ORCAMENTO[existente.status] ?? existente.status} → ${LABELS_STATUS_ORCAMENTO[novo] ?? novo}`,
+      detalhe: `${LABELS_STATUS_ORCAMENTO[existente.status] ?? existente.status} → ${LABELS_STATUS_ORCAMENTO[novo] ?? novo}${motivoRecusa ? `. Motivo: ${motivoRecusa}` : ""}`,
     });
     return NextResponse.json(atualizado);
   }
@@ -288,6 +293,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (agora.status !== existente.status || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
     const antes = await retratoDoOrcamento(tx, id);
+    if (reabre) await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 

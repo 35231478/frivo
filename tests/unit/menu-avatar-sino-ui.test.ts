@@ -63,4 +63,10 @@ describe("(d) sino: o toque marca lido de verdade", () => {
     expect(h).toContain("marcando.current.then(() => fetch(\"/api/alertas\"))");
     expect(h).toMatch(/marcando\.current = anterior\.then\(\(\) => fetch\("\/api\/alertas\/lidos"/);
   });
+
+  it("até lg, o quadro do sino para antes da barra de baixo: o rodapé (Central, Ver pendências) fica ao alcance do toque", () => {
+    const menu = ler("components/layout/header.tsx").match(/data-sino-menu className="([^"]+)"/)![1];
+    expect(menu).toContain("max-lg:max-h-[calc(100dvh-9rem-var(--area-segura-topo)-var(--area-segura-baixo))]");
+    expect(ler("components/layout/mobile-bottom-nav.tsx")).toContain("lg:hidden print:hidden fixed bottom-0");
+  });
 });

@@ -9,7 +9,7 @@ import { falha, type ContextoItem, type ResultadoItem } from "@/lib/acoes-massa/
  */
 export async function emitirNfseDoOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const orc = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, tipo: true, totalGeral: true, _count: { select: { servicos: true } } } });
-  if (!orc) return falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+  if (!orc) return falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
   if (orc.tipo !== "COMUM") return falha("bloqueado", "Proposta de contrato: a nota sai da fatura do contrato.");
   if (!["APROVADO", "CONVERTIDA"].includes(orc.status)) return falha("bloqueado", "Só a venda aprovada emite nota.");
   if (!orc._count.servicos) return falha("bloqueado", "Sem serviço: emita a NF-e de produto na aba Cobrança.");

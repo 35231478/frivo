@@ -1,3 +1,4 @@
+import { lerTemperatura, MSG_TEMPERATURA } from "@/lib/equipamento/temperatura";
 import { MSG_QTD_ALTA, MSG_TOTAL_ALTO, MSG_VALOR_ALTO, QTD_MAX, somaCabe, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -42,6 +43,7 @@ const valorOpcional = z.preprocess(
 );
 
 /** Data que pode faltar ou vir vazia. Com data, o dia tem de existir: "abc" dava erro 500 e 31/02 virava 03/03 sem aviso */
+const temperaturaOpcional = z.preprocess((v) => (v === undefined ? undefined : lerTemperatura(v)), z.number({ invalid_type_error: MSG_TEMPERATURA }).nullable().optional());
 const diaOpcional = (msg: string) => z.string().refine((v) => !v.trim() || diaQueExiste(v), msg).optional();
 
 // decimal opcional aceitando 0 (alíquotas, percentuais) — vazio vira null
@@ -252,7 +254,7 @@ export const clienteSchema = z.object({
   emailReceberConfirmacoes: z.boolean().default(true),
   emailReceberOrcamentos: z.boolean().default(true),
   emailReceberOs: z.boolean().default(true),
-  emailsCopia: z.array(z.string()).default([]),
+  emailsCopia: z.array(z.string().trim().email("E-mail em cópia inválido.")).default([]),
   // Anotação 07/12 (C4): a tabela do cliente é escolhida só em Tabelas de preços; o formulário do cliente não manda
   // o campo. Sem o campo = não mexe (sem padrão null, que apagaria o vínculo); "" ou null = sem tabela.
   tabelaPrecoId: z.preprocess(
@@ -315,6 +317,9 @@ export const equipamentoSchema = z.object({
   potencia: z.string().optional(),
   fase: z.string().optional(),
   correnteNominal: z.string().optional(),
+  /** Câmara fria: a faixa de temperatura, em °C. Vazio = sem limite; ausente = não informado (fica o que está) */
+  temperaturaMin: temperaturaOpcional,
+  temperaturaMax: temperaturaOpcional,
   setor: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   localizacao: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   dataInstalacao: diaOpcional("Data de instalação inválida. Confira o dia, o mês e o ano."),
@@ -816,6 +821,11 @@ export const orcamentoSchema = z.object({
   tipoDescontoServicos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
   descontoProdutos: descontoGrupo,
   tipoDescontoProdutos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
+  /** Desconto por pavimento (lib/orcamentos/desconto-pavimento): com ele, o servidor refaz os dois acima */
+  descontosPavimento: z.object({
+    pavimentos: z.array(z.object({ pavimento: z.string().max(200), valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) })).max(200),
+    geral: z.object({ valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) }),
+  }).optional().nullable(),
   /** Na edição: trocar a alíquota de ISS congelada no orçamento pela atual da empresa */
   atualizarIss: z.boolean().default(false),
   servicos: z.array(orcamentoItemSchema).default([]).refine((l) => somaCabe(l.map((i) => ({ quantidade: i.quantidade, valor: i.valorUnitario }))), MSG_TOTAL_ALTO),
@@ -1095,6 +1105,8 @@ export const contaPagarSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
+  /** A chave Pix de quem recebe (lib/financeiro/chave-pix), conferida na rota. Ausente = não mexe; "" = sem chave */
+  chavePix: z.string().trim().max(77).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
   dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
@@ -1332,6 +1344,8 @@ export const clienteContextoSchema = clienteSchema.pick({
   nome: true, nomeFantasia: true, observacoes: true,
   // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
   tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
+  // Licitações › Execução: marcar o órgão já cadastrado como órgão público
+  orgaoPublico: true,
 }).partial().strict();
 export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, telefone: true, email: true }).partial().strict();
 export const unidadeContextoSchema = unidadeSchema

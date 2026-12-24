@@ -4,6 +4,7 @@
  * conferiu que a pessoa abre o relatório; aqui valem os recortes por pessoa: os lados que ela vê, a folha de pagamento
  * e o custo de compra.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/periodo";
 import { custoDoVendido } from "@/lib/estoque/custo-vendido-server";
@@ -56,7 +57,7 @@ function lerPeriodoDaFonte({ sp, agora, periodoPadrao }: PedidoFonte): Periodo {
 /** As vendas do período com o detalhe (também a Relação detalhada das vendas) */
 export async function vendasComDetalhe(empresaId: string, periodo: Periodo, agora: Date) {
   const dias = diasDaBusca(periodo.dias, agora);
-  const vendas = (await vendasDaEmpresa(empresaId, dias, agora)).sort((a, b) => a.dia.localeCompare(b.dia) || a.cliente.localeCompare(b.cliente, "pt-BR") || a.contaId.localeCompare(b.contaId));
+  const vendas = (await vendasDaEmpresa(empresaId, dias, agora)).sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.cliente, b.cliente) || a.contaId.localeCompare(b.contaId));
   return { vendas, detalhes: await detalhesDasVendas(empresaId, vendas) };
 }
 

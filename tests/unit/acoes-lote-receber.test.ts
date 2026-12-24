@@ -129,8 +129,8 @@ describe("validação do pedido das ações novas", () => {
     expect(motivoPedidoInvalido("emAberto", { motivo: "Cheque devolvido" })).toBeNull();
     expect(motivoPedidoInvalido("valor", {})).toBe("Informe o novo valor, maior que zero.");
     expect(motivoPedidoInvalido("valor", { valor: -1 })).toBe("Informe o novo valor, maior que zero.");
-    expect(motivoPedidoInvalido("valor", { valor: 10.005 })).toBe("Valor inválido.");
-    expect(motivoPedidoInvalido("valor", { valor: 1e11 })).toBe("Valor inválido.");
+    expect(motivoPedidoInvalido("valor", { valor: 10.005 })).toBe("Valor inválido. Confira o campo.");
+    expect(motivoPedidoInvalido("valor", { valor: 1e11 })).toBe("Valor inválido. Confira o campo.");
     expect(motivoPedidoInvalido("valor", { valor: 1850.5 })).toBeNull();
     expect(motivoPedidoInvalido("conta", {})).toBe("Escolha a conta de recebimento.");
     expect(motivoPedidoInvalido("conta", { contaBancariaId: "cb1" })).toBeNull();

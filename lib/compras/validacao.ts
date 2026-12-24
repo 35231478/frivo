@@ -15,7 +15,7 @@ const fator = z.number({ invalid_type_error: "Informe o fator de conversão." })
 export const precoLinhaSchema = z.discriminatedUnion("modo", [
   z.object({
     modo: z.literal("margem"),
-    margem: z.number({ invalid_type_error: "Informe a margem." }).min(0, "A margem não pode ser negativa.").max(MARGEM_MAX, "A margem sobre a venda precisa ser menor que 100%."),
+    margem: z.number({ invalid_type_error: "Informe a margem." }).min(0, "A margem não pode ser negativa. Informe zero ou mais.").max(MARGEM_MAX, "A margem sobre a venda precisa ser menor que 100%."),
   }).strict(),
   z.object({
     modo: z.literal("preco"),
@@ -33,7 +33,7 @@ export const escolhaSchema = z.union([
 ]);
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido (use AAAA-MM-DD).")
-  .refine((d) => { const t = new Date(`${d}T12:00:00.000Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; }, "Vencimento inválido.");
+  .refine((d) => { const t = new Date(`${d}T12:00:00.000Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; }, "Vencimento inválido. Confira a data.");
 
 /** Parcela: vencimento, valor e (opcional) o boleto colado — DVs conferidos; guarda só os dígitos da linha. */
 export const parcelaSchema = z.object({

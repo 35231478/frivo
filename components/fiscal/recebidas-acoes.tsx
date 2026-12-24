@@ -159,8 +159,8 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
             {podeLancar && n.situacao === "VINCULADA" && n.conta && (
               <ItemMenu icone={Unlink} id="desfazer" onClick={() => { fechar(); void desfazer(); }} dados={{ "data-desfazer-vinculo": true }}>Desfazer vínculo</ItemMenu>
             )}
-            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo={nfse ? "O XML desta nota não está guardado." : "O XML completo ainda não chegou da SEFAZ."} id="xml">Baixar XML</ItemMenu>
-            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!n.temPdf} motivo="O PDF desta nota não está disponível." id="pdf">Baixar PDF</ItemMenu>
+            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo={nfse ? "O XML desta nota não está guardado. Peça ao fornecedor." : "O XML completo ainda não chegou da SEFAZ."} id="xml">Baixar XML</ItemMenu>
+            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!n.temPdf} motivo="O PDF desta nota não está disponível. Peça ao fornecedor." id="pdf">Baixar PDF</ItemMenu>
           </>
         )}
       </MenuAcoes>
@@ -233,7 +233,7 @@ export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: texto }),
     });
     setEnviando(false);
-    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir a nota.")); return; }
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir a nota. Tente de novo.")); return; }
     const n = Number(dados.enviadas ?? validas.length);
     toast(`${n === 1 ? "Chave enviada" : `${n} chaves enviadas`} à SEFAZ. A nota entra na próxima atualização da lista.`);
     onFechar();

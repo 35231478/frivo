@@ -1,5 +1,7 @@
 "use client";
 
+import { CamposTemperatura, errosDaTemperatura, temperaturaNoCampo } from "@/components/equipamentos/campos-temperatura";
+import { temFaixaDeTemperatura } from "@/lib/equipamento/temperatura";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
@@ -120,6 +122,7 @@ type UnidadeItem = { id: string; nome: string; cidade?: string | null; logradour
 type Aba = "identificacao" | "localizacao" | "tecnicos";
 /** Campo que pode ter erro → aba da edição em que ele fica (só a aba aberta está montada) */
 const ABA_DO_CAMPO: Record<string, Aba> = {
+  temperaturaMin: "tecnicos", temperaturaMax: "tecnicos",
   tipo: "identificacao", marca: "identificacao", modelo: "identificacao", clienteId: "localizacao", unidadeId: "localizacao",
   garantiaInicio: "tecnicos", garantiaAte: "tecnicos",
 };
@@ -190,6 +193,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     potencia: initialData?.potencia ?? "",
     fase: initialData?.fase ?? "",
     correnteNominal: initialData?.correnteNominal ?? "",
+    temperaturaMin: temperaturaNoCampo(initialData?.temperaturaMin),
+    temperaturaMax: temperaturaNoCampo(initialData?.temperaturaMax),
     dataInstalacao: toDateInput(initialData?.dataInstalacao),
     garantiaInicio: toDateInput(initialData?.garantiaInicio),
     garantiaAte: toDateInput(initialData?.garantiaAte),
@@ -321,12 +326,17 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
   const unidadeSel = unidades.find((u) => u.id === form.unidadeId);
 
+  // Câmara fria: a faixa de temperatura (o tipo escolhido, ou a faixa já gravada)
+  const comTemperatura = !!form.temperaturaMin || !!form.temperaturaMax
+    || temFaixaDeTemperatura({ chave: form.tipo, nome: opcoesTipo.find((o) => o.value === form.tipo)?.label });
+
   async function salvar() {
     // Tudo o que falta de uma vez, cada erro no seu campo; o foco abre a aba do primeiro
     if (!erros.validar({
       ...(!form.tipo && { tipo: "Escolha o tipo de equipamento." }),
       ...(!form.unidadeId && (clienteId ? { unidadeId: "Escolha o local." } : { clienteId: "Escolha o cliente." })),
       ...(form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte && { garantiaAte: "O fim da garantia deve ser depois do início." }),
+      ...(comTemperatura && errosDaTemperatura(form)),
     })) return;
 
     if (!comecar()) return;
@@ -349,6 +359,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         potencia: form.potencia || undefined,
         fase: form.fase || undefined,
         correnteNominal: form.correnteNominal || undefined,
+        // Câmara fria: vazio apaga o limite; noutro tipo, fica o que está gravado
+        ...(comTemperatura && { temperaturaMin: form.temperaturaMin, temperaturaMax: form.temperaturaMax }),
         setor: form.setor || undefined,
         localizacao: form.localizacao || undefined,
         dataInstalacao: form.dataInstalacao || undefined,
@@ -551,6 +563,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               </Select>
             </FormField>
           </FormGrid>
+          {comTemperatura && <CamposTemperatura form={form} set={set} />}
           <details className="group/mais">
             <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
               <ChevronDown className="w-4 h-4 transition-transform group-open/mais:rotate-180" /> Mais dados técnicos (fase, potência, corrente, ano)
@@ -764,7 +777,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               {unidadeSel && (unidadeSel.logradouro || unidadeSel.cidade) && (
-                <MapaEndereco logradouro={unidadeSel.logradouro ?? undefined} numero={unidadeSel.numero ?? undefined} cidade={unidadeSel.cidade ?? undefined} estado={unidadeSel.estado ?? undefined} cep={unidadeSel.cep ?? undefined} />
+                <MapaEndereco logradouro={unidadeSel.logradouro ?? undefined} numero={unidadeSel.numero ?? undefined} cidade={unidadeSel.cidade ?? undefined} estado={unidadeSel.estado ?? undefined} />
               )}
             </div>
           )}
@@ -805,6 +818,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                   <Input value={form.correnteNominal} onChange={(e) => set("correnteNominal", e.target.value)} placeholder="Ex: 10" inputMode="decimal" />
                 </FormField>
               </FormGrid>
+              {comTemperatura && <CamposTemperatura form={form} set={set} />}
               <FormGrid cols={3}>
                 <FormField label="Data de instalação">
                   <InputData value={form.dataInstalacao} onChange={(v) => set("dataInstalacao", v)} />

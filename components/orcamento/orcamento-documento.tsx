@@ -4,7 +4,8 @@ import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDo
 import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
-import { emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
+import { descontosGravados, descontosNoDocumento, partesDosServicos } from "@/lib/orcamentos/desconto-pavimento";
+import { mesmoNome, emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
 import { calcularOrcamento, round2, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { PLANILHA } from "@/lib/planilha";
 import { lerPlano } from "@/lib/orcamentos/venda";
@@ -122,6 +123,8 @@ export interface OrcamentoDocumentoProps {
     tipoDescontoServicos?: string | null;
     descontoProdutos?: unknown;
     tipoDescontoProdutos?: string | null;
+    /** Desconto por pavimento (lib/orcamentos/desconto-pavimento) */
+    descontosPavimento?: unknown;
     issAliquota?: unknown;
     totalGeral: unknown;
     servicos: ItemDoc[];
@@ -227,9 +230,10 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const despesas = orcamento.despesas ?? [];
   const t = calcularOrcamento(entrada);
   const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
-  const vc = versao === "cliente" ? versaoCliente(entrada) : null;
+  const doPavimento = descontosGravados(orcamento.descontosPavimento, orcamento.servicos, orcamento.produtos);
+  const vc = versao === "cliente" ? versaoCliente(entrada, doPavimento ? partesDosServicos(doPavimento, orcamento.servicos, orcamento.produtos) : undefined) : null;
   const grupoServicos: GrupoDoc = vc
-    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos }
+    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos, partesDoDesconto: vc.partesDoDesconto }
     : { itens: orcamento.servicos.map((s) => ({ quantidade: n(s.quantidade), valorUnitario: n(s.valorUnitario), valorTotal: n(s.valorTotal) })), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
@@ -368,7 +372,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       </section>
 
       {agrupado && (
-        <TabelaGrupo titulo="Itens" rotulo="itens" fecho={!despesas.length && totalGeral} tipoCatalogo="produto" {...juntarPorPavimento(orcamento.servicos, orcamento.produtos, grupoServicos, grupoProdutos)} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={!despesas.length} />
+        <TabelaGrupo titulo="Itens" rotulo="itens" fecho={!despesas.length && totalGeral} tipoCatalogo="produto" {...juntarPorPavimento(orcamento.servicos, orcamento.produtos, grupoServicos, grupoProdutos, orcamento.descontosPavimento)} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={!despesas.length} />
       )}
 
       {!agrupado && orcamento.servicos.length > 0 && (
@@ -606,6 +610,10 @@ export interface GrupoDoc {
   /** O centavo que nenhuma linha pôde levar (lib/orcamentos/calculo › versaoCliente) */
   arredondamento?: number;
   total: number;
+  /** Documento do cliente: o desconto dos serviços de cada pavimento e, por último, o da venda (calculo › versaoCliente) */
+  partesDoDesconto?: number[];
+  /** Com desconto por pavimento: a soma dos pavimentos e o da venda, em linhas separadas */
+  descontos?: { pavimentos: number; geral: number };
   /** Só na versão interna: o ISS em linha própria */
   issAliquota?: number;
   valorIss?: number;
@@ -621,6 +629,12 @@ export function FaixaDoDocumento({ faixa: f, colunas, semValor = false }: { faix
           <span className="min-w-0 [overflow-wrap:anywhere]">{f.nome}</span>
           {!semValor && <span className="shrink-0 whitespace-nowrap tabular-nums" data-subtotal-faixa>{valorSemMoeda(f.subtotal)}</span>}
         </span>
+        {!semValor && !!f.desconto && (
+          <span className="flex flex-wrap justify-end gap-x-4 text-[12px] font-normal tabular-nums print:text-[10.5px]" data-desconto-faixa>
+            <span className="whitespace-nowrap text-atrasado">Desconto: − {valorSemMoeda(f.desconto)}</span>
+            <span className="whitespace-nowrap font-semibold text-ink">Total: {valorSemMoeda(round2(f.subtotal - f.desconto))}</span>
+          </span>
+        )}
       </td>
     </tr>
   );
@@ -634,12 +648,16 @@ function somarGrupos(gs: GrupoDoc, gp: GrupoDoc): GrupoDoc {
 }
 
 /** Serviços e produtos numa tabela só, na ordem dos pavimentos. Os valores são os mesmos das duas tabelas */
-export function juntarPorPavimento(servicos: ItemDoc[], produtos: ItemDoc[], gs: GrupoDoc, gp: GrupoDoc): { itens: ItemDoc[]; grupo: GrupoDoc; faixas: Faixa[][]; partes: (readonly [string, number])[] } {
+export function juntarPorPavimento(servicos: ItemDoc[], produtos: ItemDoc[], gs: GrupoDoc, gp: GrupoDoc, descontosPavimento?: unknown): { itens: ItemDoc[]; grupo: GrupoDoc; faixas: Faixa[][]; partes: (readonly [string, number])[] } {
   const valores = new Map<ItemDoc, GrupoDoc["itens"][number]>([...servicos.map((s, i) => [s, gs.itens[i]] as const), ...produtos.map((p, i) => [p, gp.itens[i]] as const)]);
   const linhas = linhasComFaixas(emOrdem(servicos, produtos), (l) => valores.get(l)?.valorTotal ?? 0);
+  // O desconto de cada pavimento como foi digitado (em %, sobre o que está à vista)
+  const gravados = descontosGravados(descontosPavimento, servicos, produtos);
+  const d = gravados && descontosNoDocumento(gravados, gs.partesDoDesconto);
+  const doPavimento = (f: Faixa) => (f.nivel === "pavimento" && d?.porPavimento.find((p) => mesmoNome(p.pavimento, f.pavimento))?.valor) || undefined;
   return {
-    itens: linhas.map((l) => l.item), faixas: linhas.map((l) => l.faixas),
-    grupo: { ...somarGrupos(gs, gp), itens: linhas.map((l) => valores.get(l.item)!) },
+    itens: linhas.map((l) => l.item), faixas: linhas.map((l) => (d ? l.faixas.map((f) => ({ ...f, desconto: doPavimento(f) })) : l.faixas)),
+    grupo: { ...somarGrupos(gs, gp), itens: linhas.map((l) => valores.get(l.item)!), ...(d && { descontos: { pavimentos: round2(d.porPavimento.reduce((s, p) => s + p.valor, 0)), geral: d.geral } }) },
     partes: servicos.length && produtos.length ? [["Serviços", gs.subtotal], ["Produtos", gp.subtotal]] : [],
   };
 }
@@ -687,12 +705,12 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
         <dt className="font-semibold text-ink-muted">Subtotal {rotulo}</dt>
         <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.subtotal)}</dd>
       </div>
-      {grupo.desconto > 0 && (
-        <div className="flex justify-between gap-3 px-2 py-0.5">
-          <dt className="text-ink-muted">Desconto {rotulo}</dt>
-          <dd className="text-atrasado tabular-nums">− {formatarMoeda(grupo.desconto)}</dd>
+      {(grupo.descontos ? [["Desconto por pavimento", grupo.descontos.pavimentos], ["Desconto da venda", grupo.descontos.geral]] as const : [[`Desconto ${rotulo}`, grupo.desconto]] as const).map(([nome, valor]) => valor > 0 && (
+        <div key={nome} className="flex justify-between gap-3 px-2 py-0.5" data-desconto-documento>
+          <dt className="text-ink-muted">{nome}</dt>
+          <dd className="text-atrasado tabular-nums">− {formatarMoeda(valor)}</dd>
         </div>
-      )}
+      ))}
       {arredondamento !== 0 && (
         <div className="flex justify-between gap-3 px-2 py-0.5" data-arredondamento>
           <dt className="text-ink-muted">Arredondamento</dt>

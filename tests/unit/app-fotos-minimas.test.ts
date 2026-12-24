@@ -57,13 +57,13 @@ describe("a regra do tipo de OS", () => {
     expect(fotosMinimoSchema.parse(3)).toBe(3);
     for (const v of [-1, 11, 1.5, "dois"]) expect(fotosMinimoSchema.safeParse(v).success).toBe(false);
   });
-  it("o cadastro do tipo de OS (API) aceita os dois campos e cria com 1 e 1; o formulário do escritório não ganhou campo", () => {
+  it("o cadastro do tipo de OS (API) aceita os dois campos e cria com 1 e 1; o formulário do escritório tem os dois", () => {
     const def = CADASTROS["tipos-os"];
     expect(def.schemaCriar.parse({ nome: "Instalação" })).toMatchObject({ fotosAntesMinimo: 1, fotosDepoisMinimo: 1 });
     expect(def.schemaEditar.parse({ fotosAntesMinimo: "0", fotosDepoisMinimo: 2 })).toEqual({ fotosAntesMinimo: 0, fotosDepoisMinimo: 2 });
-    // A edição pela tela (sem os campos) não mexe neles
+    // A edição que não manda os campos não mexe neles
     expect(def.schemaEditar.parse({ nome: "Instalação" })).toEqual({ nome: "Instalação" });
-    expect(def.campos.some((c) => c.key === "fotosAntesMinimo" || c.key === "fotosDepoisMinimo")).toBe(false);
+    expect(def.campos.filter((c) => /^fotos/.test(c.key)).map((c) => c.label)).toEqual(["Fotos de antes por equipamento (mínimo)", "Fotos de depois por equipamento (mínimo)"]);
   });
 });
 

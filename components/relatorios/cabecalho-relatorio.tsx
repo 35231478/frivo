@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useVoltaDosRelatorios } from "@/components/relatorios/volta-relatorios";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
@@ -22,10 +23,12 @@ import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 export const RECOLHIDO = "max-md:hidden";
 /** Esconde também o Editar e o Salvar filtros, que moram ao lado do título */
 export const TITULO_RECOLHIDO = "max-md:[&_[data-acoes-titulo]]:hidden";
-/** Quem vê só o estoque (o almoxarife) não abre nenhuma lista de relatórios: volta à Situação de estoque */
+/** Quem vê só o estoque (o almoxarife) não abre nenhuma lista de relatórios: volta à Situação de estoque. O vendedor, à de orçamentos */
 function useVoltaDoRelatorio(): { href: string; rotulo: string } | null {
   const { podeVer } = usePermissoes();
   const lista = useVoltaDosRelatorios();
+  const caminho = usePathname();
+  if (lista !== URL_RELATORIOS && caminho === URL_SITUACAO_ORCAMENTOS) return { href: "/orcamentos", rotulo: "Orçamentos" };
   if (lista) return { href: lista, rotulo: "Relatórios" };
   return podeVer("estoque") ? { href: "/estoque", rotulo: "Situação de estoque" } : null;
 }

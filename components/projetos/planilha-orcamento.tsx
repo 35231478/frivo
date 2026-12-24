@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 import { cn } from "@/lib/utils";
 import { reais, textoNumero, totalItem, type Planilha } from "@/lib/projetos/planilha";
-import { jaNaPlanilha, soMarcados, totalDosGrupos, type GrupoTrazido, type ItemNaPlanilha } from "@/lib/projetos/planilha-orcamento";
+import { comEtapa, jaNaPlanilha, soMarcados, totalDosGrupos, type GrupoTrazido, type ItemNaPlanilha } from "@/lib/projetos/planilha-orcamento";
 import type { ItensDoOrcamento } from "@/lib/projetos/planilha-orcamento-server";
 
 const plural = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
@@ -15,14 +16,18 @@ const plural = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
 /**
  * D-52 — "Trazer do orçamento": a prévia dos itens do orçamento de origem, por grupo, com a escolha do que vem. O que já
  * está na planilha aparece marcado como tal e não vem de novo. Nada é gravado aqui: os itens vão para a grade.
+ * D-67: no orçamento por pavimento, cada pavimento é um grupo com o subtotal dele; no custo, com a etapa que recebe o
+ * material (proposta pelo nome, e a pessoa troca).
  */
-export function TrazerDoOrcamento({ base, planilha, atuais, onFechar, onAplicar }: {
-  base: string; planilha: Planilha; atuais: readonly ItemNaPlanilha[]; onFechar: () => void; onAplicar: (grupos: GrupoTrazido[]) => void;
+export function TrazerDoOrcamento({ base, planilha, atuais, etapas, onFechar, onAplicar }: {
+  base: string; planilha: Planilha; atuais: readonly ItemNaPlanilha[]; etapas: readonly { id: string; nome: string }[]; onFechar: () => void; onAplicar: (grupos: GrupoTrazido[]) => void;
 }) {
   const [dados, setDados] = useState<ItensDoOrcamento | null>(null);
   const [erro, setErro] = useState("");
   const [tentativa, setTentativa] = useState(0);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
+  /** A etapa trocada na prévia, por grupo ("" = sem etapa) */
+  const [trocadas, setTrocadas] = useState<Record<number, string>>({});
   const presentes = useMemo(() => (dados ? jaNaPlanilha(dados.grupos, atuais) : []), [dados, atuais]);
 
   useEffect(() => {
@@ -38,7 +43,7 @@ export function TrazerDoOrcamento({ base, planilha, atuais, onFechar, onAplicar 
     return () => { vale = false; };
   }, [base, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const escolhidos = dados ? soMarcados(dados.grupos, marcados) : [];
+  const escolhidos = dados ? soMarcados(dados.grupos.map((g, gi) => (trocadas[gi] === undefined ? g : comEtapa(g, trocadas[gi] || null))), marcados) : [];
   const n = escolhidos.reduce((s, g) => s + g.itens.length, 0);
   const novos = dados ? dados.grupos.reduce((s, g, gi) => s + g.itens.filter((_, ii) => !presentes[gi][ii]).length, 0) : 0;
   const fora = dados && planilha === "CONTRATO" ? Math.round((dados.totalOrcamento - dados.total) * 100) / 100 : 0;
@@ -71,8 +76,16 @@ export function TrazerDoOrcamento({ base, planilha, atuais, onFechar, onAplicar 
                       <label className="flex items-center gap-2 px-3 py-2 bg-surface-alt text-sm font-semibold text-ink">
                         <input type="checkbox" checked={todos} disabled={!livres.length} onChange={(e) => alternar(livres, e.target.checked)} aria-label={`Todos de ${g.nome}`} data-todos-do-grupo={g.nome} />
                         <span className="flex-1">{g.nome}</span>
-                        <span className="tabular-nums font-normal text-ink-muted">{plural(g.itens.length)}</span>
+                        <span className="tabular-nums font-normal text-ink-muted">{plural(g.itens.length)}{g.pavimento !== undefined && <span data-subtotal-pavimento> · {reais(totalDosGrupos([g]))}</span>}</span>
                       </label>
+                      {planilha === "CUSTO" && g.pavimento !== undefined && etapas.length > 0 && livres.length > 0 && (
+                        <label className="flex items-center gap-2 px-3 py-2 text-sm text-ink-muted border-t border-surface-border">
+                          <span className="shrink-0">Etapa</span>
+                          <Select value={trocadas[gi] ?? g.itens[0]?.etapaId ?? ""} onChange={(e) => setTrocadas((t) => ({ ...t, [gi]: e.target.value }))} placeholder="Sem etapa" aria-label={`Etapa de ${g.nome}`} data-etapa-do-pavimento={g.nome}>
+                            {etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+                          </Select>
+                        </label>
+                      )}
                       <ul>
                         {g.itens.map((i, ii) => {
                           const k = `${gi}-${ii}`, ja = presentes[gi][ii];
@@ -83,7 +96,7 @@ export function TrazerDoOrcamento({ base, planilha, atuais, onFechar, onAplicar 
                                 <span className="flex-1 min-w-0 break-words">
                                   {i.descricao}
                                   <span className="block text-xs text-ink-muted tabular-nums">
-                                    {textoNumero(i.quantidade)}{i.unidade ? ` ${i.unidade}` : ""} × {reais(i.valorUnitario)}{ja && " · já na planilha"}
+                                    {textoNumero(i.quantidade)}{i.unidade ? ` ${i.unidade}` : ""} × {reais(i.valorUnitario)}{i.ambiente && ` · ${i.ambiente}`}{ja && " · já na planilha"}
                                     {!ja && planilha === "CUSTO" && i.valorUnitario === 0 && <span className="text-atencao-texto"> · sem custo no cadastro</span>}
                                   </span>
                                 </span>

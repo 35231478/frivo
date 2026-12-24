@@ -1,3 +1,4 @@
+import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
 import type { Metadata } from "next";
 import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
@@ -16,6 +17,7 @@ import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server
 import { semDecimal } from "@/lib/decimal";
 import { versaoDoContrato } from "@/lib/contratos/versao-server";
 import { APLICAR_VALOR } from "@/lib/contratos/valor-contrato";
+import { parcelasDoTotal } from "@/lib/contratos/total-vigencia-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 
 export const metadata: Metadata = { title: "Editar contrato" };
@@ -37,15 +39,17 @@ export default async function EditarContratoPage({ params, searchParams }: { par
   }
   const empresaId = u.empresaId;
 
-  const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { ...INCLUIR_CONTRATO, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { ...INCLUIR_CONTRATO, cliente: { select: { nome: true, nomeFantasia: true, orgaoPublico: true } } } });
   if (!contrato) notFound();
-  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao] = await Promise.all([
+  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao, acrescimos, cobrancasDoTotal] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     catalogoServicosDoContrato(empresaId),
     categoriaPadraoDoContrato(empresaId),
     // D2 (como no CA): a próxima parcela prevista, para a pergunta "apenas esta parcela ou todas as próximas" ao mudar o valor
     contrato.status === "ATIVO" ? proximaParcelaPrevista(prisma, contrato) : null,
     versaoDoContrato(prisma, contrato.id),
+    acrescimosParaVer(empresaId, contrato),
+    parcelasDoTotal(prisma, contrato),
   ]);
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor" (a mesma permissão da venda)
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -60,5 +64,5 @@ export default async function EditarContratoPage({ params, searchParams }: { par
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} aplicar={aplicar} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} aplicar={aplicar} /></ProtegerSaida>;
 }

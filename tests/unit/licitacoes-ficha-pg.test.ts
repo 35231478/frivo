@@ -344,7 +344,7 @@ describe.skipIf(!URL_PG)("Licitações: a ficha de ponta a ponta (PostgreSQL rea
     // o órgão como cliente; cliente de outra empresa é 404; o contrato pede o módulo Contratos
     expect((await acao(id, { acao: "cliente", clienteId: "c2" })).status).toBe(404);
     expect((await acao(id, { acao: "cliente", clienteId: "c1" })).status).toBe(200);
-    expect((await ficha(id)).json.cliente).toEqual({ id: "c1", nome: "Prefeitura fictícia de Rio Claro" });
+    expect((await ficha(id)).json.cliente).toEqual({ id: "c1", nome: "Prefeitura fictícia de Rio Claro", orgaoPublico: false });
 
     expect((await acao(id, { acao: "pedido.excluir", alvoId: f.pedidos[0].id })).status).toBe(200);
     expect((await ficha(id)).json.itens[0].saldo).toBe(720);

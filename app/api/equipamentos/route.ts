@@ -7,6 +7,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { faixaTrocada, MSG_FAIXA_TROCADA } from "@/lib/equipamento/temperatura";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentoSchema } from "@/lib/validations";
@@ -103,6 +104,7 @@ export async function POST(req: NextRequest) {
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
+  if (faixaTrocada(resto.temperaturaMin, resto.temperaturaMax)) return NextResponse.json({ erro: MSG_FAIXA_TROCADA }, { status: 400 });
   // T3 (17): a unidade externa (opcional) e o "Ligada a" — só uma condensadora do mesmo cliente
   const ligacao = await ligacaoDoFormulario(empresaId, unidade.clienteId, ligadaPedida);
   if (!ligacao.ok) return NextResponse.json({ erro: ligacao.erro }, { status: 400 });

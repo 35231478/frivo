@@ -45,13 +45,13 @@ describe("Agendado", () => {
     expect(motivoNaoAgendar(cp())).toBeNull();
     expect(motivoNaoAgendar(cp({ status: "VENCIDO" }))).toBeNull();
     expect(motivoNaoAgendar(cp({ status: "PAGO_PARCIAL", valorPago: 100, saldoRestante: 900 }))).toBeNull();
-    expect(motivoNaoAgendar(cp(PAGA))).toBe("Esta conta já foi paga.");
+    expect(motivoNaoAgendar(cp(PAGA))).toBe("Esta conta já foi paga. Atualize a página.");
     expect(motivoNaoAgendar(cp({ status: "CANCELADO" }))).toBe("Conta cancelada.");
     expect(motivoNaoAgendar(cp({ agendadoEm: "2026-12-10T12:00:00Z" }))).toBe(JA_AGENDADA);
     expect(motivoNaoDesagendar(cp({ agendadoEm: "2026-12-10T12:00:00Z" }))).toBeNull();
     expect(motivoNaoDesagendar(cp())).toBe(NAO_AGENDADA);
     const r = resumoPagar("agendar", [cp({ id: "1" }), cp({ id: "2", agendadoEm: "2026-12-10" }), cp({ id: "3", ...PAGA })]);
-    expect([r.elegiveis.map((e) => e.id), r.porMotivo.map((m) => m.motivo)]).toEqual([["1"], [JA_AGENDADA, "Esta conta já foi paga."]]);
+    expect([r.elegiveis.map((e) => e.id), r.porMotivo.map((m) => m.motivo)]).toEqual([["1"], [JA_AGENDADA, "Esta conta já foi paga. Atualize a página."]]);
   });
 
   it("o selo: Agendado na em aberto (também vencida), até ser paga; os cards seguem a situação de sempre", () => {

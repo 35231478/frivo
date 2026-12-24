@@ -143,12 +143,38 @@ describe.skipIf(!URL_PG)("lote 1 da comparação com o Field (PostgreSQL real)",
     const quem = { role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } as any;
     const v = await carregarViagens("e1", quem, {}, {} as any);
     expect(v.viagens.map((x) => [x.minutos, x.veiculoId, x.tecnico, x.destino])).toEqual([[20, "veiculo-b", "Leo", "Matriz"], [35, "veiculo-a", "Leo", "Matriz"]]);
+    // Distância da empresa ao destino (1º do veículo no dia) e o tempo da chegada à conclusão
+    await prisma.empresa.update({ where: { id: "e1" }, data: { latitude: -23.5, longitude: -46.6 } });
+    await prisma.unidade.update({ where: { id: "u1" }, data: { latitude: -23.6, longitude: -46.6 } });
+    await prisma.atividadeOs.update({ where: { id: "at1" }, data: { concluidaEm: as("12:50") } });
+    const c = (await carregarViagens("e1", quem, {}, {} as any)).viagens;
+    expect(c.map((x) => [x.noCliente, Math.round(x.km!), Math.round(x.volta!)])).toEqual([[null, 14, 14], [75, 14, 14]]);
+    // Conferência: a leitura de 10/12 fecha com a de 11/12; a outra empresa e quem só vê as próprias não entram
+    const { carregarConferencia } = await import("@/lib/viagens/conferencia-server");
+    const leitura = async (id: string, d: string, km: number) => {
+      await prisma.checklistPreenchido.create({ data: { id, empresaId: "e1", templateId: "mod-hod", veiculoId: "veiculo-a" } });
+      await prisma.veiculoHodometro.create({ data: { empresaId: "e1", veiculoId: "veiculo-a", checklistId: id, dia: new Date(`${d}T00:00:00Z`), lidoEm: new Date(`${d}T10:00:00Z`), quilometragem: km } });
+    };
+    await prisma.checklistTemplate.create({ data: { id: "mod-hod", empresaId: "e1", nome: "Veículo" } });
+    await leitura("h1", "2026-12-10", 1000); await leitura("h2", "2026-12-11", 1032); await leitura("h3", "2026-12-12", 1132);
+    const r = await carregarConferencia("e1", quem, {}, { de: "2026-12-10", ate: "2026-12-11" } as any);
+    expect(r.linhas.map((l) => [l.de, l.ate, l.viagens, l.noCliente, l.estimado, l.hodometro, l.situacao])).toEqual([
+      ["2026-12-11", "2026-12-12", 0, 0, 0, 100, "SEM_VIAGEM"], ["2026-12-10", "2026-12-11", 1, 75, 29, 32, "CONFERE"],
+    ]);
+    expect(r.conferir).toBe(1);
+    expect((await carregarConferencia("e2", quem, {}, {} as any)).total).toBe(0);
     expect((await carregarViagens("e1", quem, { veiculo: "veiculo-a" }, {} as any)).total).toBe(1);
     expect((await carregarViagens("e1", quem, {}, { gte: as("13:00") } as any)).total).toBe(1);
     // Os filtros: cliente e colaboradores (vários), com as opções de quem tem viagem na empresa
     expect([v.colaboradores, v.clientes]).toEqual([[{ valor: "tLeo", nome: "Leo" }], [{ valor: "cliente-1", nome: "Padaria" }]]);
     const total = async (sp: Record<string, string>) => (await carregarViagens("e1", quem, sp, {} as any)).total;
     expect([await total({ colaborador: "tLeo,outro" }), await total({ colaborador: "outro" }), await total({ cliente: "cliente-1" }), await total({ cliente: "cliente-2" }), await total({ cliente: "cliente-x" })]).toEqual([2, 0, 2, 0, 0]);
+    // A lista filtrada por cliente mantém a distância desde a visita anterior do carro, que é de outro cliente
+    await prisma.unidade.update({ where: { id: "u3" }, data: { latitude: -23.6, longitude: -46.6 } });
+    await prisma.ordemServico.update({ where: { id: "ordem-002" }, data: { clienteId: "cliente-2", unidadeId: "u3" } });
+    await prisma.atividadeOs.update({ where: { id: "at2" }, data: { veiculoId: "veiculo-a" } });
+    const hotel = async (sp: Record<string, string>) => (await carregarViagens("e1", quem, sp, {} as any)).viagens.filter((x) => x.cliente === "Hotel Sol").map((x) => [Math.round(x.km!), Math.round(x.volta!)]);
+    expect([await hotel({}), await hotel({ cliente: "cliente-2" })]).toEqual([[[0, 14]], [[0, 14]]]);
   });
 
   // Por último: mexe nas colunas da tabela

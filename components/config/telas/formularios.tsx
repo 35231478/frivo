@@ -1,6 +1,6 @@
 "use client";
 
-import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { ExcluirRegistro, ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Fragment, useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,8 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Drawer } from "@/components/ui/drawer";
-import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { BOTAO_NOME } from "@/components/ui/acoes-linha";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { CampoBusca, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
@@ -48,13 +49,13 @@ const COLUNAS: ColunaPro[] = [
   { id: "campos", titulo: "Perguntas", ordenar: "campos", largura: 124, alinhar: "direita" },
   { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 140 },
   { id: "atualizadoEm", titulo: "Última atualização", ordenar: "atualizadoEm", largura: 178 },
-  { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 124, alinhar: "direita" },
+  { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 184, alinhar: "direita" },
 ];
 
 const ABAS: readonly { id: AbaAtivosInativos; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Arquivados" }];
 type Visibilidade = "PUBLICO" | "INTERNO";
 const ROTULO_VISIBILIDADE: Record<Visibilidade, string> = { PUBLICO: "Público", INTERNO: "Interno" };
-const DICA_VISIBILIDADE = "Público: as respostas saem no relatório do cliente. Interno: ficam só na gestão.";
+const DICA_VISIBILIDADE = "Público: as respostas saem no relatório do cliente. Interno: ficam só na gestão, também nas OS já respondidas.";
 
 interface Campo {
   id?: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown;
@@ -310,7 +311,7 @@ export function TelaFormularios() {
     setEditando((e) => (e === f.id ? null : e));
   };
 
-  /** Como nos outros cadastros: Editar à vista e o resto no botão Ações (no cartão do celular, ⋮) */
+  /** Como nos outros cadastros: Editar e Excluir com o nome à vista e o resto no ⋮ (no cartão do celular, tudo no ⋮, menos o Editar) */
   const acoes = (f: Formulario, cartao = false) => {
     const ativo = aba !== "inativos";
     const menu = podeGerenciar && (
@@ -320,7 +321,7 @@ export function TelaFormularios() {
             <ItemMenu id="duplicar" icone={Copy} onClick={() => { fechar(); duplicarFormulario(f); }} dados={{ "data-duplicar-formulario": f.id }}>Clonar</ItemMenu>
             <ItemMenu id="arquivar" icone={ativo ? Archive : ArchiveRestore} onClick={() => { fechar(); setArquivando(f); }}
               dados={ativo ? { "data-inativar-formulario": f.id } : { "data-reativar-formulario": f.id }}>{ativo ? "Arquivar" : "Desarquivar"}</ItemMenu>
-            <ItemExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} fechar={fechar} aoExcluir={aoExcluir(f)} />
+            {cartao && <ItemExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} fechar={fechar} aoExcluir={aoExcluir(f)} />}
           </>
         )}
       </MenuAcoes>
@@ -328,10 +329,11 @@ export function TelaFormularios() {
     return (
       <span className="inline-flex items-center justify-end gap-1" data-acoes-formulario>
         <button type="button" onClick={() => abrir(f)} aria-label={`${podeGerenciar ? "Editar" : "Ver"} ${f.nome}`} title={podeGerenciar ? "Editar" : "Ver"} data-abrir-formulario={f.id}
-          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
-          {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
+          className={cartao ? "p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors" : `${BOTAO_NOME} text-primary-700 hover:border-primary-300 hover:bg-primary-50`}>
+          {!cartao ? (podeGerenciar ? "Editar" : "Ver") : podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
         </button>
-        {menu && (cartao ? menu : <AcoesComBotao>{menu}</AcoesComBotao>)}
+        {!cartao && <ExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} variante="nome" permitido={podeGerenciar} aoExcluir={aoExcluir(f)} />}
+        {menu}
       </span>
     );
   };

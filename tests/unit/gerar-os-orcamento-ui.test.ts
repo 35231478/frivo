@@ -84,10 +84,11 @@ describe("orçamento aprovado sem OS", () => {
     expect(chamadas).toEqual([]);
   });
 
-  it("sem permissão de criar OS: o botão não aparece", async () => {
+  it("sem permissão de criar OS: o botão não aparece, e a aba diz qual permissão falta (antes, um cartão em branco)", async () => {
     await montar({ podeCriar: false });
     expect($("[data-gerar-os]")).toBeNull();
-    expect(txt(caixa)).toBe("");
+    expect($("button")).toBeNull();
+    expect(txt(caixa)).toBe("Orçamento aprovado, ainda sem OS.Gerar a OS pede a permissão Ordens de serviço › Criar.");
   });
 
   it("com a OS cancelada: diz qual foi e oferece gerar outra; sem permissão de criar, só informa", async () => {

@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, ehDiaCivil } from "@/lib/fuso";
 import { enviarPush, usuariosDosTecnicos } from "@/lib/push/servidor";
-import { quandoBR, type MensagemPush } from "@/lib/push/tipos";
+import { clienteNoAviso, quandoBR, type MensagemPush, type QuemRecebe } from "@/lib/push/tipos";
 
 export interface VisitaQueSaiu { osNumero: string; cliente: string | null; quando: Date | null; semHorario: boolean }
 
@@ -65,12 +65,12 @@ export async function notificarSaidaDaVisita(p: { empresaId: string; tecnicoId: 
     quando: a.dataAgendada, semHorario: a.semHorario || (!!a.dataAgendada && ehDiaCivil(a.dataAgendada)),
   }));
   if (!visitas.length) return null;
-  const msg: MensagemPush = { ...msgSaiuDaVisita(visitas, p.trocou, agora, p.atividadeIds[0]), validadeSegundos: validadeDoAviso(visitas, agora) };
+  const msg = (q: QuemRecebe): MensagemPush => ({ ...msgSaiuDaVisita(visitas.map((v) => ({ ...v, cliente: clienteNoAviso(q, v.cliente) })), p.trocou, agora, p.atividadeIds[0]), validadeSegundos: validadeDoAviso(visitas, agora) });
   return enviarPush({
     empresaId: p.empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(p.empresaId, [p.tecnicoId]),
     // Cada saída é um evento: quem volta à visita e sai de novo recebe de novo
     chave: `saiu-da-visita:${p.tecnicoId}:${p.atividadeIds[0]}:${agora.getTime()}`,
     // Quem usa o sistema inteiro (fora do app do colaborador) abre a lista de Atividades
-    mensagem: (q) => (q.restrito ? msg : { ...msg, url: "/atividades?hoje=1" }),
+    mensagem: (q) => (q.restrito ? msg(q) : { ...msg(q), url: "/atividades?hoje=1" }),
   });
 }

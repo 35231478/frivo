@@ -13,7 +13,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { BotaoVariaveis, Contador, GavetaVariaveis, eventosDoCursor, useInserirNoCursor } from "@/components/config/variaveis-mensagem";
 import { motivoNaoUsarRemetente } from "@/lib/email-remetente";
-import { TEMPLATES_PADRAO, montarEmailHtml, substituirVariaveis, substituirVariaveisHtml } from "@/lib/email-templates";
+import { MODELOS_DE_ACESSO, MSG_MODELO_DE_ACESSO, TEMPLATES_PADRAO, montarEmailHtml, substituirVariaveis, substituirVariaveisHtml } from "@/lib/email-templates";
 import { htmlParaTexto, limiteDoCorpo, listarPerdas, textoParaHtml } from "@/lib/email-texto";
 import { amostraParaLer, variaveisDaGaveta, variaveisMalEscritas, variaveisSemValor } from "@/lib/email-variaveis";
 import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
@@ -188,7 +188,7 @@ export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onS
             </div>
           )}
           <fieldset disabled={!podeEditar} className="space-y-4 min-w-0">
-            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica={modelo.tipo === TEMPLATE_AUTOMATICO ? "Inativo, o envio automático usa o Relatório de serviço ao cliente." : "Inativo, este e-mail não é enviado."} />
+            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" disabled={MODELOS_DE_ACESSO.has(modelo.tipo)} dica={MODELOS_DE_ACESSO.has(modelo.tipo) ? MSG_MODELO_DE_ACESSO : modelo.tipo === TEMPLATE_AUTOMATICO ? "Inativo, o envio automático usa o Relatório de serviço ao cliente." : "Inativo, este e-mail não é enviado."} />
             <div className="space-y-2" role="radiogroup" aria-label="Remetente" data-remetente>
               <p className="text-sm font-medium text-ink">Remetente <span className="text-atrasado" aria-hidden>*</span></p>
               <label className="flex items-start gap-2.5 text-sm cursor-pointer">

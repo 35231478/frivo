@@ -9,6 +9,7 @@
  *  - a prévia: cada linha antes e depois, e o que ficou como estava com o motivo (sem custo, preço da tabela do
  *    cliente...). Nada muda no orçamento até a pessoa aplicar.
  */
+import type { DescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { round2 as arredondar } from "@/lib/arredondar";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -29,6 +30,8 @@ export interface LinhaRetrato {
   pavimento?: string | null; ambiente?: string | null; ordem?: number;
 }
 export interface RetratoOrcamento {
+  /** Só com desconto por pavimento (lib/orcamentos/desconto-pavimento) */
+  descontosPavimento?: DescontosPorPavimento;
   servicos: LinhaRetrato[]; produtos: LinhaRetrato[];
   descontoServicos: number; tipoDescontoServicos: "VALOR" | "PERCENTUAL";
   descontoProdutos: number; tipoDescontoProdutos: "VALOR" | "PERCENTUAL";

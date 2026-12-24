@@ -22,8 +22,8 @@ import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDaEmpresa, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -61,6 +61,24 @@ export async function comLoteDePush<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const juntos = new WeakMap<object, Map<string, unknown[]>>();
+/**
+ * Como o agendarPush, para o aviso que reúne vários itens num envio só: dentro de `comLoteDePush`, os itens da mesma
+ * `chave` são somados e `fn` roda uma vez, com todos. Fora do lote, roda com os que vieram.
+ */
+export function agendarJunto<T>(chave: string, itens: T[], fn: (todos: T[]) => Promise<unknown>): void {
+  if (!itens.length) return;
+  const fila = agendados.getStore();
+  if (!fila) return agendarPush(() => fn(itens));
+  const doLote = juntos.get(fila) ?? new Map<string, unknown[]>();
+  juntos.set(fila, doLote);
+  const ja = doLote.get(chave);
+  if (ja) { ja.push(...itens); return; }
+  const todos = [...itens];
+  doLote.set(chave, todos);
+  agendarPush(() => fn(todos));
+}
+
 /** Os avisos juntados durante uma transação, soltos depois dela (gravação desfeita não avisa ninguém) */
 export const agendarLote = (avisos: (() => Promise<unknown>)[]) => comLoteDePush(async () => { for (const a of avisos) agendarPush(a); });
 
@@ -89,14 +107,14 @@ export async function notificarAtribuicao(atividadeId: string, tecnicoIdsNovos: 
   const empresaId = a.ordemServico.empresaId;
   const naAtividade = new Set(tecnicosDaAtividade(a));
   const usuarios = await usuariosDosTecnicos(empresaId, tecnicoIdsNovos.filter((t) => naAtividade.has(t)));
-  const msg = msgOsNova({
-    atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
+  const msg = (q: QuemRecebe) => msgOsNova({
+    atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)),
     // visita "sem horário": o aviso leva só o dia (nunca "às 12:00")
     titulo: a.titulo, quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
   });
   return enviarPush({ empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios,
     // a data entra na chave: quem saiu da atividade e voltou a ela em outra data recebe de novo
-    chave: `os-nova:${a.id}:${a.dataAgendada?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
+    chave: `os-nova:${a.id}:${a.dataAgendada?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg(q), a.ordemServico.id) });
 }
 
 /**
@@ -124,11 +142,11 @@ export async function notificarReagendamento(empresaId: string, atividadeId: str
   if (!usuarios.length) return null;
   const chave = await chaveDoReagendamento(a.id, depois);
   if (!chave) return null;
-  const msg = msgOsReagendada({
-    atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
+  const msg = (q: QuemRecebe) => msgOsReagendada({
+    atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)),
     quando: depois, antes, soDia: !!depois && (a.semHorario || ehDiaCivil(depois)),
   });
-  return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
+  return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave, mensagem: (q) => paraQuem(q, msg(q), a.ordemServico.id) });
 }
 
 /**
@@ -145,12 +163,12 @@ export async function notificarTrocaDeLocal(empresaId: string, osId: string, ago
   for (const a of atividades) {
     const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     if (!usuarios.length) continue;
-    const msg = msgOsOutroLocal({
-      atividadeId: a.id, osId, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), local: os.unidade?.nome,
+    const msg = (q: QuemRecebe) => msgOsOutroLocal({
+      atividadeId: a.id, osId, osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)), local: clienteNoAviso(q, os.unidade?.nome),
       quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
     });
     enviados.push(await enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios,
-      chave: `outro-local:${a.id}:${os.clienteId}:${os.unidadeId ?? "sem-local"}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg, osId) }));
+      chave: `outro-local:${a.id}:${os.clienteId}:${os.unidadeId ?? "sem-local"}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg(q), osId) }));
   }
   return enviados;
 }
@@ -167,9 +185,9 @@ export async function notificarOsCancelada(empresaId: string, osId: string, moti
   const enviados = [];
   for (const a of atividades) {
     const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
-    const msg = msgOsCancelada({ osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), atividadeId: a.id, motivo });
+    const msg = (q: QuemRecebe) => msgOsCancelada({ osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)), atividadeId: a.id, motivo });
     // a chave é da OS: quem está em mais de uma atividade dela recebe um aviso só
-    enviados.push(await enviarPush({ empresaId, tipo: "OS_CANCELADA", alcance: "pessoal", usuarios, chave: `cancelada:${osId}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg, osId) }));
+    enviados.push(await enviarPush({ empresaId, tipo: "OS_CANCELADA", alcance: "pessoal", usuarios, chave: `cancelada:${osId}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg(q), osId) }));
   }
   return enviados;
 }
@@ -222,7 +240,7 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
     const base = { osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), desde, tecnico: a.tecnico?.nome ?? null };
     const tecnicos = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "pessoal", usuarios: tecnicos, chave,
-      mensagem: (q) => paraQuem(q, msgEsquecida(base, true, urlAppAtividade(a.id)), a.ordemServico.id) });
+      mensagem: (q) => paraQuem(q, msgEsquecida({ ...base, cliente: clienteNoAviso(q, base.cliente) }, true, urlAppAtividade(a.id)), a.ordemServico.id) });
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServico.id }, usuarios: escritorio.filter((u) => !tecnicos.includes(u)), chave,
       mensagem: msgEsquecida(base, false, urlOs(a.ordemServico.id)) });
     // Uma linha por ler por atividade: a de hoje no lugar da de ontem
@@ -308,7 +326,7 @@ export async function notificarAceite(empresaId: string, osId: string) {
   const tecnicos = sem(daOs.usuarios);
   // o instante da confirmação entra na chave: a OS reaberta e confirmada de novo pelo cliente avisa outra vez
   const chave = `aceite:${osId}:${aceite.confirmadoEm?.toISOString() ?? ""}`;
-  await enviarPush({ empresaId, tipo: "ACEITE", alcance: "pessoal", usuarios: tecnicos, chave, mensagem: (q, u) => msgAceite(resumo, (q.restrito && daOs.urlApp.get(u)) || urlOs(osId)) });
+  await enviarPush({ empresaId, tipo: "ACEITE", alcance: "pessoal", usuarios: tecnicos, chave, mensagem: (q, u) => msgAceite({ ...resumo, cliente: clienteNoAviso(q, resumo.cliente) }, (q.restrito && daOs.urlApp.get(u)) || urlOs(osId)) });
   return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: osId }, usuarios: sem(await usuariosDaEmpresa(empresaId)).filter((u) => !tecnicos.includes(u)), chave, mensagem: msgAceite(resumo, urlOs(osId)) });
 }
 
@@ -368,7 +386,7 @@ export async function notificarComentarioOS(osId: string, autorId: string, opts:
   await enviarPush({ empresaId: os.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: tecnicos, chave,
     // CHAT-1: o toque abre a conversa (no app, o Chat com o escritório; quem não está no modo técnico, a de Conversas)
     // A conversa: no app, a do técnico com o Escritório (uma só); fora do modo técnico, a da OS
-    mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
+    mensagem: (q) => (q.restrito ? msgComentario({ ...base, cliente: clienteNoAviso(q, base.cliente) }, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
   // Hotfix: no escritório, QUEM ESTÁ LIGADO À OS (responsável, quem abriu, quem já conversou ou leu a conversa); se
   // nenhum deles tem aparelho, o escritório todo que vê OS (como antes), para o aviso não se perder
   // D1: só quem vê a mensagem na tela (a permissão e o "Ver só os próprios")
@@ -396,10 +414,10 @@ async function notificarEncarregado(m: { empresaId: string; comentarioId: string
     const lideres = (await encarregadosDoTecnico(m.empresaId, await tecnicoDoLogin(m.empresaId, dono))).map((l) => l.usuarioId).filter((u) => u !== m.autorId);
     if (!lideres.length) return null;
     return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: lideres, chave,
-      mensagem: msgComentario(base, urlConversaApp(null, `equipe:${dono}`), `encarregado-${dono}`) });
+      mensagem: (q) => msgComentario({ ...base, cliente: clienteNoAviso(q, base.cliente) }, urlConversaApp(null, `equipe:${dono}`), `encarregado-${dono}`) });
   }
   return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [dono], chave,
-    mensagem: msgComentario(base, urlConversaApp(null, "encarregado"), "encarregado", { nome: NOME_ENCARREGADO, personalizado: true, imagem: null }) });
+    mensagem: (q) => msgComentario({ ...base, cliente: clienteNoAviso(q, base.cliente) }, urlConversaApp(null, "encarregado"), "encarregado", { nome: NOME_ENCARREGADO, personalizado: true, imagem: null }) });
 }
 
 /**
@@ -425,7 +443,7 @@ async function notificarSetor(m: { empresaId: string; comentarioId: string; osId
       mensagem: msgComentario(base, urlConversaSetor(dono, m.setorId), `setor-${m.setorId}-${dono}`, identidadeDoSetor(setor)) });
   }
   return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [dono], chave,
-    mensagem: msgComentario(base, urlConversaApp(null, `setor:${m.setorId}`), `setor-${m.setorId}`, identidadeDoSetor(setor)) });
+    mensagem: (q) => msgComentario({ ...base, cliente: clienteNoAviso(q, base.cliente) }, urlConversaApp(null, `setor:${m.setorId}`), `setor-${m.setorId}`, identidadeDoSetor(setor)) });
 }
 
 /**
@@ -497,7 +515,7 @@ export async function notificarMensagem(m: { empresaId: string; comentarioId: st
   if (m.origem === "ESCRITORIO" && m.paraUsuarioId && m.paraUsuarioId !== m.autorId) {
     const identidade = await identidadeDaConversa(m.empresaId);
     return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [m.paraUsuarioId], chave,
-      mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaPessoa(m.paraUsuarioId), m.paraUsuarioId!)) });
+      mensagem: (q) => (q.restrito ? msgComentario({ ...base, cliente: clienteNoAviso(q, base.cliente) }, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaPessoa(m.paraUsuarioId), m.paraUsuarioId!)) });
   }
   if (m.origem !== "APP") return null;
   const veem = await soQuemVeNoEscritorio(m.empresaId, (await usuariosDaEmpresa(m.empresaId)).filter((u) => u !== m.autorId), m.comentarioId);
@@ -600,6 +618,14 @@ export async function notificarRelatorioAprovado(empresaId: string, relatorioId:
   if (!r) return null;
   return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: r.ordemServico.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `relatorio-aprovado:${r.id}`,
     mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
+}
+
+/** O cliente abriu a proposta (a primeira vez de cada envio): só o vendedor recebe, ou quem criou, sem vendedor */
+export async function notificarOrcamentoAberto(empresaId: string, orcamentoId: string, eventoId: string) {
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, nome: true, status: true, vendedorId: true, criadoPorId: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!o || o.status !== "ENVIADO") return null;
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: [o.vendedorId ?? o.criadoPorId], chave: `orcamento:${o.id}:ABERTO:${eventoId}`,
+    mensagem: msgOrcamentoAberto({ id: o.id, codigo: o.codigo, nome: o.nome, cliente: nomeCliente(o.cliente) }) });
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {

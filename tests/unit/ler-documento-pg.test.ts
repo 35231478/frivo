@@ -237,7 +237,7 @@ describe.skipIf(!URL_PG)("Ler documento da Nova despesa (PostgreSQL real)", () =
       try {
         const r = await ler({ arquivo: FOTO, nome: "x.jpg" });
         expect(r.status).toBe(503);
-        expect(r.json).toMatchObject({ fallback: true, erro: "A leitura de foto e PDF está indisponível agora. Preencha à mão ou tente de novo." });
+        expect(r.json).toMatchObject({ fallback: true, erro: "Leitura de foto e PDF indisponível. Preencha à mão ou tente de novo." });
         // Sem cara de IA na tela: nem IA nem a chave da Anthropic no texto (o motivo técnico fica em ia_uso)
         expect(r.json.erro).not.toMatch(/\bIA\b|Anthropic|chave/);
         expect(ia.pedidos).toHaveLength(0);

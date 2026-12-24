@@ -141,4 +141,21 @@ describe.skipIf(!URL_PG)("Meu dia: 'Saiu do seu dia' (D9) e o outro aparelho (D1
     const pref = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: "uT", chave: "app:filaPorAparelho" } } });
     expect(Object.keys(pref.valor).sort()).toEqual([APARELHO_B, APARELHO_A].sort());
   });
+
+  it("24/12: a que ninguém iniciou desde o último dia de semana volta em `naoIniciadas`; a de outro técnico, a cancelada e a mais antiga, não", async () => {
+    comoTecnico();
+    const { diaDeSemanaAntes } = await import("@/lib/tecnico/agenda");
+    const { meioDiaBR } = await import("@/lib/fuso");
+    const util = meioDiaBR(diaDeSemanaAntes(diaHoje));
+    const at = (id: string, osId: string, extra: object = {}) => ({ id, empresaId: "e1", ordemServicoId: osId, titulo: "Visita", tecnicoId: "t1", status: "AGENDADA", dataAgendada: util, ...extra });
+    await prisma.ordemServico.createMany({ data: ["n1", "n2", "n3", "n4", "n5"].map((id, i) => ({ id, empresaId: "e1", numero: `OS-27${i}`, clienteId: "c1", criadoPorId: "uA", descricao: "Visita", ...(id === "n5" && { status: "CANCELADA" }) })) });
+    await prisma.atividadeOs.createMany({ data: [
+      at("ontem", "n1"), at("doColega", "n2", { tecnicoId: "t2" }), at("cancelada", "n3", { status: "CANCELADA" }),
+      at("velha", "n4", { dataAgendada: new Date(util.getTime() - 48 * H) }), at("osCancelada", "n5"),
+    ] });
+    const d = await meuDia();
+    expect(d.naoIniciadas.map((c: any) => c.atividadeId)).toEqual(["ontem"]);
+    expect(d.naoIniciadas[0].telefone ?? null).toBeNull();
+    expect([...d.atividades, ...d.anteriores].map((c: any) => c.atividadeId)).not.toContain("ontem");
+  });
 });

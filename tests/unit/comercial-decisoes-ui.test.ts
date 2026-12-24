@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => { nav.refresh++; }, replace: () => {}, back: () => {} }),
   usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 const LIC = (id: string, numero: string, etapa: string, extra: Record<string, unknown> = {}) => ({
   id, numero, orgao: "Prefeitura de Anápolis", objeto: "Manutenção predial", etapa, modalidade: "PREGAO_ELETRONICO", regulamento: "LEI_14133",

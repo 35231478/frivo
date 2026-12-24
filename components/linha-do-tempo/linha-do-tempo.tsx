@@ -10,12 +10,14 @@ import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
+import { useFiltroQueContinua } from "@/components/listagem/usar-filtros-do-dia";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
+import { EmpurrarSeguintes } from "@/components/linha-do-tempo/empurrar-seguintes";
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -88,6 +90,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const trilhaRef = useRef<HTMLDivElement>(null);
+  useFiltroQueContinua("linha-do-tempo", filtros, setFiltros);
 
   // As preferências da tela (arrastar, atualizar sozinho, zoom) ficam neste navegador
   useEffect(() => {
@@ -289,6 +292,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       </div>
 
       <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />
+
+      {podeMover && dia === hoje && <EmpurrarSeguintes vez={`${versao}|${agoraIso}|${Math.floor(agora.getTime() / 300_000)}`} onMudou={atualizar} />}
 
       {/* Opções */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">

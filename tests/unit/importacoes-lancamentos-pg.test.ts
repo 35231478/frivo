@@ -182,6 +182,79 @@ describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreS
     expect(await prisma.contaPagar.findUnique({ where: { id: "cp-luz" }, select: { status: true, descricao: true } })).toEqual({ status: cp.status, descricao: cp.descricao });
   });
 
+  it("o boleto lido vai para a conta criada em lote e para a conta que já existe; o mesmo boleto por outro caminho é reconhecido", async () => {
+    // Boletos fictícios, com os dígitos verificadores certos: 187.35 e 3796.72
+    const B1 = { linhaDigitavel: "00191111111111111111511170000001416260000018735", codigoBarras: "00194162600000187351111111111111111117000000", valor: 187.35, vencimento: "2026-11-10" };
+    const B2 = { linhaDigitavel: "23791111111111111111511170000134216260000379672", codigoBarras: "23792162600003796721111111111111111117000013", valor: 3796.72, vencimento: "2026-11-10" };
+    const doFornecedor = { tipo: "BOLETO", fornecedorNome: "Refrigas", fornecedorDocumento: "33444555000162" };
+    const { id } = await entrar("boleto-email", [leitura({ ...doFornecedor, ...B1, numeroDocumento: "8100" })]);
+    const [feito] = (await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [id] } })).json.resultados;
+    expect(feito).toMatchObject({ ok: true });
+    expect(await prisma.contaPagar.findUnique({ where: { id: feito.contaId } })).toMatchObject({
+      linhaDigitavel: B1.linhaDigitavel, codigoBarrasBoleto: B1.codigoBarras, formaPagamento: "BOLETO", codigoReferencia: "8100", fornecedorId: "f-refrigas",
+    });
+    // O mesmo boleto chega de novo, agora numa foto sem o CNPJ e com outro vencimento lido: reconhecido pelo código, fica na fila
+    const { id: foto } = await entrar("boleto-foto", [leitura({ tipo: "BOLETO", ...B1, fornecedorNome: null, vencimento: "2027-05-30" })]);
+    expect((await srv.detalheDoDocumento("e1", foto))!.encontrados).toMatchObject([{ id: feito.contaId, motivo: "boleto" }]);
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [foto] } })).json.resultados[0]).toMatchObject({ ok: false, parecido: true });
+    // A compra da fatura do cartão, de outro valor, não leva o boleto da fatura inteira
+    const { id: compra } = await entrar("compra-da-fatura", [leitura({ ...B2, valor: 19.9, vencimento: "2027-06-01" })]);
+    const semBoleto = (await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [compra] } })).json.resultados[0];
+    expect(await prisma.contaPagar.findUnique({ where: { id: semBoleto.contaId } })).toMatchObject({ linhaDigitavel: null, formaPagamento: null });
+
+    // A conta nasceu da nota de compra; o boleto chega depois e vai para ela, com o registro no Histórico
+    const conta = (o: object) => prisma.contaPagar.create({ data: { empresaId: "e1", descricao: "NF 5200", fornecedorId: "f-refrigas", fornecedor: "Refrigas", valorTotal: B2.valor, saldoRestante: B2.valor, dataVencimento: new Date(B2.vencimento), ...o } });
+    await conta({ id: "cp-nota", numero: "CP-NOTA" });
+    const { id: doc2 } = await entrar("boleto-da-nota", [leitura({ ...doFornecedor, ...B2 })]);
+    expect((await srv.detalheDoDocumento("e1", doc2))!.encontrados.map((x) => x.id)).toContain("cp-nota");
+    expect((await chamar(ANEXAR, "POST", { params: { id: doc2 }, corpo: { contaId: "cp-nota", tipo: "DESPESA" } })).json).toMatchObject({ numero: "CP-NOTA", boleto: true });
+    expect(await prisma.contaPagar.findUnique({ where: { id: "cp-nota" }, include: { eventos: true } })).toMatchObject({
+      linhaDigitavel: B2.linhaDigitavel, codigoBarrasBoleto: B2.codigoBarras, formaPagamento: "BOLETO", eventos: [{ tipo: "EDITADA", usuarioId: "u-e1" }],
+    });
+    // A que já tem boleto e a que já está paga recebem só o arquivo
+    await conta({ id: "cp-com", numero: "CP-COM", linhaDigitavel: B1.linhaDigitavel, formaPagamento: "PIX" });
+    await conta({ id: "cp-paga", numero: "CP-PAGA", status: "PAGO_TOTAL", valorPago: B2.valor, saldoRestante: 0 });
+    for (const [alvo, linha] of [["cp-com", B1.linhaDigitavel], ["cp-paga", null]] as const) {
+      const { id: d } = await entrar(`segunda-via-${alvo}`, [leitura({ ...doFornecedor, ...B2 })]);
+      expect((await chamar(ANEXAR, "POST", { params: { id: d }, corpo: { contaId: alvo, tipo: "DESPESA" } })).json).toMatchObject({ boleto: false });
+      expect(await prisma.contaPagar.findUnique({ where: { id: alvo } })).toMatchObject({ linhaDigitavel: linha });
+    }
+  });
+
+  it("boleto com valor diferente da nota: acha a conta pelo número ou pelo vencimento perto, avisa a diferença e usa o valor do boleto", async () => {
+    const B = { tipo: "BOLETO", linhaDigitavel: "75691111101111111111511170000399116360000239446", codigoBarras: "75691163600002394461111111111111111117000039", valor: 2394.46, vencimento: "2026-11-20" };
+    await prisma.fornecedor.create({ data: { id: "f-tubos", empresaId: "e1", nome: "Tubos", documento: "11444777000161" } });
+    const doc7 = { ...B, fornecedorNome: "Tubos", fornecedorDocumento: "11444777000161" };
+    const conta = (id: string, valorTotal: number, o: object = {}) => prisma.contaPagar.create({ data: {
+      id, empresaId: "e1", numero: id, descricao: `Compra ${id}`, fornecedorId: "f-tubos", fornecedor: "Tubos", valorTotal, saldoRestante: valorTotal, dataVencimento: new Date(B.vencimento), ...o,
+    } });
+    const nota = B.valor - 3.5;
+    await conta("v-perto", nota);
+    // Longe no valor e sem o número da nota; de outro fornecedor; já com boleto: nenhuma é candidata
+    await conta("v-longe", B.valor * 2);
+    await conta("v-outro", nota, { fornecedorId: "f-refrigas" });
+    await conta("v-com-boleto", nota, { linhaDigitavel: "1" });
+    const { id } = await entrar("boleto-diferente", [leitura(doc7)]);
+    expect((await srv.detalheDoDocumento("e1", id))!.encontrados).toMatchObject([{ id: "v-perto", motivo: "diferente", diferenca: 3.5 }]);
+    // Criar em lote não faz a segunda conta sem a pessoa confirmar
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [id] } })).json.resultados[0]).toMatchObject({ ok: false, parecido: true });
+    const r = await chamar(ANEXAR, "POST", { params: { id }, corpo: { contaId: "v-perto", tipo: "DESPESA", usarValor: true } });
+    expect(r.json).toMatchObject({ boleto: true, valor: B.valor });
+    const depois = await prisma.contaPagar.findUnique({ where: { id: "v-perto" } });
+    expect([Number(depois.valorTotal), Number(depois.saldoRestante), depois.linhaDigitavel]).toEqual([B.valor, B.valor, B.linhaDigitavel]);
+    // Pelo número da nota, a diferença pode ser grande; a conta paga em parte recebe o boleto e não muda de valor
+    await conta("v-nota", B.valor * 3, { codigoReferencia: "5209", valorPago: 10, saldoRestante: B.valor * 3 - 10, status: "PAGO_PARCIAL" });
+    const { id: b2 } = await entrar("boleto-da-nota-5209", [leitura({ ...doc7, linhaDigitavel: "03391111141111111111511170000522316310000169383", codigoBarras: "03393163100001693831111111111111111117000052", valor: 1693.83, vencimento: "2026-11-15", numeroDocumento: "NF 5209/1" })]);
+    expect((await srv.detalheDoDocumento("e1", b2))!.encontrados[0]).toMatchObject({ id: "v-nota", motivo: "diferente" });
+    const parcial = await chamar(ANEXAR, "POST", { params: { id: b2 }, corpo: { contaId: "v-nota", tipo: "DESPESA", usarValor: true } });
+    expect(parcial.json).toMatchObject({ boleto: true, motivoValor: expect.any(String) });
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: "v-nota" } })).valorTotal)).toBeCloseTo(B.valor * 3, 2);
+    // Recibo (sem código de barras) continua só com o de mesmo valor
+    await conta("v-recibo", 100);
+    const { id: rec } = await entrar("recibo-diferente", [leitura({ fornecedorNome: "Tubos", fornecedorDocumento: "11444777000161", valor: 101, vencimento: B.vencimento })]);
+    expect((await srv.detalheDoDocumento("e1", rec))!.encontrados).toEqual([]);
+  });
+
   it("o formulário inteiro: dois cliques, uma conta com o anexo; recusado, o documento volta para Pendentes", async () => {
     const { id } = await entrar("formulario", [leitura({ valor: 77 })]);
     const corpo = { descricao: "Combustível do carro 2", valorTotal: 77, dataVencimento: "2026-12-28", categoriaId: "cat-frota", documentoImportadoId: id };

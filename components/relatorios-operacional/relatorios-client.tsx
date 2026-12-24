@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileSpreadsheet, FileText, RefreshCw, Timer } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, LABELS_STATUS_ORCAMENTO } from "@/lib/utils";
 import { paramsDe } from "@/lib/listagem";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
@@ -14,7 +14,7 @@ import { ConteudoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AbasLink } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
-import { ABAS, filtrosDaAba, hrefAba, hrefExportar, type AbaRelatorio, type ListaRelatorio, type ParamFiltro } from "@/lib/relatorios-operacional/abas";
+import { ABAS, filtrosDaAba, hrefAba, hrefExportar, type AbaRelatorio, type ListaRelatorio, type ParamFiltro, SITUACOES_RESPONDIDAS } from "@/lib/relatorios-operacional/abas";
 import type { PainelClimatizacao } from "@/lib/relatorios-operacional/climatizacao-server";
 import type { PainelDespesasNaTela } from "@/lib/relatorios-operacional/despesas-server";
 import type { PainelFormularios, PainelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
@@ -93,6 +93,7 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
     contratoId: { label: "Contrato", vazio: "Todos os contratos", opcoes: opcoes.contratos },
     veiculoId: { label: "Veículo", vazio: "Todos os veículos", opcoes: opcoes.veiculos },
     categoria: { label: "Tipo de despesa", vazio: "Todos os tipos", opcoes: opcoes.categorias },
+    situacao: { label: "Situação", vazio: "Todas as situações", opcoes: SITUACOES_RESPONDIDAS.map((s) => ({ value: s, label: LABELS_STATUS_ORCAMENTO[s] })) },
   };
   // Quem só vê o que é dele não escolhe colaborador nem vendedor
   const escolhe: Partial<Record<ParamFiltro, boolean>> = { tecnicoId: !soDele, vendedorId: opcoes.vendedores.length > 0, veiculoId: !soDele };

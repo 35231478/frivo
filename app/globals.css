@@ -37,6 +37,10 @@
     outline: 2px solid theme("colors.acento.DEFAULT");
     outline-offset: 2px;
   }
+  /* No menu, o contorno por dentro: por fora, a borda da lista o cortava */
+  [role="menuitem"]:focus-visible {
+    outline-offset: -2px;
+  }
 
   ::selection {
     background-color: theme("colors.acento.claro");
@@ -778,6 +782,10 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
     height: max(100%, 2.75rem);
     transform: translate(-50%, -50%);
   }
+  /* As engrenagens dos títulos da DRE e da Relação ficam em duas ou três linhas no celular: com 44 px de altura, a de baixo
+     cobria a de cima, e o toque em DRE abria o Período. As linhas se afastam e cada uma fica só com a altura dela */
+  :root:has([data-escritorio]) [data-engrenagem-nivel] { margin-block: 5px; }
+  :root:has([data-escritorio]) [data-engrenagem-nivel]::before { height: 2rem !important; }
   :root:has([data-escritorio]) [data-tabela-pro] th:not(.sticky):has(> [data-ordenar]) { position: relative; }
   :root:has([data-escritorio]) [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
   :root:has([data-escritorio]) [data-abrir-calendario] { top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; transform: none; }

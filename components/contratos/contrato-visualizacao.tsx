@@ -31,6 +31,8 @@ import {
   LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda,
 } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import type { Execucao } from "@/lib/contratos/execucao";
+import { ExecucaoDoContrato } from "@/components/contratos/execucao-contrato";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
@@ -41,6 +43,8 @@ import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
 import type { AcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import type { ProximaParcela } from "@/lib/contratos/valor-contrato";
 import { EditarContrato } from "@/components/contratos/editar-contrato";
+import type { Acrescimos } from "@/lib/contratos/acrescimos";
+import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { FaixaRenovacao, RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
@@ -100,6 +104,8 @@ export interface ContratoVisualizacaoProps {
   contrato: ContratoParaVer;
   /** D1: a categoria padrão de mensalidade de contrato da empresa (null = não definida): a linha diz qual vale */
   categoriaPadrao?: { nome: string } | null;
+  /** A licitação de onde o contrato nasceu. null = nenhuma, ou a pessoa não vê licitações */
+  licitacao?: { id: string; numero: string; ataNumero: string | null } | null;
   /** Contratos › editar: o botão "Editar" e o menu de status */
   podeEditar: boolean;
   /** Contratos › excluir: a opção "Cancelado" no menu de status */
@@ -114,6 +120,8 @@ export interface ContratoVisualizacaoProps {
   /** O próximo vencimento e as vencidas, pela regra da lista; null = não vê as cobranças */
   vencimentos?: VencimentosDoContrato | null;
   cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
+  /** Contrato com órgão público ou Sistema S: contratado, faturado, glosa, retenções e saldo. null/ausente = particular */
+  execucao?: Execucao | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
   /** Financeiro › Medições: o atalho para o Faturamento de contratos */
@@ -140,6 +148,8 @@ export interface ContratoVisualizacaoProps {
   visitasParadas?: { locais: number; desde: string } | null;
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
+  /** Contrato com órgão público ou Sistema S: quanto o valor subiu por aditivo. null/ausente = particular */
+  acrescimos?: Acrescimos | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
   reajusteDesfazivel?: { id: string; ano: number | null } | null;
 }
@@ -191,6 +201,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />
           <Recorrencia {...p} />
+          {p.execucao && <ExecucaoDoContrato e={p.execucao} />}
           {/* Como no Conta Azul: o que se vende vem logo depois da recorrência; reajuste e multa, embaixo */}
           <ItensDaVisualizacao c={c} />
           <ReajusteEMulta {...p} />
@@ -269,7 +280,7 @@ function Parte({ id, children }: { id: string; children: ReactNode }) {
   return <div className="space-y-8" data-secao={id}>{children}</div>;
 }
 
-function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, vencimentos }: ContratoVisualizacaoProps) {
+function InformacoesDaVenda({ contrato: c, licitacao, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, vencimentos }: ContratoVisualizacaoProps) {
   const vig = vigencia(c, diasAviso);
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const cliente = veClientes ? <Link href={`/clientes/${c.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{nomeCliente}</Link> : nomeCliente;
@@ -288,7 +299,9 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Vendedor responsável", vendedor],
       ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode> : null],
+      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode>
+        : licitacao ? <LinkSePode key="lic" href={`/licitacoes/${licitacao.id}?aba=execucao`} className="text-acento hover:underline" data-origem-licitacao>Licitação {licitacao.numero}</LinkSePode> : null],
+      ["Ata de registro de preços", licitacao?.ataNumero ?? null],
       ["Cadastrado em", formatarData(c.criadoEm)],
       ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />
@@ -302,7 +315,7 @@ function textoRepetir(repeticao: Repeticao): string {
   return passo === 1 ? "1 mês" : `${passo} meses`;
 }
 
-function Recorrencia({ contrato: c }: ContratoVisualizacaoProps) {
+function Recorrencia({ contrato: c, execucao }: ContratoVisualizacaoProps) {
   const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   const restante = contratoContaComoAtivo(c.status) && c.dataFim ? textoRestante(chaveDiaCivil(c.dataFim), chaveDiaCivil(hojeDiaCivil())) : null;
   return (
@@ -311,7 +324,8 @@ function Recorrencia({ contrato: c }: ContratoVisualizacaoProps) {
         ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Vigência restante", restante],
         ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
-        ["Valor total da vigência", c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
+        // No contrato público o valor contratado está na Execução, parcela a parcela: dois totais diferentes confundiam
+        ["Valor total da vigência", !execucao && c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
       ]} />
   );
 }
@@ -559,7 +573,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   );
 }
 
-function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: ContratoVisualizacaoProps) {
+function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel, acrescimos }: ContratoVisualizacaoProps) {
   return (
     <>
       <FormSection
@@ -567,6 +581,7 @@ function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: Contra
         dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos, as mudanças de valor nos reajustes e as de situação no histórico de situação."
       >
         <div className="space-y-3">
+          {acrescimos && <AvisoAcrescimo a={acrescimos} />}
           {c.reajustes.length > 0
             ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && reajusteDesfazivel ? { contratoId: c.id, ...reajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <PrimeiraVez compacto frase="Nenhum reajuste decidido." data-sem-reajustes />}

@@ -76,6 +76,24 @@ export function motivoNaoEditarContaPagar(c: ContaPagarSituacao): string | null 
   return null;
 }
 
+/**
+ * A despesa PAGA aceita corrigir a classificação, como a receita recebida (decisão do Edione, 24/12): categoria,
+ * competência e centro de custo (o rateio são as linhas deles). Valor, vencimento, conta e forma pedem o estorno.
+ */
+export const CAMPOS_LIVRES_PAGA = ["categoriaId", "dataCompetencia", "centroCustoId", "rateio"] as const;
+export const MSG_PAGA_SO_CLASSIFICACAO = "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento.";
+export const ehPagaPorInteiro = (c: ContaPagarSituacao): boolean => c.status === "PAGO_TOTAL";
+
+/** Abrir o Editar: só a cancelada não abre (a paga abre com os três campos) */
+export const motivoNaoAbrirEditarPagar = (c: ContaPagarSituacao): string | null => (ehPagaPorInteiro(c) ? null : motivoNaoEditarContaPagar(c));
+
+/** O pedido de edição como a rota confere: na paga, qualquer campo fora dos livres é recusado */
+export function motivoEdicaoContaPagar(c: ContaPagarSituacao, corpo: Record<string, unknown>): string | null {
+  if (!ehPagaPorInteiro(c)) return motivoNaoEditarContaPagar(c);
+  const fora = Object.keys(corpo).some((k) => corpo[k] !== undefined && !(CAMPOS_LIVRES_PAGA as readonly string[]).includes(k));
+  return fora ? MSG_PAGA_SO_CLASSIFICACAO : null;
+}
+
 /* ───────── Modelo de checklist: o do checklist diário obrigatório não sai ───────── */
 
 export interface ConfigChecklistDiario { checklistDiarioAtivo: boolean; checklistDiarioTemplateId: string | null }
@@ -276,6 +294,9 @@ export interface SaidaContrato {
   /** a cobrança do mês corrente e as de antes, ainda não faturadas: ficam (como no Conta Azul, a parcela atual fica) */
   ficam?: number;
   valorFicam?: number;
+  /** cobranças já emitidas e ainda em aberto (o saldo): a saída de Ativo não mexe nelas */
+  emitidas?: number;
+  valorEmitidas?: number;
   /** D5: o modal do Encerrar já sugere o proporcional (a dica de editar a parcela não aparece) */
   proporcionalSugerido?: boolean;
   /** OS do contrato que já andaram: seguem */
@@ -303,6 +324,10 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
     a.push(`${fica} ${qtd} deste mês ou de antes (${valor}), ainda não ${faturada}: ${sai} no Faturar o mês.`);
     // D5: ao Encerrar, o proporcional já vem sugerido no modal (a dica fica para Suspenso e os outros)
     if (!s.proporcionalSugerido) a.push("Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.");
+  }
+  if (s.emitidas) {
+    const continua = s.emitidas === 1 ? "Continua" : "Continuam", qtd = pl(s.emitidas, "cobrança já emitida", "cobranças já emitidas");
+    a.push(`${continua} em aberto ${qtd} (${formatarMoeda(s.valorEmitidas ?? 0)}): receba ou cancele em Contas a receber.`);
   }
   if (seguem.length) {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");

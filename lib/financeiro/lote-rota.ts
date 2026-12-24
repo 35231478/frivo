@@ -7,6 +7,7 @@ import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ACOES_DA_LISTA, ACOES_LOTE, CAMPOS_DA_LISTA, CAMPOS_DATA, MAX_DIAS, MAX_LOTE, MAX_VALOR, motivoPedidoInvalido, type TipoLista } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type PedidoLote, type ResultadoLote } from "@/lib/financeiro/lote-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 /**
  * Rota das ações em lote (POST /api/contas-receber/lote e /api/contas-pagar/lote): a MESMA permissão
@@ -17,7 +18,7 @@ import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
  * receber, com rota própria (devolve o PDF): /api/contas-receber/lote/cobranca; o "Emitir boletos" também (chama o
  * banco conta a conta, fora de uma transação só): /api/contas-receber/lote/boletos.
  */
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine(diaQueExiste, "Data inválida");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine(diaQueExiste, "Data inválida. Confira o dia, o mês e o ano.");
 const schema = z.object({
   acao: z.enum(ACOES_LOTE),
   ids: z.array(z.string().min(1).max(40)).min(1, "Nenhuma conta selecionada").max(MAX_LOTE, `No máximo ${MAX_LOTE} contas por vez.`),
@@ -25,6 +26,8 @@ const schema = z.object({
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().max(40).optional().nullable(),
   banco: z.string().max(120).optional().nullable(),
+  /** Definir como pago: os juros e a multa de cada conta (id → R$) */
+  encargos: z.record(z.string().min(1).max(40), z.number().min(0).max(MAX_VALOR).refine((v) => v === 0 || temCentavo(v), "Juros ou multa inválido.")).optional().nullable(),
   vencimento: z.discriminatedUnion("modo", [
     z.object({ modo: z.literal("datas"), vencimento: dia.optional().nullable(), previsao: dia.optional().nullable() }),
     z.object({ modo: z.literal("data"), data: dia, campo: z.enum(CAMPOS_DATA).optional() }),
@@ -51,6 +54,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
   if (d.acao === "cobranca" || d.acao === "boletos" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   if (d.vencimento && d.vencimento.modo !== "datas" && d.vencimento.campo && !CAMPOS_DA_LISTA[tipo].includes(d.vencimento.campo)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
+  if (d.encargos && (tipo !== "pagar" || d.acao !== "baixar")) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   const invalido = motivoPedidoInvalido(d.acao, d, tipo);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
 
@@ -68,7 +72,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const pedido: PedidoLote = {
     empresaId, usuarioId, acao: d.acao, ids: d.ids, data: d.data ?? null, formaPagamento: d.formaPagamento ?? null,
     contaBancariaId, banco: d.banco ?? null, vencimento: d.vencimento ?? null, motivo: d.motivo ?? null,
-    valor: d.valor ?? null, nomeConta,
+    encargos: d.encargos ?? null, valor: d.valor ?? null, nomeConta,
   };
   let r: ResultadoLote;
   try {
@@ -80,9 +84,6 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   console.info(JSON.stringify({ evento: "acao_em_lote", quando: new Date().toISOString(), lista: tipo, acao: d.acao, usuarioId, empresaId, pedidas: d.ids.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length }));
 
   // Confirmação por e-mail das cobranças quitadas (depois do commit; falha não derruba a resposta)
-  if (tipo === "receber" && r.quitadas.length) {
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    for (const id of r.quitadas) await enviarConfirmacaoPagamento(id).catch(() => {});
-  }
+  if (tipo === "receber") await confirmarQuitadas(r.quitadas);
   return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas, total: r.total, resumo: { pedidas: d.ids.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length } });
 }

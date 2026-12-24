@@ -24,7 +24,7 @@ import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
-import type { ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
+import { porCobranca, type ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -50,11 +50,14 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { comNovoValor, type Acrescimos } from "@/lib/contratos/acrescimos";
+import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
-import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { mesesDaVigencia } from "@/lib/contratos/renovacao";
+import { totalDasCobrancas, type ParcelaDoTotal } from "@/lib/contratos/total-vigencia";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -160,6 +163,10 @@ interface ContratoFormProps {
   categoriaPadrao?: { nome: string } | null;
   /** D2 (como no CA): a próxima parcela prevista do contrato Ativo (null = nenhuma: o valor novo vale só para o contrato) */
   proximaParcela?: ProximaParcela | null;
+  /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto de 25%). null/ausente = particular */
+  acrescimos?: Acrescimos | null;
+  /** As cobranças já existentes, para o Valor total somar o que elas valem (só na edição) */
+  cobrancasDoTotal?: { parcelas: ParcelaDoTotal[]; hoje: number } | null;
 }
 
 /**
@@ -170,7 +177,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -184,6 +191,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
+  const [totalDividido, setTotalDividido] = useState(false);
   const modelo = isEditing || doOrcamento || daLicitacao ? null : modeloProp ?? null;
   const base = initialData ?? modelo ?? undefined;
   // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
@@ -505,13 +513,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     } catch {} finally { setGerandoNumero(false); }
   }
 
-  // Meses COBRADOS na vigência (CO4) e o total = valor de cada cobrança × cobranças (D1): a mesma conta do servidor
-  // e da renovação (lib/contratos/renovacao)
+  // Meses COBRADOS na vigência (CO4) e o total = a soma das cobranças reais (lib/contratos/total-vigencia, a conta da ficha)
   const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
   const valorMensalNum = valorMensalVal;
   const passo = passoCobranca(repeticao);
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, repeticao) : null;
+  const daTela = { ...repeticao, dataInicio: dataInicioVal ?? "", dataFim: dataFimVal || null, valor: valorMensalNum ?? null };
+  const gravado = initialData
+    ? { periodicidade: initialData.periodicidade, intervaloMeses: initialData.intervaloMeses, dataInicio: toDateInput(initialData.dataInicio), dataFim: toDateInput(initialData.dataFim) || null, valor: initialData.valorMensal != null ? Number(initialData.valorMensal) : null }
+    : undefined;
+  const valorTotalCalc = dataInicioVal ? totalDasCobrancas(daTela, cobrancasDoTotal?.parcelas ?? [], cobrancasDoTotal?.hoje ?? 0, gravado) : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -686,10 +697,34 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         tabela={tabelaDoCliente} tabelaDoClienteId={tabelaDoClienteId}
         erroDesconto={erros.erroDe("desconto")}
       />
+      {/* A planilha do edital não tem serviço do catálogo, e sem ele a nota não sai: um serviço só, para todas as linhas */}
+      {daLicitacao && itens.length > 0 && catalogo.length > 0 && (
+        <div className="mt-4 max-w-md" data-servico-da-licitacao>
+          <FormField label="Serviço da nota" dica="Vale para todas as linhas: o código fiscal e as retenções da nota vêm dele.">
+            <Select value={servicoIdVal ?? ""} placeholder="Escolha o serviço" aria-label="Serviço da nota"
+              onChange={(e) => { const sv = e.target.value || null; setItens(itens.map((it) => ({ ...it, catalogoId: sv }))); }}>
+              {catalogo.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
+            </Select>
+          </FormField>
+        </div>
+      )}
+      {/* As quantidades totais do edital cobrariam o valor da ata inteira em todo mês */}
+      {daLicitacao && !daLicitacao.porMes && !totalDividido && itens.length > 0 && cobrancasNaVigencia != null && cobrancasNaVigencia > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-total-da-licitacao>
+          <span>Quantidades do edital: são de todas as {cobrancasNaVigencia} cobranças?</span>
+          <button type="button" className="btn-secondary" data-dividir-total onClick={() => { setItens(porCobranca(itens, cobrancasNaVigencia)); setTotalDividido(true); }}>
+            Dividir em {cobrancasNaVigencia} cobranças
+          </button>
+        </div>
+      )}
       {!!naVenda?.produtos && (
         <p className="mt-3 text-xs text-atencao-texto" data-produtos-fora>
           O contrato cobra serviços: {naVenda.produtos === 1 ? "o produto digitado não entra" : `os ${naVenda.produtos} produtos digitados não entram`}.
         </p>
+      )}
+      {/* "Só a próxima cobrança" não muda o contrato: não é aditivo */}
+      {acrescimos && aplicar !== "PROXIMA" && valorMensalNum != null && (
+        <div className="mt-3"><AvisoAcrescimo a={comNovoValor(acrescimos, Number(initialData?.valorMensal ?? 0), valorMensalNum)} /></div>
       )}
     </div>
   );
@@ -706,7 +741,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
             </div>
           </FormField>
-          <FormField label="Valor total (R$)" hint={passo > 1 ? "Calculado: valor da cobrança × cobranças na vigência" : "Calculado: valor mensal × meses de vigência"}>
+          <FormField label="Valor total (R$)" hint="Soma das cobranças da vigência" dica="As cobranças já feitas pelo valor de cada uma e as próximas pelo valor atual.">
             <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-total>
               {valorTotalCalc != null ? formatarMoeda(valorTotalCalc) : "—"}
               {passo > 1 && cobrancasNaVigencia != null && <span className="ml-1.5 text-xs font-normal text-ink-muted">({cobrancasNaVigencia} {cobrancasNaVigencia === 1 ? "cobrança" : "cobranças"})</span>}
@@ -731,7 +766,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
       Preenchido com a licitação <strong className="font-mono">{daLicitacao.numeroLicitacao}</strong>
       {daLicitacao.porMes ? ` (quantidades por mês, ${daLicitacao.meses} meses de ata)` : ""}.{" "}
-      {!daLicitacao.porMes ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
+      {!daLicitacao.porMes && !totalDividido ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
       {!daLicitacao.precoFinal ? "Preços da proposta: o valor final ainda não foi repartido. " : ""}
       Confira antes de salvar.
     </p>

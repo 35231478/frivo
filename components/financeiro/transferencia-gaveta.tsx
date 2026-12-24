@@ -84,12 +84,12 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
     if (aceitos.length) { setAnexos((xs) => [...xs, ...aceitos]); setAlterado(true); }
   }
 
-  /** Escolher a conta escreve a descrição da nova, enquanto ela estiver vazia ou for a que a gaveta escreveu */
+  /** Escolher a conta reescreve a descrição que a gaveta escreveu, na nova e na editada; a digitada fica como está */
   const mudarConta = (campo: "contaOrigemId" | "contaDestinoId", v: string) => {
     const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
     setF((a) => {
       const n = { ...a, [campo]: v };
-      const automatica = !editando && (!a.descricao.trim() || a.descricao === descricaoDaTransferencia(nome(a.contaOrigemId), nome(a.contaDestinoId)));
+      const automatica = (!editando && !a.descricao.trim()) || a.descricao === descricaoDaTransferencia(nome(a.contaOrigemId), nome(a.contaDestinoId));
       return automatica ? { ...n, descricao: descricaoDaTransferencia(nome(n.contaOrigemId), nome(n.contaDestinoId)) } : n;
     });
     setAlterado(true);
