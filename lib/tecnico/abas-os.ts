@@ -3,7 +3,7 @@
  * "Usei o previsto" dos materiais. Regras puras: a tela (components/tecnico/abas-os.tsx) só desenha.
  */
 import { chaveDoMaterial, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import type { MaterialTela } from "@/lib/tecnico/materiais";
+import { semOJaBaixado, type MaterialDoEscritorio, type MaterialTela } from "@/lib/tecnico/materiais";
 
 export type AbaOs = "equipamentos" | "materiais" | "fotos" | "extras";
 export const ABAS_OS: readonly { id: AbaOs; rotulo: string }[] = [
@@ -64,9 +64,10 @@ export function produtoDoPrevisto(m: MaterialPrevisto): string | null {
 
 /**
  * "Usei o previsto": os materiais previstos da OS que ainda não foram lançados (pelo mesmo produto/descrição e unidade).
+ * O que o escritório já baixou nesta OS desce da quantidade.
  * O que já tem lançamento fica de fora inteiro — a quantidade lançada é decisão do técnico, o app não completa.
  */
-export function previstosALancar(previstos: readonly MaterialPrevisto[] | null | undefined, lancados: readonly MaterialTela[] | null | undefined): MaterialPrevisto[] {
+export function previstosALancar(previstos: readonly MaterialPrevisto[] | null | undefined, lancados: readonly MaterialTela[] | null | undefined, doEscritorio?: readonly MaterialDoEscritorio[] | null): MaterialPrevisto[] {
   const ja = new Set((lancados ?? []).map((m) => chaveDoMaterial(m.produtoId, m.descricao, m.unidade)));
-  return (previstos ?? []).filter((m) => m.quantidade > 0 && !ja.has(m.chave));
+  return semOJaBaixado((previstos ?? []).filter((m) => m.quantidade > 0 && !ja.has(m.chave)), doEscritorio, produtoDoPrevisto);
 }

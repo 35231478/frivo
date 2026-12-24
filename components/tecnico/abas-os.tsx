@@ -103,7 +103,7 @@ export function BuscaEquipamentos({ valor, onMudar }: { valor: string; onMudar: 
  */
 export function UseiOPrevisto({ x, previstos, registrar }: { x: ExecucaoTela; previstos: readonly MaterialPrevisto[] | undefined; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const [gravando, setGravando] = useState(false);
-  const faltam = previstosALancar(previstos, x.materiais);
+  const faltam = previstosALancar(previstos, x.materiais, x.doEscritorio);
   if (x.bloqueada || !faltam.length) return null;
   async function lancar() {
     const lista = faltam.map((m) => `${m.descricao} · ${textoQuantidade(m.quantidade, m.unidade)}`).join("\n");

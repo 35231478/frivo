@@ -19,7 +19,7 @@ import {
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { totalDaConta } from "@/lib/arredondar";
 
-const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
+const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { BAIXA_REPETIDA: "atrasado", ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
 interface Resposta {
   conferencia: { situacao: SituacaoConferenciaOs; item: ItemFila } | null;

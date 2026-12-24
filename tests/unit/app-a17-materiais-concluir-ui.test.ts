@@ -267,6 +267,60 @@ describe("o saldo do veículo (só com o controle ligado: o catálogo traz o sal
   });
 });
 
+describe("o que o escritório já lançou na OS", () => {
+  const comEscritorio = (doEscritorio: unknown[], o = {}) => { const r = retrato(o); return { ...r, execucao: { ...r.execucao, doEscritorio } } as unknown as RetratoAtividade; };
+  it("usado aparece como lançado, desce do previsto, muda o botão e avisa ao lançar de novo", async () => {
+    await abrir(comEscritorio([{ produtoId: "pGas", descricao: "Gás R410A", unidade: "kg", separado: 0, usado: 0.5 }]));
+    await abrirConcluir();
+    expect(texto($("[data-material-escritorio='pGas']"))).toBe("Gás R410AUsado0,5 kg");
+    expect($$("[data-linha-material-padrao]").map((l) => l.getAttribute("data-linha-material-padrao"))).toEqual(["eq9|pFita"]);
+    expect(texto($("[data-nao-usei-material]"))).toBe("Não usei outro material");
+    expect(texto($("[data-trava-materiais]"))).toBe("Confirme os materiais ou toque em Não usei outro material.");
+    await clicar($("[data-buscar-material]"));
+    await digitar($("[data-busca-material]"), "gás");
+    await clicar($("[data-produto='pGas']"));
+    expect(texto(linha("geral|pGas").querySelector("[data-aviso-escritorio]"))).toBe("O escritório já lançou 0,5 kg nesta OS. Lançar só o que foi usado a mais.");
+  });
+  it("separado e fora do previsto entra na lista, à espera da confirmação", async () => {
+    await abrir(comEscritorio([{ produtoId: "pCabo", descricao: "Cabo PP 3x2,5", unidade: "m", separado: 3, usado: 0 }]));
+    await abrirConcluir();
+    expect(qtd("geral|pCabo")).toBe("3");
+    expect(texto($("[data-nao-usei-material]"))).toBe("Não usei material");
+    await clicar($("[data-confirmar-previsto]"));
+    expect((await fila()).map((o) => [o.dados.produtoId, o.dados.quantidade])).toContainEqual(["pCabo", 3]);
+  });
+});
+
+describe("produto com unidade de uso (tubo em kg, usado em metro)", () => {
+  const TUBO: ProdutoCatalogo = { id: "pTubo", codigo: 9, nome: "Tubo de cobre 3/8", unidade: "kg", saldo: 2.46, unidadeUso: "m", fatorUso: 0.123 };
+  it("no Concluir digita-se em metro, mostra o kg e grava o kg", async () => {
+    await abrir(retrato({ modo: "OPCIONAL", semPrevisto: true }), [...CATALOGO, TUBO]);
+    await abrirConcluir();
+    await clicar($("[data-buscar-material]"));
+    expect(texto($("[data-produto='pTubo'] [data-saldo-veiculo]"))).toBe("20 m · 2,46 kg no veículo");
+    await clicar($("[data-produto='pTubo']"));
+    const campo = () => linha("geral|pTubo").querySelector("[data-qtd-material-padrao]") as HTMLInputElement;
+    expect(campo().value).toBe("1");
+    expect(texto(linha("geral|pTubo").querySelector("[data-unidade-material-padrao]"))).toBe("m = 0,123 kg");
+    await digitar(campo(), "5");
+    expect(campo().value).toBe("5");
+    await clicar(linha("geral|pTubo").querySelector("[data-mais-material]"));
+    expect(campo().value).toBe("5,5");
+    await digitar(campo(), "2");
+    await clicar($("[data-confirmar-previsto]"));
+    expect((await fila()).map((o) => [o.dados.produtoId, o.dados.quantidade, o.dados.unidade])).toEqual([["pTubo", 0.246, "kg"]]);
+    await esperarAte(() => passo() === "confirmado", "lançado");
+    expect(texto($("[data-material-lancado]"))).toContain("2 m · 0,246 kg");
+    // Corrigir a linha lançada: também em metro
+    await clicar($("[data-material-lancado]"));
+    expect(($("[data-qtd-material]") as HTMLInputElement).value).toBe("2");
+    await digitar($("[data-qtd-material]"), "3");
+    expect(texto($("[data-modal-material] [data-em-estoque]"))).toBe("= 0,369 kg");
+    await clicar($("[data-salvar-material]"));
+    expect((await fila()).at(-1)!.dados.quantidade).toBe(0.369);
+  });
+});
+
 describe("os outros modos", () => {
   it("Opcional sem material previsto: o passo aparece, sem travar", async () => {
     await abrir(retrato({ modo: "OPCIONAL", semPrevisto: true }));
