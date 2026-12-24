@@ -181,7 +181,7 @@ function CompararVersoes({ base, versoes, inicial, onFechar }: { base: string; v
   const escolha = (rotulo: string, valor: string, trocar: (v: string) => void) => (
     <label className="min-w-0 text-xs font-semibold text-ink-muted">
       {rotulo}
-      <select value={valor} onChange={(e) => trocar(e.target.value)} className="input mt-1 font-normal" data-comparar={rotulo.toLowerCase()}>
+      <select value={valor} onChange={(e) => trocar(e.target.value)} className="input-base select-seta mt-1 pr-9 font-normal" data-comparar={rotulo.toLowerCase()}>
         <option value="atual">Versão atual</option>
         {versoes.map((v) => <option key={v.id} value={v.id}>{nome(v.id)}</option>)}
       </select>
