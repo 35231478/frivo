@@ -807,7 +807,7 @@ export const COLUNAS_FISCAIS_PRODUTO: ColunaImportacao[] = [
   { chave: "cest", titulo: "cest", ajuda: `CEST com 7 dígitos, só para mercadoria com substituição tributária. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["codigo_cest"] },
   { chave: "origem", titulo: "origem", ajuda: `Origem da mercadoria, de 0 a 8 (0 = Nacional; aceita também "0 - Nacional"). Vazio na NF-e = 0. ${FISCAL_PLANILHA}`, exemplo: "0", apelidos: ["origem_mercadoria", "origem_da_mercadoria", "procedencia"] },
   { chave: "unidade_tributavel", titulo: "unidade_tributavel", ajuda: `Unidade tributável (ex.: UN, KG). Vazio na NF-e = a unidade do produto. ${FISCAL_PLANILHA}`, exemplo: "UN", apelidos: ["unidade_tributaria", "un_tributavel", "utrib"] },
-  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13", "codigo_ean", "ean_gtin"] },
+  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13", "codigo_ean", "ean_gtin", "codigo_de_barras_ean"] },
 ];
 
 /** "0", "0 - Nacional", "0 – Nacional" ou "Nacional" → "0"; vazio = não muda */
@@ -824,7 +824,7 @@ const produtos: DefImportacao = {
   entidade: "produtos", singular: "produto", plural: "produtos", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto (número). Vazio = produto novo, o sistema gera o código. Preenchido = atualiza o produto com esse código.", exemplo: "", apelidos: ["cod", "codigo_produto"] },
-    { chave: "sku", titulo: "sku", ajuda: "Código (SKU) da empresa para o produto, com letras ou números. Um só por produto. Vazio = não muda.", exemplo: "GAS-R410A", apelidos: ["codigo_sku", "referencia", "ref"] },
+    { chave: "sku", titulo: "sku", ajuda: "Código (SKU) da empresa para o produto, com letras ou números. Um só por produto. Vazio = não muda.", exemplo: "GAS-R410A", apelidos: ["codigo_sku", "referencia", "ref", "codigo_do_produto"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto", "descricao", "descricao_do_produto"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Fluido refrigerante" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade (vazio = un)", exemplo: "kg", opcoes: UNIDADES_PRODUTO.map((u) => u.rotulo), apelidos: ["un", "und", "unid", "unidade_de_medida", "unidade_medida"] },
@@ -881,7 +881,7 @@ const produtos: DefImportacao = {
     const chaves = chavesItem(id, cod.codigo, rotulo);
     if (origem && !id && cod.codigo == null) chaves.unshift(`orig:${chaveNome(origem)}`);
     // O Código (SKU) também acha o produto; com o código ou o id preenchidos, ele não pode ser o de outro
-    const sku = limparSku(v.sku)?.toLowerCase();
+    const sku = limparSku(texto(v.sku))?.toLowerCase();
     if (sku) {
       const alvo = chaves.map((k) => ctx.existentes.get(k)).find(Boolean);
       const dono = ctx.mapas?.skus?.get(sku);
@@ -912,13 +912,15 @@ const estoque: DefImportacao = {
   colunas: [
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto no Frivo (o mais seguro para casar) ou o do sistema anterior, que a planilha de produtos guardou como código de origem. Vazio = pelo nome.", exemplo: "12", apelidos: ["cod", "codigo_produto"] },
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
-    { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item"] },
+    { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item", "nome_do_produto", "descricao_do_produto"] },
     { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual", "estoque_disponivel", "estoque_atual", "saldo_em_estoque"] },
     { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
     COLUNA_ID,
   ],
-  // A planilha de produtos do sistema anterior traz o saldo e o "Código (SKU)", que não é o código do Frivo
-  colunasLidas: [{ chave: "sku", titulo: "sku", exemplo: "", apelidos: ["codigo_sku"], ajuda: "Código (SKU) da empresa para o produto" }],
+  // As planilhas de produtos e de estoque do sistema anterior trazem o saldo e o "Código (SKU)" ou "Código do produto", que
+  // não é o código do Frivo: a planilha de produtos o guardou como SKU ou como código de origem
+  colunasLidas: [{ chave: "sku", titulo: "sku", exemplo: "", apelidos: ["codigo_sku", "codigo_do_produto"], ajuda: "Código (SKU) da empresa para o produto" },
+    { chave: "estoque_reservado", titulo: "estoque_reservado", exemplo: "", apelidos: ["reservado", "quantidade_reservada"], ajuda: "Quantidade reservada no sistema anterior, só para o aviso da prévia" }],
   chavesQueExistem: [
     { prefixo: "id:", erro: (id) => `id_sistema “${id}” não é de nenhum produto desta empresa. Não altere essa coluna.` },
     { prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Confira o código ou deixe vazio para casar pelo nome.` },
@@ -936,19 +938,22 @@ const estoque: DefImportacao = {
     const cod = normalizarCodigoProduto(codTxt);
     // Virada: a planilha do sistema anterior traz o código de lá ("P0001"), que a de produtos guardou como código de origem
     const chaveOrigem = cod.erro && codTxt ? `orig:${chaveNome(codTxt)}` : undefined;
-    const sku = !codTxt && !id ? limparSku(v.sku)?.toLowerCase() : undefined;
-    const chaveSku = sku && ctx.existentes.has(`sku:${sku}`) ? `sku:${sku}` : undefined;
+    const sku = !codTxt && !id ? limparSku(texto(v.sku))?.toLowerCase() : undefined;
+    const chaveSku = sku ? [`sku:${sku}`, `orig:${chaveNome(sku)}`].find((k) => ctx.existentes.has(k)) : undefined;
     const chaveAchada = chaveOrigem && ctx.existentes.has(chaveOrigem) ? chaveOrigem : chaveSku;
     const porOrigem = !!chaveAchada;
     if (cod.erro && !porOrigem) erros.push(`codigo: ${cod.erro} Também não é o código de origem (do sistema anterior) de nenhum produto.`);
-    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : porOrigem ? `código ${codTxt ?? texto(v.sku)}` : "");
-    if (!nome && cod.codigo == null && !id && !porOrigem) erros.push("produto: informe o nome ou o código do produto.");
+    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : porOrigem || sku ? `código ${codTxt ?? texto(v.sku)}` : "");
+    if (!nome && cod.codigo == null && !id && !porOrigem)
+      erros.push(sku ? `codigo: nenhum produto com o código “${texto(v.sku)}”. Importe a planilha de produtos antes.` : "produto: informe o nome ou o código do produto.");
     const qtd = lerNumero(v.quantidade, "quantidade", erros);
     if (qtd === undefined && !erros.some((e) => e.startsWith("quantidade"))) erros.push("quantidade: obrigatória (o saldo contado; 0 se não há nenhum).");
     if (qtd !== undefined && qtd < 0) erros.push("quantidade: o saldo não pode ser negativo.");
     const custo = lerNumero(v.custo_unitario, "custo_unitario", erros);
     if (custo !== undefined && custo < 0) erros.push("custo_unitario: o custo não pode ser negativo.");
     if (custo !== undefined && !veCusto(ctx.permitido ?? (() => false))) erros.push("custo_unitario: exige a permissão de ver o custo dos produtos. Deixe a coluna vazia.");
+    const reservado = numero(texto(v.estoque_reservado) ?? "") ?? 0;
+    if (reservado > 0) avisos.push(`Há ${fmtQtd(reservado)} em estoque reservado no sistema anterior: conferir se faz parte do saldo.`);
     // Nome repetido em mais de um produto: não dá para saber qual (use o código)
     const kNome = nome ? `nome:${chaveNome(nome)}` : undefined;
     if (!id && cod.codigo == null && !porOrigem && kNome && ctx.mapas?.ambiguas?.has(kNome))
