@@ -82,6 +82,23 @@ describe("Ctrl+Enter e Ctrl+Shift+Enter", () => {
     await mostrar(""); expect(salvar).toHaveBeenCalledTimes(1);
     await tecla("Enter", { ctrlKey: true, repeat: true }); expect(salvar).toHaveBeenCalledTimes(1);
   });
+
+  it("na tela cheia, salva com a dica do ⓘ aberta (o mouse parado nela ou o F1); o Esc fecha só a dica", async () => {
+    const { TelaCheia, RodapeTelaCheia } = await import("@/components/ui/tela-cheia");
+    const { Dica } = await import("@/components/ui/dica");
+    await act(async () => { root.render(createElement(TelaCheia, { titulo: "Novo", lista: "/x", children: [
+      createElement("input", { key: 1, id: "nome" }), createElement(Dica, { key: 3, texto: "Quem recebe a proposta", rotulo: "A/C" }),
+      createElement(RodapeTelaCheia as any, { key: 2 }, createElement("button", { type: "button", onClick: salvar }, "Salvar"))] } as never)); });
+    await esperar();
+    const dica = $("[data-dica]")!;
+    await act(async () => { dica.click(); }); await esperar();
+    expect(dica.getAttribute("aria-expanded")).toBe("true");
+    $("#nome")!.focus();
+    await tecla("Enter", { ctrlKey: true });
+    expect(salvar).toHaveBeenCalledTimes(1);
+    await tecla("Escape");
+    expect([dica.getAttribute("aria-expanded"), !!$("[data-tela-cheia]")]).toEqual(["false", true]);
+  });
 });
 
 describe("menu pelo teclado", () => {
