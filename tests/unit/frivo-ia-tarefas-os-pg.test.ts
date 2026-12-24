@@ -280,8 +280,13 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
     for (const i of itens) expect(painel.find((x) => x.rotulo === i.rotulo)).toMatchObject({ valor: Number(i.detalhe!.split(" ")[0]), href: i.href });
     expect(itens.map((i: any) => i.rotulo)).toEqual(expect.arrayContaining(["OS a conferir", "Despesas de campo a aprovar"]));
     expect(r.listas[1].itens).toEqual([{ rotulo: "OS-107 · Restaurante Sabor da Terra", detalhe: "concluída em 11/12/2026 · Rafaela Souza", href: "/ordens/o107?conferir=1" }]);
-    // O supervisor não vê a despesa (é do financeiro)
-    expect((await consultar("37", "falta_conferir", () => ({}))).texto).not.toContain("Despesas de campo");
+    // O supervisor de fábrica aprova despesa de campo (#2257) e vê o número dela; sem essa permissão nem o Financeiro, não vê
+    expect((await consultar("37", "falta_conferir", () => ({}))).texto).toContain("Despesas de campo a aprovar");
+    const gestor = PESSOAS.gestor.permissoes as any;
+    const semAprovar = { ...ctxDe("gestor"), permissoes: { ...gestor, equipes: { ...gestor.equipes, aprovarDespesas: false } } as Permissoes };
+    const texto = (await perguntar(falas("37")[0].texto, "falta_conferir", {}, "gestor", semAprovar)).texto;
+    expect(texto).toContain("OS a conferir");
+    expect(texto).not.toContain("Despesas de campo");
   });
 
   it("38: o histórico do equipamento, do jeito que a pessoa chama", async () => {
