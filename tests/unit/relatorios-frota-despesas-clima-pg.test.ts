@@ -225,10 +225,10 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     expect(v.emUso + v.parados + v.manutencao).toBe(v.total);
     for (const [n, l] of [[v.emUso, "vei-uso"], [v.parados, "vei-parados"], [v.manutencao, "vei-manutencao"], [v.total, "vei-todos"]] as const) expect(await total(c, r(l)), l).toBe(n);
     const usos = await lista(c, r("vei-usos"));
-    expect([usos.total, usos.horas]).toEqual([v.usos, v.horas]);
+    expect([usos.total, usos.horas, usos.km]).toEqual([v.usos, v.horas, v.km]);
     expect(v.serie.pontos.reduce((n, x) => n + (x.valor ?? 0), 0)).toBe(v.usos);
     for (const pt of v.serie.pontos) if (pt.valor) expect(await total(c, r("vei-usos", { em: pt.chave })), pt.chave).toBe(pt.valor);
-    for (const x of v.veiculos) { const li = await lista(c, r("vei-usos", { veiculo: x.id })); expect([li.total, li.horas], x.placa).toEqual([x.dias, x.horas]); }
+    for (const x of v.veiculos) { const li = await lista(c, r("vei-usos", { veiculo: x.id })); expect([li.total, li.horas, li.km], x.placa).toEqual([x.dias, x.horas, x.km]); }
 
     const d = await des.painelDespesasDaTela(c, true);
     const cent = (x: number) => Math.round(x * 100);

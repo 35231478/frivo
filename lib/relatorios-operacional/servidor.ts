@@ -234,7 +234,7 @@ export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "orcamentos"; linhas: LinhaOrcamentoRelatorio[]; valores: ValoresOrcamento }
   | { tipo: "prazos"; linhas: LinhaCumprimento[]; prazo: PrazoRelatado | null; resumo: ResumoCumprimento }
   | { tipo: "veiculos"; linhas: LinhaVeiculoRelatorio[] }
-  | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number }
+  | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number; km?: number | null }
   | { tipo: "despesas"; linhas: LinhaDespesaRelatorio[]; valor: number }
   | { tipo: "pmoc"; linhas: LinhaPmocRelatorio[] }
   | { tipo: "retornos"; linhas: LinhaRetornoRelatorio[] }
@@ -318,9 +318,9 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
   }
 
   if (r.lista === "vei-usos") {
-    const { todos, horas, detalhar } = await listaDeUsos(ctx, r);
+    const { todos, horas, km, detalhar } = await listaDeUsos(ctx, r);
     const { linhas, ...resto } = cortar(todos);
-    return { tipo: "usos", ...resto, horas, linhas: await detalhar(linhas) };
+    return { tipo: "usos", ...resto, horas, ...(km !== undefined && { km }), linhas: await detalhar(linhas) };
   }
   if (ehListaVeiculo(r.lista)) return { tipo: "veiculos", ...cortar(await listaDeVeiculos(ctx, r)) };
 

@@ -145,6 +145,10 @@ describe.skipIf(!URL_PG)("lote 1 da comparação com o Field (PostgreSQL real)",
     expect(v.viagens.map((x) => [x.minutos, x.veiculoId, x.tecnico, x.destino])).toEqual([[20, "veiculo-b", "Leo", "Matriz"], [35, "veiculo-a", "Leo", "Matriz"]]);
     expect((await carregarViagens("e1", quem, { veiculo: "veiculo-a" }, {} as any)).total).toBe(1);
     expect((await carregarViagens("e1", quem, {}, { gte: as("13:00") } as any)).total).toBe(1);
+    // Os filtros: cliente e colaboradores (vários), com as opções de quem tem viagem na empresa
+    expect([v.colaboradores, v.clientes]).toEqual([[{ valor: "tLeo", nome: "Leo" }], [{ valor: "cliente-1", nome: "Padaria" }]]);
+    const total = async (sp: Record<string, string>) => (await carregarViagens("e1", quem, sp, {} as any)).total;
+    expect([await total({ colaborador: "tLeo,outro" }), await total({ colaborador: "outro" }), await total({ cliente: "cliente-1" }), await total({ cliente: "cliente-2" }), await total({ cliente: "cliente-x" })]).toEqual([2, 0, 2, 0, 0]);
   });
 
   // Por último: mexe nas colunas da tabela

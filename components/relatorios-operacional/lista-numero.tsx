@@ -12,6 +12,7 @@ import { TabelaCumprimento } from "@/components/prazos/tabela-cumprimento";
 import { medidos, textoDaContagem } from "@/lib/prazos/cumprimento";
 import { ABAS, hrefAba, textoHorasMin, textoMedia, type AbaRelatorio, type ListaRelatorio } from "@/lib/relatorios-operacional/abas";
 import { ROTULO_SITUACAO_RELATORIO, type SituacaoRelatorio } from "@/lib/relatorios-operacional/atividades";
+import { textoKm } from "@/lib/veiculos/hodometro";
 import type { LinhaAtividadeRelatorio, ListaDoNumero } from "@/lib/relatorios-operacional/servidor";
 import { percentualDosPontos, textoPercentual } from "@/lib/relatorios-operacional/formularios";
 import { ItemAvaliacao } from "./aba-avaliacoes";
@@ -37,7 +38,7 @@ function detalheDoResumo(l: ListaDoNumero, qual: ListaRelatorio): string[] {
   if (l.tipo === "formularios") return l.pontos === null || l.maximo === null ? [] : [`${l.pontos.toLocaleString("pt-BR")} de ${l.maximo.toLocaleString("pt-BR")} pontos`, textoPercentual(percentualDosPontos(l.pontos, l.maximo))];
   if (l.tipo === "atividades") return l.horas === null ? [] : [textoHorasMin(l.horas)];
   if (l.tipo === "orcamentos") return [qual === "orc-produtos" ? `${formatarMoeda(l.valores.produtos)} em produtos` : qual === "orc-servicos" ? `${formatarMoeda(l.valores.servicos)} em serviços` : qual === "orc-despesas" ? `${formatarMoeda(l.valores.despesas)} em despesas` : formatarMoeda(l.valores.total)];
-  if (l.tipo === "usos") return l.horas > 0 ? [`${textoHorasMin(l.horas)} de deslocamento`] : [];
+  if (l.tipo === "usos") return [...(l.horas > 0 ? [`${textoHorasMin(l.horas)} de deslocamento`] : []), ...(l.km != null ? [`${textoKm(l.km)} rodados`] : [])];
   if (l.tipo === "despesas") return [formatarMoeda(l.valor)];
   return l.tipo === "prazos" && medidos(l.resumo[l.prazo ?? "geral"]) > 0 ? [textoDaContagem(l.resumo[l.prazo ?? "geral"])] : [];
 }
