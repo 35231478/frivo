@@ -14,6 +14,7 @@ import { plural } from "@/lib/texto/plural";
 import type { Analise, ColunaImportacao, LigacaoColunas, Ligacoes, LinhaAnalisada, StatusLinha } from "@/lib/importacao/motor";
 import { colunasDaLeitura } from "@/lib/importacao/motor";
 import { errosPorColuna } from "@/lib/importacao/formato-coluna";
+import { semColunaLigada } from "@/lib/importacao/nomes-de-fora";
 
 /** O resumo antes e depois de gravar, com o plural escrito */
 const textoNovos = (n: number, feminino: boolean) => (feminino ? (n === 1 ? "nova" : "novas") : n === 1 ? "novo" : "novos");
@@ -160,6 +161,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   // Ligar colunas: o de-para escolhido (vale para a prévia e para a confirmação) e o painel aberto
   const [ligacoes, setLigacoes] = useState<Ligacoes | undefined>(undefined);
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
+  // O dado que o cadastro pede e a planilha tem com outro nome: dizer antes de gravar o que não vai entrar
+  const faltaLigar = analise?.colunas ? semColunaLigada(def, analise.colunas.ligadas, analise.colunasIgnoradas) : [];
 
   // lig: null = sem ligação (arquivo novo); ausente = a ligação atual
   async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes) {
@@ -339,6 +342,12 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   </p>
                 ))}
                 {!ligar && !ehXml && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="corrigir-ligacao">Corrigir a ligação das colunas</button>}
+              </div>
+            )}
+            {faltaLigar.length > 0 && !ehXml && (
+              <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 text-sm text-atencao-texto flex flex-wrap items-center justify-between gap-x-3 gap-y-1" role="status" data-falta-ligar>
+                <p><strong>Não {faltaLigar.length === 1 ? "entra" : "entram"}: {faltaLigar.join(", ")}.</strong> Nenhuma coluna da planilha foi reconhecida.</p>
+                {!ligar && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="ligar-o-que-falta">Ligar colunas</button>}
               </div>
             )}
             {!podeAtualizar && (

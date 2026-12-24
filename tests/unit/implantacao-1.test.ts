@@ -31,16 +31,16 @@ const ctx = (o: Partial<ContextoImportacao> = {}): ContextoImportacao => ({
 
 /* ═════════════ Motor ═════════════ */
 describe("ligar colunas (motor)", () => {
-  const cab = ["Denominação", "CPF/CNPJ", "Cidade", "Telefone principal", "linha_original", null, "Obs"];
+  const cab = ["Denominação", "CPF/CNPJ", "Cidade", "Fone da casa", "linha_original", null, "Obs"];
 
   it("o que a pessoa ligou vence o automático; null desliga; uma coluna da planilha liga a uma só; o resto segue automático", () => {
     const auto = mapearCabecalho(cab, COLS);
     expect(auto.mapa.has("nome")).toBe(false);
     expect(auto.mapa.get("cnpj_cpf")).toBe(1);
     expect(auto.mapa.get("cidade")).toBe(2);
-    expect(auto.ignoradas).toEqual(["Denominação", "Telefone principal"]); // "Obs" casa o apelido de observações
+    expect(auto.ignoradas).toEqual(["Denominação", "Fone da casa"]); // "Obs" casa o apelido de observações
 
-    const m = mapearCabecalho(cab, COLS, { nome: "Denominação", telefone: " Telefone principal ", cidade: null, celular: "Telefone principal" });
+    const m = mapearCabecalho(cab, COLS, { nome: "Denominação", telefone: " Fone da casa ", cidade: null, celular: "Fone da casa" });
     expect(m.mapa.get("nome")).toBe(0);
     expect(m.mapa.get("telefone")).toBe(3);
     expect(m.mapa.has("cidade")).toBe(false); // "não importar" vence o reconhecimento automático
@@ -60,7 +60,7 @@ describe("ligar colunas (motor)", () => {
   it("ligacaoColunas: cabeçalho sem vazios nem colunas de serviço; o que ficou ligado; as obrigatórias que faltam", () => {
     const { mapa } = mapearCabecalho(cab, COLS);
     expect(ligacaoColunas(cab, COLS, mapa)).toMatchObject({
-      cabecalho: ["Denominação", "CPF/CNPJ", "Cidade", "Telefone principal", "Obs"],
+      cabecalho: ["Denominação", "CPF/CNPJ", "Cidade", "Fone da casa", "Obs"],
       ligadas: { nome: null, cnpj_cpf: "CPF/CNPJ", cidade: "Cidade", observacoes: "Obs", telefone: null },
       faltando: ["nome"],
     });

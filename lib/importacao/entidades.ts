@@ -34,6 +34,8 @@ import {
 } from "@/lib/importacao/receitas";
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveHojeBR } from "@/lib/fuso";
+import { comNomesDeFora } from "@/lib/importacao/nomes-de-fora";
+import { telefonesDaCelula } from "@/lib/importacao/telefones";
 import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
@@ -242,6 +244,9 @@ const COLUNA_PERFIL = (quem: "cliente" | "fornecedor"): ColunaImportacao => ({
     : "Opcional. Para a planilha de pessoas do sistema anterior: quem é só Cliente fica de fora (não vira fornecedor). Vazio = fornecedor",
 });
 
+/** Com "Nome" e "Razão social" na mesma planilha, o nome do cadastro é a razão social (é ela que sai na nota), e o "Nome" é o fantasia */
+const COLUNA_RAZAO_SOCIAL: ColunaImportacao = { chave: "razao_social", titulo: "razao_social", exemplo: "", ajuda: "Razão social, quando a planilha também tem o nome fantasia em “Nome”" };
+
 const clientes: DefImportacao = {
   entidade: "clientes", singular: "cliente", plural: "clientes", chaveDescricao: "id_sistema ou CNPJ/CPF; sem documento, o nome",
   avisoPrevia: "Cada cliente novo (e cada cliente sem nenhuma unidade) ganha a unidade “Principal” com o endereço dele. Outras unidades e os contatos entram pelas planilhas de unidades e de contatos.",
@@ -268,7 +273,7 @@ const clientes: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
-  colunasLidas: [COLUNA_PERFIL("cliente"), COLUNA_SITUACAO],
+  colunasLidas: [COLUNA_PERFIL("cliente"), COLUNA_SITUACAO, COLUNA_RAZAO_SOCIAL],
   linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("cliente")],
   msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
@@ -284,7 +289,10 @@ const clientes: DefImportacao = {
   }),
   validar(v, ctx, atual) {
     const erros: string[] = [];
-    const rotulo = texto(v.nome) ?? "";
+    // Sem documento não há nota a emitir: fica o nome de sempre, que é o que as outras planilhas trazem
+    const fantasia = texto(v.nome);
+    const razao = texto(v.cnpj_cpf) && chaveNome(texto(v.razao_social) ?? "") !== chaveNome(fantasia ?? "") ? texto(v.razao_social) : undefined;
+    const rotulo = razao ?? fantasia ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
@@ -335,6 +343,7 @@ const clientes: DefImportacao = {
         cep,
         endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf.valor, segmento: seg.valor, origem: ori.valor, tabelaPrecoId: tab.valor,
+        ...(razao && !texto(v.nome_fantasia) && { nomeFantasia: pNome(fantasia) }),
         observacoes,
       },
     };
@@ -584,7 +593,7 @@ const equipamentos: DefImportacao = {
     { chave: "capacidade", titulo: "capacidade", ajuda: "Com a unidade: 12.000 BTU ou 5 TR (só o número, de 1.000 para cima, é BTU)", exemplo: "12.000 BTU", apelidos: ["btu", "btus", "capacidade_btu", "potencia_btu", "tr"] },
     { chave: "fluido", titulo: "fluido", ajuda: "Fluido refrigerante (R410A, R32, R22…)", exemplo: "R410A", apelidos: ["gas", "gas_refrigerante", "refrigerante"] },
     { chave: "tensao", titulo: "tensao", ajuda: "Tensão (127V, 220V, 380V…)", exemplo: "220V", apelidos: ["voltagem", "tensao_v"] },
-    { chave: "ambiente", titulo: "ambiente", ajuda: "Onde fica: sala, recepção, CPD…", exemplo: "Recepção", apelidos: ["localizacao", "local", "sala", "ambiente_local"] },
+    { chave: "ambiente", titulo: "ambiente", ajuda: "Onde fica: sala, recepção, CPD…", exemplo: "Recepção", apelidos: ["sala", "localizacao", "local", "ambiente_local"] },
     { chave: "setor", titulo: "setor", ajuda: "Andar, bloco, setor", exemplo: "Térreo", apelidos: ["andar", "bloco", "pavimento"] },
     { chave: "numero_serie", titulo: "numero_serie", ajuda: "Nº de série (chave para não duplicar)", exemplo: "LGX-0001", apelidos: ["serie", "n_serie", "no_de_serie", "n_de_serie", "numero_de_serie", "serial"] },
     { chave: "patrimonio", titulo: "patrimonio", ajuda: "Patrimônio ou TAG / etiqueta do cliente (chave quando não há nº de série)", exemplo: "", apelidos: ["tag", "etiqueta", "patrimonio_tag", "codigo_patrimonio", "tag_patrimonio"] },
@@ -719,10 +728,13 @@ const fornecedores: DefImportacao = {
     const chaves = [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(!id && !doc ? [`nome:${chaveNome(rotulo)}`] : [])];
     const existe = chaves.some((k) => ctx.existentes.has(k));
     const avisos: string[] = [];
-    const observacoes = guardarOutrosEmails(outros, existe, texto(v.observacoes), avisos);
+    const comEmails = guardarOutrosEmails(outros, existe, texto(v.observacoes), avisos);
+    const [telefone, ...fones] = telefonesDaCelula(texto(v.telefone));
+    if (fones.length) avisos.push(`telefone: fica o primeiro número. ${existe ? "Fora do cadastro" : "Nas observações"}: ${fones.join(", ")}.`);
+    const observacoes = fones.length && !existe ? [comEmails, `Outros telefones: ${fones.join(", ")}`].filter(Boolean).join("\n") : comEmails;
     if (!existe && inativoNaOrigem(v)) avisos.push(AVISO_INATIVO);
     const r = validarPeloCadastro(CADASTROS.fornecedores, {
-      nome: rotulo || undefined, documento: doc, telefone: texto(v.telefone), email: email?.toLowerCase(), observacoes,
+      nome: rotulo || undefined, documento: doc, telefone, email: email?.toLowerCase(), observacoes,
     }, erros, rotulo, chaves, ctx);
     return r.ok && avisos.length ? { ...r, avisos } : r;
   },
@@ -1941,10 +1953,11 @@ const contasBancarias: DefImportacao = {
   },
 };
 
-export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = {
+const DEFINICOES: Record<EntidadeImportacao, DefImportacao> = {
   clientes, unidades, contatos, equipamentos, fornecedores, servicos, produtos, estoque, colaboradores, veiculos, contratos, pmocs, receitas, despesas,
   "categorias-financeiras": categoriasFinanceiras, "centros-custo": centrosCusto, "contas-bancarias": contasBancarias,
 };
+export const IMPORTACOES = Object.fromEntries(Object.entries(DEFINICOES).map(([e, d]) => [e, comNomesDeFora(d)])) as Record<EntidadeImportacao, DefImportacao>;
 
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 
