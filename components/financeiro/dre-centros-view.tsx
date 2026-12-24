@@ -77,14 +77,14 @@ export function DreCentrosView(p: DreCentrosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
-      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS} />
+      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS}
+        acoes={<ExportarRelatorio href={(f) => hrefDreCentros(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-dre-centros>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={caixa ? "Data da baixa" : "Competência"} dica={caixa ? "Pela data em que o dinheiro entrou ou saiu, como a Visão de caixa." : "Pela data de competência dos lançamentos, como a DRE."} />
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefDreCentros(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={filtros} navegar={navegar} />

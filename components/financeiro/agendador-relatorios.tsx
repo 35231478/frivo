@@ -3,13 +3,16 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, ChevronLeft, Copy, History, Pause, Pencil, Play, Plus, Send, Trash2, X } from "lucide-react";
+import { CalendarClock, Copy, History, Pause, Pencil, Play, Plus, Send, Trash2, X } from "lucide-react";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import {
@@ -93,7 +96,7 @@ function BarraSelecao({ onExcluir, ocupado }: { onExcluir: (ids: string[], limpa
   const n = selecionados.size;
   if (!n) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-card border border-acento/40 bg-acento-claro px-4 py-2.5 text-sm text-ink" data-barra-selecao>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 text-sm text-ink" data-barra-selecao>
       <span className="font-medium">{n} {n === 1 ? "selecionado" : "selecionados"}</span>
       <button type="button" disabled={ocupado} onClick={() => onExcluir([...selecionados], limpar)} className="btn-secondary inline-flex items-center gap-1.5 text-sm text-atrasado" data-excluir-selecionados>
         <Trash2 className="w-4 h-4" aria-hidden /> Excluir
@@ -175,7 +178,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
   };
   const proximo = (a: AgendamentoTela) => (a.proximo ? quando(a.proximo, hoje) : a.ativo ? "Sem data" : <StatusPill tom="previsto" tamanho="sm">Pausado</StatusPill>);
   const acoes = (a: AgendamentoTela) => (
-    <MenuAcoes ocupado={ocupado === a.id} rotulo={`Ações de ${a.nome}`} dadosGatilho={{ "data-acoes-agendamento": a.id }}>
+    <MenuAcoes semIcones ocupado={ocupado === a.id} rotulo={`Ações de ${a.nome}`} dadosGatilho={{ "data-acoes-agendamento": a.id }}>
       {(fechar) => (
         <>
           {mexe(a) && <ItemMenu id="editar" icone={Pencil} href={`${URL_AGENDADOR}/${a.id}`}>Editar</ItemMenu>}
@@ -194,7 +197,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
   const colunas: ColunaPro[] = [
     ...(comSelecao ? [{ id: "sel", titulo: "Selecionar", cabecalho: <CheckboxSelecaoPagina />, largura: 44, fixa: true }] : []),
     ...COLUNAS,
-    { id: "acoes", titulo: "Ações", largura: 72, fixa: true, grudada: true, alinhar: "direita" },
+    { id: "acoes", titulo: "Ações", largura: 96, fixa: true, grudada: true, alinhar: "direita" },
   ];
   const linhas: LinhaPro[] = visiveis.map((a) => ({
     id: a.id, atributos: { "data-agendamento": a.id }, ...(mexe(a) && { href: `${URL_AGENDADOR}/${a.id}` }),
@@ -203,7 +206,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
       sel: mexe(a) ? <CheckboxSelecao id={a.id} rotulo={a.nome} /> : null,
       nome: <span className="font-medium text-ink">{a.nome}</span>,
       relatorios: nomesDe(a), recorrencia: textoFrequencia(a),
-      proximo: <span data-proximo>{proximo(a)}</span>, ultimo: ultimo(a), criado: formatarData(a.criadoEm), acoes: acoes(a),
+      proximo: <span data-proximo>{proximo(a)}</span>, ultimo: ultimo(a), criado: formatarData(a.criadoEm), acoes: <AcoesComBotao>{acoes(a)}</AcoesComBotao>,
     },
   }));
   const novo = (
@@ -214,13 +217,8 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
 
   return (
     <div className="space-y-4" data-pagina-agendador>
-      <Link href="/financeiro/relatorios" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-relatorios>
-        <ChevronLeft className="w-4 h-4" aria-hidden /> Relatórios
-      </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title">Agendador de relatórios</h1>
-        {!somenteLeitura && lista.length > 0 && novo}
-      </div>
+      <CabecalhoLista titulo="Agendador de relatórios" voltar="/financeiro/relatorios" total={lista.length} atualizarSozinha={false}
+        novo={!somenteLeitura && lista.length > 0 ? <BotaoNovo rotulo="Novo agendamento" href={`${URL_AGENDADOR}/novo`} dados={{ "data-novo-agendamento": "" }} /> : undefined} />
       {!emailConfigurado && (
         <p className="rounded-card border border-atencao/40 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-sem-email>
           Sem o e-mail da empresa configurado, nada sai. Configure em Configurações › E-mail.
@@ -236,17 +234,18 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
         </div>
       ) : (
         <SelecaoLinhasProvider idsPagina={idsMarcaveis}>
-          <div className="max-w-md"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar agendamentos" /></div>
+          <PainelDaLista>
+          <div className="p-3"><LinhaPesquisa busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar agendamentos" />} /></div>
           <BarraSelecao ocupado={ocupado !== null} onExcluir={excluir} />
           {visiveis.length === 0
-            ? <div className="card"><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
+            ? <div><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
             : (
               <TabelaPro tela="agendador-relatorios" colunasNoCabecalho colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
                 ordenacao={{ ativa: ordem.por, dir: ordem.dir, onOrdenar: (k) => setOrdem((o) => ({ por: k as Ordem, dir: o.por === k && o.dir === "asc" ? "desc" : "asc" })) }}
                 cartoes={(
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-surface-border">
                     {visiveis.map((a) => (
-                      <li key={a.id} className="rounded-card border border-surface-border bg-white px-4 py-3 flex items-start gap-3" data-cartao-agendamento={a.id}>
+                      <li key={a.id} className="px-4 py-3 flex items-start gap-3" data-cartao-agendamento={a.id}>
                         {mexe(a) && <CheckboxSelecao id={a.id} rotulo={a.nome} />}
                         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => (mexe(a) ? router.push(`${URL_AGENDADOR}/${a.id}`) : setHistorico(a.id))}>
                           <span className="block font-medium text-ink">{a.nome}</span>
@@ -260,6 +259,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
                   </ul>
                 )} />
             )}
+          </PainelDaLista>
         </SelecaoLinhasProvider>
       )}
 

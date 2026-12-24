@@ -31,12 +31,12 @@ export function ComprasView(p: ComprasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-compras>
-      <CabecalhoRelatorio id="compras-categorias" titulo={TITULO_COMPRAS} sub={SUB_COMPRAS} />
+      <CabecalhoRelatorio id="compras-categorias" titulo={TITULO_COMPRAS} sub={SUB_COMPRAS}
+        acoes={<ExportarRelatorio href={(f) => hrefCompras(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao="categorias" navegar={navegar} />
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Data" dica={DICA_DATA_COMPRA} />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCompras(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-compras>

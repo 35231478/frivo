@@ -51,7 +51,8 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-relacao-vendas>
-      <CabecalhoRelatorio id="vendas-relacao" titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
+      <CabecalhoRelatorio id="vendas-relacao" titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS}
+        acoes={<ExportarRelatorio href={(f) => hrefRelacaoVendas(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-relacao-vendas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
@@ -70,7 +71,6 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
             {SITUACOES_VENDA.map((s) => <option key={s} value={s}>{ROTULO_SITUACAO[s]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefRelacaoVendas(params, f)} /></div>
       </div>
 
       <div className={cn("grid gap-3 grid-cols-2", situacoes.length === 4 ? "md:grid-cols-5" : "md:grid-cols-4")} data-resumo-relacao-vendas>

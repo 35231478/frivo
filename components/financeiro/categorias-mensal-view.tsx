@@ -72,13 +72,13 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-categorias-mes>
-      <CabecalhoRelatorio id="categorias-mensal" titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
+      <CabecalhoRelatorio id="categorias-mensal" titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES}
+        acoes={<ExportarRelatorio href={(f) => hrefCategoriasMes(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
         <FiltrarPeriodoPor base={p.base} padrao={BASE_ANALISE} navegar={(m) => navegar({ ...m, lado: null })} />
         <Alternar itens={TIPOS_CATEGORIAS_MES} atual={p.tipo} rotulo={(v) => ROTULO_TIPO_CATEGORIAS[v]} aoEscolher={(v) => navegar({ tipo: v === "receitas" ? null : v })} dado="tipo-categorias" />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCategoriasMes(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={p.filtros} navegar={(m) => navegar({ ...m, contas: null })} />

@@ -38,7 +38,8 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-itens-vendidos={p.tipo}>
-      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
+      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]}
+        acoes={<ExportarRelatorio href={(f) => hrefItensVendidos(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-itens-vendidos>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-tipo-itens>
@@ -50,7 +51,6 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
           ))}
         </div>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefItensVendidos(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-itens-vendidos>

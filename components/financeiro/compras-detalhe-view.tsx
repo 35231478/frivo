@@ -56,12 +56,12 @@ export function ComprasDetalheView(p: ComprasDetalheViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-compras={p.visao}>
-      <CabecalhoRelatorio id={`compras-${p.visao}`} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
+      <CabecalhoRelatorio id={`compras-${p.visao}`} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]}
+        acoes={<ExportarRelatorio href={(f) => hrefComprasVisao(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao={p.visao} navegar={navegar} />
         <BarraPeriodo atualizar periodo={p.periodo} navegar={filtrar} permitirTodos rotulo="Data" dica={DICA_DATA_COMPRA} />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefComprasVisao(params, f)} /></div>
       </div>
 
       {p.produtos && <Produtos {...p.produtos} />}

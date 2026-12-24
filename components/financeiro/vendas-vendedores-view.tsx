@@ -35,11 +35,11 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-vendedores>
-      <CabecalhoRelatorio id="vendas-vendedores" titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
+      <CabecalhoRelatorio id="vendas-vendedores" titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES}
+        acoes={<ExportarRelatorio href={(f) => hrefVendasVendedores(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-vendedores>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasVendedores(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-vendas-vendedores>

@@ -44,7 +44,8 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-clientes={p.visao}>
-      <CabecalhoRelatorio id="vendas-clientes" titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
+      <CabecalhoRelatorio id="vendas-clientes" titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES}
+        acoes={<ExportarRelatorio href={(f) => hrefVendasClientes(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-clientes>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-visao-clientes>
@@ -68,7 +69,6 @@ export function VendasClientesView(p: VendasClientesViewProps) {
             </select>
           </label>
         )}
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasClientes(params, f)} /></div>
       </div>
 
       {p.maiores && <Maiores {...p.maiores} pagina={p.pagina} />}

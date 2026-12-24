@@ -67,22 +67,22 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
   const atalho = periodo.tipo === "intervalo" ? "Período personalizado" : periodo.tipo === "todos" ? "" : periodo.tipo === "criadas" ? "Pela data de criação" : atual ? nomeAtalho(periodo.tipo) : `${nomeAtalho(periodo.tipo)} (navegado)`;
 
   return (
-    <div className={cn("flex flex-col gap-1", className)} data-periodo={periodo.tipo}>
+    <div className={cn("flex flex-col gap-1 max-sm:max-w-full", className)} data-periodo={periodo.tipo}>
       <span className="text-xs font-medium text-ink-muted" data-periodo-rotulo-tela>{rotulo}</span>
-      <div className="flex items-center gap-2">
-      <div ref={ref} className="relative flex-1 sm:flex-none">
+      <div className="flex items-center gap-2 max-sm:gap-1">
+      <div ref={ref} className="relative flex-1 min-w-0 sm:flex-none">
         <div className="flex w-full sm:w-auto items-stretch h-9 max-lg:h-[46px] rounded-lg border border-surface-border bg-white overflow-hidden">
           <button type="button" onClick={() => ir(anterior)} disabled={!anterior} aria-label="Período anterior" title="Período anterior" className={seta} data-mes-anterior><ChevronLeft className="w-4 h-4" /></button>
           {/* Só mês: sem menu, então o rótulo é texto, e não um botão que não faz nada (as setas navegam) */}
           {somenteMes ? (
-            <span className="flex-1 sm:flex-none inline-flex items-center justify-center px-4 text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border bg-primary-50"
+            <span className="flex-1 sm:flex-none inline-flex items-center justify-center px-4 max-sm:px-1.5 max-[400px]:px-1 max-[400px]:text-[13px] text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border bg-primary-50"
               data-periodo-menu data-periodo-atalho={atalho || undefined} title={atalho || undefined}>
               <span className="truncate" data-mes-rotulo>{periodo.rotulo}</span>
             </span>
           ) : (
           <button
             type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="listbox" aria-expanded={aberto} data-periodo-menu data-periodo-atalho={atalho || undefined} title={atalho || undefined}
-            className={cn("flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border",
+            className={cn("flex-1 sm:flex-none inline-flex items-center justify-center gap-2 max-sm:gap-1 px-4 max-sm:px-1.5 max-[400px]:px-1 max-[400px]:text-[13px] text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border",
               aberto ? "bg-primary-100" : "bg-primary-50 hover:bg-primary-100")}
           >
             {periodo.tipo === "intervalo"

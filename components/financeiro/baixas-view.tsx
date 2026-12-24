@@ -83,7 +83,8 @@ export function BaixasView(p: BaixasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-baixas={p.lado}>
-      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS} />
+      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS}
+        acoes={<ExportarRelatorio href={(f) => hrefBaixas(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-baixas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={base === "baixa" ? "Data da baixa" : ROTULO_BASE[base]} dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
@@ -105,7 +106,6 @@ export function BaixasView(p: BaixasViewProps) {
             {p.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefBaixas(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={filtros} navegar={navegar} />

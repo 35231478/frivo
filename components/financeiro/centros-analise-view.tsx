@@ -55,13 +55,13 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros>
-      <CabecalhoRelatorio id="analise-centros" titulo={TITULO_CENTROS} sub={SUB_CENTROS} />
+      <CabecalhoRelatorio id="analise-centros" titulo={TITULO_CENTROS} sub={SUB_CENTROS}
+        acoes={<ExportarRelatorio href={(f) => hrefCentros(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="resumo" navegar={navegar} />
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
         <FiltrarPeriodoPor base={p.base} padrao={BASE_CENTROS} navegar={navegar} />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCentros(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={p.filtros} navegar={navegar} />

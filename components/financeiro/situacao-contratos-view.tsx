@@ -47,7 +47,8 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-contratos>
-      <CabecalhoRelatorio id="situacao-contratos" titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS} />
+      <CabecalhoRelatorio id="situacao-contratos" titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS}
+        acoes={<ExportarRelatorio href={(f) => hrefSituacaoContratos(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-contratos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das cobranças." />
@@ -59,7 +60,6 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
             {SITUACOES_CONTRATO.map((s) => <option key={s} value={s}>{ROTULO_SITUACAO_CONTRATO[s]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefSituacaoContratos(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-5" data-resumo-situacao-contratos>

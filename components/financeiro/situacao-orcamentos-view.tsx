@@ -45,7 +45,8 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-orcamentos>
-      <CabecalhoRelatorio id="situacao-orcamentos" titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
+      <CabecalhoRelatorio id="situacao-orcamentos" titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS}
+        acoes={<ExportarRelatorio href={(f) => hrefSituacaoOrcamentos(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-orcamentos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />
@@ -57,7 +58,6 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
             {ETAPAS_CICLO.map((e) => <option key={e} value={e}>{LABELS_ETAPA[e]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefSituacaoOrcamentos(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-situacao-orcamentos>

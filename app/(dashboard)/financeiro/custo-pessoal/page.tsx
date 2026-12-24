@@ -70,7 +70,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
   return (
     <div className="space-y-6">
-      <CabecalhoRelatorio id="custo-pessoal" titulo="Custo de pessoal" ajuda={AJUDA}
+      <CabecalhoRelatorio id="custo-pessoal" cartaoUnico={false} titulo="Custo de pessoal" ajuda={AJUDA}
         sub={<span className="inline-block first-letter:uppercase">{rotuloCompetencia(competencia, true)} · folha estimada com encargos e benefícios</span>}
         acoes={<>
           {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
