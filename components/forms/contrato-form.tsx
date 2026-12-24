@@ -334,7 +334,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
+          // Sem ajuste gravado (contrato vindo de orçamento ou de planilha), a data não muda: o seletor não pode abrir em "Antecipar"
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? "MANTER",
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
           nome: base.nome ?? "",
