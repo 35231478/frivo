@@ -224,6 +224,29 @@ describe.skipIf(!URL_PG)("Resumo da manhã (PostgreSQL real)", () => {
     expect((await srv.enviarResumosDaHora(hora(8), quebrada)).falhas).toBe(0);
   });
 
+  it("o que falhou às 8h30 é tentado de novo às 9h30, uma vez só mesmo com duas rotinas, com a mesma chave e o mesmo texto", async () => {
+    await prisma.resumoManhaConfig.update({ where: { usuarioId: "uL" }, data: { ativo: false } }); // a das 9h fica para o teste dela
+    const { id, linhas } = await prisma.resumoManhaEnvio.findFirstOrThrow({ where: { usuarioId: "uF" } });
+    const saiu: { usuario: string; chave: string; linhas: string }[] = [];
+    const boa: Entregador = async ({ pessoa, resumo, chave }) => { saiu.push({ usuario: pessoa.id, chave, linhas: resumo.linhas.join("\n") }); return { situacao: "ENVIADO" }; };
+    await Promise.all([srv.enviarResumosDaHora(hora(9), boa), srv.enviarResumosDaHora(hora(9), boa)]);
+    expect(saiu.filter((x) => x.usuario === "uF")).toEqual([{ usuario: "uF", chave: `resumo-manha:${id}`, linhas }]);
+    expect(await prisma.resumoManhaEnvio.findMany({ where: { usuarioId: "uF" } })).toMatchObject([{ situacao: "ENVIADO", erro: null }]);
+  });
+
+  it("a rotina que caiu no meio: o e-mail em ENVIANDO sai na hora seguinte; o WhatsApp, que pode ter saído, não se repete", async () => {
+    const saiu: string[] = [];
+    const boa: Entregador = async ({ pessoa }) => { saiu.push(pessoa.id); return { situacao: "ENVIADO" }; };
+    const preso = (usuarioId: string) => prisma.resumoManhaEnvio.updateMany({ where: { usuarioId }, data: { situacao: "ENVIANDO", criadoEm: hora(7) } });
+    await preso("uF"); await preso("uG");
+    await srv.enviarResumosDaHora(new Date(hora(7).getTime() + 5 * 60_000), boa);
+    expect(saiu).toEqual([]);
+    await srv.enviarResumosDaHora(hora(9), boa);
+    expect(saiu).toEqual(["uF"]);
+    await prisma.resumoManhaEnvio.updateMany({ where: { usuarioId: "uG" }, data: { situacao: "ENVIADO" } });
+    await prisma.resumoManhaConfig.update({ where: { usuarioId: "uL" }, data: { ativo: true } });
+  });
+
   it("às 9h30, a entrega padrão nos testes é SIMULADA: nada vai para a rede", async () => {
     const rede = vi.spyOn(globalThis, "fetch");
     const conta = await srv.enviarResumosDaHora(hora(9));
