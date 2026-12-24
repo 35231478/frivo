@@ -383,8 +383,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
   const parcelado = !repetir && geraParcelas(f.parcelamento);
   const qtd = f.parcelamento === "AVISTA" ? 1 : f.parcelamento;
   // Despesa no cartão (padrão Conta Azul): o vencimento é o da fatura em que a compra cai; dá para trocar
-  const [cartao, setCartao] = useState<ReturnType<typeof diasDoCartao>>(null);
-  const noCartao = tipo === "despesa" && !edicao ? cartao : null;
+  const [diasCartao, setDiasCartao] = useState<ReturnType<typeof diasDoCartao>>(null);
+  const noCartao = tipo === "despesa" && !edicao ? diasCartao : null;
   const vencimento = f.vencimento ?? (noCartao && f.competencia ? vencimentoNoCartao(f.competencia, noCartao) : vencimentoPadrao(f.competencia, f.parcelamento));
   const faturaDoVencimento = noCartao && vencimento ? faturaQueVence(vencimento, noCartao) : null;
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
@@ -889,7 +889,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
             </FormField>
             <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={aoLadoDoVencimento ? undefined : "col-span-2 lg:col-span-1"}
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
-              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} aoConhecer={(c) => setCartao(diasDoCartao(c))} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} aoConhecer={(c) => setDiasCartao(diasDoCartao(c))} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
