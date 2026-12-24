@@ -33,7 +33,7 @@ import { status } from "@/lib/ui/tokens";
 import { LADO_MINIATURA_PDF, desenharMiniatura, embutirMiniatura } from "@/lib/pdf/miniatura-equipamento";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf, type LerBytesFoto } from "@/lib/pdf/fotos-pdf";
-import { TITULO_FOTOS_GERAIS, emLinhas, faixasDeFotos, legendaNaFaixa } from "@/lib/relatorio-os/fotos";
+import { TITULO_FOTOS_GERAIS, emLinhas, faixasDeFotos, faixasLadoALado, legendaNaFaixa, type FaixaFotos } from "@/lib/relatorio-os/fotos";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio, GrupoChecklist } from "@/lib/relatorio-os/dados";
 import { alturaResponsavelTecnico, desenharResponsavelTecnico } from "@/lib/pdf/responsavel-tecnico";
 import { linhasContrato, responsavelTecnico, type ContratoDaOs } from "@/lib/relatorio-os/responsavel-tecnico";
@@ -230,30 +230,62 @@ const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[], n = POR_LINHA) => (fo
  * do R1): a deitada ao lado de uma em pé não fica com um vão em branco em cima; a moldura e a legenda acompanham cada foto.
  */
 function gradeFotos(d: Desenho, fotos: FotoPdf[], n = POR_LINHA) {
-  const l = larguraFoto(d, n);
   for (const linha of emLinhas(fotos, n)) {
     const total = alturaDaLinha(d, linha, n);
     d.garantir(total);
-    linha.forEach((f, k) => {
-      const esq = MARGEM + k * (l + VAO);
-      const { w, h } = tamanhoNaGrade(l, f.img);
-      desenharNaCelula(d, f.img, esq, d.y, w, h);
-      linhasDaLegenda(d, f, l).forEach((t, i) => d.escrever(t, esq, d.y + h + 4 + i * LEGENDA, { tamanho: 7.5, cor: C.apoio }));
-    });
+    fotosNaAltura(d, linha, d.y, n);
     d.y += total;
   }
 }
+/** As fotos de uma linha, na altura `y`, a partir da coluna `coluna` */
+function fotosNaAltura(d: Desenho, fotos: FotoPdf[], y: number, n = POR_LINHA, coluna = 0) {
+  const l = larguraFoto(d, n);
+  fotos.forEach((f, k) => {
+    const esq = MARGEM + (coluna + k) * (l + VAO);
+    const { w, h } = tamanhoNaGrade(l, f.img);
+    desenharNaCelula(d, f.img, esq, y, w, h);
+    linhasDaLegenda(d, f, l).forEach((t, i) => d.escrever(t, esq, y + h + 4 + i * LEGENDA, { tamanho: 7.5, cor: C.apoio }));
+  });
+}
 
-/** As fotos do equipamento em faixas: "Antes do serviço (3)", "Depois do serviço (3)" e as demais; o título nunca sozinho */
+const TAM_TITULO_FAIXA = 9.5, LINHA_TITULO_FAIXA = 12;
+/** A quantidade ao lado do título, mais leve: "(3)" */
+const contagemDaFaixa = (f: FaixaFotos) => `(${f.fotos.length})`;
+/** O título da faixa quebrado nas colunas que ela ocupa, com a quantidade na última linha (nunca cortado) */
+function linhasDoTitulo(d: Desenho, f: FaixaFotos, colunas: number): string[] {
+  const largura = larguraFoto(d) * colunas + VAO * (colunas - 1) - d.normal.widthOfTextAtSize(contagemDaFaixa(f), TAM_TITULO_FAIXA) - 4;
+  return d.linhas(f.titulo, largura, TAM_TITULO_FAIXA, d.negrito);
+}
+/** Quantas das 3 colunas a faixa ocupa: sozinha na linha, todas; ao lado de outra, uma por foto */
+const colunasDaFaixa = (f: FaixaFotos, linha: FaixaFotos[]) => (linha.length > 1 ? f.fotos.length : POR_LINHA);
+const alturaDosTitulos = (d: Desenho, linha: FaixaFotos[]) =>
+  ALTURA_TITULO_FAIXA + LINHA_TITULO_FAIXA * (Math.max(1, ...linha.map((f) => linhasDoTitulo(d, f, colunasDaFaixa(f, linha)).length)) - 1);
+const fotosDaLinha = (linha: FaixaFotos[]) => linha.flatMap((f) => f.fotos as FotoPdf[]);
+/** Os títulos e a primeira linha de fotos: o que não se separa */
+const alturaInicioDaLinha = (d: Desenho, linha: FaixaFotos[]) => alturaDosTitulos(d, linha) + alturaPrimeiraLinha(d, fotosDaLinha(linha));
+
+/**
+ * As fotos do equipamento em faixas: "Antes do serviço (3)", "Depois do serviço (3)" e as demais; o título nunca
+ * sozinho. Faixas curtas (uma ou duas fotos) dividem a linha, cada uma com o seu título em cima das suas fotos.
+ */
 function faixasEquipamento(d: Desenho, fotos: FotoPdf[]) {
-  for (const faixa of faixasDeFotos(fotos)) {
-    const daFaixa = faixa.fotos as FotoPdf[];
-    d.garantir(ALTURA_TITULO_FAIXA + alturaPrimeiraLinha(d, daFaixa));
-    d.escrever(faixa.titulo, MARGEM, d.y, { tamanho: 9.5, fonte: d.negrito });
-    // A quantidade ao lado do título, mais leve
-    d.escrever(`(${daFaixa.length})`, MARGEM + d.negrito.widthOfTextAtSize(d.limpo(faixa.titulo), 9.5) + 4, d.y, { tamanho: 9.5, cor: C.apoio });
-    d.y += ALTURA_TITULO_FAIXA;
-    gradeFotos(d, daFaixa);
+  for (const linha of faixasLadoALado(faixasDeFotos(fotos), POR_LINHA)) {
+    const juntas = linha.length > 1, titulos = alturaDosTitulos(d, linha);
+    d.garantir(alturaInicioDaLinha(d, linha));
+    let coluna = 0;
+    for (const faixa of linha) {
+      const esq = MARGEM + coluna * (larguraFoto(d) + VAO), colunas = colunasDaFaixa(faixa, linha);
+      const titulo = linhasDoTitulo(d, faixa, colunas);
+      titulo.forEach((t, i) => d.escrever(t, esq, d.y + i * LINHA_TITULO_FAIXA, { tamanho: TAM_TITULO_FAIXA, fonte: d.negrito }));
+      const fim = titulo[titulo.length - 1] ?? "";
+      d.escrever(contagemDaFaixa(faixa), esq + d.negrito.widthOfTextAtSize(d.limpo(fim), TAM_TITULO_FAIXA) + 4, d.y + Math.max(0, titulo.length - 1) * LINHA_TITULO_FAIXA, { tamanho: TAM_TITULO_FAIXA, cor: C.apoio });
+      // Lado a lado, as fotos entram logo depois do título delas (a ordem de leitura do arquivo)
+      if (juntas) fotosNaAltura(d, faixa.fotos as FotoPdf[], d.y + titulos, POR_LINHA, coluna);
+      coluna += colunas;
+    }
+    d.y += titulos;
+    if (juntas) d.y += alturaPrimeiraLinha(d, fotosDaLinha(linha));
+    else gradeFotos(d, linha[0].fotos as FotoPdf[]);
   }
 }
 
@@ -315,8 +347,8 @@ const TAM_TABELA = 8.5;
 function alturaPrimeiroConteudo(d: Desenho, b: BlocoEquipamento, fotos: FotoPdf[], enxuto: boolean): number {
   if (b.checklistTipo.length || b.checklist.length) return 18 + TAM_TABELA * 1.35 * 2 + 7;
   if (!enxuto && b.observacoes.length) return 9 * 1.45;
-  const primeira = faixasDeFotos(fotos)[0];
-  return primeira ? ALTURA_TITULO_FAIXA + alturaPrimeiraLinha(d, primeira.fotos as FotoPdf[]) : 0;
+  const [primeira] = faixasLadoALado(faixasDeFotos(fotos), POR_LINHA);
+  return primeira ? alturaInicioDaLinha(d, primeira) : 0;
 }
 
 /** A cor da etiqueta da situação no cabeçalho (só o texto e a borda: discreta) */

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
+const BOTAO = "print:hidden inline-flex min-h-[44px] items-center gap-1 pr-4 text-sm font-semibold text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento rounded";
+
 /**
  * O equipamento sem problema, no relatório da OS com mais de um: na tela fica o cabeçalho e o botão com a contagem
  * ("Ver 14 itens e 16 fotos"); o conteúdo abre no botão ou quando o endereço aponta para ele (o índice, o link com
@@ -47,10 +49,27 @@ export function AparelhoRecolhivel({ ancora, cabecalho, inicio, children, abrir,
       </div>
       <div className={`${corpo} mt-2`} data-aparelho-conteudo>{children}</div>
       <button ref={botao} type="button" onClick={alternar} aria-expanded={aberto} aria-label={`${aberto ? fechar : abrir}: ${nome}`} data-aparelho-botao
-        className="print:hidden inline-flex min-h-[44px] items-center gap-1 pr-4 text-sm font-semibold text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento rounded">
+        className={BOTAO}>
         {aberto ? fechar : abrir}
         {aberto ? <ChevronUp className="w-4 h-4" aria-hidden /> : <ChevronDown className="w-4 h-4" aria-hidden />}
       </button>
+    </div>
+  );
+}
+
+/**
+ * As fotos do equipamento em Atenção ou Parado, na OS com mais de um: o formulário e as observações ficam abertos e as
+ * fotos abrem no botão ("Ver 16 fotos"), que não some depois de aberto. Na impressão e no PDF saem sempre.
+ */
+export function FotosRecolhiveis({ abrir, fechar, nome, children }: { abrir: string; fechar: string; nome: string; children: React.ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <div data-fotos-recolhiveis={aberto ? "aberto" : "fechado"}>
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-label={`${aberto ? fechar : abrir}: ${nome}`} data-fotos-botao className={BOTAO}>
+        {aberto ? fechar : abrir}
+        {aberto ? <ChevronUp className="w-4 h-4" aria-hidden /> : <ChevronDown className="w-4 h-4" aria-hidden />}
+      </button>
+      <div className={aberto ? undefined : "hidden print:block"} data-fotos-conteudo>{children}</div>
     </div>
   );
 }
