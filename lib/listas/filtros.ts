@@ -6,6 +6,8 @@
 
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { LABELS_PERIODICIDADE, LABELS_SEGMENTO } from "@/lib/utils";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
@@ -226,7 +228,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
       { codigo: { equals: sp.busca.trim(), mode: "insensitive" } },
     ];
   }
-  if (sp.segmento) where.segmento = sp.segmento;
+  const segmento = daLista(sp.segmento, LABELS_SEGMENTO);
+  if (segmento) where.segmento = segmento;
   // Os marcadores do cliente (com qualquer um dos escolhidos). O link antigo por nome (`?etiqueta=`) continua achando
   if (sp.marcadorId) where.marcadores = comMarcador(sp.marcadorId);
   else if (sp.etiqueta?.trim()) where.marcadores = { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" } } } };
@@ -381,7 +384,8 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
       { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
     ];
   }
-  if (sp.frequencia) where.periodicidade = sp.frequencia;
+  const frequencia = daLista(sp.frequencia, LABELS_PERIODICIDADE);
+  if (frequencia) where.periodicidade = frequencia;
   if (sp.clienteId) where.clienteId = sp.clienteId;
   // Mais filtros, como no Conta Azul: o serviço dos itens (ou o serviço padrão), a forma de pagamento e a conta do contrato
   const e: any[] = [];
