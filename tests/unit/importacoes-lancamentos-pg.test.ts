@@ -221,6 +221,40 @@ describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreS
     }
   });
 
+  it("boleto com valor diferente da nota: acha a conta pelo número ou pelo vencimento perto, avisa a diferença e usa o valor do boleto", async () => {
+    const B = { tipo: "BOLETO", linhaDigitavel: "75691111101111111111511170000399116360000239446", codigoBarras: "75691163600002394461111111111111111117000039", valor: 2394.46, vencimento: "2026-11-20" };
+    await prisma.fornecedor.create({ data: { id: "f-tubos", empresaId: "e1", nome: "Tubos", documento: "11444777000161" } });
+    const doc7 = { ...B, fornecedorNome: "Tubos", fornecedorDocumento: "11444777000161" };
+    const conta = (id: string, valorTotal: number, o: object = {}) => prisma.contaPagar.create({ data: {
+      id, empresaId: "e1", numero: id, descricao: `Compra ${id}`, fornecedorId: "f-tubos", fornecedor: "Tubos", valorTotal, saldoRestante: valorTotal, dataVencimento: new Date(B.vencimento), ...o,
+    } });
+    const nota = B.valor - 3.5;
+    await conta("v-perto", nota);
+    // Longe no valor e sem o número da nota; de outro fornecedor; já com boleto: nenhuma é candidata
+    await conta("v-longe", B.valor * 2);
+    await conta("v-outro", nota, { fornecedorId: "f-refrigas" });
+    await conta("v-com-boleto", nota, { linhaDigitavel: "1" });
+    const { id } = await entrar("boleto-diferente", [leitura(doc7)]);
+    expect((await srv.detalheDoDocumento("e1", id))!.encontrados).toMatchObject([{ id: "v-perto", motivo: "diferente", diferenca: 3.5 }]);
+    // Criar em lote não faz a segunda conta sem a pessoa confirmar
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [id] } })).json.resultados[0]).toMatchObject({ ok: false, parecido: true });
+    const r = await chamar(ANEXAR, "POST", { params: { id }, corpo: { contaId: "v-perto", tipo: "DESPESA", usarValor: true } });
+    expect(r.json).toMatchObject({ boleto: true, valor: B.valor });
+    const depois = await prisma.contaPagar.findUnique({ where: { id: "v-perto" } });
+    expect([Number(depois.valorTotal), Number(depois.saldoRestante), depois.linhaDigitavel]).toEqual([B.valor, B.valor, B.linhaDigitavel]);
+    // Pelo número da nota, a diferença pode ser grande; a conta paga em parte recebe o boleto e não muda de valor
+    await conta("v-nota", B.valor * 3, { codigoReferencia: "5209", valorPago: 10, saldoRestante: B.valor * 3 - 10, status: "PAGO_PARCIAL" });
+    const { id: b2 } = await entrar("boleto-da-nota-5209", [leitura({ ...doc7, linhaDigitavel: "03391111141111111111511170000522316310000169383", codigoBarras: "03393163100001693831111111111111111117000052", valor: 1693.83, vencimento: "2026-11-15", numeroDocumento: "NF 5209/1" })]);
+    expect((await srv.detalheDoDocumento("e1", b2))!.encontrados[0]).toMatchObject({ id: "v-nota", motivo: "diferente" });
+    const parcial = await chamar(ANEXAR, "POST", { params: { id: b2 }, corpo: { contaId: "v-nota", tipo: "DESPESA", usarValor: true } });
+    expect(parcial.json).toMatchObject({ boleto: true, motivoValor: expect.any(String) });
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: "v-nota" } })).valorTotal)).toBeCloseTo(B.valor * 3, 2);
+    // Recibo (sem código de barras) continua só com o de mesmo valor
+    await conta("v-recibo", 100);
+    const { id: rec } = await entrar("recibo-diferente", [leitura({ fornecedorNome: "Tubos", fornecedorDocumento: "11444777000161", valor: 101, vencimento: B.vencimento })]);
+    expect((await srv.detalheDoDocumento("e1", rec))!.encontrados).toEqual([]);
+  });
+
   it("o formulário inteiro: dois cliques, uma conta com o anexo; recusado, o documento volta para Pendentes", async () => {
     const { id } = await entrar("formulario", [leitura({ valor: 77 })]);
     const corpo = { descricao: "Combustível do carro 2", valorTotal: 77, dataVencimento: "2026-12-28", categoriaId: "cat-frota", documentoImportadoId: id };

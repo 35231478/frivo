@@ -143,12 +143,14 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
       router.refresh();
     } finally { setOcupado(false); }
   }
-  async function anexar(doc: DetalheFila, l: LancamentoParecido, editar = false) {
+  async function anexar(doc: DetalheFila, l: LancamentoParecido, editar = false, usarValor = false) {
     setOcupado(true);
     try {
-      const { ok, d } = await postar(`/api/contas-pagar/importacoes/${doc.id}/anexar`, { contaId: l.id, tipo: l.tipo });
+      const { ok, d } = await postar(`/api/contas-pagar/importacoes/${doc.id}/anexar`, { contaId: l.id, tipo: l.tipo, ...(usarValor && { usarValor }) });
       if (!ok) { toast(d.erro ?? "Não foi possível anexar. Tente de novo.", "erro"); return; }
-      toast(d.boleto ? `Arquivo e boleto na conta ${l.numero}.` : `Arquivo anexado na conta ${l.numero}.`);
+      if (d.motivoValor) toast(`Boleto na conta ${l.numero}. O valor não mudou: ${d.motivoValor}`, "info");
+      else if (d.valor != null) toast(`Boleto na conta ${l.numero}, agora de ${formatarMoeda(d.valor)}.`);
+      else toast(d.boleto ? `Arquivo e boleto na conta ${l.numero}.` : `Arquivo anexado na conta ${l.numero}.`);
       setBuscando(null);
       if (editar) { router.push(enderecoComPainel(hrefDaConta(l.tipo, l.id), l.tipo === "RECEITA" ? "receber" : "pagar")); return; }
       resolvidos([doc.id]);
@@ -214,7 +216,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
           {lancamentos.map((l) => (
             <CartaoLancamento key={l.id} d={l} onVerPagina={arquivo.tipo === "application/pdf" && lancamentos.length > 1 ? verPagina : null} podeLancar={podeLancar} podeReceber={podeReceber} ocupado={ocupado} marcado={vivos.includes(l.id)}
               onMarcar={() => setMarcados((m) => (m.includes(l.id) ? m.filter((x) => x !== l.id) : [...m, l.id]))}
-              onCriar={() => onCriar(l.id)} onBuscar={() => setBuscando(l)} onAnexar={(p, editar) => anexar(l, p, editar)} onLote={(acao, para) => lote(acao, [l.id], para)} />
+              onCriar={() => onCriar(l.id)} onBuscar={() => setBuscando(l)} onAnexar={(p, editar, usarValor) => anexar(l, p, editar, usarValor)} onLote={(acao, para) => lote(acao, [l.id], para)} />
           ))}
         </section>
       )}
@@ -226,7 +228,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
 
 function CartaoLancamento({ d, onVerPagina, podeLancar, podeReceber, ocupado, marcado, onMarcar, onCriar, onBuscar, onAnexar, onLote }: {
   d: DetalheFila; onVerPagina: ((pagina: number) => void) | null; podeLancar: boolean; podeReceber: boolean; ocupado: boolean; marcado: boolean;
-  onMarcar: () => void; onCriar: () => void; onBuscar: () => void; onAnexar: (l: LancamentoParecido, editar?: boolean) => void; onLote: (acao: AcaoLote, para?: TipoLancamentoFila) => void;
+  onMarcar: () => void; onCriar: () => void; onBuscar: () => void; onAnexar: (l: LancamentoParecido, editar?: boolean, usarValor?: boolean) => void; onLote: (acao: AcaoLote, para?: TipoLancamentoFila) => void;
 }) {
   const categorias = useCadastro("categorias-financeiras");
   const receita = d.tipoLancamento === "RECEITA", pendente = d.situacao === "PENDENTE", l = d.leitura;
@@ -271,11 +273,13 @@ function CartaoLancamento({ d, onVerPagina, podeLancar, podeReceber, ocupado, ma
               <div className="min-w-0 flex-1 basis-48">
                 <Link href={hrefDaConta(p.tipo, p.id)} target="_blank" className="block truncate font-medium text-ink hover:underline">{p.descricao}</Link>
                 <span className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted"><span>{p.numero}</span>{p.vencimento && <span>vence {formatarData(p.vencimento)}</span>}<span className="tabular-nums">{formatarMoeda(p.valor)}</span><SituacaoDoLancamento l={p} /></span>
+                {p.diferenca != null && <span className="block text-xs text-atencao-texto" data-valor-diferente>O boleto tem {formatarMoeda(Math.abs(p.diferenca))} a {p.diferenca > 0 ? "mais" : "menos"}</span>}
               </div>
               {podeLancar && (
                 <span className="flex flex-wrap gap-2">
+                  {p.diferenca != null && <button type="button" className={GATILHO} disabled={ocupado} onClick={() => onAnexar(p, false, true)} data-usar-valor={p.id}><Paperclip className="w-3.5 h-3.5" aria-hidden />Anexar com o valor do boleto</button>}
                   <button type="button" className={GATILHO} disabled={ocupado || semReceber} onClick={() => onAnexar(p)} data-anexar={p.id}><Paperclip className="w-3.5 h-3.5" aria-hidden />Anexar</button>
-                  {p.emAberto > 0 && <button type="button" className={GATILHO} disabled={ocupado || semReceber} onClick={() => onAnexar(p, true)} data-anexar-editar={p.id}><Pencil className="w-3.5 h-3.5" aria-hidden />Anexar e informar {receita ? "recebimento" : "pagamento"}</button>}
+                  {p.emAberto > 0 && p.diferenca == null && <button type="button" className={GATILHO} disabled={ocupado || semReceber} onClick={() => onAnexar(p, true)} data-anexar-editar={p.id}><Pencil className="w-3.5 h-3.5" aria-hidden />Anexar e informar {receita ? "recebimento" : "pagamento"}</button>}
                 </span>
               )}
             </div>

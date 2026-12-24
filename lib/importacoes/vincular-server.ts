@@ -10,19 +10,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
+import { executarLotePagar } from "@/lib/financeiro/lote-server";
 import { boletoLido } from "@/lib/importacoes/boleto-lido";
 import { ErroFila, anexarArquivo } from "@/lib/importacoes/servidor";
 import type { TipoLancamentoFila } from "@/lib/importacoes/lancamentos";
 
 export const MSG_JA_RESOLVIDO = "Este documento já foi lançado ou descartado. Atualize a página.";
 
-export async function anexarALancamento(empresaId: string, usuarioId: string | null, id: string, conta: { id: string; tipo: TipoLancamentoFila }): Promise<{ id: string; contaId: string; numero: string; boleto: boolean }> {
-  return prisma.$transaction(async (tx) => {
+/** `valor`: a conta ficou com o valor do boleto; `motivoValor`: por que ela ficou como estava */
+export interface Anexado { id: string; contaId: string; numero: string; boleto: boolean; valor?: number; motivoValor?: string }
+
+export async function anexarALancamento(empresaId: string, usuarioId: string | null, id: string, conta: { id: string; tipo: TipoLancamentoFila }, usarValor = false): Promise<Anexado> {
+  let valor: number | null = null;
+  const feito = await prisma.$transaction(async (tx) => {
     const alvo = conta.tipo === "RECEITA"
       ? await tx.contaReceber.findFirst({ where: { id: conta.id, empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, select: { id: true, numero: true } })
       : await tx.contaPagar.findFirst({ where: { id: conta.id, empresaId, status: { not: "CANCELADO" } }, select: { id: true, numero: true, status: true, linhaDigitavel: true, formaPagamento: true } });
     if (!alvo) throw new ErroFila("Lançamento não encontrado.", 404);
     const documento = await tx.documentoImportado.findFirst({ where: { id, empresaId }, select: { leitura: true } });
+    valor = (documento?.leitura as unknown as LeituraDocumento | null)?.valor ?? null;
     if (!documento) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
     const pegou = await tx.documentoImportado.updateMany({
       where: { id, empresaId, situacao: "PENDENTE" },
@@ -41,6 +47,10 @@ export async function anexarALancamento(empresaId: string, usuarioId: string | n
     }
     return { id, contaId: alvo.id, numero: alvo.numero, boleto: !!boleto };
   }, { timeout: 20_000 });
+  if (!usarValor || conta.tipo !== "DESPESA" || valor == null) return feito;
+  // O valor do boleto na conta: a mesma regra do Alterar valor (em aberto, sem pagamento, mês aberto, rateio na proporção)
+  const r = await executarLotePagar({ empresaId, usuarioId: usuarioId ?? "", acao: "valor", ids: [feito.contaId], valor });
+  return { ...feito, ...(r.ignoradas[0] ? { motivoValor: r.ignoradas[0].motivo } : { valor }) };
 }
 
 /** O id da conta na resposta da criação: a 1ª parcela ou a 1ª repetição, ou a conta única */

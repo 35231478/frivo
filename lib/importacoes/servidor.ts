@@ -436,6 +436,7 @@ export async function detalheDoDocumento(empresaId: string, id: string, o: { reg
   const contaPagar = despesaLida?.duplicadas ?? [];
   const encontrados = !pendente || !leitura ? [] : await parecidos(empresaId, {
     tipo: tipoLancamento, contraparteId: fornecedor?.id ?? cliente?.id ?? regra?.contraparteId ?? null, valor: leitura.valor, vencimento: leitura.vencimento,
+    boleto: leitura.linhaDigitavel ? { numero: leitura.numeroDocumento } : null,
     certos: receita ? (receitaLida?.duplicadas ?? []).map((x) => ({ id: x.id, motivo: "numero" as const }))
       : contaPagar.filter((x) => x.tipo === "conta").map((x) => ({ id: x.id, motivo: x.motivo })),
   });
