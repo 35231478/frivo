@@ -2,7 +2,7 @@
  * Os vencimentos que o formulário do contrato mostra e o que a edição não muda (23/12, como no Conta Azul). Regras puras.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
+import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
 
 const hoje = "2026-12-23";
@@ -32,6 +32,26 @@ describe.each(["UTC", "America/Sao_Paulo", "America/Manaus"])("vencimentos na te
   });
   it("sem a data de início: nada", () => {
     expect(vencimentosPrevistos({ ...base, inicio: "" }, { hoje })).toEqual([]);
+  });
+});
+
+describe("o contrato que veio da planilha, só com o dia do vencimento", () => {
+  const vazio = { diaFaturamento: null, tipoVencimento: null, diasAposVencimento: null, diaFixoMes: null, diaVencimento: 5 };
+  it("abre como dia fixo do mês, e escolher a geração no dia 1 não muda o vencimento", () => {
+    const f = vencimentoParaEditar(vazio);
+    expect(f).toEqual({ tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 5, diasAposVencimento: undefined });
+    const datas = (diaFaturamento: number | null) => vencimentosPrevistos({ ...base, inicio: "2025-01-01", diaVencimento: 5, ajusteFinsDeSemana: "MANTER", ...f, diaFaturamento }, { hoje: "2027-02-01", quantidade: 2, aPartirDe: "2027-02-01" });
+    expect(datas(null)).toEqual(["2027-02-05", "2027-03-05"]);
+    expect(datas(1)).toEqual(["2027-02-05", "2027-03-05"]);
+  });
+  it("quem já escolheu o vencimento abre com o que escolheu; geração no dia 1 sem prazo são 30 dias", () => {
+    expect(vencimentoParaEditar({ ...vazio, tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 10, diaFaturamento: 1 })).toEqual({ tipoVencimento: "DIAS_APOS_FATURAMENTO", diaFixoMes: undefined, diasAposVencimento: 10 });
+    expect(vencimentoParaEditar({ ...vazio, diaFaturamento: 1 })).toEqual({ tipoVencimento: undefined, diaFixoMes: undefined, diasAposVencimento: 30 });
+  });
+  it("vencer no dia 5 com a geração no dia 25: a cobrança já sai vencida", () => {
+    expect(vencimentoFixoAntesDaGeracao("DIA_FIXO_MES", 5, "25")).toBe(true);
+    expect(vencimentoFixoAntesDaGeracao("DIA_FIXO_MES", 5, 1)).toBe(false);
+    expect(vencimentoFixoAntesDaGeracao("DIAS_APOS_FATURAMENTO", 5, 25)).toBe(false);
   });
 });
 
