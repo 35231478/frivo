@@ -126,16 +126,17 @@ async function montarCliente(props: any, permissoes: Permissoes = permissoesTota
 }
 
 describe("4. ficha do cliente: consulta, com Editar como ação", () => {
-  it("em consulta o cadastro aparece como texto — nenhum campo de digitação em Dados gerais, nada de Salvar", async () => {
+  it("em consulta, só os seis campos da Geral do Field se editam ali; o resto é texto, e nada de Salvar sem mudança", async () => {
     await montarCliente({ consulta: true });
     const ficha = $("[data-ficha-cliente]")!;
     expect(ficha).not.toBeNull();
-    // (cadastros iguais ao Field) só a escolha da imagem do cliente, que grava na hora, como no Field; contatos e locais
-    // são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
-    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").length).toBe(0);
+    // (cadastros iguais ao Field) nome, documento, telefone, celular, e-mail e observações (linha 112), e a imagem, que
+    // grava na hora; contatos e locais são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
+    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").map((e) => e.getAttribute("data-campo-cliente")))
+      .toEqual(["nome", "cpfCnpj", "telefone", "celular", "email", "observacoes"]);
     // e o formulário de Dados gerais não está na página (nem escondido): nada de campo de nome ou documento
     expect(caixa.querySelector('input[name="nome"], input[name="cpfCnpj"], select[name="tipoPessoa"]')).toBeNull();
-    expect(txt(ficha)).toContain("11.222.333/0001-81");
+    expect(($('[data-campo-cliente="cpfCnpj"]') as HTMLInputElement).value).toBe("11.222.333/0001-81");
     // Leva H: o ENDEREÇO PRINCIPAL (o do cadastro, numa linha) fica nos dados. Cadastros iguais ao Field (mudança
     // intencional): os locais de atendimento voltaram para a Geral, no bloco "Dados da localização"
     expect(txt(ficha)).toContain("Av. Brasil, 900 · Jardim América · São Paulo/SP · CEP 01430-000");
@@ -154,7 +155,7 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     await act(async () => { [...caixa.querySelectorAll("[data-abas-cliente] button")].find((b) => txt(b) === "Histórico")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
     // (cadastros iguais ao Field) as observações ficam em Dados do cliente, na Geral
-    expect(txt($('[data-campo-cliente="observacoes"]'))).toBe("Portaria fecha às 18h.");
+    expect(($('[data-campo-cliente="observacoes"]') as HTMLTextAreaElement).value).toBe("Portaria fecha às 18h.");
   });
 
   it("sem permissão de editar, a ficha não oferece Editar; o status é só um selo", async () => {
