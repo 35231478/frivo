@@ -640,6 +640,7 @@ model Empresa {
   emailTemplates          EmailTemplate[]
   emailLogs               EmailLog[]
   avisosParados           AvisoParado[]
+  conferenciaMudanca      ConferenciaMudanca[]
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
@@ -1396,6 +1397,24 @@ model AvisoParado {
   @@map("avisos_parados")
 }
 
+/// Conferência da mudança (Configurações): o total do sistema anterior, digitado por quem confere, para comparar com o do
+/// Frivo. Uma linha por item (lib/conferencia-mudanca/regras). Apagar a linha = item sem conferência.
+model ConferenciaMudanca {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  /// clientes, equipamentos, receberAberto, receberAberto:2027-02 (o mês), saldo:<id da conta>...
+  item           String
+  valor          Decimal  @db.Decimal(16, 2)
+  informadoPorId String?  @map("informado_por_id")
+  informadoEm    DateTime @default(now()) @map("informado_em")
+
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  informadoPor Usuario? @relation("ConferenciaMudancaPor", fields: [informadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, item])
+  @@map("conferencia_mudanca")
+}
+
 model EmailLog {
   id             String         @id @default(cuid())
   empresaId      String         @map("empresa_id")
@@ -1563,6 +1582,7 @@ model Usuario {
   anotacoesInternas            AnotacaoInterna[]
 
   importacoesFeitas    ImportacaoLote[]         @relation("LoteImportadoPor")
+  conferenciasMudanca ConferenciaMudanca[] @relation("ConferenciaMudancaPor")
   importacoesDesfeitas ImportacaoLote[]         @relation("LoteDesfeitoPor")
   conversaSetores      ConversaSetorAtendente[]
 
