@@ -1,6 +1,7 @@
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { NextRequest, NextResponse } from "next/server";
+import { erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { diaQueExiste } from "@/lib/validations";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
@@ -8,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { motivoSemConta, msgContaInativa } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoEncargosRecebimento } from "@/lib/financeiro/detalhe-lancamento";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
@@ -78,9 +79,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   // Conta obrigatória (pergunta 7): a escolhida; sem ela, a da própria conta (registrarRecebimento). Sem nenhuma, 400
   if (!contaBancaria.contaBancariaId) {
-    const daConta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { contaBancariaId: true } });
+    const daConta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { contaBancariaId: true, contaBancaria: { select: { nome: true, ativo: true } } } });
     const semConta = daConta && motivoSemConta("receber", daConta.contaBancariaId);
     if (semConta) return NextResponse.json({ erro: semConta }, { status: 400 });
+    if (daConta?.contaBancaria && !daConta.contaBancaria.ativo) return erroNoCampo("contaBancariaId", msgContaInativa(daConta.contaBancaria.nome));
   }
 
   try {

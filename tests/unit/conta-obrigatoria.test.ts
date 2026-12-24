@@ -82,10 +82,11 @@ describe("pergunta 7: onde a regra é usada (o mesmo campo e a mesma regra na te
     const tela = ler("components/financeiro/conta-receber-acoes.tsx");
     // A recuperação da perda (modal) ...
     expect(tela.match(/<CampoContaBancaria lado="receber" valor=\{contaBancariaId\} onChange=\{setContaBancariaId\} \/>/g)).toHaveLength(1);
-    expect(tela.match(/useState\(conta\.contaBancariaId \|\| conta\.contaPadraoId \|\| ""\)/g)).toHaveLength(1);
+    expect(tela.match(/useState\(contaSugerida\(conta\)\)/g)).toHaveLength(1);
     expect(tela).toContain('const semConta = modo === "RECUPERAR" ? motivoSemConta("receber", contaBancariaId) : null;');
     // ... e o recebimento (PR B do detalhe: o painel "Informar recebimento", comum ao receber e ao pagar)
-    expect(tela).toContain('contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || ""');
+    expect(tela).toContain("contaBancariaId: contaSugerida(conta) }");
+    expect(tela).toContain('(c.contaBancariaInativa ? "" : c.contaBancariaId) || c.contaPadraoId || ""');
     const painel = ler("components/financeiro/detalhe/painel-informar.tsx");
     expect(painel).toContain('<CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId}');
     expect(painel).toContain('const semConta = motivoSemConta(tipo === "receita" ? "receber" : "pagar", contaId);');
