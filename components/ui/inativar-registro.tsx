@@ -224,7 +224,7 @@ export function OpcaoInativarLogin({ email, marcado, onMarcar }: { email: string
   return (
     <label className="flex items-start gap-2 text-sm text-ink bg-surface-alt rounded-lg px-3 py-2" data-inativar-usuario>
       <input type="checkbox" checked={marcado} onChange={(e) => onMarcar(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600" />
-      <span>Também inativar o usuário de login <strong>{email}</strong> (ele perde o acesso ao sistema na hora).</span>
+      <span>Inativar também o login <strong>{email}</strong>. O acesso termina na hora.</span>
     </label>
   );
 }
