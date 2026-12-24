@@ -51,7 +51,7 @@ export interface ContaInadimplencia {
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
-  parte?: (v: number) => number;
+  parte?: (v: number, antes?: number) => number;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
@@ -113,7 +113,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const ate = diasAteVencimento(c.dataVencimento, agora);
     if (ate === null || ate >= 0) continue;
     const saldoConta = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
-    const saldo = c.parte ? c.parte(saldoConta) : saldoConta;
+    const saldo = c.parte ? c.parte(saldoConta, Number(c.valorRecebido ?? 0)) : saldoConta;
     if (saldo <= 0) continue;
     const dias = -ate;
     const venc = typeof c.dataVencimento === "string" ? c.dataVencimento : c.dataVencimento!.toISOString();
@@ -270,7 +270,7 @@ export interface ContaResolvidaBruta {
   dataVencimento: Date | string | null; dataRecebimento?: Date | string | null; perdaEm?: Date | string | null;
   /** A data da renegociação (a conta nova foi criada) */
   renegociadaEm?: Date | string | null;
-  parte?: (v: number) => number;
+  parte?: (v: number, antes?: number) => number;
 }
 
 export interface ContaResolvida {

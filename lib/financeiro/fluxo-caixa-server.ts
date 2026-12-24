@@ -17,10 +17,10 @@ import { idsDe } from "@/lib/leitura-direta";
 import { lerContasPagar, lerContasReceber } from "@/lib/financeiro/leitura-direta";
 import { origensDasContas } from "@/lib/financeiro/origem-contas-server";
 import { SEM_VALOR, listaDaUrl, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
-import { dividirPorCategoria, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
+import type { ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { mesDoFluxo, montarFluxoDiario, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { previsoesDeCompra } from "@/lib/compras/previsao-server";
-import { CONTA_EM_BRANCO, ehCompraPrevista, foraDosTotais } from "@/lib/financeiro/extrato";
+import { CONTA_EM_BRANCO, ehCompraPrevista } from "@/lib/financeiro/extrato";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO, anoDoFluxo, filtrosDasCategorias, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
@@ -82,11 +82,11 @@ export async function movimentosDoMensal(empresaId: string, ano: number, contasP
   ]);
   const previstos = daContas(todosPrevistos, e.escolhidas);
   const origens = origensDasContas(receber, pagar);
-  const dividir = async (itens: { m: MovimentoMensal; conta: ContaDoValor | null }[]) => (await dividirPelosRateios(empresaId, itens, db)).movimentos as MovimentoMensal[];
+  const dividir = async (itens: { m: MovimentoMensal; conta: ContaDoValor | null; baixa?: string }[]) => (await dividirPelosRateios(empresaId, itens, db)).movimentos as MovimentoMensal[];
   const [realizados, abertos] = await Promise.all([
     dividir(e.linhas.filter((l) => l.realizada && l.movimentaSaldo).map((l) => ({
       m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, linha: l.origem, origem: origemDaLinhaDoExtrato(l) },
-      conta: contaDaLinha(l),
+      conta: contaDaLinha(l), baixa: l.id,
     }))),
     dividir(previstos.map((l) => {
       const o = l.conta ? origens.get(`${l.conta.lista}:${l.conta.id}`) : { origem: l.origem, centroCustoId: l.centroCustoId ?? null };
