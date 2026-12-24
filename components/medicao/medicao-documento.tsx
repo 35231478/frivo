@@ -9,7 +9,8 @@ import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/co
 import { CorpoTabela, DOC, LinhaTotal, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
 import { enderecoEmLinha, quantidadesAlinhadas, valorSemMoeda } from "@/lib/orcamentos/proposta";
-import { aPagarDaFatura, baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
+import { aPagarDaFatura, textoAliquota, type CampoRetencao } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes, type ItemComRetencao } from "@/lib/financeiro/retencao-por-servico";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 interface ItemDoc {
@@ -49,7 +50,7 @@ export interface MedicaoDocumentoProps {
     assinaturaUrl?: string | null;
     dataAprovacao?: Date | string | null;
     nfNumero?: string | null;
-    itens: ItemDoc[];
+    itens: (ItemDoc & ItemComRetencao)[];
   } & Partial<Record<CampoRetencao, unknown>>;
   empresa: {
     nome: string;
@@ -102,7 +103,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
   const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
 
   // As retenções na fonte saem no documento: o boleto e a conta a receber vêm pelo valor já descontado delas
-  const ret = calcularRetencoes(baseRetencoes(medicao), retencoesDaMedicao(medicao));
+  const ret = detalharRetencoes(medicao);
   const liquido = n(medicao.valorLiquido);
   const pagar = aPagarDaFatura({ valorLiquido: liquido, valorRetencoes: n(medicao.valorRetencoes) || ret.total });
   const qtds = quantidadesAlinhadas(medicao.itens.map((it) => n(it.quantidade)));
@@ -128,7 +129,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
               <div className="pl-3" data-retencoes-documento>
                 {ret.linhas.map((l) => (
                   <LinhaTotal key={l.chave} valor={formatarMoeda(l.valor)}
-                    rotulo={`${l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} (${l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)`} />
+                    rotulo={`${l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} (${textoAliquota(l)})`} />
                 ))}
               </div>
             )}

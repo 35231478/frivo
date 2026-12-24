@@ -14,7 +14,8 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
-import { baseRetencoes, calcularRetencoes, naProporcao, retencoesDaMedicao, retencoesNaProporcao, type Proporcao } from "@/lib/financeiro/retencoes";
+import { calcularRetencoes, naProporcao, retencoesDaMedicao, retencoesNaProporcao, type Proporcao } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes, SELECT_ITEM_RETENCAO } from "@/lib/financeiro/retencao-por-servico";
 import {
   diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
@@ -54,7 +55,7 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
         select: {
           id: true, numero: true, valorTotal: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
-          itens: { select: { tipo: true, valorTotal: true } },
+          itens: { orderBy: { ordem: "asc" }, select: SELECT_ITEM_RETENCAO },
         },
       },
     },
@@ -81,7 +82,7 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
     if (dia < dias.de || dia > dias.ate) continue;
     if (m) vistas.add(m.id);
     // Fatura: as retenções da medição; receita avulsa: as da conta, sobre o valor da nota
-    const cheias = m ? calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m))
+    const cheias = m ? detalharRetencoes(m)
       : c.valorBruto != null ? calcularRetencoes(Number(c.valorBruto), retencoesDaMedicao(c)) : null;
     if (!cheias?.linhas.length) continue;
     const valem = parcelasQueValem(c);

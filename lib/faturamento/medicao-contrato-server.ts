@@ -462,8 +462,8 @@ async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<Result
         valorTotal, descontoValor, valorLiquido, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
         tokenPublico: crypto.randomUUID(),
         itens: {
-          create: itens.map((it) => ({
-            tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
+          create: itens.map((it, k) => ({
+            ...ret.itens[k], tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
             orcamentoId: it.orcamentoId ?? null, ordemServicoId: it.ordemServicoId ?? null, servicoId: it.servicoId ?? null, ordem: it.ordem,
             produtoId: it.produtoId ?? null, osItemId: it.osItemId ?? null,
           })),

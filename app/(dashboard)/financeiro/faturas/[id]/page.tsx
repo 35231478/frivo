@@ -19,6 +19,8 @@ import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
 import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, bloqueioRetencoesDaFatura, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { municipiosDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
@@ -95,7 +97,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
   const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
-  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida, contaPadraoId, cobrancas] = await Promise.all([
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida, contaPadraoId, cobrancas, doCadastro] = await Promise.all([
     // ISS por município: o serviço de cada item pela regra do município de incidência (cidade fora da tabela = o cadastro)
     municipiosDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
@@ -117,6 +119,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       where: { AND: [{ empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, cobrancasDaMedicao(medicao.id)] },
       select: { id: true, status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, valor: true, valorRecebido: true },
     }),
+    // O que cada serviço da fatura retém pelo cadastro de hoje (a mesma conta da fatura nova)
+    retencoesHerdadas(empresaId, {
+      valorTotal: Number(medicao.valorTotal), valorLiquido: Number(medicao.valorLiquido), linhas: medicao.itens.map((i) => ({ ...i, valorTotal: Number(i.valorTotal) })),
+    }, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
   ]);
   // FX-20: a conta de recebimento das cobranças, quando é uma só; senão, a padrão da empresa
   const contasDasCobrancas = new Set(vivas.map((c) => c.contaBancariaId));
@@ -217,6 +223,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           base={baseRetencoes(medicao)}
           liquido={Number(medicao.valorLiquido)}
           gravadas={retencoesDaMedicao(medicao)}
+          atual={detalharRetencoes(medicao)}
+          porServico={doCadastro.mista ? doCadastro.detalhe : null}
           sugestao={sugestaoComRegra(
             retencoesDosServicos(
               medicao.itens.map((i, k) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico ? servicoNaIncidencia(i.servico, regrasIss[k]) : null })),

@@ -183,10 +183,10 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
     expect(Number((await prisma.contaReceber.findFirst({ where: { medicaoId: med.id } })).valor)).toBe(800);
   });
 
-  it("ISS sem alíquota no serviço usa a da empresa; item sem serviço na mesma fatura deixa a retenção de fora (regra do Faturar)", async () => {
+  it("ISS sem alíquota no serviço usa a da empresa; na mesma fatura, só o contrato do serviço que retém tem retenção", async () => {
     // c3: um contrato só, ISS da empresa (3% de 2.000 = 60)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c3", numero: "CT-ISS", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 2000, servicoId: "sIssEmp", dataInicio: new Date("2026-11-01T00:00:00Z") } });
-    // c4: um contrato com serviço que retém + outro sem serviço → a retenção não vale para a fatura inteira
+    // c4: um contrato com serviço que retém + outro sem serviço → só o primeiro retém (5% + 1,5% de 1.000)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 1000, servicoId: "sRet", dataInicio: new Date("2026-11-01T00:00:00Z") } });
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H2", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 500, dataInicio: new Date("2026-11-01T00:00:00Z") } });
     expect((await gerarMes(12)).status).toBe(200);
@@ -196,7 +196,7 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
     expect(h.itens.map((i: any) => [i.descricao, i.servicoId]).sort()).toEqual([
       ["Contrato CT-H1 — mensalidade", "sRet"], ["Contrato CT-H2 — mensalidade", null],
     ]);
-    expect([h.retIssAliquota, h.retIrAliquota, Number(h.valorRetencoes)]).toEqual([null, null, 0]);
+    expect([h.retIssAliquota, h.retIrAliquota, Number(h.valorRetencoes)]).toEqual([null, null, 65]);
     // Os dois com o mesmo serviço: vale de novo (65 + 32,50)
     await prisma.contrato.updateMany({ where: { numero: "CT-H2" }, data: { servicoId: "sRet" } });
     await chamar("medicoes/[id]/acao", "POST", { id: h.id }, { acao: "CANCELAR" });

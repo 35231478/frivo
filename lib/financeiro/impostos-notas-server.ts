@@ -10,6 +10,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { RETENCOES } from "@/lib/financeiro/retencoes";
+import { SELECT_ITEM_RETENCAO } from "@/lib/financeiro/retencao-por-servico";
 import {
   federaisDaNota, federaisPorItem, filtroIssDaUrl, montarImpostosNotas, situacaoNotaDaUrl, type Federais, type NotaImpostosEntrada,
 } from "@/lib/financeiro/impostos-notas";
@@ -33,8 +34,8 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
       itens: { select: { medicaoItemId: true } },
       medicao: {
         select: {
-          id: true, numero: true, avulsa: true, empresaId: true, valorTotal: true, valorLiquido: true, ...ALIQUOTAS,
-          itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, valorTotal: true } },
+          id: true, numero: true, avulsa: true, empresaId: true, valorTotal: true, valorLiquido: true, valorRetencoes: true, ...ALIQUOTAS,
+          itens: { orderBy: { ordem: "asc" }, select: { id: true, ...SELECT_ITEM_RETENCAO } },
         },
       },
     },
@@ -47,8 +48,8 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
     if (m) {
       if (!porFatura.has(m.id)) {
         porFatura.set(m.id, federaisPorItem({
-          valorTotal: Number(m.valorTotal), valorLiquido: Number(m.valorLiquido),
-          itens: m.itens.map((i) => ({ id: i.id, tipo: i.tipo, valorTotal: Number(i.valorTotal) })),
+          valorTotal: Number(m.valorTotal), valorLiquido: Number(m.valorLiquido), valorRetencoes: Number(m.valorRetencoes),
+          itens: m.itens.map((i) => ({ ...i, valorTotal: Number(i.valorTotal) })),
           retencoes: Object.fromEntries(RETENCOES.map((r) => [r.campo, m[r.campo] == null ? null : Number(m[r.campo])])),
         }));
       }

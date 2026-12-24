@@ -119,6 +119,8 @@ O mesmo acontece com a nota ainda na prefeitura (Em transmissão).
 
 **Recomendação:** a emissão deve usar as retenções gravadas na fatura (ISS retido e alíquota), como faz o Conta Azul, que leva para a nota as retenções do lançamento. O cadastro do serviço continua só sugerindo ao montar a fatura. Com o F-3, a fatura não muda mais depois de a nota sair, então a divergência fica restrita ao momento da emissão.
 
+**Corrigido (mês de quem emite nota, 24/12):** cada serviço retém o seu na fatura, na conta a receber, na nota e nos relatórios (`lib/financeiro/retencao-por-servico.ts`). A retenção mudada à mão na fatura também vai para a nota.
+
 ### Leve — "Gerar URL" do webhook em duas abas
 
 **Onde:** `lib/nfse/webhook-server.ts` (linhas 67–84).
