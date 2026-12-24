@@ -12,6 +12,7 @@
  * Tudo por empresaId. Gravar pede Estoque › Gerenciar e "Controlar estoque do veículo" ligado (quem chama confere a
  * permissão; a configuração é conferida aqui).
  */
+import { codigoDoProduto, type CodigoVisto } from "@/lib/produtos/codigo";
 import type { Prisma } from "@prisma/client";
 import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
@@ -78,7 +79,7 @@ export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComE
 }
 
 export interface ItemDoVeiculo {
-  produtoId: string; codigo: number | null; nome: string; unidade: string; ativo: boolean;
+  produtoId: string; codigo: CodigoVisto; nome: string; unidade: string; ativo: boolean;
   /** null = sem contagem aprovada do veículo: o saldo não é conhecido */
   saldo: number | null;
   contadoEm: Date | null;
@@ -118,7 +119,7 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
   const [produtos, pessoas] = await Promise.all([
     prisma.produto.findMany({
       where: { empresaId, id: { in: [...ids] } }, orderBy: { nome: "asc" },
-      select: { id: true, codigo: true, nome: true, unidade: true, ativo: true, saldo: true },
+      select: { id: true, codigo: true, sku: true, nome: true, unidade: true, ativo: true, saldo: true },
     }),
     prisma.usuario.findMany({
       where: { empresaId, id: { in: [...new Set(recentes.map((r) => r.criadoPorId).filter((x): x is string => !!x))] } },
@@ -133,7 +134,7 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
     const voltou = transf.filter((t) => t.produtoId === p.id && depois(t.criadoEm) && Number(t.quantidade) < 0).reduce((s, t) => s - Number(t.quantidade), 0);
     const usado = usos.filter((u) => u.produtoId === p.id && depois(u.criadoEm)).reduce((s, u) => s + Number(u.quantidade), 0);
     return {
-      produtoId: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, ativo: p.ativo,
+      produtoId: p.id, codigo: codigoDoProduto(p), nome: p.nome, unidade: p.unidade, ativo: p.ativo,
       saldo: saldos.get(p.id) ?? null, contadoEm: base?.em ?? null,
       entrou, saiu: arred(voltou + usado), saldoEmpresa: Number(p.saldo),
     };

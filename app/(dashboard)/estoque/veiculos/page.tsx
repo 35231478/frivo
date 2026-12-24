@@ -1,3 +1,4 @@
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -127,8 +128,8 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
   const produtosIda: ProdutoTransferencia[] = podeTransferir
     ? (await prisma.produto.findMany({
       where: { empresaId: u.empresaId, ativo: true, controlaEstoque: true }, orderBy: { nome: "asc" },
-      select: { id: true, codigo: true, nome: true, unidade: true, saldo: true },
-    })).map((p) => ({ id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), saldoVeiculo: itens.find((i) => i.produtoId === p.id)?.saldo ?? null }))
+      select: { id: true, codigo: true, sku: true, nome: true, unidade: true, saldo: true },
+    })).map((p) => ({ id: p.id, codigo: codigoDoProduto(p), nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), saldoVeiculo: itens.find((i) => i.produtoId === p.id)?.saldo ?? null }))
     : [];
   const produtosVolta: ProdutoTransferencia[] = itens
     .filter((i) => i.saldo == null || i.saldo > 0)

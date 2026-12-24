@@ -10,6 +10,7 @@
  * contagem volta para quem conta, só com esses) → aprovado vira AJUSTE de origem Inventário no razão. Cancelar: antes
  * de aprovar tudo.
  */
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { z } from "zod";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { arred, CASAS, numeroBr, temAteTresCasas } from "@/lib/estoque/regras";
@@ -159,7 +160,7 @@ export function resumoConferencia(itens: ItemConferencia[]) {
   return { contados, naoContados, iguais, sobras, faltas, semCusto, valorSobra: r2(valorSobra), valorFalta: r2(valorFalta), valorLiquido: r2(valorSobra + valorFalta) };
 }
 
-interface LinhaDoResumo extends ItemConferencia { codigo: number | null; nome: string; unidade: string; diferenca: number | null; valor: number | null; situacao: SituacaoItem }
+interface LinhaDoResumo extends ItemConferencia { codigo: CodigoVisto; nome: string; unidade: string; diferenca: number | null; valor: number | null; situacao: SituacaoItem }
 
 /** O que o ajuste do produto diz no resumo e na planilha */
 export const situacaoDoAjuste = (l: Pick<LinhaDoResumo, "quantidade" | "diferenca" | "situacao">) =>

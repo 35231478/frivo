@@ -1,5 +1,6 @@
 "use client";
 
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
@@ -15,7 +16,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 export type Sentido = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
-export interface ProdutoTransferencia { id: string; nome: string; codigo: number | null; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null }
+export interface ProdutoTransferencia { id: string; nome: string; codigo: CodigoVisto; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null }
 
 const SENTIDOS: { id: Sentido; label: string }[] = [
   { id: "PARA_VEICULO", label: "Almoxarifado → veículo" },

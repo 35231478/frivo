@@ -6,11 +6,13 @@
  * recontado no meio). Recontar o mesmo produto substitui o da fila (vale o último).
  */
 import { numeroDigitado } from "@/lib/forms/erros";
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 
 export interface ItemParaContar {
   produtoId: string;
   nome: string;
-  codigo: number | null;
+  /** O código à vista: o SKU ou, sem ele, o número do produto */
+  codigo: CodigoVisto;
   gtin: string | null;
   unidade: string;
   /** O que o servidor já tem (null = não contado) */
@@ -44,18 +46,21 @@ export const quantidadeVista = (i: ItemParaContar, fila: Fila): number | null =>
 
 const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+/** O SKU por um pedaço; o número do produto só inteiro (“1” não traz o 10, o 11 e o 21) */
+const codigoBate = (codigo: CodigoVisto, t: string) => (typeof codigo === "string" ? sem(codigo).includes(t) : codigo != null && String(codigo) === t);
+
 /** Busca na lista por nome (sem acento, cada palavra), código ou código de barras */
 export function filtrarItens(itens: ItemParaContar[], q: string): ItemParaContar[] {
   const t = sem(q);
   if (!t) return itens;
   const palavras = t.split(/\s+/);
-  return itens.filter((i) => i.gtin === q.trim() || String(i.codigo ?? "") === t || palavras.every((p) => sem(i.nome).includes(p)));
+  return itens.filter((i) => i.gtin === q.trim() || codigoBate(i.codigo, t) || palavras.every((p) => sem(i.nome).includes(p)));
 }
 
 /** O item lido pelo código de barras (ou digitado): pelo GTIN, ou pelo código do produto */
 export const itemDoCodigo = (itens: ItemParaContar[], lido: string) => {
   const t = lido.trim();
-  return itens.find((i) => i.gtin && i.gtin === t) ?? itens.find((i) => i.codigo != null && String(i.codigo) === t) ?? null;
+  return itens.find((i) => i.gtin && i.gtin === t) ?? itens.find((i) => i.codigo != null && sem(String(i.codigo)) === sem(t)) ?? null;
 };
 
 /** O próximo a contar depois de `atual`, na ordem da lista (dá a volta); null = todos contados */
