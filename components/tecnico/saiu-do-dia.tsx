@@ -1,11 +1,12 @@
 "use client";
 
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { DICA_GRAVACOES_DE_OUTRO, gravacoesDeOutros, textoGravacoesDeOutro, type GravacoesDeOutro } from "@/lib/tecnico/offline/outros-no-aparelho";
-import { chaveDiaBR, chaveHojeBR, horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import {
   CHAVE_SAIDAS, dicaOutroAparelho, dispensarSaida, juntarSaidas, textoOutroAparelho, textoSaida, type FaixasSaida, type SaidaDoDia,
 } from "@/lib/tecnico/saiu-do-dia";
@@ -68,7 +69,7 @@ export function AvisoOutroAparelho({ outro }: { outro: { pendentes: number; em: 
     setVisto(outro!.em);
     await motor?.banco.gravar(CHAVE_VISTO, outro!.em).catch(() => {});
   }
-  const quando = (iso: string) => `${chaveDiaBR(iso) === chaveHojeBR() ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`;
+  const quando = (iso: string) => `${chaveDiaBR(iso) === chaveDiaBR(agoraMs()) ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`;
   // Varredura g1-57: aviso neutro (é informação, não falha), sem ícone e curto; o resto no (i)
   return (
     <div role="alert" className="rounded-card bg-surface-alt border border-surface-border pl-4 pr-1 py-1 flex items-center gap-2" data-outro-aparelho={outro.pendentes}>

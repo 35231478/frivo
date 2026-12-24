@@ -19,7 +19,7 @@ Prints com dados fictícios em `docs/prints/projetos-o3-custo-real/`, a 390 px e
 
 | Grupo | De onde vem |
 |---|---|
-| Material | **O que saiu do estoque para as OS da obra** (o razão do Estoque: saídas − estornos), valorizado pelo **custo de compra na data da saída** (o último custo de compra até aquele momento, a regra única do Estoque) |
+| Material | **O que saiu do estoque para as OS da obra** (o razão do Estoque: saídas − estornos), valorizado pelo **custo médio do estoque na hora da saída** (`lib/estoque/custo-na-data`, a regra única do Estoque desde 24/12/2026; antes, o último custo de compra) |
 | | **Os itens das notas de compra lançadas ligados à obra que NÃO entraram no estoque**: sem produto, produto que não controla estoque, ou o Estoque desligado |
 | | As despesas de campo aprovadas de categoria Material (compradas em campo) |
 | Mão de obra | As horas das atividades das OS da obra × o custo por hora real de quem trabalhou |
@@ -187,7 +187,7 @@ depois de Recalcular.
 
 ## Decisões de produto (para o dono confirmar)
 
-1. **O material de estoque conta quando sai para a OS da obra,** pelo último custo de compra na data da saída, e não
+1. **O material de estoque conta quando sai para a OS da obra,** pelo custo médio na hora da saída, e não
    quando a nota chega. A nota ligada à obra só conta o que não passou pelo estoque. O que ficou no estoque não é custo
    da obra.
 2. **As horas contam do início à conclusão da atividade, sem as pausas, no máximo 10 h por dia.** Todos da atividade com

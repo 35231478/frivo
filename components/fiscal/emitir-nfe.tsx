@@ -7,9 +7,10 @@
  * com o atalho para corrigir. Depois de enviada, acompanha a situação (consulta) e, com falha, envia de novo com o
  * mesmo número.
  */
+import { aVista } from "@/components/ui/a-vista";
 import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { LinkSePode } from "@/components/ui/link-se-pode";
+import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -198,7 +201,7 @@ export function ListaPendencias({ pendencias, aoCompletar }: { pendencias: Pende
           <li key={i} className="text-sm text-atencao-texto">
             {p.texto}
             {clienteDaPendencia(p) && aoCompletar ? <> <CompletarCliente clienteId={clienteDaPendencia(p)!} aoSalvar={aoCompletar} className="underline font-semibold" /></>
-              : p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
+              : p.link && <> <LinkSePode semAcesso={null} href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</LinkSePode></>}
           </li>
         ))}
       </ul>
@@ -317,7 +320,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     <Modal aberto={aberto} onFechar={onFechar} titulo="Emitir NF-e de produto" tamanho="lg">
       <div className="space-y-4" data-emitir-nfe={origem.tipo}>
         {!proposta && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Montando a nota…</p>}
-        {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-nfe>{erro}</div>}
+        {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-nfe>{erro}</div>}
 
         {proposta && acompanhamento.nota && (
           <>
@@ -460,7 +463,14 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
  * As NF-e de uma origem (na aba Cobrança do orçamento e no detalhe da receita): a situação da última, o botão de emitir quando ainda não há
  * nota e o histórico das canceladas.
  */
-export function NfeDaOrigem({ origem, abrirEmissao = false }: { origem: OrigemNfeTela; /** Abre a emissão ao carregar, uma vez ("Salvar e emitir nota fiscal") */ abrirEmissao?: boolean }) {
+export function NfeDaOrigem({ origem, abrirEmissao = false, daFatura = false }: {
+  origem: OrigemNfeTela;
+  /** Abre a emissão ao carregar, uma vez ("Salvar e emitir nota fiscal") */
+  abrirEmissao?: boolean;
+  /** Na fatura da venda de produtos: o "Emitir nota" do próximo passo abre esta emissão, e a nota emitida relê a fatura */
+  daFatura?: boolean;
+}) {
+  const router = useRouter();
   const [notas, setNotas] = useState<NotaNfeTela[] | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [aberto, setAberto] = useState(false);
@@ -482,6 +492,26 @@ export function NfeDaOrigem({ origem, abrirEmissao = false }: { origem: OrigemNf
     abriu.current = true;
     if (!atual) setAberto(true);
   }, [abrirEmissao, notas, atual]);
+  const [pedido, setPedido] = useState(false);
+  useEffect(() => {
+    if (!daFatura) return;
+    const pedir = () => setPedido(true);
+    window.addEventListener(EVENTO_EMITIR_NOTA, pedir);
+    return () => window.removeEventListener(EVENTO_EMITIR_NOTA, pedir);
+  }, [daFatura]);
+  useEffect(() => {
+    if (!pedido || !notas) return;
+    setPedido(false);
+    if (!atual) setAberto(true);
+  }, [pedido, notas, atual]);
+  // A situação, a linha do tempo e o próximo passo da fatura são do servidor: a nota que muda relê a página
+  const situacao = notas ? notas.map((n) => `${n.id}:${n.status}`).join("|") : null;
+  const anterior = useRef<string | null>(null);
+  useEffect(() => {
+    if (!daFatura || situacao === null) return;
+    if (anterior.current !== null && anterior.current !== situacao) router.refresh();
+    anterior.current = situacao;
+  }, [daFatura, situacao, router]);
   const acompanhamento = useNotaNfe(atual, () => void carregar());
   return (
     <div className="space-y-3" data-nfe-origem={origem.tipo}>

@@ -28,7 +28,7 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
-    include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" } } },
+    include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" }, include: { servico: { select: { retInss: true } } } } },
   });
   if (!medicao) notFound();
   // SEG-12: cancelada, a impressão também mostra só "cancelado"

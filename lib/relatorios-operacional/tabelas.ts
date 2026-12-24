@@ -202,14 +202,14 @@ const COLUNAS_VEICULO = [{ titulo: "Placa", largura: 14 }, { titulo: "Modelo", l
 const comKm = (l: readonly { km?: number | null }[]) => l.some((v) => v.km !== undefined);
 const colunasVeiculo = (km: boolean) => [...COLUNAS_VEICULO, ...(km ? [{ titulo: "Km rodados", tipo: "numero" as const }] : [])];
 /** A situação do veículo no período, como nos cartões */
-export const situacaoVeiculo = (v: Pick<LinhaVeiculoRelatorio, "usado" | "status">) => (v.usado ? "Em uso" : v.status === "MANUTENCAO" ? "Em manutenção" : "Sem uso");
+export const situacaoVeiculo = (v: Pick<LinhaVeiculoRelatorio, "usado" | "status">) => (v.usado ? "Em uso" : v.status === "MANUTENCAO" ? "Em manutenção" : "Disponível");
 const linhaVeiculo = (v: LinhaVeiculoRelatorio) => ({ celulas: [v.placa, v.modelo, situacaoVeiculo(v), v.dias, textoHorasMin(v.horas), ...(v.km !== undefined ? [v.km ?? ""] : [])] });
 
 export function secoesVeiculos(p: PainelVeiculos): SecaoTabela[] {
   return [
     {
       titulo: "Veículos no período", colunas: [{ titulo: "" }, { titulo: "Veículos", tipo: "numero" }],
-      linhas: [...([["Em uso", p.emUso], ["Sem uso", p.parados], ["Em manutenção", p.manutencao]] as const).map(([r, v]) => ({ celulas: [r, v] })), { celulas: ["Total", p.total], estilo: "total" as const }],
+      linhas: [...([["Em uso", p.emUso], ["Disponíveis", p.parados], ["Em manutenção", p.manutencao]] as const).map(([r, v]) => ({ celulas: [r, v] })), { celulas: ["Total", p.total], estilo: "total" as const }],
     },
     {
       titulo: "Uso por veículo", vazio: VAZIO, colunas: colunasVeiculo(comKm(p.veiculos)),

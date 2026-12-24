@@ -1,11 +1,13 @@
 "use client";
 
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 /**
  * NOVA MOVIMENTAÇÃO em tela cheia, no padrão do Conta Azul: primeiro os Dados (tipo, data e hora, local e motivo), depois
  * os Produtos, um ou mais. Salvar volta para a tela de onde a pessoa veio, com o aviso. EDITAR usa os mesmos campos numa
  * página só: uma movimentação é de um produto, e o tipo e o produto não mudam.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -19,6 +21,7 @@ import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputHora } from "@/components/ui/input-hora";
 import { Select } from "@/components/ui/select";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Stepper } from "@/components/ui/stepper";
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,7 +42,7 @@ interface Saldos { unidade: string; controlaEstoque: boolean; locais: SaldoNoLoc
 
 export interface EdicaoTela {
   id: string; tipo: TipoManual; dia: string; hora: string; localId: string; paraLocalId: string | null; observacao: string; quantidade: number; custo: number | null;
-  produto: { id: string; nome: string; codigo: number | null; unidade: string };
+  produto: { id: string; nome: string; codigo: CodigoVisto; unidade: string };
 }
 
 const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";
@@ -177,7 +180,9 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
       <FormField label={exigeMotivo(tipo) ? "Motivo" : "Observação"} name="observacao" required={exigeMotivo(tipo)}>
         <Textarea rows={2} maxLength={500} value={observacao} onChange={(e) => setObservacao(e.target.value)} data-observacao />
       </FormField>
-      {transferencia && locais.filter((l) => l.ativo).length < 2 && <p className="text-sm text-atencao-texto" role="status">Só há um local de estoque. Crie outro em Configurações › Locais de estoque.</p>}
+      {transferencia && locais.filter((l) => l.ativo).length < 2 && <p className="text-sm text-atencao-texto" role="status" data-um-local>
+        Só há um local de estoque. Outro se cria em <Link prefetch={false} href="/configuracoes/locais-estoque" className="font-semibold text-primary-600 hover:underline">Locais de estoque</Link>; os veículos entram em <Link prefetch={false} href={hrefSecaoConfig("materiais-campo")} className="font-semibold text-primary-600 hover:underline">Conferência e estoque</Link>.
+      </p>}
     </section>
   );
 

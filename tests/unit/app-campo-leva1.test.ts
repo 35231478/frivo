@@ -213,6 +213,7 @@ describe("catálogo no aparelho", () => {
     expect(buscarNoCatalogo(C, "capacitor 45").map((p) => p.id)).toEqual(["p2"]);
     expect(buscarNoCatalogo(C, "VALVULA").map((p) => p.id)).toEqual(["p4"]);
     expect(buscarNoCatalogo(C, "115").map((p) => p.id)).toEqual(["p3"]);
+    expect(buscarNoCatalogo([...C, { id: "s", codigo: "CAP-35", nome: "Capacitor 35", unidade: "un" }], "cap-35").map((p) => p.id)).toEqual(["s"]);
     expect(buscarNoCatalogo(C, "  ")).toEqual([]);
     expect(buscarNoCatalogo(C, "inexistente")).toEqual([]);
   });

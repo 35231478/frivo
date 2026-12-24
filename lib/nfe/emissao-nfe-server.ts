@@ -10,11 +10,13 @@
  *  - consultarNfeProduto: pergunta a situação ao PlugNotas e grava (número, chave, protocolo, motivo);
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
+import { juntarAjuda } from "@/lib/nfe/arquivos-nfe";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { atualizarEventosPendentes } from "@/lib/nfe/eventos-nfe-server";
+import { concluirFaturaDaNfe } from "@/lib/nfe/fatura-da-nfe-server";
 import { hrefAbaNfeProduto, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
@@ -24,6 +26,7 @@ import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { finalidadeDaNatureza, formatarNcm, tributacaoDoItem, type NaturezaDaRegra } from "@/lib/nfe/fiscal-produto";
 import { garantirNaturezas, regrasDaEmpresa } from "@/lib/nfe/fiscal-produto-server";
 import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
+import { valorDesconto } from "@/lib/orcamentos/calculo";
 import { naturezaSugerida } from "@/lib/nfe/natureza-sugerida";
 import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
@@ -57,6 +60,10 @@ type LinhaOrcamento = { id: string; produtoId: string | null; descricao: string;
 
 /* ───────── Carregar a origem ───────── */
 
+/** O desconto dos produtos em R$: na venda ele fica gravado como foi digitado, em R$ ou em % */
+const SELECT_DESCONTO = { descontoProdutos: true, tipoDescontoProdutos: true } as const;
+const descontoDe = (o: { descontoProdutos: unknown; tipoDescontoProdutos: "VALOR" | "PERCENTUAL"; produtos: { valorTotal: unknown }[] }) =>
+  valorDesconto(o.produtos.reduce((soma, p) => soma + Number(p.valorTotal), 0), o.descontoProdutos, o.tipoDescontoProdutos);
 /** O frete digitado na venda: a nota já vem com ele. O desconto dos produtos também (a nota soma o que a venda cobra) */
 const freteDe = (despesas: { valorTotal: unknown }[]) => despesas.reduce((s, d) => s + Number(d.valorTotal), 0);
 
@@ -64,13 +71,13 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   if (origem.tipo === "ORCAMENTO") {
     const o = await prisma.orcamento.findFirst({
       where: { id: origem.id, empresaId },
-      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
+      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, ...SELECT_DESCONTO, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
     });
     if (!o) throw new ErroNfe("Orçamento não encontrado. Atualize a página.", 404);
     if (o.status !== "APROVADO" && o.status !== "CONVERTIDA") throw new ErroNfe("A NF-e sai do orçamento aprovado. Aprove o orçamento antes.", 422);
     return {
       rotulo: `Orçamento ${o.codigo}`, cliente: o.cliente as ClienteCarga, linhas: o.produtos as LinhaOrcamento[], linhasDaOrigem: true,
-      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), desconto: Number(o.descontoProdutos), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
+      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), desconto: descontoDe(o), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
       link: `/orcamentos/${o.id}`,
     };
   }
@@ -79,7 +86,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorBruto: true, formaPagamento: true, lancamentoId: true,
       cliente: { select: SELECT_CLIENTE },
-      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
+      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, ...SELECT_DESCONTO, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
     },
   });
   if (!c) throw new ErroNfe("Receita não encontrada. Atualize a página.", 404);
@@ -89,7 +96,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   return {
     rotulo: `Receita ${c.numero}`, cliente: c.cliente as ClienteCarga, linhas: (doOrcamento ? c.orcamento!.produtos : []) as LinhaOrcamento[],
     linhasDaOrigem: doOrcamento, formaPagamento: c.formaPagamento as string | null, valorReceita: Number(c.valorBruto ?? c.valor),
-    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, desconto: doOrcamento ? Number(c.orcamento!.descontoProdutos) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
+    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, desconto: doOrcamento ? descontoDe(c.orcamento!) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
   };
 }
 
@@ -475,7 +482,8 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
   }
   const status = statusDoResumo(resumo);
   const txt = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
-  const mensagem = mensagemLimpa(txt(resumo?.mensagem));
+  // A rejeição da SEFAZ vem em linguagem de sistema; o PlugNotas manda junto, quando tem, como se resolve
+  const mensagem = juntarAjuda(mensagemLimpa(txt(resumo?.mensagem)), mensagemLimpa(txt(resumo?.mensagemAjuda)));
   // Não achada pelo nosso id depois de um envio sem resposta: não chegou. Volta como falha, para enviar de novo
   const naoChegou = !resumo && nota.status === "ENVIANDO" && !nota.plugnotasId;
   const novo: StatusNfe = naoChegou ? "REJEITADO" : status ?? (nota.status as StatusNfe);
@@ -492,6 +500,8 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
       ...(mudou ? { eventos: { create: { usuarioId, tipo: "STATUS", status: novo, mensagem: mensagem || null } } } : {}),
     },
   });
+  // A venda só de produtos: a fatura fica com a nota emitida. Falha aqui não derruba a consulta
+  if (mudou && novo === "CONCLUIDO") await concluirFaturaDaNfe(nota.id).catch((e) => console.error("[nfe] concluir a fatura da nota", nota.id, e));
   return prisma.notaFiscalProduto.findUniqueOrThrow({ where: { id: nota.id }, select: SELECT_NOTA });
 }
 

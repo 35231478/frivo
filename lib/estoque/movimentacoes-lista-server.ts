@@ -1,3 +1,4 @@
+import { codigoDoProduto, type CodigoVisto } from "@/lib/produtos/codigo";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +12,7 @@ import { ORIGEM_MANUAL } from "@/lib/estoque/veiculos-server";
 
 /** MOVIMENTAÇÕES MANUAIS (padrão Conta Azul): o que foi lançado à mão, num período, com a transferência no meio. */
 export interface LinhaManual {
-  id: string; tipo: TipoManual; data: Date; produtoId: string; produto: string; codigo: number | null; unidade: string;
+  id: string; tipo: TipoManual; data: Date; produtoId: string; produto: string; codigo: CodigoVisto; unidade: string;
   /** Com sinal na entrada, na saída e no ajuste; positiva na transferência */
   quantidade: number;
   /** Só para quem vê custo de compra */
@@ -65,7 +66,7 @@ export async function listarManuais(empresaId: string, sp: ParamsUrl, { comCusto
 
 async function montar(empresaId: string, chaves: Chave[], nomes: Awaited<ReturnType<typeof nomesDosLocais>>, comCusto: boolean): Promise<LinhaManual[]> {
   const ids = (f: FonteManual) => chaves.filter((c) => c.fonte === f).map((c) => c.id);
-  const produto = { select: { nome: true, codigo: true, unidade: true } } satisfies Prisma.ProdutoDefaultArgs;
+  const produto = { select: { nome: true, codigo: true, sku: true, unidade: true } } satisfies Prisma.ProdutoDefaultArgs;
   const [movs, locs, veis] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({ where: { empresaId, id: { in: ids("mov") } }, include: { produto, usuario: { select: { nome: true } } } }),
     prisma.estoqueTransferenciaLocal.findMany({ where: { empresaId, id: { in: ids("loc") } }, include: { produto } }),
@@ -74,7 +75,7 @@ async function montar(empresaId: string, chaves: Chave[], nomes: Awaited<ReturnT
   const quem = [...new Set([...locs, ...veis].map((t) => t.criadoPorId).filter((x): x is string => !!x))];
   const pessoas = new Map((quem.length ? await prisma.usuario.findMany({ where: { empresaId, id: { in: quem } }, select: { id: true, nome: true } }) : []).map((p) => [p.id, p.nome]));
   const porId = new Map<string, LinhaManual>();
-  const comum = (t: { produtoId: string; produto: { nome: string; codigo: number | null; unidade: string } }) => ({ produtoId: t.produtoId, produto: t.produto.nome, codigo: t.produto.codigo, unidade: t.produto.unidade });
+  const comum = (t: { produtoId: string; produto: { nome: string; codigo: number | null; sku: string | null; unidade: string } }) => ({ produtoId: t.produtoId, produto: t.produto.nome, codigo: codigoDoProduto(t.produto), unidade: t.produto.unidade });
   for (const m of movs) {
     const quantidade = arred(Number(m.quantidade));
     porId.set(`mov${m.id}`, {
@@ -103,6 +104,6 @@ export async function manualParaEditar(empresaId: string, idTela: string) {
   return {
     id: idTela, tipo: m.tipo, data: m.data, localId: m.localId ?? nomes.principalId, paraLocalId: m.tipo === "TRANSFERENCIA" ? m.paraLocalId ?? nomes.principalId : null,
     observacao: semPrefixo(m.observacao) ?? "", quantidade: Math.abs(m.quantidade), custo: m.custo,
-    produto: { id: m.produtoId, nome: m.produto.nome, codigo: m.produto.codigo, unidade: m.produto.unidade },
+    produto: { id: m.produtoId, nome: m.produto.nome, codigo: codigoDoProduto(m.produto), unidade: m.produto.unidade },
   };
 }

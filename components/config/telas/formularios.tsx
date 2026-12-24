@@ -17,8 +17,10 @@ import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista, MaisAcoes } from "@/compon
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { CampoBusca, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
-import { semAcento, TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { proximaOrdem, semAcento, TAMANHO_OPERACIONAL, type Ordem } from "@/lib/listagem";
+import { ordenarFormularios } from "@/lib/formularios/ordenar-lista";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
@@ -41,11 +43,11 @@ const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os
 // Modelo único (22/12): a lista no padrão do Field (Nome, Visibilidade, Perguntas, Criado em, Última atualização)
 const COLUNA_SELECAO: ColunaPro = { id: "sel", titulo: "Selecionar", cabecalho: <CheckboxSelecaoPagina />, fixa: true, largura: 44 };
 const COLUNAS: ColunaPro[] = [
-  { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 160 },
-  { id: "visibilidade", titulo: "Visibilidade", largura: 112 },
-  { id: "campos", titulo: "Perguntas", largura: 96, alinhar: "direita" },
-  { id: "criadoEm", titulo: "Criado em", largura: 140 },
-  { id: "atualizadoEm", titulo: "Última atualização", largura: 150 },
+  { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 160 },
+  { id: "visibilidade", titulo: "Visibilidade", ordenar: "visibilidade", largura: 128 },
+  { id: "campos", titulo: "Perguntas", ordenar: "campos", largura: 124, alinhar: "direita" },
+  { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 140 },
+  { id: "atualizadoEm", titulo: "Última atualização", ordenar: "atualizadoEm", largura: 178 },
   { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 124, alinhar: "direita" },
 ];
 
@@ -133,6 +135,7 @@ export function TelaFormularios() {
   const [filtroCriacao, setFiltroCriacao] = useState<PeriodoData>("");
   const [filtroAtualizacao, setFiltroAtualizacao] = useState<PeriodoData>("");
   const [inativos, setInativos] = useState<Formulario[] | null>(null);
+  const [ordem, setOrdem] = useState<Ordem>({ campo: "nome", dir: "asc" });
   const [pagina, setPagina] = useState(1);
   const [porPagina, setPorPagina] = useState<number>(TAMANHO_OPERACIONAL);
 
@@ -261,18 +264,18 @@ export function TelaFormularios() {
 
   const q = semAcento(busca);
   const daAba = aba === "inativos" ? inativos : formularios;
-  const filtrados = useMemo(() => (daAba ?? []).filter((f) => (!q || semAcento(f.nome).includes(q))
+  const filtrados = useMemo(() => ordenarFormularios((daAba ?? []).filter((f) => (!q || semAcento(f.nome).includes(q))
     && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)
-    && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao]);
+    && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), ordem), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao, ordem]);
   const comFiltro = !!q || !!filtroVisibilidade || !!filtroCriacao || !!filtroAtualizacao;
   const nFiltros = [filtroVisibilidade, filtroCriacao, filtroAtualizacao].filter(Boolean).length;
   // 25 por página, como no Field; outro filtro ou outra aba volta à primeira
-  useEffect(() => { setPagina(1); }, [aba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao, porPagina]);
+  useEffect(() => { setPagina(1); }, [aba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao, porPagina, ordem]);
   const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(filtrados.length / porPagina)));
   const daPagina = useMemo(() => filtrados.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina), [filtrados, paginaAtual, porPagina]);
   const idsDaPagina = useMemo(() => daPagina.map((f) => f.id), [daPagina]);
 
-  /** Arquivar ou desarquivar os marcados, um a um (a mesma ação da linha); o que falhar continua na aba */
+  /** Arquivar ou desarquivar os marcados, um a um (a mesma ação da linha); o que falhar continua na aba. O aviso traz Desfazer */
   async function arquivarMarcados(ids: string[]) {
     const arquiva = aba !== "inativos";
     const n = ids.length === 1 ? "1 formulário" : `${ids.length} formulários`;
@@ -280,17 +283,23 @@ export function TelaFormularios() {
       titulo: `${arquiva ? "Arquivar" : "Desarquivar"} ${n}?`, confirmarTexto: arquiva ? "Arquivar" : "Desarquivar",
       mensagem: arquiva ? "Eles saem das próximas OS. As respostas já dadas continuam no histórico, e eles podem ser desarquivados." : "Eles voltam a valer nas próximas OS.",
     }))) return;
+    await moverMarcados((daAba ?? []).filter((f) => ids.includes(f.id)), arquiva);
+  }
+  async function moverMarcados(lista: Formulario[], arquiva: boolean, desfazendo = false) {
+    const n = lista.length === 1 ? "1 formulário" : `${lista.length} formulários`;
+    const ids = lista.map((f) => f.id);
     const feitos = new Set<string>();
     for (const id of ids) {
       const r = await fetch(`/api/formularios/${id}`, arquiva ? { method: "DELETE" } : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) }).catch(() => null);
       if (r?.ok) feitos.add(id);
     }
-    const movidos = (daAba ?? []).filter((f) => feitos.has(f.id));
+    const movidos = lista.filter((f) => feitos.has(f.id));
     const [tira, poe] = arquiva ? [setFormularios, setInativos] : [setInativos, setFormularios];
     tira((p) => (p ?? []).filter((f) => !feitos.has(f.id)));
     poe((p) => [...(p ?? []), ...movidos].sort(porNome));
     if (feitos.size < ids.length) toast(`${arquiva ? "Arquivados" : "Desarquivados"}: ${feitos.size} de ${ids.length}. Tente de novo.`, "erro");
-    else toast(`${n} ${arquiva ? "arquivado" : "desarquivado"}${ids.length === 1 ? "" : "s"}.`);
+    else toast(`${n} ${arquiva ? "arquivado" : "desarquivado"}${ids.length === 1 ? "" : "s"}.`, "sucesso",
+      desfazendo ? undefined : { rotulo: "Desfazer", onClick: () => void moverMarcados(movidos, !arquiva, true) });
   }
 
 
@@ -420,7 +429,8 @@ export function TelaFormularios() {
         ) : (
           <SelecaoLinhasProvider idsPagina={idsDaPagina}>
             {podeGerenciar && <BarraMarcados arquivados={aba === "inativos"} onArquivar={arquivarMarcados} />}
-            {/* Celular: cada registro vira um cartão */}
+            {/* Celular: Selecionar a página e Ordenar, e cada registro vira um cartão */}
+            <LugarBarraCartoes tela="config-formularios" className="sm:hidden" />
             <ul className="sm:hidden space-y-2" data-cartoes>
                 {daPagina.map((f) => (
                   <li key={f.id} data-cartao={f.id} className="border border-surface-border rounded-lg bg-white p-3 flex items-start gap-2">
@@ -440,6 +450,7 @@ export function TelaFormularios() {
               </ul>
             <TabelaPro
             tela="config-formularios" quebra="sm" className="hidden sm:block border border-surface-border rounded-lg overflow-hidden" colunas={podeGerenciar ? [COLUNA_SELECAO, ...COLUNAS] : COLUNAS} atributos={{ "data-tabela-formularios": true }}
+            ordenacao={{ ativa: ordem.campo, dir: ordem.dir, onOrdenar: (campo) => setOrdem((o) => proximaOrdem(o, campo)) }}
             barra={<span className="text-xs text-ink-muted" data-total-formularios>{filtrados.length} {filtrados.length === 1 ? "formulário" : "formulários"}</span>}
             linhas={daPagina.map((f) => ({
               id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome }, aoAbrir: () => abrir(f),

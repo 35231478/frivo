@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import type { PeriodoTela } from "@/lib/periodo";
 import { Dica } from "@/components/ui/dica";
@@ -20,9 +21,17 @@ import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 export const RECOLHIDO = "max-md:hidden";
 /** Esconde também o Editar e o Salvar filtros, que moram ao lado do título */
 export const TITULO_RECOLHIDO = "max-md:[&_[data-acoes-titulo]]:hidden";
+/** A página Relatórios é do Financeiro: quem só vê o estoque (o almoxarife) caía em Sem permissão ao voltar */
+function useVoltaDoRelatorio(): { href: string; rotulo: string } | null {
+  const { permissoes, podeVer } = usePermissoes();
+  if (!permissoes || podeVer("financeiro")) return { href: URL_RELATORIOS, rotulo: "Relatórios" };
+  return podeVer("estoque") ? { href: "/estoque", rotulo: "Situação de estoque" } : null;
+}
 export function VoltaDoRelatorio() {
+  const volta = useVoltaDoRelatorio();
+  if (!volta) return null;
   return (
-    <Link prefetch={false} href={URL_RELATORIOS} aria-label="Voltar aos relatórios" className="md:hidden alvo-44 shrink-0 p-1 -ml-1 text-ink-muted print:hidden" data-voltar-celular>
+    <Link prefetch={false} href={volta.href} aria-label={volta.href === URL_RELATORIOS ? "Voltar aos relatórios" : `Voltar a ${volta.rotulo}`} className="md:hidden alvo-44 shrink-0 p-1 -ml-1 text-ink-muted print:hidden" data-voltar-celular>
       <ArrowLeft className="w-5 h-5" aria-hidden />
     </Link>
   );
@@ -59,6 +68,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   semSalvar?: boolean;
 }) {
   const topo = useRef<HTMLDivElement>(null);
+  const volta = useVoltaDoRelatorio();
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
   const [mais, setMais] = useState(false);
   useEffect(() => {
@@ -79,12 +89,12 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
           </TituloComEstrela>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}
           <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", !mais && RECOLHIDO)}>
-            {!semVolta && (
-              <Link prefetch={false} href={URL_RELATORIOS} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
-                <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
+            {!semVolta && volta && (
+              <Link prefetch={false} href={volta.href} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+                <ArrowLeft className="w-4 h-4" aria-hidden /> {volta.rotulo}
               </Link>
             )}
-            <AcessarOutroRelatorio atual={id} />
+            {volta?.href === URL_RELATORIOS && <AcessarOutroRelatorio atual={id} />}
           </div>
         </div>
         <MaisDoRelatorio aberto={mais} alternar={() => setMais((v) => !v)} />

@@ -11,7 +11,7 @@ import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import type { AceiteRetrato, RecusaDaOs } from "@/lib/os/aceite";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import type { MaterialTela } from "@/lib/tecnico/materiais";
+import type { MaterialDoEscritorio, MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
@@ -219,6 +219,8 @@ export interface ExecucaoTela {
   } & Partial<PerfilTipoOs>) | null;
     /** G12: a concluída, quando terminou e o resumo (do servidor ou do "concluir" na fila); ausente em retratos antigos */
     concluidaEm?: Date | string | null; resumo?: string | null;
+    /** OS reaberta: o resumo escrito na conclusão anterior; ausente em retratos antigos */
+    resumoAnterior?: string | null;
   };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
@@ -241,6 +243,8 @@ export interface ExecucaoTela {
   materiais?: MaterialTela[];
   /** D5 — separado para esta OS que o próximo uso de cada produto consome (produtoId → quantidade); ausente em retratos antigos */
   separado?: Record<string, number>;
+  /** O que o escritório já separou ou usou nesta OS (para não lançar de novo); ausente em retratos antigos */
+  doEscritorio?: MaterialDoEscritorio[];
   /** Comentários da OS (conversa interna com o escritório); ausente em retratos antigos */
   comentarios?: ComentarioTela[];
   /** D1: a pausa aberta (null = em execução); ausente em retratos antigos */
@@ -355,6 +359,8 @@ export type OperacaoFila = Operacao & {
    * empresa estava "com conferência" quando o técnico salvou). Ausente = não muda a tela (só sugere, ou outra correção)
    */
   correcaoNaTela?: boolean;
+  /** Só no aparelho (não sobe): `em` já é a hora acertada pela do servidor (ausente = versão anterior do app) */
+  acertada?: boolean;
   /** Só no aparelho (não sobe). Item 15 (A26): o vínculo recusado com 409 diz onde cada equipamento já conta */
   conflitos?: ConflitoNaFila[] | null;
 };

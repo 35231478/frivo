@@ -22,6 +22,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Dado, dinheiro, num, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type ClienteOpcao = { id: string; nome: string; nomeFantasia?: string | null };
 
@@ -82,7 +83,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
               {f.contrato
                 ? (
                   <div className="flex items-center gap-2 text-sm">
-                    <Link href={`/contratos/${f.contrato.id}`} className="font-medium text-acento hover:underline" data-contrato-vinculado>Contrato {f.contrato.numero}</Link>
+                    <LinkSePode href={`/contratos/${f.contrato.id}`} className="font-medium text-acento hover:underline" data-contrato-vinculado>Contrato {f.contrato.numero}</LinkSePode>
                     {podeEditar && <button type="button" className="text-xs text-ink-muted hover:text-ink" onClick={() => void com("contrato", () => acao({ acao: "contrato", contratoId: null }, "Contrato solto."))}>Soltar</button>}
                   </div>
                 )
@@ -103,7 +104,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
               {f.obra
                 ? (
                   <div className="flex items-center gap-2 text-sm">
-                    <Link href={`/projetos/${f.obra.id}`} className="font-medium text-acento hover:underline" data-obra-vinculada>Obra {f.obra.numero}</Link>
+                    <LinkSePode href={`/projetos/${f.obra.id}`} className="font-medium text-acento hover:underline" data-obra-vinculada>Obra {f.obra.numero}</LinkSePode>
                     {podeEditar && <button type="button" className="text-xs text-ink-muted hover:text-ink" onClick={() => void com("obra", () => acao({ acao: "obra", projetoId: null }, "Obra solta."))}>Soltar</button>}
                   </div>
                 )

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Building2, DollarSign, FileText, MapPin, Receipt, ShieldCheck, Users, Wallet } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { COR_SITUACAO_GARANTIA, LABELS_SITUACAO_GARANTIA, type SituacaoGarantia } from "@/lib/equipamento-garantia";
@@ -8,6 +7,7 @@ import {
 } from "@/lib/clientes/ficha";
 import { enderecosIguais } from "@/lib/clientes/endereco-principal";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const ICONE: Record<string, React.ReactNode> = {
   identificacao: <Building2 className="w-3.5 h-3.5" />,
@@ -69,7 +69,7 @@ export function FichaCliente({ cliente, layoutField = false }: {
           <ul className="divide-y divide-surface-border" data-ficha-obras-entregues>
             {cliente.obrasEntregues.map((o) => (
               <li key={o.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-ficha-obra={o.numero}>
-                <Link href={`/projetos/${o.id}`} className="font-semibold text-acento hover:underline tabular-nums">{o.numero}</Link>
+                <LinkSePode href={`/projetos/${o.id}`} className="font-semibold text-acento hover:underline tabular-nums">{o.numero}</LinkSePode>
                 <span className="text-ink min-w-0 break-words">{o.titulo}</span>
                 <span className="text-ink-muted tabular-nums">Entregue em {dataBR(o.dataEntrega)}</span>
                 {o.garantiaAte && <span className="text-ink-muted tabular-nums" data-garantia-obra>Garantia até {dataBR(o.garantiaAte)}</span>}
