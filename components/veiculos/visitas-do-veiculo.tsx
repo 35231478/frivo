@@ -16,10 +16,12 @@ const visitas = (n: number) => `${n} ${n === 1 ? "visita" : "visitas"}`;
  * VEÍCULO QUEBROU NO MEIO DO DIA: as visitas marcadas com ele, de hoje em diante, passam para outro veículo numa vez só (app/api/veiculos/[id]/visitas),
  * e ele já fica "Em manutenção" se marcado. Sem visita marcada, a linha não aparece.
  */
-export function VisitasDoVeiculo({ veiculoId, status, podeMudarStatus, onManutencao }: {
+export function VisitasDoVeiculo({ veiculoId, status, podeMudarStatus, onManutencao, onTrocou }: {
   veiculoId: string; status: string; podeMudarStatus: boolean;
   /** O status já foi gravado: o formulário aberto passa a mostrar "Em manutenção" */
   onManutencao: () => void;
+  /** As visitas já mudaram: a ficha lê de novo as OS marcadas com o veículo */
+  onTrocou?: () => void;
 }) {
   const [lido, setLido] = useState<{ visitas: Visita[]; total?: number; veiculos: Outro[] } | null>(null);
   const [aberta, setAberta] = useState(false);
@@ -55,6 +57,7 @@ export function VisitasDoVeiculo({ veiculoId, status, podeMudarStatus, onManuten
       toast(`Veículo trocado em ${visitas(d.trocadas)}.${d.ficaram ? ` ${visitas(d.ficaram)} mudou nesse meio-tempo e ficou como estava.` : ""}`);
       if (marcaManutencao && manutencao) onManutencao();
       setAberta(false);
+      onTrocou?.();
       await ler();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
