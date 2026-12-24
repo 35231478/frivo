@@ -134,4 +134,20 @@ describe("Análise de inadimplentes: a tela", () => {
     await clicar($("[data-exportar-relatorio]"));
     expect($$("[data-exportar]").map((e) => e.getAttribute("href"))).toEqual(["pdf", "xlsx", "csv"].map((f) => `/api/financeiro/relatorios/inadimplentes?aba=atrasadas&formato=${f}&faixa=ate90&busca=alfa`));
   });
+
+  it("período e pílulas: a tela mostra os filtros, o Exportar leva o recorte e, sem conta no período, a mensagem é de filtro", async () => {
+    const recorte = {
+      periodo: { tipo: "intervalo", mes: null, de: "2026-10-01", ate: "2026-12-31", ref: null, dias: { de: "2026-10-01", ate: "2026-12-31" }, rotulo: "01/10/2026 a 31/12/2026" }, base: "competencia",
+      filtros: [{ id: "cliente", titulo: "Cliente", opcoes: [{ valor: "a", rotulo: "Alfa Hospital" }, { valor: "b", rotulo: "Beta Shopping" }], marcados: ["a"] }],
+    };
+    await montar({ recorte });
+    expect($$("[data-base-periodo] option").map(txt)).toEqual(["Vencimento", "Competência"]);
+    expect(txt($("[data-pilulas-relatorio]"))).toContain("Cliente");
+    await clicar($("[data-exportar-relatorio]"));
+    const q = new URL($<HTMLAnchorElement>("[data-exportar='pdf']")!.href, "http://x").searchParams;
+    expect(["de", "ate", "base", "f_cliente"].map((k) => q.get(k))).toEqual(["2026-10-01", "2026-12-31", "competencia", "a"]);
+    act(() => root.unmount()); caixa.remove();
+    await montar({ analise: analisarInadimplentes([], AGORA), recorte });
+    expect(txt($("[data-sem-inadimplentes]"))).toContain("Nenhuma conta vencida com estes filtros.");
+  });
 });

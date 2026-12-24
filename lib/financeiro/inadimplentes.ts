@@ -317,19 +317,21 @@ export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoj
 }
 
 /** Os filtros da análise em texto, no cabeçalho do Exportar */
-export function filtrosInadimplentesEmTexto(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; hoje: string }): string[] {
+export function filtrosInadimplentesEmTexto(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; hoje: string; recorte?: readonly string[] }): string[] {
   return [
     `Posição em ${diaBR(o.hoje)}`, `Situação: ${ABAS_INADIMPLENTES.find((a) => a.id === o.aba)!.rotulo}`,
     ...(o.faixa && o.aba !== "resolvidas" ? [`Faixa: ${FAIXAS_ATRASO.find((f) => f.id === o.faixa)!.rotulo}`] : []),
+    ...(o.recorte ?? []),
     ...(o.busca.trim() ? [`Busca: ${o.busca.trim()}`] : []),
   ];
 }
 
-/** O endereço do Exportar, com a aba, a faixa e a busca da tela */
-export function hrefExportarInadimplentes(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string }, formato: FormatoTabela): string {
+/** O endereço do Exportar, com a aba, a faixa, a busca e o recorte (período e pílulas) da tela */
+export function hrefExportarInadimplentes(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; recorte?: Readonly<Record<string, string | null>> }, formato: FormatoTabela): string {
   const q = new URLSearchParams({ aba: o.aba, formato });
   if (o.faixa && o.aba !== "resolvidas") q.set("faixa", o.faixa);
   if (o.busca.trim()) q.set("busca", o.busca.trim());
+  for (const [k, v] of Object.entries(o.recorte ?? {})) if (v) q.set(k, v);
   return `/api/financeiro/relatorios/inadimplentes?${q}`;
 }
 

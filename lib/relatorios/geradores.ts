@@ -29,7 +29,7 @@ import { impostosNotasDaEmpresa } from "@/lib/financeiro/impostos-notas-server";
 import {
   ehAbaInadimplentes, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, filtrosInadimplentesEmTexto, tabelaInadimplentes, tabelaResolvidas,
 } from "@/lib/financeiro/inadimplentes";
-import { inadimplentesDaEmpresa, resolvidasDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
+import { inadimplentesDoPedido, recorteEmTexto } from "@/lib/financeiro/inadimplentes-server";
 import { arquivoMargem, tabelaMargem } from "@/lib/financeiro/margem";
 import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
 import { arquivoPosicao, tabelaPosicao } from "@/lib/financeiro/posicao-contas";
@@ -98,10 +98,11 @@ const GERADORES: Record<string, Gerador> = {
   },
   inadimplentes: async ({ empresaId, sp, agora }) => {
     const o = { aba: ehAbaInadimplentes(sp.aba) ? sp.aba : "atrasadas" as const, faixa: ehFaixaAtraso(sp.faixa) ? sp.faixa : null, busca: sp.busca ?? "", hoje: chaveDiaCivil(hojeDiaCivil(agora)) };
-    const filtros = filtrosInadimplentesEmTexto(o);
+    const r = await inadimplentesDoPedido(empresaId, sp, agora);
+    const filtros = filtrosInadimplentesEmTexto({ ...o, recorte: recorteEmTexto(r.recorte) });
     return [o.aba === "resolvidas"
-      ? tabelaResolvidas(filtrarResolvidas(await resolvidasDaEmpresa(empresaId, agora), o.busca), filtros, o.hoje)
-      : tabelaInadimplentes(filtrarInadimplentes(await inadimplentesDaEmpresa(empresaId, agora), { busca: o.busca, faixa: o.faixa, aba: o.aba }), filtros, o.hoje)];
+      ? tabelaResolvidas(filtrarResolvidas(r.resolvidas, o.busca), filtros, o.hoje)
+      : tabelaInadimplentes(filtrarInadimplentes(r.analise, { busca: o.busca, faixa: o.faixa, aba: o.aba }), filtros, o.hoje)];
   },
   retencoes: async ({ empresaId, sp, agora }) => [tabelaRetencoes(await relatorioRetencoesDaEmpresa(empresaId, sp, agora))],
   "impostos-notas": async ({ empresaId, sp, agora }) => {

@@ -20,13 +20,13 @@ export function FaixaPilulas({ filtros, navegar }: { filtros: readonly FiltroMon
 }
 
 /** "Filtrar período por": a data que coloca o lançamento no período */
-export function FiltrarPeriodoPor({ base, padrao, navegar }: { base: Base; padrao: Base; navegar: Navegar }) {
+export function FiltrarPeriodoPor({ base, padrao, navegar, opcoes = BASES }: { base: Base; padrao: Base; navegar: Navegar; opcoes?: readonly Base[] }) {
   return (
     <label className="flex flex-col gap-1 text-xs text-ink-muted">
       Filtrar período por
       <select className="h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink w-40" value={base} data-base-periodo
         onChange={(e) => navegar({ base: e.target.value === padrao ? null : e.target.value })}>
-        {BASES.map((b) => <option key={b} value={b}>{ROTULO_BASE[b]}</option>)}
+        {opcoes.map((b) => <option key={b} value={b}>{ROTULO_BASE[b]}</option>)}
       </select>
     </label>
   );

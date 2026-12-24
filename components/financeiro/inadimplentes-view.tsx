@@ -29,7 +29,13 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import type { Base } from "@/lib/relatorios/fontes";
+import type { PeriodoTela } from "@/lib/periodo";
+import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -37,6 +43,8 @@ export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
   /** C4: a aba Resolvidas (as vencidas resolvidas nos últimos dias) */
   resolvidas?: ContaResolvida[];
+  /** O período (por vencimento ou competência) e as pílulas, já aplicados no servidor */
+  recorte?: { periodo: PeriodoTela; base: Base; filtros: FiltroMontado[] };
   /** Quem cobra e a chave PIX: vão no lembrete */
   remetente?: RemetenteLembrete | null;
   abaInicial?: AbaInadimplentes;
@@ -68,7 +76,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros). A tela é item do menu
  * Financeiro; no alto, a chamada e o total em aberto; a pesquisa fica na linha das abas e a faixa de atraso é um filtro.
  */
-export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
+export function InadimplentesView({ analise, resolvidas = [], recorte, remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
@@ -84,7 +92,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const resolvidasNaTela = useMemo(() => (emResolvidas ? filtrarResolvidas(resolvidas, busca) : []), [resolvidas, busca, emResolvidas]);
   const contagem = contarAbas(analise);
   const numeroDaAba: Record<AbaInadimplentes, number> = { atrasadas: contagem.atrasadas, andamento: contagem.andamento, resolvidas: resolvidas.length };
-  const filtrando = (!!faixa && !emResolvidas) || !!busca.trim();
+  const recortado = !!recorte && (recorte.periodo.tipo !== "todos" || recorte.filtros.some((f) => f.marcados));
+  const filtrando = (!!faixa && !emResolvidas) || !!busca.trim() || recortado;
+  const navegar = useNavegarRelatorio(URL_INADIMPLENTES);
   // Caçada da cobrança K-8: a linha de total soma só a aba aberta; "Total" sozinho parecia o "Total vencido" do cartão
   const rotuloTotal = filtrando ? "Total do filtro" : aba === "andamento" ? "Total em andamento" : "Total das atrasadas";
   const total = clientes.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100;
@@ -97,7 +107,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   // O filtro fica no endereço (voltar de uma conta reabre a análise filtrada)
   const guardar = (f: FaixaAtraso | null, b: string, ab: AbaInadimplentes = aba) => {
-    const q = new URLSearchParams();
+    const q = new URLSearchParams(window.location.search); // o período e as pílulas ficam
+    for (const k of ["aba", "faixa", "busca"]) q.delete(k);
     if (ab !== "atrasadas") q.set("aba", ab);
     if (f) q.set("faixa", f);
     if (b.trim()) q.set("busca", b.trim());
@@ -142,7 +153,10 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       className="p-1.5 -m-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" data-historico-parcela={p.id}><History className="w-4 h-4" aria-hidden /></button>
   );
   const trocarBusca = (b: string) => { setBusca(b); guardar(faixa, b); };
-  const limpar = () => { setFaixa(null); setBusca(""); guardar(null, ""); };
+  const limpar = () => {
+    setFaixa(null); setBusca("");
+    if (recortado) router.push(`${URL_INADIMPLENTES}${aba === "atrasadas" ? "" : `?aba=${aba}`}`); else guardar(null, "");
+  };
   const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors disabled:opacity-50 disabled:pointer-events-none";
@@ -162,7 +176,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               </>
             )}
           </MenuAcoes>
-          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
+          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca, recorte: recorte && { ...paramsDoPeriodo(recorte.periodo), base: recorte.base === "vencimento" ? null : recorte.base, ...filtrosParaUrl(recorte.filtros) } }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
           <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
           </div></>} />
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
@@ -178,6 +192,14 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         </div>
         <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado"><ValorQueCabe texto={formatarMoeda(analise.total)} /></span></p>
       </div>
+
+      {recorte && (
+        <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-filtros-inadimplentes>
+          <BarraPeriodo periodo={recorte.periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[recorte.base]} />
+          <FiltrarPeriodoPor base={recorte.base} padrao="vencimento" navegar={navegar} opcoes={["vencimento", "competencia"]} />
+        </div>
+      )}
+      <FaixaPilulas filtros={recorte?.filtros ?? []} navegar={navegar} />
 
       {/* As abas e, à direita na mesma linha, a pesquisa (no celular, a pesquisa vem embaixo) */}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:border-b sm:border-surface-border" data-linha-abas>
@@ -217,7 +239,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         {emResolvidas ? (
           <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} onLimpar={limpar} />
         ) : clientes.length === 0 ? (
-          filtrando && analise.parcelas > 0
+          filtrando && (analise.parcelas > 0 || recortado)
             ? <SemResultado frase="Nenhuma conta vencida com estes filtros." onLimpar={limpar} data-sem-inadimplentes />
             : <PrimeiraVez frase={analise.parcelas === 0 ? "Nenhuma conta a receber vencida." : aba === "andamento" ? MSG_INADIMPLENTES.vazioAndamento : "Nenhuma conta atrasada sem cobrança: as vencidas estão em andamento."} data-sem-inadimplentes />
         ) : (

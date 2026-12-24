@@ -81,6 +81,31 @@ describe.skipIf(!URL_PG)("Análise de inadimplentes (PostgreSQL real)", () => {
     expect(vencidas.reduce((s: number, c: any) => s + Number(c.valor) - Number(c.valorRecebido), 0)).toBe(a.total);
   });
 
+  it("Filtrar período por e as pílulas: o vencimento ou a competência escolhem as contas; a com rateio passa por uma das partes; o Exportar escreve o recorte", async () => {
+    const { inadimplentesDoPedido, recorteEmTexto } = await import("@/lib/financeiro/inadimplentes-server");
+    const pedido = async (sp: Record<string, string>) => { const r = await inadimplentesDoPedido("e1", sp, AGORA); return { ...r, contas: r.analise.clientes.flatMap((c) => c.parcelas.map((p) => p.numero)).sort() }; };
+    const tudo = await pedido({});
+    expect([tudo.contas, tudo.recorte.periodo.tipo, recorteEmTexto(tudo.recorte)]).toEqual([["CR-1", "CR-2", "CR-3"], "todos", []]);
+    expect(tudo.recorte.filtros.find((f) => f.id === "cliente")!.opcoes.map((o) => o.rotulo)).toEqual(["Hospital Fictício", "Shopping Fictício"]);
+    expect((await pedido({ de: "2026-11-01", ate: "2026-11-30" })).contas).toEqual(["CR-3"]);
+    const c2 = await pedido({ f_cliente: "c2" });
+    expect([c2.contas, recorteEmTexto(c2.recorte)]).toEqual([["CR-3"], ["Cliente: Shopping Fictício"]]);
+    // A competência é outra data; a baixa não vale aqui e cai no vencimento
+    const cr1 = await prisma.contaReceber.findFirstOrThrow({ where: { empresaId: "e1", numero: "CR-1" } });
+    await prisma.contaReceber.update({ where: { id: cr1.id }, data: { dataCompetencia: d("2025-03-05") } });
+    const marco = { de: "2025-03-01", ate: "2025-03-31" };
+    expect([(await pedido({ ...marco, base: "competencia" })).contas, (await pedido(marco)).contas, (await pedido({ ...marco, base: "baixa" })).recorte.base]).toEqual([["CR-1"], [], "vencimento"]);
+    // Rateio: a categoria da segunda linha acha a conta inteira
+    await prisma.categoriaFinanceira.createMany({ data: [{ id: "k1", empresaId: "e1", nome: "Serviços", tipo: "RECEITA" }, { id: "k2", empresaId: "e1", nome: "Peças", tipo: "RECEITA" }] });
+    await prisma.contaReceberRateio.createMany({ data: [
+      { empresaId: "e1", contaReceberId: cr1.id, categoriaId: "k1", valor: 600, percentual: 60, ordem: 0 }, { empresaId: "e1", contaReceberId: cr1.id, categoriaId: "k2", valor: 400, percentual: 40, ordem: 1 },
+    ] });
+    const pecas = await pedido({ f_categoria: "k2" });
+    expect([pecas.contas, pecas.analise.total]).toEqual([["CR-1"], 1000]);
+    // Outra empresa não aparece nem pelo endereço
+    expect((await pedido({ f_cliente: "cX" })).contas).toEqual([]);
+  });
+
   it("a página só abre com a permissão do Contas a receber", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(AGORA);
