@@ -32,7 +32,8 @@ export function useNaoLidasDaOs(osId: string, versao: number): NaoLidasOs {
 }
 
 /** A altura da conversa: a tela, menos o topo da OS, as abas e os botões */
-const ALTURA_CONVERSA = "h-[calc(100dvh-23rem)] min-h-[24rem]";
+// Como no Field, o campo de escrever fica à vista sem rolar: no computador, desconta também o aviso da garantia e a situação
+const ALTURA_CONVERSA = "h-[calc(100dvh-23rem)] sm:h-[calc(100dvh-29rem)] min-h-[24rem] sm:min-h-[20rem]";
 
 /** Os botões do topo, como no Field; "Entre as equipes" é do Frivo (só com a conversa ligada na empresa) */
 export type CanalComentarios = "interna" | "externa" | "equipes";
