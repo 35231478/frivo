@@ -740,7 +740,7 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
   // Parar o mouse em cima mostra o documento, a categoria e o cliente (como o Conta Azul); pelo teclado, ao focar
   const dica = linhasDaDicaDoResumo({ numero: c.numero, origem: origem?.rotulo ?? null, categoria: nomeDaCategoria(c, categorias), pessoa: c.clienteNome }, "receita");
   return (
-    <div className="min-w-0 py-0.5" data-resumo-lancamento>
+    <div className="min-w-0" data-resumo-lancamento>
       <Dica texto={<>{dica.map((l, i) => <span key={i} className={cn("block", i === 0 && "font-semibold")} data-linha-dica>{l}</span>)}</>}>
         <button type="button" onClick={onAbrir} className="flex items-center gap-1 max-w-full text-left text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
           {c.recorrenciaId && <span className="inline-flex shrink-0 text-ink-muted" title="Lançamento que se repete" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}

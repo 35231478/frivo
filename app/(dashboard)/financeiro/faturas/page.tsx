@@ -93,7 +93,7 @@ export default async function MedicoesPage({
   return (
     <SelecaoMassaProvider entidade="faturas" idsPagina={medicoes.map((m) => m.id)} total={total}>
     <ListaUrl chave="medicoes" paramBusca="busca" qAtual={busca}>
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
       <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
         <div className="flex items-center gap-3">

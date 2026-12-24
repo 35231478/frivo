@@ -93,3 +93,16 @@ describe("faixa de resumo e listas no zoom", () => {
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \|\| acoesLinha \? 128 : 96\);/);
   });
 });
+
+describe("sem vão vazio acima da lista (24/12)", () => {
+  it("Contas a receber e a pagar: o título na altura do das outras listas; no papel, o espaço fica", () => {
+    expect(css).toContain("@media screen { [data-topo-lista] { margin-top: 0 !important; } }");
+  });
+  it("a aba que só filtra a lista não deixa o painel vazio embaixo", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server"); const { createElement } = await import("react");
+    const { Tabs } = await import("@/components/ui/tabs");
+    const html = (children: () => React.ReactNode) => renderToStaticMarkup(createElement(Tabs, { tabs: [{ id: "a", label: "A" }], children }));
+    expect(html(() => null)).not.toContain("pt-5");
+    expect(html(() => "conteúdo")).toContain('<div class="pt-5">conteúdo</div>');
+  });
+});
