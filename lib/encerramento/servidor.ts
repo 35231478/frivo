@@ -93,7 +93,7 @@ const recusar = (status: number, erro: string, campo?: string): never => { throw
 export async function pedirEncerramento(o: { empresaId: string; usuario: { id: string; nome: string }; nomeEmpresa: unknown; confirmacao: unknown }, agora: Date = new Date()):
   Promise<{ ok: true; reativarAte: Date; prazoDias: number } | Falha> {
   const empresa = await prisma.empresa.findUnique({ where: { id: o.empresaId }, select: { nome: true, nomeFantasia: true, ativo: true } });
-  if (!empresa) return { ok: false, status: 404, erro: "Empresa não encontrada." };
+  if (!empresa) return { ok: false, status: 404, erro: "Empresa não encontrada. Atualize a página." };
   if (await ehContaDoFrivo(o.empresaId)) return { ok: false, status: 409, erro: MSG_CONTA_DO_FRIVO };
   if (!empresa.ativo) return { ok: false, status: 409, erro: MSG_JA_ENCERRANDO };
   if (!nomeConfere(o.nomeEmpresa, empresa.nomeFantasia || empresa.nome)) return { ok: false, status: 400, campo: "nomeEmpresa", erro: "O nome digitado não é o da empresa." };

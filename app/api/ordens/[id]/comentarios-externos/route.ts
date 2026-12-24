@@ -25,7 +25,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const { empresaId, id: usuarioId } = guard.session.user;
-  if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const [comentarios, destinatarios] = await Promise.all([comentariosExternosDaOs(empresaId, id, usuarioId), destinatariosDaOs(empresaId, id)]);
   return NextResponse.json({ comentarios, destinatarios }, { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -45,10 +45,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const { empresaId, id: usuarioId } = guard.session.user;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const texto = String(form.get("texto") ?? "").trim().slice(0, TEXTO_MAX_COMENTARIO + 1);
   const arquivos = form.getAll("anexos").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f);
   const erro = erroDoComentario(texto, arquivos.map((f) => ({ tamanho: f.size })));

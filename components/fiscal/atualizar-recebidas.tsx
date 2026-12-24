@@ -21,7 +21,7 @@ export function AtualizarRecebidas({ secundario }: { secundario?: boolean }) {
     try {
       const r = await fetch("/api/fiscal/recebidas/atualizar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora.", "erro"); router.refresh(); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora. Tente de novo.", "erro"); router.refresh(); return; }
       toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
       router.refresh();
     } catch {

@@ -21,7 +21,7 @@ import { registrarContato } from "@/lib/chat/presenca-servidor";
  * PUT /api/tecnico/assinatura e do "Confira seus dados". O resto da fila continua exigindo editar ou concluir OS.
  */
 const DA_PESSOA: ReadonlySet<string> = new Set(["primeiroAcesso", "minhaAssinatura"]);
-const MSG_SO_CONSULTA = "Sem permissão para esta ação";
+const MSG_SO_CONSULTA = "Sem permissão para esta ação. Fale com o administrador.";
 /** A operação ainda não validada (cada uma é conferida em processarLote): só o que a triagem precisa ler */
 const campo = (o: unknown, k: "tipo" | "id") => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined);
 const daPessoa = (o: unknown) => DA_PESSOA.has(String(campo(o, "tipo")));
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   // CHAT-1.2: o app falou com o servidor (a presença que o escritório vê)
   await registrarContato(guard.session.user.id);
   const parsed = loteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ator = atorDaSessao(guard.session);
   const { permissoes, role } = guard.session.user;
   const gravaOs = pode(permissoes as Permissoes, "ordens", "editar", role) || pode(permissoes as Permissoes, "ordens", "concluir", role);

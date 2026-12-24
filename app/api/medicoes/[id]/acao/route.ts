@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { cliente: true, empresa: true, _count: { select: { itens: true } } },
   });
-  if (!medicao) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const cliente = medicao.cliente;
   const origin = req.nextUrl.origin;
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
       if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
-      const assunto = `${referenciaNota(medicao)} — ${nomeExibido(medicao.empresa)}`;
+      const assunto = `${referenciaNota(medicao)} · ${nomeExibido(medicao.empresa)}`;
       const corpo =
         `${saudacao()}\n\nSegue ${medicao.avulsa ? `a fatura nº ${numeroFatura(medicao.numero)}` : `a medição ${medicao.numero} para avaliação e aprovação`}:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${nomeExibido(medicao.empresa)}`;

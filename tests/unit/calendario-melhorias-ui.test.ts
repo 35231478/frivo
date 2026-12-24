@@ -330,46 +330,28 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     const { CalendarioPainel } = await import("@/components/calendario/calendario-painel");
     await montar(createElement(CalendarioPainel, { celulas: CELULAS, eventosPorDia: EVENTOS, opcoes: OPCOES, totalMes: 5 } as any));
   };
-  const campos = () => $("#filtros-calendario")!;
+  const gaveta = () => clicar($("[data-abrir-filtros]"));
 
-  it("os 5 filtros estão numa faixa só (sem rótulo em cima: o nome está no campo e no leitor de tela) e \"Mais filtros\" traz os outros 2", async () => {
+  it("os filtros moram na gaveta do operacional (Filtrar), com os nomes do Field", async () => {
     await abrir();
-    const nomes = () => $$("#filtros-calendario [aria-label], [data-filtros-extras] [aria-label]").map((e) => e.getAttribute("aria-label"));
-    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico"]);
-    expect($$("[data-filtros-calendario] label")).toEqual([]);
+    expect(txt($("[data-abrir-filtros]"))).toBe("Filtrar");
     expect(txt($("[data-resumo-calendario]"))).toBe("5 ordens de serviço");
-    expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("false");
-    await clicar($("[data-mais-filtros]"));
-    expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("true");
-    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico", "Status", "Prioridade"]);
+    await gaveta();
+    expect($$("[data-cartao-filtro] h3").map((h) => txt(h))).toEqual(["Identificador", "Tipo de OS", "Colaborador", "Cliente", "Local", "Situação", "Prioridade"]);
   });
 
-  it("no celular a faixa começa recolhida e \"Filtros\" abre; no computador os campos estão sempre à vista", async () => {
-    await abrir();
-    const b = $("[data-abrir-filtros]")!;
-    expect(b.className).toContain("md:hidden"); // o botão só existe no celular
-    expect(b.getAttribute("aria-expanded")).toBe("false");
-    expect(b.getAttribute("aria-controls")).toBe("filtros-calendario");
-    // recolhida no celular (hidden) e sempre visível a partir do md (md:flex)
-    expect(campos().className.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
-    await clicar(b);
-    expect(b.getAttribute("aria-expanded")).toBe("true");
-    expect(campos().className.split(" ")).toContain("grid");
-    expect(campos().className.split(" ")).not.toContain("hidden");
-  });
-
-  it("quem chega com filtro na URL já vê os campos abertos (e o filtro aplicado)", async () => {
+  it("quem chega com filtro na URL vê o filtro aplicado e o número no botão", async () => {
     nav.busca = "numero=and";
     await abrir();
-    expect($("[data-abrir-filtros]")!.getAttribute("aria-expanded")).toBe("true");
-    expect(campos().className.split(" ")).not.toContain("hidden");
+    expect(txt($("[data-abrir-filtros] [data-filtros-ativos]"))).toBe("1");
     expect(txt($("[data-resumo-calendario]"))).toBe("1 de 5 ordens de serviço");
     expect(txt($("[data-filtros-calendario]"))).toContain("1 filtro ativo");
   });
 
   it("filtrar continua funcionando: conta, esmaece o que não bate e \"Limpar filtros\" desfaz", async () => {
     await abrir();
-    await digitar($('input[aria-label="Número da OS"]'), "ok");
+    await gaveta();
+    await digitar($('input[aria-label="Identificador"]'), "ok");
     expect(txt($("[data-resumo-calendario]"))).toBe("1 de 5 ordens de serviço");
     const apagados = () => $$("[data-dia] .opacity-30").length;
     expect(apagados()).toBe(4);
@@ -383,12 +365,13 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
 
   it("a unidade vem do CADASTRO: o seletor oferece as unidades, não um campo de digitar", async () => {
     await abrir();
+    await gaveta();
     const campo = $("[data-filtro-unidade] [data-busca-select]");
     expect(campo, "o campo virou seletor").toBeTruthy();
     expect($('input[aria-label="Local"]'), "não há mais campo de digitar").toBeFalsy();
     await clicar(campo);
     // sem cliente escolhido, oferece todas — com o nome do cliente junto (duas empresas têm "Matriz")
-    expect($$("[data-unidade-opcao]").map((e) => txt(e))).toEqual(["Matriz — Hospital Santa Clara", "Loja Centro — Padaria Sol"]);
+    expect($$("[data-unidade-opcao]").map((e) => txt(e))).toEqual(["Matriz · Hospital Santa Clara", "Loja Centro · Padaria Sol"]);
   });
 
   it("escolher uma unidade sem OS no mês esmaece a grade inteira (e conta como filtro ativo)", async () => {
@@ -408,12 +391,14 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     nav.busca = "unidade=Matriz";
     await abrir();
     expect(txt($("[data-resumo-calendario]"))).toBe("5 de 5 ordens de serviço");
+    await gaveta();
     expect(txt($("[data-filtro-unidade]"))).toContain("Matriz");
   });
 
   it("com um cliente escolhido, o seletor oferece só as unidades DELE", async () => {
     nav.busca = "clienteId=c1";
     await abrir();
+    await gaveta();
     await clicar($("[data-filtro-unidade] [data-busca-select]"));
     expect($$("[data-unidade-opcao]").map((e) => txt(e))).toEqual(["Matriz"]); // sem repetir o cliente
   });
@@ -425,6 +410,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
       celulas: CELULAS, eventosPorDia: EVENTOS, totalMes: 5,
       opcoes: { ...OPCOES, clientes: [...OPCOES.clientes, { value: "c3", label: "Mercado Bom Preço" }] },
     } as any));
+    await gaveta();
     expect($("[data-filtro-unidade]")).toBeFalsy();
     expect(txt($("[data-unidade-sem-cadastro]"))).toBe("Mercado Bom Preço não tem local cadastrado.");
   });

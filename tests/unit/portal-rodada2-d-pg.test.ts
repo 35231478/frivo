@@ -1,6 +1,6 @@
 /**
  * PORTAL – RODADA 2 (D) — as rotas do aceite na gaveta com o Prisma real num PostgreSQL real (schema descartável, dados fictícios):
- *  - GET /api/solicitacoes/[id]/aceite abre preenchido: prioridade da urgência, "Urgente — motivo", tipo de OS sugerido pelo
+ *  - GET /api/solicitacoes/[id]/aceite abre preenchido: prioridade da urgência, "Urgente: motivo", tipo de OS sugerido pelo
  *    tipo do problema (só se ativo), equipamento do cliente e o contrato pela regra (travado / escolher com sugestão);
  *    depois de aceita: 409; de outra empresa: 404; sem Ordens › editar: 403;
  *  - GET /api/contratos/atendimento: a mesma regra para a Nova OS; cliente ou local de outra empresa: 404;
@@ -108,7 +108,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(r.json).toMatchObject({
       id, cliente: "Secretaria Fictícia", unidadeId: "un1", unidade: "Sede", prioridade: "ALTA",
-      urgenciaCliente: "Urgente — Equipamento parado", tipoProblema: "Vazando água / pingando", tipoOsSugeridoId: "to-corr", equipamentoId: "eqA",
+      urgenciaCliente: "Urgente: Equipamento parado", tipoProblema: "Vazando água / pingando", tipoOsSugeridoId: "to-corr", equipamentoId: "eqA",
       contrato: { modo: "escolher", contratoId: "ctS" },
     });
     expect(r.json.descricaoOriginal).toContain("[Vazando água / pingando]");
@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
       logar("e1");
       const r = await aceite(id);
       expect(r.status, JSON.stringify(r.json)).toBe(200);
-      expect(r.json).toMatchObject({ urgenciaCliente: "Urgente — Equipamento parado", tipoOsSugeridoId: "to-corr", contrato: { modo: "travado" } });
+      expect(r.json).toMatchObject({ urgenciaCliente: "Urgente: Equipamento parado", tipoOsSugeridoId: "to-corr", contrato: { modo: "travado" } });
       expect((await atendimento("clienteId=c1&unidadeId=un2")).status).toBe(200);
       expect((await aceitar(id, { prioridade: "ALTA", tipoOsId: "to-corr" })).status).toBeLessThan(300);
     } finally {

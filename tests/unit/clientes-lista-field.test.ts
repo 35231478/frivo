@@ -74,14 +74,14 @@ describe("alto e colunas da lista de clientes como no Field", () => {
   const topo = readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8");
   const pagina = readFileSync("app/(dashboard)/clientes/page.tsx", "utf8");
   it("cabeçalho como no Conta Azul (23/12): Importar, Imprimir, Exportar, Mais ações e Novo cadastro; Mais filtros e a faixa; sem Atualizar", () => {
-    const ordem = ['rotulo: "Importar planilha"', 'rotulo: "Importar"', 'rotulo: "Imprimir"', "data-exportar-cadastros", "data-mapa-clientes", "<CabecalhoLista", "<BotoesTopo", "<MaisAcoes", 'rotulo="Novo cadastro"', 'rotulo="Mais filtros"', "<FaixaQuantidade"];
+    const ordem = ['rotulo: "Importar planilha"', 'rotulo: "Importar"', 'rotulo: "Imprimir"', "data-exportar-cadastros", "data-mapa-clientes", "<CabecalhoLista", "<BotoesTopo", "<MaisAcoes", 'rotulo="Novo cadastro"', "<MaisFiltros", "<FaixaQuantidade"];
     const pos = ordem.map((t) => topo.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
     expect(topo).not.toContain("data-atualizar-lista");
     expect(topo).toContain("<FiltrosAplicados");
   });
-  it("os filtros vão para a gaveta; a situação é a faixa Ativo, Inativo e Todos (IN-20: os inativos voltam por ela)", () => {
+  it("os filtros vão para o menu Mais filtros; a situação é a faixa Ativo, Inativo e Todos (IN-20: os inativos voltam por ela)", () => {
     expect([...topo.matchAll(/id: "(ativo|inativo|todos)", rotulo: "(\w+)"/g)].map((m) => m[2])).toEqual(["Ativo", "Inativo", "Todos"]);
     expect(topo).not.toContain("Mostrar só os inativos");
     expect(topo).not.toMatch(/rquivad/);

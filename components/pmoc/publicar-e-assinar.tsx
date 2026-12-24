@@ -52,13 +52,13 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       for (const [i, p] of rascunhos.entries()) {
         const r = await fetch("/api/pmocs/do-contrato/publicar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pmocId: p.id }) }).catch(() => null);
         const d = await r?.json().catch(() => ({})) ?? {};
-        if (r?.ok) { ok++; os += d.osGeradas ?? 0; } else ruins.push({ nome: p.nome, erro: d.erro ?? "Erro de conexão." });
+        if (r?.ok) { ok++; os += d.osGeradas ?? 0; } else ruins.push({ nome: p.nome, erro: d.erro ?? "Sem conexão. Tente de novo." });
         setFeitos(i + 1);
       }
       setFalhas(ruins);
       if (ok) toast(`${ok === 1 ? "1 plano publicado" : `${ok} planos publicados`}, ${os === 1 ? "1 OS gerada" : `${os} OS geradas`}.`);
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { ocupado.current = false; setFeitos(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setFeitos(null); }
   }
 
   async function assinatura(canal: "LINK" | "WHATSAPP") {
@@ -68,10 +68,10 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
     try {
       const r = await fetch("/api/pmocs/do-contrato/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível gerar o link."); return; }
+      if (!r.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível gerar o link. Tente de novo."); return; }
       if (aba) { aba.ir(d.whatsappUrl); toast(d.para ? `Conversa aberta com ${d.para}.` : "WhatsApp aberto: escolha o contato do cliente.", d.para ? "sucesso" : "info"); return; }
       try { await navigator.clipboard.writeText(d.url); toast("Link copiado."); } catch { setErro(`Copie o link: ${d.url}`); }
-    } catch { aba?.fechar(); setErro("Erro de conexão."); } finally { ocupado.current = false; setPedindo(null); }
+    } catch { aba?.fechar(); setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setPedindo(null); }
   }
 
   if (!rascunhos.length && !semAssinatura.length) return null;

@@ -78,7 +78,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(numeros(html, "tabela")).toEqual([1]);
 
     html = await pagina("ninguém");
-    expect(texto(html)).toContain("Nenhum colaborador com essa busca.");
+    expect(texto(html)).toContain("Nenhum resultado para “ninguém”.");
     expect(html).not.toContain("data-tabela-custo-pessoal");
   });
 

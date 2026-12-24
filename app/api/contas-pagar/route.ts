@@ -45,7 +45,7 @@ const schema = contaPagarSchema.extend({
   /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
   valorEstimado: z.boolean().optional(),
   /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
-  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
+  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   /**
    * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).

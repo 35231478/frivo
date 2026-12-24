@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Lightbox } from "@/components/ui/lightbox";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { prepararArquivo } from "@/lib/anexos-enviar";
 import { MAX_DESCRICAO_FOTO, MAX_FOTOS_PRODUTO, MSG_LIMITE_FOTOS, MSG_TIPO_FOTO, TIPOS_FOTO_PRODUTO, urlFotoProduto, type FotoProduto } from "@/lib/produtos/fotos";
@@ -21,22 +22,24 @@ async function enviar(produtoId: string, arquivo: File, descricao: string | null
   try {
     const r = await fetch(`/api/produtos/${produtoId}/fotos`, { method: "POST", body: f });
     const d = await r.json().catch(() => null);
-    return r.ok && d?.id ? { foto: d as FotoProduto } : { erro: d?.erro ?? "Não foi possível enviar a foto." };
-  } catch { return { erro: "Sem conexão: a foto não foi enviada." }; }
+    return r.ok && d?.id ? { foto: d as FotoProduto } : { erro: d?.erro ?? "Não foi possível enviar a foto. Tente de novo." };
+  } catch { return { erro: "Sem conexão: a foto não foi enviada. Tente de novo." }; }
 }
 
 function useFotos(produtoId: string | null) {
   const [fotos, setFotos] = useState<FotoTela[]>([]);
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!produtoId) return;
     let vivo = true;
+    setErro(false);
     fetch(`/api/produtos/${produtoId}/fotos`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && Array.isArray(d)) setFotos((d as FotoProduto[]).map((f) => ({ ...f, src: urlFotoProduto(produtoId, f.id) }))); else setErro("Não foi possível carregar as fotos."); })
-      .catch(() => vivo && setErro("Não foi possível carregar as fotos."));
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && Array.isArray(d)) setFotos((d as FotoProduto[]).map((f) => ({ ...f, src: urlFotoProduto(produtoId, f.id) }))); else setErro(true); })
+      .catch(() => vivo && setErro(true));
     return () => { vivo = false; };
-  }, [produtoId]);
-  return { fotos, setFotos, erro };
+  }, [produtoId, tentativa]);
+  return { fotos, setFotos, erro, tentarDeNovo: () => setTentativa((n) => n + 1) };
 }
 
 function Miniatura({ foto, onAbrir }: { foto: FotoTela; onAbrir: () => void }) {
@@ -76,7 +79,7 @@ export function FotosDoProduto({ produtoId }: { produtoId: string }) {
 export function FotosDoProdutoSecao({ item, mudar, aposCriar }: GrupoFormProps) {
   const { pode } = usePermissoes();
   const podeMexer = pode("configuracoes", "gerenciar");
-  const { fotos, setFotos, erro } = useFotos(item?.id ?? null);
+  const { fotos, setFotos, erro, tentarDeNovo } = useFotos(item?.id ?? null);
   const [enviando, setEnviando] = useState(false);
   const [indice, setIndice] = useState<number | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -121,7 +124,7 @@ export function FotosDoProdutoSecao({ item, mudar, aposCriar }: GrupoFormProps) 
   async function gravarDescricao(f: FotoTela) {
     if (f.arquivo || !item) return;
     const r = await fetch(`/api/produtos/${item.id}/fotos/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: f.descricao ?? "" }) }).catch(() => null);
-    if (!r?.ok) toast("Não foi possível salvar a descrição da foto.", "erro");
+    if (!r?.ok) toast("Não foi possível salvar a descrição da foto. Tente de novo.", "erro");
   }
 
   async function remover(f: FotoTela) {
@@ -133,7 +136,8 @@ export function FotosDoProdutoSecao({ item, mudar, aposCriar }: GrupoFormProps) 
 
   return (
     <div className="space-y-3" data-secao-fotos>
-      {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
+      {erro && <ErroAoCarregar compacto oque="as fotos" onTentar={tentarDeNovo} />}
+      {!erro && !fotos.length && <PrimeiraVez compacto frase="Nenhuma foto." />}
       {fotos.length > 0 && (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {fotos.map((f, i) => (

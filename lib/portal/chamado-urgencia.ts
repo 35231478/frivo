@@ -102,7 +102,7 @@ export function tiposPadraoQueFaltam(existentes: readonly { nome: string }[]) {
 /** A urgência informada pelo cliente, como o escritório lê: "Urgente — Equipamento parado" */
 export function textoUrgenciaCliente(urgencia: string | null | undefined, motivo: string | null | undefined): string | null {
   if (!ehUrgencia(urgencia)) return null;
-  return [URGENCIA_INFO[urgencia].rotulo, (motivo ?? "").trim() || null].filter(Boolean).join(" — ");
+  return [URGENCIA_INFO[urgencia].rotulo, (motivo ?? "").trim() || null].filter(Boolean).join(": ");
 }
 
 /**

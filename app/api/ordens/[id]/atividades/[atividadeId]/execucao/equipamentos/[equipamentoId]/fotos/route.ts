@@ -13,6 +13,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ctx = await contextoExecucao(id, atividadeId, equipamentoId);
   if (!ctx.ok) return ctx.resposta;
   const parsed = fotoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Foto inválida." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Foto inválida. Envie outra." }, { status: 400 });
   return respostaAcao(await adicionarFoto(ctx, parsed.data));
 }

@@ -26,10 +26,10 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { permissoes, role } = session.user!;
   if (!["equipamentos", "ordens", "orcamentos", "pmoc"].some((m) => pode(permissoes, m, "visualizar", role)))
-    return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   if (!(await temModulo(empresaId, "equipamentos"))) return NextResponse.json([]);
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
   const unidade = await prisma.unidade.findFirst({
     where: { id: parsed.data.unidadeId, empresaId },
   });
-  if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
+  if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada. Atualize a página." }, { status: 404 });
 
 
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;

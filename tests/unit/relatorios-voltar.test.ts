@@ -17,6 +17,6 @@ describe("volta dos relatórios", () => {
   });
   it("Contratos: 'com os filtros aplicados' só com filtro", () => {
     expect(ler("components/contratos/relatorio-contratos-client.tsx"))
-      .toMatch(/\{fStatus \|\| fTecnico \|\| fCliente\n\s+\? <ListaVazia mensagem="Nenhum contrato a atender neste mês com os filtros aplicados\." \/>\n\s+: <ListaVazia mensagem="Nenhum contrato a atender neste mês\." \/>\}/);
+      .toMatch(/\{fStatus \|\| fTecnico \|\| fCliente\n\s+\? <SemResultado frase="Nenhum contrato neste mês com estes filtros\." onLimpar=[^\n]+\n\s+: <SemResultado periodo frase="Nenhum contrato a atender neste mês\." \/>\}/);
   });
 });

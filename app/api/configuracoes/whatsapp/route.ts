@@ -46,7 +46,7 @@ export async function PUT(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const [campo, msgs] = Object.entries(parsed.error.flatten().fieldErrors)[0] ?? [];
-    return NextResponse.json({ erro: msgs?.[0] ?? "Dados inválidos", campo }, { status: 400 });
+    return NextResponse.json({ erro: msgs?.[0] ?? "Dados inválidos. Confira os campos e tente de novo.", campo }, { status: 400 });
   }
   const d = parsed.data;
   const atual = await contaDaEmpresa(empresaId);
