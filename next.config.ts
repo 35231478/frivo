@@ -155,20 +155,20 @@ const withPWA = withPWAInit({
 //   O Next só liga sozinho quando não há `webpack` próprio, e o next-pwa tem o dele. O PWA sai igual (medido);
 // - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
 // - na Vercel (16/12) e no build do CI (24/12), sem o cache do webpack: com ele a compilação usa 4 GB a mais.
-const naVercel = !!process.env.VERCEL;
-// No CI, o job "Build de produção" também pula a checagem de tipos (FRIVO_BUILD_SEM_TIPOS=1): o job Typecheck do MESMO
-// CI roda `tsc --noEmit` no projeto inteiro (inclusive testes e scripts, mais do que o next build olha) e o portão
-// "Typecheck e testes" exige os dois. Eram 3,7 min repetidos por PR. O lint continua no build do CI.
+// - o job "Build de produção" do CI segue as MESMAS regras (FRIVO_BUILD_COMO_VERCEL=1), com o mesmo teto de memória do
+//   scripts/build.mjs: o que não cabe na Vercel falha no CI, e não no deploy. Os tipos são do job Typecheck, exigido pelo
+//   mesmo portão. FRIVO_BUILD_SEM_TIPOS=1 pula só os tipos (o build com as rotas agrupadas usa).
+export const comoNaVercel = (env: Record<string, string | undefined>): boolean => !!env.VERCEL || env.FRIVO_BUILD_COMO_VERCEL === "1";
+const naVercel = comoNaVercel(process.env);
 const semTiposNoBuild = naVercel || process.env.FRIVO_BUILD_SEM_TIPOS === "1";
 
 /**
- * Cache do webpack desligado no build de produção da Vercel (16/12) e no job "Build de produção" do CI (24/12, com
- * FRIVO_BUILD_SEM_CACHE=1). Medições em docs/build-memoria.md. O cache em disco é
- * guardado e serializado dentro do processo da compilação: com ele esse processo chegou a 5,5 GB de RSS e a máquina
- * de 8 GB da Vercel matou o build. Sem ele a compilação fica em cerca de 3,5 GB. Local e no `next dev` continua.
+ * Cache do webpack desligado no build de produção da Vercel (16/12) e do CI (24/12). O cache em disco é guardado e
+ * serializado dentro do processo da compilação, que passa a usar cerca de 4 GB a mais (docs/build-memoria.md).
+ * FRIVO_BUILD_SEM_CACHE=1 desliga em outro lugar. Local e no `next dev` o cache continua.
  */
 export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: boolean): boolean {
-  return (!!env.VERCEL || env.FRIVO_BUILD_SEM_CACHE === "1") && !dev;
+  return (comoNaVercel(env) || env.FRIVO_BUILD_SEM_CACHE === "1") && !dev;
 }
 
 /**
@@ -264,7 +264,8 @@ export const nextConfig: NextConfig = {
   // Só existe em desenvolvimento; o build de produção nunca o teve
   devIndicators: false,
   typescript: { ignoreBuildErrors: semTiposNoBuild },
-  eslint: { ignoreDuringBuilds: naVercel },
+  // O lint é um passo só, no job Typecheck do CI (npm run lint, .eslintrc.json)
+  eslint: { ignoreDuringBuilds: true },
   // Na Vercel, um processo só coleta e gera as páginas: a etapa roda junto com "Collecting build traces" (4,5 GB), e com
   // três processos não sobrava 1 GB nos 8 da máquina (24/12, docs/build-memoria.md)
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true, ...(naVercel ? { cpus: 1 } : {}) },

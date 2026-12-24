@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { arquivosDeTeste, dividir, pesos, lerMedidas, CUSTO_FIXO_MS } from "../../scripts/ci/dividir-testes.mjs";
-import { duracoesDoLog } from "../../scripts/ci/atualizar-duracoes.mjs";
+import { duracoesDoLog, semAMaquina } from "../../scripts/ci/atualizar-duracoes.mjs";
 
 describe("CI: shards divididos pelo tempo", () => {
   const arquivos = arquivosDeTeste();
@@ -46,9 +46,30 @@ describe("CI: shards divididos pelo tempo", () => {
   });
 
   it("arquivo sem medida entra com a mediana, mais o custo fixo", () => {
-    const p = pesos(["x", "y", "z", "novo"], { x: 1000, y: 2000, z: 3000 }, () => "");
+    const p = pesos(["x", "y", "z", "novo"], { x: 1000, y: 2000, z: 3000 });
     expect(p.get("novo")).toBe(2000 + CUSTO_FIXO_MS);
     expect(p.get("x")).toBe(1000 + CUSTO_FIXO_MS);
+  });
+
+  it("a máquina lenta não deixa o arquivo mais pesado: o tempo sai sem a velocidade de cada job", () => {
+    // 120 arquivos de 2 a 40 s, em três rodadas de quatro shards com divisões diferentes; uma máquina leva o dobro
+    const real = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`f${i}`, 2000 + ((i * 37) % 39) * 1000]));
+    const nomes = Object.keys(real);
+    const shard = (rodada: number, k: number) => nomes.filter((_, i) => Math.floor(i / 4 ** rodada) % 4 === k);
+    const lentidao = (rodada: number, k: number) => (rodada === 1 && k === 2 ? 2 : 1);
+    const jobs = [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((k) => Object.fromEntries(shard(r, k).map((x) => [x, real[x] * lentidao(r, k)]))));
+    const { tempo, fator } = semAMaquina(jobs);
+    expect(fator[6] / fator[0]).toBeCloseTo(2, 1);
+    const escala = tempo.f0 / real.f0;
+    for (const x of nomes) expect(tempo[x] / real[x] / escala, x).toBeCloseTo(1, 1);
+  });
+
+  it("nenhum arquivo passa do tempo de um shard inteiro, e o limite do job cobre a máquina lenta (30 min)", () => {
+    const peso = pesos(arquivos, lerMedidas());
+    const total = [...peso.values()].reduce((a, b) => a + b, 0);
+    expect(Math.max(...peso.values())).toBeLessThan(total / 8);
+    const job = readFileSync(".github/workflows/ci.yml", "utf8").match(/\n  testes:\n[\s\S]*?timeout-minutes: (\d+)/)!;
+    expect(Number(job[1])).toBe(30);
   });
 
   it("lê a duração de cada arquivo no log do vitest (com as cores do terminal)", () => {

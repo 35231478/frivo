@@ -38,12 +38,12 @@ export const aditivoSchema = z.object({
   const erro = (campo: string, message: string) => ctx.addIssue({ code: "custom", path: [campo], message });
   if (mudaPrazo(a.tipo)) {
     if (!a.dataFimNova) erro("dataFimNova", "Informe o novo término");
-    else if (a.dataFimAnterior && a.dataFimNova <= a.dataFimAnterior) erro("dataFimNova", "O novo término é depois do anterior");
+    else if (a.dataFimAnterior && a.dataFimNova <= a.dataFimAnterior) erro("dataFimNova", "Informe um término depois do anterior.");
   }
   if (mudaValor(a.tipo)) {
     if (a.valorNovo == null) erro("valorNovo", "Informe o novo valor");
-    else if (a.valorAnterior != null && a.tipo === "ACRESCIMO" && a.valorNovo <= a.valorAnterior) erro("valorNovo", "No acréscimo, o novo valor é maior que o anterior");
-    else if (a.valorAnterior != null && a.tipo === "SUPRESSAO" && a.valorNovo >= a.valorAnterior) erro("valorNovo", "Na supressão, o novo valor é menor que o anterior");
+    else if (a.valorAnterior != null && a.tipo === "ACRESCIMO" && a.valorNovo <= a.valorAnterior) erro("valorNovo", "Informe um valor maior que o anterior.");
+    else if (a.valorAnterior != null && a.tipo === "SUPRESSAO" && a.valorNovo >= a.valorAnterior) erro("valorNovo", "Informe um valor menor que o anterior.");
   }
 }).transform((a) => ({
   // Só o que o tipo muda fica gravado: trocar o tipo no meio do preenchimento não deixa resto

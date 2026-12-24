@@ -54,17 +54,20 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       - run: npm run typecheck
+      # O lint saiu do next build (docs/build-memoria.md) e é exigido aqui, pelo mesmo portão. Só erro reprova.
+      - run: npm run lint -- --quiet
 
   # A suíte (Postgres real) dividida em shards PARALELOS: baixa o tempo de parede sem tirar nenhum teste.
   # Cada shard é um job isolado com seu próprio Postgres; os testes usam schema por processo, sem colisão.
   # A divisão é pelo TEMPO de cada arquivo (tests/duracoes-testes.json), não pela contagem: com --shard=i/6 os
   # shards iam de 7 a 10 min de teste. O teste ci-dividir-testes confere que todo arquivo cai em exatamente um shard.
   # São 8 shards desde 24/12: com 6, a média era de 17 min e a máquina lenta do GitHub passava dos 20 sem teste vermelho.
-  # O limite de 20 min fica: é o alarme de que a suíte cresceu de novo (e um shard travado não segura a fila).
+  # O limite é de 30 min desde 24/12: o mesmo shard levou de 13 a 18 min conforme a máquina do GitHub, e com 20 min um
+  # shard sem teste vermelho caiu. Shard perto de 20 min em várias rodadas: atualizar os tempos (docs/ci-tempo.md).
   testes:
     name: Testes (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false # um shard vermelho não aborta os outros: vê-se tudo que falhou numa rodada
       matrix:
@@ -98,7 +101,7 @@ jobs:
           PG_TESTE_URL: postgresql://ci:ci@localhost:5432/ci
 
   # Build de produção (o mesmo `npm run build` do deploy): pega o que typecheck e testes não pegam —
-  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle, e o lint.
+  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle.
   # Não usa banco: nenhuma página consulta dados no build; a DATABASE_URL é fictícia (ninguém escuta nela).
   build:
     name: Build de produção
@@ -107,11 +110,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       NEXT_TELEMETRY_DISABLED: 1
-      # A checagem de tipos é a do job Typecheck (tsc no projeto inteiro), exigida pelo mesmo portão: o next build
-      # não a repete (eram 3,7 min). O lint continua aqui. O heap vem do scripts/build.mjs (docs/build-memoria.md).
-      FRIVO_BUILD_SEM_TIPOS: 1
-      # Sem o cache do webpack, como na Vercel: com ele a compilação chega a 11,5 GB; sem ele, 7,3 (docs/build-memoria.md)
-      FRIVO_BUILD_SEM_CACHE: 1
+      # As mesmas regras e o mesmo teto de memória da Vercel (scripts/build.mjs, docs/build-memoria.md): sem tipos (são do
+      # job Typecheck, exigido pelo mesmo portão, com o lint) e sem o cache do webpack. O build que não couber na máquina de
+      # 8 GB da Vercel falha aqui, e não no deploy: pelo teto do Node ou pelo pico somado de todos os processos.
+      FRIVO_BUILD_COMO_VERCEL: 1
     steps:
       # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4

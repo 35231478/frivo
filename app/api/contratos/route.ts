@@ -4,6 +4,7 @@ import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-serv
 import { contratoPublicoSchema } from "@/lib/contratos/publico";
 import { ErroContratoPublico, publicoParaGravar, type ContratoPublicoGravar } from "@/lib/contratos/publico-server";
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { erroClienteInativo } from "@/lib/clientes/cliente-inativo-server";
@@ -153,6 +154,13 @@ export async function POST(req: NextRequest) {
   try { if (publico?.data) publicoGravar = await publicoParaGravar(empresaId, resto.clienteId, publico.data); }
   catch (e) { if (e instanceof ErroContratoPublico) return erroNoCampo(e.campo, e.message, 400); throw e; }
 
+  // Duas pessoas salvando no mesmo instante com o mesmo número: a conferência lá em cima não vê a outra, e a trava única do
+  // banco recusa a segunda. Vira aviso no campo; Salvar de novo pega o próximo número (não repete aqui sozinho: um clique
+  // duplo faria dois contratos)
+  const numeroTomado = (e: unknown) => {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && String(e.meta?.target).includes("numero")) return null;
+    throw e;
+  };
   const contrato = await prisma.contrato.create({
     data: {
       ...publicoGravar,
@@ -181,7 +189,8 @@ export async function POST(req: NextRequest) {
       },
     },
     include: { unidades: true },
-  });
+  }).catch(numeroTomado);
+  if (!contrato) return erroNoCampo("numero", body?.numeroAutomatico === true ? "Este número acabou de ser usado em outro contrato. Clique em Salvar de novo." : "Número de contrato já cadastrado", 409);
 
   await gravarItensDoContrato(prisma, contrato.id, itensGravar.itens);
   // A licitação de origem passa a mostrar este contrato na aba Execução

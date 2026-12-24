@@ -6,7 +6,7 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 
 /** Lê o estado recolhido/aberto guardado (se houver chave); default = abertoInicial. */
-function usarEstadoAberto(abertoInicial: boolean, lembrarComo?: string) {
+function useEstadoAberto(abertoInicial: boolean, lembrarComo?: string) {
   const [aberto, setAberto] = useState(abertoInicial);
   // Hidrata do localStorage só no cliente (o SSR não lê), para lembrar a última escolha por tela.
   useEffect(() => {
@@ -64,7 +64,7 @@ export function PainelTotais({ periodo, selecao, unidade, feminino, abertoInicia
   /** Algo a mais na linha de cima (ex.: um aviso) */
   extra?: ReactNode;
 }) {
-  const [aberto, setAberto] = usarEstadoAberto(abertoInicial, lembrarComo);
+  const [aberto, setAberto] = useEstadoAberto(abertoInicial, lembrarComo);
   const comSelecao = !!selecao && selecao.n > 0;
   const total = comSelecao ? selecao!.total : periodo.total;
   const linhas = comSelecao ? selecao!.linhas : periodo.linhas;
