@@ -19,7 +19,7 @@ const detalheDaTarifa = (r: Recebimento, tarifa: number) =>
 async function gravar(tx: Tx, p: { empresaId: string; usuarioId: string | null; recebimento: Recebimento; tarifa: number; tipo: "TARIFA_LANCADA" | "TARIFA_RETIRADA"; detalhe: string }) {
   const contaReceberId = p.recebimento.contaReceberId;
   await comMesAberto(tx as Prisma.TransactionClient, p.empresaId, { receber: { id: contaReceberId } }, async () => {
-    await tx.contaReceberRecebimento.update({ where: { id: p.recebimento.id }, data: { tarifa: p.tarifa } });
+    await tx.contaReceberRecebimento.update({ where: { id: p.recebimento.id, empresaId: p.empresaId }, data: { tarifa: p.tarifa } });
     await tx.contaReceberEvento.create({ data: { empresaId: p.empresaId, contaReceberId, usuarioId: p.usuarioId, tipo: p.tipo, detalhe: p.detalhe } });
   });
 }
