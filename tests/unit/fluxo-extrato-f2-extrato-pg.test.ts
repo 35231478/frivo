@@ -64,7 +64,8 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     const cp = (id: string, empresaId: string, extra: Record<string, unknown> = {}) => prisma.contaPagar.create({ data: {
       id, empresaId, numero: `CP-${id}`, fornecedor: "Refrigeração Polar", descricao: "Gás", valorTotal: 120, saldoRestante: 0, status: "PAGO_TOTAL", ...extra,
     } });
-    await cp("gas", "e1");
+    // Parcelada: a paga e a em aberto mostram o número da parcela
+    await cp("gas", "e1", { parcelaNumero: 1, parcelaTotal: 3 });
     await prisma.pagamentoContaPagar.create({ data: { contaPagarId: "gas", valor: 120, dataPagamento: dia("2026-12-05") } });
     await cp("aluguel", "e1", { valorTotal: 800, saldoRestante: 800, status: "PENDENTE", dataVencimento: dia("2026-12-12") });
 
@@ -87,7 +88,7 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
       ["CR-parcial", "2026-12-02", "RECEBIDO", 300, "inter", null, 1300],
       // Recebido na conta que foi inativada depois: continua no mês em que aconteceu
       ["CR-itau", "2026-12-04", "RECEBIDO", 100, "itau", null, 1400],
-      ["CP-gas", "2026-12-05", "PAGO", 120, null, null, 1280],
+      ["CP-gas", "2026-12-05", "PAGO", 120, null, "1/3", 1280],
       ["CP-aluguel", "2026-12-12", "EM_ABERTO", 800, null, null, 480],
       ["CR-parc", "2026-12-18", "EM_ABERTO", 450, null, "1/2", 930],
       ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1630],
