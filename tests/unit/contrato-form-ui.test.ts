@@ -250,9 +250,9 @@ describe("uma página só, na ordem da venda", () => {
     expect(m.querySelector("[data-multa-rescisao]")).toBeNull();
     await act(async () => { tipo.value = "PERCENTUAL"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
-    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "20");
+    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "12,5"); // com type="number", o navegador em inglês lia 125
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
-    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 20 });
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 12.5 });
   });
 
   it("o que saiu não aparece em lugar nenhum (itens inclusos, visitas, RT na NFS-e)", async () => {
@@ -264,6 +264,20 @@ describe("uma página só, na ordem da venda", () => {
 });
 
 // ═════════════════════════ Descrição com limite ═════════════════════════
+describe("nome do contrato e descrição nas OS (como no Field)", () => {
+  it("o nome é opcional, até 50 letras; a chave nasce desligada; os dois vão no salvar", async () => {
+    await montar();
+    const nome = $<HTMLInputElement>("[data-nome-do-contrato]")!;
+    expect([nome.value, nome.maxLength]).toEqual(["", 50]);
+    const chave = $$("[role=switch]").find((b) => b.closest("label")?.textContent?.startsWith("Replicar descrição nas ordens de serviço"))!;
+    expect(chave.getAttribute("aria-checked")).toBe("false");
+    await digitar(nome, "  Lojas do centro ");
+    await clicar(chave);
+    await clicar($$("button").find((x) => x.textContent?.trim() === "Salvar")!);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ nome: "Lojas do centro", replicarDescricaoOs: true });
+  });
+});
+
 describe("descrição dos serviços: limite e contador", () => {
   it("maxLength 1000 e contador “x/1000” acompanhando", async () => {
     await montar();

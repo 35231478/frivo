@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
 import type { Prisma } from "@prisma/client";
+import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
 import { soPrevisto, whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
 import { previsoesDeCompra } from "@/lib/compras/previsao-server";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
@@ -22,10 +23,7 @@ export { naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
 export async function extrasDoFiltroPagar(empresaId: string, sp: { origem?: string }): Promise<ExtrasPagar> {
   if (!origemPedeVeiculo(sp.origem)) return {};
-  const docs = await prisma.veiculoDocumento.findMany({
-    where: { veiculo: { empresaId }, contaPagarId: { not: null } }, select: { contaPagarId: true },
-  });
-  return { idsVeiculo: [...new Set(docs.map((d) => d.contaPagarId!))] };
+  return { idsVeiculo: await idsDasContasDeVeiculo(empresaId) };
 }
 
 /* ───────── A lista no servidor: o filtro e a ordem da tela num lugar só (P8) ───────── */
