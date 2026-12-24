@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_AVISOS_EMAIL } from "@/lib/config/padroes";
 import { useState, useEffect, useCallback } from "react";
@@ -34,6 +35,9 @@ const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
 
 const COMO_CONFIGURAR = "Em resend.com, gere uma API Key e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste.";
 
+/** O que a tela grava: sem as colunas do sistema */
+function paraGravar({ temApiKey: _tem, id: _id, empresaId: _emp, criadoEm: _criado, atualizadoEm: _atual, apiKey: _chave, ...c }: Record<string, any>): Record<string, unknown> { return c; }
+
 /**
  * Configurações › E-mails automáticos: servidor de envio (Resend), notificações e lembretes. Só quem tem
  * Configurações › gerenciar grava e testa (o servidor recusa de qualquer jeito); sem ela, a tela é só
@@ -57,6 +61,9 @@ export function EmailConfigClient() {
 
   // Erro de leitura: a tela não abre o formulário com os padrões (o Salvar gravaria por cima do que está guardado).
   const [erroLeitura, setErroLeitura] = useState("");
+  const [lido, setLido] = useState(false);
+
+  const gravar = useGravarConfig("/api/email/config", paraGravar(c), { pronto: lido });
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErroLeitura("");
@@ -64,7 +71,7 @@ export function EmailConfigClient() {
       const r = await fetch("/api/email/config");
       if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail. Tente de novo.")); return; }
       const d = await r.json();
-      setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d }));
+      setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d })); setLido(true);
     } catch { setErroLeitura("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }, []);
 
@@ -72,11 +79,9 @@ export function EmailConfigClient() {
 
   async function salvar() {
     setSalvando(true); setMsg("");
-    const body: any = { ...c };
-    delete body.temApiKey; delete body.id; delete body.empresaId; delete body.criadoEm; delete body.atualizadoEm;
-    if (apiKey) body.apiKey = apiKey;
+    const body = { ...paraGravar(c), ...(apiKey && { apiKey }) };
     try {
-      const res = await fetch("/api/email/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await gravar(body);
       if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configuração de e-mail salva.");
       if (apiKey) { setTemApiKey(true); setApiKey(""); }

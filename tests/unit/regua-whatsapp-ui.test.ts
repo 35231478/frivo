@@ -142,6 +142,7 @@ describe("tela Régua de cobrança: WhatsApp", () => {
     await clicar($("[data-salvar-regua]")!);
     expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toEqual({
       ativa: true, dias: [-3, 0, 3, 7], maxEnvios: 4, whatsapp: { ativo: true, modeloAntesId: "mA", modeloAtrasoId: "mB" },
+      antes: { ativa: true, dias: [-3, 0, 3, 7], maxEnvios: 4, whatsapp: { ativo: true, modeloAntesId: "mA", modeloAtrasoId: null } },
     });
   });
 

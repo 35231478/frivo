@@ -1,3 +1,4 @@
+import { juntarConfig, lerEnvio } from "@/lib/ao-mesmo-tempo/config";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -45,6 +46,8 @@ async function repeteOutro(clienteId: string, empresaId: string, contatoId: stri
   return r ? erroNoCampo(r.campo === "e-mail" ? "email" : "telefone", mensagemContatoRepetido(r), 409) : null;
 }
 
+const ROTULOS = { nome: "Nome", cargo: "Cargo", tipo: "Tipo", telefone: "Telefone", whatsapp: "WhatsApp", email: "E-mail" };
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
@@ -70,19 +73,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(contatoSeguro(atualizado));
   }
 
-  const parsed = contatoClienteSchema.safeParse(body);
+  const envio = lerEnvio(body);
+  const parsed = contatoClienteSchema.safeParse(envio.corpo);
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
-  const erroPortal = await emailDoPortalRecusado(existente, parsed.data.email);
+  // 41ª volta: duas pessoas no mesmo contato: o que esta não mexeu fica como está gravado
+  const { dados, mudou } = juntarConfig({ envio, lido: parsed.data, antesLido: contatoClienteSchema.safeParse(envio.antes).data, gravado: { ...existente, senha: undefined }, rotulos: ROTULOS });
+  if (mudou) return NextResponse.json(mudou, { status: 409 });
+
+  const erroPortal = await emailDoPortalRecusado(existente, dados.email);
   if (erroPortal) return erroPortal;
-  const repetido = await repeteOutro(id, empresaId, contatoId, parsed.data);
+  const repetido = await repeteOutro(id, empresaId, contatoId, dados);
   if (repetido) return repetido;
 
   const atualizado = await prisma.contatoCliente.update({
     where: { id: contatoId },
-    data: parsed.data,
+    data: dados,
   });
 
   return NextResponse.json(contatoSeguro(atualizado));

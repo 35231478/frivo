@@ -130,7 +130,8 @@ describe("tela de ARTs", () => {
     await digitar($("[data-campo-email-escritorio]"), "escritorio@exemplo.com");
     await clicar($("[data-salvar-config-art]"));
     const put = chamadas.find((c) => c.url === "/api/arts/config" && c.metodo === "PUT");
-    expect(put?.corpo).toEqual({ renovacaoAuto: false, avisoDias: "45", lembreteDias: "7", emailEscritorio: "escritorio@exemplo.com" });
+    expect(put?.corpo).toEqual({ renovacaoAuto: false, avisoDias: "45", lembreteDias: "7", emailEscritorio: "escritorio@exemplo.com",
+      antes: { renovacaoAuto: false, avisoDias: 30, lembreteDias: 7, emailEscritorio: null } });
   });
 
   it("o alto é o cabeçalho padrão; Cliente e Encerradas vão para a URL e viram etiquetas", async () => {

@@ -89,7 +89,7 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
       etapas: etapas.map((e) => ({
         nome: e.nome.trim(), prazoHoras: unidadeParaHoras(e.valor, e.unidade), responsavel: e.responsavel, canal: e.canal, mensagem: e.mensagem.trim() || null,
       })),
-    });
+    }, item);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);

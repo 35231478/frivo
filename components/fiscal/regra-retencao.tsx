@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useState } from "react";
 import { Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,12 @@ const doRegistro = (r: RegraRetencao): Rascunho => ({
 });
 const SELECT = "h-10 rounded-lg border border-surface-campo bg-white px-2 text-sm text-ink focus-visible:ring-2 focus-visible:ring-acento";
 
+const paraGravar = (form: Rascunho) => ({
+  ativa: form.ativa,
+  csrf: { modo: form.csrfModo, limite: form.csrfLimite }, irrf: { modo: form.irrfModo, limite: form.irrfLimite },
+  aliquotas: { pis: form.pis, cofins: form.cofins, csll: form.csll, ir: form.ir, irOrgaoPublico: form.irOrgaoPublico },
+});
+
 /**
  * 17/12, item 3: a regra automática de retenção da empresa, dentro dos Dados fiscais. Desligada por padrão (nada muda
  * para quem já usa); ligada, vale para as faturas novas.
@@ -46,6 +53,7 @@ export function RegraRetencaoEmpresa() {
       setSimples(j?.regimeEmitente === "SIMPLES_NACIONAL" || j?.regimeEmitente === "MEI");
     })();
   }, [tentativa]);
+  const gravar = useGravarConfig("/api/fiscal/regra-retencao", form && paraGravar(form));
   if (falhou && !form) return <ErroAoCarregar compacto oque="a regra de retenção" onTentar={() => setTentativa((n) => n + 1)} />;
   if (!form) return null;
   const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -53,12 +61,8 @@ export function RegraRetencaoEmpresa() {
   async function salvar() {
     if (!form) return;
     setOcupado(true); setErro("");
-    const corpo = {
-      ativa: form.ativa,
-      csrf: { modo: form.csrfModo, limite: form.csrfLimite }, irrf: { modo: form.irrfModo, limite: form.irrfLimite },
-      aliquotas: { pis: form.pis, cofins: form.cofins, csll: form.csll, ir: form.ir, irOrgaoPublico: form.irOrgaoPublico },
-    };
-    const r = await fetch("/api/fiscal/regra-retencao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(() => null);
+    const corpo = paraGravar(form);
+    const r = await gravar(corpo).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
     if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar. Tente de novo."); return; }

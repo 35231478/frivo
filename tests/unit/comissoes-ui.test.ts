@@ -174,7 +174,7 @@ describe("Configurações › Comissões", () => {
     expect(salvar.disabled).toBe(false);
     await clicar(salvar);
     // COM-1.1 + COM-2: a configuração inteira (o vencimento do fechamento e o técnico, o que estava na tela)
-    expect(chamadas.find((c) => c.metodo === "PUT")).toEqual({ url: "/api/comissoes", metodo: "PUT", corpo: { quando: "CONCLUSAO_OS", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: [] } }); // CF-10: o prazo do retorno só vai quando muda
+    expect(chamadas.find((c) => c.metodo === "PUT")).toEqual({ url: "/api/comissoes", metodo: "PUT", corpo: { quando: "CONCLUSAO_OS", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: [], antes: { quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: [] } } }); // CF-10: o prazo do retorno só vai quando muda
   });
 
   it("COM-1.1 — vencimento do pagamento: padrão 5º dia útil; trocar para dia fixo; dia fora do limite trava o Salvar", async () => {
@@ -202,7 +202,7 @@ describe("Configurações › Comissões", () => {
     expect(texto($("[data-vencimento-resumo]"))).toBe("Dia 10 do mês seguinte.");
     expect(salvar.disabled).toBe(false);
     await clicar(salvar);
-    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toEqual({ quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_FIXO", vencimentoDia: 10, executorQuando: "CONCLUSAO_OS", tiposRetorno: [] }); // CF-10: retorno intocado não vai
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toEqual({ quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_FIXO", vencimentoDia: 10, executorQuando: "CONCLUSAO_OS", tiposRetorno: [], antes: { quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: [] } }); // CF-10: retorno intocado não vai
     // Salvo: sem mudança de novo, o botão volta a travar
     expect(salvar.disabled).toBe(true);
   });

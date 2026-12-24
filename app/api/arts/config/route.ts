@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -22,8 +23,12 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("clientes", "editar");
   if (guard.erro) return guard.resposta;
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = schema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
-  await salvarConfigArt(guard.session.user!.empresaId, parsed.data);
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await configArt(guard.session.user!.empresaId),
+    { avisoDias: "Dias do aviso", lembreteDias: "Dias do lembrete", emailEscritorio: "E-mail do escritório" }, (v) => schema.safeParse(v).data);
+  if (recusa) return recusa;
+  await salvarConfigArt(guard.session.user!.empresaId, dados);
   return NextResponse.json({ ok: true });
 }

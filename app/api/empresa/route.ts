@@ -1,3 +1,5 @@
+import { juntarConfig } from "@/lib/ao-mesmo-tempo/config";
+import { lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
@@ -18,6 +20,15 @@ import { REGIMES } from "@/lib/nfse/regras";
 
 const textoBanco = (max: number) =>
   z.string().trim().max(max).transform((v) => v || null).optional().nullable();
+
+/** O nome que a tela mostra, para dizer o que a outra pessoa mudou */
+const ROTULOS: Record<string, string> = {
+  nome: "Razão social", nomeFantasia: "Nome fantasia", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", celular: "Celular", site: "Site",
+  cep: "CEP", endereco: "Endereço", numero: "Número", complemento: "Complemento", bairro: "Bairro", cidade: "Cidade", estado: "Estado",
+  bancoNome: "Banco", bancoAgencia: "Agência", bancoConta: "Conta", bancoTipoConta: "Tipo da conta", bancoTitular: "Titular", pixChave: "Chave PIX",
+  inscricaoEstadual: "Inscrição estadual", cnaePrincipal: "CNAE principal", dataFundacao: "Data de fundação",
+};
+const ENDERECO = [["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "latitude", "longitude"]] as const;
 
 const empresaUpdateSchema = z.object({
   // Mensagens em português: o erro cai no campo da tela (ERRO NO CAMPO)
@@ -108,11 +119,19 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ erro: "Sem permissão para alterar configurações. Fale com o administrador." }, { status: 403 });
   }
 
-  const body = await req.json();
-  const parsed = empresaUpdateSchema.safeParse(body);
+  const envio = await lerEnvioDaRota(req);
+  const parsed = empresaUpdateSchema.safeParse(envio.corpo);
   if (!parsed.success) {
     const cnae = parsed.error.flatten().fieldErrors.cnaePrincipal?.[0];
     return erroDeValidacao(parsed.error, cnae ?? "Dados inválidos. Confira os campos e tente de novo.");
+  }
+
+  // 41ª volta: duas pessoas nos dados da empresa (o banco e o PIX saem na cobrança): o que esta não mexeu não é regravado
+  if (envio.antes) {
+    const gravada = await prisma.empresa.findUnique({ where: { id: session.user!.empresaId }, omit: { logo: true } });
+    const { fica, mudou } = juntarConfig({ envio, lido: parsed.data, antesLido: empresaUpdateSchema.safeParse(envio.antes).data, gravado: gravada ?? {}, rotulos: ROTULOS, juntos: ENDERECO });
+    if (mudou) return NextResponse.json(mudou, { status: 409 });
+    for (const c of fica) delete (parsed.data as Record<string, unknown>)[c];
   }
 
   // CNAE principal é dado fiscal (vai nas notas de todos os serviços sem CNAE próprio): mudar exige o Fiscal

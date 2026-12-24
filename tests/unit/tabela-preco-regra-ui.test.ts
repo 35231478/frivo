@@ -185,7 +185,7 @@ describe("Contratos desta tabela", () => {
     await clicar(botao("Salvar"));
     const ordem = chamadas.filter((c) => c.metodo !== "GET").map((c) => `${c.metodo} ${c.url}`);
     expect(ordem).toEqual(["PATCH /api/cadastros/tabelas-preco/tb1", "PUT /api/cadastros/tabelas-preco/tb1/contratos"]);
-    expect(enviados("PUT", "/contratos")[0].corpo).toEqual({ contratoIds: ["ct2"] });
+    expect(enviados("PUT", "/contratos")[0].corpo).toEqual({ contratoIds: ["ct2"], contratoIdsAntes: ["ct1"] });
   });
 
   it("sem mudança nos contratos, o Salvar não chama o PUT; falha no PUT avisa e mantém aberto", async () => {

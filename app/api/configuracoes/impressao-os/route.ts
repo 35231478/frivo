@@ -1,7 +1,8 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { configRelatorioSchema } from "@/lib/relatorio-os/config";
+import { configRelatorioSchema, SECOES_ATIVIDADE, SECOES_RELATORIO } from "@/lib/relatorio-os/config";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { z } from "zod";
@@ -34,11 +35,23 @@ export async function GET() {
   return NextResponse.json({ ...secoes, mostrarEspecialidadesTecnico });
 }
 
+/** As seções, sem o que vai junto delas no mesmo envio */
+function soSecoes(v: unknown) {
+  const { mostrarEspecialidadesTecnico: _esp, modelosPorTipo: _mod, fotosPorTipo: _fot, higienizacao: _hig, ...secoes } = (v ?? {}) as Record<string, unknown>;
+  return secoes;
+}
+/** Só as linhas que esta pessoa mudou (sem `antes`, todas) */
+function soMudadas<T>(novas: Record<string, T> | null, antes: unknown): Record<string, T> | null {
+  if (!novas || !antes || typeof antes !== "object") return novas;
+  return Object.fromEntries(Object.entries(novas).filter(([id, v]) => (antes as Record<string, unknown>)[id] !== v));
+}
+
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
-  const corpo = await req.json().catch(() => null);
+  const envio = await lerEnvioDaRota(req);
+  const corpo = envio.corpo;
   // Leva J: "Mostrar especialidades do técnico" vai junto das seções (opcional; sem ele, fica como está)
   const { mostrarEspecialidadesTecnico: esp, modelosPorTipo: modelosBrutos, fotosPorTipo: fotosBrutas, higienizacao: higBruta, ...secoes } = corpo && typeof corpo === "object" ? corpo as Record<string, unknown> : {} as Record<string, unknown>;
   if (esp !== undefined && typeof esp !== "boolean") return NextResponse.json({ erro: "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
@@ -51,14 +64,19 @@ export async function PUT(req: NextRequest) {
   if (fotos && !fotos.success) return NextResponse.json({ erro: "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
   const hig = higBruta === undefined ? null : higienizacaoSchema.safeParse(higBruta);
   if (hig && !hig.success) return NextResponse.json({ erro: "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
-  const modelosPorTipo = modelos?.data ?? null, fotosPorTipo = fotos?.data ?? null, higienizacao = hig?.data ?? null;
+  const modelosPorTipo = soMudadas(modelos?.data ?? null, envio.antes?.modelosPorTipo), fotosPorTipo = soMudadas(fotos?.data ?? null, envio.antes?.fotosPorTipo);
+  const higAntes = envio.antes ? higienizacaoSchema.safeParse(envio.antes.higienizacao) : null;
+  const higienizacao = hig && !(higAntes?.success && JSON.stringify(higAntes.data) === JSON.stringify(hig.data)) ? hig.data : null;
   // O tipo de OS precisa ser desta empresa (o de outra: recusa inteira, nada grava)
   const idsTipos = [...new Set([...Object.keys(modelosPorTipo ?? {}), ...Object.keys(fotosPorTipo ?? {})])];
   if (idsTipos.length && (await prisma.tipoOs.count({ where: { id: { in: idsTipos }, empresaId } })) !== idsTipos.length)
     return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });
 
-  const extra = esp === undefined ? {} : { mostrarEspecialidadesTecnico: esp };
-  const gravar = { relatorioOsConfig: parsed.data, ...extra, ...(higienizacao ? { relatorioHigienizacao: higienizacao } : {}) };
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await getConfigRelatorio(empresaId),
+    Object.fromEntries([...SECOES_RELATORIO, ...SECOES_ATIVIDADE].map((s) => [s.id, s.label])), (v) => configRelatorioSchema.safeParse(soSecoes(v)).data);
+  if (recusa) return recusa;
+  const extra = esp === undefined || esp === envio.antes?.mostrarEspecialidadesTecnico ? {} : { mostrarEspecialidadesTecnico: esp };
+  const gravar = { relatorioOsConfig: dados, ...extra, ...(higienizacao ? { relatorioHigienizacao: higienizacao } : {}) };
   await prisma.$transaction([
     prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...gravar }, update: gravar }),
     ...Object.entries(modelosPorTipo ?? {}).map(([id, modelo]) =>
@@ -66,5 +84,5 @@ export async function PUT(req: NextRequest) {
     ...Object.entries(fotosPorTipo ?? {}).map(([id, limite]) =>
       prisma.tipoOs.updateMany({ where: { id, empresaId }, data: { relatorioFotosPorEquipamento: limite } })),
   ]);
-  return NextResponse.json({ ...parsed.data, ...extra, ...(modelosPorTipo ? { modelosPorTipo } : {}), ...(fotosPorTipo ? { fotosPorTipo } : {}), ...(higienizacao ? { higienizacao } : {}) });
+  return NextResponse.json({ ...dados, ...extra, ...(modelosPorTipo ? { modelosPorTipo } : {}), ...(fotosPorTipo ? { fotosPorTipo } : {}), ...(higienizacao ? { higienizacao } : {}) });
 }

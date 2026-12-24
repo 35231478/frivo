@@ -61,17 +61,19 @@ export type ResultadoVinculo =
  * quem estava ligado e saiu da lista fica sem tabela (volta ao catálogo padrão). Tabela inativa não recebe cliente
  * novo (a mesma regra do cadastro do cliente), mas pode perder os que tem.
  */
-export async function gravarClientesDaTabela(empresaId: string, tabelaId: string, clienteIds: unknown): Promise<ResultadoVinculo> {
+export async function gravarClientesDaTabela(empresaId: string, tabelaId: string, clienteIds: unknown, clienteIdsAntes?: unknown): Promise<ResultadoVinculo> {
   if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(clienteIds as string[])];
+  // Como a lista estava ao abrir: quem outra pessoa ligou ou tirou enquanto isso fica como ela deixou
+  const abertos = Array.isArray(clienteIdsAntes) ? new Set(clienteIdsAntes) : null;
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
   if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };
 
   return prisma.$transaction(async (tx) => {
     const atuais = await tx.cliente.findMany({ where: { empresaId, tabelaPrecoId: tabelaId }, select: { id: true } });
     const jaLigados = new Set(atuais.map((c) => c.id));
-    const novos = ids.filter((id) => !jaLigados.has(id));
-    const sair = atuais.map((c) => c.id).filter((id) => !ids.includes(id));
+    const novos = ids.filter((id) => !jaLigados.has(id) && !abertos?.has(id));
+    const sair = atuais.map((c) => c.id).filter((id) => !ids.includes(id) && (!abertos || abertos.has(id)));
 
     if (novos.length) {
       if (!tabela.ativo) return { ok: false as const, status: 400, erro: "Tabela inativa: reative a tabela antes de ligar clientes novos." };

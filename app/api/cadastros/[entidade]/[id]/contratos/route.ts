@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   // Muda o contrato: pede também a permissão de editar contratos
   if (!pode(u.permissoes as Permissoes, "contratos", "editar", u.role)) return NextResponse.json({ erro: "Sem permissão para editar contratos. Fale com o administrador." }, { status: 403 });
   const corpo = await req.json().catch(() => null);
-  const r = await gravarContratosDaTabela(u.empresaId, id, corpo?.contratoIds);
+  const r = await gravarContratosDaTabela(u.empresaId, id, corpo?.contratoIds, corpo?.contratoIdsAntes);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r);
 }

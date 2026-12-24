@@ -1,6 +1,8 @@
+import { lerEnvio } from "@/lib/ao-mesmo-tempo/config";
+import { conferirConfig } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest } from "next/server";
 import { camposDesconhecidos, documentosDaEmpresa } from "@/lib/admissao/admissao";
-import { configDaEmpresa, salvarConfig } from "@/lib/admissao/admissao-server";
+import { configDaEmpresa, salvarConfig, type ConfigEntrada } from "@/lib/admissao/admissao-server";
 import { corpo, guardaDoRh, responderAdmissao } from "@/lib/admissao/admissao-rotas";
 
 /**
@@ -18,19 +20,31 @@ export async function GET() {
   });
 }
 
+const ROTULOS = {
+  contratoModelo: "Modelo de contrato", orientacoes: "Orientações finais", documentos: "Documentos pedidos", validadeDias: "Validade do link (dias)",
+  experienciaDias: "Experiência (dias)", experienciaProrrogacaoDias: "Prorrogação (dias)",
+};
+
+function lerCampos(v: unknown): ConfigEntrada {
+  const b = (v ?? {}) as Record<string, unknown>;
+  return {
+    contratoModelo: typeof b.contratoModelo === "string" ? b.contratoModelo : undefined,
+    orientacoes: typeof b.orientacoes === "string" ? b.orientacoes : undefined,
+    documentos: Array.isArray(b.documentos) ? documentosDaEmpresa(b.documentos) : undefined,
+    validadeDias: typeof b.validadeDias === "number" ? b.validadeDias : undefined,
+    experienciaDias: typeof b.experienciaDias === "number" ? b.experienciaDias : undefined,
+    experienciaProrrogacaoDias: typeof b.experienciaProrrogacaoDias === "number" ? b.experienciaProrrogacaoDias : undefined,
+  };
+}
+
 export async function PUT(req: NextRequest) {
   const { ator, resposta } = await guardaDoRh();
   if (!ator) return resposta;
-  const b = await corpo(req);
+  const envio = lerEnvio(await corpo(req));
+  const { dados, recusa } = conferirConfig(envio, lerCampos(envio.corpo), await configDaEmpresa(ator.empresaId), ROTULOS, lerCampos);
+  if (recusa) return recusa;
   return responderAdmissao(async () => {
-    const cfg = await salvarConfig(ator.empresaId, {
-      contratoModelo: typeof b.contratoModelo === "string" ? b.contratoModelo : undefined,
-      orientacoes: typeof b.orientacoes === "string" ? b.orientacoes : undefined,
-      documentos: Array.isArray(b.documentos) ? documentosDaEmpresa(b.documentos) : undefined,
-      validadeDias: typeof b.validadeDias === "number" ? b.validadeDias : undefined,
-      experienciaDias: typeof b.experienciaDias === "number" ? b.experienciaDias : undefined,
-      experienciaProrrogacaoDias: typeof b.experienciaProrrogacaoDias === "number" ? b.experienciaProrrogacaoDias : undefined,
-    });
+    const cfg = await salvarConfig(ator.empresaId, dados);
     return { ...cfg, camposDesconhecidos: camposDesconhecidos(cfg.contratoModelo) };
   });
 }

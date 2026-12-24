@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   // Muda o cadastro do cliente: pede também a permissão de editar clientes
   if (!pode(u.permissoes as Permissoes, "clientes", "editar", u.role)) return NextResponse.json({ erro: "Sem permissão para editar clientes. Fale com o administrador." }, { status: 403 });
   const corpo = await req.json().catch(() => null);
-  const r = await gravarClientesDaTabela(u.empresaId, id, corpo?.clienteIds);
+  const r = await gravarClientesDaTabela(u.empresaId, id, corpo?.clienteIds, corpo?.clienteIdsAntes);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r);
 }

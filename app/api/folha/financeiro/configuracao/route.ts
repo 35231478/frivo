@@ -1,9 +1,10 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa } from "@/lib/ref-empresa";
 import { DESTINOS_ENCARGO, ITENS_FOLHA, type ConfigFolha, type ItemFolha } from "@/lib/folha/financeiro";
-import { salvarConfigDaFolha } from "@/lib/folha/financeiro-server";
+import { configDaFolha, salvarConfigDaFolha } from "@/lib/folha/financeiro-server";
 
 /** Folha no financeiro: o que vira conta, com categoria, centro, fornecedor e vencimento. Financeiro › Custo de pessoal */
 const ID = z.string().trim().min(1).max(60).nullable();
@@ -21,10 +22,14 @@ const corpoSchema = z.object({
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "folha");
   if (guard.erro) return guard.resposta;
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = corpoSchema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+  const { dados, recusa } = conferirConfig(envio, parsed.data, (await configDaFolha(guard.session.user.empresaId)).config,
+    { itens: "Itens da folha", categoriaHoraExtraId: "Categoria da hora extra", categoriaBonusId: "Categoria do bônus", encargos: "Encargos" }, (v) => corpoSchema.safeParse(v).data);
+  if (recusa) return recusa;
   try {
-    await salvarConfigDaFolha(guard.session.user.empresaId, parsed.data as ConfigFolha);
+    await salvarConfigDaFolha(guard.session.user.empresaId, dados as ConfigFolha);
   } catch (e) {
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
   }

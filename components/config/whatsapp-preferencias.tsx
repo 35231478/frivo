@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useEffect, useState } from "react";
 import { BellRing, MoonStar } from "lucide-react";
@@ -32,6 +33,8 @@ export function WhatsappPreferencias() {
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const montar = () => ({ alarmes: { semRespostaMin: minutosDe(semResposta), semOsMin: minutosDe(semOs) }, respostaAutomatica: { ativa, texto } });
+  const gravar = useGravarConfig("/api/configuracoes/whatsapp/preferencias", montar(), { pronto: carregado === "sim" });
 
   function aplicar(d: { preferencias: PreferenciasAtendimento; textoSugerido: string; horario: string }) {
     setHorario(d.horario); setSugerido(d.textoSugerido);
@@ -52,8 +55,8 @@ export function WhatsappPreferencias() {
   async function salvar() {
     setSalvando(true); setErros({});
     try {
-      const corpo = { alarmes: { semRespostaMin: minutosDe(semResposta), semOsMin: minutosDe(semOs) }, respostaAutomatica: { ativa, texto } };
-      const res = await fetch("/api/configuracoes/whatsapp/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const corpo = montar();
+      const res = await gravar(corpo);
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErros({ [d.campo ?? "geral"]: d.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
       aplicar(d); toast("Alarmes e resposta automática salvos.");

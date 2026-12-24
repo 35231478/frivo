@@ -644,7 +644,7 @@ describe("Tipos de OS no padrão", () => {
     await digitar(descricao, "Visita quinzenal");
     respostas["PATCH /api/cadastros/tipos-os/t1"] = { status: 200, corpo: { ...T1, descricao: "Visita quinzenal" } };
     await clicar(botao("Salvar"));
-    expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ url: "/api/cadastros/tipos-os/t1", metodo: "PATCH", corpo: { descricao: "Visita quinzenal" } }]);
+    expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ url: "/api/cadastros/tipos-os/t1", metodo: "PATCH", corpo: { descricao: "Visita quinzenal", antes: { descricao: "Visita mensal do contrato" } } }]);
     expect(await toasts()).toEqual(["Tipo de OS atualizado."]);
   });
 
@@ -736,7 +736,7 @@ describe("Tipos de problema (portal) no padrão", () => {
     await digitar(painel()!.querySelector("input"), "Vazamento de água");
     respostas["PATCH /api/cadastros/tipos-problema/p2"] = { status: 200, corpo: { ...P2, nome: "Vazamento de água" } };
     await clicar(botao("Salvar"));
-    expect(chamadas.find((c) => c.metodo === "PATCH")).toEqual({ url: "/api/cadastros/tipos-problema/p2", metodo: "PATCH", corpo: { nome: "Vazamento de água" } });
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toEqual({ url: "/api/cadastros/tipos-problema/p2", metodo: "PATCH", corpo: { nome: "Vazamento de água", antes: { nome: "Vazamento" } } });
     expect(await toasts()).toEqual(["Tipo de problema criado.", "Tipo de problema atualizado."]);
   });
 

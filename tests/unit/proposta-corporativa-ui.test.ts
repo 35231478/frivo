@@ -235,7 +235,11 @@ describe("Configurações › Orçamentos e propostas", () => {
     await clicar($("[data-norma='PMOC']"));
     await clicar($("[data-salvar-padroes-orcamento]"));
     const put = chamadas.find((c) => c.metodo === "PUT" && c.url === "/api/configuracoes")!.corpo;
-    expect(put).toEqual({
+    // 41ª volta: vai junto o que a tela abriu, para conferir se outra pessoa mudou
+    const { antes, ...salvo } = put;
+    expect(Object.keys(antes).sort()).toEqual(Object.keys(salvo).sort());
+    expect(antes).toMatchObject({ orcamentoValidadeDias: "10", orcamentoGarantiaPecas: "", orcamentoNormas: [] });
+    expect(salvo).toEqual({
       orcamentoValidadeDias: "20", orcamentoGarantiaServico: "90 dias", orcamentoGarantiaPecas: "6 meses",
       orcamentoNaoIncluso: "Remoção e descarte do equipamento antigo", orcamentoNormas: ["PMOC"],
       // Orçamento, leva D: a tela também guarda o padrão de "mostrar materiais" (aqui, intocado = ligado, o padrão

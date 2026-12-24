@@ -52,7 +52,10 @@ describe("D4: Preferências sem as opções que nada lê", () => {
       await act(async () => { (c.querySelector("[data-salvar-preferencias]") as HTMLButtonElement).click(); });
     }
     // Cada tela manda só o que mostra: o resto da configuração fica como está no banco
-    expect(Object.keys(corpo[0]).sort()).toEqual(["aceitePedirAvaliacao", "osAndamentoAoVivo", "osExigirPrestacaoMaterial", "osPrevistoDoOrcamento"]);
+    const { antes, ...salvo } = corpo[0];
+    const daTela = ["aceitePedirAvaliacao", "osAndamentoAoVivo", "osExigirPrestacaoMaterial", "osPrevistoDoOrcamento"];
+    expect(Object.keys(salvo).sort()).toEqual(daTela);
+    expect(Object.keys(antes).sort(), "o que a tela abriu, para conferir se outra pessoa mudou").toEqual(daTela);
   });
 });
 

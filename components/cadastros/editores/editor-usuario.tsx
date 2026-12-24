@@ -151,7 +151,7 @@ export function criarEditorUsuario(usuarioAtualId: string) {
         ? { nome, ...(!proprio && !admin && { perfilAcessoId: perfilAcessoId || null }) }
         : { nome, email, perfilAcessoId: perfilAcessoId || null };
       setSalvando(true);
-      const r = await salvarCadastro("usuarios", item?.id ?? null, corpo);
+      const r = await salvarCadastro("usuarios", item?.id ?? null, corpo, item);
       setSalvando(false);
       if (!r.ok) { erros.erroDaApi(r); return; }
       // Criou: abre o acesso já com o convite que saiu (o link fica na memória para copiar / WhatsApp)

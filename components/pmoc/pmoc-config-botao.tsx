@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
@@ -37,6 +38,7 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
   const [diasLaudo, setDiasLaudo] = useState("");
   const [texto, setTexto] = useState("");
   const [textoDoSistema, setTextoDoSistema] = useState("");
+  const [lido, setLido] = useState<Record<string, unknown> | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -50,15 +52,13 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setFalhou(d.erro ?? ""); return; }
       setDias(String(d.diasAviso)); setDiasLaudo(String(d.diasAvisoLaudo ?? 30)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
+      setLido({ diasAviso: d.diasAviso, diasAvisoLaudo: d.diasAvisoLaudo ?? 30, textoPadrao: d.textoPadrao ?? d.textoDoSistema ?? "" });
     } catch { setFalhou("Sem conexão"); } finally { setCarregando(false); }
   }
   async function salvar() {
     setErro(""); setSalvando(true);
     try {
-      const res = await fetch("/api/pmocs/configuracao", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diasAviso: dias === "" ? NaN : Number(dias), diasAvisoLaudo: diasLaudo === "" ? NaN : Number(diasLaudo), textoPadrao: texto }),
-      });
+      const res = await gravarConferindoMudanca("/api/pmocs/configuracao", { diasAviso: dias === "" ? NaN : Number(dias), diasAvisoLaudo: diasLaudo === "" ? NaN : Number(diasLaudo), textoPadrao: texto, antes: lido });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Configurações do PMOC salvas.");

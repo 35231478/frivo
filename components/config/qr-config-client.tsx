@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
 export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inicial: QrConfig; contatoEmpresa?: ContatoQr }) {
   const podeEditar = usePodeGerenciarConfig();
   const [cfg, setCfg] = useState<QrConfig>(inicial);
+  const gravar = useGravarConfig("/api/configuracoes/qr-code", cfg);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -34,11 +36,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
   async function salvar() {
     setErro(""); setSalvando(true);
     try {
-      const res = await fetch("/api/configuracoes/qr-code", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cfg),
-      });
+      const res = await gravar(cfg);
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configurações do QR Code salvas.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

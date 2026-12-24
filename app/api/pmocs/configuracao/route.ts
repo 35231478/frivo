@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -19,11 +20,15 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
-  const parsed = configPmocSchema.safeParse(await req.json().catch(() => ({})));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = configPmocSchema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+  const { dados: d, recusa } = conferirConfig(envio, parsed.data, { ...(await configPmoc(empresaId)), diasAvisoLaudo: await diasAvisoLaudo(empresaId) },
+    { diasAviso: "Aviso do vencimento do PMOC", diasAvisoLaudo: "Aviso do laudo", textoPadrao: "Texto padrão" }, (v) => configPmocSchema.safeParse(v).data);
+  if (recusa) return recusa;
   // Igual ao texto do sistema não precisa ser gravado: vazio já significa "o padrão do sistema"
-  const textoPadrao = parsed.data.textoPadrao === DESCRICAO_PADRAO_PMOC.trim() ? null : parsed.data.textoPadrao;
-  const dados = { diasAviso: parsed.data.diasAviso, textoPadrao, ...(parsed.data.diasAvisoLaudo !== undefined && { diasAvisoLaudo: parsed.data.diasAvisoLaudo }) };
+  const textoPadrao = d.textoPadrao === DESCRICAO_PADRAO_PMOC.trim() ? null : d.textoPadrao;
+  const dados = { diasAviso: d.diasAviso, textoPadrao, ...(d.diasAvisoLaudo !== undefined && { diasAvisoLaudo: d.diasAvisoLaudo }) };
   const salvo = await prisma.pmocConfiguracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados, select: { diasAvisoLaudo: true } });
   return NextResponse.json({ ...dados, diasAvisoLaudo: salvo.diasAvisoLaudo, textoDoSistema: DESCRICAO_PADRAO_PMOC });
 }

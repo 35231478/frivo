@@ -163,7 +163,7 @@ describe("configuração do preço pelo custo", () => {
     await clicar($("[data-salvar-preco-custo]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
     expect(put.url).toBe("/api/configuracoes/preco-custo");
-    expect(put.corpo).toEqual({ margemPct: 25.5, impostosPct: 10, custoKm: 1.8, custoVisita: null });
+    expect(put.corpo).toEqual({ margemPct: 25.5, impostosPct: 10, custoKm: 1.8, custoVisita: null, antes: { margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null } });
     conferirTextos();
   });
 

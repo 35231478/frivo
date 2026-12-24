@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import Link from "next/link";
@@ -39,6 +40,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
+  const gravar = useGravarConfig<Record<string, unknown>>("/api/configuracoes", { ...configAppParaPayload(cfg), ...(conversaOsInicial && { conversaOsAtiva: conversaOsInicial.ativa, conversaOsDiasLeitura: conversaOsInicial.diasLeitura }) });
   const [conversaOs, setConversaOs] = useState(conversaOsInicial ?? { ativa: true, diasLeitura: DIAS_LEITURA_PADRAO });
   // a conversa da OS vai no salvar só quando mudou (o salvar sem mexer manda o mesmo de antes)
   const [conversaOsSalva, setConversaOsSalva] = useState(conversaOs);
@@ -75,11 +77,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
   async function salvar() {
     setErro(""); setSalvando(true);
     try {
-      const res = await fetch("/api/configuracoes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) }),
-      });
+      const res = await gravar({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências. Tente de novo."); return; }
       setConversaOsSalva(conversaOs);

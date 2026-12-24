@@ -10,8 +10,8 @@ import type { Conflito } from "@/lib/ao-mesmo-tempo/edicao";
 
 export interface CampoDoCadastro {
   rotulo: string;
-  /** `conjunto`: a ordem não conta; `lista`: a ordem conta; `sim`: vazio é o mesmo que não */
-  tipo?: "numero" | "dia" | "conjunto" | "lista" | "sim";
+  /** `conjunto`: a ordem não conta; `lista`: a ordem conta; `sim`: vazio é o mesmo que não; `objeto`: um valor com partes */
+  tipo?: "numero" | "dia" | "conjunto" | "lista" | "sim" | "objeto";
   /** Como a pessoa lê o valor de agora (sem isto, o próprio valor) */
   texto?: (v: unknown) => string | null;
 }
@@ -20,12 +20,21 @@ const TEXTO_MAXIMO = 80;
 const chavesEmOrdem = (_: string, v: unknown) =>
   v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v;
 
+/** Sem as partes vazias e com os números como texto: "10" da tela e 10 do banco são o mesmo valor */
+function partes(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(partes);
+  if (v instanceof Date) return v.toISOString();
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, partes(x)] as const).filter(([, x]) => x !== null).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return v === undefined || v === null || v === "" ? null : typeof v === "boolean" ? v : String(v).trim();
+}
+
 function igualar(v: unknown, tipo: CampoDoCadastro["tipo"]): string {
   if (tipo === "sim") return v ? "Sim" : "Não";
   if (v === null || v === undefined || v === "") return "";
   if (tipo === "numero") return String(Number(v));
   if (tipo === "dia") return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
-  if (tipo === "conjunto") return Array.isArray(v) ? [...v].map(String).sort().join("|") : "";
+  if (tipo === "conjunto") return Array.isArray(v) ? [...v].map((x) => (x && typeof x === "object" ? JSON.stringify(x, chavesEmOrdem) : String(x))).sort().join("|") : "";
+  if (tipo === "objeto") return JSON.stringify(partes(v));
   if (tipo === "lista") return Array.isArray(v) && v.length ? JSON.stringify(v, chavesEmOrdem) : "";
   return String(v).trim();
 }

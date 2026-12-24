@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -31,10 +32,14 @@ export async function PUT(req: NextRequest) {
   const g = await exigirPermissao("configuracoes", "gerenciar");
   if (g.erro) return g.resposta;
   if (!usuarioVeCustoDeCompra(g.session.user)) return semCusto();
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = corpoSchema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const erro = conferirConfigPreco(parsed.data);
   if (erro) return NextResponse.json({ erro }, { status: 400 });
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await lerConfigPreco(g.session.user.empresaId),
+    { margemPct: "Margem padrão (%)", impostosPct: "Impostos sobre a venda (%)", custoKm: "Custo por km (R$)", custoVisita: "Custo fixo por visita (R$)" }, (v) => corpoSchema.safeParse(v).data);
+  if (recusa) return recusa;
   const u = g.session.user;
-  return NextResponse.json({ config: await salvarConfigPreco(u.empresaId, u.id, parsed.data) });
+  return NextResponse.json({ config: await salvarConfigPreco(u.empresaId, u.id, dados) });
 }

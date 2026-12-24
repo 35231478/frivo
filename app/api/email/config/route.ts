@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
@@ -28,6 +29,13 @@ const schema = z.object({
   maxLembretesOrcamento: z.number().int().positive().max(10, "Use de 1 a 10 lembretes.").optional(),
 });
 
+/** Os campos que não são liga e desliga, com o nome que a tela mostra */
+const ROTULOS = {
+  remetente: "E-mail remetente", nomeRemetente: "Nome remetente", replyTo: "E-mail de resposta",
+  diasLembreteVencimento: "Aviso do vencimento (dias)", diasLembreteOrcamento: "Não respondido (dias)", diasLembreteOrcamentoVencendo: "Vencendo (dias antes)",
+  diasAposAprovacaoSemOs: "Aprovado sem OS (dias)", maxLembretesOrcamento: "Máximo de lembretes por orçamento",
+};
+
 export async function GET() {
   const guard = await exigirPermissao("configuracoes", "visualizar");
   if (guard.erro) return guard.resposta;
@@ -42,11 +50,15 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const parsed = schema.safeParse(await req.json());
+  const envio = await lerEnvioDaRota(req);
+  const parsed = schema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  const { apiKey, ...resto } = parsed.data;
+  const { apiKey, ...lido } = parsed.data;
+  const atual = await prisma.emailConfig.findUnique({ where: { empresaId }, omit: { apiKey: true } });
+  const { dados, recusa } = conferirConfig(envio, lido, atual ?? {}, ROTULOS, (v) => schema.safeParse(v).data);
+  if (recusa) return recusa;
 
-  const data: any = { ...resto };
+  const data: any = { ...dados };
   if (apiKey) data.apiKey = criptografar(apiKey);
 
   await prisma.emailConfig.upsert({ where: { empresaId }, create: { empresaId, ...data }, update: data });

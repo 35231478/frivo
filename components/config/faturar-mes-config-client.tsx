@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_FATURAR_MES } from "@/lib/config/padroes";
 import { useState } from "react";
@@ -32,6 +33,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
   responsavelSemAcesso?: string | null;
 }) {
   const [cfg, setCfg] = useState<Config>(inicial);
+  const gravar = useGravarConfig("/api/configuracoes/faturar-mes", cfg);
   const [salvando, setSalvando] = useState(false);
   const [assumiu, setAssumiu] = useState(false);
   const mudar = (p: Partial<Config>) => setCfg((c) => ({ ...c, ...p }));
@@ -40,7 +42,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await fetch("/api/configuracoes/faturar-mes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+      const r = await gravar(cfg);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");

@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAlgumaPermissao, exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
@@ -32,12 +33,16 @@ export async function PUT(req: NextRequest) {
   // Caçada PC-4: com o módulo desligado a tela some; a API também não grava (403 com o módulo)
   const desligado = await exigirModuloNaApi(guard.session.user!.empresaId, "financeiro");
   if (desligado) return desligado;
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = schema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: MSG_REGUA.diasInvalidos }, { status: 400 });
   const motivo = motivoNaoSalvarRegua(parsed.data);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
   const empresaId = guard.session.user!.empresaId;
-  let w = parsed.data.whatsapp;
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await configRegua(empresaId),
+    { dias: "Dias dos lembretes", maxEnvios: "Máximo de envios", whatsapp: "Lembretes pelo WhatsApp" }, (v) => schema.safeParse(v).data);
+  if (recusa) return recusa;
+  let w = dados.whatsapp;
   if (w) {
     const situacao = await situacaoWhatsapp(empresaId);
     w = semModelosSumidos(w, situacao.modelos); // desligado, o modelo que sumiu vira "Não mandar" (não trava a tela)
@@ -47,5 +52,5 @@ export async function PUT(req: NextRequest) {
       : motivoNaoSalvarWhatsapp(w, situacao.modelos);
     if (motivoWa) return NextResponse.json({ erro: motivoWa, campo: "whatsapp" }, { status: 400 });
   }
-  return NextResponse.json(await salvarConfigRegua(empresaId, { ...parsed.data, whatsapp: w }));
+  return NextResponse.json(await salvarConfigRegua(empresaId, { ...dados, whatsapp: w }));
 }
