@@ -2,8 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, History } from "lucide-react";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { ArrowLeft, ChevronDown } from "lucide-react";
+import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { USUARIO_FRIVO, type LinhaHistorico } from "@/lib/financeiro/historico";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -11,6 +11,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { BarraFiltros } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 interface Opcao { value: string; label: string }
@@ -107,7 +108,7 @@ export function CartoesHistorico({ linhas, hrefDe, comValor = false, semMargem =
         const corpo = (
           <>
             <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-              <span className="tabular-nums">{formatarDataHora(l.quando)}</span>
+              <span className="tabular-nums">{formatarData(l.quando, "dd/MM/yyyy HH:mm")}</span>
               <span className="truncate">{quem(l)}</span>
             </div>
             <div className="flex items-start justify-between gap-3 text-sm">
@@ -143,14 +144,14 @@ export function HistoricoView(p: HistoricoViewProps) {
     <div className="space-y-3" data-historico={p.chave}>
       {p.voltar && <Link href={p.voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Configurações</Link>}
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><History className="w-5 h-5 text-ink-muted" aria-hidden /></div>
         <h1 className="page-title">Histórico</h1>
-        {p.acoes && <div className="ml-auto">{p.acoes}</div>}
+        {p.acoes && <div className="ml-auto" data-topo-botoes>{p.acoes}</div>}
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data e hora em que cada ação foi feita." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} botaoLupa={comValor} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={filtros && (
           <>
             <Campo rotulo="Pessoa"><SelectFiltro valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })} vazio="Todas" rotulo="Pessoa" opcoes={filtros.pessoas} className={CLASSE_FILTRO} /></Campo>
@@ -168,7 +169,7 @@ export function HistoricoView(p: HistoricoViewProps) {
             : <SemResultado periodo frase="Nenhuma ação no período." />
         ) : (
           <TabelaPro
-            tela={p.chave}
+            tela={p.chave} colunasNoCabecalho
             atributos={{ "data-tabela-historico": true }}
             ordenacao={{ ativa: "quando", dir: p.dir, onOrdenar: ordenar }}
             colunas={[
@@ -183,7 +184,7 @@ export function HistoricoView(p: HistoricoViewProps) {
               href: hrefDe(l),
               atributos: { "data-linha-historico": l.id, "data-fonte": l.fonte },
               celulas: {
-                quando: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarDataHora(l.quando)}</span>,
+                quando: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.quando, "dd/MM/yyyy HH:mm")}</span>,
                 usuario: <span className={l.usuario ? "text-ink" : PLANILHA.apagado} data-usuario>{quem(l)}</span>,
                 acao: <Acao l={l} simples={comValor} />,
                 ...(comValor && { valor: valor(l) }),
@@ -195,6 +196,7 @@ export function HistoricoView(p: HistoricoViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="ações" />
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

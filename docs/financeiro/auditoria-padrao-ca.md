@@ -1,5 +1,7 @@
 # Auditoria de padrão Conta Azul (22/12)
 
+Medidas de altura, letra e espaço, lado a lado com o Conta Azul: `docs/financeiro/regua-conta-azul.md`.
+
 <!-- placar:inicio -->
 ## Placar das 735 linhas
 

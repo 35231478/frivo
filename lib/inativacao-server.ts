@@ -213,7 +213,8 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
     // O dono do Frivo (SUPER_ADMIN) nunca é oferecido para inativar junto com um colaborador de mesmo e-mail
     ? await prisma.usuario.findFirst({ where: { empresaId, ativo: true, role: { not: "SUPER_ADMIN" }, email: { equals: t.email, mode: "insensitive" } }, select: { id: true, nome: true, email: true } })
     : null;
-  if (usuario) avisos.push(`Ele também é usuário do sistema (${usuario.email}). Inativar só o colaborador NÃO bloqueia o login — marque abaixo para inativar o usuário junto (ou faça depois em Configurações › Usuários).`);
+  // O mesmo aviso no Inativar, no Demitir e na troca de status: não fala na ação, só no que acontece com o login
+  if (usuario) avisos.push(`Também é usuário do sistema (${usuario.email}). O login continua ativo até ser inativado.`);
   return { bloqueio: null, avisos, usuarioVinculado: usuario };
 }
 

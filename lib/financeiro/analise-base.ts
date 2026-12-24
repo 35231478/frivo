@@ -50,7 +50,7 @@ export function partesDaParcela(l: ParcelaRelacao): { categoria: string | null; 
   const partes = new Map<string, { categoria: string | null; centro: string | null; aberto: number; baixado: number; perda: number }>();
   for (const k of ["aberto", "baixado", "perda"] as const) {
     if (!(l[k] > 0)) continue;
-    for (const m of dividirPeloRateio({ tipo: "ENTRADA", dia: "", valor: l[k] / 100, categoriaId: null }, l.rateio)) {
+    for (const m of dividirPeloRateio({ tipo: "ENTRADA", dia: "", valor: l[k] / 100, categoriaId: null }, l.rateio, false, (l.antes?.[k] ?? 0) / 100)) {
       const chave = `${m.categoriaId ?? ""}|${m.centroCustoId ?? ""}`;
       const x = partes.get(chave) ?? { categoria: m.categoriaId ?? null, centro: m.centroCustoId ?? null, aberto: 0, baixado: 0, perda: 0 };
       x[k] += cent(Number(m.valor));

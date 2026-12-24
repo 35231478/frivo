@@ -135,7 +135,7 @@ describe("F1: onde a regra é usada", () => {
     const contas = ler("lib/financeiro/contas-bancarias-server.ts");
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
-    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true \}\)/);
+    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true, marcasDepois: true \}\)/);
     // Parte 6: a lista virou Contas financeiras, com a mesma função de saldo
     expect(ler("lib/financeiro/contas-financeiras-server.ts")).toMatch(/saldosDaEmpresa\(empresaId, agora\)/);
   });
@@ -143,7 +143,9 @@ describe("F1: onde a regra é usada", () => {
   it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
     const srv = ler("lib/financeiro/movimentos-server.ts");
     expect(srv).not.toMatch(/contaDoPagamento/);
-    expect(srv).toMatch(/id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,/);
+    // As colunas do pagamento vêm da leitura direta (velocidade, 24/12; a igualdade com o Prisma: leitura-direta-pg)
+    expect(srv).toMatch(/then\(\(ids\) => lerPagamentos\(empresaId, ids, db\)\)/);
+    expect(ler("lib/financeiro/leitura-direta.ts")).toMatch(/pagEstorno: "p\.estornado_em", pagConta: "p\.conta_bancaria_id"/);
     expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 

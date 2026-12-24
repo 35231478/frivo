@@ -221,7 +221,7 @@ describe("o ⓘ do card não fica por cima do ícone do card", () => {
 describe("os números na cara da casa", () => {
   it("valor da conta e do pagamento usam os tokens PLANILHA", () => {
     // o valor da conta é o campo de dinheiro da casa, no formulário comum (Nova e Editar)
-    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro valor={f.valor}");
+    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro comCaixa valor={f.valor}");
     // PR C: no painel do detalhe, os valores são os blocos comuns (tabular-nums no valor grande e nas linhas)
     expect(ler("components/financeiro/detalhe/painel-detalhe.tsx")).toContain('const num = "md:text-right tabular-nums";');
   });

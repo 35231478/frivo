@@ -160,6 +160,8 @@ describe("os cartões", () => {
     await montar();
     const raios = () => document.querySelectorAll("[data-par=i4] [title*='anco'], [data-par=i4] [data-sugestao=HISTORICO]").length;
     expect(raios()).toBe(2);
+    // Linha 725: o raio da categoria mora dentro do campo, junto da seta (por cima dele, sobrava um vão)
+    expect($("[data-par=i4] [data-busca-select] [data-sugestao=HISTORICO]")).toBeTruthy();
     await digitar("[data-par=i4] [data-campo-conc=descricao]", "Tarifa do mês");
     expect(raios()).toBe(1);
   });

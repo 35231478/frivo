@@ -74,7 +74,7 @@ const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy
 async function digitar(el: Element | null | undefined, v: string) {
   expect(el).toBeTruthy();
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+    Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(el, v);
     el!.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await esperar();
@@ -158,6 +158,19 @@ describe("a tela muda com o tipo", () => {
     expect(aprovacoes()).toHaveLength(0);
   });
 
+  it("as observações internas ficam embaixo, recolhidas, depois dos itens; preenchidas, abrem; dentro da OS, nas Informações", async () => {
+    await montar({ venda: VENDA });
+    const bloco = () => $<HTMLDetailsElement>("[data-bloco-recolhido=observacoes-internas]");
+    expect(bloco()!.open).toBe(false);
+    const busca = $("input[placeholder='Pesquisar serviço ou produto por nome ou código...']")!;
+    expect(busca.compareDocumentPosition(bloco()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
+    expect(bloco()).toBeNull();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
+  });
+
   it("dentro da OS não há campo de venda nem chave dela no corpo", async () => {
     await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
     await adicionarServico();
@@ -199,7 +212,7 @@ describe("salvar a venda", () => {
     expect($<HTMLInputElement>("[data-tipo-venda-opcao=AVULSA]")!.disabled).toBe(true);
   });
 
-  it("parcelas: editar o valor de uma vai como está; a soma errada trava com o motivo", async () => {
+  it("parcelas: a entrada digitada redivide o resto; a última vai como está e a soma errada trava", async () => {
     await avulsa();
     await adicionarServico();
     await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "2");
@@ -208,12 +221,26 @@ describe("salvar a venda", () => {
     const valores = () => $$<HTMLInputElement>("[data-parcelas-da-venda] input").filter((i) => /valor/i.test(i.getAttribute("aria-label") ?? ""));
     expect(valores()).toHaveLength(2);
     await digitar(valores()[0], "300");
+    expect(Number(valores()[1].value.replace(",", "."))).toBe(200);
+    await digitar(valores()[1], "150");
     await salvar();
     expect(postOrcamento()).toBeUndefined();
     await digitar(valores()[1], "200");
     await salvar();
     expect(postOrcamento().parcelasPlano.map((p: any) => p.valor)).toEqual([300, 200]);
     expect(postOrcamento().parcelas).toBe(2);
+  });
+
+  it("conta de recebimento: só para quem vê o Financeiro", async () => {
+    const semFinanceiro = { ...permissoesTotais(), financeiro: {}, configuracoes: {} } as any;
+    await montar({ venda: VENDA }, semFinanceiro);
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($("[data-pagamento-venda]")).not.toBeNull();
+    expect($("[data-campo-nome=contaBancariaId]")).toBeNull();
+    expect(chamadas.some((c) => c.url.includes("contas-bancarias"))).toBe(false);
+    act(() => root.unmount()); caixa.remove();
+    await avulsa();
+    expect($("[data-campo-nome=contaBancariaId]")).not.toBeNull();
   });
 
   it("vendedor: outro vai no corpo; sem a permissão, o campo fica travado", async () => {
@@ -352,7 +379,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     await adicionarProduto(); await adicionarServico();
     expect($$("[data-item-linha]").map((l) => l.getAttribute("data-grupo"))).toEqual(["SERVICO", "PRODUTO"]);
     await clicar($$("button").find((b) => b.textContent?.includes("Linha em branco")));
-    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] input[aria-label='Descrição do item']")[1], "Suporte");
+    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] [aria-label='Descrição do item']")[1], "Suporte");
     await escolher($$<HTMLSelectElement>("select[data-grupo-item]")[0], "PRODUTO");
     await salvar();
     expect(postOrcamento().servicos.map((l: any) => l.descricao)).toEqual(["Limpeza de split"]);
@@ -372,12 +399,15 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
   });
   it("registro antigo com um desconto em cada grupo: abrir e salvar não muda; outro desconto vale para os dois", async () => {
     respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
-    await montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
+    const abrir = () => montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
       servicos: [{ id: "a", descricao: "Limpeza", quantidade: 1, valorUnitario: 500, valorTotal: 500 }], produtos: [{ id: "b", descricao: "Filtro", quantidade: 1, valorUnitario: 100, valorTotal: 100 }] } });
+    await abrir();
     expect($("[data-descontos-diferentes]")).not.toBeNull();
     await salvar();
     const put = () => chamadas.filter((c) => c.metodo === "PUT").at(-1)!.corpo;
     expect(put()).toMatchObject({ descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR" });
+    // Salvo, a tela sai: a segunda mudança é numa abertura nova
+    act(() => root.unmount()); caixa.remove(); await abrir();
     await clicar($("[data-desconto-tipo=PERCENTUAL]"));
     await digitar($("[data-desconto-valor]"), "20");
     await salvar();
@@ -393,6 +423,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["salvar-emitir", "salvar-outra", "salvar-imprimir"]);
     await clicar($("[data-item=salvar-imprimir]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamento/tok1/imprimir");
+    act(() => root.unmount()); caixa.remove(); await avulsa(); await adicionarServico();
     await clicar($("[data-salvar-mais]")); await clicar($("[data-item=salvar-outra]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamentos/novo?venda=avulsa");
   });

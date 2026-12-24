@@ -28,6 +28,7 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -96,7 +97,7 @@ export const whereSemAgendamento = () => ({
  * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
  * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
  */
-const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
+const SEM_RECORTE_OS = ["busca", "numero", "localizacao", "cep", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
 
 /** Com qualquer um dos marcadores escolhidos ("m1,m2") */
 const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
@@ -198,14 +199,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = [
-      { numero: { contains: sp.busca, mode: "insensitive" } },
-      { chamadoNumero: { contains: sp.busca, mode: "insensitive" } },
-      { descricao: { contains: sp.busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
-      // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
-      { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(sp.busca);
   }
   return where;
 }

@@ -51,7 +51,7 @@ function EstoqueInicial({ valores, mudar }: GrupoFormProps) {
   if (!useModulos().tem("estoque") || !pode("estoque", "gerenciar") || valores.controlaEstoque === "false") return null;
   if (formatoDoForm(valores, null) === "COM_VARIACAO") return <p className="text-xs text-ink-muted" data-estoque-por-variacao>A quantidade de cada variação fica na seção Variações.</p>;
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-estoque-inicial>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas data-estoque-inicial>
       <FormField label={`Quantidade em estoque${valores.unidade ? ` (${valores.unidade})` : ""}`} name="quantidadeInicial">
         <Input inputMode="decimal" value={valores.quantidadeInicial ?? ""} onChange={(e) => mudar("quantidadeInicial", e.target.value)} placeholder="0" data-quantidade-inicial />
       </FormField>

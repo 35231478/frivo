@@ -180,6 +180,7 @@ describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
         observacoes: "Endereço (NF-e 4610): Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000",
       },
     });
+    expect(cadastroDoFornecedor(completa({ ...lc.leitura, tipo: "RECIBO", numeroDocumento: "118" }))!.contexto).toBe("com os dados do recibo 118");
     // Cadastrado, ou sem CNPJ (boleto): não há o que cadastrar
     expect(cadastroDoFornecedor(completa(lc.leitura, { id: "f1", nome: "Frigelar", ativo: true }))).toBeNull();
     expect(cadastroDoFornecedor(completa(lerBoletoDespesa(BANCARIO.linha, new Date("2022-05-01T12:00:00Z"))))).toBeNull();

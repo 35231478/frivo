@@ -145,7 +145,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
   function novaEquipe() {
     const chave = `nova-${seq}`; setSeq((n) => n + 1);
     mudar((eqs) => [...eqs, { chave, nome: `Nova equipe ${seq}`, cor: CORES[(eqs.length) % CORES.length], liderId: null, membros: [], veiculos: [] }]);
-    setTimeout(() => document.querySelector<HTMLInputElement>(`[data-nome-equipe="${chave}"]`)?.select(), 50);
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-nome-equipe="${chave}"]`)?.select(), 50);
   }
 
   function aoIniciar(e: DragStartEvent) { setArrastando(String(e.active.id)); }
@@ -373,13 +373,18 @@ function CaixaEquipe({ e, todas, porId, podeGerenciar, alvoPossivel, onNome, onC
     <section ref={caixa.setNodeRef} data-equipe={e.chave} data-equipe-nome={e.nome} data-alvo={destacar || undefined}
       className={cn("bg-white border-2 rounded-card overflow-hidden transition-colors",
         destacar ? "border-primary-500 bg-primary-50/50" : alvoPossivel ? "border-dashed border-primary-300" : "border-surface-border")}>
-      <header className="flex items-center gap-2 px-3 py-2.5 border-b border-surface-border" style={{ borderTop: `4px solid ${e.cor}` }}>
+      <header className="flex max-sm:flex-wrap items-center gap-2 px-3 py-2.5 border-b border-surface-border" style={{ borderTop: `4px solid ${e.cor}` }}>
         <button type="button" onClick={onCor} disabled={!podeGerenciar} title="Trocar cor" aria-label={`Trocar a cor da equipe ${e.nome}`} className="w-4 h-4 rounded-full shrink-0 border border-white shadow" style={{ backgroundColor: e.cor }} />
         {podeGerenciar ? (
-          <input value={e.nome} onChange={(ev) => onNome(ev.target.value)} data-nome-equipe={e.chave} aria-label={`Nome da equipe ${e.nome}`} maxLength={60}
-            className="flex-1 min-w-0 font-semibold text-ink bg-transparent rounded px-1 -mx-1 focus:outline-none focus:bg-surface-alt" />
-        ) : <h3 className="flex-1 min-w-0 font-semibold text-ink break-words">{e.nome}</h3>}
-        <span className="text-xs text-ink-muted tabular-nums shrink-0" data-qtd-membros>{e.membros.length} {e.membros.length === 1 ? "pessoa" : "pessoas"}</span>
+          // O nome inteiro à vista: o campo quebra a linha e cresce com o texto (o espelho dá a altura)
+          <div className="grid flex-1 min-w-0 max-sm:basis-[calc(100%-1.5rem)] -mx-1 font-semibold text-ink">
+            <span aria-hidden className="invisible [grid-area:1/1] px-1 whitespace-pre-wrap break-words">{e.nome || " "}</span>
+            <textarea value={e.nome} rows={1} onChange={(ev) => onNome(ev.target.value.replace(/\s*\n\s*/g, " "))} data-nome-equipe={e.chave} aria-label={`Nome da equipe ${e.nome}`} maxLength={60}
+              onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); } }}
+              className="[grid-area:1/1] min-w-0 w-full h-full resize-none overflow-hidden break-words font-semibold bg-transparent rounded px-1 focus:outline-none focus:bg-surface-alt" />
+          </div>
+        ) : <h3 className="flex-1 min-w-0 max-sm:basis-[calc(100%-1.5rem)] font-semibold text-ink break-words">{e.nome}</h3>}
+        <span className="max-sm:mr-auto max-sm:pl-6 text-xs text-ink-muted tabular-nums shrink-0" data-qtd-membros>{e.membros.length} {e.membros.length === 1 ? "pessoa" : "pessoas"}</span>
         {podeGerenciar && !e.id && (
           <button type="button" onClick={onDescartarNova} title="Descartar equipe nova" aria-label="Descartar equipe nova" className="p-1 rounded text-ink-subtle hover:text-atrasado"><X className="w-4 h-4" /></button>
         )}

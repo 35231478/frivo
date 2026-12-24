@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
@@ -85,12 +86,7 @@ export async function GET(req: NextRequest) {
   // Uma origem, ou várias separadas por vírgula (as Solicitações: "PORTAL_CLIENTE,WHATSAPP")
   if (origem) where.origem = whereOrigemOs(origem);
   if (busca) {
-    where.OR = [
-      { numero: { contains: busca, mode: "insensitive" } },
-      { descricao: { contains: busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: busca, mode: "insensitive" } } },
-      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(busca);
   }
 
   const ordens = await prisma.ordemServico.findMany({

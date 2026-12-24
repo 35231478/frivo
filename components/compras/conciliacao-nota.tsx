@@ -18,6 +18,7 @@ import { corpoFinanceiro, FinanceiroNotaEditor, financeiroInicial, type Financei
 import { SugestoesPedido } from "@/components/compras/pedido-da-nota";
 import type { SugestaoPedidoTela } from "@/lib/compras/conciliacao";
 import { fatorDoCadastro, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
+import type { FatorDoXml } from "@/lib/compras/nfe";
 import { useModulos } from "@/components/providers/modulos-provider";
 
 export interface FiscalProduto { ncm: string | null; cest: string | null; gtin: string | null; origemMercadoria: string | null; unidadeTributavel: string | null }
@@ -41,6 +42,8 @@ export interface ItemConciliacao {
   fator: number;
   /** o que o de-para deste fornecedor aprendeu para este código */
   fatorAprendido: { unidade: string | null; fator: number } | null;
+  /** a conversão que o XML traz (unidade comercial × tributável): só vem preenchida, para a pessoa conferir */
+  fatorDoXml?: FatorDoXml | null;
   produto: ProdutoConciliacao | null;
   /** Sem vínculo: o produto do cadastro que parece ser este item (só sugere) */
   parecido?: ProdutoConciliacao | null;
@@ -61,13 +64,15 @@ function fatorInicial(i: ItemConciliacao, fornecedorId?: string | null): string 
   if (!i.produto) return "";
   if (mesmaUnidade(i.unidade, i.produto.unidade)) return "1";
   const aprendidoValido = i.fatorAprendido && (i.fatorAprendido.unidade == null || mesmaUnidade(i.fatorAprendido.unidade, i.unidade));
-  return i.fator !== 1 || aprendidoValido ? formatarFator(i.fator) : textoDoCadastro(i.produto, i, fornecedorId);
+  return i.fator !== 1 || aprendidoValido ? formatarFator(i.fator) : textoSugerido(i.produto, i, fornecedorId);
 }
-/** O fator do cadastro do produto para a unidade da nota ("" = o cadastro não diz) */
-function textoDoCadastro(p: ProdutoConciliacao, i: ItemConciliacao, fornecedorId?: string | null): string {
+/** O fator do cadastro do produto para a unidade da nota; sem ele, o que o XML traz ("" = nenhum dos dois diz) */
+function textoSugerido(p: ProdutoConciliacao, i: ItemConciliacao, fornecedorId?: string | null): string {
   const f = fatorDoCadastro(p.conversoes, i.unidade, fornecedorId);
-  return f == null ? "" : formatarFator(f);
+  return f == null ? textoDoXml(i, p.unidade) : formatarFator(f);
 }
+/** A conversão do XML serve quando a unidade tributável da nota é a do produto */
+const textoDoXml = (i: ItemConciliacao, unidade: string | null) => (i.fatorDoXml && mesmaUnidade(i.fatorDoXml.unidade, unidade) ? formatarFator(i.fatorDoXml.fator) : "");
 /** Fator em uso: mesma unidade = 1; senão o digitado (null = falta ou inválido) */
 function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | null {
   const un = unidadeDoProduto(i, e);
@@ -122,7 +127,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
     const mesmoProduto = (antes?.modo === "existente" && e?.modo === "existente" && antes.produto.id === e.produto.id) || (antes?.modo === "novo" && e?.modo === "novo");
     // trocou o produto (ou a unidade): fator volta para 1 (mesma unidade) ou fica em branco para informar
     if (!mesmoProduto || unidadeDoProduto(i, antes) !== un)
-      setFatores((f) => ({ ...f, [i.id]: un != null && mesmaUnidade(i.unidade, un) ? "1" : e?.modo !== "existente" ? "" : e.produto.id === i.produto?.id ? fatorInicial(i, fornecedorId) : textoDoCadastro(e.produto, i, fornecedorId) }));
+      setFatores((f) => ({ ...f, [i.id]: un != null && mesmaUnidade(i.unidade, un) ? "1" : e?.modo !== "existente" ? textoDoXml(i, un) : e.produto.id === i.produto?.id ? fatorInicial(i, fornecedorId) : textoSugerido(e.produto, i, fornecedorId) }));
     // o preço definido era para o produto anterior: começa de novo
     if (!mesmoProduto) setPrecos((p) => ({ ...p, [i.id]: null }));
     setMsg(null);
@@ -343,6 +348,7 @@ function Linha({ fornecedorId, item, escolha, fatorTxt, onFator, podePrecificar,
   const aprendido = !igual && item.fatorAprendido && produto?.id === item.produto?.id
     && (item.fatorAprendido.unidade == null || mesmaUnidade(item.fatorAprendido.unidade, item.unidade)) && lerNumero(fatorTxt) === item.fatorAprendido.fator;
   const doCadastro = !igual && !aprendido && fator != null && fatorDoCadastro(produto?.conversoes, item.unidade, fornecedorId) === fator;
+  const doXml = !igual && !aprendido && !doCadastro && fator != null && fatorTxt === textoDoXml(item, un);
   const unidadeMudou = !igual && item.fatorAprendido?.unidade && produto?.id === item.produto?.id && !mesmaUnidade(item.fatorAprendido.unidade, item.unidade)
     ? item.fatorAprendido : null;
   // preço novo definido na linha: o aviso de custo (sobre o preço antigo) dá lugar à decisão da pessoa
@@ -363,11 +369,12 @@ function Linha({ fornecedorId, item, escolha, fatorTxt, onFator, podePrecificar,
           <ArrowRightLeft className="w-3.5 h-3.5 text-primary-600" />
           1 {item.unidade} =
           <Input value={igual ? "1" : fatorTxt} onChange={(e) => onFator(e.target.value)} disabled={igual} inputMode="decimal"
-            className={cn("h-8 w-24 text-right text-sm", !igual && fator == null && "border-atencao")} aria-label={`Quantos ${un} vêm em 1 ${item.unidade} (item ${item.numeroItem})`} data-fator-item={item.numeroItem} />
+            className={cn("h-8 w-24 text-right text-sm", !igual && (fator == null || doXml) && "border-atencao")} aria-label={`Quantos ${un} vêm em 1 ${item.unidade} (item ${item.numeroItem})`} data-fator-item={item.numeroItem} />
           {un}
         </span>
         {aprendido && <span className="inline-flex items-center gap-0.5 font-semibold text-primary-700" data-fator-aprendido><Sparkles className="w-3 h-3" /> fator aprendido da nota anterior</span>}
         {doCadastro && <span className="font-semibold text-primary-700" data-fator-cadastro>conversão do cadastro do produto</span>}
+        {doXml && <span className="font-semibold text-atencao-texto" data-fator-xml>Veio do XML: confira</span>}
         {conv ? (
           <span className="text-ink-muted tabular-nums" data-entra>Entra <strong className="text-ink">{formatarQtd(conv.quantidade)} {un}</strong> · custo <strong className="text-ink">{moeda4(conv.custoUnitario)}/{un}</strong>{item.custoUnitario !== item.valorUnitario && <> <Dica texto="Inclui frete, seguro, outras despesas, IPI, ICMS-ST e desconto da nota." /></>}</span>
         ) : (

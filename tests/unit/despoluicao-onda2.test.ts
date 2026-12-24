@@ -67,12 +67,13 @@ describe("contrato-form", () => {
 
 describe("lista de contratos", () => {
   const base = { contratos: [], total: 0, pagina: 1, porPagina: 25, somaMensalFiltrada: 0, somaAnualFiltrada: 0, opcoesClientes: [] };
-  it("cartões do alto: a cor de alerta só quando há vencendo/vencidos; 'Novo contrato' em caixa de frase", async () => {
+  it("quadros do alto na cor da situação, com R$, como no Conta Azul; o aviso de vencidos só quando há; 'Novo contrato' em caixa de frase", async () => {
     const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 0, vencidos: 0, diasAviso: 30 } } as any));
     const valor = (id: string) => $(`[data-card="${id}"] [data-card-valor]`)!;
-    expect(valor("ativos").textContent).toContain("1.000,00");
-    expect(valor("vencendo").getAttribute("class")).not.toMatch(/atencao|atrasado/);
+    expect(valor("ativos").textContent).toMatch(/^R\$\s1\.000,00$/);
+    expect(valor("vencendo").getAttribute("class")).toContain("atencao");
+    expect(valor("encerrados").getAttribute("class")).toContain("atrasado");
     expect($("[data-ver-vencidos]")).toBeNull();
     expect(caixa.textContent).toContain("Novo contrato");
     expect(caixa.textContent).not.toContain("Novo Contrato");

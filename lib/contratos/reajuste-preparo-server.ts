@@ -14,7 +14,7 @@ import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { itensDaCobranca, reajustarItens, subtotalDoItem } from "@/lib/contratos/itens";
 import { itensDoContrato } from "@/lib/contratos/itens-server";
-import { PERCENTUAL_MAXIMO, textoCompetencia, textoIndice, textoPercentual, valorReajustado } from "@/lib/contratos/reajuste";
+import { MSG_PERCENTUAL, percentualVale, textoCompetencia, textoIndice, textoPercentual, valorReajustado } from "@/lib/contratos/reajuste";
 import { ErroReajuste, listarReajustes, sugestaoTrancada, type LinhaReajuste } from "@/lib/contratos/reajuste-server";
 import { cartasDeReajustePdf, type CartaReajuste } from "@/lib/contratos/carta-reajuste-pdf";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -27,7 +27,7 @@ const ano = z.number().int().min(2000).max(2200);
 export const percentualSchema = z.object({
   contratos: z.array(z.object({ id: z.string().min(1), ano })).min(1).max(MAX_LOTE),
   indice: z.enum(["IPCA", "IGPM", "INPC", "PERCENTUAL_FIXO"]),
-  percentual: z.number().positive("Informe um percentual maior que zero.").max(PERCENTUAL_MAXIMO, "O percentual vai até 99,99%."),
+  percentual: z.number().refine(percentualVale, MSG_PERCENTUAL),
   /** Ligar o reajuste anual, com este índice, nos contratos que estão sem (para os próximos anos) */
   ligar: z.boolean().default(false),
 }).strict();
@@ -61,7 +61,7 @@ export function informarPercentual(empresaId: string, e: z.infer<typeof percentu
     const dados = { indice: e.indice, percentual: e.percentual };
     await tx.reajustePreparo.upsert({ where: chave, create: { id: randomUUID(), empresaId, contratoId: id, anoReferencia: s.aniversario.ano, ...dados }, update: dados });
     if (e.ligar && !c.reajusteAtivo) {
-      await tx.contrato.update({ where: { id }, data: { reajusteAtivo: true, reajusteIndice: e.indice, reajustePercentual: e.indice === "PERCENTUAL_FIXO" ? e.percentual : null } });
+      await tx.contrato.update({ where: { id }, data: { reajusteAtivo: true, reajusteIndice: e.indice, reajustePercentual: e.indice === "PERCENTUAL_FIXO" && e.percentual > 0 ? e.percentual : null } });
     }
   }));
 }
@@ -88,7 +88,7 @@ export async function registrarAceite(empresaId: string, contratoId: string, e: 
 
 /** Os dados da carta de cada contrato, na ordem da tela (só os que têm percentual e ainda não foram decididos) */
 async function dadosDasCartas(empresaId: string, ids: string[], agora: Date): Promise<{ linhas: LinhaReajuste[]; cartas: CartaReajuste[] }> {
-  const linhas = (await listarReajustes(empresaId, agora, ids)).filter((l) => l.percentual > 0 && l.valeDesde);
+  const linhas = (await listarReajustes(empresaId, agora, ids)).filter((l) => l.percentual !== 0 && l.valeDesde);
   if (!linhas.length) throw new ErroReajuste("Nenhum dos contratos marcados tem o valor novo para a carta: informe o percentual antes.");
   const contratos = new Map((await prisma.contrato.findMany({
     where: { empresaId, id: { in: linhas.map((l) => l.contratoId) } }, include: { cliente: true },

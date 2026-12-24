@@ -17,7 +17,7 @@ import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcament
 import { licitacaoParaLigar, ligarContratoNaLicitacao } from "@/lib/licitacoes/contrato-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
-import { itensDaCobranca } from "@/lib/contratos/itens";
+import { itensDaCobranca, problemaDoContratoSemValor } from "@/lib/contratos/itens";
 import { pode } from "@/lib/permissoes";
 import { vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
@@ -111,6 +111,12 @@ export async function POST(req: NextRequest) {
   const entradaItens = itensDaTela
     ? { itens: itensDaTela, descontoTipo, desconto }
     : { itens: itensDaCobranca({ numero: resto.numero, valorMensal, servicoId: servicoDaTela, ...repeticao }) };
+  // O contrato que cobra não nasce sem item nem valor (a tela confere igual, com o erro no campo)
+  const semValor = problemaDoContratoSemValor({
+    status: resto.status, faturamentoAutomatico: resto.faturamentoAutomatico, itens: entradaItens.itens,
+    desconto: itensDaTela ? { tipo: descontoTipo ?? null, valor: desconto ?? null } : { tipo: null, valor: null },
+  });
+  if (semValor) return erroNoCampo(semValor.campo, semValor.erro, 400);
   let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
   let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
   // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa

@@ -12,7 +12,7 @@ describe("auditoria Field, lote 3", () => {
     expect(g).toContain("data-topo-contatos");
     expect(g).toContain("data-novo-contato");
     // o botão largo de baixo fica só para quem não passa o título (o formulário de cadastro)
-    expect(g).toContain("{!editando && !titulo && (");
+    expect(g).toContain("{podeEditar && !editando && !titulo && (");
   });
 
   it("cliente aberto: subtítulo e sinais na mesma linha do topo", () => {

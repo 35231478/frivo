@@ -55,6 +55,12 @@ export function nomeAutomaticoOrcamento(c: ContextoNomeOrcamento): string {
 export const nomeFinalOrcamento = (digitado: string | null | undefined, c: ContextoNomeOrcamento) =>
   cortarTexto(digitado, 200) || nomeAutomaticoOrcamento(c);
 
+/** Trocou o cliente: o nome que termina no cliente de antes passa a terminar no de agora (no clone, ele ia para a proposta de outro) */
+export function nomeComOutroCliente(nome: string, antes: string | null | undefined, depois: string | null | undefined): string {
+  const fim = ` — ${espacos(antes)}`;
+  return espacos(antes) && espacos(depois) && nome.trimEnd().endsWith(fim) ? `${nome.trimEnd().slice(0, -fim.length)} — ${espacos(depois)}` : nome;
+}
+
 /** Rótulo do equipamento para o nome: o apelido, ou marca + modelo */
 export const rotuloEquipamentoNome = (e: { nome?: string | null; marca?: string | null; modelo?: string | null } | null | undefined) =>
   !e ? "" : (e.nome?.trim() || [e.marca, e.modelo].filter(Boolean).join(" ").trim());
