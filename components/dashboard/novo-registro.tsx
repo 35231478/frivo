@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, Camera, ChevronDown, ClipboardList, FileSignature, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
+import { Fragment, useRef, useState } from "react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, Camera, ChevronDown, ClipboardList, FileSignature, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Siren, Truck, UserPlus, Wrench } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { toast } from "@/components/ui/avisos";
@@ -29,6 +29,9 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   receber: { rotulo: "Conta a receber", href: HREF_NOVO.receber, icone: ArrowDownCircle },
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };
+
+/** A nova OS já com a prioridade Urgente: no celular, o encaixe do dia custa dois toques a menos */
+export const HREF_OS_URGENTE = `${HREF_NOVO.os}?prioridade=URGENTE`;
 
 /** O "Novo" da barra de cima, em todas as telas (o "+ Novo registro" do Conta Azul): só o que o perfil pode criar */
 export function NovoDoTopo() {
@@ -66,10 +69,13 @@ export function NovoRegistro({ itens }: { itens: ItemDoPainel[] }) {
       {itens.map((id) => (id === "transferencia" ? (
         <ItemMenu key={id} id="novo-transferencia" icone={ArrowLeftRight} onClick={() => { fechar(); void transferir(); }}>Transferência</ItemMenu>
       ) : (
-        <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
+        <Fragment key={id}>
+        <ItemMenu id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
           <span className="flex-1">{ITENS[id].rotulo}</span>
           <kbd className="hidden md:inline-block ml-4 text-[10px] font-medium text-ink-subtle border border-surface-border rounded px-1.5 py-0.5" aria-label={`Atalho: ${textoAtalho(id)}`}>{textoAtalho(id)}</kbd>
         </ItemMenu>
+        {id === "os" && <ItemMenu id="novo-os-urgente" icone={Siren} className="lg:hidden" href={HREF_OS_URGENTE} onClick={fechar}>OS urgente</ItemMenu>}
+        </Fragment>
       )))}
       </>}
     </MenuAcoes>
