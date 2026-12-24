@@ -39,7 +39,7 @@ interface MedicaoAcoesProps {
   motivoNaoExcluir?: string | null;
   /** O banco (Inter) está ligado: a fatura emite o boleto de verdade */
   bancoAtivo?: boolean;
-  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
+  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto com o banco ligado, senão Pix */
   formaSugerida?: string | null;
   /** FX-20: a conta de recebimento que o painel já traz (a das cobranças, senão a padrão da empresa) */
   contaSugerida?: string | null;
@@ -128,7 +128,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
   const [boletoUrl, setBoletoUrl] = useState("");
   const [boletoCodigo, setBoletoCodigo] = useState("");
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
-  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : "BOLETO");
+  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : bancoAtivo ? "BOLETO" : "PIX");
 
   const [contaBancariaId, setContaBancariaId] = useState(contaSugerida ?? "");
 
@@ -304,7 +304,9 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
       dados: motivoPagamento ? { "data-pagamento-indisponivel": "" } : { "data-registrar-pagamento": "" }, onClick: () => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO") });
   }
   // A página do cliente é leitura: fica fora da trava
-  if (status !== "RASCUNHO") acoes.push({ id: "pagina-cliente", rotulo: "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
+  // Com a cobrança em aberto, quem mexe vai até ela para enviar (os botões de e-mail e WhatsApp estão nela)
+  const envia = podeMexer && ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO"].includes(status);
+  if (status !== "RASCUNHO") acoes[envia ? "unshift" : "push"]({ id: "pagina-cliente", rotulo: envia ? "Enviar ao cliente" : "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
   if (podeMexer && desfazer) {
     acoes.push({ id: "desfazer", rotulo: ROTULO_DESFAZER[desfazer.acao], icone: Undo2, motivo: desfazer.motivo, dados: { "data-desfazer-passo": desfazer.acao }, carregando: desfazer.acao, onClick: () => desfazerPasso(desfazer.acao) });
   }

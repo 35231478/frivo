@@ -60,7 +60,7 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoNaoRenegociar, motivoTextoDesfazer } from "@/lib/financeiro/renegociacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
-  ORIGEM_RECEBIMENTO, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
+  ORIGEM_RECEBIMENTO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
 } from "@/lib/financeiro/perda-estorno";
 import {
   descricaoParaCobranca, motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
@@ -95,6 +95,8 @@ export interface ContaAcoes {
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
+  /** A conta da cobrança foi encerrada ou inativada: o recebimento não a sugere */
+  contaBancariaInativa?: boolean;
   /** O nome do centro de custo (o Editar mostra como texto, com o lápis) */
   centroCustoNome?: string | null;
   /** Nova receita: competência, código de referência e NSU */
@@ -398,7 +400,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       {/* PR B: o "Informar recebimento" do Conta Azul, empilhado por cima do detalhe (Cancelar volta um nível) */}
       {!onPainel && conta.id && (
         <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
-          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: contaSugerida(conta) }}
           boletoValendo={boletoAindaVale(conta)}
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
@@ -1020,6 +1022,9 @@ export function MarcarPerda({ conta, onPronto, onCancelar }: {
   );
 }
 
+/** Onde o dinheiro entra: a conta da cobrança; sem ela, ou se foi encerrada, a padrão */
+const contaSugerida = (c: ContaAcoes) => (c.contaBancariaInativa ? "" : c.contaBancariaId) || c.contaPadraoId || "";
+
 /** Reverter perda: volta a receber, ou o cliente pagou (registra o recebimento da recuperação) */
 function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const perdido = Number(conta.valorPerda ?? 0) || Math.max(0, Math.round((conta.valor - (conta.valorRecebido ?? 0)) * 100) / 100);
@@ -1027,7 +1032,7 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   const [valor, setValor] = useState<number | null>(perdido);
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
+  const [contaBancariaId, setContaBancariaId] = useState(contaSugerida(conta));
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -1154,7 +1159,8 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
     if (bloqueio) { setConciliado(bloqueio); return; }
     if (e) { setErro(e); return; }
     const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
-    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} O valor volta a faltar.`, "sucesso");
+    const falta = lista?.find((r) => r.id === escolhido)?.origem === RECUPERACAO_POSTERIOR ? "O valor volta para a perda." : "O valor volta a faltar.";
+    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} ${falta}`, "sucesso");
     onPronto();
   }
   const linha = (id: string, rotulo: string, detalhe: string, valor: number, bloqueio: string | null) => (

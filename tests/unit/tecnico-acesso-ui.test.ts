@@ -122,7 +122,7 @@ describe("Acesso ao app: convite por e-mail (o caminho padrão)", () => {
     const url = abertas[0].janela.location.href as string;
     expect(url).toMatch(/^https:\/\/wa\.me\/5511999990001\?text=/);
     const texto = decodeURIComponent(url.split("text=")[1]);
-    expect(texto).toContain("Olá, João.");
+    expect(texto).toContain("João, o acesso ao sistema");
     expect(texto).toContain("Clima Fictícia");
     expect(texto).toContain(LINK);
     expect(texto.toLowerCase()).not.toMatch(/senha:/);
@@ -191,11 +191,27 @@ describe("Acesso ao app: ativo, bloqueado, Avançado, sem e-mail", () => {
     expect($("[data-acesso-senha]")).toBeNull(); // fecha e limpa
   });
 
-  it("sem e-mail: nada de convite, e o aviso diz onde preencher", async () => {
-    await montar(estado("SEM_ACESSO", { email: null, temLogin: false }), { emailSalvo: null });
-    expect($("[data-acesso-convidar]")).toBeNull();
+  it("sem e-mail: digita na mesma tela, e ele vai junto com o convite; em branco, o erro é do campo", async () => {
+    const salvos: string[] = [];
+    resposta = (_m, body) => ({ json: { ...estado("CONVITE_ENVIADO", { email: body.email, convite: ENVIADO }), link: LINK, expiraEm: ENVIADO.expiraEm, emailEnviado: true } });
+    await montar(estado("SEM_ACESSO", { email: null, temLogin: false }), { emailSalvo: null, onEmail: (e: string) => salvos.push(e) });
     expect($("[data-acesso-avancado]")).toBeNull();
-    expect($("[data-acesso-sem-email]")!.textContent).toMatch(/Preencha em Dados pessoais/);
+    await clicar($("[data-acesso-convidar]"));
+    expect(chamadas).toEqual([]);
+    expect($("[data-acesso-email]")!.getAttribute("aria-invalid")).toBe("true");
+    await digitar($("[data-acesso-email]"), " Marcos@Ficticio.test ");
+    await clicar($("[data-acesso-convidar]"));
+    expect(chamadas[0].body).toEqual({ acao: "convidar", canal: "email", email: "marcos@ficticio.test" });
+    expect(($("[data-acesso-email]") as HTMLInputElement).readOnly).toBe(true);
+    expect(salvos).toEqual(["marcos@ficticio.test"]);
+  });
+
+  it("empresa sem e-mail configurado: o WhatsApp vem primeiro e o convite por e-mail não aparece", async () => {
+    await montar(estado("SEM_ACESSO", { temLogin: false }), { emailSai: false });
+    expect($("[data-acesso-convidar]")).toBeNull();
+    expect(caixa.querySelectorAll("[data-acesso-whatsapp]")).toHaveLength(1);
+    expect($("[data-acesso-whatsapp]")!.textContent).toMatch(/Enviar convite pelo WhatsApp/);
+    expect($("[data-acesso-copiar]")).toBeTruthy();
   });
 
   it("erro do servidor sobre o e-mail (em uso) cai no campo “E-mail de login”", async () => {
