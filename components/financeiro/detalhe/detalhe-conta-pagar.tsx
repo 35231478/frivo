@@ -1,6 +1,7 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { motivoNaoAbrirEditarPagar } from "@/lib/cadastros/regras-arquivar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -234,8 +235,10 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   registrarAbrirSecao(abrirSecao);
   useEffect(() => { setAbertas(new Set()); setEditandoObs(false); setGerindoAnexos(false); }, [d.id]);
 
-  // O lápis: as mesmas travas do Editar (paga ou cancelada não muda; o servidor confere)
+  // O lápis: as mesmas travas do Editar (o servidor confere)
   const podeLapis = podeEditar && !d.naoEditar;
+  // A paga ainda corrige a categoria e o centro de custo
+  const podeClassificar = podeEditar && !motivoNaoAbrirEditarPagar(d);
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
       const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
@@ -268,15 +271,15 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
         : nomeCategoria}
       aoAbrir={() => setCatRascunho(d.categoriaId ?? "")}
       // Com rateio, a categoria muda nas linhas do rateio (no Editar), como o servidor exige
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
       campo={<SeletorCategoria tipo="DESPESA" itens={cad.itens as unknown as ItemCadastro[]} valor={catRascunho} vazio="Sem categoria" onChange={setCatRascunho} />} />
   );
   const centro = (
     <EditorInline rotulo="Centro de custo" dados={{ "data-campo-centro": "" }} valor={nomeCentro}
       aoAbrir={() => setCentroRascunho(d.centroCustoId ?? "")}
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
       campo={<SeletorCadastro entidade="centros-custo" valor={centroRascunho} vazio="Sem centro de custo" onChange={setCentroRascunho} nome="centroCustoId" />} />
   );
   const descricao = (
