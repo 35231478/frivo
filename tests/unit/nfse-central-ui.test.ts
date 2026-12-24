@@ -254,7 +254,7 @@ describe("lista", () => {
     expect(txt($("[data-situacao]", a))).toBe("Emitida");
     expect($("[data-situacao]", a)!.getAttribute("data-tom")).toBe("ok");
     expect(txt(a)).toContain("2026000122");
-    expect(txt(a)).toContain("16/10/2026"); // data da autorização
+    expect(txt(a)).toContain("15/10/2026"); // data da emissão (a autorização é do dia seguinte)
     expect(txt(a)).toContain("60.701.190/0001-04");
     expect($("[data-origem] a", a)!.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect(txt($("[data-valor]", a))).toBe("180,00"); // planilha: R$ no cabeçalho, número à direita e tabular

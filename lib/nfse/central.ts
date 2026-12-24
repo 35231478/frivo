@@ -84,16 +84,17 @@ export function lerFiltros(sp: ParamsUrl, agora = new Date()): FiltrosCentral {
 }
 
 /**
- * A data da nota na tela e no período: a da AUTORIZAÇÃO quando autorizada (é a data fiscal);
- * senão, a do envio. O filtro de período segue a mesma regra.
+ * A data da nota na tela, nos períodos, no relatório de impostos e no pacote do contador: a da EMISSÃO (o dia do envio à
+ * prefeitura, a data que o RPS leva). A prefeitura fora do ar no dia 30 autoriza só no dia 1º, e a nota continua do mês
+ * em que foi emitida, junto da venda dela. A autorização fica na nota e conta o prazo do cancelamento.
  */
-export const dataDaNota = (n: { autorizadaEm: Date | string | null; criadoEm: Date | string }) => n.autorizadaEm ?? n.criadoEm;
+export const dataDaNota = <D extends Date | string>(n: { criadoEm: D }) => n.criadoEm;
 
-/** Condição do período sobre a data da nota (autorizada: autorizadaEm; senão: criadoEm) */
+/** Condição do período sobre a data da nota */
 export function wherePeriodo(p: Pick<Periodo, "gte" | "lt">) {
   const faixa = { ...(p.gte ? { gte: p.gte } : {}), ...(p.lt ? { lt: p.lt } : {}) };
   if (!p.gte && !p.lt) return {};
-  return { OR: [{ autorizadaEm: faixa }, { autorizadaEm: null, criadoEm: faixa }] };
+  return { criadoEm: faixa };
 }
 
 const contem = (q: string) => ({ contains: literalNaBusca(q), mode: "insensitive" as const });

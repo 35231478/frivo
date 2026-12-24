@@ -65,7 +65,7 @@ export function resumoCsv(notas: NotaDoLote[], faltas: FaltaDoLote[] = []): stri
   for (const f of faltas) faltou.set(f.notaId, [...(faltou.get(f.notaId) ?? []), `${f.tipo.toUpperCase()} não baixou: ${f.motivo}`]);
   const cab = ["Número", "Data", "Situação", "Tomador", "CPF/CNPJ", "Valor dos serviços", "ISS retido", "Código de verificação", "Observação"];
   const linhas = notas.map((n) => [
-    n.numero ?? "", dataBr(n.autorizadaEm ?? n.criadoEm), ROTULO_SITUACAO[n.status] ?? n.status, n.tomadorNome,
+    n.numero ?? "", dataBr(n.criadoEm), ROTULO_SITUACAO[n.status] ?? n.status, n.tomadorNome,
     n.tomadorCpfCnpj ? formatarDocumento(n.tomadorCpfCnpj) : "", valorBr(n.valorServicos), n.issRetido ? "Sim" : "Não",
     n.codigoVerificacao ?? "", (faltou.get(n.id) ?? []).join("; "),
   ].map((c) => celula(String(c))).join(";"));

@@ -73,12 +73,11 @@ describe("filtros da URL", () => {
 describe("where", () => {
   const gte = new Date("2026-10-01T03:00:00Z"), lt = new Date("2026-11-01T03:00:00Z");
 
-  it("período pela data fiscal: autorizada pela autorização; as outras pelo envio", () => {
-    expect(wherePeriodo({ gte, lt })).toEqual({ OR: [{ autorizadaEm: { gte, lt } }, { autorizadaEm: null, criadoEm: { gte, lt } }] });
-    expect(wherePeriodo({ gte, lt: null })).toEqual({ OR: [{ autorizadaEm: { gte } }, { autorizadaEm: null, criadoEm: { gte } }] });
+  it("período pela data da emissão: a autorizada no mês seguinte (prefeitura fora do ar) continua no mês em que saiu", () => {
+    expect(wherePeriodo({ gte, lt })).toEqual({ criadoEm: { gte, lt } });
+    expect(wherePeriodo({ gte, lt: null })).toEqual({ criadoEm: { gte } });
     expect(wherePeriodo({ gte: null, lt: null })).toEqual({});
-    expect(dataDaNota({ autorizadaEm: "2026-10-02", criadoEm: "2026-09-30" })).toBe("2026-10-02");
-    expect(dataDaNota({ autorizadaEm: null, criadoEm: "2026-09-30" })).toBe("2026-09-30");
+    expect(dataDaNota({ autorizadaEm: "2026-10-02", criadoEm: "2026-09-30" } as { criadoEm: string })).toBe("2026-09-30");
   });
 
   it("busca: número, tomador, OS, medição; CPF/CNPJ só com 3+ dígitos (sem pontuação)", () => {

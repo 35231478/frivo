@@ -37,10 +37,10 @@ const buscarLinhas = (ids: string[]) => prisma.notaFiscal.findMany({ where: { id
 const PREFIXO_ABERTA = "fatura:";
 
 /**
- * Ordem da lista: pela DATA DA NOTA (a da tela: autorização, senão envio), mais recente primeiro, ou pela coluna
+ * Ordem da lista: pela DATA DA NOTA (a da tela: a emissão), mais recente primeiro, ou pela coluna
  * escolhida no cabeçalho (Data ou Valor); no empate de valor, a mais recente vem antes. As faturas em aberto entram
  * junto, pela data de criação delas.
- * O Prisma não ordena por "autorização ou envio" nem junta as duas tabelas: busca só id, datas e valor do filtro, ordena
+ * O Prisma não junta as duas tabelas: busca só id, datas e valor do filtro, ordena
  * aqui e traz os dados completos só da página.
  */
 async function idsOrdenados(empresaId: string, f: FiltrosCentral) {
@@ -48,12 +48,12 @@ async function idsOrdenados(empresaId: string, f: FiltrosCentral) {
     ignorarAcento("Medicao", empresaId, whereAbertas(empresaId, f)), ignorarAcento("NotaFiscal", empresaId, whereNotas(empresaId, f)),
   ]);
   const [notas, faturas] = await Promise.all([
-    f.situacao === "aberto" ? [] : prisma.notaFiscal.findMany({ where: notasDoFiltro, select: { id: true, autorizadaEm: true, criadoEm: true, valorServicos: true } }),
+    f.situacao === "aberto" ? [] : prisma.notaFiscal.findMany({ where: notasDoFiltro, select: { id: true, criadoEm: true, valorServicos: true } }),
     abertas ? prisma.medicao.findMany({ where: abertas, select: { id: true, criadoEm: true, valorLiquido: true } }) : [],
   ]);
   const sentido = f.dir === "asc" ? 1 : -1;
   return [
-    ...notas.map((n) => ({ id: n.id, t: (n.autorizadaEm ?? n.criadoEm).getTime(), v: Number(n.valorServicos) })),
+    ...notas.map((n) => ({ id: n.id, t: dataDaNota(n).getTime(), v: Number(n.valorServicos) })),
     ...faturas.map((m) => ({ id: PREFIXO_ABERTA + m.id, t: m.criadoEm.getTime(), v: Number(m.valorLiquido) })),
   ]
     .sort((a, b) => (f.ordem === "valor" ? (a.v - b.v) * sentido : (a.t - b.t) * sentido) || b.t - a.t || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))

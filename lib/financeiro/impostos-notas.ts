@@ -81,7 +81,7 @@ export function federaisDaNota(itensDaNota: readonly (string | null)[], porItem:
 export interface NotaImpostosEntrada {
   id: string;
   numero: string | null;
-  /** AAAA-MM-DD (a autorização) */
+  /** AAAA-MM-DD (a emissão) */
   dia: string;
   clienteId: string;
   cliente: string;
@@ -179,7 +179,7 @@ export function tabelaImpostosNotas(
   return {
     titulo: TITULO_IMPOSTOS_NOTAS,
     filtros: [
-      `Autorização: ${o.rotuloPeriodo}`, ...(o.filtro ? [ROTULO_FILTRO_ISS[o.filtro]] : []),
+      `Emissão: ${o.rotuloPeriodo}`, ...(o.filtro ? [ROTULO_FILTRO_ISS[o.filtro]] : []),
       ...(o.situacao === "canceladas" ? ["Situação da nota fiscal: Canceladas"] : []), ...(o.cliente ? [`Cliente: ${o.cliente}`] : []),
     ],
     secoes: [

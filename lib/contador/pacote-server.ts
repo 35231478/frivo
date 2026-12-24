@@ -117,7 +117,7 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const emitidas = !fiscal ? [] : await prisma.notaFiscal.findMany({
     where: { empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
     select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true },
-    orderBy: [{ autorizadaEm: "asc" }, { criadoEm: "asc" }],
+    orderBy: [{ criadoEm: "asc" }],
   });
   await emLotes(emitidas, async (n) => {
     const base = `nfse-${limpo(n.numero)}${n.status === "CANCELADO" ? "-cancelada" : ""}`;

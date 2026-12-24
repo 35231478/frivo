@@ -183,7 +183,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
       <div className="print:hidden">
       <BarraFiltros
-        periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
+        periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de emissão da nota, mesmo que a prefeitura autorize depois." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
@@ -244,7 +244,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                 colunas={[
                   // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                   ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio." },
+                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da emissão, mesmo que a prefeitura autorize depois." },
                   { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado)." },
                   { id: "origem", titulo: "Venda", largura: 168 },
                   { id: "tomador", titulo: "Cliente", obrigatoria: true, minimo: 180 },
@@ -353,7 +353,7 @@ function Situacao({ n }: { n: NotaLinha }) {
   );
 }
 function DataNota({ n }: { n: NotaLinha }) {
-  return <span title={n.autorizadaEm ? "Data da autorização" : n.status === STATUS_EM_ABERTO ? "Data da fatura" : "Data do envio"}>{formatarData(dataDaNota(n))}</span>;
+  return <span title={n.status === STATUS_EM_ABERTO ? "Data da fatura" : `Data da emissão${n.autorizadaEm ? `. Autorizada em ${formatarData(n.autorizadaEm)}` : ""}`}>{formatarData(dataDaNota(n))}</span>;
 }
 function Numero({ n }: { n: NotaLinha }) {
   return (

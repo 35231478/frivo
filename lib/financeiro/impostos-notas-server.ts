@@ -3,6 +3,7 @@
  * da autorização), com a fatura de cada uma lida como a emissão a lê (os itens na ordem, o desconto e as alíquotas das
  * retenções). Sem período na URL, o mês de hoje (as guias são mensais). Permissão Financeiro › Fiscal.
  */
+import { dataDaNota } from "@/lib/nfse/central";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -22,13 +23,13 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
   // A situação da nota (Conta Azul): as autorizadas; ou as canceladas, com os impostos que levavam
   const situacao = situacaoNotaDaUrl(sp.situacao);
   const faixa = faixaDaColuna(periodo);
-  // Todo o período: sem condição de data (um OR com o filtro vazio não acha nada)
-  const datas = periodo.dias ? { OR: [faixa("autorizadaEm"), { AND: [{ autorizadaEm: null }, faixa("criadoEm")] }] } : {};
+  // A data da nota é a da emissão (lib/nfse/central, dataDaNota): a autorizada no dia 1º por demora da prefeitura é do mês em que saiu
+  const datas = periodo.dias ? faixa("criadoEm") : {};
   const notas = await db.notaFiscal.findMany({
     where: { empresaId, status: situacao === "canceladas" ? "CANCELADO" : "CONCLUIDO", ...datas },
-    orderBy: [{ autorizadaEm: "asc" }, { id: "asc" }],
+    orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
-      id: true, numero: true, autorizadaEm: true, criadoEm: true, valorServicos: true, valorDesconto: true, aliquotaIss: true, issRetido: true,
+      id: true, numero: true, criadoEm: true, valorServicos: true, valorDesconto: true, aliquotaIss: true, issRetido: true,
       clienteId: true, tomadorNome: true, cliente: { select: { nome: true, nomeFantasia: true } },
       itens: { select: { medicaoItemId: true } },
       medicao: {
@@ -55,7 +56,7 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
       federais = federaisDaNota(n.itens.map((i) => i.medicaoItemId), porFatura.get(m.id)!);
     }
     return {
-      id: n.id, numero: n.numero, dia: chaveDiaBR(n.autorizadaEm ?? n.criadoEm), clienteId: n.clienteId,
+      id: n.id, numero: n.numero, dia: chaveDiaBR(dataDaNota(n)), clienteId: n.clienteId,
       cliente: nomeExibido(n.cliente),
       fatura: m ? { id: m.id, rotulo: rotuloMedicao(m) } : null,
       valorServicos: Number(n.valorServicos), valorDesconto: Number(n.valorDesconto), aliquotaIss: n.aliquotaIss == null ? null : Number(n.aliquotaIss),

@@ -11,12 +11,18 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
-import { wherePeriodo } from "@/lib/nfse/central";
+import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { LABEL_STATUS_NFE, rotuloSerieNf, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import { atalhoDoMotivo } from "@/lib/nfe/arquivos-nfe";
 import { passosConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import { AMBIENTE_NFE_LIBERADO } from "@/lib/nfe/serie-nfe";
+
+/** A NF-e é da data da AUTORIZAÇÃO (a da SEFAZ, a mesma da coluna Data); sem ela, do envio. A NFS-e é da emissão (lib/nfse/central) */
+export function wherePeriodoNfe(p: Pick<Periodo, "gte" | "lt">) {
+  if (!p.gte && !p.lt) return {};
+  const faixa = { ...(p.gte ? { gte: p.gte } : {}), ...(p.lt ? { lt: p.lt } : {}) };
+  return { OR: [{ autorizadaEm: faixa }, { autorizadaEm: null, criadoEm: faixa }] };
+}
 
 export const GRUPOS_NFE = {
   pendentes: { rotulo: "Pendentes", status: ["ENVIANDO", "PROCESSANDO", "REJEITADO", "DENEGADO"] },
@@ -116,13 +122,13 @@ export type NfeLinha = ReturnType<typeof paraTela>;
 
 const whereNotas = (empresaId: string, f: Pick<Filtros, "periodo" | "q" | "situacao">) => ({
   empresaId,
-  AND: [wherePeriodo(f.periodo), whereBusca(f.q), f.situacao && f.situacao !== "aberto" ? { status: { in: [...GRUPOS_NFE[f.situacao].status] } } : {}],
+  AND: [wherePeriodoNfe(f.periodo), whereBusca(f.q), f.situacao && f.situacao !== "aberto" ? { status: { in: [...GRUPOS_NFE[f.situacao].status] } } : {}],
 });
 
 export interface CartaoNfe { q: number; v: number }
 async function cartoes(empresaId: string, f: Filtros): Promise<Record<GrupoNfe | "aberto" | "total", CartaoNfe>> {
   const grupos = await prisma.notaFiscalProduto.groupBy({
-    by: ["status"], where: { empresaId, AND: [wherePeriodo(f.periodo)] }, _count: { _all: true }, _sum: { valorTotal: true },
+    by: ["status"], where: { empresaId, AND: [wherePeriodoNfe(f.periodo)] }, _count: { _all: true }, _sum: { valorTotal: true },
   });
   const de = (status: readonly string[]): CartaoNfe => grupos
     .filter((g) => status.includes(g.status))

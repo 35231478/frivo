@@ -13,10 +13,9 @@ import { ErroPacote } from "@/lib/contador/pacote-server";
 import type { ParamsUrl } from "@/lib/listagem";
 import { arquivoNfe } from "@/lib/nfe/arquivos-nfe-server";
 import type { TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
-import { lerFiltrosNfe } from "@/lib/nfe/central-nfe-server";
+import { lerFiltrosNfe, wherePeriodoNfe } from "@/lib/nfe/central-nfe-server";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
-import { wherePeriodo } from "@/lib/nfse/central";
 import { montarZip, type ArquivoZip } from "@/lib/zip";
 
 /** Notas por envio: cada uma baixa dois ou três arquivos do PlugNotas na hora */
@@ -26,7 +25,7 @@ const JUNTOS = 8;
 async function notasDoPeriodo(empresaId: string, sp: ParamsUrl, agora: Date) {
   const { periodo } = lerFiltrosNfe(sp, agora);
   const notas = await prisma.notaFiscalProduto.findMany({
-    where: { empresaId, status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, AND: [wherePeriodo(periodo)] },
+    where: { empresaId, status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, AND: [wherePeriodoNfe(periodo)] },
     select: { id: true, status: true, serie: true, numero: true, ambiente: true }, orderBy: [{ serie: "asc" }, { numero: "asc" }], take: MAXIMO_NOTAS_CONTADOR + 1,
   });
   return { notas, periodo: periodo.rotulo };

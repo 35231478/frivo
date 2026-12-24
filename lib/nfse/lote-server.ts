@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { baixarNfse, ErroPlugNotas } from "@/lib/nfse/plugnotas";
 import type { Ambiente } from "@/lib/nfse/regras";
-import { wherePeriodo } from "@/lib/nfse/central";
+import { dataDaNota, wherePeriodo } from "@/lib/nfse/central";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import type { ParamsUrl } from "@/lib/listagem";
 import { montarZip, semRepetir, type ArquivoZip } from "@/lib/zip";
@@ -47,7 +47,7 @@ async function notasDoPeriodo(empresaId: string, periodo: Periodo) {
   });
   return linhas
     .map((n) => ({ ...n, valorServicos: Number(n.valorServicos) }))
-    .sort((a, b) => (a.autorizadaEm ?? a.criadoEm).getTime() - (b.autorizadaEm ?? b.criadoEm).getTime() || (a.numero ?? "").localeCompare(b.numero ?? ""));
+    .sort((a, b) => dataDaNota(a).getTime() - dataDaNota(b).getTime() || (a.numero ?? "").localeCompare(b.numero ?? ""));
 }
 
 /** Faz `fn` em cada item, no máximo `n` ao mesmo tempo, na ordem dos itens */
@@ -77,7 +77,7 @@ export async function montarLote(empresaId: string, sp: ParamsUrl, agora = new D
   const baixados = await emParalelo(pedidos, DOWNLOADS_SIMULTANEOS, async ({ n, tipo }) => {
     try {
       const a = await baixarNfse(n.ambiente as Ambiente, tipo, n.plugnotasId!);
-      return { nome: arquivoDaNota(n, tipo), bytes: a.bytes, data: n.autorizadaEm ?? n.criadoEm } satisfies ArquivoZip;
+      return { nome: arquivoDaNota(n, tipo), bytes: a.bytes, data: dataDaNota(n) } satisfies ArquivoZip;
     } catch (e) {
       faltas.push({ notaId: n.id, tipo, motivo: e instanceof ErroPlugNotas ? e.message : "erro ao baixar do PlugNotas" });
       return null;

@@ -31,7 +31,7 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
 
 /**
- * Impostos por nota fiscal (lib/financeiro/impostos-notas.ts): o período pela autorização (padrão: o mês), o filtro do
+ * Impostos por nota fiscal (lib/financeiro/impostos-notas.ts): o período pela emissão (padrão: o mês), o filtro do
  * ISS e uma linha por NFS-e com o ISS e as retenções federais; o total de cada imposto no rodapé.
  */
 export function ImpostosNotasView(p: ImpostosNotasViewProps) {
@@ -46,7 +46,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
       <CabecalhoRelatorio id="impostos-notas" icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota, mesmo que a prefeitura autorize depois." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           ISS
           <select value={p.filtro ?? ""} onChange={(e) => navegar({ iss: e.target.value || null })} data-filtro-iss
