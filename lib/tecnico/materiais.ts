@@ -12,6 +12,7 @@
  *  - sem saldo, lança assim mesmo (estoque negativo; o escritório é avisado no sino);
  *  - corrigir ou estornar lança só a DIFERENÇA (o razão nunca é apagado).
  */
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
 import { paraEstoque, paraUso, textoQuantidade as textoComUso, usoDoProduto } from "@/lib/estoque/unidade-uso";
@@ -70,7 +71,7 @@ export interface MaterialTela extends UnidadeDeUso {
 
 /** Produto do catálogo como vai para o aparelho: SEM preço e SEM custo. */
 export interface ProdutoCatalogo extends UnidadeDeUso {
-  id: string; codigo: number | null; nome: string; unidade: string;
+  id: string; codigo: CodigoVisto; nome: string; unidade: string;
   /** A17: o código de barras (GTIN) do cadastro, para o leitor; ausente = catálogo antigo no aparelho */
   gtin?: string | null;
   /** D5 — o saldo do estoque (sem custo nem preço). null = o produto não controla estoque ou o módulo está desligado;
@@ -223,10 +224,10 @@ export function buscarNoCatalogo(catalogo: ProdutoCatalogo[], termo: string, lim
   if (!q) return [];
   const palavras = q.split(/\s+/).filter(Boolean);
   const achados = catalogo.filter((p) => {
-    const alvo = `${normal(p.nome)} ${p.codigo ?? ""}`;
+    const alvo = `${normal(p.nome)} ${normal(String(p.codigo ?? ""))}`;
     return palavras.every((w) => alvo.includes(w));
   });
-  const peso = (p: ProdutoCatalogo) => (String(p.codigo ?? "") === q ? 0 : normal(p.nome).startsWith(q) ? 1 : 2);
+  const peso = (p: ProdutoCatalogo) => (normal(String(p.codigo ?? "")) === q ? 0 : normal(p.nome).startsWith(q) ? 1 : 2);
   return achados.sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, limite);
 }
 
@@ -243,7 +244,7 @@ export function estoqueDoVeiculo(catalogo: readonly ProdutoCatalogo[], limite = 
 export function produtoDoCodigo(catalogo: readonly ProdutoCatalogo[], lido: string): ProdutoCatalogo | null {
   const t = lido.trim();
   if (!t) return null;
-  return catalogo.find((p) => p.gtin && p.gtin.trim() === t) ?? catalogo.find((p) => p.codigo != null && String(p.codigo) === t) ?? null;
+  return catalogo.find((p) => p.gtin && p.gtin.trim() === t) ?? catalogo.find((p) => p.codigo != null && normal(String(p.codigo)) === normal(t)) ?? null;
 }
 
 /* ───────── aparelho: a gravação vale na hora ───────── */
