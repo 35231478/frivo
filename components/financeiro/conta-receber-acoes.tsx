@@ -42,6 +42,7 @@ import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { boletoAindaVale, cancelarBoletoAntes, MSG_BOLETO_AO_RECEBER } from "@/lib/financeiro/boleto-ao-receber";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { AJUDA_CATEGORIA, AJUDA_CENTRO } from "@/lib/financeiro/lancamento";
 import { Bloco, PainelDetalhe, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 
@@ -798,10 +799,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               {/* A chave antes da categoria, como na Nova; com o rateio, ela ocupa o lugar das duas e a descrição desce */}
               <div className={cn("col-span-2", !comRateio && "lg:col-span-1")}><ChaveRateio ligada={comRateio} onChange={ligarRateio} /></div>
               {!comRateio && (
-                <FormField label="Categoria" className="col-span-2 lg:col-span-1">
+                <FormField label="Categoria" dica={AJUDA_CATEGORIA} className="col-span-2 lg:col-span-1">
                   {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
                   <CampoLapis rotulo="Categoria" texto={conta.categoriaId ? categorias.find((c) => c.id === conta.categoriaId)?.nome ?? conta.categoria : null}>
-                    <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
+                    <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : ""} onChange={setCategoriaId} />
                   </CampoLapis>
                   {textoAntigo && !categoriaId && (
                     <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
@@ -814,14 +815,14 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
                 </CampoLapis>
               </FormField>
               {!comRateio && (
-                <FormField label="Centro de custo">
+                <FormField label="Centro de custo" dica={AJUDA_CENTRO}>
                   <CampoLapis rotulo="Centro de custo" texto={conta.centroCustoNome}>
-                    <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
+                    <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="" onChange={setCentroCustoId} nome="centroCustoId" />
                   </CampoLapis>
                 </FormField>
               )}
               <FormField label="Valor" required>
-                <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
+                <InputDinheiro comCaixa valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
                 {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
               </FormField>
               <FormField label="Origem">
@@ -856,12 +857,12 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
             </FormField>
             <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-                <option value="">Não definida</option>
+                <option value=""></option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
             <FormField label="Conta de recebimento" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
-              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : "Não definida"} onChange={setContaBancariaId} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : ""} onChange={setContaBancariaId} nome="contaBancariaId" />
               {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
             </FormField>
             {comNsu && (

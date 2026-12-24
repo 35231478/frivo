@@ -23,6 +23,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { escPodeSair, marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import {
+  AJUDA_CATEGORIA, AJUDA_CENTRO,
   CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, type DadosLancamento, type TipoLancamento,
 } from "@/lib/financeiro/lancamento";
 import { ChaveRepetir, ConfiguracaoRepeticao, PreviaRepeticao } from "@/components/financeiro/lancamento/bloco-repeticao";
@@ -613,17 +614,17 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
       hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn(className, destaque("contraparte").className)}>
       {tipo === "receita"
-        ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
+        ? <ClienteCombobox placeholder="" value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
         // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
         // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
-        : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+        : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="" disabled={!!edicao?.contraparteTravada}
             semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
             onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
             sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
     </FormField>
   );
   const campoCompetencia = () => (
-    <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
+    <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia}
       {...destaque("dataCompetencia")}>
       <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
     </FormField>
@@ -636,26 +637,26 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const campoValor = () => (
     <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}
       hint={edicao?.valorTravado ?? destaque("valor").hint}>
-      <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} disabled={!!edicao?.valorTravado} />
+      <InputDinheiro comCaixa valor={f.valor} onChange={(v) => upd("valor", v)} disabled={!!edicao?.valorTravado} />
     </FormField>
   );
   const campoCategoria = (className?: string) => (
-    <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
+    <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} dica={AJUDA_CATEGORIA} hint={destaque("categoria").hint}
       className={cn(className, destaque("categoria").className)}>
       {noLapis("Categoria", edicao?.conta.categoriaId ? edicao.categoriaNome : null, "categoriaId",
-        <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />)}
+        <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />)}
     </FormField>
   );
   const campoCentro = () => (
-    <FormField label="Centro de custo">
+    <FormField label="Centro de custo" dica={AJUDA_CENTRO}>
       {noLapis("Centro de custo", edicao?.centroCustoNome, "centroCustoId",
-        <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />)}
+        <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />)}
     </FormField>
   );
   const campoCodigo = (className?: string | false) => (
     <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
       className={cn(className, destaque("codigoReferencia").className)}>
-      <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
+      <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} />
     </FormField>
   );
 
@@ -746,7 +747,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           ) : (
             // Como na Nova do Conta Azul: contraparte, competência, descrição e valor na mesma linha. No celular, a
             // contraparte em cima, competência e valor lado a lado e a descrição embaixo
-            <div className={cn("grid grid-cols-2 grid-flow-row-dense gap-4", !estreito && "lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_180px_minmax(0,1.5fr)_190px]")} data-linha-contraparte>
+            <div className={cn("grid grid-cols-2 grid-flow-row-dense gap-4", !estreito && "lg:grid-flow-row lg:grid-cols-[minmax(0,25%)_180px_minmax(0,1fr)_190px]")} data-linha-contraparte>
               {campoContraparte(largo)}
               {campoCompetencia()}
               {campoDescricao(largo)}
@@ -754,13 +755,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </div>
           )}
           {mostrar(encaixes.aoLadoDaContraparte, estado) && (
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,25%)] gap-4">
               <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
             </div>
           )}
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
           {!edicao && (
-            <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+            <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aceitaRateio ? "lg:justify-start lg:grid-cols-[auto_minmax(0,25%)_minmax(0,25%)_200px]" : "lg:justify-start lg:grid-cols-[minmax(0,25%)_minmax(0,25%)_200px]")}>
               {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
               {!comRateio && campoCategoria(largo)}
               {!comRateio && campoCentro()}
@@ -832,7 +833,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </div>
           )}
           <h2 id="titulo-condicao" className={tituloCartao}>Condição de pagamento</h2>
-          <div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+          <div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : cn("lg:justify-start", parcelado ? "lg:grid-cols-[150px_190px_190px_minmax(0,25%)_minmax(0,25%)]" : comDia ? "lg:grid-cols-[190px_190px_minmax(0,25%)_minmax(0,25%)]" : repetir || edicao || umaConta ? "lg:grid-cols-[190px_minmax(0,25%)_minmax(0,25%)]" : "lg:grid-cols-[150px_190px_minmax(0,25%)_minmax(0,25%)]"))}>
             {edicao || umaConta || repetir ? null : (
               <FormField label="Parcelamento" required>
                 <Select value={String(f.parcelamento)} data-parcelamento
@@ -872,13 +873,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             )}
             <FormField label="Forma de pagamento" hint={destaque("forma").hint} className={cn(parcelado && "col-span-2 lg:col-span-1", destaque("forma").className)}>
               <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
-                <option value="">Selecione…</option>
+                <option value=""></option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
             <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={aoLadoDoVencimento ? undefined : "col-span-2 lg:col-span-1"}
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
-              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
@@ -951,8 +952,11 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
             bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
                 {/* Na tela cheia, o rodapé fixo dela (Voltar à esquerda e Salvar à direita, nas bordas do conteúdo) */}
+        {/* No painel do detalhe, o pé dele: a mesma faixa da largura da tela */}
         {voltarNoPainel ? (
-          <RodapeDoPainel fora={rodapeDaPagina}>{botoesDoRodape}</RodapeDoPainel>
+          <RodapeDoPainel fora={rodapeDaPagina}>
+            <div className="flex w-full items-center justify-between gap-3" data-rodape-lancamento="painel">{botoesDoRodape}</div>
+          </RodapeDoPainel>
         ) : (
           <RodapeTelaCheia fora={rodapeDaPagina}>
             <div className="flex items-center justify-between gap-3" data-rodape-lancamento="tela-cheia">{botoesDoRodape}</div>
@@ -964,7 +968,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 }
 
 const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";
-const TITULO = "text-base font-semibold text-ink";
+/** O título do bloco, com a linha que o separa dos campos (como no Conta Azul) */
+const TITULO = "text-base font-semibold text-ink border-b border-surface-linha pb-3";
 /** Os cartões do Editar: os do painel (Bloco, em detalhe/painel-detalhe.tsx) */
 const CARD_EDITAR = "bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4 space-y-4";
 const TITULO_EDITAR = "font-display text-base font-semibold text-ink border-b border-surface-linha pb-3";
