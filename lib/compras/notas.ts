@@ -146,7 +146,8 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
         ...(daSefaz?.contaPagar && { gerarFinanceiro: false }),
         itens: { create: itens },
       },
-      select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
+      // Número e série: o aviso da importação diz qual nota entrou
+      select: { id: true, numero: true, serie: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
     // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
     // A vinculada continua com a conta dela e ganha a compra; a conta excluída não vale mais como ligação
