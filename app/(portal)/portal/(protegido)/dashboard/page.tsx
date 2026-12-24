@@ -13,9 +13,9 @@ import { pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { caminhoPublicoAceite } from "@/lib/os/aceite";
 import { podeResponder } from "@/lib/orcamentos/ciclo";
 import { orcamentosQueOContatoAprova } from "@/lib/portal/orcamento-local-server";
-import { planosDoPortal } from "@/lib/pmoc-portal-server";
+import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
-import { emAndamento, itensAguardando, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
+import { emAndamento, itensAguardando, laudosAVencer, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
 import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada, ultimaVisitaDoCliente } from "@/lib/portal/inicio-server";
 import { diaBR, PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
@@ -30,6 +30,7 @@ import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { oQueApareceNoInicio } from "@/lib/portal/inicio-vazio";
 
 export const metadata: Metadata = { title: "Portal · Início" };
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const escopo = escopoDasOs({ ...user, permissoes });
   // Acessos por local (#607, item f): o Usuário de local só vê orçamento para aprovar com "Aprovar orçamento do local"
   const filtroOrcamentos = modulos.orcamentos ? await orcamentosQueOContatoAprova(user, !!permissoes.verValores) : null;
-  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, todosOsEquipamentos, precisamAtencao] = await Promise.all([
+  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, locaisComLaudo, todosOsEquipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
       where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" },
     }) : Promise.resolve([]),
@@ -92,6 +93,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
     verChamados ? ultimaVisitaDoCliente({ empresaId, clienteId, unidadeId: local, escopo }) : Promise.resolve(null),
     permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false, locais: locaisDoContato(user) }) : Promise.resolve([]),
+    // O laudo do ar vencido aparece no Início também quando o local não tem plano no portal
+    permissoes.verDocumentos && modulos.pmoc ? laudosSemPlanoDoPortal(empresaId, clienteId, [], locaisDoContato(user)) : Promise.resolve([]),
     permissoes.verEquipamentos ? equipamentosDoPortal(user) : Promise.resolve(null),
     // A34: os parados e em atenção ainda abertos (Configurações › Ocorrências › Portal do cliente)
     permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ ...user, unidadeId: local }) : Promise.resolve([]),
@@ -105,9 +108,11 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;
 
   // ── 1. Precisa de você ──
+  const laudos = laudosAVencer(locaisComLaudo);
   const aguardando = itensAguardando({
     verValores: !!permissoes.verValores,
     verValoresOrcamentos: !!permissoes.verValores || user.papel === "LOCAL",
+    laudos,
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
       validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
@@ -128,11 +133,13 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const andamento = emAndamento(abertas.map((o) => osDoPortal(o, tiposDeVisita, agora)), hojeChave, !!permissoes.verOS);
 
   // ── 3. PMOC numa linha (os planos e os equipamentos do local escolhido) e os equipamentos que pedem atenção ──
-  const planos = local ? todosOsPlanos.filter((p) => p.unidadeId === local) : todosOsPlanos;
+  const planos = local ? todosOsPlanos.filter((p) => p.locais.some((l) => l.unidadeId === local)) : todosOsPlanos;
   const equipamentos = todosOsEquipamentos && local ? todosOsEquipamentos.filter((e) => e.localId === local) : todosOsEquipamentos;
-  const pmoc = modulos.pmoc ? pmocNumaLinha({ planos, equipamentos }) : null;
+  const pmoc = modulos.pmoc ? pmocNumaLinha({ planos, equipamentos, laudosVencidos: laudos.filter((l) => l.vencido && (!local || l.unidadeId === local)).length }) : null;
   const destinoPmoc = pmoc?.destino === "equipamentos" && permissoes.verEquipamentos ? "/portal/equipamentos" : permissoes.verDocumentos ? "/portal/documentos" : "/portal/equipamentos";
-  const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "A_AGENDAR" || e.situacao === "REAGENDADA" || e.situacao === "OCORRENCIA") : [];
+  const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "A_AGENDAR" || e.situacao === "REAGENDADA" || e.situacao === "OCORRENCIA")
+    // O que já está em "Equipamentos que precisam de atenção", logo acima, não aparece de novo
+    .filter((e) => !precisamAtencao.some((o) => o.equipamentoId === e.id)) : [];
   const hojeBR = hojeISO();
   const verTodos = (href: string, rotulo: string) => <Link href={href} className="text-acento hover:underline font-medium">{rotulo}</Link>;
   const nada = !aguardando.length && !andamento.length && !ultima && !pmoc && !atencao.length && !precisamAtencao.length;
@@ -166,7 +173,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
       {nada && (
         <div className="bg-white rounded-card border border-surface-border shadow-card">
-          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência." />
+          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência."
+            texto={oQueApareceNoInicio({ chamados: verChamados, visitas: !!permissoes.verOS, orcamentos: !!filtroOrcamentos, faturas: !!permissoes.verFinanceiro })} />
         </div>
       )}
 
@@ -186,7 +194,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                 principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento">{ultima.servico ?? ultima.numero}</Link>}
                 apoio={<>
                   <span className="flex flex-wrap gap-x-3">
-                    {ultima.local && !local && <span>{ultima.local}</span>}
+                    {ultima.local && !local && <span className="min-w-0">{ultima.local}</span>}
                     <span className="tabular-nums">{diaBR(ultima.dia).slice(0, 5)}</span>
                   </span>
                   {/* quem atendeu numa linha própria, que quebra (com as especialidades, quando a empresa mostra) */}
@@ -201,7 +209,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
             <PortalSecao titulo="PMOC" corpo="lista" acao={verTodos(destinoPmoc, destinoPmoc === "/portal/equipamentos" ? "Equipamentos" : "Documentos")} data-inicio-pmoc>
               <PortalLinha href={destinoPmoc}
                 principal={<PontoEstado tom={pmoc.tom} rotulo={pmoc.principal} />}
-                apoio={pmoc.apoio.length ? <span className="flex flex-wrap gap-x-3">{pmoc.apoio.map((t) => <span key={t}>{t}</span>)}</span> : undefined}
+                apoio={pmoc.apoio.length ? <span className="flex flex-wrap gap-x-3">{pmoc.apoio.map((t) => <span key={t} className="min-w-0">{t}</span>)}</span> : undefined}
                 data-pmoc-linha={pmoc.tom} />
             </PortalSecao>
           )}
@@ -213,7 +221,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
           {atencao.slice(0, 4).map((e) => (
             <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
               apoio={<>
-                <span className="flex flex-wrap gap-x-3">{partesSemRepetir([local ? null : e.local, e.setor]).map((t) => <span key={t}>{t}</span>)}</span>
+                <span className="flex flex-wrap gap-x-3">{partesSemRepetir([local ? null : e.local, e.setor]).map((t) => <span key={t} className="min-w-0">{t}</span>)}</span>
                 {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
                 <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
               </>} />

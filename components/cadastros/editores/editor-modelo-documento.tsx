@@ -7,13 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import {
   CAMPOS_AUTOMATICOS, NOME_MAX, TEXTO_MAX, VALIDADE_DIAS_MAX, TIPOS, TIPO_PADRAO,
-  camposDesconhecidosDoModelo, camposUsados, erroDoModelo, temItensPadrao, tipoDe,
+  camposDesconhecidosDoModelo, camposUsados, erroDoModelo, errosDoTexto, temItensPadrao, tipoDe,
 } from "@/lib/documentos/modelos";
 import { AVISO_EXEMPLO, exemploDoTipo } from "@/lib/documentos/exemplos";
 import { cn } from "@/lib/utils";
@@ -33,13 +34,14 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
   const [temItens, setTemItens] = useState(false);
   const [validadeDias, setValidadeDias] = useState("");
   const [exigeAssinatura, setExigeAssinatura] = useState(true);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
+  const { limparTudo } = erros;
   const [salvando, setSalvando] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro("");
+    limparTudo();
     const base = item ?? copiaDe;
     const t = (base?.tipo as string) ?? TIPO_PADRAO;
     setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : ""));
@@ -49,7 +51,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
     setTemItens(base ? !!base.temItens : temItensPadrao(t));
     setValidadeDias(base?.validadeDias === null || base?.validadeDias === undefined ? "" : String(base.validadeDias));
     setExigeAssinatura(base ? base.exigeAssinatura !== false : true);
-  }, [aberto, item, copiaDe]);
+  }, [aberto, item, copiaDe, limparTudo]);
 
   const def = tipoDe(tipo);
   const usados = useMemo(() => new Set(camposUsados(texto)), [texto]);
@@ -99,16 +101,22 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
       nome, tipo, texto, categoria: categoria || null,
       temItens, validadeDias: dias, exigeAssinatura,
     });
-    if (problema) { setErro(problema); return; }
+    // Os dois campos obrigatórios de uma vez; o resto, um problema por vez, no campo dele
+    const { nome: nomeErrado, texto: textoErrado } = errosDoTexto({ nome, texto });
+    const daValidade = !!problema && /validade/i.test(problema);
+    if (!erros.validar(
+      { ...(nomeErrado && { nome: nomeErrado }), ...(textoErrado && { texto: textoErrado }), ...(daValidade && { validadeDias: problema }) },
+      problema && !nomeErrado && !textoErrado && !daValidade ? problema : null,
+    )) return;
 
-    setSalvando(true); setErro("");
+    setSalvando(true);
     const r = await salvarCadastro("modelos-documento", item?.id ?? null, {
       nome: nome.trim(), tipo, texto,
       categoria: categoria || null,
       temItens, validadeDias: dias, exigeAssinatura,
     });
     setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);
   }
 
@@ -122,12 +130,9 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
         <Button type="button" loading={salvando} onClick={salvar} data-salvar-modelo><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >
-      <div className="space-y-4" data-editor-modelo>
-        {erro && (
-          <div role="alert" data-erro className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">
-            {erro}
-          </div>
-        )}
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-4" data-editor-modelo>
+        <ResumoDeErros />
         {item && item.ativo === false && (
           <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">
             Modelo inativo: não aparece em “Gerar documento”. Os papéis já gerados continuam como estão.
@@ -135,7 +140,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
         )}
 
         <FormGrid>
-          <FormField label="Nome" required>
+          <FormField label="Nome" name="nome" valor={nome} required>
             <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={NOME_MAX}
               placeholder="Ex.: Ficha de entrega de EPI" data-campo-nome />
           </FormField>
@@ -194,7 +199,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
           </div>
         )}
 
-        <FormField label="Texto do documento" required>
+        <FormField label="Texto do documento" name="texto" valor={texto} required>
           <Textarea ref={areaRef} value={texto} onChange={(e) => setTexto(e.target.value)} rows={12} maxLength={TEXTO_MAX}
             data-campo-texto
             placeholder={"Ex.: {{empresa}} entrega a {{nome}}, CPF {{cpf}}, os equipamentos de proteção listados abaixo, em {{entregaEm}}."} />
@@ -207,7 +212,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
               {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
             </Select>
           </FormField>
-          <FormField label="Validade (dias)" dica="A partir da entrega. Em branco, o documento não vence — e nenhum aviso nasce.">
+          <FormField label="Validade (dias)" name="validadeDias" dica="A partir da entrega. Em branco, o documento não vence — e nenhum aviso nasce.">
             <Input value={validadeDias} onChange={(e) => setValidadeDias(e.target.value.replace(/\D/g, "").slice(0, 4))}
               inputMode="numeric" placeholder="Ex.: 180" data-campo-validade
               aria-describedby={undefined} maxLength={String(VALIDADE_DIAS_MAX).length} />
@@ -240,6 +245,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
           </label>
         </div>
       </div>
+      </ErrosDoFormulario>
     </Drawer>
   );
 }

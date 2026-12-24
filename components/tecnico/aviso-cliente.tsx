@@ -2,6 +2,7 @@
 
 import { agoraMs } from "@/lib/tecnico/relogio";
 import { useAgora } from "@/lib/tecnico/use-agora-certa";
+import { inicioBloqueado } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,8 @@ async function posicaoParaOLocal(rastrear: boolean, semPosicao: boolean | undefi
  * não grava nada; o servidor também recusa). OS de dia passado (atrasada) pergunta antes (um toque por engano avisaria
  * o cliente). "Cheguei" registra a chegada e entra na OS: sem destino do QR, segue direto para o primeiro equipamento.
  */
-export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null; localSemPosicao?: boolean }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
+export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null; localSemPosicao?: boolean }, depoisDeChegar?: { e?: string | null; inc?: string | null },
+  /** Assinatura do Frivo em atraso: só a OS que já começou tem os botões (lib/tecnico/assinatura-pendente) */ comecou = true) {
   const agora = useAgora();
   const { config, usuario } = useTecnico();
   const { tocar, tocando } = useToqueAviso(c.atividadeId);
@@ -125,7 +127,8 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
     await tocar("A_CAMINHO");
   }
   // Só OS › Visualizar: sem "Cheguei" nem "A caminho" (a fila não conseguiria enviar; varredura do app, 22/12)
-  return { chegar, aCaminho, tocando, futuro, podeRegistrar: usuario.podeGravar };
+  const bloqueado = inicioBloqueado(usuario.assinaturaPendente, comecou);
+  return { chegar, aCaminho, tocando, futuro, podeRegistrar: usuario.podeGravar && !bloqueado, inicioBloqueado: bloqueado };
 }
 
 /*

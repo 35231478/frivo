@@ -68,6 +68,16 @@ describe("os nomes: regra pura", () => {
     expect(nomesParaGravar("JURIDICA", nomesNoFormulario("JURIDICA", c), c)).toEqual({ nome: "Clínica Ltda", nomeFantasia: "" });
     expect(nomesParaGravar("JURIDICA", { nome: "Clínica Ltda", nomeFantasia: "Clínica" }, c).nomeFantasia).toBe("Clínica");
   });
+  it("sem documento, a razão social copiada acompanha o fantasia; com documento ou nomes diferentes, fica", () => {
+    const copia = { ...nomesParaGravar("JURIDICA", { nome: "", nomeFantasia: "Padaria" }), cpfCnpj: null };
+    const f = nomesNoFormulario("JURIDICA", copia);
+    expect(f).toEqual({ nome: "", nomeFantasia: "Padaria" });
+    // salvar sem mexer não muda nada; trocar o fantasia troca os dois
+    expect(nomesParaGravar("JURIDICA", f, copia)).toEqual({ nome: "Padaria", nomeFantasia: "Padaria" });
+    expect(nomesParaGravar("JURIDICA", { ...f, nomeFantasia: "Padaria Nova" }, copia)).toEqual({ nome: "Padaria Nova", nomeFantasia: "Padaria Nova" });
+    expect(nomesNoFormulario("JURIDICA", { ...copia, cpfCnpj: "11222333000181" }).nome).toBe("Padaria");
+    expect(nomesNoFormulario("JURIDICA", { nome: "Padaria Ltda", nomeFantasia: "Padaria" }).nome).toBe("Padaria Ltda");
+  });
   it("trocar o tipo leva o nome já digitado para o campo obrigatório", () => {
     expect(nomesAoTrocarTipo("FISICA", { nome: "", nomeFantasia: "Maria" })).toEqual({ nome: "Maria", nomeFantasia: "" });
     expect(nomesAoTrocarTipo("JURIDICA", { nome: "Clínica", nomeFantasia: "" })).toEqual({ nome: "", nomeFantasia: "Clínica" });
@@ -131,10 +141,11 @@ describe("o formulário", () => {
     expect(caixa.textContent).not.toContain("Salvar e continuar");
   });
 
-  it("só fornecedor: endereço e informações fiscais no formulário e no que grava; as seções do cliente não aparecem", async () => {
+  it("só fornecedor: endereço, informações fiscais e contatos no formulário e no que grava; as seções do cliente não aparecem", async () => {
     semSair(); rotas["POST /api/cadastros-perfis/fornecedor"] = { status: 201, corpo: { id: "f1", href: "/clientes/fornecedor/f1" } };
     await montar({ perfilInicial: "fornecedor" });
-    expect(secoes()).toEqual(["geral", "adicionais", "fiscais", "endereco", "observacoes"]);
+    expect(secoes()).toEqual(["geral", "adicionais", "fiscais", "endereco", "contatos", "observacoes"]);
+    expect($("[data-marcadores-os]")).toBeTruthy();
     await clicar($("[data-salvar-cliente]"));
     expect(erroDe("nomeFantasia")).toBe("Informe o nome fantasia.");
     await digitar($('input[name="nomeFantasia"]'), "Peças");
@@ -142,7 +153,27 @@ describe("o formulário", () => {
     await digitar($('input[name="inscricaoEstadual"]'), "123");
     await digitar($('input[name="endereco"]'), "Rua A");
     await clicar($("[data-salvar-cliente]"));
-    expect(post()!.corpo).toMatchObject({ nome: "Peças", razaoSocial: "Peças Ltda", inscricaoEstadual: "123", endereco: "Rua A", tipoPessoa: "JURIDICA" });
+    expect(post()!.corpo).toMatchObject({ nome: "Peças", razaoSocial: "Peças Ltda", inscricaoEstadual: "123", endereco: "Rua A", tipoPessoa: "JURIDICA", contatos: [], marcadorIds: [] });
+  });
+
+  it("só fornecedor (editar): os contatos e os marcadores gravados aparecem, e no salvar vai só a lista em que a pessoa mexeu (#1762); desmarcar Cliente não esconde os do cadastro", async () => {
+    semSair(); rotas["PUT /api/cadastros-perfis/fornecedor/f1"] = { corpo: { id: "f1" } };
+    await montar({ fornecedorAvulso: { id: "f1", nome: "Peças", documento: null, telefone: null, email: null, observacoes: null, perfilFornecedor: true,
+      contatos: [{ id: "ct1", nome: "Leo", cargo: null, tipo: "OUTRO", telefone: "(62) 3333-4444", whatsapp: null, email: null, principal: true }], marcadores: [{ id: "m1", nome: "Importado", cor: "#2563eb" }] } });
+    expect(txt($("[data-secao-contatos]"))).toContain("Leo");
+    expect($('[data-marcador-os="m1"]')).toBeTruthy();
+    await clicar($('[data-marcador-os="m1"] button'));
+    await clicar($("[data-salvar-cliente]"));
+    const put = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(put.corpo.marcadorIds).toEqual([]);
+    expect(put.corpo).not.toHaveProperty("contatos"); // sem mexer, o contato que outra pessoa pôs enquanto isso continua
+  });
+
+  it("cadastro com a etiqueta Cliente desmarcada: Contatos e Marcadores continuam no formulário", async () => {
+    await montar({ initialData: { id: "c1", tipoPessoa: "JURIDICA", nome: "Clínica Ltda", perfilCliente: false, fornecedor: { id: "f1", nome: "Clínica", perfilFornecedor: true }, unidades: [], contatosCliente: [], anexos: [], ativo: true } });
+    expect(secoes()).toContain("contatos");
+    expect(secoes()).not.toContain("enderecos");
+    expect($("[data-marcadores-os]")).toBeTruthy();
   });
 
   it("?aba= na edição abre a seção pedida", async () => {

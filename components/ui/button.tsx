@@ -48,6 +48,7 @@ export function Button({
   return (
     <button
       {...props}
+      data-botao=""
       aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(

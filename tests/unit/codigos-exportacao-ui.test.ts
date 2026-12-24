@@ -97,14 +97,14 @@ describe("código na lista", () => {
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
     await renderizar(createElement(CadastroPadrao, { entidade: "produtos" }));
     const cabecalho = $$("thead th").map((th) => texto(th));
-    expect(cabecalho.slice(1, 3)).toEqual(["Nome", "SKU"]);
+    expect(cabecalho.slice(1, 3)).toEqual(["Produto", "SKU"]);
     const cartao = $('[data-cartao="p2"]')!;
     const titulo = cartao.querySelector(".text-sm")!;
     expect(texto(titulo)).toBe("Capacitor 35uF");
     const cod = cartao.querySelector("[data-codigo]")!;
     expect(cod.textContent).toBe("15");
     expect(cod.className).toContain("font-mono");
-    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["SKU", "Formato", "Estoque disponível", "Custo médio (R$)", "Valor (R$)"]);
+    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["SKU", "Formato", "Valor (R$)", "Estoque disponível"]);
   });
 });
 

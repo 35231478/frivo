@@ -81,7 +81,7 @@ const DESTINO = { contato: "Maria Lima", whatsapp: "(11) 97777-1234", email: "ma
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
   const [{ PmocEditor }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-editor"), import("@/components/providers/permissoes-provider")]);
-  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), destino: DESTINO, ...props }), createElement(Avisos)) }));
+  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), abaInicial: "identificacao", destino: DESTINO, ...props }), createElement(Avisos)) }));
 }
 const SO_VER = montarPermissoes({ pmoc: ["visualizar"] });
 /** PMOC B-1: o menu "Mais" do cabeçalho (abre em portal, no <body>) e um item dele */
@@ -208,11 +208,46 @@ describe("PMOC › cabeçalho do plano: baixar e enviar", () => {
 describe("PMOC › aviso de vencimento no plano", () => {
   const faixa = () => $("[data-aviso-vencimento]");
 
+  it("a faixa tem o Renovar, que abre o diálogo; já renovado, diz qual é o plano da próxima vigência", async () => {
+    respostas[`GET ${URL_P}/renovacao`] = { status: 404, corpo: { erro: "PMOC não encontrado." } };
+    await abrirEditor();
+    await clicar($("[data-renovar-faixa]"));
+    expect($("[data-modal-renovar]")).toBeTruthy();
+    await abrirEditor({ renovacao: { id: "p2", nome: "PMOC 2027 — Hospital" } });
+    expect($("[data-renovar-faixa]")).toBeNull();
+    expect(texto(faixa())).toBe("Expira em 12 dias (24/11/2026). Próxima vigência: PMOC 2027 — Hospital. Ciente");
+    expect($("[data-renovado-para]")!.getAttribute("href")).toBe("/pmoc/p2");
+    await abrirEditor({}, SO_VER);
+    expect($("[data-renovar-faixa]")).toBeNull();
+  });
+
+  it("a ART vencida ou perto de vencer do plano em vigor aparece na ficha; no rascunho e sem ART do cadastro, não", async () => {
+    const avisoArt = { artId: "a1", numero: "ART 102030", situacao: "VENCIDA" as const, dias: -84, termino: "2026-08-20" };
+    await abrirEditor({ inicial: plano({ artId: "a1" }), avisoArt });
+    expect(texto($("[data-aviso-art]"))).toBe("ART 102030 venceu há 84 dias (20/08/2026). O documento e o relatório mensal saem com este número.Abrir a ART");
+    expect($("[data-abrir-art-faixa]")!.getAttribute("href")).toBe("/arts?art=a1");
+    await abrirEditor({ inicial: plano({ artId: "a1", status: "RASCUNHO" }), avisoArt });
+    expect($("[data-aviso-art]")).toBeNull();
+    await abrirEditor({ inicial: plano({ artId: "a2" }), avisoArt }); // trocou a ART do plano: o aviso era da outra
+    expect($("[data-aviso-art]")).toBeNull();
+  });
+
+  it("o cabeçalho diz os locais que o plano cobre", async () => {
+    const eq = (id: string, unidadeId: string, nome: string, ativo = true) => ({ id: `v${id}`, equipamento: { id, nome: id, marca: "LG", modelo: "S4", patrimonio: null, tipo: "AR_CONDICIONADO_SPLIT", capacidade: null, setor: null, localizacao: null, ativo, unidadeId, unidade: { nome, clienteId: "c1" } } });
+    const cab = () => texto($("[data-locais-plano]"));
+    await abrirEditor();
+    expect(cab()).toBe("Hospital Santa Clara · Matriz");
+    await abrirEditor({ inicial: plano({ equipamentos: [eq("q1", "u1", "Matriz"), eq("q2", "u3", "Sul"), eq("q3", "u2", "Norte"), eq("q4", "u4", "Fechada", false)] }) });
+    expect(cab()).toBe("Hospital Santa Clara · Matriz, Norte e Sul");
+    await abrirEditor({ inicial: plano({ equipamentos: ["2", "3", "4", "5"].map((n) => eq(`q${n}`, `u${n}`, `Loja ${n}`)) }) });
+    expect(cab()).toBe("Hospital Santa Clara · Matriz e mais 4 locais");
+  });
+
   it("plano perto de expirar: a faixa diz quando e como renovar; 'Ciente' registra e a faixa some", async () => {
     respostas[`POST ${URL_P}/aviso`] = { status: 200, corpo: { ok: true, tipo: "VENCENDO" } };
     await abrirEditor();
     expect(faixa()!.getAttribute("data-aviso-vencimento")).toBe("VENCENDO");
-    expect(texto(faixa())).toBe("Expira em 12 dias (24/11/2026). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Ciente");
+    expect(texto(faixa())).toBe("Expira em 12 dias (24/11/2026). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Renovar Ciente");
     expect(faixa()!.className).toContain("bg-atencao-claro");
     await clicar($("[data-ciente]"));
     expect(pedidos.filter((p) => p.url === `${URL_P}/aviso`)).toEqual([{ url: `${URL_P}/aviso`, metodo: "POST", corpo: undefined }]);

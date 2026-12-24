@@ -7,8 +7,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * Sem segredo configurado ou sem o cabeçalho, nega (a rotina fica desligada, como antes).
  */
 export function segredoDoCronConfere(authorization: string | null | undefined, secret: string | null | undefined): boolean {
-  if (!secret || !authorization) return false;
-  const recebido = createHash("sha256").update(authorization).digest();
-  const esperado = createHash("sha256").update(`Bearer ${secret}`).digest();
-  return timingSafeEqual(recebido, esperado);
+  return segredoConfere(authorization, secret ? `Bearer ${secret}` : null);
+}
+
+/** A mesma comparação para qualquer segredo recebido em cabeçalho (ex.: o token do site em /api/publico/leads) */
+export function segredoConfere(recebido: string | null | undefined, esperado: string | null | undefined): boolean {
+  if (!esperado || !recebido) return false;
+  const hash = (t: string) => createHash("sha256").update(t).digest();
+  return timingSafeEqual(hash(recebido), hash(esperado));
 }

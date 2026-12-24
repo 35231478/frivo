@@ -1,6 +1,7 @@
 "use client";
 
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
+import { MSG_ASSINATURA_NO_CAMPO, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { URL_AGENDA, prepararProximosDias } from "@/lib/tecnico/dia-sem-sinal";
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
@@ -9,6 +10,7 @@ import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { ouvirPushNaAba } from "@/lib/chat/novidades-cliente";
 import { cn } from "@/lib/utils";
 import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
@@ -84,8 +86,8 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
-  const { status, estado, entra } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c, depoisDeChegar);
+  const { status, avisos, estado, entra } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
+  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c, depoisDeChegar, osJaComecou(status, avisos));
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
   const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
   const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
@@ -261,13 +263,17 @@ function SemNadaGuardado({ oQue, erro, semSinal, onTentar, atualizando }: { oQue
   );
 }
 
-/** O sinal voltou, ou o técnico voltou para o app (saiu do mapa/telefone): a lista se atualiza sozinha (Meu dia e Agenda) */
-function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
+/**
+ * O sinal voltou, o técnico voltou para o app (saiu do mapa/telefone) ou chegou um aviso com o app aberto (visita nova,
+ * reagendada ou cancelada pelo escritório): a lista se atualiza sozinha (Meu dia e Agenda)
+ */
+export function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
   useEffect(() => {
     const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
     window.addEventListener("online", aoVoltar);
     document.addEventListener("visibilitychange", aoVoltar);
-    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
+    const pararDeOuvir = ouvirPushNaAba(aoVoltar);
+    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); pararDeOuvir(); };
   }, [carregar]);
 }
 
@@ -449,6 +455,9 @@ export function MeuDia() {
       {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
       {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
       <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
+      {usuario.assinaturaPendente && (
+        <p role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2.5 text-sm leading-snug text-ink" data-assinatura-pendente>{MSG_ASSINATURA_NO_CAMPO}</p>
+      )}
 
       {!r && <EsqueletoInicio />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}

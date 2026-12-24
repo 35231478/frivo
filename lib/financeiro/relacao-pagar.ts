@@ -8,6 +8,8 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaUrl } from "@/lib/financeiro/lista-pagar";
 import { contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { faixaDatas, nomeDe, type NomesDoFiltro } from "@/lib/financeiro/relacao-receber";
+import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
+import { nomesDeCategorias, nomesDeCentros } from "@/lib/financeiro/categoria";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 type SP = Record<string, string | undefined>;
@@ -39,13 +41,14 @@ export function textoDoFiltroPagar(sp: SP, periodoRotulo: string, nomes: NomesDo
     out.push(`Conta: ${contas.length ? contas.map((id) => (id === CONTA_EM_BRANCO ? "(Em branco)" : nomeDe(nomes.contas, id, "(conta não encontrada)"))).join(", ") : "nenhuma"}`);
   }
   if (sp.fornecedorId) out.push(`Fornecedor: ${nomeDe(nomes.fornecedores, sp.fornecedorId, "(fornecedor não encontrado)")}`);
-  if (sp.categoria) out.push(`Categoria: ${nomeDe(nomes.categorias, sp.categoria, "(categoria não encontrada)")}`);
-  if (sp.centro) out.push(`Centro de custo: ${nomeDe(nomes.centros, sp.centro, "(centro não encontrado)")}`);
+  if (sp.categoria) out.push(`Categoria: ${nomesDeCategorias(sp.categoria, nomes.categorias ?? []) ?? "(categoria não encontrada)"}`);
+  if (sp.centro) out.push(`Centro de custo: ${nomesDeCentros(sp.centro, nomes.centros ?? []) ?? "(centro não encontrado)"}`);
   const lanc = faixaDatas(sp.lancDe, sp.lancAte);
   if (lanc) out.push(`Data do lançamento: ${lanc}`);
   if (sp.forma) out.push(`Forma de pagamento: ${LABELS_FORMA_PAGAMENTO[sp.forma] ?? sp.forma}`);
   const origem = origemPagarDaUrl(sp.origem);
   if (origem) out.push(`Origem: ${ROTULO_ORIGEM_PAGAR[origem]}`);
+  if (sp.previsto === "1") out.push(ROTULO_PREVISTO_DO_FLUXO);
   const prev = faixaDatas(sp.prevDe, sp.prevAte);
   if (prev) out.push(`Previsão de pagamento: ${prev}`);
   const pag = faixaDatas(sp.pagDe, sp.pagAte);
