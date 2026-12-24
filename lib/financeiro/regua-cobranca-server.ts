@@ -21,7 +21,7 @@ import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaE
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
 import { diaDaSemanaBR } from "@/lib/mensagens/horario";
-import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
+import { acertoNaRotina, falhaNaRotina, soAtivas, soEmUso } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
 
@@ -250,7 +250,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     where: { ...ondeProgramado(agora), ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, distinct: ["empresaId"], select: { empresaId: true },
   });
   const comRegua = new Set(ligadas.map((c) => c.empresaId));
-  const comFinanceiro = await empresasComModulo([...new Set([...comRegua, ...programadas.map((c) => c.empresaId)])], "financeiro");
+  const comFinanceiro = await empresasComModulo(await soEmUso([...comRegua, ...programadas.map((c) => c.empresaId)], agora), "financeiro");
   const ultimoErro = new Map<string, string>();
   const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
 

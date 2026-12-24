@@ -11,7 +11,7 @@
 import { prisma } from "@/lib/prisma";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarLembreteVencimento } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
@@ -46,7 +46,7 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string 
     });
     for (const c of doDia) if (!todos.some((t) => t.id === c.id)) todos.push({ ...c, inicio, ateODia });
   }
-  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soAtivas(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
+  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
   const contratos = todos.filter((c) => ligadas.has(c.empresaId));
   const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0 };
 

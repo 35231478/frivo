@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
 import { defRotina, horarioDaRotina, MOTIVO_POR_TIPO, ROTINAS, tipoDaFalha, type DefRotina, type IdRotina } from "@/lib/rotinas/catalogo";
 
 /** Prazo da trava: maior que o maxDuration das rotas (300 s), para a rodada que morreu não travar para sempre */
@@ -123,6 +124,20 @@ export async function soAtivas(empresaIds: Iterable<string>): Promise<string[]> 
   if (!ids.length) return [];
   const ativas = await prisma.empresa.findMany({ where: { id: { in: ids }, ativo: true }, select: { id: true } });
   const set = new Set(ativas.map((e) => e.id));
+  return ids.filter((id) => set.has(id));
+}
+
+/**
+ * As ativas que não estão em somente leitura (teste vencido, fatura do Frivo em atraso, assinatura cancelada). A tela
+ * recusa toda gravação delas (lib/assinatura/bloqueio); a rotina que cria cobrança, conta, pedido ou OS, ou que manda
+ * mensagem ao cliente, também para, e retoma quando a assinatura volta. Seguem para todas as ativas: a conferência do que
+ * já saiu (boleto, NFS-e, notas recebidas), os avisos internos e os relatórios.
+ */
+export async function soEmUso(empresaIds: Iterable<string>, agora: Date = new Date()): Promise<string[]> {
+  const ids = [...new Set(empresaIds)];
+  if (!ids.length) return [];
+  const empresas = await prisma.empresa.findMany({ where: { id: { in: ids }, ativo: true }, select: { id: true, assinaturaFrivo: ASSINATURA_DA_SESSAO } });
+  const set = new Set(empresas.filter((e) => !assinaturaBloqueadaDe(e.assinaturaFrivo, agora)).map((e) => e.id));
   return ids.filter((id) => set.has(id));
 }
 

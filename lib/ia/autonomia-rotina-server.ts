@@ -10,7 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { empresasNoNivel } from "@/lib/ia/autonomia-server";
 import { carregarCronograma, executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
@@ -25,9 +25,9 @@ export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { 
 export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRotinaIA> {
   const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [] };
   const noNivel = await empresasNoNivel("gerar_os_pmoc", 3);
-  const ativas = new Set(await soAtivas(noNivel.map((e) => e.empresaId)));
+  const ativas = new Set(await soEmUso(noNivel.map((e) => e.empresaId)));
   for (const { empresaId, atualizadoPor } of noNivel) {
-    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa" }); continue; }
+    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa ou em somente leitura" }); continue; }
     try {
       if (!(await temModulo(empresaId, MODULO_IA))) { resumo.puladas.push({ empresaId, motivo: "módulo desligado" }); continue; }
       const u = atualizadoPor ? await prisma.usuario.findFirst({

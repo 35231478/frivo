@@ -16,6 +16,7 @@
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
@@ -165,7 +166,7 @@ export async function rolarHorizonteDeRecorrentes(o: { empresaId?: string } = {}
   });
   // Loja de Módulos: empresa com o Financeiro desligado fica de fora da rodada. Religando, a regra
   // ganha os meses do horizonte a partir dali (a geração olha de hoje em diante: sem retroativo).
-  const ligadas = new Set(await empresasComModulo([...new Set(todas.map((r) => r.empresaId))], "financeiro"));
+  const ligadas = new Set(await empresasComModulo(await soEmUso(todas.map((r) => r.empresaId)), "financeiro"));
   const regras = todas.filter((r) => ligadas.has(r.empresaId));
   let contas = 0;
   let falhas = 0;

@@ -10,6 +10,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
@@ -182,7 +183,7 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
   });
   const resumo = { geradas: 0, puladas: 0, erros: [] as { id: string; erro: string }[] };
   // Empresa com o módulo Compras desligado: a regra espera (volta a gerar quando religar, sem acumular pedidos)
-  const ligadas = new Set(await empresasComModulo([...new Set(candidatas.map((r) => r.empresaId))], "compras"));
+  const ligadas = new Set(await empresasComModulo(await soEmUso(candidatas.map((r) => r.empresaId), agora), "compras"));
   for (const r of candidatas) {
     if (!ligadas.has(r.empresaId)) { resumo.puladas++; continue; }
     const proximaEm = dia(r.proximaEm)!;
