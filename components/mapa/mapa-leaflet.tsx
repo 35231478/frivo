@@ -32,6 +32,20 @@ const VISUAL: Record<Frescor, string> = {
   antiga: "bg-surface-linha text-ink-muted border-ink-subtle opacity-70",
 };
 
+/**
+ * O ícone igual é o MESMO objeto: o Leaflet refaz o marcador no HTML a cada ícone novo, e com o relógio andando a cada 30 s
+ * seriam todos os marcadores, o dia inteiro.
+ */
+const icones = new Map<string, L.DivIcon>();
+function icone(o: L.DivIconOptions & { html: string }): L.DivIcon {
+  const pronto = icones.get(o.html);
+  if (pronto) return pronto;
+  if (icones.size >= 500) icones.clear();
+  const novo = L.divIcon(o);
+  icones.set(o.html, novo);
+  return novo;
+}
+
 const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 /** A foto do técnico na posição atual (sem foto, as iniciais); a borda diz a idade da posição */
@@ -43,7 +57,7 @@ function conteudoTecnico(nome: string, foto: string | null | undefined): string 
 
 function iconeTecnico(nome: string, foto: string | null | undefined, idade: Frescor, selecionado: boolean): L.DivIcon {
   const anel = selecionado ? " ring-4 ring-acento/30" : "";
-  return L.divIcon({
+  return icone({
     className: "",
     html: `<span data-marcador="${idade}" data-foto="${foto ? "1" : "0"}" class="flex items-center justify-center w-10 h-10 rounded-full border-2 overflow-hidden text-xs font-bold shadow-elevated ${VISUAL[idade]}${anel}">${conteudoTecnico(nome, foto)}</span>`,
     iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -22],
@@ -56,7 +70,7 @@ function iconeAtividade(a: AtividadeNoMapa): L.DivIcon {
   // Atrasada (a mesma regra da lista de Atividades): o contorno vermelho por fora, sem trocar a cor da situação
   const anel = a.atraso ? `box-shadow:0 0 0 3px ${status.atrasado.DEFAULT},0 1px 6px rgba(26,34,48,.45)` : "box-shadow:0 1px 4px rgba(26,34,48,.35)";
   const borda = a.situacao === "PENDENTE" ? `2px dashed ${c.borda}` : "2px solid #fff";
-  return L.divIcon({
+  return icone({
     className: "",
     html: `<span data-pino-atividade="${a.situacao}" data-atraso="${a.atraso ?? ""}" style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;background:${c.fundo};border:${borda};${anel}">${a.ordem ? `<b data-ordem="${a.ordem}" style="transform:rotate(45deg);font-size:11px;line-height:1;color:${c.texto}">${a.ordem}</b>` : ""}</span>`,
     iconSize: [22, 22], iconAnchor: [11, 27], popupAnchor: [0, -26],
@@ -71,12 +85,12 @@ function iconeGrupo(atrasadas: number, total: number, tecnico: TecnicoComPosicao
   const html = tecnico
     ? `<span data-grupo="${total}" data-grupo-antiga="${antiga ? "1" : "0"}" class="relative flex items-center justify-center w-11 h-11 rounded-full border-2 ${antiga ? VISUAL.antiga : VISUAL.atual} text-xs font-bold shadow-elevated"><span class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">${conteudoTecnico(tecnico.nome, foto)}</span>${numero}</span>`
     : `<span data-grupo="${total}" data-grupo-atrasadas="${atrasadas}" class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white/70 ${cor} text-white text-sm font-bold shadow-elevated">${total}</span>`;
-  return L.divIcon({ className: "", html, iconSize: [44, 44], iconAnchor: [22, 22] });
+  return icone({ className: "", html, iconSize: [44, 44], iconAnchor: [22, 22] });
 }
 
 /** O pino da empresa (o prédio, escuro), como na legenda */
 const TRACOS_DO_PREDIO = ["M9 22v-4h6v4", "M8 6h.01M16 6h.01M12 6h.01", "M12 10h.01M12 14h.01", "M16 10h.01M16 14h.01", "M8 10h.01M8 14h.01"];
-const iconeEmpresa = () => L.divIcon({
+const iconeEmpresa = () => icone({
   className: "",
   html: [
     `<span data-pino-empresa class="flex items-center justify-center w-8 h-8 rounded-lg border-2 border-white bg-ink text-white shadow-elevated">`,
