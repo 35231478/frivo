@@ -346,6 +346,18 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     // o da outra empresa não existe para a e1
     expect(await ev.notificarRespostaOrcamento("e2", "orc1")).toBeNull();
     limpar();
+    // O cliente abriu a proposta (24/12): só o vendedor, uma vez por envio; sem vendedor, quem criou; já respondida, ninguém
+    await prisma.orcamento.create({ data: { id: "orc2", empresaId: "e1", clienteId: "c1", codigo: "ORC-8", nome: "Dois splits", criadoPorId: "uAdmin", vendedorId: "uFin", tokenPublico: "tk2", status: "ENVIADO" } });
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev1");
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev1");
+    expect(recebidos()).toEqual([["fin", "Proposta aberta: ORC-8"]]);
+    limpar();
+    await prisma.orcamento.update({ where: { id: "orc2" }, data: { vendedorId: null } });
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev2");
+    expect(recebidos()).toEqual([["admin", "Proposta aberta: ORC-8"]]);
+    expect(await ev.notificarOrcamentoAberto("e2", "orc2", "ev3")).toBeNull();
+    expect(await ev.notificarOrcamentoAberto("e1", "orc1", "ev3")).toBeNull();
+    limpar();
     await prisma.produto.create({ data: { id: "p1", empresaId: "e1", nome: "Gás R-410A", unidade: "kg", saldo: -2 } });
     await ev.notificarEstoqueNegativo("e1", "p1", "OS-0002", new Date("2026-11-27T15:00:00Z"));
     await ev.notificarEstoqueNegativo("e1", "p1", "OS-0002", new Date("2026-11-27T18:00:00Z"));
