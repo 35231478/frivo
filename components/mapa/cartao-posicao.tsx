@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BatteryMedium, Clock, ExternalLink, MapPin, Wrench } from "lucide-react";
+import { BatteryMedium, Clock, ExternalLink, MapPin, Users, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import {
@@ -8,6 +8,7 @@ import {
 import { horaBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_ATRASO, type Atraso } from "@/lib/operacao/atraso-do-dia";
+import { linkTecnicosMaisPerto } from "@/lib/operacao/mais-perto";
 import { ROTULO_SITUACAO, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 
@@ -81,6 +82,11 @@ export function CartaoAtividade({ atividade: a, nomes }: { atividade: AtividadeD
       <Link href={`/ordens/${a.osId}`} className="inline-flex items-center gap-1 text-xs font-semibold text-acento-hover hover:underline pt-1" data-abrir-os>
         <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Abrir a OS
       </Link>
+      {a.movel && a.unidade && (
+        <Link href={linkTecnicosMaisPerto(a.osId)} prefetch={false} className="ml-3 inline-flex items-center gap-1 text-xs font-semibold text-acento-hover hover:underline pt-1" data-tecnicos-mais-perto>
+          <Users className="w-3.5 h-3.5" aria-hidden /> Técnicos mais perto
+        </Link>
+      )}
     </div>
   );
 }

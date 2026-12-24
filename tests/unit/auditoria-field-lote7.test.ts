@@ -33,7 +33,7 @@ describe("lote 7: técnicos mais perto da OS", () => {
     expect(ficha).toContain('pode("equipes", "gerenciar")');
     const pagina = ler("app/(dashboard)/mapa/page.tsx");
     expect(pagina).toMatch(/where: \{ id: osId, empresaId \}/);
-    expect(ler("components/mapa/mapa-client.tsx")).toContain("ordenarPorDistancia(com, ponto)");
+    expect(ler("components/mapa/mapa-client.tsx")).toContain("ordenarCandidatos(com, ponto, candidatos, agora)");
   });
 });
 
