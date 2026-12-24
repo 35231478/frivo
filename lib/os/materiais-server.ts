@@ -136,10 +136,44 @@ export async function materialDoProdutoAvulso(tx: Tx, itemId: string) {
   const { empresaId } = i.ordemServico;
   if (!(Number(i.quantidade) > 0) || !(await temModulo(empresaId, "estoque"))) return;
   const custo = (await custosMedios(empresaId, [i.produtoId], tx)).get(i.produtoId) ?? null;
-  await tx.osMaterial.create({ data: {
-    ordemServicoId: i.ordemServicoId, osItemId: itemId, produtoId: i.produtoId, descricao: i.produto.nome, unidade: i.produto.unidade || "un",
-    comportamento: "VENDA_A_PARTE", quantidade: i.quantidade, quantidadePadrao: i.quantidade, valorVendaUnit: i.valorUnitario, custoUnit: custo, origem: "AVULSO",
-  } });
+  await tx.osMaterial.create({ data: materialAvulsoDaOs({ osId: i.ordemServicoId, itemId, produtoId: i.produtoId, quantidade: i.quantidade, valorUnitario: i.valorUnitario }, i.produto, custo) });
+}
+
+const materialAvulsoDaOs = (
+  i: { osId: string; itemId: string; produtoId: string; quantidade: number | Prisma.Decimal; valorUnitario: number | Prisma.Decimal },
+  produto: { nome: string; unidade: string | null }, custoUnit: number | null,
+) => ({
+  ordemServicoId: i.osId, osItemId: i.itemId, produtoId: i.produtoId, descricao: produto.nome, unidade: produto.unidade || "un",
+  comportamento: "VENDA_A_PARTE" as const, quantidade: i.quantidade, quantidadePadrao: i.quantidade, valorVendaUnit: i.valorUnitario, custoUnit, origem: "AVULSO" as const,
+});
+
+const materialDoKitDaOs = (i: { osId: string; itemId: string }, kit: KitVendido, c: KitVendido["itens"][number], quantidade: number, ordem: number, custoUnit: number | null) => ({
+  ordemServicoId: i.osId, osItemId: i.itemId, produtoId: c.produtoId, descricao: c.nome, unidade: c.unidade, comportamento: "INCLUSO_NO_SERVICO" as const,
+  quantidade, quantidadePadrao: quantidade, valorVendaUnit: 0, custoUnit, origem: "KIT" as const, kitNome: kit.nome, ordem,
+});
+
+/**
+ * O mesmo que `materialDoProdutoAvulso`, para as linhas de produto que acabaram de nascer (a OS do orçamento): o
+ * cadastro, os kits e os custos são lidos uma vez, e os materiais são gravados em lote.
+ */
+export async function materiaisDosProdutosAvulsos(tx: Tx, empresaId: string, osId: string, itens: { itemId: string; produtoId: string; quantidade: number; valorUnitario: number }[]) {
+  const comQuantidade = itens.filter((i) => i.quantidade > 0);
+  if (!comQuantidade.length || !(await temModulo(empresaId, "estoque"))) return;
+  const ids = [...new Set(comQuantidade.map((i) => i.produtoId))];
+  const produtos = new Map((await tx.produto.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } })).map((p) => [p.id, p]));
+  const kits = await kitsDosProdutos(empresaId, ids, tx);
+  const custos = await custosMedios(empresaId, [...ids, ...[...kits.values()].flatMap((k) => k.itens.map((c) => c.produtoId))], tx);
+  const custo = (id: string) => custos.get(id) ?? null;
+  const linhas = comQuantidade.flatMap((i): Prisma.OsMaterialCreateManyInput[] => {
+    const kit = kits.get(i.produtoId), produto = produtos.get(i.produtoId);
+    // Kit de produtos: o físico são os itens dele, um material para cada
+    if (kit) return kit.itens.filter((c) => c.controlaEstoque).flatMap((c, ordem) => {
+      const quantidade = arred(c.quantidade * i.quantidade);
+      return quantidade > 0 ? [materialDoKitDaOs({ osId, itemId: i.itemId }, kit, c, quantidade, ordem, custo(c.produtoId))] : [];
+    });
+    return produto?.controlaEstoque ? [materialAvulsoDaOs({ osId, ...i }, produto, custo(i.produtoId))] : [];
+  });
+  if (linhas.length) await tx.osMaterial.createMany({ data: linhas });
 }
 
 /**
@@ -158,10 +192,7 @@ async function materiaisDoKitAvulso(tx: Tx, itemId: string, linha: { ordemServic
     const ja = existentes.get(c.produtoId);
     if (ja) { await tx.osMaterial.update({ where: { id: ja }, data: { quantidade } }); continue; }
     if (!comEstoque || !(quantidade > 0)) continue;
-    await tx.osMaterial.create({ data: {
-      ordemServicoId: linha.ordemServicoId, osItemId: itemId, produtoId: c.produtoId, descricao: c.nome, unidade: c.unidade, comportamento: "INCLUSO_NO_SERVICO",
-      quantidade, quantidadePadrao: quantidade, valorVendaUnit: 0, custoUnit: custos.get(c.produtoId) ?? null, origem: "KIT", kitNome: kit.nome, ordem,
-    } });
+    await tx.osMaterial.create({ data: materialDoKitDaOs({ osId: linha.ordemServicoId, itemId }, kit, c, quantidade, ordem, custos.get(c.produtoId) ?? null) });
   }
 }
 
