@@ -63,7 +63,7 @@ function Exemplo({ comCep = true }: { comCep?: boolean }) {
         h(FormField, { label: "CNPJ", name: "cpfCnpj", formato: "cnpj", required: true },
           h("div", { className: "flex" }, h(Input, { value: cnpj, onChange: (e: any) => setCnpj(e.target.value), "data-t": "cnpj" }), h("button", { type: "button" }, "Consultar"))),
         h(FormField, { label: "Razão social", name: "nome", required: true }, h(Input, { value: nome, onChange: (e: any) => setNome(e.target.value), "data-t": "nome" })),
-        h(FormField, { label: "UF", name: "uf", valor: uf }, h(BuscaSelect, { value: uf, onChange: setUf, options: [{ value: "SP", label: "SP" }], rotulo: "UF" })),
+        h(FormField, { label: "UF", name: "uf", valor: uf, dica: "A sigla do estado." }, h(BuscaSelect, { value: uf, onChange: setUf, options: [{ value: "SP", label: "SP" }], rotulo: "UF" })),
       ),
       h("div", { "data-aba-painel": "enderecos", className: aba === "enderecos" ? "" : "hidden" },
         h(FormField, { label: "CEP", name: "cep", formato: "cep" }, h(Input, { value: cep, onChange: (e: any) => setCep(e.target.value), "data-t": "cep" })),
@@ -73,6 +73,13 @@ function Exemplo({ comCep = true }: { comCep?: boolean }) {
 }
 
 describe("campo com erro", () => {
+  it("levado ao campo pelo link da nota: o cursor cai no campo, e não no ⓘ que vem antes dele", async () => {
+    await act(async () => { root.render(h(Exemplo)); });
+    expect($("[data-campo-nome=uf] [data-dica]")).toBeTruthy();
+    act(() => api.focar("uf")); await flush();
+    expect($("[data-campo-nome=uf]")!.contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement).hasAttribute("data-dica")).toBe(false);
+  });
   it("borda vermelha, mensagem abaixo com aria-invalid/aria-describedby; o rótulo não muda de cor", async () => {
     act(() => root.render(h(Exemplo)));
     act(() => $("[data-salvar]")!.click());

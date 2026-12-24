@@ -81,7 +81,8 @@ export function ErrosDoFormulario({ valor, children }: { valor: ErrosFormulario;
 }
 
 const seletorNome = (nome: string) => `[data-campo-nome="${nome.replace(/["\\]/g, "\\$&")}"]`;
-const FOCAVEL = 'input:not([type="hidden"]):not([aria-hidden="true"]), select, textarea, button:not([aria-hidden="true"]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+// O ⓘ de ajuda vem antes do campo, no rótulo: não é ele que recebe o cursor
+const FOCAVEL = 'input:not([type="hidden"]):not([aria-hidden="true"]), select, textarea, button:not([aria-hidden="true"]):not([data-dica]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 function escondido(el: Element) {
   const h = el as HTMLElement;

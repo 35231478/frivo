@@ -20,6 +20,7 @@ import { acoesDaNota, acoesDeLeitura, MSG_EXCLUIR_NOTA, notaComFalha, TOM_STATUS
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { DetalheNota } from "@/lib/nfse/central-server";
+import { aguardandoResposta } from "@/lib/nfse/nota";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 
 /**
@@ -62,6 +63,9 @@ export function SeloAmbiente({ a }: { a: string }) {
   return <StatusPill tom={a === "PRODUCAO" ? "ok-solido" : "acento"} tamanho="sm" data-ambiente={a}>{a === "PRODUCAO" ? "Produção" : "Homologação"}</StatusPill>;
 }
 
+/** A prefeitura fora do ar deixa a nota em transmissão por horas: a tela diz o que esperar (rotina em vercel.json) */
+export const TEXTO_SEM_RESPOSTA = "A prefeitura ainda não respondeu. O Frivo consulta todo dia: não emita outra nota no lugar desta.";
+
 /** A nota em tela própria, como no Conta Azul: os blocos, os totais à direita e as ações no rodapé */
 export function TelaNota({ nota }: { nota: DetalheNota }) {
   return (
@@ -89,8 +93,12 @@ function CorpoNota({ n }: { n: DetalheNota }) {
       </div>
       {n.vendaMantida && <div role="alert" className="bg-atrasado-claro text-atrasado-texto rounded-lg px-3 py-2" data-gaveta-venda-mantida>{n.vendaMantida}</div>}
       {notaComFalha(n.status) && n.motivo && (
-        <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
+        <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} servicoId={n.servicoId} dados={{ "data-gaveta-motivo": "" }}
           titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
+      )}
+
+      {aguardandoResposta(n.status) && (
+        <p className="rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-gaveta-sem-resposta>{TEXTO_SEM_RESPOSTA}</p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">

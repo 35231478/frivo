@@ -274,7 +274,8 @@ describe("lista", () => {
     await tela();
     const d = linhaTabela("nD");
     expect($("[data-situacao]", d)!.getAttribute("data-tom")).toBe("atrasado");
-    expect(txt($("[data-motivo]", d))).toBe("E-SP 105: o código de serviço 140601 não é permitido.");
+    expect(txt($("[data-motivo]", d))).toBe("A prefeitura não aceita o código deste serviço. Confira o código na lista de serviços da cidade.");
+    expect($("[data-motivo]", d)!.getAttribute("title")).toBe("E-SP 105: o código de serviço 140601 não é permitido.");
   });
 
   it("celular: as mesmas notas em cartões (sem tabela cortada)", async () => {
@@ -560,7 +561,7 @@ describe("a nota em tela própria", () => {
   it("mostra o motivo, dados fiscais, valores, discriminação, itens, histórico e ações do status", async () => {
     await telaNota(DETALHE);
     const g = $("[data-gaveta-nota]", document.body)!;
-    expect(txt($("[data-gaveta-motivo]", g))).toBe("Motivo da rejeiçãoE-SP 105: o código de serviço 140601 não é permitido.");
+    expect(txt($("[data-gaveta-motivo]", g))).toMatch(/^Motivo da rejeiçãoA prefeitura não aceita o código deste serviço\..*E-SP 105: o código de serviço 140601 não é permitido\./);
     // blocos do Conta Azul, com os totais ao lado
     expect($$("[data-bloco-nota]", g).map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "historico"]);
     expect(txt(g)).toContain("código municipal 140601");
@@ -584,6 +585,7 @@ describe("a nota em tela própria", () => {
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["pdf", "xml", "origem"]);
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect(txt($("[data-gaveta-rps]", document.body))).toBe("RPS77 · série 1");
+    expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
   it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
@@ -611,6 +613,7 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-nota]", document.body)).toBeTruthy();
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reconsultar", "origem"]);
+    expect(txt($("[data-gaveta-sem-resposta]", document.body))).toBe("A prefeitura ainda não respondeu. O Frivo consulta todo dia: não emita outra nota no lugar desta.");
   });
 });
 

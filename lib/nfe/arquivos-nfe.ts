@@ -54,6 +54,10 @@ export function lerDestinatarios(texto: string): { validos: string[]; invalidos:
 
 export interface Atalho { link: string; rotulo: string }
 
+/** A rejeição e, na sequência, como resolver (o texto do emissor para ela, quando existe) */
+export const juntarAjuda = (mensagem: string, ajuda: string) =>
+  !mensagem || !ajuda || mensagem.includes(ajuda) ? mensagem || ajuda : `${mensagem.replace(/[.\s]+$/, "")}. Como resolver: ${ajuda}`;
+
 /**
  * O atalho do motivo da rejeição: o cadastro que ele aponta (cliente, produto, emitente) quando dá para saber pelo
  * texto da SEFAZ ou do PlugNotas; senão, a origem da nota, onde a nota corrigida vai de novo com o mesmo número.
@@ -70,4 +74,21 @@ export function atalhoDoMotivo(motivo: string | null | undefined, origem: { link
     return { link: LINK_DADOS_FISCAIS, rotulo: "Abrir Dados fiscais" };
   }
   return origem ? { link: origem.link, rotulo: `Abrir ${origem.rotulo} e enviar de novo` } : null;
+}
+
+/** O campo do cadastro do cliente que a rejeição aponta (o formulário abre nele) */
+const CAMPO_DO_CLIENTE: [RegExp, string, string][] = [
+  [/inscricao estadual|\bie\b/, "inscricaoEstadual", "inscrição estadual"],
+  [/\bcep\b/, "cep", "CEP"],
+  [/municipio/, "cidade", "cidade"],
+  [/endereco/, "endereco", "endereço"],
+  [/cnpj|cpf/, "cpfCnpj", "CPF ou CNPJ"],
+];
+
+/** O atalho do cliente já no campo que a rejeição aponta; os outros atalhos passam como vieram */
+export function atalhoNoCampo(a: Atalho, motivo: string | null | undefined): Atalho {
+  if (!/^\/clientes\/[^/]+\/editar$/.test(a.link)) return a;
+  const m = (motivo ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const campo = CAMPO_DO_CLIENTE.find(([re]) => re.test(m));
+  return campo ? { link: `${a.link}?campo=${campo[1]}`, rotulo: `Corrigir ${campo[2]} do cliente` } : a;
 }

@@ -10,6 +10,7 @@
  *  - consultarNfeProduto: pergunta a situação ao PlugNotas e grava (número, chave, protocolo, motivo);
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
+import { juntarAjuda } from "@/lib/nfe/arquivos-nfe";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -475,7 +476,8 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
   }
   const status = statusDoResumo(resumo);
   const txt = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
-  const mensagem = mensagemLimpa(txt(resumo?.mensagem));
+  // A rejeição da SEFAZ vem em linguagem de sistema; o PlugNotas manda junto, quando tem, como se resolve
+  const mensagem = juntarAjuda(mensagemLimpa(txt(resumo?.mensagem)), mensagemLimpa(txt(resumo?.mensagemAjuda)));
   // Não achada pelo nosso id depois de um envio sem resposta: não chegou. Volta como falha, para enviar de novo
   const naoChegou = !resumo && nota.status === "ENVIANDO" && !nota.plugnotasId;
   const novo: StatusNfe = naoChegou ? "REJEITADO" : status ?? (nota.status as StatusNfe);

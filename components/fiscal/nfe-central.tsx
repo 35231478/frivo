@@ -39,7 +39,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { toast } from "@/components/ui/avisos";
-import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
+import { arquivoDisponivel, atalhoNoCampo, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
 import { ORIGEM_DEVOLUCAO, podeDevolverNfe } from "@/lib/nfe/devolucao-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
@@ -328,13 +328,14 @@ function ConfiguracaoNfe({ passos }: { passos: PassoConfigNfe[] }) {
 /** A situação, com o motivo da falha legível e o atalho para corrigir; a carta e o cancelamento pendentes */
 function Situacao({ n }: { n: NfeLinha }) {
   const falhou = n.status === "REJEITADO" || n.status === "DENEGADO";
+  const atalho = n.atalho && atalhoNoCampo(n.atalho, n.motivo);
   return (
     <div className="space-y-1 max-w-[250px]" data-situacao-nfe={n.status}>
       <StatusPill tom={TOM[n.status] ?? "previsto"} tamanho="sm">{n.statusLabel}</StatusPill>
       {falhou && n.motivo && (
-        <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
+        <p className="text-xs text-atrasado-texto line-clamp-4 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
-      {n.atalho && <LinkSePode semAcesso={null} href={n.atalho.link} className="text-xs text-acento hover:underline" data-atalho>{n.atalho.rotulo}</LinkSePode>}
+      {atalho && <LinkSePode semAcesso={null} href={atalho.link} className="text-xs text-acento hover:underline" data-atalho>{atalho.rotulo}</LinkSePode>}
       {n.cancelamentoStatus === "PENDENTE" && <p className="text-xs text-atencao-texto">Cancelamento aguardando a SEFAZ</p>}
       {n.status === "CONCLUIDO" && n.cancelamentoStatus === "REJEITADO" && <p className="text-xs text-atrasado-texto line-clamp-2" title={n.cancelamentoMotivo ?? ""}>Cancelamento recusado</p>}
       {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-3" title={n.vendaMantida} data-venda-mantida>{n.vendaMantida}</p>}

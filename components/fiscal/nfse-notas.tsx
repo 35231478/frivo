@@ -38,7 +38,7 @@ interface Evento { tipo: string; status: string | null; mensagem: string | null;
 interface Nota {
   id: string; status: string; statusLabel: string; ambiente: string; codigoLc116: string | null; codigoTributacao: string | null;
   aliquotaIss: number | null; issRetido: boolean; valorServicos: number; valorDesconto: number; discriminacao: string;
-  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null;
+  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null; servicoId?: string | null;
   criadoEm: string; medicao: { id: string; numero: string; rotulo?: string } | null; contaReceber: { id: string; numero: string } | null;
   emitidaPor: { nome: string } | null; itens: { descricao: string; valorTotal: number }[]; eventos: Evento[];
 }
@@ -249,7 +249,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
               </div>
             )}
             {n.motivo && (n.status === "REJEITADO" || n.status === "INTERROMPIDO") && (
-              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-motivo": "" }}
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} servicoId={n.servicoId} dados={{ "data-motivo": "" }}
                 titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "A prefeitura recusou a nota"}
                 dica={dados.podeEmitir && !dados.medicaoCancelada ? "Corrija e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres." : null} />
             )}
