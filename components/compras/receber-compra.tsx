@@ -15,6 +15,7 @@ import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { totalDaConta } from "@/lib/arredondar";
 import { Button } from "@/components/ui/button";
+import { Subtitulo } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -264,14 +265,18 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
 const ROTULO_CONTA: Record<string, string> = { PENDENTE: "A pagar", VENCIDO: "Vencida", PAGO_PARCIAL: "Paga em parte", PAGO_TOTAL: "Paga", CANCELADO: "Cancelada" };
 
 /** Os recebimentos sem NF do pedido: itens, total, parcelas e Devolver */
-export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onMudou }: {
+export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onMudou, noCartao }: {
+  /** Na página do pedido: num cartão branco com o título */
+  noCartao?: boolean;
   pedidoId: string; recebimentos: RecebimentoDoPedidoTela[]; podeDevolver: boolean; onMudou: () => void;
 }) {
   const [devolvendo, setDevolvendo] = useState<RecebimentoDoPedidoTela | null>(null);
   if (!recebimentos.length) return null;
   return (
-    <section data-recebimentos-pedido>
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><PackageCheck className="w-3.5 h-3.5" /> Recebimentos sem NF</h4>
+    <section className={noCartao ? "bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4 space-y-4" : undefined} data-recebimentos-pedido>
+      {noCartao ? <Subtitulo>Recebimentos sem NF</Subtitulo> : (
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><PackageCheck className="w-3.5 h-3.5" /> Recebimentos sem NF</h4>
+      )}
       <ul className="space-y-2">
         {recebimentos.map((r) => {
           const devolvivel = r.itens.some((i) => i.quantidade - i.devolvido > 1e-6);
