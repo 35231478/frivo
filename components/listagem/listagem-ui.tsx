@@ -303,7 +303,7 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
       </p>
       <div className="flex items-center gap-1.5 flex-wrap">
         <label className="flex items-center gap-1.5 text-ink-muted whitespace-nowrap mr-1">
-          Registros por página
+          <span><span className="max-sm:sr-only">Registros </span><span className="max-sm:capitalize">por</span> página</span>
           <select
             value={porPagina} aria-label="Registros por página" data-por-pagina
             onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
