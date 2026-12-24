@@ -597,7 +597,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
 
       {dialogo === "importar" && <ImportarPlanilhaObra base={base} temItens={temItens} onFechar={() => setDialogo(null)}
         onAplicar={(novos, substituir) => { mudar((c) => (substituir ? doServidor(novos) : [...c, ...doServidor(novos)])); setDialogo(null); toast("Itens na planilha. Confira e salve.", "info"); }} />}
-      {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
+      {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} etapas={etapas} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)).map((i) => ({ ...i, capitulo: c.nome })))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
       {dialogo === "copiar" && <CopiarPlanilha base={base} planilha={planilha} temItens={temItens} onFechar={() => setDialogo(null)} onCopiado={() => { setDialogo(null); void carregar(); router.refresh(); }} />}
       {dialogo === "modelos" && <ModelosDeComposicao podeEditar={editavel} catalogo={apoio.dados?.catalogo ?? []} onFechar={() => { setDialogo(null); void apoio.recarregar(); }} />}
       {noCapitulo?.o === "catalogo" && capituloAlvo && (

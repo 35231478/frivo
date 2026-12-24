@@ -120,3 +120,45 @@ describe("Trazer do orçamento", () => {
     expect(botaoPor()).toBeNull();
   });
 });
+
+describe("orçamento por pavimento (D-67)", () => {
+  const CUSTO = "/api/projetos/p1/planilhas/custo";
+  const DO_ANDAR = (descricao: string, quantidade: number, etapaId: string | null, ambiente: string | null = null) => ({ ...ITEM(descricao, quantidade, 100), produtoId: "pr1", etapaId, ambiente });
+  const PREDIO = {
+    codigo: "ORC-9", total: 1200, totalOrcamento: 1200,
+    grupos: [
+      { nome: "Térreo", grupo: "MATERIAL", pavimento: "Térreo", itens: [DO_ANDAR("Evaporadora", 4, "et1")] },
+      { nome: "1º pavimento", grupo: "MATERIAL", pavimento: "1º pavimento", itens: [DO_ANDAR("Evaporadora", 6, null, "Recepção")] },
+      { nome: "Despesas", grupo: "INDIRETOS", itens: [ITEM("Frete", 1, 200)] },
+    ],
+  };
+  const abrir = async () => {
+    respostas[`GET ${CUSTO}`] = { status: 200, corpo: { planilha: "CUSTO", valorFechado: 150000, versao: null, total: 0, capitulos: [], orcamento: { id: "o9", codigo: "ORC-9" }, diasPrazo: null } };
+    respostas[`GET ${CUSTO}/apoio`] = { status: 200, corpo: { funcoes: [], podeVerOrigem: false, catalogo: [], composicoes: [], capitulosPadrao: { capitulos: [], daEmpresa: false } } };
+    respostas[`GET ${CUSTO}/orcamento`] = { status: 200, corpo: PREDIO };
+    await montar({ planilha: "CUSTO" });
+    await clicar($("[data-trazer-do-orcamento]"));
+  };
+  const etapa = (nome: string) => $<HTMLSelectElement>(`[data-etapa-do-pavimento='${nome}']`);
+
+  it("a prévia: um grupo por pavimento com o subtotal e a etapa que recebe o material; as despesas sem etapa", async () => {
+    await abrir();
+    expect($$("[data-subtotal-pavimento]").map(texto)).toEqual(["· R$ 400,00", "· R$ 600,00"]);
+    expect(texto($("[data-resumo-orcamento]"))).toBe("3 de 3 itens · total R$ 1.200,00");
+    expect([etapa("Térreo")!.value, etapa("1º pavimento")!.value]).toEqual(["et1", ""]);
+    expect(etapa("Despesas")).toBeNull();
+    expect(texto($("[data-item-orcamento='1-0']"))).toContain("Recepção");
+  });
+
+  it("trocar a etapa na prévia: o material chega na grade ligado à escolhida, em capítulos por pavimento", async () => {
+    await abrir();
+    await act(async () => { const s = etapa("1º pavimento")!; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(s, "et2"); s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar(botaoPor());
+    respostas[`PUT ${CUSTO}`] = { status: 200, corpo: { planilha: "CUSTO", capitulos: [], versao: "v2", total: 1200, mudou: true } };
+    await clicar($$("button").find((b) => texto(b) === "Salvar planilha"));
+    const put = pedidos.find((p) => p.metodo === "PUT")!;
+    expect(put.corpo.capitulos.filter((c: any) => c.itens.length).map((c: any) => [c.nome, c.grupo, c.itens.map((i: any) => [i.descricao, Number(i.quantidade), i.etapaId])])).toEqual([
+      ["Térreo", "MATERIAL", [["Evaporadora", 4, "et1"]]], ["1º pavimento", "MATERIAL", [["Evaporadora", 6, "et2"]]], ["Despesas", "INDIRETOS", [["Frete", 1, null]]],
+    ]);
+  });
+});
