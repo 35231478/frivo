@@ -1156,8 +1156,9 @@ export function FormularioCadastro({
     const corpo = Object.fromEntries(def.campos
       .filter((c) => !escondido(c) && (!item || form[c.key] !== valorParaForm(c, item[c.key])))
       .map((c) => [c.key, form[c.key]]));
-    // O que as seções próprias põem no formulário fora dos campos (formato, quantidade inicial, metros do kit)
-    for (const [k, v] of Object.entries(form)) if (!chaves.has(k) && (item || v !== "")) corpo[k] = v;
+    // O que as seções próprias põem no formulário fora dos campos (formato, quantidade inicial, metros do kit). Com "_",
+    // só conta como mudança na tela: a seção grava por conta própria (aposCriar)
+    for (const [k, v] of Object.entries(form)) if (!chaves.has(k) && !k.startsWith("_") && (item || v !== "")) corpo[k] = v;
     // O interruptor de situação: só vai quando mudou, e como a rota espera
     if ("ativo" in corpo) { if (item && corpo.ativo !== String(item.ativo)) (corpo as Record<string, unknown>).ativo = corpo.ativo === "true"; else delete corpo.ativo; }
     if (item && !Object.keys(corpo).length) { onFechar(); return; }
