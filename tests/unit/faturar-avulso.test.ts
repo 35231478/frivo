@@ -100,7 +100,8 @@ describe("faturaDoOrcamento (como o cliente aprovou)", () => {
     expect(soma).toBe(Math.round(f.valorTotal * 100));
     expect(Math.round(f.valorTotal * 100) - Math.round(f.descontoValor * 100)).toBe(Math.round(f.valorLiquido * 100));
     // O preço aprovado: 600 − 10% + 5% de ISS = 567; a peça de 150 com os R$ 20 do grupo = 130; nada de desconto solto
-    expect(f.linhas.map((l) => l.valorTotal)).toEqual([94.49, 567, 130]);
+    // 3 × 31,50 = 94,50 (e não 94,49); o centavo sai da linha de quantidade 1
+    expect(f.linhas.map((l) => l.valorTotal)).toEqual([94.5, 566.99, 130]);
     expect(f.descontoValor).toBe(0);
   });
   it("sem ISS e sem desconto: os itens como estão; orçamento vazio → nada", () => {

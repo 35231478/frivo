@@ -45,11 +45,11 @@ describe("precosAprovadosNaOs: a OS cobra o que o cliente aprovou", () => {
     expect(faturaDaOs("os1", itensDaOs(), []).valorLiquido).toBe(3045);
     const fatura = faturaDaOs("os1", aprovados(itensDaOs(), ORC), []);
     expect(fatura.valorLiquido).toBe(2779);
-    expect(fatura.linhas.map((l) => l.valorTotal)).toEqual([1755, 324, 242.86, 457.14]);
+    expect(fatura.linhas.map((l) => l.valorTotal)).toEqual([1755, 324, 242.82, 457.18]);
     // Σ serviços = total dos serviços do orçamento; Σ produtos = total dos produtos
     const t = calcularOrcamento(ORC);
     expect(1755 + 324).toBe(t.totalServicos);
-    expect(242.86 + 457.14).toBeCloseTo(t.totalProdutos, 2);
+    expect(242.82 + 457.18).toBeCloseTo(t.totalProdutos, 2);
   });
 
   it("execução parcial: o desconto vai na proporção do que foi executado", () => {
@@ -83,10 +83,12 @@ describe("precosAprovadosNaOs: a OS cobra o que o cliente aprovou", () => {
     }
   });
 
-  it("unitário do item = total aprovado ÷ quantidade (a linha da nota fecha)", () => {
+  it("quantidade × unitário = total da linha; o que nenhuma combinação fecha fica na maior", () => {
     const p = precosAprovadosNaOs(itensDaOs(), ORC);
     expect(p[0]).toEqual({ valorTotal: 1755, valorUnitario: 585 });
-    expect(p[3]).toEqual({ valorTotal: 457.14, valorUnitario: 30.48 });
+    // 3 un. e 15 un. só somam múltiplos de 3 centavos, e 700,00 não é: a peça de 3 fecha, a de 15 leva a diferença
+    expect(p[2]).toEqual({ valorTotal: 242.82, valorUnitario: 80.94 });
+    expect(p[3]).toEqual({ valorTotal: 457.18, valorUnitario: 30.48 });
   });
 });
 
@@ -100,7 +102,7 @@ const cent = (v: number) => Math.round(v * 100);
 describe("fatura direta do orçamento: os itens pelo preço aprovado, como na OS (decisão de 23/12)", () => {
   it("o orçamento do roteiro: as mesmas linhas da OS, sem desconto solto na fatura", () => {
     const f = faturaDoOrcamento({ id: "o1", ...ORC, despesas: [] });
-    expect(f.linhas.map((l) => [l.valorTotal, l.valorUnitario])).toEqual([[1755, 585], [324, 162], [242.86, 80.95], [457.14, 30.48]]);
+    expect(f.linhas.map((l) => [l.valorTotal, l.valorUnitario])).toEqual([[1755, 585], [324, 162], [242.82, 80.94], [457.18, 30.48]]);
     expect([f.valorTotal, f.descontoValor, f.valorLiquido]).toEqual([2779, 0, 2779]);
   });
 
@@ -114,6 +116,20 @@ describe("fatura direta do orçamento: os itens pelo preço aprovado, como na OS
     const muitas = repartirNoMaior(0.5, Array.from({ length: 99 }, () => 0.01));
     expect(muitas.every((v) => v >= 0)).toBe(true);
     expect(cent(muitas.reduce((s, v) => s + v, 0))).toBe(50);
+  });
+
+  it("cinquenta itens com desconto e ISS: toda linha fecha com o unitário, e a soma é o total aprovado", () => {
+    const servicos = Array.from({ length: 25 }, (_, i) => (i % 2 ? { id: `s${i}`, descricao: "Mão de obra", quantidade: 2.75 + (i % 4), valorUnitario: 118.47 } : { id: `s${i}`, descricao: "Instalação", quantidade: 1 + (i % 3), valorUnitario: 689.33 })).map((l) => ({ ...l, valorTotal: cent(l.quantidade * l.valorUnitario) / 100 }));
+    const produtos = Array.from({ length: 25 }, (_, i) => (i % 2 ? { produtoId: "linha", descricao: "Linha frigorígena", quantidade: 12.35 + i, valorUnitario: 87.43 } : { produtoId: "evap", descricao: "Evaporadora", quantidade: 1 + (i % 3), valorUnitario: 5389.37 })).map((l) => ({ ...l, valorTotal: cent(l.quantidade * l.valorUnitario) / 100 }));
+    const orc = { servicos, produtos, descontoServicos: 1040.51, descontoProdutos: 7166.12, issAliquota: 5 };
+    const f = faturaDoOrcamento({ id: "o1", ...orc });
+    expect(f.linhas.filter((l) => cent(l.quantidade * l.valorUnitario) !== cent(l.valorTotal))).toEqual([]);
+    expect(f.linhas.reduce((s, l) => s + cent(l.valorTotal), 0)).toBe(cent(calcularOrcamento(orc).totalGeral));
+  });
+
+  it("uma linha só que não divide (3 un. por 100,00): a soma continua exata", () => {
+    const f = faturaDoOrcamento({ id: "o1", servicos: [{ descricao: "Limpeza", quantidade: 3, valorUnitario: 40, valorTotal: 120 }], produtos: [], descontoServicos: 20 });
+    expect(f.linhas.map((l) => [l.valorUnitario, l.valorTotal])).toEqual([[33.33, 100]]);
   });
 
   it("600 orçamentos sorteados: soma dos itens, base do ISS e líquido iguais ao orçamento, ao centavo, e iguais aos da OS", () => {
