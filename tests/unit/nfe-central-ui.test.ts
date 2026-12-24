@@ -82,7 +82,7 @@ const DADOS = (o: Partial<DadosCentralNfe> = {}): DadosCentralNfe => ({
     aberto: { q: 2, v: 1000 }, pendentes: { q: 1, v: 40 }, transmissao: { q: 0, v: 0 }, emitidas: { q: 2, v: 3700 }, falha: { q: 1, v: 40 },
     canceladas: { q: 1, v: 900 }, total: { q: 4, v: 4640 },
   },
-  filtros: { q: "", situacao: "", periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, rotulo: "Dezembro de 2026" } },
+  filtros: { q: "", situacao: "", periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, ref: null, dias: { de: "2026-12-01", ate: "2026-12-31" }, rotulo: "Dezembro de 2026" } },
   ...o,
 });
 async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" | "admin" = "emitir") {

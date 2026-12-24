@@ -54,6 +54,14 @@ const CATEGORIAS = [{ id: "k1", nome: "Serviços de climatização", cor: "#0e58
 const recebida = D("2026-12-18T15:00:00Z");
 const servico = (c: Caso) => c.texto ? c.texto : c.longo ? itensDo(c)[0].descricao : "Troca do compressor";
 
+/** O cadastro do cliente com `itens` locais; contatos e obras em menor número */
+const cadastro = (c: Caso) => {
+  const base = clienteDo(c), endereco = (n: number) => ({ logradouro: base.endereco, numero: String(100 + n), complemento: n % 3 ? null : "Bloco B, 2º andar", bairro: base.bairro, cidade: base.cidade, estado: "MT", cep: "78100-000" });
+  return { ...base, codigo: "CLI-0042", tipoPessoa: "JURIDICA", perfilCliente: true, fornecedor: null, dataNascimento: D("2009-03-15T00:00:00Z"), optanteSimples: false, indicadorInscricaoEstadual: "CONTRIBUINTE", inscricaoEstadual: "123.456.789.110", inscricaoMunicipal: "98765-4",
+    segmento: "SAUDE", tabelaPreco: { nome: "Tabela 2026", ativo: true }, emailsFaturamento: [base.email, "financeiro@exemplo.example.com"], whatsappFaturamento: "65999990000", exigePcAntesNf: false, observacoes: c.texto || "Entrada pela portaria 2, com documento.",
+    unidades: Array.from({ length: c.itens }, (_, n) => ({ id: `u${n}`, nome: c.longo && n % 2 === 0 ? `Centro de Distribuição Integrado do Centro-Oeste, unidade ${n + 1}` : `Unidade ${n + 1}`, principal: n === 0, telefone: n % 2 ? "6532221111" : null, ...endereco(n) })),
+    contatosCliente: Array.from({ length: Math.min(c.itens, 8) }, (_, n) => ({ id: `k${n}`, nome: ["Marina Teste", "Paulo Exemplo", "Rita Modelo"][n % 3], principal: n === 0, cargo: ["Compras", "Manutenção predial", null][n % 3], email: n ? `contato${n}@exemplo.example.com` : base.email, telefone: "6532221111", whatsapp: n % 2 ? "65999990000" : null })) };
+};
 const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) => Record<string, unknown> }> = {
   orcamento: { pagina: "@/app/(publico)/orcamento/[token]/imprimir/page", tabelas: (c) => ({ orcamento: orcamento(c) }) },
   "proposta-contrato": {
@@ -91,6 +99,7 @@ const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) 
     periodo: { rotulo: "Dezembro de 2026" }, contas: [{ id: "b1", nome: "Conta corrente", ativo: true }], escolhidas: new Set(["b1"]), saldoAnterior: 250000, saldoFinal: 1409620.37,
     dias: Array.from({ length: c.itens === 40 ? 31 : 28 }, (_, n) => ({ dia: new Date(Date.UTC(2026, 11, 1 + n, 12)), ehHoje: n === 22, futuro: n > 22, recebimentos: n % 3 ? 0 : 154320.77, pagamentos: n % 2 ? 2501 : 0, transferenciasEntrada: n === 4 ? 12890 : 0, transferenciasSaida: n === 4 ? 12890 : 0, saldoFinal: 250000 + n * 1250.5 })),
     totais: { recebimentos: 1186135.37, pagamentos: 38670, transferenciasEntrada: 12890, transferenciasSaida: 12890 } } }) },
+  "ficha-cliente": { pagina: "@/app/(impressao)/clientes/[id]/ficha/page", tabelas: (c) => ({ empresa: empresaDo(c), cliente: cadastro(c) }) },
   "licitacao-proposta": { pagina: "@/app/(impressao)/licitacoes/[id]/proposta/page", tabelas: (c) => ({ empresa: empresaDo(c), ficha: licitacao(c) }) },
 };
 

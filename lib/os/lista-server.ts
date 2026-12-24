@@ -13,6 +13,7 @@
  *     medições.
  * O resultado é o mesmo de antes (o teste no PostgreSQL compara linha a linha).
  */
+import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { pausasAbertas } from "@/lib/pausas/servidor";
@@ -93,7 +94,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
+    prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, nome: true }, orderBy: { numero: "asc" } }),
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (contagem e R$)
     // + quantas OS têm pedido do portal para conferir (o filtro rápido "Pedido recebido — conferir")
     usaPedidoCliente(empresaId).then(async (u) => (u ? { ...(await resumoOsAguardando(where)), conferir: (await osEmConferencia(empresaId)).length } : null)),
@@ -287,7 +288,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
       colaboradores: colaboradores.map((t) => ({ value: t.id, label: t.nome })),
-      contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
+      contratos: contratos.map((c) => ({ value: c.id, label: numeroENome(c) })),
       // O filtro "Estado": só os estados onde a empresa tem local de atendimento
       ufs: ufsDaEmpresa
         .map((u) => (u.estado ?? "").trim().toUpperCase()).filter((v, i, a) => v && a.indexOf(v) === i),

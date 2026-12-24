@@ -140,6 +140,7 @@ Sem tela nova. A folha do mês ganha as colunas **Comissão** e **Total** (só q
   - **dia útil do mês seguinte** (1º a 20º, segunda a sexta; feriados não entram, pois não há cadastro de
     feriados);
   - ou **dia fixo do mês seguinte** (1 a 31; além do fim do mês, vale o último dia).
+  - **Competência (D-36, 23/12):** o último dia do mês do fechamento. A comissão de novembro que vence em dezembro é despesa de novembro.
 
   O padrão é o **5º dia útil**. Se a data já passou quando o mês é fechado, vence no dia. Mudar vale para o
   próximo fechamento. (Antes: dia 5 fixo.)

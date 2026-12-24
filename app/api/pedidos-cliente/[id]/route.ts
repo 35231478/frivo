@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { editarPedido, totalLigado } from "@/lib/pedido-cliente/server";
 import { alertaValorPedido } from "@/lib/pedido-cliente/regra";
-import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-cliente/acesso";
+import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido, veValorDoPedidoCliente } from "@/lib/pedido-cliente/acesso";
 import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 type Params = { params: Promise<{ id: string }> };
@@ -48,9 +48,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { osPropostas: _o, orcamentosPropostos: _c, enviadoPorContatoId: _e, ...resto } = p;
   // COM-1.1: o pedido compartilhado (com OS de outro vendedor) só é corrigido/conferido por quem não tem a marca
   const podeEditar = visivel.tudo || !(await pedidoForaDoEscopo(session.user, id));
+  // Sem Orçamentos nem Financeiro (e sem informar pedido), a pessoa vê o pedido, sem os valores
+  const veValor = veValorDoPedidoCliente(session);
   return NextResponse.json({
-    ...resto, ordens, orcamentos, valor, data: p.data.toISOString().slice(0, 10), temAnexo: !!p.anexoNome, total,
-    cliente: nomeExibido(p.cliente), alerta: alertaValorPedido(valor, total),
+    ...resto, ordens, orcamentos, valor: veValor ? valor : null, veValor, data: p.data.toISOString().slice(0, 10), temAnexo: !!p.anexoNome, total: veValor ? total : null,
+    cliente: nomeExibido(p.cliente), alerta: veValor ? alertaValorPedido(valor, total) : null,
     enviadoPor: contato ? [contato.nome, contato.email].filter(Boolean).join(" · ") : null,
     // A mesma regra do POST …/conferir: quem não pode conferir não vê Confirmar/Recusar (compartilhado + marca: não pode)
     podeConferir: podeEditar && podeInformarPedido(session, { os: p.osPropostas.length > 0, orcamentos: p.orcamentosPropostos.length > 0 }),

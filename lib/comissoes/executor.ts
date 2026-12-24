@@ -219,6 +219,9 @@ export const MOTIVO_EXECUTOR: Record<QuandoExecutor, string> = {
   CONCLUSAO_OS: "OS concluída", ACEITE: "Aceite do cliente", RECEBIMENTO: "Recebimento da OS",
 };
 
+/** D-34: a OS virou garantia do serviço da própria pessoa */
+export const MOTIVO_GARANTIA_ORIGINAL = "OS de garantia: o serviço original é da mesma pessoa";
+
 /** Por que o alvo desceu (o motivo do estorno) */
 export function motivoDoEstornoExecutor(e: EstadoDoExecutor): string {
   if (!e.osViva) return "OS cancelada";
