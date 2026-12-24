@@ -10,7 +10,7 @@ import { detalheSoEstaParcela, type ProximaParcela } from "@/lib/contratos/valor
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = PrismaClient | Prisma.TransactionClient;
-type ContratoDaParcela = { id: string; dataInicio: Date; dataFim: Date | null; periodicidade: string | null };
+type ContratoDaParcela = { id: string; dataInicio: Date; dataFim: Date | null; periodicidade: string | null; intervaloMeses?: number | null };
 
 /**
  * A próxima parcela prevista: a 1ª cobrança ainda aberta (PREVISTO, sem medição, sem boleto emitido) da competência atual
@@ -24,7 +24,7 @@ export async function proximaParcelaPrevista(db: Db, c: ContratoDaParcela, hoje 
     select: { id: true, refAno: true, refMes: true, valor: true, dataVencimento: true },
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
   });
-  const passo = passoCobranca(c.periodicidade);
+  const passo = passoCobranca(c);
   const p = abertas.find((a) => a.refAno! * 12 + a.refMes! >= atual && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, a.refAno!, a.refMes!, passo));
   if (!p) return null;
   const parcela = parcelaDoContrato(c, p.refAno!, p.refMes!);

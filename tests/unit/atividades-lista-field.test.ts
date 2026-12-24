@@ -171,7 +171,8 @@ describe("a tela e as rotas", () => {
       expect(ler(r)).toContain('exigirPermissao("ordens", "visualizar")');
     }
     // o "Ver só os próprios" de OS vale na lista, na planilha e no Otimizador
-    expect(ler("lib/atividades/lista-server.ts").match(/filtroOrdens\(quem\)/g)).toHaveLength(2);
+    expect(ler("lib/atividades/lista-server.ts").match(/filtroOrdens\(quem\)/g)).toHaveLength(1);
+    expect(ler("lib/atividades/lista-server.ts").match(/await whereDaLista\(empresaId, sp, agora, quem\)/g)).toHaveLength(2); // a lista e a planilha pelo mesmo filtro
     expect(ler("app/api/atividades/otimizador/route.ts")).toContain("filtroOrdens(session.user)");
   });
 });

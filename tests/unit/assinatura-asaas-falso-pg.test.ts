@@ -938,6 +938,65 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect((await srv.painelDoDono(new Date())).linhas.find((l) => l.empresaId === seis)!.descontoAte).toBe("2028-10-03");
   });
 
+  /* ── A fatura gerada 40 dias antes ── */
+  it("fim do desconto: a fatura gerada com antecedência passa ao valor cheio na rotina do dia; a última com desconto não muda", async () => {
+    dia("2028-05-10");
+    const cup = await import("@/lib/assinatura/cupons-servidor");
+    await cup.salvarCupom(null, { codigo: "DOISMESES", tipoDesconto: "PERCENTUAL", valorDesconto: 20, meses: 2 });
+    const e = await empresa("eFuturaDesc");
+    expect((await assinarDo(e, PC, "BOLETO", { cupom: "DOISMESES" })).status).toBe(200);
+    const sub = await subDa(e), primeira = asaas.cobrancasDa(sub)[0];
+    asaas.pagar(primeira.id, "2028-05-10"); await aviso(asaas.aviso("PAYMENT_RECEIVED", primeira.id));
+    // Junho ainda com desconto; julho (10/07, o fim do desconto) nasce em 31/05 com o valor da assinatura
+    const junho = asaas.gerarProxima(sub), julho = asaas.gerarProxima(sub);
+    expect([junho.value, julho.value]).toEqual([557.6, 557.6]);
+    dia("2028-05-31");
+    for (const c of [junho, julho]) await aviso(asaas.aviso("PAYMENT_CREATED", c.id));
+    expect((await cron()).d).toMatchObject({ faturasAcertadas: 1, falhasFaturas: 0, descontosEncerrados: 0 });
+    expect([asaas.cobrancas.get(junho.id)!.value, asaas.cobrancas.get(julho.id)!.value, asaas.cobrancas.get(julho.id)!.dueDate]).toEqual([557.6, 697, "2028-07-10"]);
+    expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([55760, 55760, 69700]);
+    // A assinatura segue com desconto até 7 dias antes, e a rotina do dia seguinte não mexe de novo
+    expect(asaas.assinaturas.get(sub)!.value).toBe(557.6);
+    const pedidos = asaas.contar("POST", "/payments/");
+    dia("2028-06-01");
+    expect((await cron()).d).toMatchObject({ faturasAcertadas: 0 });
+    expect(asaas.contar("POST", "/payments/")).toBe(pedidos);
+    // Junho pago: a próxima renovação já é o valor cheio, a mais de 7 dias do fim do desconto
+    asaas.pagar(junho.id, "2028-06-10"); await aviso(asaas.aviso("PAYMENT_RECEIVED", junho.id));
+    dia("2028-06-11");
+    expect((await srv.telaDaAssinatura(e, new Date())).resumo.proxima).toEqual({ data: "2028-07-10", valorCentavos: 69700 });
+  });
+
+  it("reajuste: a fatura gerada antes só muda depois do aviso à empresa; cancelado, ela volta; o Asaas fora do ar não desfaz nada pela metade", async () => {
+    dia("2028-08-01");
+    const e = await empresa("eFuturaReaj");
+    expect((await assinarDo(e, PC, "PIX")).status).toBe(200);
+    const sub = await subDa(e), primeira = asaas.cobrancasDa(sub)[0];
+    asaas.pagar(primeira.id, "2028-08-01"); await aviso(asaas.aviso("PAYMENT_RECEIVED", primeira.id));
+    const setembro = asaas.gerarProxima(sub), outubro = asaas.gerarProxima(sub);
+    expect((await dono(e, { acao: "reajustar", valor: "750,00", data: "2028-10-01" })).status).toBe(200);
+    dia("2028-08-22");
+    for (const c of [setembro, outubro]) await aviso(asaas.aviso("PAYMENT_CREATED", c.id));
+    const valores = () => [setembro, outubro].map((c) => asaas.cobrancas.get(c.id)!.value);
+    // 40 dias antes: a empresa ainda não foi avisada, a fatura fica como está
+    expect((await cron()).d).toMatchObject({ faturasAcertadas: 0, reajustesAvisados: 0 });
+    expect(valores()).toEqual([697, 697]);
+    // 30 dias antes: aviso e fatura no mesmo dia. O Asaas falhou: fica para a rodada seguinte
+    dia("2028-09-01");
+    asaas.falhar("POST /payments/");
+    expect((await cron()).d).toMatchObject({ reajustesAvisados: 1, faturasAcertadas: 0, falhasFaturas: 1 });
+    expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([69700, 69700, 69700]);
+    expect((await cron()).d).toMatchObject({ reajustesAvisados: 0, faturasAcertadas: 1, falhasFaturas: 0 });
+    expect(valores()).toEqual([697, 750]);
+    // Cancelar com o Asaas fora do ar: o reajuste continua marcado; na segunda vez, a fatura volta ao valor de antes
+    asaas.falhar("POST /payments/");
+    expect((await dono(e, { acao: "cancelar-reajuste" })).status).toBeGreaterThanOrEqual(400);
+    expect((await ass(e))!.reajusteCentavos).toBe(75000);
+    expect((await dono(e, { acao: "cancelar-reajuste" })).status).toBe(200);
+    expect(valores()).toEqual([697, 697]);
+    expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([69700, 69700, 69700]);
+  });
+
   it("no fim: nenhuma empresa com duas assinaturas ativas no Asaas nem fatura repetida", async () => {
     const refs = new Set([...asaas.assinaturas.values()].map((s) => s.externalReference));
     for (const r of refs) expect(asaas.ativasDa(r!).length).toBeLessThanOrEqual(1);

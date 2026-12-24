@@ -25,10 +25,11 @@ import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { whatsappLink } from "@/lib/utils";
 import {
-  DIAS_PENDENCIA_SEM_CONTATO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
+  caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
   mensagemParaHtml, modoEfetivo, montarMensagem, textoQuantidade, tituloPrevia,
   type CanalEnvio, type ConfigEnvio, type DadosMensagem, type SituacaoEnvio,
 } from "@/lib/relatorio-envio/regras";
+import { whereOsSemContatoRelatorio } from "@/lib/relatorio-envio/pendencia";
 import { TEMPLATE_AUTOMATICO, TEMPLATE_RELATORIO, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
 
 export class ErroEnvio extends Error {
@@ -407,14 +408,19 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
   }
 }
 
-/** A OS concluiu: o automático de cada atividade concluída dela (lib/os/ao-concluir-server) */
+/**
+ * A OS concluiu: o relatório automático (lib/os/ao-concluir-server). O relatório é um por OS, com todas as atividades:
+ * cada contato recebe um e-mail, não um por atividade. A OS reaberta manda de novo só se concluiu atividade depois do
+ * último envio; sem isso, vale a atividade já enviada (só o contato marcado depois recebe).
+ */
 export async function relatoriosDaOsConcluida(osId: string, empresaId: string, usuarioId: string | null): Promise<number> {
   const { modo } = await configDoEnvio(empresaId);
   if (modo !== "AUTOMATICO") return 0;
-  const atividades = await prisma.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, status: "CONCLUIDA" }, select: { id: true }, orderBy: { criadoEm: "asc" } });
-  let enviados = 0;
-  for (const a of atividades) enviados += (await relatorioConcluido(empresaId, a.id, usuarioId)).enviados;
-  return enviados;
+  const atividades = await prisma.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, status: "CONCLUIDA" }, select: { id: true, concluidaEm: true }, orderBy: [{ concluidaEm: { sort: "asc", nulls: "first" } }, { criadoEm: "asc" }, { id: "asc" }] });
+  const ultimo = await prisma.relatorioEnvio.findFirst({ where: { empresaId, ordemServicoId: osId, automatico: true }, orderBy: { criadoEm: "desc" }, select: { atividadeId: true, criadoEm: true } });
+  const nova = atividades.filter((a) => !ultimo || (a.concluidaEm && a.concluidaEm > ultimo.criadoEm && a.id !== ultimo.atividadeId)).at(-1);
+  const alvo = nova ?? atividades.find((a) => a.id === ultimo?.atividadeId);
+  return alvo ? (await relatorioConcluido(empresaId, alvo.id, usuarioId)).enviados : 0;
 }
 
 /* ───────── o que a OS mostra ───────── */
@@ -484,13 +490,7 @@ export const SEM_RELATORIOS_SEM_CONTATO = { relatoriosSemContato: 0, relatorioSe
  * para receber relatório: o escritório marca o contato na aba Comunicação. Respeita o "Ver só os próprios".
  */
 export async function contarRelatoriosSemContato(empresaId: string, agora: Date = new Date(), eo: Prisma.OrdemServicoWhereInput = {}) {
-  const desde = new Date(agora.getTime() - DIAS_PENDENCIA_SEM_CONTATO * 86_400_000);
-  const where = comEscopo<Prisma.OrdemServicoWhereInput>({
-    empresaId, status: "CONCLUIDA", dataConclusao: { gte: desde },
-    atividades: { some: { status: "CONCLUIDA" } },
-    relatorioEnvios: { none: {} },
-    cliente: { comunicacaoPreferencias: { none: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } } } },
-  }, eo);
+  const where = whereOsSemContatoRelatorio(empresaId, agora, eo);
   const clientes = await prisma.ordemServico.findMany({
     where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }],
     select: { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },

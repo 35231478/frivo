@@ -26,9 +26,11 @@ const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "
  * de quanto em quanto tempo, a próxima data e o fim (opcional), fornecedor, comprador, motivo e observação.
  * Mostra as próximas três datas para conferir antes de salvar.
  */
-export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
-  regra?: RecorrenciaTela; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
+export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCancelar }: {
+  regra?: RecorrenciaTela; /** Clonar: a regra nova começa com os dados desta */ modelo?: RecorrenciaTela; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
 }) {
+  // A cópia nasce ativa e nunca com data passada (geraria um pedido no mesmo dia)
+  const regra = edita ?? (modelo && { ...modelo, nome: `${modelo.nome} (cópia)`.slice(0, 120), ativo: true, ...(modelo.proximaEm <= hoje && { proximaEm: somarPeriodo(hoje, modelo.frequencia, modelo.intervalo), diaBase: null }), ...(modelo.fimEm && modelo.fimEm <= hoje && { fimEm: null }) });
   const { itens: produtos, carregando: carregandoProdutos } = useCadastro("produtos");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
   const [nome, setNome] = useState(regra?.nome ?? "");
@@ -82,7 +84,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
     };
     setSalvando(true);
     try {
-      const r = await fetch(regra ? `/api/compras/recorrentes/${regra.id}` : "/api/compras/recorrentes", { method: regra ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = await fetch(edita ? `/api/compras/recorrentes/${edita.id}` : "/api/compras/recorrentes", { method: edita ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d);
@@ -90,7 +92,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
   }
 
   return (
-    <div className="space-y-4" data-editor-recorrencia={regra?.id ?? "novo"}>
+    <div className="space-y-4" data-editor-recorrencia={edita?.id ?? "novo"}>
       {erro && (
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert" data-erro-recorrencia>
           <AlertCircle className="w-4 h-4 shrink-0" />{erro}
@@ -165,7 +167,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
 
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
-        <Button loading={salvando} onClick={salvar} data-salvar-recorrencia>{regra ? "Salvar alterações" : "Criar pedido recorrente"}</Button>
+        <Button loading={salvando} onClick={salvar} data-salvar-recorrencia>{edita ? "Salvar alterações" : "Criar pedido recorrente"}</Button>
       </div>
     </div>
   );

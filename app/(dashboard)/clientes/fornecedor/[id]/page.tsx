@@ -23,17 +23,19 @@ export default async function FornecedorAvulsoPage({ params, searchParams }: { p
   const { id } = await params;
   const f = await prisma.fornecedor.findFirst({
     where: { id, empresaId: u.empresaId },
-    select: { id: true, nome: true, documento: true, telefone: true, email: true, observacoes: true, perfilFornecedor: true, clienteId: true, ...CADASTRO_COMPLETO_FORNECEDOR },
+    select: { id: true, nome: true, documento: true, telefone: true, email: true, observacoes: true, perfilFornecedor: true, clienteId: true, ...CADASTRO_COMPLETO_FORNECEDOR,
+      contatos: { select: { id: true, nome: true, cargo: true, tipo: true, telefone: true, whatsapp: true, email: true, principal: true }, orderBy: { criadoEm: "asc" } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } } },
   });
   if (!f) notFound();
   if (f.clienteId) redirect(`/clientes/${f.clienteId}/editar`);
   const { perfil } = await searchParams;
-  const { clienteId: _, ...avulso } = f;
+  const { clienteId: _, marcadores, ...avulso } = f;
   return (
     <TelaCheia titulo="Editar cadastro" lista="/clientes?perfil=fornecedores" aoLadoDoTitulo={f.nome}>
       <ProtegerSaida>
         <NomeNaTrilha id={f.id} nome={f.nome} />
-        <ClienteForm fornecedorAvulso={avulso} perfilInicial={perfil === "cliente" ? "cliente" : undefined} />
+        <ClienteForm fornecedorAvulso={{ ...avulso, marcadores: marcadores.map((v) => v.marcador) }} perfilInicial={perfil === "cliente" ? "cliente" : undefined} />
       </ProtegerSaida>
     </TelaCheia>
   );

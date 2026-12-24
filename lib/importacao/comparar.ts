@@ -5,6 +5,7 @@
  * importação criou: o que ela atualizou não volta).
  */
 import { formatarData } from "@/lib/utils";
+import { type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 /** Quanto depois do lote a gravação ainda é da própria importação (as idas de uma planilha grande) */
 export const MARGEM_DA_IMPORTACAO_MS = 10 * 60_000;
@@ -72,12 +73,12 @@ export function avisoMexidoNoFrivo(atualizadoEm: Date, importadoEm: Date): strin
 /* ───────── Contratos: a planilha só cadastra, mas o que já está é comparado ───────── */
 
 export interface ContratoNoFrivo {
-  clienteId: string; tipo: string; status: string; periodicidade: string;
+  clienteId: string; tipo: string; status: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; dataInicio: string; dataFim: string | null; diaVencimento: number | null;
 }
 
 export interface ContratoDaPlanilha {
-  clienteId?: string; tipo?: string; situacao?: string; periodicidade?: string;
+  clienteId?: string; tipo?: string; situacao?: string; repeticao?: Repeticao;
   valorMensal?: number; dataInicio?: string; dataFim?: string; diaVencimento?: number;
 }
 
@@ -90,7 +91,7 @@ const dataBr = (s: string | null | undefined) => (s ? s.split("-").reverse().joi
  */
 export function diferencasDoContrato(
   f: ContratoNoFrivo, p: ContratoDaPlanilha,
-  rotulo: { tipo: (v: string) => string; periodicidade: (v: string) => string; situacao: (v: string) => string },
+  rotulo: { tipo: (v: string) => string; periodicidade: (v: Repeticao) => string; situacao: (v: string) => string },
 ): string[] {
   const out: string[] = [];
   const no = (o: string, a: string, b: string) => `${o}: ${a} no Frivo, ${b} na planilha`;
@@ -102,7 +103,8 @@ export function diferencasDoContrato(
   }
   if (p.valorMensal !== undefined && (f.valorMensal === null || Math.abs(p.valorMensal - f.valorMensal) >= 0.005))
     out.push(no("valor mensal", brl(f.valorMensal), brl(p.valorMensal)));
-  if (p.periodicidade && p.periodicidade !== f.periodicidade) out.push(no("periodicidade", rotulo.periodicidade(f.periodicidade), rotulo.periodicidade(p.periodicidade)));
+  const [aqui, la] = [rotulo.periodicidade(f), p.repeticao ? rotulo.periodicidade(p.repeticao) : null];
+  if (la && la !== aqui) out.push(no("periodicidade", aqui, la));
   if (p.diaVencimento !== undefined && p.diaVencimento !== f.diaVencimento) out.push(no("dia de vencimento", String(f.diaVencimento ?? "vazio"), String(p.diaVencimento)));
   if (p.dataInicio && p.dataInicio !== f.dataInicio) out.push(no("início", dataBr(f.dataInicio), dataBr(p.dataInicio)));
   if (p.dataFim && p.dataFim !== f.dataFim) out.push(no("fim", dataBr(f.dataFim), dataBr(p.dataFim)));

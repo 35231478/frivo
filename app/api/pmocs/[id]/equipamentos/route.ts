@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { SELECT_PMOC } from "@/lib/pmoc-server";
 import { conflitosVigentes, mensagemConflito } from "@/lib/pmoc-vigente-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
+import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -47,7 +48,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0 });
 }
 
-/** Remove um equipamento do PMOC (?equipamentoId=). Não mexe no cadastro do equipamento. */
+/**
+ * Remove um equipamento do PMOC (?equipamentoId=). Não mexe no cadastro do equipamento. No plano publicado, ele sai das OS
+ * futuras não iniciadas, como o inativado (lib/pmoc-futuras-server); o que já foi feito continua registrado.
+ */
 export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
@@ -60,7 +64,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // PMOC publicado não pode ficar sem equipamento (mesma regra de publicação)
   if (p!.status === "PUBLICADO" && total <= 1)
     return NextResponse.json({ erro: "Um PMOC publicado precisa de pelo menos 1 equipamento. Volte para Rascunho antes de excluir o último." }, { status: 409 });
-  const r = await prisma.pmocEquipamento.deleteMany({ where: { pmocId: id, equipamentoId } });
-  if (!r.count) return NextResponse.json({ erro: "Equipamento não está neste PMOC." }, { status: 404 });
-  return NextResponse.json(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC }));
+  if (!(await prisma.pmocEquipamento.count({ where: { pmocId: id, equipamentoId } }))) return NextResponse.json({ erro: "Equipamento não está neste PMOC." }, { status: 404 });
+  const retirada = p!.status === "PUBLICADO" ? textoRetirada(await retirarEquipamentoDasFuturas(equipamentoId, atorDoCronograma(guard.session), "retirado do plano", new Date(), id)) : null;
+  await prisma.pmocEquipamento.deleteMany({ where: { pmocId: id, equipamentoId } });
+  return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), retirada });
 }

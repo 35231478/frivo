@@ -6,10 +6,16 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ROTULO_EVENTO_CR } from "@/lib/financeiro/conta-receber-gestao";
-import { inicioHojeBR } from "@/lib/fuso";
+import { inicioHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import type { Prisma } from "@prisma/client";
+import { lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
+import type { ParamsUrl } from "@/lib/listagem";
+import { baseDaAnalise, marcadosDaAnalise, pilulasDasContas } from "@/lib/financeiro/analise-base-server";
+import type { Base } from "@/lib/relatorios/fontes";
+import type { FiltroMontado } from "@/lib/relatorios/montador";
 import {
   analisarInadimplentes, analisarResolvidas, JANELA_RESOLVIDAS_DIAS, TIPOS_HISTORICO_COBRANCA,
-  type AnaliseInadimplentes, type ContaResolvida, type EventoCobranca,
+  BASE_INADIMPLENTES, type AnaliseInadimplentes, type ContaInadimplencia, type ContaResolvida, type ContaResolvidaBruta, type EventoCobranca,
 } from "@/lib/financeiro/inadimplentes";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
@@ -27,8 +33,12 @@ const emailDe = (c: ClienteContato) => c.emailsFaturamento?.[0] ?? c.email ?? nu
  * cobrança registrada de cada conta (o histórico) e a previsão de recebimento, que separam Atrasadas de Em andamento.
  */
 export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseInadimplentes> {
+  return analisarInadimplentes(await lerVencidas(empresaId, agora, db), agora);
+}
+
+async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.ContaReceberWhereInput = {}): Promise<ContaInadimplencia[]> {
   const contas = await db.contaReceber.findMany({
-    where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object] },
+    where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
       previsaoRecebimento: true, boletoStatus: true,
@@ -46,12 +56,12 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
     })
     : [];
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
-  return analisarInadimplentes(contas.map((c) => ({
+  return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus,
-  })), agora);
+  }));
 }
 
 /**
@@ -60,10 +70,14 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
  * foi resolvida?) é a de analisarResolvidas.
  */
 export async function resolvidasDaEmpresa(empresaId: string, agora: Date = new Date(), db: Db = prisma): Promise<ContaResolvida[]> {
+  return analisarResolvidas(await lerResolvidas(empresaId, agora, db), agora);
+}
+
+async function lerResolvidas(empresaId: string, agora: Date, db: Db, onde: Prisma.ContaReceberWhereInput = {}): Promise<ContaResolvidaBruta[]> {
   const desde = inicioHojeBR(agora, -(JANELA_RESOLVIDAS_DIAS + 1));
   const contas = await db.contaReceber.findMany({
     where: {
-      empresaId, excluidaEm: null, dataVencimento: { lt: agora },
+      empresaId, excluidaEm: null, dataVencimento: { lt: agora }, AND: [onde],
       OR: [
         { status: "RECEBIDO", dataRecebimento: { gte: desde } },
         { status: "PERDA", perdaEm: { gte: desde } },
@@ -77,12 +91,44 @@ export async function resolvidasDaEmpresa(empresaId: string, agora: Date = new D
       ...SELECT_SERIE_RECEBER,
     },
   });
-  return analisarResolvidas(contas.map((c) => ({
+  return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status,
     clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     valor: Number(c.valor), valorRecebido: Number(c.valorRecebido), valorPerda: c.valorPerda === null ? null : Number(c.valorPerda),
     dataVencimento: c.dataVencimento, dataRecebimento: c.dataRecebimento, perdaEm: c.perdaEm, renegociadaEm: c.renegociadaEm?.criadoEm ?? null,
-  })), agora);
+  }));
+}
+
+export interface RelatorioInadimplentes {
+  analise: AnaliseInadimplentes;
+  resolvidas: ContaResolvida[];
+  periodo: PeriodoTela;
+  base: Base;
+  filtros: FiltroMontado[];
+}
+
+/**
+ * O relatório da tela e do Exportar: as vencidas e as resolvidas no período pela data de "Filtrar período por" e pelas
+ * pílulas (Conta Azul, linhas 160 e 161). Sem período, todas. Pela baixa: a vencida que recebeu uma parte no período e a
+ * resolvida pelo dia em que se resolveu.
+ */
+export async function relatorioInadimplentes(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<RelatorioInadimplentes> {
+  const periodo = lerPeriodo(sp, agora, { permitirTodos: true, padrao: "todos" }), dias = periodo.dias;
+  const base = baseDaAnalise(sp, BASE_INADIMPLENTES);
+  const faixa = dias ? periodoDiaCivil(dias.de, dias.ate) : null;
+  const onde: Prisma.ContaReceberWhereInput = !faixa ? {}
+    : base === "competencia" ? { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] } : { dataVencimento: faixa };
+  const [vencidas, resolvidas] = await Promise.all([
+    lerVencidas(empresaId, agora, db, faixa && base === "baixa" ? { recebimentos: { some: { estornadoEm: null, data: faixa } } } : onde),
+    lerResolvidas(empresaId, agora, db, base === "baixa" ? {} : onde),
+  ]);
+  const noDia = (d: string) => base !== "baixa" || ((!dias?.de || d >= dias.de) && (!dias?.ate || d <= dias.ate));
+  // As pílulas oferecem só o que está nas abas: a resolvida que não entra na aba também não entra na lista
+  const naAba = new Set(analisarResolvidas(resolvidas, agora).filter((r) => noDia(r.resolvidaEm)).map((r) => r.id));
+  const daAba = resolvidas.filter((r) => naAba.has(r.id));
+  const { partes, filtros } = await pilulasDasContas(empresaId, [...vencidas, ...daAba].map((c) => c.id), marcadosDaAnalise(sp));
+  const comParte = <T extends { id: string }>(l: T[]) => l.flatMap((c) => { const parte = partes.get(c.id); return parte ? [{ ...c, parte }] : []; });
+  return { analise: analisarInadimplentes(comParte(vencidas), agora), resolvidas: analisarResolvidas(comParte(daAba), agora), periodo: periodoTela(periodo), base, filtros };
 }
 
 /** O histórico de cobranças do cliente (só da empresa): os eventos de cobrança das contas dele, o mais novo primeiro */

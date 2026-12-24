@@ -47,7 +47,7 @@ describe("o ⓘ e o vocabulário", () => {
     const src = ler("components/estoque/estoque-barra.tsx");
     expect(src).toMatch(/novo=\{podeLancar \? <NovaMovimentacao /);
     expect(src).toContain('rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1"');
-    expect(src).toContain('rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas"');
+    expect(src).toContain('rotulo: "Notas de compras", icone: FileText, href: "/estoque/notas"');
   });
 });
 
