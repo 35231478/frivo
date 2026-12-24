@@ -270,7 +270,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const ultimoGrupo = despesas.length ? "despesas" : orcamento.produtos.length ? "produtos" : "serviços";
 
   const nomeDocumento = `${orcamento.dataVenda ? "Venda" : "Orçamento"} Nº ${numeroFormalOrcamento(orcamento.codigo)}`;
-  const folha = nomeDaFolha(orcamento.codigo);
+  const folha = nomeDaFolha(numeroFormalOrcamento(orcamento.codigo));
 
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao} data-folha={folha}>

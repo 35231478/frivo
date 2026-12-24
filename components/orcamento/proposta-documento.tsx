@@ -127,7 +127,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   ] as [string, string | null | undefined][]).filter((l): l is [string, string] => !!l[1]);
   const aprovada = o.status === "APROVADO" || o.status === "CONVERTIDA";
 
-  const folha = nomeDaFolha(o.codigo);
+  const folha = nomeDaFolha(numeroFormalOrcamento(o.codigo));
 
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-proposta data-folha={folha}>
