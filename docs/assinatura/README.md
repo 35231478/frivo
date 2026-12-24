@@ -180,6 +180,49 @@ O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empr
 dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados e o recebido em cada um dos últimos 6 meses.
 Na lista, o "Preço garantido até" fica em destaque nos últimos 60 dias, e o reajuste marcado aparece com valor e data.
 
+## Nota fiscal da mensalidade (Admin › Assinaturas › Nota fiscal)
+
+Decisão do Edione (23/12): a nota sai sozinha, pelo Asaas, depois do pagamento. Feito pela documentação oficial da nota
+de assinatura do Asaas.
+
+- **Nasce desligada e em branco.** Nenhum valor fiscal está no código nem no SQL. Em branco é "falta preencher", nunca
+  zero: a chave só liga com tudo preenchido e com a chave da API no ar.
+- **O que o dono preenche:**
+  - nome do serviço;
+  - um código: o municipal, o da lista da prefeitura (busca no Asaas) ou o de Tributação Nacional;
+  - regime, alíquota do ISS, ISS retido e as retenções (sem retenção, 0);
+  - no regime normal, a situação do PIS/COFINS e, quando ela pede, as alíquotas da operação;
+  - opcionais: NBS, IBS/CBS, indicador da operação e observações.
+- **Ligar:** cada assinatura do Asaas recebe `invoiceSettings` com `effectiveDatePeriod: ON_PAYMENT_CONFIRMATION`. Quem
+  assina depois recebe na hora. Mudou a configuração, vai para todas. O bloco de impostos vai sempre completo, porque o
+  Asaas zera o que faltar.
+- **Falha do Asaas não impede assinar nem pagar.** Ela aparece ao dono e a rotina diária tenta de novo.
+- **Situação da nota:** vem do aviso INVOICE_* (relido no Asaas) e da conferência diária. Só `AUTHORIZED` é emitida.
+- **Notas com problema:** a recusada (com o motivo), a fatura paga sem nota no dia seguinte e a estornada com nota
+  emitida. O resumo do painel avisa.
+- **Tentar de novo:** relê o Asaas antes, para não emitir em dobro. A nota recusada é corrigida com a configuração atual
+  (`PUT /invoices/{id}` e `authorize`). Se o código do serviço mudou, sai outra (`POST /invoices`), porque o Asaas não
+  troca o serviço da nota que já existe.
+- **Desligar:** o Asaas cancela as notas agendadas. As emitidas não mudam.
+- **Sem a chave da API, nada chama o Asaas.**
+
+SQL: `prisma/sql/2027-07-13_nota_da_mensalidade.sql`, 3 tabelas novas. Antes dele, tudo segue como está e a aba avisa.
+
+Para ligar:
+
+1. No painel do Asaas, preencher as informações fiscais da conta (inscrição municipal, certificado ou acesso da prefeitura).
+2. Incluir os eventos INVOICE_* no webhook que já existe.
+3. Em Admin › Assinaturas › Nota fiscal, preencher com a contabilidade e ligar.
+
+Conferir no sandbox do Asaas, que a documentação não esclarece:
+
+- se o `authorize` reenvia a nota que está em erro, depois de corrigida;
+- se o Asaas aceita uma nota nova para a cobrança que já tem uma em erro;
+- se o Código de Tributação Nacional vale na configuração da assinatura junto com o código municipal.
+
+Testes: `tests/unit/assinatura-nota-pg.test.ts` (Asaas falso e PostgreSQL), `assinatura-nota-regras.test.ts`,
+`assinatura-nota-ui.test.ts` e `sql-nota-mensalidade.test.ts`.
+
 ## Prova contra um Asaas falso
 
 `tests/unit/assinatura-asaas-falso-pg.test.ts` sobe um servidor local que imita a API v3 do Asaas (clientes,
@@ -213,7 +256,8 @@ Corrigido com a prova:
      `FRIVO_EMAIL_REMETENTE`. Sem elas, o e-mail usa a configuração de e-mail da própria empresa. Sem nenhuma, o
      aviso fica só na faixa do sistema.
 4. No Asaas, criar o webhook `https://<domínio do Frivo>/api/webhooks/asaas` com o mesmo token, os eventos de
-   cobrança (PAYMENT_*) e os de assinatura (SUBSCRIPTION_DELETED e SUBSCRIPTION_INACTIVATED).
+   cobrança (PAYMENT_*), os de assinatura (SUBSCRIPTION_DELETED e SUBSCRIPTION_INACTIVATED) e, com a nota automática,
+   os de nota fiscal (INVOICE_*).
 5. Em Admin › Assinaturas:
    - isentar a Termofrio;
    - confirmar os dias de teste;
@@ -236,8 +280,10 @@ Configurações › Plano e faturamento, só para o administrador da empresa. Qu
   - no teste grátis, os dias que faltam e "Escolher plano".
 - **Histórico de pagamento** (as 60 últimas faturas): cada fatura guarda o plano e o valor cheio do dia em que foi
   gerada. Em Ações: ver, baixar a nota e 2ª via.
-  - A nota vem do Asaas (`GET /invoices`), só autorizada e só das faturas da própria empresa. Se a nota do Frivo for
-    emitida fora do Asaas, "Baixar nota" fica desabilitado, com "Nota ainda não emitida."
+  - A coluna Nota fiscal traz, na linha do pagamento, o número com o PDF ou "Em emissão". A mesma nota está em Ações ›
+    Baixar nota. Só nota emitida e só das faturas da própria empresa. A recusa não aparece para a empresa.
+  - A fatura paga sem nota gravada ainda é procurada no Asaas (`GET /invoices`): cobre a nota emitida à mão no painel
+    do Asaas.
 - **Dados de faturamento:** razão social, CNPJ e endereço são os de Dados da empresa, um lugar só. O e-mail que recebe a
   cobrança é próprio da assinatura (`assinaturas_frivo.email_cobranca`; vazio = o da empresa). O Asaas recebe a mudança
   antes de gravar. A mudança feita em Dados da empresa também vai para o Asaas.

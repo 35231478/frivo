@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
 import { CustosDono } from "@/components/assinatura/custos-dono";
+import { NotaDono } from "@/components/assinatura/nota-dono";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -167,6 +168,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
   const [dataReajuste, setDataReajuste] = useState("");
   const [enviando, setEnviando] = useState(false);
 
+  const notasMudaram = useCallback((n: number) => setPainel((x) => (x.resumo.notasComProblema === n ? x : { ...x, resumo: { ...x.resumo, notasComProblema: n } })), []);
+
   async function pedir(l: LinhaPainel, corpo: Record<string, unknown>, sucesso: string) {
     setEnviando(true);
     try {
@@ -271,6 +274,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
             {resumo.estornos === 1 ? "1 empresa com estorno ou contestação" : `${resumo.estornos} empresas com estorno ou contestação`} nos últimos 90 dias. O acesso não trava.
           </p>
         )}
+        {resumo.notasComProblema > 0 && (
+          <p role="status" className="flex items-center gap-2 rounded-card border border-atrasado/30 bg-atrasado-claro px-4 py-2.5 text-sm text-atrasado-texto" data-aviso-notas>
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+            {resumo.notasComProblema === 1 ? "1 nota fiscal com problema" : `${resumo.notasComProblema} notas fiscais com problema`}. Confira o motivo na aba Nota fiscal.
+          </p>
+        )}
         <div className="bg-white border border-surface-border rounded-card shadow-card p-4" data-receita-meses>
           <h3 className="text-sm font-medium text-ink mb-2">Recebido por mês</h3>
           <ul className="grid grid-cols-3 sm:grid-cols-6 gap-3">
@@ -288,6 +297,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         { id: "empresas", label: "Empresas", badge: linhas.length },
         { id: "planos", label: "Planos" },
         { id: "cupons", label: "Cupons", badge: cupons.length },
+        { id: "nota", label: "Nota fiscal", badge: resumo.notasComProblema || undefined },
         { id: "custos", label: "Custos" },
       ]} defaultTab="empresas">
         {(aba) => (
@@ -302,6 +312,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
       )}
+
+      {aba === "nota" && <NotaDono aoMudar={notasMudaram} />}
 
       {aba === "custos" && <CustosDono />}
 

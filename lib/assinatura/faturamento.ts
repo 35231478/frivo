@@ -13,6 +13,7 @@ import { ErroAsaas, gatewayAsaas } from "@/lib/assinatura/asaas";
 import { CAMPOS_DE_FATURAMENTO, clienteDoAsaas } from "@/lib/assinatura/cliente-asaas";
 import { registrarEvento } from "@/lib/assinatura/cupons-servidor";
 import { ErroAssinatura } from "@/lib/assinatura/erro";
+import { notaEmAndamento, notaValendo } from "@/lib/assinatura/nota-regras";
 
 const texto = (max: number) => z.string().trim().max(max, `Até ${max} caracteres.`);
 const esquema = z.object({
@@ -84,21 +85,61 @@ export async function sincronizarClienteDoAsaas(empresaId: string): Promise<void
   }
 }
 
-/** As notas fiscais autorizadas das faturas DESTA empresa: { [id da fatura]: link do PDF }. */
-export async function notasDasFaturas(empresaId: string): Promise<Record<string, string>> {
+export interface NotasDaEmpresa {
+  /** { [id da fatura]: link do PDF }, só as emitidas. */
+  notas: Record<string, string>;
+  /** { [id da fatura]: número da nota }. */
+  numeros: Record<string, string>;
+  /** As faturas pagas cuja nota está sendo emitida. */
+  emEmissao: string[];
+}
+
+/**
+ * As notas fiscais das faturas DESTA empresa. As da emissão automática estão gravadas aqui (aviso e conferência diária);
+ * o Asaas só é consultado pelas faturas pagas que ainda não têm nota gravada (ex.: emitida à mão no painel do Asaas).
+ * A recusa não aparece para a empresa: para ela, a nota ainda não foi emitida.
+ */
+export async function notasDasFaturas(empresaId: string): Promise<NotasDaEmpresa> {
+  const r: NotasDaEmpresa = { notas: {}, numeros: {}, emEmissao: [] };
   const gw = gatewayAsaas();
   const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, select: { id: true, asaasClienteId: true } });
-  if (!gw || !a?.asaasClienteId) return {};
-  let notas;
+  if (!gw || !a) return r;
+  const [faturas, gravadas] = await Promise.all([
+    prisma.cobrancaFrivo.findMany({ where: { assinaturaId: a.id }, select: { id: true, asaasCobrancaId: true, situacao: true } }),
+    notasGravadas(empresaId),
+  ]);
+  const juntar = (id: string, url: string, numero: string | null) => { r.notas[id] = url; if (numero) r.numeros[id] = numero; };
+  const situacaoDa = new Map(faturas.map((f) => [f.id, f.situacao]));
+  for (const n of gravadas) {
+    if (!situacaoDa.has(n.cobrancaId)) continue;
+    if (notaValendo(n.situacao) && n.pdfUrl) juntar(n.cobrancaId, n.pdfUrl, n.numero);
+    else if (situacaoDa.get(n.cobrancaId) === "PAGA" && (notaEmAndamento(n.situacao) || notaValendo(n.situacao))) r.emEmissao.push(n.cobrancaId);
+  }
+  const faltam = new Map(faturas.filter((f) => f.situacao === "PAGA" && !r.notas[f.id]).map((f) => [f.asaasCobrancaId, f.id]));
+  if (!a.asaasClienteId || !faltam.size) return r;
+  let noAsaas;
   try {
-    notas = await gw.notasDoCliente(a.asaasClienteId);
+    noAsaas = await gw.notasDoCliente(a.asaasClienteId);
   } catch (e) {
+    // Com notas para mostrar, o Asaas fora do ar não esconde as que já estão aqui
+    if (Object.keys(r.notas).length) return r;
     if (e instanceof ErroAsaas) throw new ErroAssinatura(e.message, e.status);
     throw e;
   }
-  if (!notas.length) return {};
   // Só faturas desta assinatura: o que o Asaas devolver a mais não sai daqui
-  const minhas = await prisma.cobrancaFrivo.findMany({ where: { assinaturaId: a.id, asaasCobrancaId: { in: notas.map((n) => n.cobrancaId) } }, select: { id: true, asaasCobrancaId: true } });
-  const url = new Map(notas.map((n) => [n.cobrancaId, n.url]));
-  return Object.fromEntries(minhas.map((c) => [c.id, url.get(c.asaasCobrancaId)!]));
+  for (const n of noAsaas) {
+    const id = faltam.get(n.cobrancaId);
+    if (id && !r.notas[id]) { juntar(id, n.url, n.numero); r.emEmissao = r.emEmissao.filter((x) => x !== id); }
+  }
+  return r;
+}
+
+/** As notas gravadas da empresa; antes de o SQL da nota ser aplicado, nenhuma. */
+async function notasGravadas(empresaId: string) {
+  try {
+    return await prisma.notaFrivo.findMany({ where: { empresaId }, select: { cobrancaId: true, situacao: true, pdfUrl: true, numero: true } });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2021" || e.code === "P2022")) return [];
+    throw e;
+  }
 }

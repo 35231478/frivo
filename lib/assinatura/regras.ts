@@ -14,6 +14,7 @@
  * "Em atraso" conta do dia seguinte ao vencimento da fatura em aberto mais antiga. O teste que acabou sem assinatura
  * conta igual, do dia seguinte ao último dia do teste. Pagou: volta ao normal no aviso do Asaas, sem esperar nada.
  */
+import { lerNota, type NotaLida } from "@/lib/assinatura/nota-regras";
 import { diasAteDiaCivil } from "@/lib/fuso";
 
 /** No máximo 2 planos (decisão do Edione, 22/12). Nome, valor e dias de teste ficam com o dono do Frivo. */
@@ -298,6 +299,8 @@ export interface AvisoAsaasLido {
   cobranca: CobrancaAsaas | null;
   /** Nos avisos da assinatura (SUBSCRIPTION_*): o id e o que o corpo diz dela (só um aviso: o Frivo relê no Asaas). */
   assinatura?: { id: string; deleted: boolean; status: string } | null;
+  /** Nos avisos da nota fiscal (INVOICE_*): a nota como o corpo diz (o Frivo relê no Asaas). */
+  nota?: NotaLida | null;
 }
 
 /** Os avisos da assinatura que encerram a cobrança: removida no painel do Asaas, ou inativada. */
@@ -335,7 +338,8 @@ export function lerAviso(corpo: unknown): AvisoAsaasLido | null {
   const assinatura = sa && typeof sa.id === "string" && sa.id
     ? { id: sa.id, deleted: sa.deleted === true, status: typeof sa.status === "string" ? sa.status : "" }
     : null;
-  return { id, evento, cobranca, assinatura };
+  const nota = evento.startsWith("INVOICE_") ? lerNota(c.invoice) : null;
+  return { id, evento, cobranca, assinatura, ...(nota ? { nota } : {}) };
 }
 
 /* ───────────────────────── Textos ───────────────────────── */
