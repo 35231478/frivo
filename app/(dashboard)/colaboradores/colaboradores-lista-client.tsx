@@ -271,7 +271,7 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
     },
     {
       id: "funcoes", label: "Função", params: ["funcoes"],
-      etiqueta: () => etiquetaDeCadastro("Função", f.funcoes.join(","), opcoes.funcoes),
+      etiqueta: () => etiquetaDeOpcao("Função", f.funcoes.join(","), opcoes.funcoes),
       render: () => <CaixasEscolhas rotulo="Função" opcoes={opcoes.funcoes} valor={f.funcoes.join(",")} onChange={(v) => navegar({ funcoes: v })} />,
     },
     ...(opcoes.cargos.length || f.cargo ? [{

@@ -59,6 +59,10 @@ describe("se a lista filtra pelo valor, a etiqueta aparece (mesmo fora das opç�
     expect(tela).toContain('get("frequencia"), { ...LABELS_PERIODICIDADE, [FREQUENCIA_OUTRA]');
     for (const p of ["SEMANAL", "QUINZENAL"]) expect(etiquetaDeOpcao("Frequência", p, LABELS_PERIODICIDADE)).toMatch(/^Frequência: [A-Z][a-z]+/);
   });
+  it("a lista fixa que a página já filtrou (Função, Tipo) usa a regra da lista fixa: sem etiqueta vazia", () => {
+    const erradas = [...telas("components"), ...telas("app")].flatMap((a) => ler(a).split("\n").filter((l) => /etiquetaDeCadastro\([^)]*f\.\w+\.join\(/.test(l)).map((l) => `${a}: ${l.trim().slice(0, 120)}`));
+    expect(erradas).toEqual([]);
+  });
   it("Orçamentos: o tipo, mesmo sem nenhuma proposta de contrato na empresa", () => {
     expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain('sp.get("tipo"), tipos.length ? tipos : LABELS_TIPO_ORCAMENTO)');
   });
