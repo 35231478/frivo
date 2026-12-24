@@ -32,8 +32,8 @@ export const ehOrigemSolicitacao = (origem: string | null | undefined) => (ORIGE
 export const ehSolicitacaoPendente = (os: { origem: string | null | undefined; status: string }) =>
   ehOrigemSolicitacao(os.origem) && os.status === "AGUARDANDO_ATENDIMENTO";
 
-/** Link da tela completa (lista de OS filtrada nas solicitações pendentes). */
-export const URL_SOLICITACOES = `/ordens?origem=${ORIGENS_SOLICITACAO.join(",")}&status=AGUARDANDO_ATENDIMENTO&periodo=todos`;
+/** A tela Operações › Solicitações, que abre nas pendentes */
+export const URL_SOLICITACOES = "/solicitacoes";
 
 /**
  * O chamado via QR Code guarda o contato do solicitante no fim da descrição
