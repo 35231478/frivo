@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState, useEffect, useRef } from "react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useForm, type Resolver } from "react-hook-form";
@@ -214,6 +215,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
   const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
   const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) ? abaPedida : "geral");
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   // No formulário, ?aba= abre a seção pedida e rola até ela
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set([...SECOES_ABERTAS, ...(abaPedida ? [abaPedida] : [])]));
   const alternarSecao = (id: string) => setAbertas((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
@@ -643,7 +645,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
         <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-hidden" : undefined} data-uma-pagina={consulta ? undefined : ""}>
           {/* Abas: no celular rolam de lado (uma linha), sem quebrar em três */}
-          {consulta && <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
+          {consulta && <nav ref={faixaDeAbas} className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
             {ABAS.map((t) => {
               const ativa = aba === t.id;
               return (

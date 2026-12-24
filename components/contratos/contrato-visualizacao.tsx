@@ -353,8 +353,8 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     {l.equipamentos.map((e) => (
                       <li key={e.id} className="py-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                         <Thermometer className="w-3.5 h-3.5 text-ink-subtle self-center" aria-hidden />
-                        <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
-                        <span className="text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
+                        <Link href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
+                        <span className="min-w-0 text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
                       </li>
                     ))}
                   </ul>

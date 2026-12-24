@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -77,6 +78,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   // lista (a navegação da rota interceptada não se completava); por link, abria um 2º painel por cima. Agora a troca
   // é na tela, como em Clientes e na OS, e o endereço acompanha (?aba=) para recarregar e compartilhar.
   const [abaAtiva, setAbaAtiva] = useState<AbaOrcamento>(aba);
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(abaAtiva);
   useEffect(() => { setAbaAtiva(aba); }, [aba]);
   const trocarAba = (id: AbaOrcamento) => {
     setAbaAtiva(id);
@@ -130,7 +132,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
       <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`Orçamento ${topo.codigo}`} tabIndex={-1}
         className="absolute inset-y-0 right-0 w-full lg:w-[calc(100%-15rem)] flex flex-col bg-surface-page shadow-elevated outline-none">
         <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} ia={ia} />
-        <nav className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
+        <nav ref={faixaDeAbas} className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
           {abas.map((a) => (
             <a key={a.id} href={`?aba=${a.id}`} aria-current={a.id === abaAtiva ? "page" : undefined} data-aba={a.id}
               onClick={(e) => {

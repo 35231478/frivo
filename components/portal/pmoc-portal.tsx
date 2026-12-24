@@ -85,7 +85,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink break-words">{p.nome}</h2>
+            <h2 className="min-w-0 text-base font-semibold text-ink break-words">{p.nome}</h2>
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
           <p className="text-sm text-ink-muted">{p.unidadeNome} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>

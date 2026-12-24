@@ -224,7 +224,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
                     <MapPin className="w-4 h-4 text-ink-muted shrink-0" aria-hidden />
-                    <span data-endereco-nome>{u.nome}</span>
+                    <span className="min-w-0" data-endereco-nome>{u.nome}</span>
                     {u.principal && !principalNoCadastro && <span className="text-[10px] font-semibold uppercase tracking-wider text-acento bg-acento-claro rounded px-1.5 py-0.5" data-endereco-principal>Principal</span>}
                   </p>
                   <p className={cn("text-sm text-ink-muted mt-0.5 sm:pl-6 break-words", !linha && "italic")}>{linha || "Sem endereço preenchido"}</p>
