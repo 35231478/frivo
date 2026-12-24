@@ -58,7 +58,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     // O cartão "NF-e de produto" tem o teste próprio logo abaixo
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Feriados", "Módulos", "Frivo IA", "Tela inicial", "Plano e faturamento", "Implantação", "Importar dados"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Feriados", "Módulos", "Frivo IA", "Tela inicial", "Plano e faturamento", "Implantação", "Importar dados", "Conferência da mudança"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados", "Encerrar conta"]],

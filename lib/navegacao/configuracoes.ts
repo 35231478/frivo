@@ -91,6 +91,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
           // Todas as planilhas num lugar só; cada linha segue a permissão da própria importação
           { id: "importar-dados", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: FileUp, label: "Importar dados", dica: "As planilhas de clientes, produtos, receitas, despesas e demais cadastros", termos: ["planilha", "excel", "csv", "importação"] },
+          // Mudança de sistema: o total do sistema anterior ao lado do total do Frivo
+          { id: "conferencia-mudanca", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ClipboardCheck, label: "Conferência da mudança", dica: "O total do sistema anterior ao lado do total do Frivo, com a diferença", termos: ["mudança de sistema", "sistema anterior", "conferir totais", "virada", "importação"] },
         ],
       },
       {

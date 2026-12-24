@@ -14,7 +14,7 @@ import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/l
 import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-const nomePlanilha = (e: string) => {
+export const nomePlanilha = (e: string) => {
   const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
   return p[0].toUpperCase() + p.slice(1);
 };
