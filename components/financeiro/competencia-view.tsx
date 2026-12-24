@@ -20,7 +20,7 @@ import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
-import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, inputFiltro, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
@@ -36,6 +36,7 @@ import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /** Uma linha da competência já pronta para a tela */
 export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
@@ -204,19 +205,19 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
         filtros={[
-          { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+          { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
               opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
           ) },
-          { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+          { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
             <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
               opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
           ) },
-          { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
+          { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], etiqueta: () => textoEtiqueta("Cliente/Fornecedor", filtros.pessoa), render: () => (
             <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
               opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
           ) },
-          { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+          { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_COMPETENCIA[filtros.origem as keyof typeof ROTULO_ORIGEM_COMPETENCIA]), render: () => (
             <select value={filtros.origem} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} data-filtro="origem" aria-label="Origem do lançamento">
               <option value="">Todas</option>
               {ORIGENS_COMPETENCIA.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_COMPETENCIA[o]}</option>)}
@@ -230,9 +231,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
-          </div>
+          comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
             tela="competencia"

@@ -14,27 +14,27 @@ type Ctx = { params: Promise<{ entidade: string; id: string }> };
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   const { entidade, id } = await ctx.params;
-  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const g = await exigirCadastro(CADASTROS["tabelas-preco"], "listar");
   if ("resposta" in g) return g.resposta;
   const u = g.sessao.user;
-  if (!pode(u.permissoes as Permissoes, "clientes", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!pode(u.permissoes as Permissoes, "clientes", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const q = req.nextUrl.searchParams.get("q");
   if (q !== null) return NextResponse.json({ clientes: await buscarClientesParaTabela(u.empresaId, q) });
   const vinculados = await clientesDaTabela(u.empresaId, id);
-  if (!vinculados) return NextResponse.json({ erro: "Tabela não encontrada." }, { status: 404 });
+  if (!vinculados) return NextResponse.json({ erro: "Tabela não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ clientes: vinculados });
 }
 
 export async function PUT(req: NextRequest, ctx: Ctx) {
   const { entidade, id } = await ctx.params;
-  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const g = await exigirCadastro(CADASTROS["tabelas-preco"], "editar");
   if ("resposta" in g) return g.resposta;
   const u = g.sessao.user;
   // Muda o cadastro do cliente: pede também a permissão de editar clientes
-  if (!pode(u.permissoes as Permissoes, "clientes", "editar", u.role)) return NextResponse.json({ erro: "Sem permissão para editar clientes" }, { status: 403 });
+  if (!pode(u.permissoes as Permissoes, "clientes", "editar", u.role)) return NextResponse.json({ erro: "Sem permissão para editar clientes. Fale com o administrador." }, { status: 403 });
   const corpo = await req.json().catch(() => null);
   const r = await gravarClientesDaTabela(u.empresaId, id, corpo?.clienteIds);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

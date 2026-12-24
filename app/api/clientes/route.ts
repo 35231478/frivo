@@ -74,12 +74,12 @@ const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj:
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
   const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));
   const listaMinima = !listaBasica && pode(permissoes, LEITURA_MINIMA_OS[0], LEITURA_MINIMA_OS[1], role);
-  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
@@ -108,9 +108,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "criar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const bruto = await req.json();
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
   const idFornecedor = typeof fornecedorId === "string" && fornecedorId ? fornecedorId : null;
   if (perfilCliente === false && perfilFornecedor !== true && !idFornecedor) return erroNoCampo("perfis", MSG_UM_PERFIL);
   if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
-    return NextResponse.json({ erro: "Fornecedor não encontrado." }, { status: 404 });
+    return NextResponse.json({ erro: "Fornecedor não encontrado. Atualize a página." }, { status: 404 });
   if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
     return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const parsed = clienteComUnidadesSchema.safeParse(body);
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
   const marcadorIds = await marcadoresValidos(empresaId, marcadoresPedidos);
-  if (!marcadorIds) return NextResponse.json({ erro: "Marcador inválido." }, { status: 400 });
+  if (!marcadorIds) return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
 
   // Anexos chegam como data URL: o tipo gravado vem do conteúdo, não do que foi declarado
   const anexosValidos: ArquivoValidado[] = [];

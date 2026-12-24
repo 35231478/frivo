@@ -19,7 +19,7 @@ export async function planejarVeiculosEquipe(empresaId: string, equipeId: string
   const validos = desejados.length
     ? (await prisma.veiculo.findMany({ where: { id: { in: desejados }, empresaId }, select: { id: true } })).map((v) => v.id)
     : [];
-  if (validos.length !== desejados.length) throw new Error("Veículo inválido.");
+  if (validos.length !== desejados.length) throw new Error("Veículo inválido. Escolha outro.");
   const atuais = equipeId ? await prisma.veiculo.findMany({ where: { empresaId, equipeId }, select: { id: true, placa: true } }) : [];
   return { vincular: validos, desvincular: atuais.filter((v) => !validos.includes(v.id)) };
 }

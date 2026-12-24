@@ -120,17 +120,6 @@ export function lerFiltrosPmoc(sp: Record<string, string | string[] | undefined>
 }
 
 /**
- * A mensagem da lista vazia: com busca ou com filtro de situação, diz que NADA COMBINA (não manda criar o
- * "primeiro" plano a quem já tem planos); sem filtro, o convite de sempre.
- */
-export function mensagemListaVazia(f: { busca: string; status: string; atrasadas?: boolean }, podeCriar: boolean): string {
-  if (f.busca) return `Nada combina com “${f.busca}”.`;
-  if (f.atrasadas) return "Nenhum plano com OS atrasada.";
-  if (f.status) return "Nenhum plano nesta situação. Troque o filtro de status para ver os outros.";
-  return podeCriar ? "Crie o primeiro plano em “Novo PMOC”." : "Ainda não há planos cadastrados.";
-}
-
-/**
  * O `where` da lista de PMOC: empresa, situação (inclusive "vencendo em N dias") e a busca por
  * nome do plano, cliente ou local. Inativado (soft-delete) só entra com "Mostrar inativos".
  * Fora da página para a lista e o typeahead da busca filtrarem igual.

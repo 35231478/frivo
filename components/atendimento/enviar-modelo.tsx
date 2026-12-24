@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { preencher, type ModeloTela } from "@/lib/whatsapp/modelos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Enviar um MODELO pela conversa (PR 5): escolher, preencher as variáveis {{1}}, {{2}}… e ver o texto pronto antes de
@@ -23,16 +24,18 @@ export function EnviarModeloModal({ aberto, onFechar, conversaId, aoEnviar }: {
   const [valores, setValores] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro(null); setValores([]);
-    fetch("/api/atendimento/modelos").then((r) => r.json()).then((j) => {
+    setErro(null); setValores([]); setFalhou(false);
+    fetch("/api/atendimento/modelos").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => {
       const lista: ModeloTela[] = j.modelos ?? [];
       setModelos(lista);
       setEscolhido((atual) => (lista.some((m) => m.id === atual) ? atual : lista[0]?.id ?? ""));
-    }).catch(() => setModelos([]));
-  }, [aberto]);
+    }).catch(() => { setModelos([]); setFalhou(true); });
+  }, [aberto, tentativa]);
 
   const modelo = modelos?.find((m) => m.id === escolhido) ?? null;
   const qtd = modelo?.variaveis ?? 0;
@@ -47,7 +50,7 @@ export function EnviarModeloModal({ aberto, onFechar, conversaId, aoEnviar }: {
         body: JSON.stringify({ modeloId: modelo.id, variaveis: Array.from({ length: qtd }, (_, i) => valores[i] ?? "") }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível enviar o modelo."); await aoEnviar(); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível enviar o modelo. Tente de novo."); await aoEnviar(); return; }
       toast("Modelo enviado."); onFechar(); await aoEnviar();
     } catch { setErro("Sem conexão: o modelo não saiu."); } finally { setEnviando(false); }
   }
@@ -57,9 +60,8 @@ export function EnviarModeloModal({ aberto, onFechar, conversaId, aoEnviar }: {
       {modelos === null ? (
         <p className="text-sm text-ink-muted py-4">Carregando…</p>
       ) : modelos.length === 0 ? (
-        <p className="text-sm text-ink-muted py-4" data-sem-modelos>
-          Nenhum modelo cadastrado. Quem gerencia o atendimento cadastra em Configurações › WhatsApp.
-        </p>
+        falhou ? <ErroAoCarregar compacto oque="os modelos" onTentar={() => { setModelos(null); setTentativa((n) => n + 1); }} />
+        : <PrimeiraVez compacto frase="Nenhum modelo cadastrado." texto="Quem gerencia o atendimento cadastra em Configurações › WhatsApp." data-sem-modelos />
       ) : (
         <div className="space-y-4" data-enviar-modelo>
           <FormField label="Modelo">

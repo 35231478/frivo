@@ -215,7 +215,7 @@ describe("tela Régua de cobrança", () => {
   it("a leitura que falha: o aviso e o Salvar travado (não grava a régua vazia)", async () => {
     falharLeitura = true;
     await montar();
-    expect($("[data-regua-falha-leitura]")!.textContent).toBe(MSG_REGUA.falhaLeitura);
+    expect($("[data-regua-falha-leitura]")!.textContent).toBe("Não foi possível carregar a régua de cobrança. Tentar de novo");
     expect($<HTMLButtonElement>("[data-salvar-regua]")!.disabled).toBe(true);
   });
 });

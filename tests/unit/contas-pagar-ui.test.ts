@@ -120,8 +120,7 @@ describe("período + cards do período", () => {
 
   it("vazio no período: mensagem do mês e 'Ver todo o período' (no desktop e no celular)", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0 });
-    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhum resultado encontrado");
-    expect(txt($("[data-tabela-pagar] [data-motivo-vazio]"))).toBe("Nenhuma conta a pagar em novembro de 2026.");
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta a pagar em novembro de 2026.");
     expect($("[data-cartoes-pagar] [data-ver-todo-periodo]")).not.toBeNull();
     await clicar($("[data-tabela-pagar] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?periodo=todos");
@@ -129,13 +128,14 @@ describe("período + cards do período", () => {
     expect($("[data-ver-todo-periodo]")).toBeNull();
   });
 
-  it("FIN-22: card ligado e nada nele: diz qual card, oferece tirar o filtro e some com o painel de totais vazio", async () => {
+  it("FIN-22: card ligado e nada nele: diz qual card, oferece Limpar filtros e some com o painel de totais vazio", async () => {
+    nav.qs = "card=VENCIDO";
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0, filtros: { ...props().filtros, card: "VENCIDO" } });
-    expect(txt($("[data-tabela-pagar] [data-motivo-vazio]"))).toBe("Nenhuma conta vencida em novembro de 2026.");
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026.");
     expect($("[data-tabela-pagar] [data-ver-todo-periodo]")).toBeNull();
     expect($("[data-total-filtrado]")).toBeNull();
     expect($("[data-painel-totais]")).toBeNull();
-    await clicar($("[data-tabela-pagar] [data-tirar-card]"));
+    await clicar($("[data-tabela-pagar] [data-limpar-sem-resultado]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar");
   });
 });
@@ -252,8 +252,8 @@ describe("busca e painel de filtros", () => {
       "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela", "Data de cadastro",
       "Mostrar cancelados",
     ]);
-    await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
+    await clicar($("[data-filtro-opcao=centro]"));
     expect(opcoesDaBusca(await abrirBusca($("[data-filtro=centro]"), "centro de custo")))
       .toContain("Obra encerrada (inativo)");
     await escolher($("[data-filtro=centro]"), "ccObra");

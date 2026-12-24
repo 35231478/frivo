@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const user = guard.session.user;
   if (!pode(user.permissoes as Permissoes, "financeiro", "fluxoCaixa", user.role)) return NextResponse.json({ erro: MSG_LANCAR_SEM_PERMISSAO }, { status: 403 });
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { competencia, linhas } = parsed.data;
   if (new Set(linhas.map((l) => l.chave)).size !== linhas.length) return NextResponse.json({ erro: "A mesma conta veio duas vezes." }, { status: 400 });
   return comRecusaDaConta(async () => NextResponse.json(

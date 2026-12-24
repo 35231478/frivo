@@ -37,7 +37,7 @@ export function RenovacaoArtPublica({ token, validade }: { token: string; valida
     return (
       <div className="card flex items-start gap-3 p-5 text-sm" data-renovacao-recebida>
         <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
-        <p>ART {numeroArt(pronto.numero)} recebida.{pronto.avisado ? " O escritório já foi avisado." : " O aviso ao escritório não saiu: informar a empresa."}</p>
+        <p>ART {numeroArt(pronto.numero)} recebida.{pronto.avisado ? " O escritório já foi avisado." : " O aviso ao escritório não saiu: informe a empresa."}</p>
       </div>
     );
   }

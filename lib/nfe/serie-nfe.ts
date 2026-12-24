@@ -57,7 +57,7 @@ export function serieDaEmissao<S extends { id: string; ativo: boolean; ambiente:
 ): { ok: true; serie: S } | { ok: false; motivo: string } {
   if (escolhidaId) {
     const s = series.find((x) => x.id === escolhidaId);
-    if (!s) return { ok: false, motivo: "Série não encontrada." };
+    if (!s) return { ok: false, motivo: "Série não encontrada. Atualize a página." };
     const r = serieNumera(s);
     return r.ok ? { ok: true, serie: s } : r;
   }

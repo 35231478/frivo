@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
 import { alternarTodos, estadoDeTodos, filtrarCatalogo } from "@/lib/tabela-preco-selecao";
 import { plural } from "@/lib/texto/plural";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Linha = { id: string; nome: string; codigo?: string | null; codigoLc116?: string | null; kind: "SERVICO" };
 
@@ -17,14 +18,17 @@ export function ReplicarImpostos({ servico, onFechar, aoReplicar }: { servico: {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [falhas, setFalhas] = useState<{ nome: string; erro: string }[]>([]);
   useEffect(() => {
     let vivo = true;
+    setFalhou(false);
     fetch("/api/cadastros/servicos?ativo=sim", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: Linha[]) => { if (vivo) setLista(d.filter((s) => s.id !== servico.id).map((s) => ({ ...s, kind: "SERVICO" }))); })
-      .catch(() => { if (vivo) { setLista([]); setErro("Não foi possível carregar os serviços. Feche e abra de novo."); } });
+      .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [servico.id]);
+  }, [servico.id, tentativa]);
   const visiveis = useMemo(() => filtrarCatalogo(lista ?? [], { q, tipo: "TODOS", jaNaTabela: new Set() }), [lista, q]);
   const todos = estadoDeTodos(sel, visiveis);
 
@@ -33,11 +37,11 @@ export function ReplicarImpostos({ servico, onFechar, aoReplicar }: { servico: {
     try {
       const r = await fetch(`/api/servicos/${servico.id}/replicar-impostos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...sel] }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível replicar os impostos."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível replicar os impostos. Tente de novo."); return; }
       if (d.alterados) { toast(`Impostos replicados em ${plural(d.alterados, "serviço", "serviços")}.`); aoReplicar(); }
       if (d.falhas.length) { setFalhas(d.falhas); return; }
       onFechar();
-    } catch { setErro("Sem conexão: tente de novo."); } finally { setOcupado(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   return (
     <Drawer
@@ -53,7 +57,10 @@ export function ReplicarImpostos({ servico, onFechar, aoReplicar }: { servico: {
         {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
         {falhas.length > 0 && <ul className="text-sm text-atrasado-texto list-disc pl-5" role="alert" data-falhas-replicar>{falhas.map((f) => <li key={f.nome}>{f.nome}: {f.erro}</li>)}</ul>}
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar por nome ou código" aria-label="Pesquisar serviços" />
-        {!lista ? <p className="text-sm text-ink-muted">Carregando…</p> : !visiveis.length ? <p className="text-sm text-ink-muted text-center py-4">Nenhum outro serviço.</p> : (
+        {falhou ? <ErroAoCarregar compacto oque="os serviços" onTentar={() => setTentativa((n) => n + 1)} />
+          : !lista ? <p className="text-sm text-ink-muted">Carregando…</p>
+          : !lista.length ? <PrimeiraVez compacto frase="Nenhum outro serviço cadastrado." />
+          : !visiveis.length ? <SemResultado compacto busca={q.trim()} rotulo="Limpar pesquisa" onLimpar={() => setQ("")} /> : (
           <div className="border border-surface-border rounded-lg divide-y divide-surface-linha">
             <label className="flex items-center gap-2 px-3 min-h-[44px] bg-surface-page text-sm font-medium cursor-pointer">
               <input type="checkbox" className="w-4 h-4" checked={todos === "todos"} ref={(el) => { if (el) el.indeterminate = todos === "alguns"; }} onChange={() => setSel((s) => alternarTodos(s, visiveis))} data-marcar-todos />

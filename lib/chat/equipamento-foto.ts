@@ -84,7 +84,7 @@ export const MOTIVO_EQUIPAMENTO: Record<OrigemEquipamentoFoto, string> = {
 export const ROTULO_SEM_EQUIPAMENTO = "Sem equipamento";
 export const MSG_EQUIPAMENTO_FORA_DA_OS = "Este equipamento não é desta OS.";
 export const MSG_FOTO_SEM_OS = "A foto sem OS não se vincula a equipamento.";
-export const MSG_FOTO_NAO_ENCONTRADA = "Foto não encontrada.";
+export const MSG_FOTO_NAO_ENCONTRADA = "Foto não encontrada. Atualize a página.";
 
 /** O texto do histórico da OS para a correção (de → para). Igual = nada a registrar. */
 export function trilhaDaCorrecao(de: { id: string; nome: string } | null, para: { id: string; nome: string } | null): { acao: string; detalhes: string } | null {

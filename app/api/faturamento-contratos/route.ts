@@ -10,6 +10,6 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const mes = Number(sp.get("mes")) || mesBR();
   const ano = Number(sp.get("ano")) || anoBR();
-  if (mes < 1 || mes > 12 || ano < 2000 || ano > 2100) return NextResponse.json({ erro: "Competência inválida" }, { status: 400 });
+  if (mes < 1 || mes > 12 || ano < 2000 || ano > 2100) return NextResponse.json({ erro: "Competência inválida. Confira o campo." }, { status: 400 });
   return NextResponse.json(await painelFaturamentoContratos(guard.session.user!.empresaId, ano, mes));
 }

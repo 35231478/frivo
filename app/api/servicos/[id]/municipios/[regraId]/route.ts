@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id, regraId } = await params;
   const atual = await prisma.servicoMunicipio.findFirst({ where: { id: regraId, servicoId: id, empresaId }, select: { id: true } });
-  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   const validada = validarRegraServico(await req.json().catch(() => ({})));
   if (!validada.ok) return NextResponse.json({ erro: validada.erro }, { status: 400 });
   const v = await regraComMunicipio(validada.dados);
@@ -30,6 +30,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { id, regraId } = await params;
   // Tirar a cidade só volta à regra de baixo (a cidade em ISS por município ou o cadastro); nota e fatura feitas não mudam
   const r = await prisma.servicoMunicipio.deleteMany({ where: { id: regraId, servicoId: id, empresaId: guard.session.user!.empresaId } });
-  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
