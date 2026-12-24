@@ -27,7 +27,7 @@ const PRIMARIO = "w-full rounded-card bg-primary-600 text-white min-h-[52px] py-
 
 export { TITULO_LEITOR };
 const ROTULO_MANUAL = "Ou digite o código do QR ou o nº de série";
-const MSG_NAO_LEU = "Não deu para ler a etiqueta.";
+const MSG_NAO_LEU = "Não foi possível ler a etiqueta. Tente de novo.";
 const msgSemSerie = (serie: string) => `Etiqueta com nº de série ${serie}; o cadastro está sem série.`;
 
 /** O equipamento como na lista da unidade: a sala no título; tipo, capacidade, marca, TAG (e o setor) embaixo */

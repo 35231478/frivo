@@ -137,9 +137,9 @@ describe("toda ação confirma por toast", () => {
 
   it("erro do servidor: fica na tela, sem toast e sem atualizar", async () => {
     await montar(permissoesTotais());
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-aprovar-manual]"));
-    expect(txt($("[data-acoes-medicao]")?.parentElement ?? null)).toContain("Sem permissão para esta ação");
+    expect(txt($("[data-acoes-medicao]")?.parentElement ?? null)).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });

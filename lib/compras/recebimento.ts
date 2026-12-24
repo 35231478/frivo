@@ -136,7 +136,7 @@ export type CorpoDevolucaoFornecedor = z.infer<typeof devolucaoFornecedorSchema>
 
 export function mensagemRecebimento(e: z.ZodError) {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   return i.message;
 }

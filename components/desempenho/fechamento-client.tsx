@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -19,6 +18,7 @@ import { competenciaCurta, formatarEscore, rotuloCompetencia } from "@/lib/desem
 import { RelatorioDeComissoes } from "@/components/comissoes/relatorio-comissoes";
 import { RevisoesDeComissao } from "@/components/comissoes/revisoes-comissao";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, SeletorDeMes, posicaoTexto, type PodeDesempenho } from "./comum";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Dados { mes: PreviaDoFechamento; historico: FechamentoResumo[] }
 const AJUDA_FOLHA = "Só o valor do bônus é registrado aqui: pagamento, imposto e encargo são lançados no financeiro. Enquanto o mês está aberto, o valor é projeção e muda com atividade, avaliação e revisão novas.";
@@ -51,7 +51,7 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
       const r = await fetch(`/api/desempenho/fechamentos?mes=${competencia}`);
       const d = await r.json().catch(() => ({}));
       if (este !== pedido.current) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento. Tente de novo."); return; }
       setDados(d);
       setVersao((v) => v + 1);
     } catch { if (este === pedido.current) setErro("Sem conexão. Tente de novo."); }
@@ -64,8 +64,8 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
   return (
     <div className="space-y-4" data-fechamento-desempenho data-mes={mes} data-situacao={previa?.situacao ?? ""}>
       <CabecalhoDesempenho ativa="fechamento" pode={pode} acoes={<SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />} />
-      <Erro texto={erro} data-erro-fechamento="" />
-      {!dados || !previa ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
+      {dados && <Erro texto={erro} data-erro-fechamento="" />}
+      {!dados || !previa ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="o fechamento" motivo={erro} onTentar={() => void carregar(mes)} data-erro-fechamento="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
         <>
           <section className="bg-white border border-surface-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3" data-situacao-do-mes>
             {fechado ? (
@@ -128,7 +128,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false, reembolsos }: { f
           {comissoes ? "Folha de bônus e comissões" : "Folha de bônus"} <Dica texto={comissoes ? AJUDA_FOLHA_COMISSAO : AJUDA_FOLHA} rotulo={comissoes ? "Folha de bônus e comissões" : "Folha de bônus"} />
         </h2>
       </div>
-      {folha.linhas.length === 0 ? <ListaVazia mensagem="Nenhum colaborador nesta folha." /> : (
+      {folha.linhas.length === 0 ? <PrimeiraVez frase="Nenhum colaborador nesta folha." /> : (
         <TabelaPro
           tela="desempenho-folha"
           atributos={{ "data-tabela-folha": true }}
@@ -243,7 +243,7 @@ function Historico({ historico, aoVer }: { historico: FechamentoResumo[]; aoVer:
           <History className="w-4 h-4" aria-hidden /> Histórico de fechamentos <Dica texto={AJUDA_HISTORICO} rotulo="Histórico de fechamentos" />
         </h2>
       </div>
-      {historico.length === 0 ? <ListaVazia mensagem="Nenhum mês foi fechado ainda." /> : (
+      {historico.length === 0 ? <PrimeiraVez compacto frase="Nenhum mês fechado." /> : (
         <ul className="divide-y divide-surface-border">
           {historico.map((f) => (
             <li key={f.id} className="px-4 py-3 flex flex-wrap items-start gap-x-4 gap-y-1" data-fechamento={f.competencia} data-versao={f.versao} data-situacao-fechamento={f.situacao}>
@@ -289,7 +289,7 @@ function Fechar({ previa, aoFechar, aoSalvar }: PropsDialogo & { previa: PreviaD
     try {
       const r = await fetch("/api/desempenho/fechamentos", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ competencia: previa.competencia, ...(precisaConfirmar && { ciente: true }) }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível fechar o mês."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível fechar o mês. Tente de novo."); return; }
       // Sucesso é toast (padrão da casa); o erro fica no diálogo
       const total = formatarMoeda(d?.folha?.total ?? previa.folha.total);
       const comissao = d?.folha?.totalComissao ?? previa.folha.totalComissao ?? 0;
@@ -343,7 +343,7 @@ function Reabrir({ fechamento, aoFechar, aoSalvar }: PropsDialogo & { fechamento
     try {
       const r = await fetch(`/api/desempenho/fechamentos/${fechamento.id}/reabrir`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês. Tente de novo."); return; }
       toast(`${rotuloCompetencia(fechamento.competencia)} reaberto: os valores voltam a ser projeção.`);
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -373,16 +373,17 @@ function Reabrir({ fechamento, aoFechar, aoSalvar }: PropsDialogo & { fechamento
 function FolhaAntiga({ resumo, aoFechar }: { resumo: FechamentoResumo; aoFechar: () => void }) {
   const [folha, setFolha] = useState<FolhaDoFechamento | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     fetch(`/api/desempenho/fechamentos/${resumo.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a folha."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a folha. Tente de novo."); return; }
       setFolha(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [resumo.id]);
+  }, [resumo.id, tentativa]);
 
   return (
     <Modal aberto onFechar={aoFechar} titulo={`Folha de ${rotuloCompetencia(resumo.competencia)}`} tamanho="lg">
@@ -390,8 +391,7 @@ function FolhaAntiga({ resumo, aoFechar }: { resumo: FechamentoResumo; aoFechar:
         <p className="text-sm text-ink-muted">
           Fechado em {formatarData(resumo.fechadoEm)} por {resumo.fechadoPor}{resumo.situacao === "REABERTO" ? ". Este fechamento foi reaberto e não vale mais." : "."}
         </p>
-        <Erro texto={erro} />
-        {!folha ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
+        {!folha ? (erro ? <ErroAoCarregar oque="a folha" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} /> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
           <>
             <TabelaDaFolha folha={folha.folha} definitiva comissoes={(folha.folha.totalComissao ?? 0) !== 0} />
             <Premiados premios={folha.premios} definitivo />

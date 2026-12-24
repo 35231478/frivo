@@ -141,7 +141,7 @@ export async function alterarSituacaoEmpresa(p: { id: string; ativo: boolean; em
     if (p.ativo) await cancelarEmAndamento(tx, { empresaId: p.id, porId: null, porNome: "Frivo" });
     return true;
   });
-  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada." };
+  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada. Atualize a página." };
   return { ok: true, ativo: p.ativo };
 }
 
@@ -151,7 +151,7 @@ async function registrarEvento(db: Db, e: { empresaId: string; usuarioId?: strin
   await db.empresaEvento.create({ data: { empresaId: e.empresaId, usuarioId: e.usuarioId ?? null, tipo: e.tipo, detalhe: e.detalhe ?? null } });
 }
 
-const MSG_EMPRESA_NAO_ENCONTRADA = "Empresa não encontrada.";
+const MSG_EMPRESA_NAO_ENCONTRADA = "Empresa não encontrada. Atualize a página.";
 type Falha = { ok: false; status: number; erro: string };
 
 /* ───────────────────────── Nova senha provisória do 1º administrador ───────────────────────── */

@@ -97,7 +97,7 @@ async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: Nov
     where: { id: p.contaId, empresaId: p.empresaId, excluidaEm: null },
     include: { contaBancaria: { select: { nome: true } } },
   });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoReceber(conta);
   if (m) throw new ErroConta(409, m);
 
@@ -302,7 +302,7 @@ export function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
 async function parcelarContaSemTrava(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId } });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoParcelar(conta);
   if (m) throw new ErroConta(409, m);
   const total = Number(conta.valor);
@@ -374,7 +374,7 @@ export function reajustarParcelas(tx: Prisma.TransactionClient, p: { empresaId: 
 
 async function reajustarParcelasSemTrava(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
   const lanc = await tx.contaReceber.findFirst({ where: { id: p.lancamentoId, empresaId: p.empresaId, status: "PARCELADO" }, select: { id: true, valor: true } });
-  if (!lanc) return "Conta parcelada não encontrada.";
+  if (!lanc) return "Conta parcelada não encontrada. Atualize a página.";
   const parcelas = await tx.contaReceber.findMany({ where: { lancamentoId: lanc.id, excluidaEm: null }, orderBy: { parcelaNumero: "asc" } });
   if (parcelas.some((x) => x.status === "RECEBIDO" || Number(x.valorRecebido) > 0)) return "Parcela com recebimento: o valor das parcelas não muda mais.";
   if (parcelas.some((x) => x.boletoStatus === "EMITIDO")) return "Parcela com boleto emitido: cancele o boleto antes.";

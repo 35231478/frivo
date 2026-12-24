@@ -133,7 +133,7 @@ async function reservar(x: Contexto, modo: Modo, minhaPosse?: Date): Promise<Res
     if (chaves.fila) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('boleto-inter'), hashtext(${empresaId}))`;
     await tx.$queryRaw`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId }, include: incluir });
-    if (!conta) throw new ErroBoleto("Conta não encontrada", 404);
+    if (!conta) throw new ErroBoleto("Conta não encontrada. Atualize a página.", 404);
     const agora = new Date();
     const posse = new Date(agora.getTime() + POSSE_MS);
     const situacao = conta.boletoPedidoSituacao as SituacaoPedido | null;
@@ -148,7 +148,7 @@ async function reservar(x: Contexto, modo: Modo, minhaPosse?: Date): Promise<Res
       return { acao: "PROCURAR", posse, conta };
     }
     if (minhaPosse && conta.boletoPedidoAte?.getTime() !== minhaPosse.getTime()) return { acao: "ESPERAR", texto: TEXTO_PEDIDO.procurando, situacao: "A_CONFIRMAR" };
-    if (conta.excluidaEm) throw new ErroBoleto("Conta não encontrada", 404);
+    if (conta.excluidaEm) throw new ErroBoleto("Conta não encontrada. Atualize a página.", 404);
     const motivo = motivoSemBoleto(conta);
     if (motivo) throw new ErroBoleto(motivo);
     if (o.soProcurar) throw new ErroBoleto(SEM_PROCURA);
@@ -413,7 +413,7 @@ async function seguirFatura(empresaId: string, medicaoId: string, opcoes: Opcoes
     if (r && !r.email.ok && !emailDesligado(r.email.erro)) {
       await prisma.faturamentoContratoExecucao.updateMany({
         where: { medicaoId, empresaId, etapa: "BOLETO", situacao: { in: ["PENDENTE", "AGUARDANDO"] } },
-        data: { situacao: "PENDENCIA", erro: `Boleto emitido, mas o e-mail não saiu: ${r.email.erro ?? "motivo desconhecido"}. Mande pela conta a receber.`, tentativas: 0, proximaTentativa: null },
+        data: { situacao: "PENDENCIA", erro: `Boleto emitido, mas o e-mail não saiu: ${r.email.erro ?? "motivo desconhecido"}. Envie pela conta a receber.`, tentativas: 0, proximaTentativa: null },
       });
     }
     await import("@/lib/faturamento/rotina-contratos-server").then((m) => m.avancarPelaMedicao(medicaoId));

@@ -109,7 +109,7 @@ async function lancarMultaDeRescisaoSemTrava(o: { empresaId: string; contratoId:
       cliente: { select: { cpfCnpj: true } }, contaBancaria: { select: { nome: true, ativo: true } },
     },
   });
-  if (!ct) throw new ErroEncerramento("Contrato não encontrado");
+  if (!ct) throw new ErroEncerramento("Contrato não encontrado. Atualize a página.");
   const hoje = partesBR(o.agora ?? new Date());
   const cat = await categoriaDaMulta(o.empresaId);
   const conta = ct.contaBancaria?.ativo ? ct.contaBancariaId : null;

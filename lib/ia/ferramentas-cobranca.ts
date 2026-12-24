@@ -276,7 +276,7 @@ async function copiar(i: EntradaMudanca, ctx: ContextoIA): Promise<ResultadoAcao
   const c = (i.mes ? ordem.find((x) => x.vencimento!.slice(0, 7) < i.mes!) : null) ?? ordem[0];
   if (!c) return { erro: "A conta está sem vencimento: lance a despesa com a data." };
   const o = await camposParaClonar(ctx.empresaId, "pagar", c.id);
-  if (!o) return { erro: "Conta não encontrada." };
+  if (!o) return { erro: "Conta não encontrada. Atualize a página." };
   const meses = i.mes ? (Number(i.mes.slice(0, 4)) - Number(c.vencimento!.slice(0, 4))) * 12 + Number(i.mes.slice(5)) - Number(c.vencimento!.slice(5, 7)) : 1;
   if (meses === 0) return { erro: `A ${c.numero} já vence em ${mesPorExtenso(i.mes!)}.`, listas: [listaDeContas("Conta citada", [c])] };
   const vencimento = somarMeses(c.vencimento!, meses);

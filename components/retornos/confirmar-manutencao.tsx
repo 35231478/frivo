@@ -16,6 +16,7 @@ import { dataBR, hojeISO } from "@/lib/pmoc";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { MSG_DATA_PASSADA, ROTULO_PENDENCIA_RETORNO, URL_RETORNOS_PREVISTOS, somarDias, textoPrazoRetorno, urlDaConfirmacao } from "@/lib/retornos/regras";
 import type { RetornoAConfirmar } from "@/lib/retornos/pendencia-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Canal = "whatsapp" | "email";
 type Acao = null | "confirmou" | "adiar" | "desistiu";
@@ -64,10 +65,8 @@ export function ConfirmarManutencao({ retornos: iniciais, inicialId, podeOs, pod
         ) : undefined}
       />
       {!retornos.length ? (
-        <div className="bg-white rounded-card border border-surface-border p-8 text-center space-y-2" data-confirmar-vazio>
-          <CalendarClock className="w-8 h-8 text-ink-muted mx-auto" aria-hidden />
-          <p className="text-sm text-ink">Nenhuma manutenção para confirmar agora.</p>
-          <Link href="/pendencias" className="text-sm text-acento hover:underline">Ver as pendências</Link>
+        <div className="bg-white rounded-card border border-surface-border">
+          <PrimeiraVez icone={CalendarClock} frase="Nenhuma manutenção para confirmar." acao={<Link href="/pendencias" className="btn-secondary">Ver pendências</Link>} data-confirmar-vazio />
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] items-start">

@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const pmoc = await prisma.pmoc.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: SELECT_PMOC });
-  if (!pmoc) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!pmoc) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(pmoc);
 }
 
@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, contratoId: true, tecnicoPadraoId: true, equipePadraoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
-  if (!existente) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
   const corpo = await req.json().catch(() => ({}));
@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const levarExecutor = corpo?.levarExecutor === true;
   const parsed = pmocSchema.safeParse(corpo);
   // Erro no campo: `campos` diz qual; o `erro` segue a 1ª mensagem de sempre
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const d = parsed.data;
   if (d.clienteId !== existente.clienteId && existente._count.equipamentos > 0)
     return NextResponse.json({ erro: "Para trocar o cliente, exclua antes os equipamentos deste PMOC (eles pertencem ao cliente atual)." }, { status: 409 });
@@ -105,7 +105,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const r = await prisma.pmoc.updateMany({ where: { id, empresaId: guard.session.user!.empresaId }, data: { ativo: false } });
-  if (!r.count) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!r.count) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   await registrarHistorico(prisma, { pmocId: id, usuarioId: guard.session.user!.id, acao: "Plano excluído" });
   return NextResponse.json({ ok: true });
 }
@@ -115,8 +115,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   const r = await prisma.pmoc.updateMany({ where: { id, empresaId: guard.session.user!.empresaId }, data: { ativo: true } });
-  if (!r.count) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!r.count) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

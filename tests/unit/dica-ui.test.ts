@@ -187,9 +187,9 @@ describe("atalho `dica` nos componentes-base", () => {
   });
 
   it("FormField sem dica não mostra ⓘ; erro continua visível na tela", async () => {
-    await montar(createElement(FormField, { label: "CNPJ", error: "CNPJ inválido.", children: createElement("input") }));
+    await montar(createElement(FormField, { label: "CNPJ", error: "CNPJ inválido. Confira o campo.", children: createElement("input") }));
     expect(botao()).toBeNull();
-    expect(caixa.textContent).toContain("CNPJ inválido.");
+    expect(caixa.textContent).toContain("CNPJ inválido. Confira o campo.");
   });
 
   it("FormSection, CardTitulo e PageHeader", async () => {

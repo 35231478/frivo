@@ -19,6 +19,7 @@ import type { ContratoManualDoMes, LinhaFaturamentoContrato, ResumoFaturamentoCo
 import { chaveCompetencia } from "@/lib/faturamento/faturar-mes";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -183,13 +184,11 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
 
       {/* Sem automático, mas com contratos manuais no mês: a lista deles basta (sem o vazio acima dela) */}
       {visiveis.length === 0 && !soAtencao && manuais.length > 0 ? null : visiveis.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-          <CalendarClock className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink inline-flex items-center gap-1">
-            {soAtencao ? "Nada parado neste mês" : "Nenhum contrato com faturamento automático"}
-            {!soAtencao && <Dica rotulo="Como ligar" texto="Ligue “Faturamento automático” no contrato (aba Contrato › Valores e faturamento)." />}
-          </p>
-          {!soAtencao && <Link href="/contratos" className="btn-secondary mt-1" data-abrir-contratos>Abrir contratos</Link>}
+        <div className="card">
+          {soAtencao
+            ? <SemResultado frase="Nada parado neste mês." />
+            : <PrimeiraVez frase="Nenhum contrato com faturamento automático." texto="Ligue Faturamento automático no contrato, em Valores e faturamento."
+                acao={<Link href="/contratos" className="btn-secondary" data-abrir-contratos>Abrir contratos</Link>} />}
         </div>
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>

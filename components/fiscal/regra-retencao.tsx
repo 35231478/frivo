@@ -7,6 +7,7 @@ import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
 import { MODOS, REGRA_PADRAO, type ModoRetencao, type RegraRetencao } from "@/lib/financeiro/regra-retencao";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA =
   "Decide sozinha quando reter IR, PIS, COFINS e CSLL no faturamento, pelo regime do cliente (no cadastro dele: Simples, Regime normal ou Órgão público), como no Conta Azul. Cliente do Simples não sofre PIS, COFINS e CSLL. Órgão público retém o IRRF com a alíquota de órgão público. A alíquota do serviço, quando ele tem, vale no lugar das alíquotas da regra. O \"reter\" marcado no cadastro do serviço continua valendo por cima (exceção manual). ISS e INSS seguem o serviço e a cidade. Faturas já feitas não mudam.";
@@ -32,15 +33,20 @@ export function RegraRetencaoEmpresa() {
   const [simples, setSimples] = useState(false);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     void (async () => {
+      setFalhou(false);
       const r = await fetch("/api/fiscal/regra-retencao").catch(() => null);
-      const j = r?.ok ? await r.json() : null;
+      if (!r?.ok) { setFalhou(true); return; }
+      const j = await r.json();
       setForm(doRegistro(j?.regra ?? REGRA_PADRAO));
       setSimples(j?.regimeEmitente === "SIMPLES_NACIONAL" || j?.regimeEmitente === "MEI");
     })();
-  }, []);
+  }, [tentativa]);
+  if (falhou && !form) return <ErroAoCarregar compacto oque="a regra de retenção" onTentar={() => setTentativa((n) => n + 1)} />;
   if (!form) return null;
   const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
 

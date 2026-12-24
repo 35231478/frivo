@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const cliente = await prisma.cliente.findFirst({
     where: { id: parsed.data.clienteId, empresaId },
   });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   // Locais (07/12): o contato responsável é um contato ativo deste cliente
   if (parsed.data.contatoResponsavelId && !(await contatoDoCliente(parsed.data.contatoResponsavelId, cliente.id, empresaId)))
     return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");

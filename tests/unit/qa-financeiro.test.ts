@@ -123,7 +123,7 @@ describe("QA-19: a rota pública responde só a frase", () => {
   const schema = z.object({ nome: z.string().min(3, "Nome completo é obrigatório"), cpf: z.string().refine((v) => v.length === 11, "CPF inválido") });
 
   it("a frase escrita no schema; campo faltando, a frase padrão; nunca o detalhe do zod", () => {
-    expect(fraseDaValidacao(schema.safeParse({ nome: "Jo", cpf: "1" }).error!, "Dados inválidos")).toBe("Nome completo é obrigatório");
+    expect(fraseDaValidacao(schema.safeParse({ nome: "Jo", cpf: "1" }).error!, "Dados inválidos. Confira os campos e tente de novo.")).toBe("Nome completo é obrigatório");
     expect(fraseDaValidacao(schema.safeParse({}).error!, "Dados de aprovação inválidos")).toBe("Dados de aprovação inválidos");
   });
 
