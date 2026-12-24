@@ -435,11 +435,12 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
       op("concluir", "aB", { dados: {} }),
     ]);
     expect(r2.json.resultados.map((x: any) => x.ok)).toEqual([true, true, true]);
-    // Concluir de novo (reenvio de outro aparelho) não é erro; mexer depois de concluída é. Ajustado pela decisão N9: a
-    // resposta do checklist que chega depois da conclusão ENTRA (era 409); o resto (aqui o "Tudo OK") volta com quem concluiu
-    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("tudoOk", "aB", { equipamentoId: "eqC" })]);
-    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [false, 410]]);
-    expect(r3.json.resultados[1].erro).toMatch(/^Atividade concluída por você às \d\d:\d\d: o “Tudo normal” não entra mais\. Fotos e respostas do checklist entram\.$/);
+    // Concluir de novo (reenvio de outro aparelho) não é erro. 24/12: o "Tudo normal" que chega depois da conclusão entra,
+    // como a resposta (N9), e não apaga a Atenção; o que não é registro do equipamento volta com quem concluiu
+    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("tudoOk", "aB", { equipamentoId: "eqC" }), op("equipamento", "aB", { equipamentoId: "eqC", dados: { observacao: "x" } })]);
+    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [true, 200], [false, 410]]);
+    expect((await prisma.checklistResposta.findFirst({ where: { atividadeId: "aB", itemId: "i2" } })).status).toBe("ATENCAO");
+    expect(r3.json.resultados[2].erro).toMatch(/^Atividade concluída por você às \d\d:\d\d: a marcação do equipamento não entra mais\. Fotos e respostas do checklist entram\.$/);
   });
 
   it("áudio: tipo conferido pelos bytes (imagem disfarçada é recusada), servido como áudio só para a empresa; tirar o áudio", async () => {
