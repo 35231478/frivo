@@ -30,6 +30,7 @@ import { tiposPorNome } from "./tipos-mesmo-nome-server";
 import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
 import { detalharOrdens, listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
 import { listaDePrazos } from "./prazos-server";
+import { listaDeCustos, type LinhaCustoRelatorio } from "./veiculos-custo-server";
 import { listaDeUsos, listaDeVeiculos, type LinhaUsoRelatorio, type LinhaVeiculoRelatorio } from "./veiculos-server";
 
 /* ───────── os filtros da tela ───────── */
@@ -239,6 +240,7 @@ export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "prazos"; linhas: LinhaCumprimento[]; prazo: PrazoRelatado | null; resumo: ResumoCumprimento }
   | { tipo: "veiculos"; linhas: LinhaVeiculoRelatorio[] }
   | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number; km?: number | null }
+  | { tipo: "custos"; linhas: LinhaCustoRelatorio[]; valor: number }
   | { tipo: "despesas"; linhas: LinhaDespesaRelatorio[]; valor: number }
   | { tipo: "pmoc"; linhas: LinhaPmocRelatorio[] }
   | { tipo: "retornos"; linhas: LinhaRetornoRelatorio[] }
@@ -335,6 +337,10 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
     const { todos, horas, km, detalhar } = await listaDeUsos(ctx, r);
     const { linhas, ...resto } = cortar(todos);
     return { tipo: "usos", ...resto, horas, ...(km !== undefined && { km }), linhas: await detalhar(linhas) };
+  }
+  if (r.lista === "vei-custos") {
+    const { todos, valor } = await listaDeCustos(ctx, r);
+    return { tipo: "custos", ...cortar(todos), valor };
   }
   if (ehListaVeiculo(r.lista)) return { tipo: "veiculos", ...cortar(await listaDeVeiculos(ctx, r)) };
 
