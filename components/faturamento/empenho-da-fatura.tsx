@@ -44,7 +44,7 @@ export function EmpenhoDaFatura({ medicaoId, dados: d, travada }: { medicaoId: s
         {d.glosa > 0 && (
           <FormField label="Motivo da glosa" hint={`Glosa de ${formatarMoeda(d.glosa)} nesta fatura`} dica="Sai no documento da fatura, embaixo do desconto.">
             <div className="flex flex-col items-end gap-2">
-              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} disabled={travada} placeholder="Ex.: visita de março não realizada na unidade Centro" data-glosa-motivo />
+              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} disabled={travada} placeholder="Ex.: visita de março não realizada no local Centro" data-glosa-motivo />
               {motivo.trim() !== (d.glosaMotivo ?? "") && <Button size="sm" onClick={() => gravar("motivo", { glosaMotivo: motivo }, "Motivo da glosa salvo.")} loading={ocupado === "motivo"} data-salvar-glosa>Salvar o motivo</Button>}
             </div>
           </FormField>
