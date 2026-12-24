@@ -50,7 +50,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : "";
 
-  const [relatorios, contratos, planosTodos] = await Promise.all([
+  const [relatoriosLidos, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
       // SEG-11: a medição completa é o valor do serviço: só para quem tem "Ver valores"
       // Caçada PC5-9: o relatório da OS cancelada abre em "Documento cancelado": não entra na lista
@@ -58,7 +58,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
-        ordemServico: { select: { numero: true, descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
+        ordemServico: { select: { numero: true, dataConclusao: true, descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
       },
       orderBy: { criadoEm: "desc" }, take: LIMITE_RELATORIOS,
     }),
@@ -71,6 +71,10 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
     modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
   ]);
+
+  // A data é a do serviço (o relatório pode ser gerado dias depois), e a ordem segue a data mostrada
+  const relatorios = relatoriosLidos.map((r) => ({ ...r, dia: (r.tipo !== "MEDICAO" && r.ordemServico?.dataConclusao) || r.criadoEm }))
+    .sort((a, b) => b.dia.getTime() - a.dia.getTime());
 
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
@@ -109,7 +113,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
                   {/* Relatório único (d): o número é o da OS (o REL-n fica só no banco) */}
                   <span className="font-mono">{os?.numero ?? r.numero}</span>
                   {r.tipo !== "MEDICAO" && !local && os?.unidade && <span className="truncate">{os.unidade.nome}</span>}
-                  <span className="tabular-nums">{formatarData(r.criadoEm)}</span>
+                  <span className="tabular-nums">{formatarData(r.dia)}</span>
                 </span>
               }
               direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}

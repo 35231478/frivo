@@ -526,7 +526,7 @@ export default function NovaOrdemPage() {
           <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
             <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
           </FormField>
-          <FormField label="Observações">
+          <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
             <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
           </FormField>
         </FormSection>

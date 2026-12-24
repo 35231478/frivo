@@ -220,7 +220,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
           </>
         )}
 
-        <FormField label="Observação" name="observacoes">
+        <FormField label="Observação" name="observacoes" dica="Aparece no relatório que o cliente recebe.">
           <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} disabled={salvando} data-observacao-aceite />
         </FormField>
       </div>

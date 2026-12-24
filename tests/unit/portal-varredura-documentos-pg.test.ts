@@ -133,6 +133,17 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(lista).not.toContain("OS-299");
   });
 
+  it("Documentos: a data e a ordem são as do serviço, não as do dia em que o relatório foi gerado", async () => {
+    entrar();
+    await prisma.ordemServico.create({ data: { id: "osV", numero: "OS-150", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "unN", descricao: "Serviço", status: "CONCLUIDA", dataConclusao: new Date("2026-03-05T15:00:00Z") } });
+    await prisma.relatorioOs.create({ data: { id: "rV", empresaId: "e1", ordemServicoId: "osV", numero: "REL-9", tipo: "MANUTENCAO", mesReferencia: 3, anoReferencia: 2026, tokenPublico: "tok-rv" } });
+    const lista = await documentos();
+    const trecho = lista.slice(lista.indexOf('data-relatorio-portal="OS-150"'));
+    expect(trecho).toContain("05/03/2026");
+    // Gerado por último, mas o serviço é o mais antigo: fica no fim
+    expect(lista.indexOf("OS-150")).toBeGreaterThan(Math.max(lista.indexOf("OS-201"), lista.indexOf("OS-202")));
+  });
+
   it("Documentos: o contrato mostra o status; o suspenso não avisa que vence", async () => {
     entrar();
     const pilula = (html: string) => html.match(/data-status-contrato="([A-Z_]+)"[\s\S]*?<span class="[^"]*rounded-full[^"]*">([^<]+)<\/span>/)?.slice(1);
