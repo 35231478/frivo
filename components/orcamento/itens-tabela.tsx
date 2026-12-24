@@ -8,6 +8,8 @@ import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
 import { useState, useRef, useEffect, useId, useMemo, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
+import { noComputador } from "@/components/ui/padrao-janela";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { toast } from "@/components/ui/avisos";
@@ -316,6 +318,8 @@ function NomeDoItem({ valor, onChange, className, ...props }: { valor: string; o
   return (
     <textarea {...props} ref={ref} rows={1} value={valor}
       onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      // O Enter não quebra a linha do nome: segue para o próximo campo (components/ui/linhas-teclado)
+      data-enter-segue
       onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
       className={cn("block resize-none overflow-hidden", className)} />
   );
@@ -432,6 +436,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   }
   function adicionarDoCatalogo(c: CatalogoItem) {
     const novo = doCadastro(c);
+    // No computador, o foco segue para a quantidade do item escolhido (no celular, a pesquisa continua com o teclado)
+    if (noComputador()) focar.current = { id: novo.id, campo: "quantidade" };
     onChange([...itens, novo]);
     onAdicionadoDoCatalogo?.(novo, c);
   }
@@ -470,7 +476,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" {...LINHAS_TECLADO}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="section-title flex items-center gap-1.5">{titulo}{dica && <Dica texto={dica} rotulo={titulo} />}</h3>
         <div className={cn("text-sm", rotuloBusca && !itens.length && "hidden")}>
@@ -508,7 +514,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
             <FaixasAntes id={it.id} />
-            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha relative data-[cai=antes]:shadow-[inset_0_2px_0_0_theme(colors.acento.DEFAULT)] data-[cai=depois]:shadow-[inset_0_-2px_0_0_theme(colors.acento.DEFAULT)] gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <div role="row" data-item-linha {...linhaDoTeclado(!!it.descricao.trim())} data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha relative data-[cai=antes]:shadow-[inset_0_2px_0_0_theme(colors.acento.DEFAULT)] data-[cai=depois]:shadow-[inset_0_-2px_0_0_theme(colors.acento.DEFAULT)] gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 {!derivada && <AlcaDaLinha id={it.id} nome={partes.nome} />}
@@ -708,6 +714,15 @@ function BuscaCatalogo({
   /** O cadastro rápido aberto (o índice na lista) e o nome já digitado na busca */
   const [novo, setNovo] = useState<{ i: number; nome: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const caixaTexto = useRef<HTMLInputElement>(null);
+  // Pelas setas: os itens, "Usar sem cadastrar" e "Novo serviço/produto", na ordem da tela (-1 = nenhum destacado)
+  const listaRef = useRef<HTMLDivElement>(null);
+  const [ativo, setAtivo] = useState(-1);
+  const paradas = () => [...(listaRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+  useEffect(() => {
+    paradas().forEach((b, i) => b.toggleAttribute("data-opcao-ativa", i === ativo));
+    paradas()[ativo]?.scrollIntoView?.({ block: "nearest" });
+  });
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -743,19 +758,33 @@ function BuscaCatalogo({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
         <input
           type="text"
+          ref={caixaTexto}
+          data-nova-linha
+          role="combobox" aria-expanded={aberto} aria-autocomplete="list" autoComplete="off"
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
+          onChange={(e) => { setQuery(e.target.value); setAberto(true); setAtivo(-1); }}
           // Com erro, o foco que o salvar põe aqui não abre a lista: ela cobria a mensagem. O toque e a digitação abrem
           onFocus={() => { if (!erroId) setAberto(true); }}
           onClick={() => setAberto(true)}
           onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (onColar && /[\t\n]/.test(t.trim())) { e.preventDefault(); setAberto(false); onColar(t); } }}
           onKeyDown={(e) => {
-            // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
-            if (e.key === "Enter") {
+            // Enter dentro de um formulário não envia o formulário: escolhe o destacado ou o primeiro item achado (varredura 16/12, 2.4)
+            if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
               e.preventDefault();
+              const destacado = aberto ? paradas()[ativo] : undefined;
+              if (destacado) { setAtivo(-1); destacado.click(); return; }
               const primeiro = q ? filtrados[0] : undefined;
               if (primeiro) { onSelect(primeiro); setQuery(""); setAberto(false); }
-            } else if (e.key === "Escape") setAberto(false);
+            } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              if (!aberto) { setAberto(true); setAtivo(0); return; }
+              // Com algo digitado, o primeiro achado já é o do Enter: a seta parte dele
+              const n = paradas().length, de = ativo < 0 && q && filtrados.length ? 0 : ativo;
+              if (n) setAtivo(e.key === "ArrowDown" ? Math.min(de + 1, n - 1) : Math.max(de - 1, 0));
+            } else if (e.key === "Escape" && aberto) {
+              // Fecha só a lista: o Esc seguinte é da tela
+              e.preventDefault(); e.stopPropagation(); setAberto(false); setAtivo(-1);
+            } else if (e.key === "Tab") { setAberto(false); setAtivo(-1); }
           }}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -775,7 +804,7 @@ function BuscaCatalogo({
           </button>
         )}
         {aberto && (
-          <div className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover">
+          <div ref={listaRef} className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover [&_[data-opcao-ativa]]:bg-primary-50">
             {filtrados.length === 0 && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic">
                 {catalogo.length === 0 && cadastros.length === 1
@@ -803,7 +832,7 @@ function BuscaCatalogo({
                 )}
                 {cadastros.map((c, i) => (
                   <BotaoCadastroRapido key={c.entidade.singular} cadastro={c} semItens={catalogo.length === 0} variosCadastros={cadastros.length > 1}
-                    nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { setNovo({ i, nome }); setAberto(false); }} />
+                    nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { caixaTexto.current?.focus({ preventScroll: true }); setNovo({ i, nome }); setAberto(false); }} />
                 ))}
               </div>
             )}
