@@ -425,7 +425,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (Number.isInteger(mes) && mes >= 1 && mes <= 12) {
     const ano = anoBR(agora), [antes, depois] = ANOS_DE_CONTRATO;
     const inicios = Array.from({ length: antes + depois + 1 }, (_, i) => periodoDiaCivil(...diasDoMes(`${ano - antes + i}-${String(mes).padStart(2, "0")}`)!)!);
-    e.push({ OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] });
+    e.push({ OR: [
+      { reajusteDataBase: null, OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] },
+      { OR: inicios.map((reajusteDataBase) => ({ reajusteDataBase })) }, // contrato público: o mês da data-base
+    ] });
   }
   if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);

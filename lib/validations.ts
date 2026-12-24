@@ -136,6 +136,8 @@ const MSG_NOME_LONGO = `Use até ${NOME_CADASTRO_MAX} caracteres`;
 export const contatoClienteSchema = z.object({
   nome: z.string().min(2, "Nome do contato é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaNome),
   cargo: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional().transform(caixaNome),
+  /** A matrícula do servidor no órgão (contrato público). Sem o campo no corpo, nada muda */
+  matricula: z.string().trim().max(40, "Use até 40 caracteres").nullish().transform((v) => (v === "" ? null : v)),
   tipo: z.nativeEnum(TipoContato).default(TipoContato.OUTRO),
   telefone: z.string().optional(),
   whatsapp: z.string().optional(),
@@ -1347,7 +1349,7 @@ export const clienteContextoSchema = clienteSchema.pick({
   // Licitações › Execução: marcar o órgão já cadastrado como órgão público
   orgaoPublico: true,
 }).partial().strict();
-export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, telefone: true, email: true }).partial().strict();
+export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, matricula: true, telefone: true, email: true }).partial().strict();
 export const unidadeContextoSchema = unidadeSchema
   .pick({ nome: true, cep: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true }).partial().strict();
 export const equipamentoContextoSchema = equipamentoSchema

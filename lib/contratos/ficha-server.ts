@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { SELECT_CONTATO_ORGAO } from "@/lib/contratos/publico-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { CAMPOS_REGRA_ATENDIMENTO } from "@/lib/atendimento/prazo";
@@ -25,6 +26,9 @@ export const INCLUIR_CONTRATO = {
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
+  // Contrato público: quem fiscaliza e quem cuida do contrato no órgão
+  fiscal: { select: SELECT_CONTATO_ORGAO },
+  gestor: { select: SELECT_CONTATO_ORGAO },
   // Contratos PR2: a classificação e a conta de recebimento das cobranças, pelo nome
   categoriaFinanceira: { select: { nome: true } },
   centroCusto: { select: { nome: true } },
