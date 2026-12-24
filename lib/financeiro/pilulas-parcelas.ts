@@ -38,12 +38,12 @@ const valores = (r: Classificado, p: PilulaParcela): string[] => {
 
 /**
  * Os registros que passam pelas pílulas e a lista de cada uma, com os valores que existem antes dos filtros. `parte`
- * recebe o registro com rateio e a conta que devolve a parte marcada de um valor em reais; quando ela é zero, o
+ * recebe o registro com rateio e a conta que devolve a parte marcada de um valor em reais (`antes`: onde ele começa na conta); quando ela é zero, o
  * registro sai.
  */
 export function filtrarPelasPilulas<T extends Classificado>(
   registros: readonly T[], marcados: Readonly<Record<string, string[] | null>>, nomes: NomesDasPilulas,
-  parte: (r: T, doValor: (reais: number) => number) => T | null,
+  parte: (r: T, doValor: (reais: number, antes?: number) => number) => T | null,
   o: { quais?: readonly PilulaParcela[]; titulos?: Partial<Record<PilulaParcela, string>> } = {},
 ): { registros: T[]; filtros: FiltroMontado[] } {
   const filtros: FiltroMontado[] = [], ativos: [PilulaParcela, Set<string>][] = [];
@@ -67,7 +67,7 @@ export function filtrarPelasPilulas<T extends Classificado>(
     filtros,
     registros: registros.filter((r) => ativos.every(([p, set]) => valores(r, p).some((v) => set.has(v)))).flatMap((r) => {
       if (!r.rateio || !temRateio(r.rateio) || !temFiltroDeClassificacao(classificacao)) return [r];
-      const nova = parte(r, (v) => parteFiltrada(v, r.rateio, classificacao));
+      const nova = parte(r, (v, antes) => parteFiltrada(v, r.rateio, classificacao, false, antes));
       return nova ? [nova] : [];
     }),
   };

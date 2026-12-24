@@ -151,10 +151,13 @@ describe("jornada do colaborador", () => {
   });
 
   it("salvar sem mexer mantém a jornada; a hora alterada vai para o servidor como HH:mm", async () => {
-    const { saida } = await abrir();
+    await abrir();
     await salvar();
     expect(enviados[0].url).toBe("/api/tecnicos/t1");
     expect([faixa1(0).entrada, faixa1(0).saida, faixa1(0).dias]).toEqual(["08:00", "17:48", ["SEG", "TER"]]);
+    // Salvo, a tela sai: a mudança é numa abertura nova
+    act(() => root.unmount()); document.body.innerHTML = "";
+    const { saida } = await abrir();
     await digitar(saida, "1830");
     await salvar();
     expect([faixa1(1).entrada, faixa1(1).saida]).toEqual(["08:00", "18:30"]);

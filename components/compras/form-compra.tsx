@@ -50,6 +50,7 @@ import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ItemForm {
   _k: string; id: string | null; produtoId: string; descricao: string; quantidade: string; unidade: string; valor: number | null;
@@ -129,7 +130,7 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
   const [observacao, setObservacao] = useState(de?.observacao ?? "");
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
   const [arquivos, setArquivos] = useState<File[]>([]);
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [notas, setNotas] = useState(pedido?.notas ?? []);
   /** Compra nova: a nota já lançada que ela atende. Liga ao salvar; a entrada e as contas são as da nota */
   const [nota, setNota] = useState<NotaDisponivel | null>(null);
@@ -233,9 +234,9 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
   async function salvar() {
     const d = dados();
     if (!erros.validar(faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro))) return;
+    if (!comecar()) return;
     // Compra nova com comprador: o aviso dele abre no WhatsApp (a aba nasce no clique, senão o navegador bloqueia)
     const aba = !editando && !cancelada && compradorId ? abaPendente() : null;
-    setSalvando(true);
     try {
       const res = editando ? await gravarConferindoMudanca(`/api/pedidos-compra/${pedido.id}`, { ...d, versao: pedido.versao })
         : await enviarConferindoRepetida("/api/pedidos-compra", {
@@ -248,9 +249,9 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
       toast(soMotivo ? "Compra cancelada." : "Compra salva.");
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
-      marcarFormularioSalvo();
+      vaiSair();
       if (telaCheia) telaCheia.voltar({ salvo: true }); else { router.push("/compras/pedidos"); router.refresh(); }
-    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const opcoesComprador = compradores && de?.comprador && !compradores.some((x) => x.id === de.comprador!.id)
