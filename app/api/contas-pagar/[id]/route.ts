@@ -306,14 +306,15 @@ async function editar(req: NextRequest, { params }: Params) {
       },
     });
     if (linhasNovas) await gravarRateioPagar(tx, { empresaId, contaId: id, linhas: linhasNovas });
+    // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
+    if (mudaPix) await registrarEventoCP({
+      empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
+      detalhe: `Chave Pix: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`,
+    }, tx);
     // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
     await registrarEventoCP({
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
-      detalhe: [
-        oQueMudou(existente, d, { categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
-        // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
-        ...(mudaPix ? [`Chave Pix: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`] : []),
-      ].filter(Boolean).join("; "),
+      detalhe: oQueMudou(existente, d, { categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
     }, tx);
   }));
   try { await gravar(); } catch (e) {
