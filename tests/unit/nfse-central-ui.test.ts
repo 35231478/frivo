@@ -546,6 +546,7 @@ describe("a nota em tela própria", () => {
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["pdf", "xml", "origem"]);
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect(txt($("[data-gaveta-rps]", document.body))).toBe("RPS77 · série 1");
+    expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
   it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
@@ -573,6 +574,7 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-nota]", document.body)).toBeTruthy();
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reconsultar", "origem"]);
+    expect(txt($("[data-gaveta-sem-resposta]", document.body))).toBe("A prefeitura ainda não respondeu. O Frivo consulta todo dia: não emita outra nota no lugar desta.");
   });
 });
 
