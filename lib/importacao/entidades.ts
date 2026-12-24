@@ -99,6 +99,23 @@ function lerEmails(v: Celula, erros: string[]): { email?: string; outros: string
   if (!email || ![email, ...outros].every((e) => EMAIL.test(e))) { erros.push(`email: “${t}” não é um e-mail válido.`); return { outros: [] }; }
   return { email, outros };
 }
+/** "41 98877-1006 / 41 98877-1007" na mesma célula são dois telefones; um só, ou o que não é telefone, volta inteiro */
+function lerFones(v: Celula): string[] {
+  const t = texto(v);
+  if (!t) return [];
+  const partes = t.split(/\s*[/;|]\s*|\s+(?:e|ou)\s+/i).filter(Boolean);
+  return partes.length > 1 && partes.every((p) => { const n = digitos(p).length; return n >= 8 && n <= 13; }) ? partes : [t];
+}
+/** Celular e telefone do cadastro: o segundo número da célula ocupa o campo vazio; o que sobrar vai para as observações */
+function separarFones(cel: Celula, tel: Celula): { celular?: string; telefone?: string; outros: string[] } {
+  const [celular, ...sobraCel] = lerFones(cel);
+  const [telefone, ...sobraTel] = lerFones(tel);
+  // Fixo não ocupa o campo do celular (é o do WhatsApp)
+  const i = celular ? -1 : sobraTel.findIndex((f) => /9\d{8}$/.test(digitos(f)));
+  const movel = i < 0 ? undefined : sobraTel.splice(i, 1)[0];
+  const outros = [...sobraCel, ...sobraTel];
+  return { celular: celular ?? movel, telefone: telefone ?? outros.shift(), outros };
+}
 /** Os outros e-mails da célula: nas observações do cadastro novo (o que já existe não muda) e no aviso da linha */
 function guardarOutrosEmails(outros: string[], existe: boolean, observacoes: string | undefined, avisos: string[]): string | undefined {
   if (!outros.length) return observacoes;
@@ -243,8 +260,8 @@ const COLUNA_PERFIL = (quem: "cliente" | "fornecedor"): ColunaImportacao => ({
 });
 
 const clientes: DefImportacao = {
-  entidade: "clientes", singular: "cliente", plural: "clientes", chaveDescricao: "id_sistema ou CNPJ/CPF; sem documento, o nome",
-  avisoPrevia: "Cada cliente novo (e cada cliente sem nenhuma unidade) ganha a unidade “Principal” com o endereço dele. Outras unidades e os contatos entram pelas planilhas de unidades e de contatos.",
+  entidade: "clientes", singular: "cliente", plural: "clientes", chaveDescricao: "CNPJ/CPF ou, sem documento, nome",
+  avisoPrevia: "Cada cliente sem local ganha o local “Principal”, com o endereço dele. Outros locais e os contatos têm planilha própria.",
   colunas: [
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Razão social ou nome completo", exemplo: "Hospital Santa Clara Ltda", apelidos: ["razao_social", "nome_razao_social", "cliente", "nome_do_cliente", "nome_cliente"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF, com ou sem pontuação. Chave para não duplicar; sem ele, vale o nome.", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
@@ -252,8 +269,8 @@ const clientes: DefImportacao = {
     { chave: "tipo_pessoa", titulo: "tipo_pessoa", ajuda: "Vazio = pelo documento (CPF = física, CNPJ = jurídica)", exemplo: "Jurídica", opcoes: ["Física", "Jurídica"], apelidos: ["tipo", "pessoa", "tipo_de_pessoa", "pessoa_fisica_juridica"] },
     { chave: "inscricao_estadual", titulo: "inscricao_estadual", ajuda: "Inscrição estadual", exemplo: "", apelidos: ["ie"] },
     { chave: "email", titulo: "email", ajuda: "E-mail principal", exemplo: "financeiro@santaclara.com.br", apelidos: ["e_mail"] },
-    { chave: "telefone", titulo: "telefone", ajuda: "Telefone fixo", exemplo: "(31) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1"] },
-    { chave: "celular", titulo: "celular", ajuda: "Celular / WhatsApp", exemplo: "(31) 99999-0000", apelidos: ["whatsapp", "telefone_celular", "celular_1", "telefone_2"] },
+    { chave: "telefone", titulo: "telefone", ajuda: "Telefone fixo", exemplo: "(31) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1", "tel"] },
+    { chave: "celular", titulo: "celular", ajuda: "Celular / WhatsApp", exemplo: "(31) 99999-0000", apelidos: ["whatsapp", "telefone_celular", "celular_1", "telefone_2", "whats", "whats_app", "zap", "cel", "numero_do_whatsapp", "celular_whatsapp"] },
     { chave: "contato", titulo: "contato", ajuda: "Pessoa de contato", exemplo: "Maria (compras)", apelidos: ["responsavel"] },
     { chave: "cep", titulo: "cep", ajuda: "CEP (8 dígitos)", exemplo: "30140-000" },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "Av. Afonso Pena", apelidos: ["logradouro", "rua"] },
@@ -271,7 +288,7 @@ const clientes: DefImportacao = {
   colunasLidas: [COLUNA_PERFIL("cliente"), COLUNA_SITUACAO],
   linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("cliente")],
-  msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
+  msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como local desse cliente (planilha de locais).`,
   exportar: (c, refs) => ({
     nome: txt(c.nome), cnpj_cpf: formatarDocumento(txt(c.cpfCnpj)), nome_fantasia: txt(c.nomeFantasia),
     tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : "",
@@ -323,7 +340,10 @@ const clientes: DefImportacao = {
     const avisos = homonimo
       ? [`Já existe o cliente “${homonimo.split("|")[0]}” com outro CNPJ/CPF (${homonimo.split("|")[1]}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`]
       : [];
-    const observacoes = guardarOutrosEmails(outros, existe, pLivre(texto(v.observacoes)), avisos);
+    const comEmails = guardarOutrosEmails(outros, existe, pLivre(texto(v.observacoes)), avisos);
+    const fones = separarFones(v.celular, v.telefone);
+    if (fones.outros.length) avisos.push(`celular: ficam dois números. ${existe ? "Fora do cadastro" : "Nas observações"}: ${fones.outros.join(", ")}.`);
+    const observacoes = fones.outros.length && !existe ? [comEmails, `Outros telefones: ${fones.outros.join(", ")}`].filter(Boolean).join("\n") : comEmails;
     if (!existe && inativoNaOrigem(v)) avisos.push(AVISO_INATIVO);
     return {
       ok: true, rotulo, chaves,
@@ -331,7 +351,7 @@ const clientes: DefImportacao = {
       dados: {
         nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
-        email: email ? padronizarEmail(email) : undefined, telefone: texto(v.telefone), celular: texto(v.celular), contato: pNome(texto(v.contato)),
+        email: email ? padronizarEmail(email) : undefined, telefone: fones.telefone, celular: fones.celular, contato: pNome(texto(v.contato)),
         cep,
         endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf.valor, segmento: seg.valor, origem: ori.valor, tabelaPrecoId: tab.valor,
@@ -406,12 +426,12 @@ function umPrincipalPorCliente(rotulo: string) {
 }
 
 const unidades: DefImportacao = {
-  entidade: "unidades", singular: "unidade", plural: "unidades", feminino: true, chaveDescricao: "id_sistema ou nome da unidade no mesmo cliente",
-  avisoPrevia: "Marcar uma unidade como principal tira a marcação da principal anterior do mesmo cliente.",
+  entidade: "unidades", singular: "local", plural: "locais", chaveDescricao: "nome do local no mesmo cliente",
+  avisoPrevia: "Marcar um local como principal tira a marcação do anterior do mesmo cliente.",
   colunas: [
     COLUNA_CLIENTE,
-    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome da unidade (local de atendimento). Mesmo nome no mesmo cliente = atualiza. A unidade criada junto com o cliente se chama “Principal”.", exemplo: "Bloco Cirúrgico", apelidos: ["unidade", "nome_unidade", "local", "filial", "nome_do_local"] },
-    { chave: "principal", titulo: "principal", ajuda: "Sim = vira o endereço principal do cliente (só um por cliente; a anterior deixa de ser). Não ou vazio = não muda — o cliente nunca fica sem endereço principal.", exemplo: "Não", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["e_principal", "endereco_principal"] },
+    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do local. Mesmo nome no mesmo cliente = atualiza. O local criado junto com o cliente se chama “Principal”.", exemplo: "Bloco Cirúrgico", apelidos: ["unidade", "nome_unidade", "local", "filial", "nome_do_local"] },
+    { chave: "principal", titulo: "principal", ajuda: "Sim = vira o endereço principal do cliente (só um por cliente; o anterior deixa de ser). Não ou vazio = não muda — o cliente nunca fica sem endereço principal.", exemplo: "Não", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["e_principal", "endereco_principal"] },
     { chave: "cep", titulo: "cep", ajuda: "CEP (8 dígitos)", exemplo: "30140-000" },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "Rua das Acácias", apelidos: ["logradouro", "rua"] },
     { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "140", apelidos: ["n", "num"] },
@@ -419,13 +439,13 @@ const unidades: DefImportacao = {
     { chave: "bairro", titulo: "bairro", ajuda: "Bairro", exemplo: "Centro" },
     { chave: "cidade", titulo: "cidade", ajuda: "Cidade", exemplo: "Belo Horizonte", apelidos: ["municipio"] },
     { chave: "estado", titulo: "estado", ajuda: "UF (sigla)", exemplo: "MG", opcoes: UFS, apelidos: ["uf"] },
-    { chave: "telefone", titulo: "telefone", ajuda: "Telefone da unidade", exemplo: "(31) 3222-1000", apelidos: ["fone"] },
+    { chave: "telefone", titulo: "telefone", ajuda: "Telefone do local", exemplo: "(31) 3222-1000", apelidos: ["fone"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações (acesso, portaria, horário…)", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
   linhaIgualFora: true,
-  chavesQueExistem: [chaveIdQueExiste("unidade", true)],
-  conferirPlanilha: umPrincipalPorCliente("a unidade"),
+  chavesQueExistem: [chaveIdQueExiste("local")],
+  conferirPlanilha: umPrincipalPorCliente("o local"),
   exportar: (u) => ({
     cnpj_cpf: chaveDoClienteNaPlanilha(u.cliente as { cpfCnpj?: string; nome?: string } | undefined), nome: txt(u.nome), principal: u.principal ? "Sim" : "Não",
     cep: txt(u.cep), endereco: txt(u.logradouro), numero: txt(u.numero), complemento: txt(u.complemento), bairro: txt(u.bairro),
@@ -440,7 +460,7 @@ const unidades: DefImportacao = {
     const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
     // id_sistema de uma unidade de OUTRO cliente: não move unidade de cliente
     if (id && clienteId && ctx.mapas?.unidadeDoCliente?.has(id) && ctx.mapas.unidadeDoCliente.get(id) !== clienteId)
-      erros.push(`id_sistema “${id}” é de uma unidade de outro cliente. Uma unidade não muda de cliente pela planilha.`);
+      erros.push(`id_sistema “${id}” é de um local de outro cliente. O local não muda de cliente pela planilha.`);
     const principal = lerPrincipal(v.principal, erros);
     const uf = opcao(v.estado, OPCOES_UF, "estado");
     const cep = lerCep(v.cep, uf.valor, erros);

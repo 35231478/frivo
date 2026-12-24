@@ -245,7 +245,7 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     expect(por(3).muda).toBe("Muda: e-mail (certo@hotel.exemplo → b@x.com).");
     expect(previa.resumo.avisos).toBe(2); // o Hotel (mexido no Frivo) e a Escola do CNPJ corrigido; "o que muda" não é aviso
     expect(por(4)).toMatchObject({ status: "fora", erros: ["Já está igual no Frivo: nada muda."] });
-    expect(por(5).erros[0]).toBe("Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).");
+    expect(por(5).erros[0]).toBe("Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como local desse cliente (planilha de locais).");
     expect(por(6)).toMatchObject({ status: "criar" }); // decisão de 22/12 (#1384): o cliente sem documento entra, pelo nome
     expect(por(7)).toMatchObject({ status: "criar", avisos: [`Já existe o cliente “Escola Fictícia C” com outro CNPJ/CPF (${CNPJ_C}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`] });
     expect(por(8)).toMatchObject({ status: "criar" });
