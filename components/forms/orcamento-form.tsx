@@ -70,6 +70,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -466,7 +467,7 @@ export function OrcamentoForm({
 
   // ERRO NO CAMPO: cada erro no campo dele (cliente, linhas da tabela, valor mensal, motivo); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // A tabela de preços do cliente (ou nenhuma = catálogo geral). Trocar o cliente busca de novo: a tabela
   // (ou a ausência dela) é sempre a do cliente escolhido agora. `tabelaInativa`: ligada mas inativa (valem os preços
   // padrão, e a tela avisa). `tabelaDoClienteId`: decide o que a busca oferece (lib/precos/catalogo-cliente)
@@ -848,10 +849,11 @@ export function OrcamentoForm({
       });
     }
 
-    setSalvando(true);
+    if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
     const seguir = (registro: string, comAviso = false) => {
+      vaiSair();
       if (!comAviso && aoImprimir) return void window.location.replace(aoImprimir);
       if (!comAviso && seguinte === "outra") return void window.location.replace(modoVenda === "ORCAMENTO" ? "/orcamentos/novo" : `/orcamentos/novo?venda=${ehAvulsa ? "avulsa" : "recorrente"}`);
       abrirFichaCriada(registro, { substituir: true });
@@ -919,7 +921,7 @@ export function OrcamentoForm({
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 

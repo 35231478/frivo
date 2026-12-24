@@ -39,6 +39,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
 import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
@@ -69,7 +70,7 @@ export default function NovaOrdemPage() {
   const [carregandoUnidades, setCarregandoUnidades] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (cliente, data/hora, quem executa, descrição); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [form, setForm] = useState({
     prioridade: "NORMAL", descricao: "", unidadeId: "", contratoId: "",
     prazoExecucao: "", observacoes: "",
@@ -243,7 +244,7 @@ export default function NovaOrdemPage() {
 
 
   async function salvar() {
-    if (criada) { router.push(`/ordens/${criada.id}`); return; }
+    if (criada) { vaiSair(); router.push(`/ordens/${criada.id}`); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
@@ -268,7 +269,7 @@ export default function NovaOrdemPage() {
       raizRef.current?.querySelector(`[data-visita-nova="${primeiraComErro + 2}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const res = await fetch("/api/ordens", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -295,8 +296,9 @@ export default function NovaOrdemPage() {
         // O que não subiu fica na tela, com o motivo e o "Tentar de novo"
         if (await enviarPara(os.id, arquivos)) return;
       }
+      vaiSair();
       router.push(`/ordens/${os.id}`);
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam

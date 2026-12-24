@@ -13,6 +13,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const COR_MEDICAO: Record<string, string> = {
   RASCUNHO: "bg-surface-linha text-ink-muted",
@@ -64,7 +65,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     : materiaisCampo === "A_PARTE" ? "Nada a medir nesta OS: o material de campo é faturado à parte, na aba Produtos."
       : "Nada a medir nesta OS: o material de campo entra na medição do mês do contrato.";
   const [medicoes] = useState(iniciais);
-  const [gerando, setGerando] = useState(false);
+  const { salvando: gerando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [erro, setErro] = useState("");
 
   // Orçamento de ponta a ponta (22/12): os itens pelo preço que o cliente aprovou (desconto e ISS do orçamento de
@@ -90,14 +91,16 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     && faturamento.faturas.length === 0 && pode("financeiro", "medicoes");
 
   async function gerarMedicao() {
-    setErro(""); setGerando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
+      vaiSair();
       router.push(`/financeiro/faturas/${data.id}`);
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   return (

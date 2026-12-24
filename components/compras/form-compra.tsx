@@ -46,6 +46,7 @@ import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCo
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/lib/compras/recorrencia";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ItemForm {
   _k: string; id: string | null; produtoId: string; descricao: string; quantidade: string; unidade: string; valor: number | null;
@@ -121,7 +122,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
   const [observacao, setObservacao] = useState(de?.observacao ?? "");
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
   const [arquivos, setArquivos] = useState<File[]>([]);
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [notas, setNotas] = useState(pedido?.notas ?? []);
 
   const linhas = useMemo(() => itens.filter((i, k) => i.descricao.trim() || i.produtoId || k === 0)
@@ -207,9 +208,9 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
   async function salvar() {
     const d = dados();
     if (!erros.validar(faltaNaCompra({ ...d, custos, gerarFinanceiro: pagamento.gerar }, chaveHojeBR(), temFinanceiro))) return;
+    if (!comecar()) return;
     // Compra nova com comprador: o aviso dele abre no WhatsApp (a aba nasce no clique, senão o navegador bloqueia)
     const aba = !editando && compradorId ? abaPendente() : null;
-    setSalvando(true);
     try {
       const res = editando ? await gravarConferindoMudanca(`/api/pedidos-compra/${pedido.id}`, { ...d, versao: pedido.versao })
         : await enviarConferindoRepetida("/api/pedidos-compra", {
@@ -222,9 +223,9 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
       toast(cancelada ? "Compra cancelada." : "Compra salva.");
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
-      marcarFormularioSalvo();
+      vaiSair();
       if (telaCheia) telaCheia.voltar({ salvo: true }); else router.push("/compras/pedidos");
-    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const opcoesComprador = compradores && de?.comprador && !compradores.some((x) => x.id === de.comprador!.id)

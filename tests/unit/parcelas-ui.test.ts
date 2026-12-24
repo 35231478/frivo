@@ -328,15 +328,18 @@ describe("Nova receita e Faturar", () => {
   it("Nova receita: salvar em 2x manda competência, código e parcelas; \"Salvar e nova em branco\" fica na tela e limpa", async () => {
     respostas["GET /api/cadastros/categorias-financeiras"] = { status: 200, corpo: [{ id: "cat1", nome: "Serviços avulsos", cor: "#0E7490", ativo: true }] };
     const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
-    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
-    await act(async () => { $<HTMLInputElement>('input[aria-label="Pesquisar cliente"]')!.focus(); });
-    await esperar();
-    await clicar($$("[role=option]").find((o) => txt(o).includes("Hospital Santa Luzia")) ?? null);
-    await digitar($('[data-campo-nome="descricao"] input'), "Manutenção corretiva");
-    await digitar($("[data-input-dinheiro]"), "1500");
-    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
-    await clicar($('[data-opcao="cat1"]'));
-    await digitar($('[data-campo-nome="codigoReferencia"] input'), "PC-4471");
+    const preencher = async () => {
+      await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
+      await act(async () => { $<HTMLInputElement>('input[aria-label="Pesquisar cliente"]')!.focus(); });
+      await esperar();
+      await clicar($$("[role=option]").find((o) => txt(o).includes("Hospital Santa Luzia")) ?? null);
+      await digitar($('[data-campo-nome="descricao"] input'), "Manutenção corretiva");
+      await digitar($("[data-input-dinheiro]"), "1500");
+      await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+      await clicar($('[data-opcao="cat1"]'));
+      await digitar($('[data-campo-nome="codigoReferencia"] input'), "PC-4471");
+    };
+    await preencher();
     await escolher($("[data-parcelamento]"), "2");
     await clicar($("[data-salvar]"));
     const corpo = enviados("POST")[0].corpo;
@@ -348,8 +351,9 @@ describe("Nova receita e Faturar", () => {
     expect(avisos.toast).toHaveBeenCalledWith("2 parcelas criadas.");
     expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber");
 
+    // Salvo, a tela sai: a outra receita é numa abertura nova
     nav.push.mockClear(); avisos.toast.mockClear();
-    await escolher($("[data-parcelamento]"), "AVISTA");
+    await preencher();
     await clicar($("[data-salvar-mais]"));
     await clicar($('[data-menu-acoes] [data-item="salvar-nova"]'));
     const segunda = enviados("POST")[1].corpo;
@@ -380,6 +384,7 @@ describe("Nova receita e Faturar", () => {
     expect(enviados("POST")[0].corpo).toBeNull();
     expect(avisos.toast).toHaveBeenCalledWith("Fatura 2026-0012 criada.", "sucesso");
     avisos.toast.mockClear(); chamadas.length = 0;
+    await montar(createElement(BotaoFaturar, { url: "/api/orcamentos/orc1/faturar", origem: "orçamento", fatura: null, valor: 3000, itens: 1, podeFaturar: true, podeVer: true }));
     respostas["POST /api/orcamentos/"] = { status: 201, corpo: { id: "m9", numero: "MED-2026-0012", rotulo: "Fatura 2026-0012", jaExistia: false, avisoParcelas: "Fatura criada sem parcelar: X" } };
     await escolher($("[data-faturar-parcelas]"), "2");
     await clicar($("[data-faturar]"));

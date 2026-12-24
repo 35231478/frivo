@@ -50,6 +50,7 @@ import {
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
   type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 /** Os dias do "Cobrar sempre no": 1º … 31º dia do mês */
 const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));
@@ -306,7 +307,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const cfg = umaConta ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Na página (Nova receita/despesa, Editar), o Esc é o Voltar, como no Conta Azul: com alteração, o aviso de sair da
   // página (ProtegerSaida) pergunta "Descartar edições?"; sem, sai. Com uma janela, menu ou lista aberta, o Esc é dela.
   // Empilhado no detalhe (noPainel), o Esc é da camada do painel
@@ -535,6 +536,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
   /** Salvo: a tela de onde a pessoa veio (na tela cheia) ou a lista, já com a conta nova */
   function sairDepoisDeSalvar() {
+    vaiSair();
     // A fila do Importar com ajuda da IA vive na memória da aba: só o push (o refresh logo depois venceria o push
     // para uma página que não estava pré-carregada, e a tela ficava na Nova)
     if (voltarPara) { router.push(voltarPara); return; }
@@ -544,11 +546,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }
 
   async function salvar(depois: Depois) {
-    if (salvando || !validar()) return;
-    setSalvando(true);
-    if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
+    if (salvando || !validar() || !comecar()) return;
+    if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { terminar(); return; }
     if (edicao) {
-      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
       return;
     }
     try {
@@ -598,7 +599,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   // ── Os campos do primeiro bloco: a Nova e o Editar os arrumam em linhas diferentes (como no Conta Azul) ──
@@ -678,7 +679,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             ) : (
             <div className="inline-flex" data-salvar-dividido>
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
-              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
+              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false} desabilitado={salvando}
                 gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
                 classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
                 {(fechar) => (
