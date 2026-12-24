@@ -7,8 +7,8 @@ import { contratoAvisoDiasSchema, diasAvisoContrato } from "@/lib/contratos/reno
 /**
  * CONTRATOS da empresa da sessão (proposta 5.4, CT-03): quantos dias antes do fim da vigência o contrato aparece como
  * "vencendo". GET: quem vê contratos ou Configurações. PUT: Configurações › gerenciar.
- * O campo na tela de Configurações é pedido à sessão Configurações; esta rota já grava e valida
- * (a tela geral de Configurações não sobrescreve este campo).
+ * O campo fica em Configurações › Orçamentos e propostas (components/config/contrato-aviso-config); a tela geral de
+ * Configurações não sobrescreve este campo.
  */
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["contratos", "visualizar"], ["configuracoes", "visualizar"]]);

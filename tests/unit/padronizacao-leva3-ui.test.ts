@@ -500,7 +500,7 @@ describe("Banco Inter (gaveta de Integrações bancárias)", () => {
     expect($("[data-gerar-webhook]")).toBeNull();
     expect($<HTMLFieldSetElement>("[data-gaveta-inter] fieldset")!.disabled).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    expect(txt($("[data-aviso-sandbox]"))).toBe("Sandbox");
+    expect(txt($("[data-aviso-sandbox]"))).toBe("Teste");
     expect(gravacoes()).toEqual([]);
   });
 

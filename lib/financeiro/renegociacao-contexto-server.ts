@@ -25,7 +25,7 @@ export async function contextoDaRenegociacao(empresaId: string, clienteId: strin
     boleto: { bloqueio, multaPercentual: encargos.multaPercentual, jurosPercentualMes: encargos.jurosPercentualMes },
     /** Por que o lembrete não sai (null = sai) */
     semLembrete: !emailAtivo ? "O e-mail da empresa não está configurado." : !cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail (cadastro do cliente)."
-      : !cliente.reguaCobrancaAtiva ? "O cliente está fora dos lembretes automáticos (Configurar cobranças)." : emails.length ? null : "O cliente não tem e-mail de cobrança.",
+      : !cliente.reguaCobrancaAtiva ? "O cliente está fora dos lembretes automáticos (Configurações › Régua de cobrança)." : emails.length ? null : "O cliente não tem e-mail de cobrança.",
   };
 }
 export type ContextoRenegociacao = Awaited<ReturnType<typeof contextoDaRenegociacao>>;
