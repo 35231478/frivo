@@ -71,6 +71,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/pedidos-compra/[id]/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
   "app/api/portal/pedidos-compra/[id]/anexo/route.ts": { usa: ['sessao.user.papel === "LOCAL"'], por: "só Administrador" },
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
+  "app/api/portal/definir-senha/novo-convite/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/esqueci-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/senha/route.ts": { usa: [], por: "a senha do próprio contato" },
   // Pessoas no portal (#607, item c): só o Administrador (podeGerirPessoas), e só os Usuários de local do próprio cliente

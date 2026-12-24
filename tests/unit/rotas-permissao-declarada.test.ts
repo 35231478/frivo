@@ -46,6 +46,7 @@ const SEM_PERMISSAO: Record<string, string> = {
   "/api/auth/*": "entrada no sistema",
   "/api/portal-auth/*": "entrada no portal do cliente",
   "/api/portal/definir-senha": "entrada no portal, por token",
+  "/api/portal/definir-senha/novo-convite": "entrada no portal, por token",
   "/api/portal/esqueci-senha": "entrada no portal",
   "/api/publico/*": "link público, por token",
   "/api/qr/[token]/chamado": "chamado pelo QR code, por token",
