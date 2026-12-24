@@ -191,6 +191,17 @@ describe.skipIf(!URL_PG)("Conciliação como no Conta Azul, lote 2 (PostgreSQL r
     expect(await prisma.extratoItem.findUnique({ where: { id: arq.linhas[0].id } })).toMatchObject({ situacao: "PENDENTE", arquivadoMotivo: null });
   });
 
+  it("o PIX devolvido e o pagamento estornado ficam pendentes, com o par sugerido: nada entra sozinho", async () => {
+    await receber("RD", 155, "2026-12-17"); await pagar("PD", 91, "2026-12-17"); await receber("RN", 156, "2026-12-17");
+    const r = await importar("c4", [
+      ["D1", "2026-12-17", 155, "PIX RD"], ["D2", "2026-12-18", -155, "PIX DEVOLVIDO RD"],
+      ["D3", "2026-12-17", -91, "PIX PD"], ["D4", "2026-12-18", 91, "ESTORNO PIX PD"], ["D5", "2026-12-17", 156, "PIX RN"],
+    ]);
+    expect(r.json).toMatchObject({ novos: 5, conciliados: 1 });
+    expect(await Promise.all(["D1", "D2", "D3", "D4", "D5"].map(situacao))).toEqual(["PENDENTE", "PENDENTE", "PENDENTE", "PENDENTE", "CONCILIADO"]);
+    expect((await prisma.contaReceber.findUnique({ where: { id: "RD" } })).status).toBe("A_RECEBER");
+  });
+
   it("a repetida que volta no arquivo seguinte não leva junto a cobrança igual e verdadeira", async () => {
     expect((await importar("c4", [["G1", "2026-12-15", -8, "PEDAGIO"]])).json).toMatchObject({ novos: 1, arquivados: 0 });
     expect((await importar("c4", [["G2", "2026-12-15", -8, "PEDAGIO"]])).json).toMatchObject({ novos: 0, arquivados: 1 });
