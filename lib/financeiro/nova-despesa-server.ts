@@ -31,6 +31,9 @@ export interface EntradaNovaDespesa {
   centroCustoId?: string | null;
   projetoId?: string | null;
   codigoReferencia?: string | null;
+  /** Lidos do documento (Importações): o boleto, já conferido, e a chave da NF-e */
+  boleto?: { linhaDigitavel: string; codigoBarrasBoleto: string } | null;
+  chaveNfe?: string | null;
   /** Financeiro › Histórico: quem adicionou */
   criadoPorId?: string | null;
 }
@@ -62,6 +65,8 @@ export function dadosDaNovaDespesa(empresaId: string, numero: string, e: Entrada
     dataCompetencia: e.dataCompetencia ? new Date(e.dataCompetencia.slice(0, 10)) : null,
     codigoReferencia: e.codigoReferencia || null,
     criadoPorId: e.criadoPorId ?? null,
+    ...e.boleto,
+    ...(e.chaveNfe && { chaveNfe: e.chaveNfe }),
   };
 }
 
