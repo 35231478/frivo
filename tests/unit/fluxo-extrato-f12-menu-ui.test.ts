@@ -116,13 +116,13 @@ describe("24/12: Despesas de campo no menu de quem só as aprova", () => {
     expect(ordem()).toContain("Contas a pagar");
     expect(ordem()).not.toContain("Agenda");
   });
-  it("o Supervisor pronto não tem o item: a permissão nasce desligada", () => {
+  it("o Supervisor pronto tem o item em Equipes, no Operacional, sem o Financeiro", () => {
     montar(PRESETS.SUPERVISOR);
-    expect(ordem()).not.toContain("Despesas de campo");
-  });
-  it("com a permissão ligada pelo dono, o item fica em Equipes, no Operacional", () => {
-    montar({ ...PRESETS.SUPERVISOR, equipes: { ...PRESETS.SUPERVISOR.equipes, aprovarDespesas: true } });
     expect(ordem()).toContain("Despesas de campo");
     expect(ordem()).not.toContain("Contas a pagar");
+  });
+  it("o perfil gravado antes, sem a permissão, não tem o item", () => {
+    montar({ ...PRESETS.SUPERVISOR, equipes: { ...PRESETS.SUPERVISOR.equipes, aprovarDespesas: false } });
+    expect(ordem()).not.toContain("Despesas de campo");
   });
 });

@@ -8,6 +8,7 @@ import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido, separarPorLista } from "@/lib/financeiro/extrato-acoes";
 import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
 import { recusaFolha, recusaFolhaDoPagamento } from "@/lib/financeiro/sigilo-folha-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 /**
  * Ações em lote do extrato (POST /api/financeiro/extrato/lote, PR F5). A permissão é a do extrato (Fluxo de caixa);
@@ -49,10 +50,7 @@ export async function POST(req: NextRequest) {
       acao: d.acao, linhas: d.linhas, data: d.data ?? null, contaBancariaId, motivo: d.motivo ?? null,
     });
     console.info(JSON.stringify({ evento: "acao_em_lote", quando: new Date().toISOString(), lista: "extrato", acao: d.acao, usuarioId: u.id, empresaId: u.empresaId, pedidas: d.linhas.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length }));
-    if (r.quitadas.length) {
-      const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-      for (const id of r.quitadas) await enviarConfirmacaoPagamento(id).catch(() => {});
-    }
+    await confirmarQuitadas(r.quitadas);
     return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas });
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });

@@ -5,7 +5,7 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, CheckCircle2, Copy, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Copy, ExternalLink, Info, PenLine, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,8 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
+import { JanelaAssinarAgora } from "@/components/orcamento/assinar-agora";
+import { JanelaClienteRecusou } from "@/components/orcamento/registrar-recusa";
 import { CancelarOrcamento } from "@/components/orcamento/cancelar-orcamento";
 import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
 import { editaReabrindo, mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
@@ -54,6 +56,8 @@ export interface DadosTopo {
   podeEditar: boolean;
   /** Quem costuma responder pelo cliente (o principal primeiro) */
   contatos?: { nome: string; principal: boolean }[];
+  /** O valor que o cliente aprova, já escrito em reais ("Assinar agora") */
+  total?: string;
   /** Venda com data (aprovada, ainda se envia ao cliente) */
   venda?: boolean;
 }
@@ -202,6 +206,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     ? (venda ? "Editar a venda aprovada pede Orçamentos › Editar e Aprovar." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
   const [aprovando, setAprovando] = useState(false);
+  // O cliente assina no aparelho do vendedor: o mesmo aceite do link, para quem envia o orçamento
+  const [assinando, setAssinando] = useState(false);
+  const assina = !semCompartilhar && !venda && ["RASCUNHO", "ENVIADO", "VISUALIZADO"].includes(topo.etapa);
 
   async function chamar(url: string, init: RequestInit, ok: string) {
     setOcupado(true);
@@ -235,14 +242,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, venda ? "Venda reaberta." : "Orçamento reaberto.");
   }
 
-  async function aoRecusar() {
-    const sim = await confirmar({
-      titulo: "Registrar recusa?", confirmarTexto: "Registrar recusa",
-      mensagem: "Para quando o cliente recusou por fora do link. A situação passa para Recusado.",
-    });
-    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "REPROVADO" }) }, "Recusa registrada.");
-  }
-
+  const [recusando, setRecusando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
@@ -291,12 +291,15 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
                 desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
                 dados={{ "data-clonar-orcamento": "" }}>{venda ? "Clonar venda" : "Clonar orçamento"}</ItemMenu>
-              {(resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
+              {(assina || resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
+              {assina && (
+                <ItemMenu id="assinar-agora" icone={PenLine} dados={{ "data-assinar-agora": "" }} onClick={() => { f(); setAssinando(true); }}>Assinar agora</ItemMenu>
+              )}
               {resposta.aprovou && (
                 <ItemMenu id="cliente-aprovou" icone={CheckCircle2} dados={{ "data-marcar-aprovado": "" }} onClick={() => { f(); setAprovando(true); }}>Cliente aprovou</ItemMenu>
               )}
               {resposta.recusou && (
-                <ItemMenu id="cliente-recusou" icone={XCircle} dados={{ "data-marcar-recusado": "" }} onClick={() => { f(); aoRecusar(); }}>Cliente recusou</ItemMenu>
+                <ItemMenu id="cliente-recusou" icone={XCircle} dados={{ "data-marcar-recusado": "" }} onClick={() => { f(); setRecusando(true); }}>Cliente recusou</ItemMenu>
               )}
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
@@ -315,6 +318,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         </button>
       </div>
       {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} />}
+      {assina && <JanelaAssinarAgora aberto={assinando} onFechar={() => setAssinando(false)}
+        orcamento={{ id: topo.id, codigo: topo.codigo, tokenPublico: topo.tokenPublico, rascunho: topo.etapa === "RASCUNHO", nome: topo.nome, total: topo.total, quemAssina: topo.contatos?.find((c) => c.principal)?.nome }} />}
+      {resposta.recusou && <JanelaClienteRecusou orcamentoId={topo.id} aberto={recusando} onFechar={() => setRecusando(false)} />}
     </header>
   );
 }

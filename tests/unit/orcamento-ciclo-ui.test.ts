@@ -271,6 +271,13 @@ describe("andamento da proposta", () => {
     expect(d.querySelector("[data-etapa='APROVADO']")).toBeTruthy();
   });
 
+  it("assinado no aparelho do vendedor (24/12): quem aprovou é o cliente, sem dizer que foi pelo link", async () => {
+    const d = await html({ status: "APROVADO", criadoEm: "2026-10-01T12:00:00Z", assinadoEm: "2026-10-04T15:30:00Z", assinadoPor: "Lia Torres" },
+      [{ id: "e1", tipo: "APROVADO", detalhe: "Lia Torres, no aparelho de Téo Vilela", ip: null, criadoEm: "2026-10-04T15:30:00Z", usuario: null }]);
+    expect(d.querySelector("[data-quem]")?.textContent).toBe("Cliente");
+    expect(d.querySelector("[data-evento]")?.textContent).toContain("Aprovado pelo cliente: Lia Torres, no aparelho de Téo Vilela");
+  });
+
   it("recusado/expirado substituem o Aprovado; etapa ainda não alcançada fica sem data; sem eventos avisa", async () => {
     let d = await html({ status: "REPROVADO", criadoEm: "2026-10-01T12:00:00Z", enviadoEm: "2026-10-02T12:00:00Z", recusadoEm: "2026-10-05T12:00:00Z", recusadoPor: "Juliana", recusaMotivo: "Preço" });
     expect(marco(d, "APROVADO")).toBeNull();

@@ -119,6 +119,24 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
             </div>
           </div>
 
+          {p.motivos.length > 0 && (
+            <section className="card" aria-labelledby="motivos-dos-perdidos" data-motivos-perdidos>
+              <h2 id="motivos-dos-perdidos" className="flex items-center gap-1.5 px-3 py-2 border-b border-surface-border text-sm font-semibold text-ink">
+                Motivos dos perdidos
+                <Dica rotulo="Motivos dos perdidos" texto="Os recusados, pelo motivo dito no link ou registrado pela equipe, e os que venceram sem resposta." />
+              </h2>
+              <ul className="divide-y divide-surface-border text-sm">
+                {p.motivos.map((m) => (
+                  <li key={m.motivo} className="flex items-baseline gap-3 px-3 py-2" data-motivo-perdido>
+                    <span className="min-w-0 flex-1 text-ink line-clamp-2" title={m.motivo}>{m.motivo}</span>
+                    <span className="shrink-0 text-ink-muted tabular-nums">{plural(m.quantidade)}</span>
+                    <span className="shrink-0 w-24 text-right text-ink tabular-nums">{valor(m.valor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <div {...lista.cartao} data-lista-orcamentos-situacao>
             <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">{p.etapa ? `Orçamentos: ${LABELS_ETAPA[p.etapa].toLowerCase()}` : "Orçamentos"}</h2>

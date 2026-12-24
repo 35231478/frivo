@@ -25,7 +25,8 @@ import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { visitasParadas } from "@/lib/contratos/locais";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -86,7 +87,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
   const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
   const [
-    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos,
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal,
   ] = await Promise.all([
     licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
@@ -115,6 +116,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
     lerCobrancas.then((c) => (c ? execucaoParaVer(empresaId, contrato, c.porAno) : null)),
     acrescimosParaVer(empresaId, contrato),
+    valorTotalDoContrato(prisma, contrato),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -153,8 +155,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       contrato={{
         ...paraVer,
         valorMensal: num(contrato.valorMensal), 
-        // D1: o total da vigência segue o valor de agora; o gravado ficava com o de antes do reajuste
-        valorTotal: valorTotalDaVigencia(num(contrato.valorMensal), chaveDiaCivil(contrato.dataInicio), contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, contrato.periodicidade),
+        // A soma das cobranças reais, e não o gravado nem os meses pelo valor novo
+        valorTotal,
         reajustePercentual: num(contrato.reajustePercentual),
         desconto: num(contrato.desconto), multaRescisao: num(contrato.multaRescisao),
         itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),

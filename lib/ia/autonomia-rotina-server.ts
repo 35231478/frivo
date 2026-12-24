@@ -2,7 +2,7 @@
  * Frivo IA, Fase 6: a ROTINA do nível 3 ("Fazer e avisar"). Hoje só um tipo chega ao 3: gerar as OS do PMOC, pelo
  * mesmo "criar" que roda ao salvar o cronograma (só cria o que falta; nunca muda data nem cancela). Para cada empresa
  * com o tipo no nível 3:
- *  - o módulo Frivo IA tem de estar ligado;
+ *  - os módulos Frivo IA e PMOC têm de estar ligados;
  *  - roda em nome de quem pôs o nível 3, que tem de continuar ativo na empresa e com "PMOC › Editar";
  *  - o que fez fica em ia_uso (origem "ia_automatica"), e aparece em Sua semana como feito pela rotina.
  * Dinheiro, nota, boleto e mensagem ao cliente nunca passam por aqui (o teto deles é 2, no código e no banco).
@@ -32,6 +32,8 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
     if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa ou em somente leitura" }); continue; }
     try {
       if (!(await temModulo(empresaId, MODULO_IA))) { resumo.puladas.push({ empresaId, motivo: "módulo desligado" }); continue; }
+      // PMOC desligado em Configurações › Módulos: nada de OS nova do plano
+      if (!(await temModulo(empresaId, "pmoc"))) { resumo.puladas.push({ empresaId, motivo: "PMOC desligado" }); continue; }
       if (!temTempo()) { ficouParaDepois(); continue; }
       const u = atualizadoPor ? await prisma.usuario.findFirst({
         where: { id: atualizadoPor, empresaId, ativo: true },

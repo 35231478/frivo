@@ -294,6 +294,9 @@ export interface SaidaContrato {
   /** a cobrança do mês corrente e as de antes, ainda não faturadas: ficam (como no Conta Azul, a parcela atual fica) */
   ficam?: number;
   valorFicam?: number;
+  /** cobranças já emitidas e ainda em aberto (o saldo): a saída de Ativo não mexe nelas */
+  emitidas?: number;
+  valorEmitidas?: number;
   /** D5: o modal do Encerrar já sugere o proporcional (a dica de editar a parcela não aparece) */
   proporcionalSugerido?: boolean;
   /** OS do contrato que já andaram: seguem */
@@ -321,6 +324,10 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
     a.push(`${fica} ${qtd} deste mês ou de antes (${valor}), ainda não ${faturada}: ${sai} no Faturar o mês.`);
     // D5: ao Encerrar, o proporcional já vem sugerido no modal (a dica fica para Suspenso e os outros)
     if (!s.proporcionalSugerido) a.push("Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.");
+  }
+  if (s.emitidas) {
+    const continua = s.emitidas === 1 ? "Continua" : "Continuam", qtd = pl(s.emitidas, "cobrança já emitida", "cobranças já emitidas");
+    a.push(`${continua} em aberto ${qtd} (${formatarMoeda(s.valorEmitidas ?? 0)}): receba ou cancele em Contas a receber.`);
   }
   if (seguem.length) {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");

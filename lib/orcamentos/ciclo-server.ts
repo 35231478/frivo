@@ -68,7 +68,10 @@ export async function registrarVisualizacao(
     ? (await prisma.orcamento.updateMany({ where: { id: o.id, visualizadoEm: null }, data: { visualizadoEm: agora, visualizacoes: { increment: 1 } } })).count === 1
     : false;
   if (primeira) {
-    await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.id, tipo: "VISUALIZADO", ip: quem.ip });
+    const evento = await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.id, tipo: "VISUALIZADO", ip: quem.ip });
+    // O vendedor fica sabendo na hora, no sino e no celular (24/12)
+    const { agendarPush, notificarOrcamentoAberto } = await import("@/lib/push/eventos");
+    agendarPush(() => notificarOrcamentoAberto(o.empresaId, o.id, evento.id));
   } else {
     await prisma.orcamento.update({ where: { id: o.id }, data: { visualizacoes: { increment: 1 } } });
   }

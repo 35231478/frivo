@@ -272,6 +272,9 @@ export interface EmpresaTimbre extends EnderecoPartes {
   cnpj: string;
   inscricaoEstadual?: string | null;
   inscricaoMunicipal?: string | null;
+  /** "Minha empresa vende" (Dados da empresa): sem Produto, não sai a inscrição estadual; sem Serviço, a municipal */
+  vendeProduto?: boolean;
+  vendeServico?: boolean;
   telefone?: string | null;
   celular?: string | null;
   email?: string | null;
@@ -298,8 +301,8 @@ export function timbreEmpresa(
   const tel = fmt.tel ?? ((d: string) => d);
   const titulo = t(e.nomeFantasia) || e.nome;
   const docs = t(e.cnpj) ? [`CNPJ ${doc(e.cnpj)}`] : [];
-  if (t(e.inscricaoEstadual)) docs.push(`IE ${t(e.inscricaoEstadual)}`);
-  if (t(e.inscricaoMunicipal)) docs.push(`IM ${t(e.inscricaoMunicipal)}`);
+  if (e.vendeProduto !== false && t(e.inscricaoEstadual)) docs.push(`IE ${t(e.inscricaoEstadual)}`);
+  if (e.vendeServico !== false && t(e.inscricaoMunicipal)) docs.push(`IM ${t(e.inscricaoMunicipal)}`);
   const fones = [e.telefone, e.celular].map(t).filter(Boolean).map(tel);
   const contato = [fones.length ? `Tel. ${fones.join(" / ")}` : "", t(e.email), t(e.site).replace(/^https?:\/\//, "").replace(/\/$/, "")].filter(Boolean);
   return {

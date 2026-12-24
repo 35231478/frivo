@@ -1,5 +1,6 @@
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
+import { equipamentosDesinstalados } from "@/lib/equipamento/desinstalados-server";
 import type { Metadata } from "next";
 import { podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { obraDaOs } from "@/lib/projetos/os-server";
@@ -187,7 +188,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
-    fotosTecnicos, fotosUsuarios,
+    fotosTecnicos, fotosUsuarios, desinstalados,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -265,6 +266,8 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
     fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
     fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
+    // 24/12: o equipamento desinstalado nesta OS que segue ativo (o escritório inativa num toque); tolerante
+    pode(u.permissoes, "equipamentos", "excluir", u.role) ? equipamentosDesinstalados(empresaId, os.id).catch(() => []) : [],
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
@@ -279,7 +282,9 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
+    // O equipamento retirado não se oferece para o plano
+    foraDoPlano: foraDoPlano.filter((f) => !desinstalados.some((d) => d.equipamentoId === f.equipamentoId)), obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,
