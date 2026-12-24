@@ -175,4 +175,45 @@ describe.skipIf(!URL_PG)("Inadimplentes, tela de trabalho (PostgreSQL real)", ()
       vi.useRealTimers();
     }
   });
+
+  it("Filtrar período por e as pílulas: o vencimento, a competência e a baixa; a conta com rateio entra com a parte; tela e arquivo iguais", async () => {
+    logar();
+    const { relatorioInadimplentes, inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
+    await prisma.cliente.create({ data: { id: "c5", empresaId: "e1", nome: "Cliente do rateio", cpfCnpj: "11222333000424" } });
+    await prisma.categoriaFinanceira.createMany({ data: [{ id: "kA", empresaId: "e1", nome: "Instalação", tipo: "RECEITA" }, { id: "kB", empresaId: "e1", nome: "Manutenção", tipo: "RECEITA" }] });
+    const rateada = await cr({ clienteId: "c5", valor: 100.01, dataVencimento: d("2026-08-10"), dataCompetencia: d("2026-07-15"), categoriaId: "kA", valorRecebido: 0 });
+    const { normalizarRateio } = await import("@/lib/financeiro/rateio");
+    const { gravarRateio } = await import("@/lib/financeiro/rateio-receber-server");
+    await gravarRateio(prisma, { empresaId: "e1", contaId: rateada.id, linhas: normalizarRateio([
+      { categoriaId: "kA", valor: 66.68, percentual: 0, centros: [] }, { categoriaId: "kB", valor: 33.33, percentual: 0, centros: [] },
+    ], 100.01) });
+    const parcial = await cr({ clienteId: "c5", valor: 500, valorRecebido: 200, dataVencimento: d("2026-08-20"), dataCompetencia: d("2026-08-01"), categoriaId: "kB" });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: parcial.id, origem: "MANUAL", valor: 200, data: d("2026-09-03") } });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: rateada.id, origem: "MANUAL", valor: 50, data: d("2026-09-04"), estornadoEm: new Date("2026-09-05T12:00:00Z") } });
+
+    const rel = (sp: Record<string, string>) => relatorioInadimplentes("e1", sp, AGORA);
+    const numeros = (r: any) => r.analise.clientes.flatMap((c: any) => c.parcelas.map((p: any) => [p.numero, p.saldo])).sort();
+    // Sem período, os mesmos números de sempre
+    const todos = await rel({});
+    expect([todos.periodo.tipo, todos.base, todos.analise.total]).toEqual(["todos", "vencimento", (await inadimplentesDaEmpresa("e1", AGORA)).total]);
+    expect(numeros(await rel({ mes: "2026-08" }))).toEqual([[parcial.numero, 300], [rateada.numero, 100.01]].sort());
+    expect(numeros(await rel({ mes: "2026-08", base: "competencia" }))).toEqual([[parcial.numero, 300]]);
+    // A baixa: só a conta que recebeu uma parte no mês; o recebimento estornado não conta
+    expect(numeros(await rel({ mes: "2026-09", base: "baixa" }))).toEqual([[parcial.numero, 300]]);
+    expect((await rel({ mes: "2026-11", base: "baixa" })).resolvidas.map((r) => r.numero)).toEqual(["CR-5"]);
+
+    // A parte de cada categoria; as duas somam a conta; a cobrança continua pelo valor inteiro
+    const a = await rel({ mes: "2026-08", f_categoria: "kA" }), b = await rel({ mes: "2026-08", f_categoria: "kB" });
+    expect(a.analise.total).toBe(66.68);
+    expect(b.analise.total).toBe(333.33);
+    expect(a.analise.clientes[0].parcelas[0]).toMatchObject({ saldo: 66.68, saldoConta: 100.01, valor: 100.01 });
+    expect(a.filtros.find((f) => f.id === "categoria")!.opcoes.map((o) => o.rotulo)).toEqual(["Instalação", "Manutenção"]);
+    expect((await rel({ f_pessoa: "c5" })).analise.total).toBe(400.01);
+
+    const { GET } = await import("@/app/api/financeiro/relatorios/inadimplentes/route");
+    const csv = await (await GET(req("/api/financeiro/relatorios/inadimplentes?formato=csv&mes=2026-08&f_categoria=kB"))).text();
+    expect(csv).toMatch(/Total;;2 parcelas;;;;333,33/);
+    expect(csv).toContain("Período: Agosto de 2026 (vencimento)");
+    expect(csv).toContain("Categoria: Manutenção");
+  });
 });

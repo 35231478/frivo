@@ -28,6 +28,8 @@ const DIA_MS = 86_400_000;
 const venc = (atraso: number) => hojeDiaCivil(new Date(), -atraso);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false, cair: 0, chaves: [] as (string | undefined)[] }));
 vi.mock("resend", () => ({
@@ -230,6 +232,52 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: true, reguaWhatsappAtivo: false } });
     await srv.processarReguaCobranca();
     expect(await lembretes("crS")).toEqual(["-3 ENVIADO"]);
+  });
+
+  describe("pagamento em conciliação: a entrada de mesmo valor no extrato segura a cobrança", () => {
+    const parcela = (id: string, valor: number, atraso = 3) =>
+      prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "k1", numero: `R-${id}`, descricao: `Serviço ${id}`, valor, status: atraso > 0 ? "ATRASADO" : "A_RECEBER", dataVencimento: venc(atraso) } });
+    let extrato: (id: string, valor: number, haDias: number, x?: Record<string, unknown>) => Promise<unknown>;
+    beforeAll(async () => {
+      await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Conta corrente" } });
+      await prisma.contaBancaria.create({ data: { id: "cb2", empresaId: "e2", nome: "Conta corrente" } });
+      for (const [id, empresaId, contaBancariaId] of [["imp1", "e1", "cb1"], ["imp2", "e2", "cb2"]]) {
+        await prisma.extratoImportacao.create({ data: { id, empresaId, contaBancariaId, arquivoNome: "extrato.ofx", formato: "OFX", periodoInicio: venc(30), periodoFim: venc(0) } });
+      }
+      extrato = (id, valor, haDias, x = {}) => prisma.extratoItem.create({ data: { id, empresaId: "e1", contaBancariaId: "cb1", importacaoId: "imp1", data: venc(haDias), valor, descricao: "PIX RECEBIDO", idBanco: id, ...x } });
+    });
+
+    it("não cobra, a prévia diz por quê, e volta a cobrar quando a entrada é arquivada", async () => {
+      await parcela("crDep", 731.25);
+      await extrato("exDep", 731.25, 1);
+      const dia = venc(1).toISOString().slice(0, 10);
+      expect((await srv.previaDoDia("e1")).find((i) => i.contaId === "crDep")?.motivo).toBe(`Entrada de mesmo valor em ${dia.slice(8)}/${dia.slice(5, 7)} aguarda conciliação`);
+      await srv.processarReguaCobranca();
+      expect(await lembretes("crDep")).toEqual([]);
+      await prisma.extratoItem.update({ where: { id: "exDep" }, data: { situacao: "ARQUIVADO" } });
+      await srv.processarReguaCobranca();
+      expect(await lembretes("crDep")).toEqual(["3 ENVIADO"]);
+    });
+
+    it("não segura: outro valor, saída, entrada antiga ou extrato de outra empresa", async () => {
+      await parcela("crLivre", 842.1);
+      await extrato("exValor", 842.11, 1);
+      await extrato("exSaida", -842.1, 1);
+      await extrato("exAntiga", 842.1, 16);
+      await extrato("exOutra", 842.1, 1, { empresaId: "e2", contaBancariaId: "cb2", importacaoId: "imp2" });
+      await srv.processarReguaCobranca();
+      expect(await lembretes("crLivre")).toEqual(["3 ENVIADO"]);
+    });
+  });
+
+  it("antes do vencimento, o e-mail que a parcela já recebeu vale como o lembrete: no dia seguinte não sai outro", async () => {
+    await prisma.contaReceber.create({ data: { id: "crAnt", empresaId: "e1", clienteId: "k1", numero: "R-Ant", descricao: "Mensalidade", valor: 512, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    await prisma.emailLog.create({ data: { empresaId: "e1", para: "financeiro@alfa.com", assunto: "Fatura", referenciaId: "crAnt", referenciaTipo: "ContaReceber", status: "ENVIADO" } });
+    await srv.processarReguaCobranca();
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
+    expect(await lembretes("crAnt")).toEqual([]);
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + 3 * DIA_MS) }); // no dia do vencimento, sai
+    expect(await lembretes("crAnt")).toEqual(["0 ENVIADO"]);
   });
 
   describe("a mesma parcela não chega duas vezes", () => {

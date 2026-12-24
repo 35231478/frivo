@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 type Tom = "verde" | "vermelho" | "azul";
 const COR: Record<Tom, string> = { verde: "text-ok-texto", vermelho: "text-atrasado", azul: "text-acento" };
+const BARRA: Record<Tom, string> = { verde: "border-t-ok-texto", vermelho: "border-t-atrasado", azul: "border-t-acento" };
 
 /**
  * As abas em blocos da mesma largura, coladas na tabela, com a barra em cima da ativa: a receita e a despesa das
@@ -26,7 +27,7 @@ export function AbasEmBloco<T extends string>({ abas, valor, onChange, rotulo, c
             key={a.id} type="button" role="tab" aria-selected={ativa} data-aba={a.id} onClick={() => onChange(a.id)}
             className={cn("min-w-0 border-t-2 border-l border-l-surface-border first:border-l-0 px-2 py-2.5 text-center text-xs transition-colors",
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento",
-              ativa ? "border-t-acento bg-white font-semibold text-ink" : "border-t-surface-border bg-white text-ink-muted hover:bg-surface-alt hover:text-ink")}
+              ativa ? cn(BARRA[a.tom ?? "azul"], "bg-white font-semibold text-ink") : "border-t-surface-border bg-white text-ink-muted hover:bg-surface-alt hover:text-ink")}
           >
             <span className="block">{a.label}</span>
             {a.numero !== undefined && (

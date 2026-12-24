@@ -17,8 +17,10 @@ const CONTATO = "inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-s
  * linha digitável e PDF) e vira a ação principal, "Pagar". Cópia que falha (navegador sem permissão) mostra o código
  * na tela para copiar à mão.
  */
-export function BoletoAcoes({ pagarUrl, boletoUrl, codigoBarras, pix, semBoleto }: {
+export function BoletoAcoes({ pagarUrl, boletoUrl, codigoBarras, pix, semBoleto, boletoVencido = false }: {
   pagarUrl?: string | null; boletoUrl?: string | null; codigoBarras?: string | null; pix?: string | null; semBoleto?: SemBoleto;
+  /** O boleto passou do prazo no banco: a fatura continua em aberto, mas o código dele não vale mais */
+  boletoVencido?: boolean;
 }) {
   const [copiado, setCopiado] = useState<string | null>(null);
   const [aMao, setAMao] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function BoletoAcoes({ pagarUrl, boletoUrl, codigoBarras, pix, semBoleto 
     if (semBoleto?.pix) {
       return (
         <div className="flex items-center gap-2 flex-wrap pt-1" data-sem-boleto="pix">
-          <span className="text-sm text-ink-muted">Sem boleto. Chave Pix: <span className="text-ink [overflow-wrap:anywhere]">{semBoleto.pix}</span></span>
+          <span className="text-sm text-ink-muted">{boletoVencido ? "Boleto vencido" : "Sem boleto"}. Chave Pix: <span className="text-ink [overflow-wrap:anywhere]">{semBoleto.pix}</span></span>
           {botaoCopiar(semBoleto.pix, "Copiar chave")}
           {codigoAMao}
         </div>
@@ -53,7 +55,7 @@ export function BoletoAcoes({ pagarUrl, boletoUrl, codigoBarras, pix, semBoleto 
     }
     return (
       <div className="flex items-center gap-x-4 flex-wrap" data-sem-boleto="contato">
-        <span className="text-sm text-ink-muted">Boleto indisponível.{semBoleto?.telefone || semBoleto?.email ? " Contato da empresa:" : ""}</span>
+        <span className="text-sm text-ink-muted">{boletoVencido ? "Boleto vencido" : "Boleto indisponível"}.{semBoleto?.telefone || semBoleto?.email ? " Contato da empresa:" : ""}</span>
         {semBoleto?.telefone && <a href={`tel:${semBoleto.telefone.replace(/[^\d+]/g, "")}`} className={CONTATO}><Phone className="w-4 h-4" aria-hidden /> {formatarTelefone(semBoleto.telefone)}</a>}
         {semBoleto?.email && <a href={`mailto:${semBoleto.email}`} className={CONTATO}><Mail className="w-4 h-4" aria-hidden /> {semBoleto.email}</a>}
       </div>

@@ -6,9 +6,11 @@
  *  - ainda sem nenhuma atividade (a cancelada não conta).
  * A OS com todas as atividades concluídas não entra: ela espera o fechamento, não um técnico.
  * O técnico da atividade é o responsável (`tecnicoId`); a equipe sempre tem um responsável.
+ * A solicitação do cliente ainda não aceita também não: ela tem o aviso próprio ("Solicitações de clientes").
  * A OS do cronograma do PMOC só entra do mês dela em diante (a do mês corrente e as atrasadas): PMOC B-1.
  */
 import { inicioMesBR } from "@/lib/fuso";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 
 /** Atividade que ainda vai acontecer ou está acontecendo */
 export const ATIVIDADE_EM_ABERTO = ["AGENDADA", "EM_ANDAMENTO"] as const;
@@ -33,5 +35,6 @@ export function whereOsSemTecnico(agora: Date = new Date()) {
     // PMOC B-1: a OS gerada pelo cronograma do PMOC só conta a partir do MÊS em que acontece (a do mês corrente e as
     // atrasadas). Publicar um plano de 12 meses não enche o sino com o ano inteiro.
     AND: [{ OR: [{ pmocExecucoes: { none: {} } }, { atividades: { some: { status: { in: [...ATIVIDADE_EM_ABERTO] }, dataAgendada: { lt: inicioMesBR(agora, 1) } } } }] }],
+    NOT: { ...SOLICITACAO_PENDENTE },
   };
 }

@@ -39,7 +39,16 @@ export function destinoSeguroDoPortal(v: unknown): string | null {
   return v;
 }
 
-/** O e-mail de quem acabou de criar a senha pelo link, para a tela de entrada (sessionStorage: só nesta aba) */
+/**
+ * O login de quem abriu uma tela do portal sem estar dentro (link do WhatsApp, favorito, sessão vencida): volta a ela
+ * depois de entrar. Só o caminho, sem a busca; o Início e o endereço que não é do portal ficam com o login puro.
+ */
+export function loginComDestino(caminho: string | null | undefined): string {
+  const destino = destinoSeguroDoPortal((caminho ?? "").split("?")[0]);
+  return destino && destino !== ROTA_INICIO_PORTAL ? `/portal/login?destino=${encodeURIComponent(destino)}` : "/portal/login";
+}
+
+/** O e-mail de quem digitou na entrada, pediu nova senha ou de criar a senha pelo link, para a tela de entrada (sessionStorage: só nesta aba) */
 export const CHAVE_EMAIL_DA_ENTRADA = "portal:email-da-entrada";
 
 /** O link que leva ao login do portal e, depois de entrar, à rota pedida */

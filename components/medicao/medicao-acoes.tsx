@@ -52,6 +52,8 @@ interface MedicaoAcoesProps {
   desfazer?: { acao: AcaoDesfazer; motivo: string | null } | null;
   /** Boletos ainda válidos no banco: receber por fora não cancela o boleto, e a tela avisa */
   boletosEmAberto?: number;
+  /** Todas as cobranças em aberto já têm boleto no banco (cobrancasComBoleto): não oferece outro */
+  comBoleto?: boolean;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
   emiteNota?: boolean;
 }
@@ -105,7 +107,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0 }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -288,11 +290,12 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
     }
     acoes.push({ id: "registrar-nf", passo: emiteNota ? undefined : "NOTA", rotulo: "Registrar NF emitida", icone: Receipt, dados: { "data-registrar-nf": "" }, onClick: () => setPainel(painel === "NF" ? null : "NF") });
   }
-  // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora
-  if (emiteNoBanco && status === "NF_EMITIDA") {
+  // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora. Com o boleto já emitido por
+  // Contas a receber, nenhum dos dois: o servidor recusa o segundo, e o passo é o recebimento
+  if (emiteNoBanco && status === "NF_EMITIDA" && !comBoleto) {
     acoes.push({ id: "emitir-boleto", passo: "BOLETO", rotulo: "Emitir boleto", icone: Receipt, dados: { "data-emitir-boleto-fatura": "" }, carregando: "EMITIR_BOLETO", onClick: emitirBoleto });
   }
-  if (podeMexer && status === "NF_EMITIDA") {
+  if (podeMexer && status === "NF_EMITIDA" && !comBoleto) {
     acoes.push({ id: "registrar-boleto", passo: emiteNoBanco ? undefined : "BOLETO", rotulo: "Registrar boleto gerado", icone: Receipt, dados: { "data-registrar-boleto": "" }, onClick: () => setPainel(painel === "BOLETO" ? null : "BOLETO") });
   }
   // Informar recebimento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível com o motivo

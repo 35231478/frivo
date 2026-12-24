@@ -18,6 +18,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { situacaoCertificadoInter } from "@/lib/inter-api";
 import { diasParaVencer } from "@/lib/nfse/regras";
 import { STATUS_AVISO_PROBLEMA } from "@/lib/nfse/webhook";
+import { whereFalhaResolvida } from "@/lib/nfse/nota";
 import { hrefMedicao } from "@/lib/nfse/central";
 import { contarReceitasSemNfse } from "@/lib/financeiro/receitas-sem-nfse-server";
 import { hrefReceitasSemNfse } from "@/lib/financeiro/receitas-sem-nfse";
@@ -106,7 +107,7 @@ function consultas({ ctx, escopo: e, somenteLeitura = false }: QuemVeAlertas): R
 
     async notasComFalha() {
       if (!e.fiscal || !pode("financeiro", "fiscal") || !temNfse) return null;
-      const where = { empresaId, avisoVistoEm: null, status: { in: [...STATUS_AVISO_PROBLEMA] } };
+      const where = { empresaId, avisoVistoEm: null, status: { in: [...STATUS_AVISO_PROBLEMA] }, NOT: whereFalhaResolvida() };
       const [quantidade, ultima] = await Promise.all([
         prisma.notaFiscal.count({ where }),
         prisma.notaFiscal.findFirst({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, medicaoId: true } }),

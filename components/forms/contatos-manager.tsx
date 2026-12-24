@@ -12,6 +12,7 @@ import type { ContatoCliente } from "@prisma/client";
 import type { ContatoSeguro } from "@/lib/contato-cliente";
 import { Plus, Pencil, X, Check, UserCircle, ChevronDown, ChevronRight, Star, Phone, Mail } from "lucide-react";
 import { comparaNatural } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Contato como vem da API: sem hash/senha do portal. */
@@ -54,6 +55,13 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
     if (primeira.current) { primeira.current = false; return; }
     avisar.current?.(contatos);
   }, [contatos]);
+  // Quem parou de receber avisos opcionais por e-mail (o link do rodapé ou o portal). Sem resposta, só não mostra
+  const [parados, setParados] = useState<{ email: string; avisos: string[] }[]>([]);
+  useEffect(() => {
+    let vale = true;
+    fetch(`/api/clientes/${clienteId}/avisos-parados`).then((r) => (r.ok ? r.json() : [])).then((d) => { if (vale && Array.isArray(d)) setParados(d); }).catch(() => {});
+    return () => { vale = false; };
+  }, [clienteId]);
   const [inativos, setInativos] = useState<Contato[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [expandido, setExpandido] = useState<Set<string>>(new Set());
@@ -249,6 +257,14 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
 
       {editando === "novo" && renderForm()}
 
+      {parados.length > 0 && (
+        <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2.5 text-xs" data-avisos-parados>
+          <p className="font-medium text-ink flex items-center gap-1">Parou de receber por e-mail <Dica texto="Escolha do cliente, pelo link do e-mail ou no portal. Só o cliente volta a receber." rotulo="Parou de receber por e-mail" /></p>
+          <ul className="mt-1 space-y-1">
+            {parados.map((p) => <li key={p.email} className="text-ink-muted [overflow-wrap:anywhere]"><span className="text-ink">{p.email}</span>: {p.avisos.join(", ")}</li>)}
+          </ul>
+        </div>
+      )}
       <SecaoInativos itens={inativos} detalhe={(c) => c.cargo || c.email}
         acao={(c) => (
           <InativarRegistro url={`/api/clientes/${clienteId}/contatos/${c.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"

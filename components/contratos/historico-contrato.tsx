@@ -118,17 +118,18 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
 
 /**
  * PR4 (D8): o próximo reajuste (ou o que está esperando decisão), pelas mesmas regras da lista "Reajustes".
- * `comSugestao`: o contrato já existe (o aniversário vencido e não decidido aparece como pendente).
- * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela, o caminho fica em texto, sem link.
+ * O aniversário vencido e não decidido aparece como pendente, também no contrato novo com início no passado. O contrato
+ * que acabou (Encerrado, Cancelado) não tem próximo reajuste.
+ * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela (ou antes de salvar), o caminho fica em texto, sem link.
  */
-export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
+export function ProximoReajuste({ c, decididos, podeDecidir }: {
   c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null; itens?: readonly ItemContrato[]; desconto?: DescontoContrato };
   decididos: number[];
-  comSugestao: boolean;
   podeDecidir: boolean;
 }) {
   // O índice (IPCA, IGP-M, INPC) não tem percentual no cadastro: mostra o mês; o valor novo sai em Contratos › Reajustes
   const pct = percentualDe({ reajusteIndice: c.reajusteIndice ?? null, reajustePercentual: c.reajustePercentual });
+  if (c.status === "ENCERRADO" || c.status === "CANCELADO") return null;
   if (!c.dataInicio || !c.valorMensal || !c.reajusteIndice || (c.reajusteIndice === "PERCENTUAL_FIXO" && pct == null)) return null;
   const p = partesBR();
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
@@ -136,7 +137,7 @@ export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
     status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: c.reajusteIndice,
     reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null, itens: c.itens, desconto: c.desconto,
   };
-  const s = comSugestao ? sugestaoReajuste(base, decididos, hoje) : null;
+  const s = sugestaoReajuste(base, decididos, hoje);
   if (s && s.situacao !== "EM_BREVE") {
     return (
       <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">

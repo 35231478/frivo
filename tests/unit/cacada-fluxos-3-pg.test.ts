@@ -109,7 +109,7 @@ describe.skipIf(!URL_PG)("Caça aos fluxos 3: rotina que falhou um dia e rodou d
     await rotina();
     await em("2027-03-22T11:23:00Z");
     await rotina();
-    expect(correio.assuntos).toEqual(["Cobrança em atraso · Clima Total"]);
+    expect(correio.assuntos).toEqual([expect.stringMatching(/^Cobrança em atraso: .+ · Clima Total$/)]); // diz qual cobrança
     const logs = await prisma.emailLog.findMany({ where: { referenciaTipo: "ContaReceber" } });
     expect(logs.map((l: any) => [l.referenciaId, l.status])).toEqual([[c.id, "ENVIADO"]]);
     await prisma.contrato.updateMany({ data: { emailDetalhesDia: null } });
