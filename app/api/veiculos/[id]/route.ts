@@ -6,6 +6,7 @@ import { validarDocumentoDataUrl, validarFotos } from "@/lib/anexos-server";
 import { veiculoSchema } from "@/lib/validations";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { impactoVeiculo, lerMotivo } from "@/lib/inativacao-server";
@@ -30,6 +31,10 @@ export async function GET(_: NextRequest, { params }: Params) {
     },
   });
   if (!veiculo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  // O perfil técnico nunca recebe valor: o custo da manutenção e a despesa do documento ficam no escritório
+  if (ehTecnicoPuro(guard.session.user!.role, guard.session.user!.permissoes)) return NextResponse.json({
+    ...veiculo, documentos: veiculo.documentos.map((d) => ({ ...d, valor: null })), manutencoes: veiculo.manutencoes.map((m) => ({ ...m, custo: null })),
+  });
   return NextResponse.json(veiculo);
 }
 

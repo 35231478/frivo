@@ -7,6 +7,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 import { dataBR } from "@/lib/pmoc";
@@ -20,7 +21,7 @@ function capa(doc: DocumentoPadrao, r: RelatorioMensal) {
 
 /** Os quatro números do mês, em caixas neutras */
 function numeros(d: Desenho, r: RelatorioMensal) {
-  d.y += 4;
+  d.espaco(4);
   d.resumo([
     ["PMOC em dia", r.numeros.pmocEmDia],
     ["Preventivas do mês feitas", r.numeros.preventivasFeitas],
@@ -83,11 +84,11 @@ function legenda(d: Desenho, r: RelatorioMensal, numero: number) {
   d.campos(r.legenda);
 }
 
-export async function gerarPdfRelatorioMensalContrato(r: RelatorioMensal, empresa: EmpresaDoTimbre): Promise<ArquivoGerado> {
+async function folhasDoRelatorio(r: RelatorioMensal, empresa: EmpresaDoTimbre, ajustes: AjustesFolhas) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${r.titulo}, ${r.mesTitulo}`);
   pdf.setProducer("Frivo");
-  const doc = await documentoPadrao(pdf, empresa, `${r.titulo}, ${r.mesTitulo}`, r.geradoEm), { d } = doc;
+  const doc = await documentoPadrao(pdf, empresa, `${r.titulo}, ${r.mesTitulo}`, r.geradoEm, ajustes), { d } = doc;
 
   capa(doc, r);
   numeros(d, r);
@@ -96,5 +97,9 @@ export async function gerarPdfRelatorioMensalContrato(r: RelatorioMensal, empres
   chamados(d, r, seguinte);
   legenda(d, r, seguinte + 1);
   d.rodapes(d.paginas.length);
-  return { bytes: await pdf.save(), nomeArquivo: r.nomeArquivo };
+  return { d, salvar: async () => ({ bytes: await pdf.save(), nomeArquivo: r.nomeArquivo }) };
+}
+
+export async function gerarPdfRelatorioMensalContrato(r: RelatorioMensal, empresa: EmpresaDoTimbre): Promise<ArquivoGerado> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoRelatorio(r, empresa, ajustes));
 }

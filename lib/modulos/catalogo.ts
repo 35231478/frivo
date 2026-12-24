@@ -219,7 +219,8 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
     // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
     rotas: ["/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/fiscal", "/api/fiscal"],
-    permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
+    // Cancelar a NFS-e autorizada também é daqui: sem o módulo não há tela de notas, e a rota seguia cancelando
+    permissoes: [["financeiro", "fiscal"], ["financeiro", "cancelarNfse"]], dependeDe: ["financeiro"],
   },
   {
     id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro", gateAtivo: true,
