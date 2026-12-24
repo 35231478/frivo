@@ -562,7 +562,7 @@ describe("Dados da empresa", () => {
     await abrir(GERENCIA);
     await clicar($("[data-salvar-empresa]"));
     expect(gravacoes()).toHaveLength(1);
-    expect(gravacoes()[0]).toMatchObject({ url: "/api/empresa", metodo: "PUT", corpo: { nome: "Clima Total", cnpj: "12345678000190" } });
+    expect(gravacoes()[0]).toMatchObject({ url: "/api/empresa", metodo: "PUT", corpo: { nome: "Clima Total", cnpj: "12.345.678/0001-90" } });
     // A empresa do teste não tem endereço nem cidade: o aviso de salvo já diz o que falta (#1858)
     expect(await toasts()).toEqual([["Dados salvos. Falta: endereço e cidade.", "info"]]);
     expect(document.body.querySelector(".bg-ok-claro")).toBeNull();
