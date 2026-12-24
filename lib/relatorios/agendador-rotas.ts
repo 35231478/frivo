@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import type { Permissoes } from "@/lib/permissoes";
-import { ErroAgendador, agendaveisDe, moduloLigadoDe, type AtorAgendador } from "@/lib/relatorios/agendador-server";
+import { DestinatariosDeFora, ErroAgendador, agendaveisDe, moduloLigadoDe, type AtorAgendador } from "@/lib/relatorios/agendador-server";
 
 export const SEM_CACHE = { "Cache-Control": "private, no-store" };
 
@@ -25,6 +25,7 @@ export async function guardaDoAgendador(gravar: boolean):
 export async function responderAgendador(fazer: () => Promise<Response>): Promise<Response> {
   try { return await fazer(); }
   catch (e) {
+    if (e instanceof DestinatariosDeFora) return NextResponse.json({ erro: e.message, deFora: e.emails }, { status: 409, headers: SEM_CACHE });
     if (e instanceof ErroAgendador) return NextResponse.json({ erro: e.message, campos: e.campos }, { status: e.status, headers: SEM_CACHE });
     throw e;
   }

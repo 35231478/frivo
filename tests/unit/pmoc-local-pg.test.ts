@@ -82,6 +82,10 @@ describe.skipIf(!URL_PG)("PMOC: o documento de um local (PostgreSQL real)", () =
     // O Usuário do local em que o plano está gravado recebe o registro do mês só do local dele, mesmo sem pedir
     contato(["u1"]); const mes = (await pdf(R, "mes=2026-10")).texto;
     expect(["OS-101", "OS-102"].map((x) => mes.includes(x))).toEqual([true, false]);
+    // O documento também: sem pedir local, vem só o dele; quem responde pelos dois recebe o plano inteiro
+    expect(tags((await pdf(P, "")).texto)).toEqual(["AC-1"]);
+    contato(["u2"]); expect(tags((await pdf(P, "")).texto)).toEqual(["AC-2"]);
+    contato(["u1", "u2"]); expect(tags((await pdf(P, "")).texto)).toEqual(["AC-1", "AC-2"]);
     contato(null, "c2"); expect((await pdf(P, "local=u2")).status).toBe(404);
   });
   it("a tela de Documentos filtrada por local: só o plano que cobre o local, com as visitas dele", async () => {
