@@ -164,6 +164,10 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await montarNova();
     await escolherTipo("Higienização");
     expect(await colaboradores()).not.toContain("Maria Souza");
+    // Nova OS (Field, linha 159): uma linha curta; o atalho só aparece ao pedir
+    expect($("[data-ocultos-competencia]")!.textContent).toContain("sem competência neste tipo de OS");
+    expect($("[data-habilitar-competencia]")).toBeNull();
+    await clicar($("[data-abrir-habilitar]"));
     // o atalho virou o campo COM BUSCA: abrir a lista e clicar no colaborador
     const habilitar = $("[data-habilitar-competencia]");
     expect(habilitar).not.toBeNull();
@@ -185,7 +189,7 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await montarNova(p);
     await escolherTipo("Higienização");
     expect($("[data-ocultos-competencia]")).not.toBeNull();
-    expect($("[data-habilitar-competencia]")).toBeNull();
+    expect($("[data-habilitar-competencia], [data-abrir-habilitar]")).toBeNull();
   });
 
   it("Y3: tipo de OS novo nasce na própria Nova OS e já fica escolhido", async () => {
