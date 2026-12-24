@@ -125,8 +125,6 @@ export interface CadastroPadraoProps {
   esconder?: (parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Item | null) => boolean;
   /** Filtro que esta tela já aplica e não mostra (ex.: Kits de produtos = os produtos do formato Kit) */
   filtroFixo?: Record<string, string>;
-  /** Como esta tela chama o registro, quando não é o nome do cadastro (constante fora do componente). Ex.: kit de produtos */
-  chamar?: { singular: string; plural: string };
   /** Uma mudança de fora (ex.: entrada lançada pelo menu) pede para reler a lista: o número muda, a lista relê */
   recarregarQuando?: number;
   /**
