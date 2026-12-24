@@ -102,6 +102,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
   contatosPortal: "acessos ao portal deste local",
   locaisPortal: "locais do acesso ao portal",
+  // O histórico do acesso (Cliente.acessosPortalEventos): quem já teve acesso liberado está em uso e não some no Desfazer
+  acessosPortalEventos: "histórico do acesso ao portal",
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",
