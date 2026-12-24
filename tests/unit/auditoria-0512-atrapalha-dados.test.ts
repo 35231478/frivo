@@ -71,7 +71,7 @@ describe("A13 — buscas com prazo", () => {
     await montar(createElement(DadosPagamentoApp));
     await esperarAte(() => !!$("[data-dados-pagamento-erro]"), "erro");
     falhar = false;
-    await clicar($("[data-tentar-pagamento]"));
+    await clicar($("[data-tentar-de-novo]"));
     await esperarAte(() => !!$("[data-dados-pagamento-resumo]"), "dados depois de tentar de novo");
     expect(f).toHaveBeenCalledTimes(2);
     expect((f.mock.calls[0] as unknown[])[1]).toHaveProperty("signal"); // com prazo
@@ -84,9 +84,9 @@ describe("A13 — buscas com prazo", () => {
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");
     await montar(createElement(DesempenhoTecnico));
     await esperarAte(() => !!$("[data-erro-desempenho]"), "erro");
-    expect($("[data-erro-desempenho]")!.textContent).toBe("Sem sinal. O desempenho aparece quando o sinal voltar.");
+    expect($("[data-erro-desempenho]")!.textContent).toBe("Não foi possível carregar o desempenho.Sem sinal. O desempenho aparece quando o sinal voltar. Tentar de novo");
     falhar = false;
-    await clicar($("[data-tentar-desempenho]"));
+    await clicar($("[data-tentar-de-novo]"));
     await esperarAte(() => !!$("[data-nao-participa]"), "desempenho depois de tentar de novo");
   });
 
@@ -97,13 +97,13 @@ describe("A13 — buscas com prazo", () => {
     await montar(createElement(VistaFichaEquipamento, { valor: "QR-1" }));
     await esperarAte(() => $("[data-ficha-erro]")?.getAttribute("data-ficha-erro") === "sem-sinal", "sem sinal");
     resposta = async () => json({ erro: "Instabilidade" }, 503);
-    await clicar($("[data-tentar-ficha]"));
+    await clicar($("[data-tentar-de-novo]"));
     await esperarAte(() => $("[data-ficha-erro]")?.getAttribute("data-ficha-erro") === "erro", "erro do servidor");
-    expect($("[data-tentar-ficha]")).toBeTruthy();
+    expect($("[data-ficha-erro] [data-tentar-de-novo]")).toBeTruthy();
     resposta = async () => json({ erro: "QR não reconhecido" }, 404);
-    await clicar($("[data-tentar-ficha]"));
+    await clicar($("[data-ficha-erro] [data-tentar-de-novo]"));
     await esperarAte(() => !!$("[data-ficha-erro]") && $("[data-ficha-erro]")!.textContent!.includes("QR não reconhecido"), "recusa");
-    expect($("[data-tentar-ficha]")).toBeNull();
+    expect($("[data-ficha-erro] [data-tentar-de-novo]")).toBeNull();
   });
 });
 
@@ -116,7 +116,7 @@ describe("A12 — Minhas comissões (detalhe)", () => {
     await montar(createElement(MinhasComissoes));
     await esperarAte(() => !!$("[data-erro-comissoes]"), "erro");
     falhar = false;
-    await clicar($("[data-tentar-comissoes]"));
+    await clicar($("[data-erro-comissoes] [data-tentar-de-novo]"));
     await esperarAte(() => !!$("[data-minhas-comissoes]"), "extrato");
     expect($("[data-total='prevista']")!.textContent).toContain("10,00");
   });

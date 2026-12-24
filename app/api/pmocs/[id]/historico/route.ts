@@ -8,6 +8,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const historico = await historicoDoPlano(id, guard.session.user!.empresaId);
-  if (!historico) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!historico) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ historico });
 }

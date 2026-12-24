@@ -62,7 +62,7 @@ export function EnviarNfeEmail({ nota, aberto, onFechar }: { nota: { id: string;
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os e-mails do cliente."); return; }
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os e-mails do cliente. Tente de novo."); return; }
         setSugestao(d);
         setTexto((d.sugeridos ?? []).join(", "));
       })

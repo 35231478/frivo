@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const campos = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
-    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos.", campos }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campos }, { status: 400 });
   }
   const r = await convidarContador({
     ator: atorDa(eu), nome: parsed.data.nome, email: parsed.data.email, baseUrl: urlBasePublica(req.nextUrl.origin),

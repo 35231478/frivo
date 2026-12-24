@@ -133,27 +133,27 @@ export async function pessoasQueContam(empresaId: string) {
 
 /* ───────── Abrir ───────── */
 export async function abrirContagem(ator: AtorContagem, d: AbrirContagem) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário.", 403);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário. Fale com o administrador.", 403);
   const { empresaId } = ator;
   const pessoa = (await pessoasQueContam(empresaId)).find((p) => p.id === d.responsavelId);
   if (!pessoa) throw new ErroContagem("Escolha alguém ativo com a permissão Estoque › Contar.", 400, "responsavelId");
   const veiculoId = d.localTipo === "ALMOXARIFADO" ? null : d.veiculoId!;
   if (d.localTipo === "VEICULO" && !(await prisma.veiculo.findFirst({ where: { id: veiculoId!, empresaId }, select: { id: true } })))
-    throw new ErroContagem("Veículo inválido.", 400, "veiculoId");
+    throw new ErroContagem("Veículo inválido. Escolha outro.", 400, "veiculoId");
   if (d.localTipo === "LOCAL" && !(await prisma.localEstoque.findFirst({ where: { id: veiculoId!, empresaId, principal: false, ativo: true }, select: { id: true } })))
-    throw new ErroContagem("Local não encontrado. Escolher de novo.", 400, "veiculoId");
+    throw new ErroContagem("Local não encontrado. Escolha de novo.", 400, "veiculoId");
   const { data: dataInventario, erro: erroData } = lerDataInventario(d.dataInventario);
   if (erroData) throw new ErroContagem(erroData, 400, "dataInventario");
   const categoriaProdutoId = d.categoriaProdutoId || null;
   if (categoriaProdutoId && !(await prisma.categoriaProduto.findFirst({ where: { id: categoriaProdutoId, empresaId }, select: { id: true } })))
-    throw new ErroContagem("Categoria inválida.", 400, "categoriaProdutoId");
+    throw new ErroContagem("Categoria inválida. Escolha outra.", 400, "categoriaProdutoId");
 
   const produtos = await prisma.produto.findMany({
     where: { empresaId, ativo: true, controlaEstoque: true, ...(categoriaProdutoId && { categoriaProdutoId }), ...(d.produtoIds && { id: { in: d.produtoIds } }) },
     orderBy: { nome: "asc" }, select: { id: true },
   });
   if (d.produtoIds && produtos.length !== new Set(d.produtoIds).size)
-    throw new ErroContagem("Há produto inativo ou que não controla estoque na lista. Escolher os produtos de novo.", 400, "produtoIds");
+    throw new ErroContagem("Há produto inativo ou que não controla estoque na lista. Escolha os produtos de novo.", 400, "produtoIds");
   if (!produtos.length) throw new ErroContagem(categoriaProdutoId ? "Nenhum produto ativo que controla estoque nesta categoria." : "Nenhum produto ativo que controla estoque.", 400, categoriaProdutoId ? "categoriaProdutoId" : undefined);
 
   return prisma.$transaction(async (tx) => {
@@ -175,7 +175,7 @@ export async function abrirContagem(ator: AtorContagem, d: AbrirContagem) {
 /* ───────── Carregar (com a trava de quem vê o quê) ───────── */
 async function contagemDaEmpresa(db: Tx | typeof prisma, empresaId: string, id: string) {
   const c = await db.contagemEstoque.findFirst({ where: { id, empresaId } });
-  if (!c) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!c) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   return c;
 }
 
@@ -205,7 +205,7 @@ const POR_PAGINA_PRODUTOS = 50;
 function conferirAcesso(ator: AtorContagem, c: { responsavelId: string }, para: "contar" | "ver") {
   const gestor = podeAprovarContagem(ator);
   const contador = c.responsavelId === ator.usuarioId && podeContar(ator);
-  if (para === "contar" ? !contador : !(gestor || contador)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (para === "contar" ? !contador : !(gestor || contador)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   return { gestor, contador };
 }
 
@@ -298,7 +298,7 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
       let item = await tx.contagemEstoqueItem.findUnique({ where: { contagemId_produtoId: { contagemId: id, produtoId: l.produtoId } } });
       if (!item) {
         const p = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: ator.empresaId, ativo: true }, select: { id: true, controlaEstoque: true } });
-        if (!p) throw new ErroContagem("Produto inválido.", 400);
+        if (!p) throw new ErroContagem("Produto inválido. Escolha outro.", 400);
         if (!p.controlaEstoque) throw new ErroContagem("Este produto não controla estoque: não entra no inventário.", 400);
         item = await tx.contagemEstoqueItem.create({ data: { empresaId: ator.empresaId, contagemId: id, produtoId: p.id, incluido: true } });
       }
@@ -373,7 +373,7 @@ async function contasDaTela(
 }
 
 export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   const c = await contagemDaEmpresa(prisma, ator.empresaId, id);
   const itens = await prisma.contagemEstoqueItem.findMany({
     where: { contagemId: id }, orderBy: { produto: { nome: "asc" } },
@@ -419,7 +419,7 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
  * contagem para quem conta, só com esses itens.
  */
 export async function decidirContagem(ator: AtorContagem, id: string, d: DecidirContagem, agora = new Date()) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   return prisma.$transaction((tx) => decidirNaTransacao(tx, ator, id, d, agora), { timeout: 60_000 });
 }
 
@@ -447,14 +447,14 @@ async function decidirNaTransacao(tx: Tx, ator: AtorContagem, id: string, d: Dec
     throw new ErroContagem("Inventário por planilha não tem recontagem: aprove o que está certo e cancele, ou importe uma planilha corrigida.", 409);
   for (const r of recontar) {
     const i = porId.get(r);
-    if (!i) throw new ErroContagem("Item inválido.", 400);
+    if (!i) throw new ErroContagem("Item inválido. Atualize a página e tente de novo.", 400);
     if (i.situacao === "APROVADO") throw new ErroContagem(`${i.produto.nome}: já aprovado.`, 409);
   }
   const aprovar = d.aprovar === "todos"
     ? pendentesComDiferenca.filter((i) => !recontar.includes(i.id))
     : [...new Set(d.aprovar ?? [])].map((a) => {
       const i = porId.get(a);
-      if (!i) throw new ErroContagem("Item inválido.", 400);
+      if (!i) throw new ErroContagem("Item inválido. Atualize a página e tente de novo.", 400);
       if (recontar.includes(a)) throw new ErroContagem(`${i.produto.nome}: aprovar ou recontar, não os dois.`, 400);
       if (i.situacao === "APROVADO") throw new ErroContagem(`${i.produto.nome}: já aprovado.`, 409);
       if (!pendentesComDiferenca.includes(i)) throw new ErroContagem(`${i.produto.nome}: sem diferença para aprovar.`, 400);
@@ -486,11 +486,11 @@ async function decidirNaTransacao(tx: Tx, ator: AtorContagem, id: string, d: Dec
 
 /** Cancelar antes de aprovar. Os itens já aprovados (aprovação item a item) continuam no razão: nada é desfeito. */
 export async function cancelarContagem(ator: AtorContagem, id: string, motivo: string, agora = new Date()) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
-    if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("O inventário já foi encerrado.", 409);
+    if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("O inventário já foi encerrado. Atualize a página.", 409);
     await tx.contagemEstoque.update({ where: { id }, data: { situacao: "CANCELADA", canceladaEm: agora, canceladoPorId: ator.usuarioId, cancelamentoMotivo: motivo.trim() } });
     return { ok: true };
   });
@@ -501,7 +501,7 @@ export async function cancelarContagem(ator: AtorContagem, id: string, motivo: s
  * cancelar). O que já foi contado fica; quem entra continua de onde parou. A pessoa nova precisa ter Estoque › Contar.
  */
 export async function trocarQuemConta(ator: AtorContagem, id: string, responsavelId: string) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   await contagemDaEmpresa(prisma, ator.empresaId, id);
   const pessoa = (await pessoasQueContam(ator.empresaId)).find((p) => p.id === responsavelId);
   if (!pessoa) throw new ErroContagem("Escolha alguém ativo com a permissão Estoque › Contar.", 400, "responsavelId");
@@ -519,14 +519,14 @@ export async function trocarQuemConta(ator: AtorContagem, id: string, responsave
  * contagem não se exclui: cancela-se, com o motivo, e fica no histórico. Quem aprova contagem.
  */
 export async function excluirContagem(ator: AtorContagem, id: string) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado.", 404);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Inventário não encontrado. Atualize a página.", 404);
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
-    if (c.situacao === "APROVADA") throw new ErroContagem("O inventário já foi concluído.", 409);
+    if (c.situacao === "APROVADA") throw new ErroContagem("O inventário já foi concluído. Atualize a página.", 409);
     if (c.situacao === "CANCELADA") throw new ErroContagem("O inventário foi cancelado: ele fica no histórico, com o motivo.", 409);
     const contados = await tx.contagemEstoqueItem.count({ where: { contagemId: id, OR: [{ quantidade: { not: null } }, { situacao: "APROVADO" }] } });
-    if (contados) throw new ErroContagem("Este inventário já tem produtos contados: usar \"Cancelar inventário\", com o motivo.", 409);
+    if (contados) throw new ErroContagem("Este inventário já tem produtos contados: use \"Cancelar inventário\", com o motivo.", 409);
     await tx.contagemEstoque.delete({ where: { id } });
     return { ok: true };
   });

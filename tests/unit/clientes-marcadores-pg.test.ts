@@ -94,7 +94,7 @@ describe.skipIf(!URL_PG)("Marcadores do cliente (PostgreSQL real)", () => {
     logar();
     const novo = { nome: "Novo Teste (fictício)", tipoPessoa: "JURIDICA", segmento: "COMERCIO" };
     const antes = await prisma.cliente.count();
-    expect((await chamar("clientes", "POST", { ...novo, marcadorIds: ["mx"] })).json.erro).toBe("Marcador inválido.");
+    expect((await chamar("clientes", "POST", { ...novo, marcadorIds: ["mx"] })).json.erro).toBe("Marcador inválido. Escolha outro.");
     expect(await prisma.cliente.count()).toBe(antes);
     const r = await chamar("clientes", "POST", { ...novo, marcadorIds: ["m1"] });
     expect(r.status, JSON.stringify(r.json)).toBe(201);

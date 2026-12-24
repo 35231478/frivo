@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("A13: primeiro acesso guiado (PostgreSQL real)", () => 
     const ops = ["visualizada", "iniciar"].map((tipo) => ({ id: randomUUID(), tipo, atividadeId: "atividade-qualquer", em: new Date().toISOString(), dados: {} }));
     const res = await chamar(() => import("@/app/api/tecnico/sync/route"), "POST", { operacoes: ops, agora: new Date().toISOString() });
     expect(res.status).toBe(403);
-    expect(res.json.erro).toBe("Sem permissão para esta ação");
+    expect(res.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await prisma.syncOperacao.count()).toBe(antes);
   });
 

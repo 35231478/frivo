@@ -15,6 +15,7 @@ import { rotuloCompetencia } from "@/lib/folha/calculo";
 import { fimDaCompetencia, TIPO_LANCAMENTO_LABEL, TIPOS_LANCAMENTO, valorDoLancamento, type TipoLancamento } from "@/lib/folha/lancamentos";
 import { chaveHojeBR } from "@/lib/fuso";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * LANÇAMENTOS DO MÊS — o componente único (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador na
@@ -63,7 +64,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     try {
       const res = await fetch(`/api/folha/lancamentos?colaboradorId=${encodeURIComponent(colaboradorId)}`, { cache: "no-store" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos."); return; }
+      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos. Tente de novo."); return; }
       setEstado(d); setErroCarga("");
     } catch { setErroCarga("Sem conexão. Tente de novo."); }
   }, [colaboradorId]);
@@ -99,7 +100,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
         body: JSON.stringify(editando ? c : { colaboradorId, ...c }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento."); if (res.status === 409) void carregar(); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento. Tente de novo."); if (res.status === 409) void carregar(); return; }
       toast(editando ? "Lançamento alterado." : LANCADO[r.tipo]);
       setEditando(null); setR(novo()); erros.limparTudo();
       await carregar(); aoMudar?.();
@@ -129,7 +130,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
-  if (erroCarga) return <p className="text-sm text-atrasado" role="alert">{erroCarga}</p>;
+  if (erroCarga) return <ErroAoCarregar compacto oque="os lançamentos" motivo={erroCarga} onTentar={() => void carregar()} />;
   if (!estado) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando lançamentos…</p>;
 
   const validos = estado.lancamentos.filter((l) => !l.excluidoEm);
@@ -204,7 +205,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
           </span>
         </div>
         {estado.lancamentos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-lancamentos>Nenhum lançamento neste mês.</p>
+          <PrimeiraVez compacto frase="Nenhum lançamento neste mês." data-sem-lancamentos />
         ) : (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
             {estado.lancamentos.map((l) => (

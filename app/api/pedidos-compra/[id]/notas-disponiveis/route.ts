@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const pedido = await prisma.pedidoCompraInterno.findFirst({ where: { id, empresaId }, select: { fornecedorId: true } });
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (!pedido.fornecedorId) return NextResponse.json([]);
   const notas = await prisma.notaCompra.findMany({
     where: { empresaId, fornecedorId: pedido.fornecedorId, status: "LANCADA", vinculosPedido: { none: {} } },

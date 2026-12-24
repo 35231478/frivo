@@ -20,7 +20,7 @@ export function RecalcularSaldo({ produtoId, unidade }: { produtoId: string; uni
     try {
       const r = await fetch(`/api/estoque/${produtoId}/recalcular`, { method: "POST" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setResultado(j.erro ?? "Não foi possível recalcular."); return; }
+      if (!r.ok) { setResultado(j.erro ?? "Não foi possível recalcular. Tente de novo."); return; }
       const texto = j.divergia ? `Saldo corrigido: ${formatarQtd(j.saldoCache)} → ${formatarQtd(j.somaRazao)} ${unidade}.` : `Conferido: o saldo já batia (${formatarQtd(j.somaRazao)} ${unidade}).`;
       setResultado(texto);
       toast(texto, "sucesso"); // o aviso de divergência some quando a tela recarrega: o resultado fica no toast

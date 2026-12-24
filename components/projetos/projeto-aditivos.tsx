@@ -25,6 +25,7 @@ import {
 } from "@/lib/projetos/aditivo";
 import type { AditivosTela, AditivoTela } from "@/lib/projetos/aditivo-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const dataBR = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const sinal = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${reais(Math.abs(v))}`;
@@ -55,11 +56,12 @@ export function ProjetoAditivos({ projeto, verCusto, novo = false }: { projeto: 
   const [aberto, setAberto] = useState<string | null>(novo && podeEditar ? "novo" : null);
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar os aditivos.");
+    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar os aditivos. Tente de novo.");
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
-  if (!dados) return <p className="text-sm text-ink-muted" data-aditivos-carregando>{erroCarga || "Carregando…"}</p>;
+  if (!dados && erroCarga) return <ErroAoCarregar oque="os aditivos" onTentar={() => { setErroCarga(""); void carregar(); }} />;
+  if (!dados) return <p className="text-sm text-ink-muted" data-aditivos-carregando>Carregando…</p>;
   if (aberto) {
     return <AditivoAberto base={base} dados={dados} aditivoId={aberto === "novo" ? null : aberto} etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
       podeEditar={podeEditar} verCusto={verCusto} onVoltar={() => { setAberto(null); void carregar(); }} onCriado={(id) => { setAberto(id); void carregar(); }} onMudou={carregar} />;
@@ -87,7 +89,7 @@ export function ProjetoAditivos({ projeto, verCusto, novo = false }: { projeto: 
           <h2 className="text-sm font-semibold text-ink">Aditivos</h2>
           {podeEditar && <Button onClick={() => setAberto("novo")} data-novo-aditivo><Plus className="w-4 h-4" aria-hidden /> Novo aditivo</Button>}
         </div>
-        {!dados.aditivos.length ? <p className="text-sm text-ink-muted border-t border-surface-border/60 pt-3" data-sem-aditivos>Nenhum aditivo</p> : (
+        {!dados.aditivos.length ? <PrimeiraVez frase="Nenhum aditivo cadastrado." data-sem-aditivos /> : (
           <div className="text-sm" data-lista-aditivos>
             <div className="hidden sm:grid grid-cols-[6rem_6rem_1fr_10rem_8rem] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Aditivo</span><span>Data</span><span>Tipo</span><span>Situação</span><span className="text-right">Valor</span>
@@ -138,7 +140,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
   const carregar = useCallback(async () => {
     if (!url) return;
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (!r?.ok) { setErroCarga("Não foi possível carregar o aditivo."); return; }
+    if (!r?.ok) { setErroCarga("Não foi possível carregar o aditivo. Tente de novo."); return; }
     const d: AditivoTela = await r.json();
     setA(d); setData(d.data); setTipos(d.tipos); setPrazoNovo(d.prazoNovo ?? ""); setMotivo(d.motivo); setObservacao(d.observacao ?? "");
     setLinhas(d.linhas.map((l) => ({
@@ -161,7 +163,8 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
   const valor = valorDoAditivo(valorLinhas);
   const vigente = dados.resumo.valorVigente === null ? null : dados.resumo.valorVigente + (a?.situacao === "APROVADO" ? 0 : valor);
 
-  if (aditivoId && !a) return <p className="text-sm text-ink-muted" data-aditivo-carregando>{erroCarga || "Carregando…"}</p>;
+  if (aditivoId && !a && erroCarga) return <ErroAoCarregar oque="o aditivo" onTentar={() => { setErroCarga(""); void carregar(); }} />;
+  if (aditivoId && !a) return <p className="text-sm text-ink-muted" data-aditivo-carregando>Carregando…</p>;
 
   const setLinha = (chave: string, p: Partial<LinhaEd>, campo?: string) => {
     setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, ...p } : l)));
@@ -200,7 +203,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(url ?? base, { method: url ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...corpo, versao: a?.versao ?? null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o aditivo."); return null; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o aditivo. Tente de novo."); return null; }
       if (!url) { toast(`${tituloAditivo(d.numero)} criado.`); router.refresh(); onCriado(d.id); return d.id; }
       toast("Aditivo salvo."); await carregar(); onMudou(); return aditivoId;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setSalvando(false); }
@@ -354,7 +357,7 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
           <h3 className="text-sm font-semibold text-ink">Itens novos</h3>
           {editavel && <Button variant="secondary" onClick={() => { setLinhas((ls) => [...ls, linhaNova(novos.at(-1)?.capitulo || capPadrao)]); limparLinhas(); }} data-novo-item-aditivo><Plus className="w-4 h-4" aria-hidden /> Item novo</Button>}
         </div>
-        {!novos.length ? <p className="text-sm text-ink-muted">Nenhum item novo</p> : (
+        {!novos.length ? <PrimeiraVez compacto frase="Nenhum item novo." /> : (
           <div className="space-y-2">
             <div className={cn("hidden md:grid gap-2 text-xs text-ink-muted font-medium", verCusto ? "md:grid-cols-[9rem_4.5rem_1fr_3.5rem_5rem_6rem_7rem_8rem_6rem_2rem]" : "md:grid-cols-[9rem_4.5rem_1fr_3.5rem_5rem_6rem_7rem_8rem_2rem]")}>
               <span>Capítulo</span><span>Código</span><span>Descrição</span><span>Un.</span><span className="text-right">Qtd.</span><span className="text-right">Preço unit.</span><span className="text-right">Total</span><span>Etapa</span>{verCusto && <span className="text-right">Custo unit.</span>}<span />
@@ -409,7 +412,7 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
           <h3 className="text-sm font-semibold text-ink">Acréscimos e supressões</h3>
           {editavel && dados.itens.length > 0 && <Button variant="secondary" onClick={() => { setLinhas((ls) => [...ls, linhaAlteracao()]); limparLinhas(); }} data-nova-alteracao><Plus className="w-4 h-4" aria-hidden /> Alterar quantidade</Button>}
         </div>
-        {!alteracoes.length ? <p className="text-sm text-ink-muted">{dados.itens.length ? "Nenhuma alteração" : "A planilha do contrato não tem itens"}</p> : (
+        {!alteracoes.length ? <PrimeiraVez compacto frase={dados.itens.length ? "Nenhuma alteração incluída." : "A planilha do contrato não tem itens."} /> : (
           <div className="space-y-2">
             {alteracoes.map((l) => {
               const i = indice.get(l.chave)!;

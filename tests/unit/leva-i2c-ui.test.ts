@@ -100,9 +100,9 @@ describe("(7) Itens da OS: material de campo a conferir", () => {
     await clicar($('[data-campo-conferir="iFora"] [data-campo-remover]'));
     expect(chamadas.at(-1)!.corpo).toEqual({ acao: "remover" });
     expect($('[data-item-os="iFora"]')).toBeNull();
-    respostas["POST /api/ordens/os1/orcamento/iCap/conferir-campo"] = { status: 409, corpo: { erro: "Este material de campo já foi conferido." } };
+    respostas["POST /api/ordens/os1/orcamento/iCap/conferir-campo"] = { status: 409, corpo: { erro: "Este material de campo já foi conferido. Atualize a página." } };
     await clicar($('[data-campo-conferir="iCap"] [data-campo-remover]'));
-    expect($('[data-campo-conferir="iCap"] [data-erro-campo]')!.textContent).toBe("Este material de campo já foi conferido.");
+    expect($('[data-campo-conferir="iCap"] [data-erro-campo]')!.textContent).toBe("Este material de campo já foi conferido. Atualize a página.");
   });
 
   it("quem não edita a OS, ou OS já faturada: só a lista, sem Confirmar nem Remover", async () => {

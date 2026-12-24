@@ -9,7 +9,7 @@ import { ChamadosPortal, type FiltroChamados } from "@/components/portal/chamado
 import { osDoPortal, tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { osDaListaDeChamados } from "@/lib/portal/chamados-server";
 
-export const metadata: Metadata = { title: "Portal — Chamados" };
+export const metadata: Metadata = { title: "Portal · Chamados" };
 export const dynamic = "force-dynamic";
 
 const LIMITE = 200;

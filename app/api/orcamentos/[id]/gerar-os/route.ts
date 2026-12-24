@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("erro" in prep) return NextResponse.json({ erro: prep.erro }, { status: 400 });
 
   const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId: id, execucao: prep.execucao });
-  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: "Orçamento não encontrado." }, { status: 404 });
+  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   if (r.tipo === "bloqueado") return NextResponse.json({ erro: r.erro }, { status: 409 });
   if (r.tipo === "existente") return NextResponse.json({ os: r.os, jaExistia: true });
   // A 1ª atividade com data já põe a OS em "Agendada" (central da OS)

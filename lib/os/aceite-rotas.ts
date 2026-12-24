@@ -27,7 +27,7 @@ export async function guardaDoAceite(osId: string, acao: "visualizar" | "editar"
     const minha = await prisma.atividadeOs.findFirst({ where: { AND: [{ ordemServicoId: osId, empresaId }, filtroEscopo(escopo)] }, select: { id: true } });
     if (!minha) {
       const existe = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true } });
-      return { resposta: NextResponse.json({ erro: existe ? MSG_OS_FORA_DO_ESCOPO : "OS não encontrada" }, { status: existe ? 403 : 404 }) };
+      return { resposta: NextResponse.json({ erro: existe ? MSG_OS_FORA_DO_ESCOPO : "OS não encontrada. Atualize a página." }, { status: existe ? 403 : 404 }) };
     }
   }
   return { ator: { empresaId, usuarioId, restrito: escopo.restrito } };
