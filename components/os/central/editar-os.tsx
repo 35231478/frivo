@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
 
 import { useEffect, useState } from "react";
@@ -72,7 +73,7 @@ const DICA_PREVISTO = "Quantos equipamentos a OS deve atender. A OS gerada do or
 
 const diaMes = (iso: string) => isoParaBr(iso).slice(0, 5);
 const nomeEquipamento = (e: { nome?: string | null; marca?: string | null; modelo?: string | null; patrimonio?: string | null }) =>
-  [e.patrimonio, e.nome || `${e.marca ?? ""} ${e.modelo ?? ""}`.trim()].filter(Boolean).join(" · ") || "Equipamento sem nome";
+  [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · ") || "Equipamento sem nome";
 
 interface Sugestoes { hora: { hora: string; motivo: string } | null; prazo: { dias: number; motivo: string } | null }
 const SEM_SUGESTAO: Sugestoes = { hora: null, prazo: null };

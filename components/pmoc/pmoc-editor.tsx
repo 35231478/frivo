@@ -21,7 +21,7 @@ import { PmocCancelarFuturas, type ContextoFuturas } from "@/components/pmoc/pmo
 import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { formatarCapacidade, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { formatarCapacidade, rotuloTipoEquipamento, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -111,7 +111,7 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
 /** Quantos equipamentos o plano cobre (ativos e do mesmo cliente): a mesma conta do servidor */
 const cobertosDoPlano = (p: PmocDados) => contarCobertos(p.equipamentos.map((x) => ({ ativo: x.equipamento.ativo, unidade: x.equipamento.unidade ?? null })), p.clienteId);
 
-const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.trim();
+const rotuloEquip = (e: EquipamentoPmoc) => nomeOuFabricante(e);
 // Tipo e capacidade no formato único do sistema (lib/equipamento-descricao): "48.000 BTU/h", "5 TR"
 const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
 const capacidadeEquip = (e: EquipamentoPmoc) => formatarCapacidade(e.capacidade);

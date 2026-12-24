@@ -1,3 +1,4 @@
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
@@ -107,7 +108,7 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       break;
     case "equipamentos":
       pares = (await prisma.equipamento.findMany({ where, select: { id: true, nome: true, marca: true, modelo: true, numeroSerie: true } }))
-        .map((r) => [r.id, [r.nome || `${r.marca} ${r.modelo}`, r.numeroSerie && `série ${r.numeroSerie}`].filter(Boolean).join(" · ")]);
+        .map((r) => [r.id, [nomeOuFabricante(r), r.numeroSerie && `série ${r.numeroSerie}`].filter(Boolean).join(" · ")]);
       break;
     case "clientes":
       pares = (await prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } })).map((r) => [r.id, r.nomeFantasia || r.nome]);

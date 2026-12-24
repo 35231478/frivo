@@ -42,8 +42,8 @@ const CAMPOS_TIPO: CampoRapido[] = [{ nome: "nome", label: "Nome do tipo", obrig
 /** Ordem do mini-questionário (o que a IA não leu é perguntado nesta ordem). */
 const PERGUNTAS: { campo: Campo; pergunta: string; rotulo: string; obrigatorio?: boolean; tipo: "texto" | "select" | "tipo" | "capacidade"; opcoes?: string[]; placeholder?: string; inputMode?: "decimal" | "numeric" }[] = [
   { campo: "tipo", rotulo: "Tipo", pergunta: "Qual é o tipo do equipamento?", obrigatorio: true, tipo: "tipo" },
-  { campo: "marca", rotulo: "Marca", pergunta: "Qual é a marca?", obrigatorio: true, tipo: "texto", placeholder: "Ex: LG, Carrier, Daikin" },
-  { campo: "modelo", rotulo: "Modelo", pergunta: "Qual é o modelo?", obrigatorio: true, tipo: "texto", placeholder: "Como está na etiqueta" },
+  { campo: "marca", rotulo: "Marca", pergunta: "Qual é a marca?", tipo: "texto", placeholder: "Ex: LG, Carrier, Daikin" },
+  { campo: "modelo", rotulo: "Modelo", pergunta: "Qual é o modelo?", tipo: "texto", placeholder: "Como está na etiqueta" },
   { campo: "capacidade_valor", rotulo: "Capacidade", pergunta: "Qual é a capacidade térmica?", tipo: "capacidade" },
   { campo: "tensao", rotulo: "Tensão", pergunta: "Qual é a tensão?", tipo: "select", opcoes: TENSOES },
   { campo: "fluido", rotulo: "Fluido refrigerante", pergunta: "Qual é o fluido refrigerante?", tipo: "select", opcoes: FLUIDOS },
@@ -258,7 +258,7 @@ export function CadastroPorFoto() {
   /* ───────── 5. Salvar + QR ───────── */
   async function salvar() {
     setErroEtapa("");
-    if (!valores.tipo || !valores.marca.trim() || !valores.modelo.trim()) { setErroEtapa("Tipo, marca e modelo são obrigatórios."); return; }
+    if (!valores.tipo) { setErroEtapa("Informe o tipo."); return; }
     setSalvando(true);
     try {
       const tipoCustomId = valores.tipo.startsWith(PREFIXO_CUSTOM) ? valores.tipo.slice(PREFIXO_CUSTOM.length) : null;

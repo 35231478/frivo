@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { useState } from "react";
 import { Pencil, Sparkles, Trash2 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
@@ -120,7 +121,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
       {erro && <p className="text-xs text-atrasado">{erro}</p>}
       <ul className="space-y-2">
         {lista.map((a) => {
-          const eq = a.equipamento ? [(a.equipamento.nome ?? "").trim() || `${a.equipamento.marca} ${a.equipamento.modelo}`, a.equipamento.patrimonio && `TAG ${a.equipamento.patrimonio}`].filter(Boolean).join(" · ") : null;
+          const eq = a.equipamento ? [nomeOuFabricante(a.equipamento), a.equipamento.patrimonio && `TAG ${a.equipamento.patrimonio}`].filter(Boolean).join(" · ") : null;
           return (
             <li key={a.id} className="rounded-lg bg-white border border-surface-border p-3 flex flex-col sm:flex-row sm:items-start gap-3" data-adicional-os={a.id}>
               <div className="min-w-0 flex-1 space-y-1">

@@ -3,6 +3,7 @@
  * da empresa; e o histórico do plano. As regras estão em lib/pmoc-documento (o que o documento diz)
  * e lib/pmoc-documento-pdf (como ele é desenhado).
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -234,7 +235,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       locais: locais.map(([id, nome]) => (id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
-        equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
+        equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, nomeOuFabricante(l.equipamento)].filter(Boolean).join(" · ") : null,
       })),
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
       assinaturaCliente: assinado && assinado.situacao !== "SEM" ? { situacao: assinado.situacao, nome: assinado.nome ?? "", cpf: cpfMascarado(assinado.cpf), em: assinado.em!, imagem: assinado.imagem } : null,

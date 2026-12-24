@@ -375,8 +375,8 @@ export const EQUIPAMENTO = {
         opcoes: unidades.map((u) => ({ value: u.value, label: u.label })) } as CampoRapido] : []),
       { nome: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, placeholder: "Selecione o tipo",
         opcoes: Object.entries(LABELS_TIPO_EQUIPAMENTO).map(([value, label]) => ({ value, label })) },
-      { nome: "marca", label: "Marca", obrigatorio: true, colunas: 3, placeholder: "Ex: LG, Carrier" },
-      { nome: "modelo", label: "Modelo", obrigatorio: true, colunas: 3 },
+      { nome: "marca", label: "Marca", colunas: 3, placeholder: "Ex: LG, Carrier" },
+      { nome: "modelo", label: "Modelo", colunas: 3 },
       { nome: "numeroSerie", label: "Nº de série", colunas: 3, avisoSerie: true },
       { nome: "localizacao", label: "Ambiente", colunas: 3, placeholder: "Ex: Recepção" },
     ];
@@ -396,8 +396,8 @@ export const EQUIPAMENTO = {
   permissaoEditar: { modulo: "equipamentos", acao: "editar" } as PermissaoCriar,
   camposEdicao: [
     { nome: "nome", label: "Identificação", placeholder: "Ex: Split da recepção" },
-    { nome: "marca", label: "Marca", obrigatorio: true, colunas: 3 },
-    { nome: "modelo", label: "Modelo", obrigatorio: true, colunas: 3 },
+    { nome: "marca", label: "Marca", colunas: 3 },
+    { nome: "modelo", label: "Modelo", colunas: 3 },
     { nome: "numeroSerie", label: "Nº de série", colunas: 3 },
     { nome: "patrimonio", label: "Patrimônio", colunas: 3 },
     { nome: "localizacao", label: "Ambiente", placeholder: "Ex: Recepção" },

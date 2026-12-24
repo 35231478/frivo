@@ -1,3 +1,4 @@
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { prisma } from "@/lib/prisma";
 import { filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { pode, type Acao } from "@/lib/permissoes";
@@ -58,7 +59,7 @@ export async function listarRecentes(u: QuemVe & { id?: string | null; empresaId
     buscar("contrato", (id) => prisma.contrato.findMany({ where: { id, empresaId }, select: { id: true, numero: true, cliente } }),
       (c) => ({ id: c.id, titulo: c.numero, detalhe: nomeCliente(c.cliente) })),
     buscar("equipamento", (id) => prisma.equipamento.findMany({ where: { id, empresaId }, select: { id: true, nome: true, marca: true, modelo: true, unidade: { select: { cliente } } } }),
-      (e) => ({ id: e.id, titulo: e.nome || `${e.marca} ${e.modelo}`, detalhe: nomeCliente(e.unidade?.cliente) })),
+      (e) => ({ id: e.id, titulo: nomeOuFabricante(e), detalhe: nomeCliente(e.unidade?.cliente) })),
     buscar("projeto", (id) => prisma.projeto.findMany({ where: { id, empresaId }, select: { id: true, numero: true, titulo: true, cliente } }),
       (p) => ({ id: p.id, titulo: p.titulo || p.numero, detalhe: nomeCliente(p.cliente) })),
     buscar("veiculo", (id) => prisma.veiculo.findMany({ where: { id, empresaId }, select: { id: true, placa: true, marca: true, modelo: true } }),

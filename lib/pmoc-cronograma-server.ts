@@ -8,6 +8,7 @@
  * origem RECORRENTE, uma atividade com o tipo de OS e a data — e os equipamentos na atividade, como
  * em qualquer OS aberta à mão. Por isso aparecem no calendário e na lista de OS sem nada a mais.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { agendarLote, notificarAtribuicao, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
@@ -432,7 +433,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
       .map((t) => ({ id: t.id, nome: t.nome, equipamentos: ativos.filter((e) => equipamentoNoItem({ tipoEquipamentoId: t.id, equipamentoId: null }, e, c.estado.tipos)).length }))
       .filter((t) => t.equipamentos > 0),
     equipamentos: doPlano.map(({ equipamento: e }) => ({
-      id: e.id, rotulo: [e.patrimonio, e.nome || `${e.marca} ${e.modelo}`.trim()].filter(Boolean).join(" · "), local: e.unidade?.nome ?? null,
+      id: e.id, rotulo: [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · "), local: e.unidade?.nome ?? null,
     })),
   };
   return {

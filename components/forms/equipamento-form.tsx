@@ -324,8 +324,6 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     // Tudo o que falta de uma vez, cada erro no seu campo; o foco abre a aba do primeiro
     if (!erros.validar({
       ...(!form.tipo && { tipo: "Escolha o tipo de equipamento." }),
-      ...(!form.marca.trim() && { marca: "Informe a marca." }),
-      ...(!form.modelo.trim() && { modelo: "Informe o modelo." }),
       ...(!form.unidadeId && (clienteId ? { unidadeId: "Escolha o local." } : { clienteId: "Escolha o cliente." })),
       ...(form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte && { garantiaAte: "O fim da garantia deve ser depois do início." }),
     })) return;
@@ -415,7 +413,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   // (a edição continua em abas; os atendimentos ficam na ficha, aba Atendimento)
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
-      ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
+      ["Tipo", !!form.tipo],
       ["Cliente", !!clienteId], ["Local", !!form.unidadeId],
     ];
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
@@ -479,10 +477,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             />
           </FormField>
           <FormGrid>
-            <FormField label="Marca" name="marca" required>
+            <FormField label="Marca" name="marca">
               <Input aria-label="Marca" caixa="nome" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
             </FormField>
-            <FormField label="Modelo" name="modelo" required>
+            <FormField label="Modelo" name="modelo">
               <Input aria-label="Modelo" value={form.modelo} onChange={(e) => set("modelo", e.target.value)} placeholder="Como está na etiqueta" />
             </FormField>
           </FormGrid>
@@ -696,10 +694,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               <FormGrid cols={3}>
-                <FormField label="Marca" name="marca" required>
+                <FormField label="Marca" name="marca">
                   <Input value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: Trane, Carrier, LG" />
                 </FormField>
-                <FormField label="Modelo" name="modelo" required>
+                <FormField label="Modelo" name="modelo">
                   <Input value={form.modelo} onChange={(e) => set("modelo", e.target.value)} />
                 </FormField>
                 <FormField label="Número de série">
