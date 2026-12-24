@@ -120,10 +120,10 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
       const chave = (r: unknown) => /^\d\dT?(?= )/.exec(String(r))?.[0] ?? String(r);
       const doFrivo = (t.secoes.flatMap((x: any) => x.linhas) as { celulas: unknown[] }[]).map((l) => [chave(l.celulas[0]), r2(Number(l.celulas[3]))] as const);
       const da = (k: string) => doFrivo.find(([r]) => r === k)![1];
-      // Os dois totais novos: a receita bruta e o resultado antes das não operacionais
-      expect([da("01T"), da("06T")], base).toEqual([da("01"), r2(da("04T") + da("05") + da("06"))]);
+      // Os quatro totais que a planilha não tem: cada um é a soma das linhas de cima
+      expect([da("01T"), da("05T"), da("06T"), da("07T")], base).toEqual([da("01"), r2(da("04T") + da("05")), r2(da("04T") + da("05") + da("06")), r2(da("06T") + da("07"))]);
       const esperado = linhas("DRE").map((l) => [chave(l.Linha), valor(l[coluna])]).filter(([rotulo, v]) => v !== 0 || doFrivo.some(([r]) => r === rotulo));
-      expect(doFrivo.filter(([r]) => r !== "01T" && r !== "06T"), base).toEqual(esperado);
+      expect(doFrivo.filter(([r]) => !["01T", "05T", "06T", "07T"].includes(r)), base).toEqual(esperado);
     }
   });
 

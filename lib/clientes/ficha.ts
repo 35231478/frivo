@@ -70,7 +70,10 @@ function linhas(pares: [string, string | null | undefined][]): LinhaFicha[] {
 }
 
 /** As seções de "Dados" (Identificação, Endereço principal, Fiscal, Comercial, Cobrança) — uma seção vazia some. */
-export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
+/** Na Geral igual ao Field (linha 113), o nome, o documento e o endereço já estão à vista: não se repetem nas seções */
+export interface JaAVista { nomeEDocumento?: boolean; endereco?: boolean }
+
+export function secoesDaFicha(c: ClienteDaFicha, jaAVista: JaAVista = {}): SecaoFicha[] {
   const pf = c.tipoPessoa === "FISICA";
   const estrangeira = c.tipoPessoa === "ESTRANGEIRA";
   // "Boleto único mensal" saiu da tela do cliente (decisão de 07/12): a coluna fica, a ficha não mostra
@@ -85,15 +88,16 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
       // Tela única (22/12): as etiquetas Cliente e Fornecedor do cadastro
       // (só quando diz algo além do padrão "Cliente": com Fornecedor, ou sem a etiqueta Cliente)
       ["Etiquetas", etiquetasDe(perfisDoCliente(c)).join(", ") === "Cliente" ? "" : etiquetasDe(perfisDoCliente(c)).join(", ")],
-      [estrangeira ? "Documento" : pf ? "CPF" : "CNPJ", c.cpfCnpj ? (estrangeira ? c.cpfCnpj : formatarCpfCnpj(c.cpfCnpj)) : ""],
+      [estrangeira ? "Documento" : pf ? "CPF" : "CNPJ", c.cpfCnpj && !jaAVista.nomeEDocumento ? (estrangeira ? c.cpfCnpj : formatarCpfCnpj(c.cpfCnpj)) : ""],
       ["País", estrangeira ? c.pais : ""],
-      [pf ? "Nome completo" : "Razão social", c.nome],
-      [pf ? "Apelido" : "Nome fantasia", c.nomeFantasia],
+      [pf ? "Nome completo" : "Razão social", jaAVista.nomeEDocumento ? "" : c.nome],
+      // na pessoa física, a Geral mostra o nome completo: o apelido continua aqui
+      [pf ? "Apelido" : "Nome fantasia", jaAVista.nomeEDocumento && !pf ? "" : c.nomeFantasia],
       ["Código", c.codigo],
       ["RG", pf ? c.rg : ""],
       [pf ? "Data de nascimento" : "Data de abertura", c.dataNascimento ? diaParaTela(c.dataNascimento) : ""],
     ]) },
-    { id: "endereco", titulo: "Endereço principal", linhas: linhas([["Endereço", enderecoPrincipalEmUmaLinha(c)]]) },
+    { id: "endereco", titulo: "Endereço principal", linhas: linhas([["Endereço", jaAVista.endereco ? "" : enderecoPrincipalEmUmaLinha(c)]]) },
     { id: "fiscal", titulo: "Informações fiscais", linhas: linhas([
       ["Simples Nacional", c.optanteSimples == null ? "" : c.optanteSimples ? "Optante" : "Não optante"],
       ["Indicador de IE", c.indicadorInscricaoEstadual ? INDICADOR_IE[c.indicadorInscricaoEstadual] ?? c.indicadorInscricaoEstadual : ""],

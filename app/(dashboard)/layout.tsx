@@ -134,7 +134,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
             {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
-            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
+            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} testeAcabou={assinatura.estado.testeAcabou === true} />}
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />

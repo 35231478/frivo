@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
+import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -243,8 +244,19 @@ export default function NovaOrdemPage() {
 
 
 
+  // O botão fica no alto; a atividade nova entra no fim da coluna e a tela rola até ela
+  function novaAtividade() {
+    const numero = outras.length + 2;
+    setOutras((l) => [...l, visitaNova(proximaChave.current++)]);
+    setTimeout(() => raizRef.current?.querySelector(`[data-visita-nova="${numero}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
+  }
+
+  // Como no orçamento: a OS criada entra no lugar do formulário, carregando a página. Pelo router, a entrada que o
+  // "Sair sem salvar?" guarda no histórico ficava por baixo, e fechar a OS levava a um formulário em branco
+  const abrirCriada = (id: string) => { vaiSair(); abrirFichaCriada(`/ordens/${id}`, { substituir: true }); };
+
   async function salvar() {
-    if (criada) { vaiSair(); router.push(`/ordens/${criada.id}`); return; }
+    if (criada) { abrirCriada(criada.id); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
@@ -296,8 +308,7 @@ export default function NovaOrdemPage() {
         // O que não subiu fica na tela, com o motivo e o "Tentar de novo"
         if (await enviarPara(os.id, arquivos)) return;
       }
-      vaiSair();
-      router.push(`/ordens/${os.id}`);
+      abrirCriada(os.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
@@ -535,7 +546,16 @@ export default function NovaOrdemPage() {
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
-        <FormSection title={`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}>
+        {/* Como no Field: o "Nova atividade" no alto da coluna, ao lado do título */}
+        <div className="space-y-4" data-form-secao>
+          <div className="flex items-center justify-between gap-3 pb-2 border-b border-surface-border">
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}</h3>
+            {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
+              <Button type="button" variant="secondary" onClick={novaAtividade} data-nova-atividade>
+                <Plus className="w-4 h-4" aria-hidden /> Nova atividade
+              </Button>
+            )}
+          </div>
           <div className="rounded-lg border border-surface-border p-4 space-y-4" data-visita-nova="1" role="group" aria-label="Atividade 1">
             <p className="text-sm font-semibold text-ink">Atividade 1</p>
             {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
@@ -569,12 +589,7 @@ export default function NovaOrdemPage() {
             <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
               onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
           ))}
-          {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
-            <Button type="button" variant="secondary" onClick={() => setOutras((l) => [...l, visitaNova(proximaChave.current++)])} data-nova-atividade>
-              <Plus className="w-4 h-4" aria-hidden /> Nova atividade
-            </Button>
-          )}
-        </FormSection>
+        </div>
         </div>
         </div>
 

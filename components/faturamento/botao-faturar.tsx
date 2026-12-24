@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { limparDigitacaoDinheiro } from "@/lib/ui/dinheiro";
-import { formatarMoeda } from "@/lib/utils";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
 import { OPCOES_PARCELAS_FATURAR, useParcelasDaOrigem } from "@/components/faturamento/parcelas-da-origem";
@@ -29,7 +29,7 @@ const OPCOES_PARCELAS = OPCOES_PARCELAS_FATURAR;
 /** Onde a fatura (medição avulsa) abre: com a emissão da NFS-e já aberta */
 export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=emitir`;
 
-const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500";
+const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 max-md:min-h-11 text-sm text-ink focus:outline-none focus:border-primary-500";
 
 /** Mensagem única dos toasts depois de faturar (cheio ou parcial; também o "Aprovar e faturar" do painel Conferir) */
 export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string }) {
@@ -112,7 +112,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     }
 
     const botaoFaturar = podeAgir ? (
-      <Button type="button" onClick={faturarSaldo} loading={faturando} data-faturar>
+      <Button type="button" onClick={faturarSaldo} loading={faturando} className={compacto ? undefined : "max-sm:flex-1 max-md:min-h-11"} data-faturar>
         <FileText className="w-4 h-4" aria-hidden /> Faturar
       </Button>
     ) : null;
@@ -133,10 +133,10 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
           <ResumoFaturamento f={f} />
           {podeAgir && (
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
-              <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={CLASSE_SELECT} data-faturar-parcelas>
+              <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={cn(CLASSE_SELECT, "max-sm:w-full")} data-faturar-parcelas>
                 {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
               </select>
-              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} data-faturar-parcial>
+              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} className="whitespace-nowrap max-sm:flex-auto max-sm:px-3 max-md:min-h-11" data-faturar-parcial>
                 <PieChart className="w-4 h-4" aria-hidden /> Faturar parcial
               </Button>
               {botaoFaturar}

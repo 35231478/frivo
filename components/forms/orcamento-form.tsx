@@ -972,9 +972,6 @@ export function OrcamentoForm({
     <div className="space-y-6" data-condicoes-comerciais>
       <FormSection title="Condições comerciais" dica="Exibidas no bloco “Condições” do documento do cliente. Campos em branco não são exibidos.">
         <FormGrid cols={2}>
-          <FormField label="Prazo de execução dos serviços">
-            <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
-          </FormField>
           {embutido && <FormField label="Forma de pagamento">
             <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={mudarForma} />
           </FormField>}
@@ -991,7 +988,6 @@ export function OrcamentoForm({
             <Input value={garantiaPecas} onChange={(e) => setGarantiaPecas(e.target.value)} list="sugestoes-garantia-pecas" maxLength={200} placeholder="Ex.: Conforme garantia do fabricante" data-garantia-pecas />
           </FormField>
         </FormGrid>
-        <datalist id="sugestoes-prazo-execucao">{PRAZOS_SUGERIDOS.map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="sugestoes-garantia-servico">{GARANTIAS_SERVICO_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="sugestoes-garantia-pecas">{GARANTIAS_PECAS_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
         <FormField label="Não incluso" dica="Uma exclusão por linha, exibida no documento como “Não incluso”.">
@@ -1018,6 +1014,13 @@ export function OrcamentoForm({
         </FormField>
       </FormSection>
     </div>
+  );
+  // Logo depois da descrição, como a previsão de entrega do Conta Azul
+  const campoPrazo = (
+    <FormField label="Prazo de execução dos serviços" curto={false} dica="Sai no bloco “Condições” do documento do cliente.">
+      <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
+      <datalist id="sugestoes-prazo-execucao">{PRAZOS_SUGERIDOS.map((v) => <option key={v} value={v} />)}</datalist>
+    </FormField>
   );
   const campoNome = (
     <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} hint={contador(nome, LIMITES_CAMPOS.nome)} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
@@ -1046,7 +1049,7 @@ export function OrcamentoForm({
       {!embutido && clienteId && <AtalhoDoCliente clienteId={clienteId} inadimplente={!!destinos.cliente?.inadimplente} />}
     </FormField>
   );
-  const campoValidade = temValidade && <FormField label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
       <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
     </FormField>;
   const formulario = (
@@ -1114,7 +1117,7 @@ export function OrcamentoForm({
           ) : (
             <VendaInformacoes venda={venda} modo={modoVenda} onModo={mudarModo} tipoTravado={!!aprovada || criarVenda}
               podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} dados={dadosVenda} novo={mode === "novo"} cliente={campoCliente} validade={campoValidade}>
-              <div className={temValidade ? "sm:col-span-2" : "sm:!col-span-full"}>{campoNome}</div>
+              <div className="sm:!col-span-full">{campoNome}</div>
             </VendaInformacoes>
           )}
           {clienteId && (
@@ -1157,7 +1160,7 @@ export function OrcamentoForm({
           )}
           <div className="space-y-2" data-descricao-orcamento>
             <FormField label="Descrição" hint={contador(descricao, LIMITES_CAMPOS.descricao)} dica="Resumo da proposta, exibido ao cliente.">
-              <Textarea maxLength={LIMITES_CAMPOS.descricao} value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={Math.min(14, Math.max(5, (descricao ?? "").split("\n").length + 1))} />
+              <Textarea maxLength={LIMITES_CAMPOS.descricao} value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={Math.min(14, Math.max(3, (descricao ?? "").split("\n").length + 1))} />
             </FormField>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -1194,6 +1197,7 @@ export function OrcamentoForm({
               </div>
             )}
           </div>
+          {tipo !== "PROPOSTA_CONTRATO" && campoPrazo}
           <FormField label="Observações internas">
             <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} />
           </FormField>

@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import { ROTULO_SUGESTAO, sugestaoDeUso, type UsoCategoria } from "@/lib/financeiro/plano-categorias";
 
-interface Linha { empresa_id: string; empresa: string; id: string; nome: string; ativo: boolean; rec: number; pag: number; recor: number; notas: number; forn: number; contr: number; recrec: number; padr: number; auto: number }
+interface Linha { empresa_id: string; empresa: string; id: string; nome: string; ativo: boolean; rec: number; pag: number; recor: number; notas: number; forn: number; contr: number; recrec: number; padr: number; auto: number; orc: number; comp: number }
 
 export interface CategoriaComUso { empresaId: string; empresa: string; id: string; nome: string; ativo: boolean; uso: UsoCategoria; sugestao: string }
 
@@ -32,7 +32,9 @@ export async function usoPorEmpresa(empresas?: string[]): Promise<CategoriaComUs
       (SELECT count(*)::int FROM "contratos" x WHERE x."categoria_id" = c."id") AS "contr",
       (SELECT count(*)::int FROM "contas_receber_recorrencias" x WHERE x."categoria_id" = c."id") AS "recrec",
       (SELECT count(*)::int FROM "categorias_padrao" x WHERE x."categoria_id" = c."id") AS "padr",
-      (SELECT count(*)::int FROM "conciliacao_automacoes" x WHERE x."categoria_id" = c."id") AS "auto"
+      (SELECT count(*)::int FROM "conciliacao_automacoes" x WHERE x."categoria_id" = c."id") AS "auto",
+      (SELECT count(*)::int FROM "orcamentos" x WHERE x."categoria_id" = c."id") AS "orc",
+      (SELECT count(*)::int FROM "pedidos_compra_interno" x WHERE x."categoria_id" = c."id") AS "comp"
     FROM "categorias_financeiras" c JOIN "empresas" e ON e."id" = c."empresa_id"
     ${empresas?.length ? `WHERE c."empresa_id" = ANY($1::text[])` : ""}
     ORDER BY 2, c."nome"`, ...(empresas?.length ? [empresas] : []));
@@ -40,7 +42,7 @@ export async function usoPorEmpresa(empresas?: string[]): Promise<CategoriaComUs
   const doMapa = new Set(configs.flatMap((c) => Object.values(lerMapa(c.mapa))));
   return linhas.map((l) => {
     const uso: UsoCategoria = { contasReceber: l.rec, contasPagar: l.pag, recorrenciasPagar: l.recor, notasCompra: l.notas, fornecedores: l.forn, despesasCampo: doMapa.has(l.id) ? 1 : 0,
-      contratos: l.contr, recorrenciasReceber: l.recrec, padroes: l.padr, automacoes: l.auto };
+      contratos: l.contr, recorrenciasReceber: l.recrec, padroes: l.padr, automacoes: l.auto, orcamentos: l.orc, compras: l.comp };
     const s = sugestaoDeUso(uso);
     return { empresaId: l.empresa_id, empresa: l.empresa, id: l.id, nome: l.nome, ativo: l.ativo, uso, sugestao: s ? ROTULO_SUGESTAO[s] : "" };
   });
@@ -68,7 +70,8 @@ async function main() {
     for (const c of cats) {
       const u = c.uso;
       const onde = [u.contasReceber && `${u.contasReceber} a receber`, u.contasPagar && `${u.contasPagar} a pagar`, u.recorrenciasPagar && `${u.recorrenciasPagar} recorr.`,
-        u.notasCompra && `${u.notasCompra} notas`, u.fornecedores && `${u.fornecedores} fornec.`, u.despesasCampo && "despesas de campo"].filter(Boolean).join(", ") || "sem uso";
+        u.notasCompra && `${u.notasCompra} notas`, u.fornecedores && `${u.fornecedores} fornec.`, u.despesasCampo && "despesas de campo",
+        u.orcamentos && `${u.orcamentos} orçam.`, u.compras && `${u.compras} compras`].filter(Boolean).join(", ") || "sem uso";
       console.log(`  ${(c.sugestao || "—").padEnd(15)} ${c.nome}${c.ativo ? "" : " (inativa)"}  [${onde}]`);
     }
   }

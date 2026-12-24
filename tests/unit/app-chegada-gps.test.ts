@@ -81,6 +81,10 @@ describe("as OS que podem perguntar", () => {
     expect(nomeDoLocalChegada(c("a"))).toBe("Loja Centro");
     expect(nomeDoLocalChegada(c("a", { unidade: null, local: { nome: "Galpão 3" } }))).toBe("Galpão 3");
     expect(nomeDoLocalChegada(c("a", { unidade: " ", local: null }))).toBe("Hospital");
+    // nome que não diz o lugar: o cliente (23/12, "Chegou em Principal?")
+    expect(nomeDoLocalChegada(c("a", { unidade: "Principal" }))).toBe("Hospital");
+    expect(nomeDoLocalChegada(c("a", { unidade: null, local: { nome: "Matriz" } }))).toBe("Hospital");
+    expect(nomeDoLocalChegada(c("a", { unidade: "Principal", cliente: "" }))).toBe("Principal");
     expect(tituloChegada("Loja Centro")).toBe("Chegou em Loja Centro?");
   });
   it("'Agora não' vale para a atividade NAQUELE dia; o de ontem cai sozinho", () => {

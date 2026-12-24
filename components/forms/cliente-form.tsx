@@ -623,7 +623,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         ) : (
           <CabecalhoCliente
             titulo={nomeExibido}
-            subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
+            subtitulo={isEditing ? subtituloDoCliente(initialData!, consulta) : []}
             voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
             sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
             itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
@@ -642,7 +642,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
 
-        <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-hidden" : undefined} data-uma-pagina={consulta ? undefined : ""}>
+        <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-clip" : undefined} data-uma-pagina={consulta ? undefined : ""}>
           {/* Abas: no celular rolam de lado (uma linha), sem quebrar em três */}
           {consulta && <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
             {ABAS.map((t) => {

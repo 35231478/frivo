@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { comNumero, reservarNumeros } from "@/lib/numeracao-server";
+import { mesmoCodigo } from "@/lib/tecnico/qr-campo";
 
 /** Gera um QR Code novo ("QR-42") já vinculado ao equipamento — número pelo contador, sob trava. */
 export function gerarQrCodeEquipamento(empresaId: string, equipamentoId: string) {
@@ -30,3 +31,12 @@ export const qrUtilizavel = (q: { ativo: boolean; canceladoEm?: Date | null } | 
 /** Recusa padrão de qualquer caminho que tente usar uma etiqueta cancelada */
 export const MSG_QR_CANCELADO = (codigo: string) =>
   `A etiqueta ${codigo} foi cancelada (perdida ou danificada) e não vale mais. Gere uma etiqueta nova para o equipamento.`;
+
+/** O código digitado à mão sem o prefixo, sem o traço ou em minúsculas ("2277" por "QR-2277"). Mais de uma etiqueta: nenhuma */
+export async function qrPeloCodigoDigitado(empresaId: string, digitado: string): Promise<{ equipamentoId: string | null } | null> {
+  const numero = /^[a-z\s-]{0,10}(\d{1,10})\s*$/i.exec(digitado)?.[1].replace(/^0+/, "");
+  if (!numero) return null;
+  const perto = await prisma.qrcode.findMany({ where: { empresaId, ...WHERE_QR_VALIDO, codigo: { endsWith: numero } }, select: { codigo: true, equipamentoId: true } });
+  const achados = perto.filter((q) => mesmoCodigo(q.codigo, digitado));
+  return achados.length === 1 ? achados[0] : null;
+}
