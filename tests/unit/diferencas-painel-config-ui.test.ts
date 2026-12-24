@@ -65,11 +65,20 @@ describe("Configurações", () => {
   it("297 e 298: abre pela pessoa, numa gaveta, e o grupo troca dentro dela", async () => {
     await cabecalho("ADMIN", permissoesTotais());
     await clicar('[data-item="configuracoes"]');
+    expect($("[data-gaveta-atalhos-config]")!.dataset.gavetaAtalhosConfig).toBe("blocos");
+    // Os links do dia a dia em três blocos; Mais configurações troca a lista na mesma gaveta, e Voltar volta
+    expect([...document.querySelectorAll<HTMLElement>("[data-bloco-gaveta-config]")].map((b) => b.dataset.blocoGavetaConfig)).toEqual(["Empresa", "Financeiro e notas fiscais", "Dados"]);
+    await clicar("[data-mais-configuracoes]"); await clicar("[data-voltar-blocos-config]"); await clicar("[data-mais-configuracoes]");
     expect($("[data-gaveta-atalhos-config]")!.dataset.gavetaAtalhosConfig).toBe("grupos");
     await clicar('[data-grupo-gaveta-config="empresa"]');
     expect($('[data-item-gaveta-config="importar-dados"]')!.getAttribute("href")).toContain("secao=importar-dados");
     await clicar("[data-voltar-gaveta-config]");
     expect($('[data-grupo-gaveta-config="pessoas"]')).toBeTruthy();
+  });
+  it("297: o link fica à vista embaixo do nome e abre a mesma gaveta", async () => {
+    await cabecalho("ADMIN", permissoesTotais());
+    await clicar("[data-abrir-configuracoes]");
+    expect($("[data-gaveta-atalhos-config]")).toBeTruthy();
   });
   it("298: a pesquisa da gaveta acha pela palavra do dia a dia, como a da página", async () => {
     await cabecalho("ADMIN", permissoesTotais());

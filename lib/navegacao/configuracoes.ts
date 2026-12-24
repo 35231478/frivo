@@ -322,3 +322,17 @@ export function secoesVisiveis(permissoes: Permissoes | null | undefined, role?:
     .map((s) => ({ ...s, subgrupos: s.subgrupos.map((g) => ({ ...g, itens: g.itens.filter(ve) })).filter((g) => g.itens.length > 0) }))
     .filter((s) => s.subgrupos.length > 0);
 }
+
+/**
+ * O começo da gaveta de Configurações, como no Conta Azul: os links do dia a dia em três blocos. O resto fica em Mais
+ * configurações, na mesma gaveta. Bloco sem nenhum item liberado para a pessoa não aparece.
+ */
+const BLOCOS_GAVETA: { titulo: string; ids: string[] }[] = [
+  { titulo: "Empresa", ids: ["empresa", "usuarios", "perfis", "assinatura"] },
+  { titulo: "Financeiro e notas fiscais", ids: ["categorias-financeiras", "banco-inter", "cobrancas", "dados-fiscais", "nfe-produto"] },
+  { titulo: "Dados", ids: ["importar-dados", "exportar-dados", "historico"] },
+];
+export function blocosDaGaveta(secoes: readonly SecaoConfig[]): { titulo: string; itens: ItemConfig[] }[] {
+  const itens = new Map(secoes.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => [i.id, i] as const))));
+  return BLOCOS_GAVETA.map((b) => ({ titulo: b.titulo, itens: b.ids.flatMap((id) => itens.get(id) ?? []) })).filter((b) => b.itens.length > 0);
+}
