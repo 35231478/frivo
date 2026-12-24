@@ -8,6 +8,7 @@
  *    não canceladas; as parcelas não entram). Ficam fora a cancelada, a excluída e a renegociação (vale a cobrança original, como no total do receber);
  *  - DESPESA: a conta a pagar não cancelada; a da repetição, cada ocorrência; a parcelada (P1 do pagar) uma vez só,
  *    pela 1ª parcela, que é o lançamento ("3x", com a soma das parcelas não canceladas, mesmo com a 1ª cancelada);
+ *    a da compra (nota ou recebimento), também uma vez só: as parcelas dela viram uma linha (juntarParcelasDaCompra);
  *  - ENCARGO DA BAIXA (22/12, como no Conta Azul): o lançamento vale pelo valor dele; juros, multa, desconto e tarifa são
  *    linhas à parte, na data da baixa e na categoria padrão de cada um (lib/financeiro/encargos-baixa).
  *
@@ -19,7 +20,8 @@
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
-import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
+import { compararTexto } from "@/lib/ordem-texto";
+import { compararDia, hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
 import type { MudancaDeCompetencia } from "@/lib/financeiro/renegociacao-competencia";
 import { juntarFolhaDaCompetencia, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
@@ -52,16 +54,21 @@ export interface ReceitaCompetencia {
   origemFrivo?: { rotulo: string; href: string } | null;
 }
 
+/** Uma parcela que a linha "3x" soma */
+export interface ParcelaDaLinha { id: string; numero: string }
+
 /** A conta a pagar como o servidor manda */
 export interface DespesaCompetencia {
   id: string; numero: string; descricao: string; valorTotal: unknown; status: string;
   dataCompetencia?: Date | string | null; dataVencimento?: Date | string | null; criadoEm: Date | string;
   /** Parcelado (P1 do pagar): todas as parcelas apontam para a 1ª (inclusive ela), que é o lançamento */
-  lancamentoId?: string | null; parcelaTotal?: number | null;
+  lancamentoId?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** A soma das parcelas não canceladas do lançamento (o servidor manda na 1ª parcela) */
   valorLancamento?: unknown;
+  /** As parcelas da linha, para o Excluir valer para o lançamento inteiro */
+  parcelas?: ParcelaDaLinha[];
   recorrenciaId?: string | null; refAno?: number | null; refMes?: number | null;
-  notaCompraId?: string | null; pedidoCompraId?: string | null;
+  notaCompraId?: string | null; pedidoCompraId?: string | null; recebimentoCompraId?: string | null;
   categoriaId?: string | null; centroCustoId?: string | null;
   rateio?: ClassificacaoRateio;
   /** O fornecedor ou o colaborador */
@@ -90,6 +97,8 @@ export interface LinhaCompetencia {
   contaId: string;
   lista: "receber" | "pagar";
   tipo: "ENTRADA" | "SAIDA";
+  /** A despesa parcelada: as parcelas que valem (o Excluir lançamento cancela todas) */
+  parcelas?: ParcelaDaLinha[];
   /** A competência ("AAAA-MM-DD") */
   dia: string;
   /** Sempre positivo; a despesa sai com sinal na tela. Com filtro de categoria ou centro, a parte filtrada do rateio */
@@ -154,9 +163,9 @@ export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "da
 export const origemDaReceita = (c: Pick<ReceitaCompetencia, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemCompetencia =>
   c.medicaoId || c.orcamentoId || c.contratoId || c.projetoId ? "VENDA" : "LANCAMENTO";
 
-/** Compra: a despesa que veio da nota de compra ou do pedido de compra */
-export const origemDaDespesa = (c: Pick<DespesaCompetencia, "notaCompraId" | "pedidoCompraId">): OrigemCompetencia =>
-  c.notaCompraId || c.pedidoCompraId ? "COMPRA" : "LANCAMENTO";
+/** Compra: a despesa que veio da nota de compra, do pedido de compra ou da compra recebida sem nota */
+export const origemDaDespesa = (c: Pick<DespesaCompetencia, "notaCompraId" | "pedidoCompraId" | "recebimentoCompraId">): OrigemCompetencia =>
+  c.notaCompraId || c.pedidoCompraId || c.recebimentoCompraId ? "COMPRA" : "LANCAMENTO";
 
 export function linhaDaReceita(c: ReceitaCompetencia): LinhaCompetencia {
   return {
@@ -175,16 +184,46 @@ export const ehLancamentoParcelado = (c: Pick<DespesaCompetencia, "id" | "lancam
 /** As outras parcelas não entram: o lançamento já leva o valor cheio */
 export const ehParcelaDeOutroLancamento = (c: Pick<DespesaCompetencia, "id" | "lancamentoId">) => !!c.lancamentoId && c.lancamentoId !== c.id;
 
+/** A compra de onde a parcela veio (a nota ou o recebimento); a despesa avulsa não tem */
+const compraDaParcela = (c: DespesaCompetencia) =>
+  (c.parcelaTotal ?? 0) > 1 && !c.lancamentoId ? c.notaCompraId ?? c.recebimentoCompraId ?? null : null;
+
+/**
+ * A compra parcelada numa linha só, como no Conta Azul: as parcelas da mesma compra viram uma despesa, pela primeira,
+ * com a soma e o "3x". Só junta o que é igual: a parcela com outra competência, categoria ou centro (alguém editou), ou
+ * com rateio, segue na linha dela, para a DRE e os filtros não mudarem.
+ */
+export function juntarParcelasDaCompra(despesas: readonly DespesaCompetencia[]): DespesaCompetencia[] {
+  const grupos = new Map<string, DespesaCompetencia[]>();
+  const saida: DespesaCompetencia[][] = [];
+  for (const d of despesas) {
+    const compra = compraDaParcela(d);
+    if (!compra || d.rateio?.categorias.length || d.rateio?.centros.length) { saida.push([d]); continue; }
+    const chave = [compra, diaDaDespesa(d), d.categoriaId ?? "", d.centroCustoId ?? ""].join("|");
+    const grupo = grupos.get(chave);
+    if (grupo) { grupo.push(d); continue; }
+    const novo = [d];
+    grupos.set(chave, novo); saida.push(novo);
+  }
+  return saida.map((g) => {
+    if (g.length === 1) return g[0];
+    const partes = [...g].sort((a, b) => (a.parcelaNumero ?? 0) - (b.parcelaNumero ?? 0) || compararNumero(a.numero, b.numero));
+    return {
+      ...partes[0], valorLancamento: reais(partes.reduce((s, x) => s + cent(x.valorTotal), 0)), parcelas: partes.map((x) => ({ id: x.id, numero: x.numero })),
+    };
+  });
+}
+
 export function linhaDaDespesa(c: DespesaCompetencia): LinhaCompetencia {
-  const parcelado = ehLancamentoParcelado(c);
+  const doLancamento = ehLancamentoParcelado(c), parcelado = doLancamento || (!!compraDaParcela(c) && (c.parcelas?.length ?? 0) > 1);
   return {
     id: `cp-${c.id}`, contaId: c.id, lista: "pagar", tipo: "SAIDA", dia: diaDaDespesa(c),
     valor: reais(cent(parcelado && c.valorLancamento != null ? c.valorLancamento : c.valorTotal)),
     origem: origemDaDespesa(c),
     // O número do lançamento, sem o "/1" da 1ª parcela
-    numero: parcelado ? c.numero.replace(/\/1$/, "") : c.numero,
+    numero: doLancamento ? c.numero.replace(/\/1$/, "") : c.numero,
     descricao: c.descricao, nome: c.nome, condicao: parcelado ? `${c.parcelaTotal}x` : "1x",
-    repeticao: !!c.recorrenciaId,
+    repeticao: !!c.recorrenciaId, ...(parcelado && c.parcelas && { parcelas: c.parcelas }),
     categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null, ...(c.rateio && { rateio: c.rateio }),
     href: hrefContaPagar(c.id), origemFrivo: null,
   };
@@ -254,11 +293,11 @@ export function ordenarCompetencia(linhas: LinhaCompetencia[], ordem: OrdemCompe
   const chave = (a: LinhaCompetencia, b: LinhaCompetencia) => {
     if (ordem === "origem") return ROTULO_ORIGEM_COMPETENCIA[a.origem].localeCompare(ROTULO_ORIGEM_COMPETENCIA[b.origem], "pt-BR");
     if (ordem === "valor") return valorComSinal(a) - valorComSinal(b);
-    return a.dia.localeCompare(b.dia);
+    return compararDia(a.dia, b.dia);
   };
   // Empate: a data, depois a receita antes da despesa e o número (a ordem não muda de uma carga para outra)
   const desempate = (a: LinhaCompetencia, b: LinhaCompetencia) =>
-    a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || compararNumero(a.numero, b.numero);
+    compararDia(a.dia, b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || compararNumero(a.numero, b.numero);
   const s = dir === "desc" ? -1 : 1;
   return [...linhas].sort((a, b) => s * chave(a, b) || desempate(a, b));
 }
@@ -301,7 +340,7 @@ export function montarCompetencia(p: {
   // A folha que a pessoa não pode ver: a parte do filtro sai de cada conta antes de juntar (depois, não há mais a conta)
   const folha = p.folha ?? new Set<string>();
   const todas = juntarFolhaDaCompetencia(separarParteDaFolha([
-    ...p.receitas.flatMap((r) => linhasDaReceita(r, p.mudancas?.get(r.id))), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+    ...p.receitas.flatMap((r) => linhasDaReceita(r, p.mudancas?.get(r.id))), ...juntarParcelasDaCompra(p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d))).map(linhaDaDespesa),
     ...(p.encargos ?? []).map(linhaDoEncargo),
   ].filter((l) => noPeriodo(l.dia, p.dias)), (l) => l.lista === "pagar" && folha.has(l.contaId), (l) => p.rateioDaLinha?.(l), p.filtros), folha, !!p.filtros.centro);
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
@@ -312,7 +351,7 @@ export function montarCompetencia(p: {
   });
   const lado = p.filtros.card === "RECEITAS" ? "ENTRADA" : p.filtros.card === "DESPESAS" ? "SAIDA" : null;
   const visiveis = ordenarCompetencia(lado ? filtradas.filter((l) => l.tipo === lado) : filtradas, p.ordem ?? "competencia", p.dir ?? "asc");
-  const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort(compararTexto);
   return { todas, visiveis, totais: totaisCompetencia(filtradas), pessoas };
 }
 

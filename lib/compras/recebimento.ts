@@ -102,6 +102,8 @@ export const recebimentoSchema = z.object({
     pedidoItemId: z.string().min(1),
     quantidade: numero("Informe a quantidade recebida.").refine((n) => n >= 0, "A quantidade não pode ser negativa."),
     valorUnitario: numero("Informe o preço do item.").refine((n) => n >= 0, "O preço não pode ser negativo."),
+    /** Quanto passou do que faltava, como a tela mostrou a quem recebeu: o pedido sobe junto */
+    aMais: numero("Quantidade a mais inválida.").refine((n) => n >= 0, "Quantidade a mais inválida.").optional(),
   }).strict()).min(1, "Informe ao menos um item."),
   frete: valorOpcional("Frete"), seguro: valorOpcional("Seguro"), impostos: valorOpcional("Impostos"), outrasDespesas: valorOpcional("Outras despesas"),
   desconto: valorOpcional("Desconto"),

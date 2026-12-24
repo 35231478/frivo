@@ -9,18 +9,19 @@ import { hojeBR, lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from 
 import { custosMedios } from "@/lib/estoque/custo";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { notasDeCompra } from "@/lib/financeiro/compras-relatorio-server";
-import { hrefDaCompra, itensDaNota, repartirCompra } from "@/lib/financeiro/compras-detalhe";
+import { hrefDaCompra, itensDaNota } from "@/lib/financeiro/compras-detalhe";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { ROTULO_ORIGEM_EXTRATO, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, pessoaDaLinha, tipoDaLinha, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { temRateio } from "@/lib/financeiro/rateio";
+import { posicaoDaLinha, posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
 import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { parcelasDaRelacao, parcelasPorData, ladosPermitidos } from "@/lib/financeiro/relacao-contas-server";
 import { partesDaParcela } from "@/lib/financeiro/analise-base";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
-import { itensDaVenda, ROTULO_SITUACAO, situacaoDaVenda, SITUACAO_ZERO } from "@/lib/financeiro/vendas-detalhe";
+import { descontosDaVenda, itensDaVenda, ROTULO_SITUACAO, situacaoDaVenda, SITUACAO_ZERO } from "@/lib/financeiro/vendas-detalhe";
 import { diasDaBusca, itensDasVendas, vendasDaEmpresa } from "@/lib/financeiro/vendas-relatorios-server";
 import type { Venda } from "@/lib/financeiro/vendas-relatorios";
 import { detalhesDasVendas, type DetalheVenda } from "@/lib/financeiro/vendas-notas-server";
@@ -98,7 +99,7 @@ async function fonteItensVenda(p: PedidoFonte): Promise<RegistrosDaFonte> {
     const doDocumento = itens.get(v.contaId) ?? [];
     if (!doDocumento.length) { semItens += 1; semItensValor += cent(v.valor); continue; }
     const d = detalhes.get(v.contaId), b = camposDaVenda(v, d);
-    const descontos = repartirCompra(cent(d?.desconto ?? 0), doDocumento.map((i) => cent(i.valorTotal)));
+    const descontos = descontosDaVenda(d?.desconto ?? 0, doDocumento);
     itensDaVenda(v, doDocumento).forEach((i, k) => {
       const custoMedio = i.produtoId ? custos.get(i.produtoId) : undefined;
       if (i.tipo === "produto" && custoMedio === undefined) semCusto.add(i.chave);
@@ -201,13 +202,14 @@ async function fonteCaixa(p: PedidoFonte): Promise<RegistrosDaFonte> {
   const conta = new Map(e.contas.map((c) => [c.id, c.nome])), centro = new Map(centros.map((c) => [c.id, c.nome])), categoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const contas = e.linhas.map((l) => contaDaLinha(l));
   const rateios = await rateiosPorConta(p.empresaId, contas.filter((c) => !!c), prisma);
+  const posicoes = await posicoesNoRateio(p.empresaId, contas.filter((c): c is NonNullable<typeof c> => !!c && temRateio(rateios.get(`${c.lista}:${c.id}`))), prisma);
   return {
     periodo: periodoTela(e.periodo), avisos: [`Saldo antes do período: ${brl(e.saldoAnterior)}.`],
     // Uma parte por categoria e centro do rateio, como na DRE: a categoria soma só o que é dela (juntarCaixa refaz a linha)
     registros: e.linhas.flatMap((l, i) => {
       const c = contas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
       const partes = temRateio(r) && l.valor > 0
-        ? dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId }, r).map((m) => ({ valor: Number(m.valor), categoria: categoria.get(m.categoriaId ?? "") ?? null, centro: centro.get(m.centroCustoId ?? "") ?? null }))
+        ? dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId }, r, false, posicaoDaLinha(posicoes, l, c!)).map((m) => ({ valor: Number(m.valor), categoria: categoria.get(m.categoriaId ?? "") ?? null, centro: centro.get(m.centroCustoId ?? "") ?? null }))
         : [{ valor: l.valor, categoria: categoriasDaLinha(l, categorias) || null, centro: centrosDaLinha(l, (id) => centro.get(id)) || null }];
       return partes.map((x, k): Registro => ({
         chave: k ? `${l.id}|${k}` : l.id, href: l.href || null, ids: { conta: l.contaBancariaId, lancamento: l.id },

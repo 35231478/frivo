@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import {
  * mensagem, com os campos automáticos e a prévia ao lado. Sem Configurações › gerenciar: só leitura.
  */
 export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigEnvio; podeEditar: boolean }) {
+  const router = useRouter();
   const [modo, setModo] = useState<ModoEnvio>(inicial.modo);
   const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_PADRAO);
   const [salvando, setSalvando] = useState(false);
@@ -41,6 +43,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setMensagem(j.mensagem ?? MENSAGEM_PADRAO);
       toast("Envio do relatório salvo.");
+      router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }

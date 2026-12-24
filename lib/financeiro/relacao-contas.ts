@@ -202,6 +202,8 @@ export interface ParcelaRelacao {
   conta?: string | null;
   /** O rateio da conta: com o chip de categoria ou centro, a parcela entra só com a parte marcada */
   rateio?: LinhaRateio[];
+  /** Só com rateio: onde cada valor começa na conta, em centavos (rateio.ts › pedacoDoRateio) */
+  antes?: { aberto: number; baixado: number; perda: number };
 }
 
 /** Os valores da parcela num chip: a origem, as categorias ou os centros ("sem" quando não tem) */
@@ -222,8 +224,8 @@ export function filtrarParcelas(parcelas: ParcelaRelacao[], f: FiltrosChips): Pa
   return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v)))).flatMap((p) => {
     if (!p.rateio || !temRateio(p.rateio) || !temFiltroDeClassificacao(filtro)) return [p];
     // Em centavos, como o relatório
-    const parte = (v: number) => Math.round(parteFiltrada(v / 100, p.rateio, filtro) * 100);
-    const nova = { ...p, aberto: parte(p.aberto), baixado: parte(p.baixado), perda: parte(p.perda) };
+    const parte = (k: "aberto" | "baixado" | "perda") => Math.round(parteFiltrada(p[k] / 100, p.rateio, filtro, false, (p.antes?.[k] ?? 0) / 100) * 100);
+    const nova = { ...p, aberto: parte("aberto"), baixado: parte("baixado"), perda: parte("perda") };
     return nova.aberto || nova.baixado || nova.perda || !(p.aberto || p.baixado || p.perda) ? [nova] : [];
   });
 }

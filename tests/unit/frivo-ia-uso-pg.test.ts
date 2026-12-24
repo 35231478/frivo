@@ -21,6 +21,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+// Os níveis de autonomia, na mesma tela, atualizam a página depois de gravar
+vi.mock("next/navigation", async (o) => ({ ...(await o<typeof import("next/navigation")>()), useRouter: () => ({ refresh: vi.fn() }) }));
 
 const logar = (id: string, empresaId: string) => {
   sessao.atual = { user: { id, name: id, email: `${id}@x.com`, empresaId, role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };

@@ -204,8 +204,8 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       <div className="flex flex-wrap items-center gap-2">
         <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação dos checklists" className="flex-none" />
         <Dica texto={AJUDA} rotulo="Checklists preenchidos" lado="direita" />
-        <div className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[12rem]">
-          <CampoBusca valor={busca} onChange={setBusca} placeholder={veiculoId ? "Pesquisar por colaborador ou modelo" : "Pesquisar por placa, colaborador ou modelo"} rotulo="Pesquisar checklists" atalho={false} />
+        <div className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[12rem] sm:max-w-sm">
+          <CampoBusca valor={busca} onChange={setBusca} placeholder={veiculoId ? "Pesquisar colaborador ou modelo" : "Pesquisar placa, colaborador ou modelo"} rotulo="Pesquisar checklists" atalho={false} />
         </div>
         <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-alertas>
           <input type="checkbox" checked={soAlertas} onChange={(e) => setAlertas(e.target.checked ? "1" : "")} className="accent-primary-600" />

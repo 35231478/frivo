@@ -45,6 +45,10 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
             <td className={cn(td, "text-ink-muted")} colSpan={5}>Saldo do mês anterior</td>
             <td className={cn(td, DOC.numero)}>{valorSemMoeda(f.saldoAnterior)}</td>
           </tr>,
+          ...(f.saldoInicial ? [<tr key="inicial" className={DOC.linha}>
+            <td className={cn(td, "text-ink-muted")} colSpan={5}>Saldo inicial</td>
+            <td className={cn(td, DOC.numero)}>{valorSemMoeda(f.saldoInicial)}</td>
+          </tr>] : []),
           ...f.dias.map((d, i) => (
             <tr key={d.dia} className={cn(DOC.linha, DOC.zebra(i + 1), "break-inside-avoid", d.ehHoje && "font-semibold", d.futuro && "text-ink-subtle")}>
               <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(d.dia)}</td>

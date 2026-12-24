@@ -10,6 +10,7 @@ import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
 import { hrefAba, hrefExportar, hrefLista, lerAba, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import { relatorioTabela, secoesAtividades, secoesColaboradores, textoPonto, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento, type CampoRelatorio } from "@/lib/relatorios-operacional/formularios";
+import { COR_SITUACAO } from "@/lib/operacao/situacao";
 import { mesesDoPmoc } from "@/lib/relatorios-operacional/climatizacao";
 import { horasDosTrajetos } from "@/lib/relatorios-operacional/veiculos-server";
 import { eixoContagem } from "@/components/relatorios-operacional/grafico-pontos";
@@ -23,7 +24,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(est.qs),
 }));
 vi.mock("@/lib/relatorios-operacional/opcoes-server", () => ({
-  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
+  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], locais: [{ value: "un1", label: "Matriz" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
   nomesDoRelatorio: vi.fn(async () => ({ cliente: null, colaborador: null, tipo: null, listaColab: "Marta Fictícia", listaTipo: null })),
 }));
 
@@ -35,8 +36,8 @@ const PAINEL = {
   mediaGeral: 4.5, avaliacoes: 2,
 };
 const AVALIACAO = { osId: "o1", numero: "OS-0001", cliente: "Hospital Fictício", nota: 5, comentario: "Atendimento rápido.", confirmadoEm: new Date("2026-12-22T15:00:00Z"), colaboradores: ["Marta Fictícia"] };
-const LINHA = { id: "t1", nome: "Marta Fictícia", foto: null, media: 4.5, avaliacoes: 2, atividades: 12, horas: 58.55 };
-const ZERADA = { id: "t2", nome: "Carlos Fictício", foto: null, media: null, avaliacoes: 0, atividades: 1, horas: 0 };
+const LINHA = { id: "t1", nome: "Marta Fictícia", foto: null, media: 4.5, avaliacoes: 2, atividades: 12, ordens: 9, horas: 58.55 };
+const ZERADA = { id: "t2", nome: "Carlos Fictício", foto: null, media: null, avaliacoes: 0, atividades: 1, ordens: 1, horas: 0 };
 vi.mock("@/lib/relatorios-operacional/servidor", () => ({
   painelAtividades: vi.fn(async () => PAINEL),
   painelAvaliacoes: vi.fn(async () => ({ total: 2, media: 4.5, porNota: { 1: 0, 2: 0, 3: 0, 4: 1, 5: 1 }, serie: PAINEL.media, melhores: [AVALIACAO], piores: [AVALIACAO] })),
@@ -134,6 +135,19 @@ describe("Relatórios do Operacional: a página", () => {
     expect(texto(pedaco(html, 'data-cartao="concluidas"', "data-cartao=\"canceladas\""))).toContain("1.234");
   });
 
+  it("cada número na cor da situação dele, com o período embaixo; Pendentes e Atrasadas são de todo o período", async () => {
+    const html = await pagina();
+    const cartao = (id: string) => pedaco(html, `data-cartao="${id}"`, 'data-cartao="');
+    for (const [id, s] of [["agendadas", "AGENDADA"], ["deslocamento", "EM_DESLOCAMENTO"], ["andamento", "EM_ANDAMENTO"], ["pausadas", "PAUSADA"], ["impedidas", "IMPEDIDA"], ["concluidas", "CONCLUIDA"]] as const) {
+      expect(cartao(id), id).toContain(`color:${COR_SITUACAO[s].borda}`);
+      expect(texto(cartao(id)), id).toContain("Últimos 7 dias");
+    }
+    expect(texto(cartao("pendentes"))).toContain("Todo o período");
+    const os = await pagina("aba=ordens&mes=2026-12");
+    expect(texto(pedaco(os, 'data-cartao="os-concluidas"', 'data-cartao="os-atrasadas"'))).toContain("Dezembro de 2026");
+    expect(texto(pedaco(os, 'data-cartao="os-atrasadas"', "data-bloco"))).toContain("Todo o período");
+  });
+
   it("os pontos com dado e os tipos também abrem a lista; o ponto zerado não é link", async () => {
     const html = await pagina();
     const l = links(html);
@@ -161,6 +175,8 @@ describe("Relatórios do Operacional: a página", () => {
     const l = links(html).filter((h) => h.includes("colab=t1"));
     expect(l.some((h) => h.includes("lista=avaliacoes"))).toBe(true);
     expect(l.some((h) => h.includes("lista=concluidas"))).toBe(true);
+    expect(l.some((h) => h.includes("lista=os-atendidas"))).toBe(true);
+    expect(t).toContain("OS atendidas");
     expect(links(html).some((h) => h.includes("colab=t2") && h.includes("lista=avaliacoes"))).toBe(false);
   });
 
@@ -179,9 +195,9 @@ describe("Relatórios do Operacional: a página", () => {
   });
 
   it("o técnico não escolhe colaborador; sem Relatórios › Visualizar, a página não abre", async () => {
-    expect(texto(await pagina("tecnicoId=t1"))).toContain("Colaborador: Marta Fictícia");
+    expect(texto(await pagina("tecnicoId=t1"))).toContain("Colaboradores: Marta Fictícia");
     est.user = { ...est.user, role: "OPERADOR", tecnicoId: "t1", permissoes: { ...PRESETS.TECNICO, relatorios: { visualizar: true } } };
-    expect(texto(await pagina("tecnicoId=t1"))).not.toContain("Colaborador: Marta Fictícia");
+    expect(texto(await pagina("tecnicoId=t1"))).not.toContain("Colaboradores: Marta Fictícia");
     est.user = { ...est.user, permissoes: montarPermissoes({ ordens: ["visualizar"] }) };
     await expect(pagina()).rejects.toThrow("redirect /sem-permissao");
   });
@@ -218,7 +234,7 @@ describe("Relatórios do Operacional: as regras puras", () => {
   it("a planilha: a distribuição fecha no total e a tabela leva o tempo em horas e em texto", () => {
     const tipos = secoesAtividades(PAINEL as any).find((s) => s.titulo === "Por tipo de OS")!;
     expect(tipos.linhas.map((l) => l.celulas)).toEqual([["Preventiva", 9, 75], ["Sem tipo", 3, 25], ["Total", 12, 100]]);
-    expect(secoesColaboradores({ linhas: [LINHA] } as any)[0].linhas[0].celulas).toEqual(["Marta Fictícia", 4.5, 2, 12, "58h 33min", 58.55]);
+    expect(secoesColaboradores({ linhas: [LINHA] } as any)[0].linhas[0].celulas).toEqual(["Marta Fictícia", 4.5, 2, 12, 9, "58h 33min", 58.55]);
     expect(relatorioTabela("avaliacoes", null, [], [], "2026-12-23")).toMatchObject({ titulo: "Relatório de avaliações", arquivo: "relatorio-avaliacoes-2026-12-23" });
   });
 });
@@ -301,7 +317,7 @@ describe("Relatórios: Orçamentos, Ordens de serviço e Prazos", () => {
     expect(pontos).toEqual([["orc-aprovados", "2026-12-22"], ["orc-recusados", "2026-12-23"]]);
     const t = texto(html);
     expect(t).toContain("Vendedor: Vera Fictícia");
-    expect(t).not.toContain("Colaborador:");
+    expect(html).not.toContain('data-filtro-a-vista="tecnicoId"');
   });
 
   it("sem Orçamentos › Visualizar, ou com o módulo desligado, a aba some, e nem ela nem a lista abrem pelo endereço", async () => {
@@ -360,9 +376,10 @@ describe("Relatórios: Veículos, Despesas e Climatização", () => {
   it("Despesas: os totais em reais, o tipo e o colaborador abrem a lista", async () => {
     const html = await pagina("aba=despesas");
     expect(cartoes(html)).toEqual(["des-total", "des-pendentes", "des-reembolsadas", "des-empresa", "orc-despesas"]);
+    expect(html).toMatch(/lista=des-aprovar[^>]*data-a-aprovar="true">1 despesa aguardando aprovação|data-a-aprovar="true"[^>]*lista=des-aprovar[^>]*>1 despesa aguardando aprovação/);
     for (const c of cartoes(html)) expect(q(links(pedaco(html, `data-cartao="${c}"`))[0])).toEqual({ aba: "despesas", lista: c });
     expect(daLista(html, "des-total").filter((l) => l.cat || l.colab).map((l) => l.cat ?? l.colab)).toEqual(["PEDAGIO", "t1"]);
-    expect(texto(html)).toMatch(/R\$\s?50,50\s+2 despesas, 1 a aprovar/);
+    expect(texto(html)).toMatch(/R\$\s?50,50\s+2 despesas\b.*1 despesa aguardando aprovação/);
   });
 
   it("Climatização: o PMOC por situação e por local, os equipamentos e os técnicos abrem a lista; o zerado não é link", async () => {
