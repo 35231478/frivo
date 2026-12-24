@@ -14,7 +14,7 @@ const tecnico = vi.hoisted(() => ({ valor: null as any }));
 const ditos = vi.hoisted(() => [] as string[]);
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/x", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/components/tecnico/contexto", () => ({ useTecnico: () => tecnico.valor }));
+vi.mock("@/components/tecnico/contexto", () => ({ useTecnico: () => tecnico.valor, useTecnicoOpcional: () => null }));
 vi.mock("@/components/ui/avisos", async (o) => ({ ...(await o<Record<string, unknown>>()), toast: (m: string) => { ditos.push(m); } }));
 vi.mock("react-signature-canvas", () => ({ default: () => null }));
 

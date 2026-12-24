@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoRascunho, esquecerRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
@@ -86,7 +87,7 @@ import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concl
 import {
   acompanhanteDaConclusao, escolhaAoAbrir, guardarRascunhoAcompanhante, lerRascunhoAcompanhante, type DadosAcompanhante, type EscolhaAcompanhante,
 } from "@/lib/tecnico/acompanhante";
-import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
+import { PassoMateriais, chaveDosMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
@@ -958,11 +959,17 @@ function BotaoCadastrar({ r, onCadastrar }: { r: RetratoAtividade; onCadastrar: 
 export const srcFotoAdicional = (f: { id: string | null; local?: string }) => f.local ?? `/api/servicos-adicionais/fotos/${f.id}`;
 
 /** Serviço extra: entra na MESMA OS e no MESMO relatório (destacado como "Adicional"); o escritório avalia a cobrança. */
-function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: RetratoAtividade; a: AdicionalTela | null; onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+export function ModalAdicional({ x, r, a, onFechar: fechar, registrar }: { x: ExecucaoTela; r: RetratoAtividade; a: AdicionalTela | null; onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const atividadeId = x.atividade.id;
   const [descricao, setDescricao] = useState(a?.descricao ?? "");
   const [equipamentoId, setEquipamentoId] = useState(a?.equipamentoId ?? "");
   const [fotosNovas, setFotosNovas] = useState<string[]>([]);
+  // 24/12: o serviço extra começado volta se o sistema fechar o app com a câmera aberta (a correção parte do que já existe)
+  const guardado = useRascunhoGuardado({
+    chave: a ? null : `extra:${atividadeId}`, campos: { descricao, equipamentoId, fotosNovas }, preenchido: !!descricao.trim() || fotosNovas.length > 0,
+    restaurar: (c) => { setDescricao(c.descricao); setEquipamentoId(c.equipamentoId); setFotosNovas(c.fotosNovas); },
+  });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
   const ref = a?.clientId ? { clientId: a.clientId } : a?.id ? { id: a.id } : null;
   // G13: "Split Hi-Wall" 2× não diz qual é qual — a sala e a TAG diferenciam no select. g2-14: um rótulo só no app
   // ("Split Sala 101 · VR-01"), sem "TAG", sem travessão e sem repetir a sala
@@ -1010,6 +1017,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setDescricao(""); setEquipamentoId(""); setFotosNovas([]); guardado.dispensar(); }} />
         {/* g2-27: o (i) na linha do campo, não sozinho numa linha; o rótulo sem barra */}
         <div className="relative">
           <span className="absolute right-0 top-0 z-[1]"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></span>
@@ -1135,7 +1143,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
   const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;
-  const { config } = useTecnico();
+  const { config, motor } = useTecnico();
   // P-03: "Conclusão obrigatória" (Configuracao.appConclusaoObrigatoria) = o técnico revisa o resumo que o app escreveu.
   // Ligada, o botão só conclui com "Revisei o resumo" marcado ou com o texto editado por ele. Vale o texto revisado: se
   // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
@@ -1185,7 +1193,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   });
   // N13: sem equipamento atendido, quem conclui OS justifica aqui e segue para a conclusão de sempre (resumo, término,
   // quantidade): o motivo vai JUNTO do "concluir", na fila — sem sinal também, depois do que já está no aparelho
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(() => lerRascunhoResumo(`${chaveRascunho}:motivo`) ?? "");
   const [justificado, setJustificado] = useState<string | null>(null);
   // Item 16 (2ª rodada): as salas atendidas abaixo das fotos mínimas do tipo de OS (no aparelho: retrato + fila). Avisa
   // antes do resumo; "Concluir mesmo assim" só com a permissão (o servidor confere de novo e grava quem pulou)
@@ -1200,7 +1208,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [matPendente, setMatPendente] = useState<MaterialPendente>({ linhas: [], invalida: false });
   // Item 15 (A26): equipamento não atendido fica para outra equipe — o recado (opcional) vai pela fila, antes do concluir
   const pedeRecado = !!registrar && pedeRecadoNoConcluir(x);
-  const [recado, setRecado] = useState("");
+  const [recado, setRecado] = useState(() => lerRascunhoResumo(`${chaveRascunho}:recado`) ?? "");
+  // 24/12: como o resumo, o motivo e o recado digitados voltam se o app fechar antes de concluir
+  useEffect(() => {
+    guardarRascunhoResumo(`${chaveRascunho}:motivo`, motivo.trim() ? motivo : null);
+    guardarRascunhoResumo(`${chaveRascunho}:recado`, recado.trim() ? recado : null);
+  }, [chaveRascunho, motivo, recado]);
   // P-07 (g2-37): UMA folha, "Antes de concluir", com tudo o que falta (as regras de sempre, só juntas:
   // lib/tecnico/faltam-ao-concluir); daqui ela segue para o Concluir ("Continuar", "Concluir mesmo assim" ou o atalho
   // dos materiais). No Concluir, o que ainda trava fica numa linha com "Ver" e o botão não conclui.
@@ -1431,7 +1444,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             const marcacao = orcamentoDaConclusao(x, orcamento);
             // Item 4: o acompanhante só entra confirmado ou digitado (a sugestão sem toque não sobe)
             const quem = acompanhanteDaConclusao(x.acompanhante, acompanhante);
-            guardarRascunhoResumo(chaveRascunho, null);
+            for (const k of ["", ":motivo", ":recado"]) guardarRascunhoResumo(`${chaveRascunho}${k}`, null);
+            esquecerRascunho(motor?.banco, chaveDosMateriais(x.atividade.id));
             if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
             else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
