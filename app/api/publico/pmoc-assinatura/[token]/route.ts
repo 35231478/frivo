@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     });
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
-    if (e instanceof ErroAssinaturaPmoc) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroAssinaturaPmoc) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });
     throw e;
   }
 }

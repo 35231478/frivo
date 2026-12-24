@@ -27,7 +27,8 @@ const impressao = (p: LinhaConteudo) => impressaoDoConteudo({
 });
 
 export class ErroAssinaturaPmoc extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  /** `extra`: vai no corpo da resposta, para a tela saber o que fazer (lib/publico/ja-respondido) */
+  constructor(message: string, public status = 400, public extra: { jaRespondido?: true; planosMudaram?: true } = {}) { super(message); }
 }
 
 /** A última assinatura do cliente em cada plano, e se o plano mudou depois dela */
@@ -126,14 +127,14 @@ export async function pedidoPeloToken(token: string): Promise<PedidoDeAssinatura
 export async function assinarPlanos(token: string, d: { nome: string; cpf: string; assinatura: string; versao: string; ip: string | null; userAgent: string | null }): Promise<{ planos: number }> {
   const l = await lerPedido(token);
   if (!l || !l.planos.length) throw new ErroAssinaturaPmoc("Link indisponível.", 404);
-  if (l.a.assinadoEm) throw new ErroAssinaturaPmoc("Os planos já foram assinados.", 409);
-  if (l.versao !== d.versao) throw new ErroAssinaturaPmoc("Os planos mudaram depois que a página foi aberta. Recarregue e confira antes de assinar.", 409);
+  if (l.a.assinadoEm) throw new ErroAssinaturaPmoc("Os planos já foram assinados.", 409, { jaRespondido: true });
+  if (l.versao !== d.versao) throw new ErroAssinaturaPmoc("Os planos mudaram depois que a página foi aberta. Recarregue e confira antes de assinar.", 409, { planosMudaram: true });
   await prisma.$transaction(async (tx) => {
     const r = await tx.pmocAssinatura.updateMany({
       where: { id: l.a.id, assinadoEm: null },
       data: { assinadoEm: new Date(), nome: d.nome, cpf: d.cpf, assinatura: d.assinatura, ip: d.ip, userAgent: d.userAgent },
     });
-    if (r.count !== 1) throw new ErroAssinaturaPmoc("Os planos já foram assinados.", 409);
+    if (r.count !== 1) throw new ErroAssinaturaPmoc("Os planos já foram assinados.", 409, { jaRespondido: true });
     await tx.pmocAssinaturaPlano.createMany({ data: l.impressoes.map((i) => ({ assinaturaId: l.a.id, pmocId: i.id, impressao: i.impressao })) });
     await tx.pmocHistorico.createMany({ data: l.impressoes.map((i) => ({ pmocId: i.id, usuarioId: null, acao: "Plano assinado pelo cliente no sistema", detalhes: `${d.nome}, pelo link de assinatura.` })) });
   });

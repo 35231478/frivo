@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, Download } from "lucide-react";
 import { carregarBoletim } from "@/lib/projetos/medicao-aprovacao-server";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,7 @@ import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
@@ -54,8 +56,8 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
   const origem = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : null;
   const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
-  if (medicaoCancelada(b.situacao)) return <DocumentoCancelado />;
-  if (await medicaoObraVencidaNoLink(token)) return <LinkVencido />;
+  if (medicaoCancelada(b.situacao)) return <DocumentoCancelado empresa={await empresaDoToken("medicaoObra", token)} />;
+  if (await medicaoObraVencidaNoLink(token)) return <LinkVencido empresa={await empresaDoToken("medicaoObra", token)} />;
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;
   return (
@@ -82,9 +84,9 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
           {b.aprovacao && (
-            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovada>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovada>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Aprovada por {b.aprovacao.nome} em {formatarData(b.aprovacao.em, "dd/MM/yyyy 'às' HH:mm")}.
-            </p>
+            </ResultadoDaResposta>
           )}
           {b.situacao === "RASCUNHO" && (
             <p className="bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>Medição em revisão pela empresa.</p>

@@ -9,7 +9,7 @@
  * Desmarcar uma etiqueta só muda a coluna dela: o cadastro, a ligação, as contas e o histórico ficam.
  * Regras puras aqui; o banco em perfis-server.ts.
  */
-import type { Acao } from "@/lib/permissoes";
+import { VER_FORNECEDORES, type Acao } from "@/lib/permissoes";
 import { plural } from "@/lib/texto/plural";
 
 export type IdPerfil = "cliente" | "fornecedor";
@@ -51,13 +51,8 @@ export function avisoContasEmAberto(perfil: IdPerfil, n: number, nome?: string):
   return `${nome ? `${nome} tem` : "Tem"} ${contas} em aberto. A etiqueta ${rotuloPerfil(perfil)} sai, e as contas continuam.`;
 }
 
-/**
- * Quem VÊ fornecedores: as mesmas permissões de "listar" do cadastro de fornecedores (lib/cadastros/registro.ts;
- * teste em cadastro-unico.test.ts). A tela única não abre fornecedor para quem não o via antes.
- */
-export const VER_FORNECEDORES: readonly [string, Acao][] = [
-  ["financeiro", "visualizar"], ["configuracoes", "visualizar"], ["compras", "visualizar"], ["ordens", "editar"], ["orcamentos", "editar"],
-];
+/** Quem VÊ fornecedores: a regra mora em lib/permissoes, que também a usa no portão da tela */
+export { VER_FORNECEDORES };
 type Pode = (modulo: string, acao: Acao) => boolean;
 export const podeVerFornecedores = (pode: Pode) => VER_FORNECEDORES.some(([m, a]) => pode(m, a));
 export const podeVerClientes = (pode: Pode) => pode("clientes", "visualizar");

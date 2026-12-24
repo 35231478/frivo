@@ -124,4 +124,18 @@ describe.skipIf(!URL_PG)("OS-B: orçamento criado de dentro da OS (PostgreSQL re
     expect((await chamar("orcamentos", "POST", { nome: "X", clienteId: "c1", ordensServicoIds: ["os1"], servicos: [], produtos: [] })).status).toBe(403);
     logar();
   });
+
+  it("item lançado na OS concluída nasce executado (entra na fatura); na aberta, não", async () => {
+    const { POST } = await import("@/app/api/ordens/[id]/orcamento/route");
+    const lancar = async (id: string) => {
+      const r: Response = await POST(new NextRequest("http://localhost/api/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: "Limpeza de split", quantidade: 1, valorUnitario: 350 }) }), { params: Promise.resolve({ id }) });
+      return { status: r.status, json: await r.json() };
+    };
+    logar();
+    await prisma.ordemServico.update({ where: { id: "os2" }, data: { status: "CONCLUIDA" } });
+    expect(await lancar("os1")).toMatchObject({ status: 201, json: { executado: false } });
+    const feito = await lancar("os2");
+    expect(feito).toMatchObject({ status: 201, json: { executado: true } });
+    expect(feito.json.executadoEm).toBeTruthy();
+  });
 });

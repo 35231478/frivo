@@ -54,7 +54,8 @@ export default async function FinanceiroDashboardPage() {
     receber: podeVer("financeiro", "contasReceber") && gravaAqui,
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
     // Como no Conta Azul, o bloco A receber cria a venda; sem Orçamentos no plano ou no perfil, cria a receita
-    venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui,
+    // (a venda já nasce aprovada: pede também Orçamentos › Aprovar)
+    venda: podeVer("orcamentos", "criar") && podeVer("orcamentos", "aprovar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui,
   };
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
   const largura = larguraNaGrade(visiveis);
