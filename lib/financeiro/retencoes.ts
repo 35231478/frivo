@@ -22,7 +22,17 @@ export type CampoRetencao = (typeof RETENCOES)[number]["campo"];
 /** Alíquota (%) por retenção; null/ausente = desmarcada */
 export type Retencoes = Partial<Record<ChaveRetencao, number | null>>;
 
-export interface LinhaRetencao { chave: ChaveRetencao; rotulo: string; aliquota: number; valor: number }
+export interface LinhaRetencao {
+  chave: ChaveRetencao; rotulo: string; aliquota: number; valor: number;
+  /** Fatura em que cada serviço retém o seu (retencao-por-servico): as alíquotas, da maior para a menor, e a parte de cada item */
+  aliquotas?: number[];
+  porItem?: { aliquota: number | null; valor: number }[];
+}
+/** "5%", ou "5%, 3% e 2%" quando cada serviço retém a sua */
+export function textoAliquota(l: Pick<LinhaRetencao, "aliquota" | "aliquotas">): string {
+  const t = (l.aliquotas?.length ? l.aliquotas : [l.aliquota]).map((a) => `${String(a).replace(".", ",")}%`);
+  return t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t[t.length - 1]}` : t[0];
+}
 export interface Detalhamento { bruto: number; linhas: LinhaRetencao[]; total: number; liquido: number }
 
 const centavos = (v: number) => Math.round(v * 100);
@@ -183,7 +193,7 @@ export function motivoRetencaoServicoInvalida(s: RetencoesDoServico): string | n
 
 /** "ISS retido 5% (−R$ 140,00)" — o resumo de uma linha do faturamento */
 export function resumoRetencoes(d: Detalhamento, moeda: (v: number) => string): string {
-  return d.linhas.map((l) => `${l.rotulo} ${String(l.aliquota).replace(".", ",")}% (−${moeda(l.valor)})`).join(" · ");
+  return d.linhas.map((l) => `${l.rotulo} ${textoAliquota(l)} (−${moeda(l.valor)})`).join(" · ");
 }
 
 /**
@@ -197,14 +207,4 @@ export function baseRetencoes(m: { valorTotal: unknown; valorLiquido: unknown; i
   const descontos = ratearDesconto(valores, Number(m.valorTotal) - Number(m.valorLiquido));
   const c = m.itens.reduce((s, i, k) => ((i.tipo ?? "SERVICO") === "SERVICO" ? s + Math.round(valores[k] * 100) - Math.round(descontos[k] * 100) : s), 0);
   return Math.max(c, 0) / 100;
-}
-
-/**
- * As retenções da fatura inteira: cada imposto sobre a base dele (só os serviços) e o líquido que o cliente paga, que é
- * o valor da nota menos o retido. Com produto na fatura, a base é menor que o valor da nota.
- */
-export function retencoesDaFatura(m: Parameters<typeof baseRetencoes>[0] & Partial<Record<CampoRetencao, unknown>>): Detalhamento {
-  const d = calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m));
-  const bruto = centavos(Number(m.valorLiquido));
-  return { ...d, bruto: bruto / 100, liquido: (bruto - centavos(d.total)) / 100 };
 }

@@ -38,8 +38,9 @@ export function retencoesPorItem(bases: readonly number[], fatura: Pick<Detalham
   for (const def of RETENCOES_NA_NOTA) {
     const linha = fatura.linhas.find((l) => l.chave === def.chave);
     if (!linha || !(linha.valor > 0)) continue;
-    const partes = ratearDesconto(validas, linha.valor);
-    partes.forEach((valor, i) => { if (valor > 0) porItem[i].push({ chave: def.chave, rotulo: def.rotulo, aliquota: linha.aliquota, valor }); });
+    // Fatura em que cada serviço retém o seu: a parte de cada item já vem pronta
+    const partes = linha.porItem?.map((p) => p.valor) ?? ratearDesconto(validas, linha.valor);
+    partes.forEach((valor, i) => { if (valor > 0) porItem[i].push({ chave: def.chave, rotulo: def.rotulo, aliquota: linha.porItem?.[i]?.aliquota ?? linha.aliquota, valor }); });
   }
   return porItem;
 }

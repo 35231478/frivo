@@ -169,16 +169,17 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
   });
 
   it("retenções herdadas: serviços com ISS retido → gravadas na fatura; conta = líquido − retenção; base = só os serviços", async () => {
-    // Dois serviços com ISS retido (2% do serviço sISS; o 1º com alíquota manda) + produto (fora da nota)
+    // Dois serviços com ISS retido, cada um com a sua alíquota (2% e 5%), + produto (fora da nota)
     const orc = await novoOrcamento({ servicos: [{ servicoId: "sISS", v: 2000 }, { servicoId: "sISS5", v: 800 }], produtos: [{ v: 500 }] });
     const r = await faturarOrc(orc.id);
     const m = await medicao(r.json.id);
-    expect(Number(m.retIssAliquota)).toBe(2);
+    expect(m.retIssAliquota).toBeNull();
+    expect(m.itens.map((i: any) => (i.aliquotaISS == null ? null : Number(i.aliquotaISS)))).toEqual([2, 5, null]);
     expect([m.retIrAliquota, m.retPisAliquota, m.retCofinsAliquota, m.retCsllAliquota, m.retInssAliquota]).toEqual([null, null, null, null, null]);
-    // Base = 2.800 (serviços), não 3.300: ISS 2% = 56,00
-    expect(Number(m.valorRetencoes)).toBe(56);
+    // Como nas duas notas: 2% de 2.000 + 5% de 800 (antes, 2% dos 2.800: a conta cobrava R$ 24,00 a mais que as notas)
+    expect(Number(m.valorRetencoes)).toBe(80);
     const [conta] = await vivas({ medicaoId: m.id });
-    expect(Number(conta.valor)).toBe(3300 - 56);
+    expect(Number(conta.valor)).toBe(3300 - 80);
   });
 
   it("com desconto: a retenção sai sobre o valor da nota já com desconto (não sobre o bruto)", async () => {
@@ -189,7 +190,7 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(Number((await vivas({ medicaoId: m.id }))[0].valor)).toBe(882);
   });
 
-  it("federal com \"reter\" (IR 1,5%) vale; alíquota sem \"reter\" (PIS) não; serviço que não retém junto → fica de fora (parcial)", async () => {
+  it("federal com \"reter\" (IR 1,5%) vale; alíquota sem \"reter\" (PIS) não; serviço que não retém junto: só o que marca retém", async () => {
     const soIr = await novoOrcamento({ servicos: [{ servicoId: "sIR", v: 1000 }] });
     const m1 = await medicao((await faturarOrc(soIr.id)).json.id);
     expect([Number(m1.retIrAliquota), m1.retPisAliquota, m1.retIssAliquota]).toEqual([1.5, null, null]);
@@ -204,7 +205,9 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     const misto = await novoOrcamento({ servicos: [{ servicoId: "sIR", v: 1000 }, { servicoId: "sSN", v: 1000 }] });
     const m2 = await medicao((await faturarOrc(misto.id)).json.id);
     expect(m2.retIrAliquota).toBeNull();
-    expect(Number(m2.valorRetencoes)).toBe(0);
+    expect(Number(m2.valorRetencoes)).toBe(15);
+    expect(m2.itens.map((i: any) => (i.aliquotaIR == null ? null : Number(i.aliquotaIR)))).toEqual([1.5, null]);
+    expect(Number((await vivas({ medicaoId: m2.id }))[0].valor)).toBe(1985);
   });
 
   it("\"Editar\" (exceção): retenções salvas pela rota usam a base dos serviços e a conta segue o líquido", async () => {
@@ -277,8 +280,8 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(m).toMatchObject({ avulsa: true, status: "PC_RECEBIDO", tipo: "ADICIONAL" });
     expect(m.itens.map((i: any) => [i.descricao, i.servicoId, i.ordemServicoId])).toEqual([["Serviço 1", "sISS", osId], ["Extra", null, osId]]);
     expect(Number(m.valorLiquido)).toBe(700);
-    // Herdou o ISS retido do serviço da OS? Só parte dos serviços retém → fica de fora (o usuário confere)
-    expect(Number(m.valorRetencoes)).toBe(0);
+    // O ISS retido do serviço da OS (2% de 600); o extra sem serviço do catálogo não retém
+    expect(Number(m.valorRetencoes)).toBe(12);
     // A OS passa a "Faturada" e ganha histórico
     const os = await prisma.ordemServico.findUnique({ where: { id: osId }, include: { historico: true } });
     expect(os.historico.some((h: any) => h.acao === "OS faturada" && h.detalhes === `Fatura ${m.numero.replace(/^MED-/, "")}`)).toBe(true);

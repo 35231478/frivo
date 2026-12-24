@@ -255,6 +255,8 @@ export interface GrupoNota {
   aliquota: number;
   retido: boolean;
   itens: { item: ItemEmissao; desconto: number }[];
+  /** Fatura em que cada serviço retém o seu: os impostos que esta nota retém e outra da mesma fatura não (ou com outra alíquota) */
+  retem?: string[];
   /** IR, PIS, COFINS, CSLL e INSS retidos nesta nota (a parte dela nos valores da fatura) */
   retencoes: RetencaoNota[];
   valorServicos: number;
@@ -311,6 +313,8 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
   // A parte de cada item de serviço nas retenções federais da fatura (base = o valor do item com o desconto)
   const bases = itens.map((i, k) => (i.tipo === "SERVICO" && i.valorTotal > 0 ? Math.max(Math.round((i.valorTotal - descontos[k]) * 100), 0) / 100 : 0));
   const retencoesItem = retencoesPorItem(bases, o.retencoes ?? { linhas: [] });
+  // Fatura em que cada serviço retém o seu: uma nota por retenção (a prefeitura confere base × alíquota da nota)
+  const mistas = (o.retencoes?.linhas ?? []).filter((l) => l.chave !== "iss" && l.porItem);
   const retencoesGrupo = new Map<string, RetencaoNota[][]>();
   const grupos = new Map<string, GrupoNota>();
   itens.forEach((item, idx) => {
@@ -327,12 +331,14 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     // classificação a chave é a de sempre (as notas já gravadas guardam a chave do grupo)
     const ibscbs = classificacaoDoServico(item.servico, o.ibscbsPadrao);
     const classificacao = ibscbs ? [`ibscbs:${ibscbs.classTrib}:${ibscbs.indOp ?? ""}`] : [];
-    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal, ...classificacao]);
+    const retem = mistas.map((l) => ({ rotulo: l.rotulo, aliquota: l.porItem![idx]?.aliquota ?? null }));
+    const retencao = mistas.length ? [`retencao:${retem.map((r) => r.aliquota ?? "").join(":")}`] : [];
+    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal, ...classificacao, ...retencao]);
     let g = grupos.get(chave);
     if (!g) {
       g = {
         chave, rotulo: "", municipio, incidencia, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
-        itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "", ibscbs,
+        retem: retem.filter((r) => r.aliquota != null).map((r) => r.rotulo), itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "", ibscbs,
       };
       grupos.set(chave, g);
       retencoesGrupo.set(chave, []);
@@ -350,7 +356,8 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     const lc = g.codigoTributacao !== g.codigoLc116 ? ` (LC 116 ${g.codigoLc116})` : "";
     const iss = (porCodigo.get(g.codigoTributacao) ?? 0) > 1 ? ` · ISS ${String(g.aliquota).replace(".", ",")}%${g.retido ? " retido" : ""}` : "";
     const cidade = g.municipio ? ` · ISS de ${g.municipio}` : "";
-    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}${cidade}`;
+    const retencao = mistas.length ? (g.retem?.length ? ` · com ${g.retem.join(", ")}` : " · sem retenção federal") : "";
+    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}${cidade}${retencao}`;
     g.discriminacao = discriminacaoPadrao(g, ctx);
   }
   return lista;

@@ -38,7 +38,7 @@ import {
 import { ProcurarBoleto, SeloPedido } from "@/components/financeiro/pedido-boleto";
 import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
-import type { Detalhamento } from "@/lib/financeiro/retencoes";
+import { textoAliquota, type Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO, motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
@@ -631,7 +631,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
         <dl className="rounded-lg bg-surface-alt p-3 text-sm space-y-1" data-detalhe-retencoes>
           <div className="flex justify-between"><dt className="text-ink-muted">Valor da nota</dt><dd>{formatarMoeda(d.retencoes.bruto)}</dd></div>
           {d.retencoes.linhas.map((l) => (
-            <div key={l.chave} className="flex justify-between"><dt className="text-ink-muted">{l.rotulo} ({String(l.aliquota).replace(".", ",")}%)</dt><dd>− {formatarMoeda(l.valor)}</dd></div>
+            <div key={l.chave} className="flex justify-between"><dt className="text-ink-muted">{l.rotulo} ({textoAliquota(l)})</dt><dd>− {formatarMoeda(l.valor)}</dd></div>
           ))}
           <div className="flex justify-between font-semibold border-t border-surface-border pt-1"><dt>Líquido</dt><dd>{formatarMoeda(d.retencoes.liquido)}</dd></div>
         </dl>

@@ -186,7 +186,7 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
   it("ISS sem alíquota no serviço usa a da empresa; retenções diferentes saem em faturas separadas (#1823)", async () => {
     // c3: um contrato só, ISS da empresa (3% de 2.000 = 60)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c3", numero: "CT-ISS", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 2000, servicoId: "sIssEmp", dataInicio: new Date("2026-11-01T00:00:00Z") } });
-    // c4: um contrato com serviço que retém + outro sem serviço → a retenção não vale para a fatura inteira
+    // c4: um contrato com serviço que retém + outro sem serviço → só o primeiro retém (5% + 1,5% de 1.000)
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 1000, servicoId: "sRet", dataInicio: new Date("2026-11-01T00:00:00Z") } });
     await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c4", numero: "CT-H2", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 500, dataInicio: new Date("2026-11-01T00:00:00Z") } });
     expect((await gerarMes(12)).status).toBe(200);

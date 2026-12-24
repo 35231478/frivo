@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
-import { retencoesDaFatura } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes, ehMista, retencoesDaFatura, SELECT_ITEM_RETENCAO } from "@/lib/financeiro/retencao-por-servico";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
@@ -48,8 +49,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.medicao.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  const lida = await prisma.medicao.findFirst({ where: { id, empresaId }, include: { itens: { orderBy: { ordem: "asc" }, select: SELECT_ITEM_RETENCAO } } });
+  if (!lida) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  const { itens: itensGravados, ...existente } = lida;
   if (existente.status !== "RASCUNHO") {
     return NextResponse.json({ erro: "Só é possível editar medições em rascunho" }, { status: 400 });
   }
@@ -103,7 +105,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   const totais = calcularTotaisMedicao(linhas, data.descontoValor, data.descontoPercent);
   // Retenções marcadas continuam as mesmas; o valor delas acompanha os serviços da nota (produto não entra na base)
-  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: linhas.map((i) => ({ tipo: i.tipo, valorTotal: totalDaLinhaDaFatura(i) })) });
+  // Cada serviço com a sua retenção: refeita com os itens de agora, pela mesma conta da fatura nova
+  const comTotal = linhas.map((i) => ({ ...i, valorTotal: totalDaLinhaDaFatura(i) }));
+  const mista = ehMista(detalharRetencoes({ ...existente, itens: itensGravados }))
+    ? await retencoesHerdadas(empresaId, { valorTotal: totais.valorTotal, valorLiquido: totais.valorLiquido, linhas: comTotal }, { clienteId: data.clienteId, contratoId: data.contratoId || null })
+    : null;
+  const retencoes = mista?.detalhe ?? retencoesDaFatura({ ...existente, ...totais, valorRetencoes: null, itens: comTotal.map((i) => ({ tipo: i.tipo, valorTotal: i.valorTotal })) });
   if (retencoes.liquido < 0) return NextResponse.json({ erro: "As retenções passam do novo valor. Ajuste as retenções antes." }, { status: 400 });
 
   // Caçada FA-1: o item que já estava na fatura guarda o vínculo com a OS, o orçamento e o material de campo (a tela não
@@ -136,6 +143,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     aliquotaIR: it.aliquotaIR ?? null,
     observacao: it.observacao ?? null,
     ordem: idx,
+    ...mista?.itens[idx],
   }));
   const mantidos = gravar.flatMap((i) => (i.id ? [i.id] : []));
 
@@ -177,7 +185,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       descontoValor: data.descontoValor,
       descontoPercent: data.descontoPercent,
       valorLiquido: totais.valorLiquido,
-      valorRetencoes: retencoes.total,
+      ...mista?.campos, valorRetencoes: retencoes.total,
       // O item que continua guarda o id: outra aba aberta ainda o reconhece (e o vínculo com a OS e o material fica)
       itens: {
         deleteMany: { id: { notIn: mantidos } },
