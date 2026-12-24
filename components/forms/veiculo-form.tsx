@@ -45,6 +45,7 @@ import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVen
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -110,7 +111,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [aba, setAba] = useState<Aba>(() => (initialData && ABAS_VEICULO.includes(abaInicial as Aba) ? (abaInicial as Aba) : "identificacao"));
   const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Enquanto a conferência do CRLV está aberta, o formulário manual fica escondido (evita salvar sem conferir)
   const [conferindo, setConferindo] = useState(false);
 
@@ -222,7 +223,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     if (!form.placa.trim()) { setErro("Placa é obrigatória."); setAba("identificacao"); return; }
     if (!form.modelo.trim()) { setErro("Modelo é obrigatório."); setAba("identificacao"); return; }
     if (documentos.some((d) => !d.nome.trim())) { setErro("Preencha o nome de todos os documentos."); setAba("documentos"); return; }
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const url = isEditing ? `/api/veiculos/${veiculoId}` : "/api/veiculos";
       const res = await gravarConferindoMudanca(url, {
@@ -243,10 +244,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
       // A despesa do documento num mês fechado não foi lançada: o motivo fica na tela
       if (salvo?.despesas?.aviso) toast(salvo.despesas.aviso, "erro");
+      vaiSair();
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   // Responsável e equipe: escolher ou cadastrar na hora; para corrigir o cadastro, o nome abre o cadastro dele em

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONTRATO_AVISO_DIAS_PADRAO, chaveValida, contratoAvisoDiasSchema, dataDaChave, diasAvisoContrato, erroDoFimNovo,
-  fimSugerido, maisMeses, mesesDaVigencia, motivoDaRenovacao, podeRenovar, reajusteNaRenovacao, renovacaoSchema,
+  fimSugerido, indiceNaRenovacao, maisMeses, mesesDaVigencia, motivoDaRenovacao, podeRenovar, reajusteNaRenovacao, renovacaoSchema,
   situacaoDaVigencia, valorTotalDaVigencia,
 } from "@/lib/contratos/renovacao";
 
@@ -109,5 +109,15 @@ describe("o reajuste que vai junto", () => {
     expect(reajusteNaRenovacao(sug("ADIADO"))!.aplicavel).toBe(true);
     expect(reajusteNaRenovacao(sug("EM_BREVE", false))!.aplicavel).toBe(false);
     expect(reajusteNaRenovacao({ ...sug("PENDENTE"), percentual: 0 })).toBeNull();
+  });
+
+  it("sem percentual combinado: vai o índice do contrato e o aniversário que espera; sem reajuste ligado, nada", () => {
+    const espera = { ...sug("PENDENTE"), percentual: 0, aniversario: { ano: 2027, mes: 5 } };
+    const ipca = { reajusteAtivo: true, reajusteIndice: "IPCA" };
+    expect(indiceNaRenovacao(ipca, espera)).toEqual({ indice: "IPCA", aniversarioPendente: "mai/2027" });
+    expect(indiceNaRenovacao(ipca, { ...espera, situacao: "EM_BREVE" })).toEqual({ indice: "IPCA", aniversarioPendente: null });
+    expect(indiceNaRenovacao(ipca, { ...espera, percentual: 4 })).toEqual({ indice: "IPCA", aniversarioPendente: null });
+    expect(indiceNaRenovacao(ipca, null)).toEqual({ indice: "IPCA", aniversarioPendente: null });
+    expect(indiceNaRenovacao({ reajusteAtivo: false, reajusteIndice: "IPCA" }, espera)).toEqual({ indice: null, aniversarioPendente: null });
   });
 });

@@ -5,14 +5,15 @@ import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arquivoMargem, tabelaMargem } from "@/lib/financeiro/margem";
 import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
+import { podeVerFolha } from "@/lib/financeiro/sigilo-folha";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
 /**
- * Exportar da Margem por OS, obra e contrato (lib/financeiro/margem.ts): a tabela da visão e o mês a mês, em PDF (abre
- * no navegador), planilha ou CSV, com o período, a visão e o item da tela. A permissão é a da tela; só a empresa de
- * quem chama.
- * GET /api/financeiro/relatorios/margem?formato=pdf|xlsx|csv&visao=os|obra|contrato&item=<id>&periodo=ano (ou mes, de/ate)
+ * Exportar da Margem de lucro (lib/financeiro/margem.ts): a tabela da visão e o mês a mês, em PDF (abre
+ * no navegador), planilha ou CSV, com o período, a visão e o item da tela. A permissão é a da tela (por técnico, também
+ * Custo de pessoal); só a empresa de quem chama.
+ * GET /api/financeiro/relatorios/margem?formato=pdf|xlsx|csv&visao=os|obra|contrato|cliente|tecnico&item=<id>&periodo=ano (ou mes, de/ate)
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
   const [m, empresa] = await Promise.all([
-    margemDaEmpresa(u.empresaId, sp, agora),
+    margemDaEmpresa(u.empresaId, sp, agora, undefined, podeVerFolha(u)),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaMargem(m, { rotuloPeriodo: m.periodo.rotulo, arquivo: arquivoMargem(m.visao, m.periodo.dias, m.periodo.mes) });

@@ -39,6 +39,12 @@ describe("problemaDoBoleto", () => {
     expect(textoDoProblema(c, "PAGO_SEM_BAIXA")).toBe(TEXTO_PROBLEMA.PAGO_SEM_BAIXA);
     expect(textoDoProblema(c, "VENCIDO")).toBe(TEXTO_PROBLEMA.VENCIDO);
   });
+  it("recebida por fora (Pix, dinheiro) com o boleto ainda valendo: o cliente consegue pagar de novo", () => {
+    expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "MANUAL" }] }, agora)).toBe("RECEBIDO_POR_FORA");
+    expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "MANUAL" }], boletoLinhaDigitavel: null, boletoCodigoBarras: null }, agora)).toBe("RECEBIDO_POR_FORA");
+    expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "BOLETO" }] }, agora)).toBeNull();
+    expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "MANUAL" }], boletoStatus: "CANCELADO" }, agora)).toBeNull();
+  });
   it("vencido no banco com a conta em aberto: falta a segunda via; cancelado à mão não é problema", () => {
     expect(problemaDoBoleto({ ...base, boletoStatus: "VENCIDO" }, agora)).toBe("VENCIDO");
     expect(problemaDoBoleto({ ...base, boletoStatus: "VENCIDO", status: "CANCELADO" }, agora)).toBeNull();

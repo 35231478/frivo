@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
@@ -31,16 +32,42 @@ export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
   }));
 }
 
-/** Reabre a conta a receber lançada à mão e cancelada: volta a "A receber" (vencida, a situação sai da data) */
+/**
+ * A cobrança que a fatura ou o parcelamento ainda espera (37ª volta): cancelada sozinha, a fatura ficava sem conta onde
+ * receber, e a única saída era cancelar a fatura inteira. Devolve a situação em que ela volta: sem nota, "Previsto".
+ * null = a origem já não espera por ela (a fatura foi cancelada, ou outra cobrança tomou o lugar).
+ */
+async function situacaoPelaOrigem(tx: Prisma.TransactionClient, c: { valor: unknown; medicaoId: string | null; lancamentoId: string | null }) {
+  const lanc = c.lancamentoId ? await tx.contaReceber.findUnique({
+    where: { id: c.lancamentoId }, select: { status: true, excluidaEm: true, medicaoId: true, contratoId: true, orcamentoId: true, projetoId: true },
+  }) : null;
+  if (c.lancamentoId && (!lanc || lanc.status !== "PARCELADO" || lanc.excluidaEm)) return null;
+  const medicaoId = lanc?.medicaoId ?? c.medicaoId;
+  // Parcela de contrato, orçamento ou obra: volta pela origem dela
+  if (!medicaoId) return lanc && !lanc.contratoId && !lanc.orcamentoId && !lanc.projetoId ? "A_RECEBER" as const : null;
+  await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
+  const m = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { status: true, valorLiquido: true, valorRetencoes: true } });
+  if (!m || ["RASCUNHO", "AGUARDANDO_APROVACAO", "CANCELADA", "PAGO"].includes(m.status)) return null;
+  if (!lanc) {
+    // Com outra cobrança no lugar, reabrir cobraria duas vezes. A fatura única de vários contratos tem uma conta de cada
+    const vivas = await tx.contaReceber.aggregate({ where: { medicaoId, status: { not: "CANCELADO" }, excluidaEm: null }, _sum: { valor: true } });
+    const falta = Number(m.valorLiquido) - Number(m.valorRetencoes ?? 0) - Number(vivas._sum.valor ?? 0);
+    if (Number(c.valor) > falta + 0.004) return null;
+  }
+  return ["NF_EMITIDA", "BOLETO_GERADO"].includes(m.status) ? "A_RECEBER" as const : "PREVISTO" as const;
+}
+
+/** Reabre a conta a receber cancelada: a lançada à mão volta a "A receber" (vencida, a situação sai da data) */
 export async function reabrirContaReceber({ empresaId, id, usuarioId }: Quem) {
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
     const c = await tx.contaReceber.findFirst({ where: { id, empresaId } });
     if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
-    const motivo = motivoNaoReabrirReceber({ ...c, renegociacao: await ehRenegociacao(tx, c) });
+    const pelaOrigem = await situacaoPelaOrigem(tx, c);
+    const motivo = motivoNaoReabrirReceber({ ...c, renegociacao: await ehRenegociacao(tx, c), origemDePe: !!pelaOrigem });
     if (motivo) throw new ErroConta(409, motivo);
     const { count } = await tx.contaReceber.updateMany({
       where: { id, empresaId, status: "CANCELADO", excluidaEm: null },
-      data: { status: "A_RECEBER", canceladaEm: null, motivoCancelamento: null },
+      data: { status: pelaOrigem ?? "A_RECEBER", canceladaEm: null, motivoCancelamento: null },
     });
     if (!count) throw new ErroConta(409, MSG_MUDOU);
     await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "DESCANCELADA", detalhe: c.motivoCancelamento && `Motivo do cancelamento: ${c.motivoCancelamento}`, usuarioId }, tx);

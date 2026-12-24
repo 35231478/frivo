@@ -48,7 +48,7 @@ export function marcadosDaAnalise(sp: ParamsUrl): Record<string, string[]> {
  */
 export async function pilulasDasContas(empresaId: string, ids: readonly string[], marcados: Record<string, string[]>, quais: readonly PilulaParcela[] = PILULAS_PARCELAS) {
   const [contas, nomes] = await Promise.all([classificacaoDasContas(empresaId, "receber", ids), nomesDasPilulas(empresaId)]);
-  type R = Classificado & { id: string; parte: (v: number) => number };
+  type R = Classificado & { id: string; parte: (v: number, antes?: number) => number };
   const todas: R[] = [...contas].map(([id, c]) => ({ id, origem: c.origem, categorias: c.categorias, centros: c.centros, rateio: c.rateio, conta: c.conta, pessoa: c.pessoa, nomePessoa: c.nome, parte: (v) => v }));
   const { registros, filtros } = filtrarPelasPilulas(todas, marcados, nomes, (r, parte) => ({ ...r, parte }), { quais });
   return { filtros, partes: new Map(registros.map((r) => [r.id, r.parte])) };

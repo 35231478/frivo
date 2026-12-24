@@ -54,6 +54,7 @@ export function tabelaFluxoDiario(f: FluxoDiario & Contas & { mes: string; perio
       colunas: [{ titulo: "Data", largura: 24 }, valor("Recebimentos"), valor("Pagamentos"), valor("Transferências (entrada)"), valor("Transferências (saída)"), valor("Saldo final")],
       linhas: [
         { celulas: ["Saldo do mês anterior", ...vazias, f.saldoAnterior], estilo: "secao" },
+        ...(f.saldoInicial ? [{ celulas: ["Saldo inicial", ...vazias, f.saldoInicial], estilo: "secao" as const }] : []),
         ...f.dias.map((d) => ({ celulas: [dataBr(d.dia), d.recebimentos, -d.pagamentos || 0, d.transferenciasEntrada, -d.transferenciasSaida || 0, d.saldoFinal] })),
         { celulas: ["Total", f.totais.recebimentos, -f.totais.pagamentos || 0, f.totais.transferenciasEntrada, -f.totais.transferenciasSaida || 0, f.saldoFinal], estilo: "total" },
       ],

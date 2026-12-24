@@ -127,6 +127,17 @@ describe("Pesquisar lançamento: a atrasada fora do período", () => {
     const u = new URL(chamadas.at(-1)!.url, "http://x");
     expect([u.searchParams.get("de"), u.searchParams.get("ate")]).toEqual(["2026-08-10", linha(100).dia]);
   });
+  it("pesquisa que não acha no período: o aviso fala da pesquisa, e Mostrar na lista mantém o nome procurado", async () => {
+    await abrir(100);
+    fora = [cand({ chave: "cr:nota", valor: 1500, dia: "2026-12-30", vencimento: "2026-12-30" })];
+    await digitar($<HTMLInputElement>("[data-buscar-q]")!, "conserto");
+    await esperar(300);
+    expect(texto("[data-fora-do-periodo]")).toContain("1 conta em aberto com esta pesquisa, fora do período.");
+    await clicar($("[data-ver-fora]")!);
+    await esperar(300);
+    const u = new URL(chamadas.at(-1)!.url, "http://x");
+    expect([u.searchParams.get("q"), u.searchParams.get("ate")]).toEqual(["conserto", "2026-12-30"]);
+  });
   it("sem nenhuma, nada aparece", async () => {
     await abrir(100);
     expect($("[data-fora-do-periodo]")).toBeNull();
