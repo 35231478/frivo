@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, PackageCheck, Pencil, RotateCcw, Unlink } from "lucide-react";
-import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, MoreHorizontal, PackageCheck, Pencil, RotateCcw, Unlink } from "lucide-react";
+import { ExcluirRegistro, ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
@@ -179,6 +180,16 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     );
   };
   const total = totalEstimadoPedido(pedido.itens);
+  /** O mesmo envio, como item dos três pontos (celular) */
+  const itemEnvio = (canal: CanalEnvioPedido, rotulo: string, Icone: typeof Mail, fechar: () => void) => {
+    const falta = naoEnviaPor(canal, pedido);
+    return <ItemMenu id={`enviar-${canal.toLowerCase()}`} icone={Icone} desabilitado={!!falta} motivo={falta} onClick={() => { fechar(); void enviar(pedido, canal); }}>{rotulo}</ItemMenu>;
+  };
+  // Celular: um botão principal. Receber, quando o pedido já tem fornecedor; antes disso, Editar (é lá que ele é escolhido)
+  const receberPrimeiro = pedido.podeReceber && !!pedido.fornecedor;
+  const podeEditarAgora = editarEmTelaCheia || pedido.podeEditar;
+  const hrefEditar = `/compras/pedidos/${pedido.id}/editar`;
+  const abrirEdicao = editarEmTelaCheia ? { href: hrefEditar } : { onClick: () => setEditando(true) };
 
   return (
     <div className="space-y-4" data-painel-pedido={pedido.id}>
@@ -188,7 +199,41 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
           <StatusPedidoBadge status={pedido.status} desde={pedido.statusEm} />
           {!compacto && <p className="text-sm text-ink"><span className="text-ink-muted">Origem:</span> <OrigemPedido pedido={pedido} /></p>}
         </div>
-        <div className="flex flex-wrap gap-2" data-acoes-pedido>
+        {!editando && (
+          <div className="lg:hidden flex items-center gap-2" data-acoes-pedido-celular={receberPrimeiro ? "receber" : podeEditarAgora ? "editar" : "reabrir"}>
+            {receberPrimeiro ? (
+              <Button className="flex-1" onClick={() => setRecebendo(true)} disabled={!!ocupado}><PackageCheck className="w-4 h-4" aria-hidden /> Receber</Button>
+            ) : podeEditarAgora ? (
+              editarEmTelaCheia
+                ? <Link href={hrefEditar} className="btn-primary flex-1 inline-flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" aria-hidden /> Editar</Link>
+                : <Button className="flex-1" onClick={() => setEditando(true)} disabled={!!ocupado}><Pencil className="w-4 h-4" aria-hidden /> Editar</Button>
+            ) : pedido.podeReabrir ? (
+              <Button variant="outline" className="flex-1" onClick={reabrir} disabled={!!ocupado} loading={ocupado === "REABRIR"}><RotateCcw className="w-4 h-4" aria-hidden /> Reabrir</Button>
+            ) : null}
+            {(pedido.podeEnviar || podeEditarAgora || pedido.podeDuplicar || pedido.podeExcluir) && (
+              <MenuAcoes rotulo="Mais ações" ocupado={!!enviando} dadosGatilho={{ "data-mais-acoes": "" }}
+                classeGatilho="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-surface-border bg-white text-ink" gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
+                {(fechar) => (
+                  <>
+                    {pedido.podeReceber && !receberPrimeiro && <ItemMenu id="receber" icone={PackageCheck} desabilitado motivo="Escolha o fornecedor (Editar) antes de receber.">Receber</ItemMenu>}
+                    {receberPrimeiro && podeEditarAgora && <ItemMenu id="editar" icone={Pencil} {...("href" in abrirEdicao ? abrirEdicao : { onClick: () => { fechar(); abrirEdicao.onClick(); } })}>Editar</ItemMenu>}
+                    {pedido.podeEnviar && <>
+                      {itemEnvio("WHATSAPP", "WhatsApp", MessageCircle, fechar)}
+                      {itemEnvio("EMAIL", "E-mail", Mail, fechar)}
+                      {itemEnvio("BAIXAR", "Baixar PDF", Download, fechar)}
+                    </>}
+                    {pedido.podeReabrir && podeEditarAgora && <ItemMenu id="reabrir" icone={RotateCcw} onClick={() => { fechar(); void reabrir(); }}>Reabrir</ItemMenu>}
+                    {pedido.podeEditar && pedido.podeConcluirSemNf && <ItemMenu id="concluir-sem-nf" icone={CheckCircle2} onClick={() => { fechar(); setConcluindo(true); }}>Concluir sem NF</ItemMenu>}
+                    {pedido.podeDuplicar && <ItemMenu id="clonar" icone={Copy} href={`/compras/pedidos/novo?duplicar=${pedido.id}`}>Clonar</ItemMenu>}
+                    {pedido.podeEditar && <ItemMenu id="cancelar" icone={Ban} onClick={() => { fechar(); abrirCancelar(); }}>Cancelar</ItemMenu>}
+                    {!compacto && <ItemExcluirRegistro tipo="pedido-compra" id={pedido.id} nome={pedido.numero} permitido={!!pedido.podeExcluir} voltarPara="/compras/pedidos" fechar={fechar} />}
+                  </>
+                )}
+              </MenuAcoes>
+            )}
+          </div>
+        )}
+        <div className="max-lg:hidden flex flex-wrap gap-2" data-acoes-pedido>
           {pedido.podeReceber && !editando && (
             <Button size="sm" onClick={() => setRecebendo(true)} disabled={!!ocupado || !pedido.fornecedor}
               title={pedido.fornecedor ? undefined : "Escolha o fornecedor (Editar) antes de receber."} data-receber-pedido>

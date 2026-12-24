@@ -164,6 +164,16 @@ describe("Mapa no padrão do Field", () => {
     expect($("[data-nova-atividade]")).toBeNull();
   });
 
+  it("no celular, o topo tem só Filtros, os três pontos e Nova; o resto fica no menu", async () => {
+    await abrir();
+    const topo = document.querySelector("[data-topo-mapa-celular]")!;
+    expect(topo.className).toContain("lg:hidden");
+    expect(topo.querySelectorAll("button, a")).toHaveLength(3);
+    await act(async () => { (topo.querySelector("[data-mais-acoes]") as HTMLElement).click(); });
+    const itens = [...document.querySelectorAll("[role=menuitem]")].map((i) => i.getAttribute("data-item"));
+    expect(itens).toEqual(["enquadrar", "atualizar", "otimizador"]);
+  });
+
   it("Atualizar busca as posições e recarrega as atividades do dia", async () => {
     await abrir();
     await act(async () => { $("[data-atualizar-mapa]")!.click(); });
