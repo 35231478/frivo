@@ -257,7 +257,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               </>}
             </MenuAcoes>
             <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
-            <Button size="sm" className={semMarcados} onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar>Conciliar</Button>
+            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={() => setEditarLote(true)} disabled={!semPar.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-editar><Pencil className="w-4 h-4" />Editar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { USUARIO_FRIVO, type LinhaHistorico } from "@/lib/financeiro/historico";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -107,7 +107,7 @@ export function CartoesHistorico({ linhas, hrefDe, comValor = false, semMargem =
         const corpo = (
           <>
             <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-              <span className="tabular-nums">{formatarDataHora(l.quando)}</span>
+              <span className="tabular-nums">{formatarData(l.quando, "dd/MM/yyyy HH:mm")}</span>
               <span className="truncate">{quem(l)}</span>
             </div>
             <div className="flex items-start justify-between gap-3 text-sm">
@@ -182,7 +182,7 @@ export function HistoricoView(p: HistoricoViewProps) {
               href: hrefDe(l),
               atributos: { "data-linha-historico": l.id, "data-fonte": l.fonte },
               celulas: {
-                quando: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarDataHora(l.quando)}</span>,
+                quando: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.quando, "dd/MM/yyyy HH:mm")}</span>,
                 usuario: <span className={l.usuario ? "text-ink" : PLANILHA.apagado} data-usuario>{quem(l)}</span>,
                 acao: <Acao l={l} simples={comValor} />,
                 ...(comValor && { valor: valor(l) }),

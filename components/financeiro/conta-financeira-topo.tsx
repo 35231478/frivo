@@ -63,7 +63,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     const q = p.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   }
-  const [editando, setEditando] = useState<null | "conta" | "saldo">(null);
+  const [editandoSaldo, setEditandoSaldo] = useState(false);
   const [acertando, setAcertando] = useState(false);
   // O mesmo período da tela (mes, ref, de/ate) e esta conta
   const hrefAnalise = (() => {
@@ -107,7 +107,8 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                 gatilho={<><span>Ações<span className="max-md:sr-only"> da conta</span></span> <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>
-                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} onClick={() => { fechar(); setEditando("conta"); }}>Editar conta e integração</ItemMenu>}
+                    {/* A página com os cartões Informações da conta e Saldo inicial, cada um com o seu botão, como no Conta Azul (linha 719) */}
+                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} href={`/financeiro/contas-financeiras/${encodeURIComponent(conta.id)}/editar`}>Editar conta e integração</ItemMenu>}
                     {podeEditar && <ItemMenu id="editar-saldo" icone={Wallet} onClick={() => { fechar(); setAcertando(true); }}>Editar saldo da conta</ItemMenu>}
                     {janelas && (
                       <>
@@ -168,14 +169,14 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
 
       {podeEditar && (
         <AcertarSaldo aberto={acertando} conta={conta} onFechar={() => setAcertando(false)}
-          aoInformarInicial={() => { setAcertando(false); setEditando("saldo"); }}
+          aoInformarInicial={() => { setAcertando(false); setEditandoSaldo(true); }}
           onSalvo={() => { setAcertando(false); router.refresh(); }} />
       )}
       {podeEditar && (
         <EditorContaFinanceira
-          aberto={editando !== null} item={conta} foco={editando === "saldo" ? "saldo" : undefined}
-          onFechar={() => setEditando(null)}
-          onSalvo={() => { toast("Conta salva."); setEditando(null); router.refresh(); }}
+          aberto={editandoSaldo} item={conta} foco="saldo"
+          onFechar={() => setEditandoSaldo(false)}
+          onSalvo={() => { toast("Conta salva."); setEditandoSaldo(false); router.refresh(); }}
           aoMudarFora={() => router.refresh()}
           contas={contas} hoje={hoje}
         />
