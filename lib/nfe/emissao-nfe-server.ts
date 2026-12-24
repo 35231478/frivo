@@ -32,6 +32,7 @@ import {
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
 import { totalDaConta } from "@/lib/arredondar";
+import { ehAvulsa } from "@/lib/nfe/avulsa-nfe";
 
 export { ErroNfe };
 
@@ -176,6 +177,19 @@ export async function destinatarioDe(c: ClienteCarga, emitente: EmitenteCarga): 
     codigoCidade: await codigoCidade(c, emitente),
   };
 }
+
+/** O fornecedor que não é cliente, no formato do cadastro do cliente: a nota avulsa usa o mesmo caminho */
+export const SELECT_FORNECEDOR = {
+  id: true, nome: true, razaoSocial: true, documento: true, inscricaoEstadual: true, indicadorInscricaoEstadual: true, email: true,
+  endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, codigoIbge: true,
+} as const;
+type FornecedorCarga = Omit<ClienteCarga, "cpfCnpj" | "orgaoPublico" | "emailsFaturamento"> & { razaoSocial: string | null; documento: string | null };
+export const fornecedorComoCliente = ({ razaoSocial, documento, ...f }: FornecedorCarga): ClienteCarga => ({
+  ...f, nome: razaoSocial?.trim() || f.nome, cpfCnpj: documento, orgaoPublico: false, emailsFaturamento: [],
+});
+/** De quem é a nota gravada: o cliente; na avulsa de quem só é fornecedor, o fornecedor. null = o cadastro saiu */
+export const pessoaDaNota = (n: { cliente: ClienteCarga | null; fornecedor: FornecedorCarga | null }): ClienteCarga | null =>
+  n.cliente ?? (n.fornecedor ? fornecedorComoCliente(n.fornecedor) : null);
 
 /* ───────── Itens com a tributação ───────── */
 
@@ -398,12 +412,17 @@ export async function emitirNfeProduto(empresaId: string, usuarioId: string | nu
 export async function enviar(empresaId: string, notaId: string, usuarioId: string | null) {
   const n = await prisma.notaFiscalProduto.findFirstOrThrow({
     where: { id: notaId, empresaId },
-    include: { itens: { orderBy: { ordem: "asc" } }, cliente: { select: SELECT_CLIENTE }, contaReceber: { select: { formaPagamento: true } } },
+    include: {
+      itens: { orderBy: { ordem: "asc" } }, cliente: { select: SELECT_CLIENTE }, fornecedor: { select: SELECT_FORNECEDOR },
+      contaReceber: { select: { formaPagamento: true } },
+    },
   });
+  const pessoa = pessoaDaNota(n);
+  if (!pessoa) throw new ErroNfe("O cadastro do fornecedor desta nota não existe mais.", 422);
   const emitente = await carregarEmitente(empresaId);
   const natureza = n.naturezaId ? await prisma.naturezaOperacao.findFirst({ where: { id: n.naturezaId, empresaId }, select: { tipo: true } }) : null;
   const destinatario: DestinatarioNfe = {
-    ...(await destinatarioDe(n.cliente as ClienteCarga, emitente)),
+    ...(await destinatarioDe(pessoa, emitente)),
     cpfCnpj: n.destCpfCnpj, nome: n.destNome, inscricaoEstadual: n.destInscricaoEstadual, email: n.destEmail,
     indicadorInscricaoEstadual: n.destIndicadorIe === 1 ? "CONTRIBUINTE" : n.destIndicadorIe === 2 ? "ISENTO" : "NAO_CONTRIBUINTE",
   };
@@ -415,7 +434,7 @@ export async function enviar(empresaId: string, notaId: string, usuarioId: strin
   }));
   const corpo = corpoNfePlugNotas({
     id: idIntegracaoNfe(n),
-    emitenteCnpj: emitente.cnpj ?? "", naturezaNome: n.naturezaNome, tipoNatureza: natureza?.tipo ?? (n.finalidade === 4 ? "DEVOLUCAO" : "VENDA"),
+    emitenteCnpj: emitente.cnpj ?? "", naturezaNome: n.naturezaNome, tipoNatureza: natureza?.tipo ?? (n.finalidade === 4 ? "DEVOLUCAO" : ehAvulsa(n.origem) ? n.origem : "VENDA"),
     finalidade: n.finalidade, consumidorFinal: n.consumidorFinal, serie: n.serie, numero: n.numero, destinatario, itens,
     valores: {
       itens: n.itens.map((i) => ({ valorTotal: Number(i.valorTotal), valorFrete: Number(i.valorFrete), valorDesconto: Number(i.valorDesconto) })),
@@ -512,6 +531,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
   if (n.status !== "REJEITADO") throw new ErroNfe("Só a nota com falha vai de novo.", 409);
   // A devolução parte da nota devolvida, não de uma venda: quem a refaz é lib/nfe/devolucao-nfe-server
   if (n.origem === "DEVOLUCAO") throw new ErroNfe("A devolução vai de novo pela lista de notas.", 409);
+  if (ehAvulsa(n.origem)) throw new ErroNfe("A nota avulsa vai de novo pela lista de notas.", 409);
   const origem: OrigemNfe = n.origem === "ORCAMENTO" ? { tipo: "ORCAMENTO", id: n.orcamentoId ?? "" } : { tipo: "RECEITA", id: n.contaReceberId ?? "" };
   if (!origem.id) throw new ErroNfe("A origem desta nota não existe mais.", 422);
   const outra = await notaViva(empresaId, origem);

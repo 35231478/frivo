@@ -5,7 +5,7 @@
  * URL (filtro no servidor); a lista (tabela no desktop, cartões no celular) com o motivo da falha legível e o atalho
  * para corrigir; por nota, os arquivos e o envio por e-mail. Só homologação (sandbox do PlugNotas).
  *
- * PR7, conferida com a referência de mercado: "Nova ▾" (venda, outras naturezas), a configuração em
+ * PR7, conferida com a referência de mercado: "Nova ▾" (venda, compra e remessa em teste, outras naturezas), a configuração em
  * 3 passos com o aviso da SEFAZ, "Ações ▾" (enviar as notas do período ao contador, exportar planilha), cartões Canceladas, Pendentes,
  * Emitidas e Total do período, colunas Série - NF, Emissão, Cliente/Fornecedor, Tipo, Situação e Valor e, por nota,
  * DANFE (ou a prévia, antes de emitir), XML, carta de correção, devolução e cancelar. Os orçamentos aprovados sem NF-e ficam em "Em aberto" (Nova › Venda).
@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet,
+  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, PackagePlus, Truck, Undo2, Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
@@ -29,6 +29,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { EnviarNfeEmail, hrefArquivoNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { CancelarNfe, CartaCorrecaoNfe } from "@/components/fiscal/eventos-nfe";
 import { DevolverNfe } from "@/components/fiscal/devolver-nfe";
+import { NfeAvulsa } from "@/components/fiscal/nfe-avulsa";
 import { EnviarNfeContador } from "@/components/fiscal/enviar-nfe-contador";
 import type { NotaNfeTela } from "@/components/fiscal/emitir-nfe";
 
@@ -39,6 +40,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { toast } from "@/components/ui/avisos";
 import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
+import { ehAvulsa, type TipoAvulsa } from "@/lib/nfe/avulsa-nfe";
 import { ORIGEM_DEVOLUCAO, podeDevolverNfe } from "@/lib/nfe/devolucao-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
@@ -73,6 +75,8 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const podeEnviar = pode("financeiro", "emitirNfe") && !somenteLeitura;
   const [email, setEmail] = useState<NfeLinha | null>(null);
   const [devolver, setDevolver] = useState<NfeLinha | null>(null);
+  /** A janela da nota avulsa: nova (o tipo) ou a que voltou com falha (o id dela) */
+  const [avulsa, setAvulsa] = useState<{ tipo: TipoAvulsa; notaId?: string } | null>(null);
   const [evento, setEvento] = useState<{ tipo: "cancelar" | "corrigir"; nota: NotaNfeTela } | null>(null);
   const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
@@ -105,7 +109,8 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   }
   const acoesDa = (n: NfeLinha) => (
     <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })}
-      onAtualizar={() => atualizar(n)} onDevolver={() => setDevolver(n)} onReenviar={() => reenviar(n)} atualizando={atualizando === n.id} />
+      onAtualizar={() => atualizar(n)} onDevolver={() => setDevolver(n)} onReenviar={() => reenviar(n)}
+      onCorrigirAvulsa={dados.avulsa && ehAvulsa(n.origemTipo) ? () => setAvulsa({ tipo: n.origemTipo as TipoAvulsa, notaId: n.id }) : null} atualizando={atualizando === n.id} />
   );
 
   return (
@@ -114,7 +119,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
         <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de produto</h1>
         <Dica texto="NF-e de venda, remessa e devolução emitidas pelo PlugNotas a partir dos orçamentos aprovados e das receitas. Nesta fase, só homologação (sem valor fiscal)." rotulo="Notas fiscais de produto" lado="direita" />
-        {podeEnviar && <div className="ml-auto"><NovaNfe aberto={resumo.aberto.q} onVenda={() => navegar({ situacao: "aberto" })} /></div>}
+        {podeEnviar && <div className="ml-auto"><NovaNfe aberto={resumo.aberto.q} avulsa={dados.avulsa} onAvulsa={(tipo) => setAvulsa({ tipo })} onVenda={() => navegar({ situacao: "aberto" })} /></div>}
       </div>
 
       <ConfiguracaoNfe passos={dados.passos} />
@@ -228,6 +233,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
       {/* Fora do espaço entre os blocos: a margem dele descia o fundo da janela e deixava uma faixa clara no alto */}
       <div className="contents">
       {devolver && <DevolverNfe notaId={devolver.id} rotulo={rotuloSerieNf(devolver.serie, devolver.numero)} onFechar={() => setDevolver(null)} onPronto={() => { setDevolver(null); router.refresh(); }} />}
+      {avulsa && <NfeAvulsa key={avulsa.notaId ?? avulsa.tipo} tipo={avulsa.tipo} notaId={avulsa.notaId} onFechar={() => setAvulsa(null)} onPronto={() => { setAvulsa(null); router.refresh(); }} />}
       {email && <EnviarNfeEmail nota={email} aberto onFechar={() => setEmail(null)} />}
       {evento && <CancelarNfe nota={evento.nota} aberto={evento.tipo === "cancelar"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
       {evento && <CartaCorrecaoNfe nota={evento.nota} aberto={evento.tipo === "corrigir"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
@@ -237,10 +243,10 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 }
 
 /**
- * "Nova ▾": de onde a NF-e sai no Frivo. A remessa e a compra (entrada) avulsas ainda não saem daqui e por isso não
- * aparecem: entram no menu quando funcionarem de verdade em homologação.
+ * "Nova ▾": de onde a NF-e sai no Frivo. A compra (entrada) e a remessa avulsas só aparecem para a empresa que está
+ * testando (NFE_AVULSA_EMPRESAS); para as outras, o menu é o de sempre.
  */
-function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
+function NovaNfe({ aberto, avulsa, onVenda, onAvulsa }: { aberto: number; avulsa: boolean; onVenda: () => void; onAvulsa: (t: TipoAvulsa) => void }) {
   return (
     <MenuAcoes rotulo="Nova NF-e" largura="min-w-64" dadosGatilho={{ "data-nova-nfe": "" }}
       classeGatilho="btn-primary h-9 py-0 inline-flex items-center gap-1.5"
@@ -251,6 +257,12 @@ function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
             Venda: orçamento aprovado{aberto ? ` (${aberto})` : ""}
           </ItemMenu>
           <ItemMenu id="nova-venda-receita" icone={Wallet} href="/financeiro/contas-receber" onClick={fechar}>Venda: pela receita</ItemMenu>
+          {avulsa && (
+            <>
+              <ItemMenu id="nova-compra" icone={PackagePlus} onClick={() => { fechar(); onAvulsa("COMPRA"); }}>Compra</ItemMenu>
+              <ItemMenu id="nova-remessa" icone={Truck} onClick={() => { fechar(); onAvulsa("REMESSA"); }}>Remessa</ItemMenu>
+            </>
+          )}
           <SeparadorMenu />
           <ItemMenu id="nova-naturezas" icone={Settings2} href={LINK_NFE_PRODUTO} onClick={fechar}>Outras naturezas</ItemMenu>
         </>
@@ -342,9 +354,9 @@ function Situacao({ n }: { n: NfeLinha }) {
   );
 }
 
-function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, onReenviar, atualizando }: {
+function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, onReenviar, onCorrigirAvulsa, atualizando }: {
   n: NfeLinha; podeEnviar: boolean; onEmail: () => void; onEvento: (t: "cancelar" | "corrigir") => void; onAtualizar: () => void;
-  onDevolver: () => void; onReenviar: () => void; atualizando: boolean;
+  onDevolver: () => void; onReenviar: () => void; onCorrigirAvulsa: (() => void) | null; atualizando: boolean;
 }) {
   const base = { status: n.status, plugnotasId: n.temArquivos ? n.id : null, correcoes: n.correcoes };
   const pdf = arquivoDisponivel(base, "pdf");
@@ -353,7 +365,7 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, o
   const nota = notaDaLinha(n);
   const corrigir = podeCorrigirNfe(nota);
   const cancelar = podeCancelarNfe(nota);
-  const devolver = podeDevolverNfe(n);
+  const devolver = podeDevolverNfe({ ...n, origem: n.origemTipo });
   const emitida = n.status === "CONCLUIDO" || n.status === "CANCELADO";
   const pendente = aguardandoNfe(n.status) || n.vendaPendente || n.cancelamentoStatus === "PENDENTE" || n.ultimaCorrecao?.status === "PENDENTE";
   return (
@@ -366,6 +378,9 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, o
           {podeEnviar && n.origemTipo === ORIGEM_DEVOLUCAO && n.status === "REJEITADO" && (
             <ItemMenu icone={Send} onClick={() => { fechar(); onReenviar(); }} desabilitado={atualizando} motivo={atualizando ? "Enviando…" : null} id="reenviar">Enviar de novo</ItemMenu>
           )}
+          {podeEnviar && onCorrigirAvulsa && n.status === "REJEITADO" && (
+            <ItemMenu icone={Send} onClick={() => { fechar(); onCorrigirAvulsa(); }} id="corrigir-avulsa">Corrigir e enviar de novo</ItemMenu>
+          )}
           {emitida
             ? <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "pdf")} novaAba desabilitado={!pdf.ok} motivo={pdf.ok ? null : pdf.motivo} id="arquivo-pdf">DANFE</ItemMenu>
             : <ItemMenu icone={Eye} href={`/api/fiscal/nfe/${encodeURIComponent(n.id)}/previa`} novaAba onClick={fechar} id="previa">Pré-visualizar DANFE</ItemMenu>}
@@ -376,7 +391,7 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, o
           {podeEnviar && n.status !== "CANCELADO" && (
             <>
               <ItemMenu icone={FilePenLine} onClick={() => { fechar(); onEvento("corrigir"); }} desabilitado={!corrigir.ok} motivo={corrigir.ok ? null : corrigir.motivo} id="cce">Carta de correção</ItemMenu>
-              {!n.entrada && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDevolver(); }} desabilitado={!devolver.ok} motivo={devolver.ok ? null : devolver.motivo} id="devolver">Gerar NF-e de devolução</ItemMenu>}
+              {!n.entrada && !ehAvulsa(n.origemTipo) && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDevolver(); }} desabilitado={!devolver.ok} motivo={devolver.ok ? null : devolver.motivo} id="devolver">Gerar NF-e de devolução</ItemMenu>}
               <ItemMenu icone={Ban} perigo onClick={() => { fechar(); onEvento("cancelar"); }} desabilitado={!cancelar.ok} motivo={cancelar.ok ? null : cancelar.motivo} id="cancelar">Cancelar</ItemMenu>
             </>
           )}

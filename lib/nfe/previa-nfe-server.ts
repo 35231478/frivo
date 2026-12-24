@@ -9,7 +9,7 @@ import type { DadosDanfe, EnderecoDanfe, ItemDanfe } from "@/lib/compras/danfe";
 import { digitos } from "@/lib/documento";
 import { dataHoraMarca } from "@/lib/fuso";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
-import { carregarEmitente, montar, SELECT_CLIENTE, type OrigemNfe } from "@/lib/nfe/emissao-nfe-server";
+import { carregarEmitente, montar, pessoaDaNota, SELECT_CLIENTE, SELECT_FORNECEDOR, type OrigemNfe } from "@/lib/nfe/emissao-nfe-server";
 import { MODALIDADES_FRETE, type DestinatarioNfe } from "@/lib/nfe/nota-nfe";
 import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
 
@@ -50,14 +50,14 @@ const NAO_EMITIDA = { chave: "", emissao: null, saidaEntrada: null, protocolo: n
 /** A nota gravada que a SEFAZ ainda não autorizou (em transmissão, com falha ou denegada) */
 export async function previaDaNota(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscalProduto.findFirst({
-    where: { id: notaId, empresaId }, include: { itens: { orderBy: { ordem: "asc" } }, cliente: { select: SELECT_CLIENTE } },
+    where: { id: notaId, empresaId }, include: { itens: { orderBy: { ordem: "asc" } }, cliente: { select: SELECT_CLIENTE }, fornecedor: { select: SELECT_FORNECEDOR } },
   });
   if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   if (n.status === "CONCLUIDO" || n.status === "CANCELADO") throw new ErroNfe("Esta nota já foi emitida: baixe o DANFE.", 409);
   return pdf({
     ...NAO_EMITIDA, numero: formatarNumeroNfe(n.numero), serie: formatarSerieNfe(n.serie), naturezaOperacao: n.naturezaNome, tipo: n.entrada ? "ENTRADA" : "SAIDA",
     emitente: await emitenteDe(empresaId),
-    destinatario: destinatario({ ...n.cliente, nome: n.destNome, cpfCnpj: n.destCpfCnpj, inscricaoEstadual: n.destInscricaoEstadual }),
+    destinatario: destinatario({ ...pessoaDaNota(n), nome: n.destNome, cpfCnpj: n.destCpfCnpj, inscricaoEstadual: n.destInscricaoEstadual }),
     itens: n.itens.map((i, k) => itemDanfe({ ...i, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), valorTotal: Number(i.valorTotal) }, k)),
     totais: totais({ valorProdutos: Number(n.valorProdutos), valorFrete: Number(n.valorFrete), valorDesconto: Number(n.valorDesconto), valorTotal: Number(n.valorTotal) }),
     transporte: { modalidade: frete(n.modalidadeFrete), transportadora: n.transpNome ?? "" },

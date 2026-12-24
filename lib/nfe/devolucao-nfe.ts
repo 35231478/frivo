@@ -7,6 +7,7 @@
  */
 import { ratearPor } from "@/lib/nfe/nota-nfe";
 import { totalDaConta } from "@/lib/arredondar";
+import { ehAvulsa } from "@/lib/nfe/avulsa-nfe";
 
 export const NATUREZA_DEVOLUCAO = "Devolução de venda";
 export const ORIGEM_DEVOLUCAO = "DEVOLUCAO";
@@ -42,11 +43,14 @@ export const cstDaDevolucao = (cst: string) => (/^(0[1-9]|[1-4]\d)$/.test(cst) ?
 
 export interface NotaDevolvivel {
   status: string; finalidade: number; entrada: boolean; chave: string | null; cancelamentoStatus: string | null;
+  /** De onde a nota saiu; a avulsa não é venda */
+  origem?: string | null;
 }
 type Pode = { ok: true } | { ok: false; motivo: string };
 
 /** A nota aceita devolução agora? */
 export function podeDevolverNfe(n: NotaDevolvivel): Pode {
+  if (ehAvulsa(n.origem)) return { ok: false, motivo: "Só a nota de venda tem devolução de venda." };
   if (n.status !== "CONCLUIDO") return { ok: false, motivo: "Só a nota emitida pode ser devolvida." };
   if (n.entrada || n.finalidade === 4) return { ok: false, motivo: "Esta nota já é uma devolução." };
   if (n.cancelamentoStatus === "PENDENTE") return { ok: false, motivo: "A nota tem um cancelamento em andamento." };

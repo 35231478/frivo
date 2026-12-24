@@ -10,10 +10,9 @@
 import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
@@ -23,13 +22,13 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { toast } from "@/components/ui/avisos";
 import { formatarMoeda } from "@/lib/utils";
 import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
-import { aguardandoNfe, LABEL_STATUS_NFE, MODALIDADES_FRETE, rotuloNumeroNfe, type StatusNfe } from "@/lib/nfe/nota-nfe";
+import { aguardandoNfe, LABEL_STATUS_NFE, rotuloNumeroNfe, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import type { Pendencia } from "@/lib/nfse/nota";
 import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
+import { TRANSPORTE_VAZIO, TransporteCampos, transporteDoPedido, type Transporte } from "@/components/fiscal/transporte-nfe";
 import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
-import { numeroDigitado } from "@/lib/forms/erros";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -68,17 +67,7 @@ export interface NotaNfeTela {
 export const notaEmAndamento = (n: NotaNfeTela) =>
   aguardandoNfe(n.status) || n.cancelamentoStatus === "PENDENTE" || !!n.correcoes?.some((c) => c.status === "PENDENTE");
 interface Linha { chave: number; produtoId: string; quantidade: number | null; valorUnitario: number | null }
-interface Transporte {
-  modalidadeFrete: number; transpNome: string; transpCpfCnpj: string; transpInscricaoEstadual: string; transpEndereco: string;
-  transpCidade: string; transpUf: string; volumesQuantidade: string; volumesEspecie: string; pesoLiquido: string; pesoBruto: string;
-}
-const TRANSPORTE_VAZIO: Transporte = {
-  modalidadeFrete: 9, transpNome: "", transpCpfCnpj: "", transpInscricaoEstadual: "", transpEndereco: "", transpCidade: "", transpUf: "",
-  volumesQuantidade: "", volumesEspecie: "", pesoLiquido: "", pesoBruto: "",
-};
 const LABEL_IE: Record<number, string> = { 1: "Contribuinte do ICMS", 2: "Isento de IE", 9: "Não contribuinte" };
-
-const numeroOuNulo = (t: string) => (t.trim() === "" ? null : numeroDigitado(t) ?? NaN);
 
 /** Pílula da situação da NF-e (mesmas cores da central de notas) */
 export function SituacaoNfe({ status }: { status: string }) {
@@ -238,12 +227,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
       : undefined,
     // Sem mexer, vale o frete da venda
     valorFrete: frete ?? undefined, valorDesconto: desconto ?? 0,
-    transporte: {
-      modalidadeFrete: transporte.modalidadeFrete, transpNome: transporte.transpNome, transpCpfCnpj: transporte.transpCpfCnpj,
-      transpInscricaoEstadual: transporte.transpInscricaoEstadual, transpEndereco: transporte.transpEndereco, transpCidade: transporte.transpCidade,
-      transpUf: transporte.transpUf, volumesQuantidade: numeroOuNulo(transporte.volumesQuantidade), volumesEspecie: transporte.volumesEspecie,
-      pesoLiquido: numeroOuNulo(transporte.pesoLiquido), pesoBruto: numeroOuNulo(transporte.pesoBruto),
-    },
+    transporte: transporteDoPedido(transporte),
     informacoesComplementares: info,
   }), [origem, naturezaId, serieId, linhas, frete, desconto, transporte, info, proposta?.origem.linhasDaOrigem]);
 
@@ -308,7 +292,6 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const serie = proposta?.series.find((s) => s.id === serieId);
   const editaLinhas = origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem === false;
   const podeEmitir = !!proposta && !proposta.pendencias.length && !carregando && !!proposta.itens.length;
-  const tp = (k: keyof Transporte) => (e: React.ChangeEvent<HTMLInputElement>) => setTransporte((t) => ({ ...t, [k]: e.target.value }));
 
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Emitir NF-e de produto" tamanho="lg">
@@ -400,31 +383,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
               <FormField label="Desconto"><InputDinheiro valor={desconto} onChange={setDesconto} data-campo="desconto" /></FormField>
             </div>
 
-            <section className="rounded-lg border border-line">
-              <button type="button" className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold text-ink" aria-expanded={verTransporte}
-                onClick={() => setVerTransporte((v) => !v)} data-acao="ver-transporte">
-                Transportadora e volumes (opcional)<ChevronDown className={`w-4 h-4 transition-transform ${verTransporte ? "rotate-180" : ""}`} />
-              </button>
-              {verTransporte && (
-                <div className="grid gap-3 sm:grid-cols-2 px-3 pb-3" data-transporte-nfe>
-                  <FormField label="Quem paga o frete" className="sm:col-span-2">
-                    <Select value={String(transporte.modalidadeFrete)} onChange={(e) => setTransporte((t) => ({ ...t, modalidadeFrete: Number(e.target.value) }))} data-campo="modalidade-frete">
-                      {MODALIDADES_FRETE.map((m) => <option key={m.codigo} value={m.codigo}>{m.label}</option>)}
-                    </Select>
-                  </FormField>
-                  <FormField label="Transportadora"><Input value={transporte.transpNome} onChange={tp("transpNome")} maxLength={120} /></FormField>
-                  <FormField label="CPF/CNPJ"><Input value={transporte.transpCpfCnpj} onChange={tp("transpCpfCnpj")} inputMode="numeric" maxLength={18} /></FormField>
-                  <FormField label="Inscrição estadual"><Input value={transporte.transpInscricaoEstadual} onChange={tp("transpInscricaoEstadual")} maxLength={20} /></FormField>
-                  <FormField label="Endereço"><Input value={transporte.transpEndereco} onChange={tp("transpEndereco")} maxLength={120} /></FormField>
-                  <FormField label="Cidade"><Input value={transporte.transpCidade} onChange={tp("transpCidade")} maxLength={60} /></FormField>
-                  <FormField label="UF"><Input value={transporte.transpUf} onChange={tp("transpUf")} maxLength={2} /></FormField>
-                  <FormField label="Volumes"><Input value={transporte.volumesQuantidade} onChange={tp("volumesQuantidade")} inputMode="numeric" /></FormField>
-                  <FormField label="Espécie"><Input value={transporte.volumesEspecie} onChange={tp("volumesEspecie")} placeholder="Caixa" maxLength={60} /></FormField>
-                  <FormField label="Peso líquido (kg)"><Input value={transporte.pesoLiquido} onChange={tp("pesoLiquido")} inputMode="decimal" /></FormField>
-                  <FormField label="Peso bruto (kg)"><Input value={transporte.pesoBruto} onChange={tp("pesoBruto")} inputMode="decimal" /></FormField>
-                </div>
-              )}
-            </section>
+            <TransporteCampos transporte={transporte} onChange={setTransporte} aberto={verTransporte} onAbrir={setVerTransporte} />
 
             <FormField label="Informações complementares">
               <Textarea rows={2} value={info ?? ""} onChange={(e) => setInfo(e.target.value)} maxLength={2000} data-campo="informacoes" />

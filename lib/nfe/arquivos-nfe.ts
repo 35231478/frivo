@@ -3,7 +3,7 @@
  * correção) e quando cada um existe, os destinatários do e-mail e o atalho que leva do motivo da falha ao cadastro
  * que corrige.
  */
-import { LINK_DADOS_FISCAIS, LINK_NFE_PRODUTO } from "@/lib/nfe/nota-nfe";
+import { LINK_DADOS_FISCAIS, LINK_FORNECEDOR, LINK_NFE_PRODUTO } from "@/lib/nfe/nota-nfe";
 
 export const TIPOS_ARQUIVO_NFE = {
   pdf: { rotulo: "DANFE (PDF)", nome: "danfe", ext: "pdf" },
@@ -58,10 +58,10 @@ export interface Atalho { link: string; rotulo: string }
  * O atalho do motivo da rejeição: o cadastro que ele aponta (cliente, produto, emitente) quando dá para saber pelo
  * texto da SEFAZ ou do PlugNotas; senão, a origem da nota, onde a nota corrigida vai de novo com o mesmo número.
  */
-export function atalhoDoMotivo(motivo: string | null | undefined, origem: { link: string; rotulo: string } | null, clienteId?: string | null): Atalho | null {
+export function atalhoDoMotivo(motivo: string | null | undefined, origem: { link: string; rotulo: string } | null, clienteId?: string | null, fornecedorId?: string | null): Atalho | null {
   const m = (motivo ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (clienteId && /destinatari|cnpj do dest|cpf do dest|inscricao estadual do dest|ie do dest|cep|municipio do dest|endereco do dest/.test(m)) {
-    return { link: `/clientes/${clienteId}/editar`, rotulo: "Editar o cliente" };
+  if ((clienteId || fornecedorId) && /destinatari|cnpj do dest|cpf do dest|inscricao estadual do dest|ie do dest|cep|municipio do dest|endereco do dest/.test(m)) {
+    return clienteId ? { link: `/clientes/${clienteId}/editar`, rotulo: "Editar o cliente" } : { link: LINK_FORNECEDOR(fornecedorId!), rotulo: "Abrir o fornecedor" };
   }
   if (/\bncm\b|\bcest\b|\bcfop\b|csosn|ean|gtin|unidade tributavel|origem da mercadoria/.test(m)) {
     return { link: LINK_NFE_PRODUTO, rotulo: "Abrir as regras fiscais" };
