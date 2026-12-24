@@ -89,7 +89,7 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;
   if (c.renegociacao) return MSG_RENEGOCIACAO;
   if (c.lancamentoId) return "Parcela: use Cancelar.";
-  if (temRecebimento(c)) return "Já tem recebimento: não pode ser excluída.";
+  if (temRecebimento(c)) return "Já tem recebimento: estorne antes de excluir.";
   if (temDocumentoFiscal(c.notas)) return MSG_EXCLUIR_NOTA;
   const origem = origemDaConta(c);
   if (origem === "MEDICAO") return "Conta de medição: use Cancelar.";
@@ -103,19 +103,19 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
 export function motivoNaoCancelar(c: ContaGestao): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "RECEBIDO") return "Conta recebida não pode ser cancelada.";
+  if (c.status === "RECEBIDO") return "Conta recebida: estorne o recebimento antes de cancelar.";
   if (c.status === "PARCELADO") return MSG_PARCELADA;
   if (c.status === "PERDA") return MSG_PERDA;
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;
   if (c.renegociacao) return MSG_RENEGOCIACAO;
-  if (temRecebimento(c)) return "Já tem recebimento parcial: não pode ser cancelada.";
+  if (temRecebimento(c)) return "Já tem recebimento parcial: estorne antes de cancelar.";
   if (boletoAtivo(c.boletoStatus)) return "Cancele o boleto antes: o cliente ainda consegue pagá-lo.";
   return null;
 }
 
 export function motivoNaoReceber(c: ContaGestao): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "RECEBIDO") return "Esta conta já foi recebida.";
+  if (c.status === "RECEBIDO") return "Esta conta já foi recebida. Atualize a página.";
   if (c.status === "CANCELADO") return "Conta cancelada não recebe baixa.";
   if (c.status === "PARCELADO") return "Conta parcelada: informe o recebimento em cada parcela.";
   if (c.status === "PERDA") return "Conta em perda: use \"Reverter perda\" para registrar o que o cliente pagou.";

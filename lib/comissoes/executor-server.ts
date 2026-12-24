@@ -419,7 +419,7 @@ export function refazerPrevista(
 /* ───────── o teto (Configurações › Comissões) ───────── */
 
 export const MSG_TETO_REPETIDO = "Já existe um teto para esta pessoa/cargo. Edite o que existe.";
-export const MSG_TETO_REFERENCIA = "Pessoa ou cargo não encontrado nesta empresa.";
+export const MSG_TETO_REFERENCIA = "Pessoa ou cargo não encontrado nesta empresa. Atualize a página.";
 
 export async function tetosDaEmpresa(empresaId: string) {
   const ts = await prisma.comissaoTeto.findMany({
@@ -433,7 +433,7 @@ export async function tetosDaEmpresa(empresaId: string) {
 export async function salvarTeto(empresaId: string, d: { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }, id?: string, usuarioId?: string | null):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
   const antes = id ? await tetoParaTrilha(empresaId, id) : null;
-  if (id && !antes) return { ok: false, status: 404, erro: "Teto não encontrado" };
+  if (id && !antes) return { ok: false, status: 404, erro: "Teto não encontrado. Atualize a página." };
   const dados = { quemTipo: d.quemTipo, usuarioId: d.quemTipo === "PESSOA" ? d.usuarioId ?? null : null, cargoId: d.quemTipo === "CARGO" ? d.cargoId ?? null : null, valor: round2(d.valor), ativo: d.ativo ?? true };
   const existe = dados.usuarioId ? await prisma.usuario.count({ where: { id: dados.usuarioId, empresaId } }) : await prisma.cargo.count({ where: { id: dados.cargoId ?? "", empresaId } });
   if (!existe) return { ok: false, status: 400, erro: MSG_TETO_REFERENCIA };

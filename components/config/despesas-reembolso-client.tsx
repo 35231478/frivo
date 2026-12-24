@@ -47,8 +47,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     for (const c of CATEGORIAS_DESPESA) {
       const l = limites[c.id];
       const pd = l.porDespesa.trim() ? lerValor(l.porDespesa) : null, pdia = l.porDia.trim() ? lerValor(l.porDia) : null;
-      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido.";
-      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido.";
+      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido. Confira o campo.";
+      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido. Confira o campo.";
       if (pd !== null || pdia !== null) lim[c.id] = { porDespesa: pd, porDia: pdia };
     }
     const r = reembolsoConfigSchema.safeParse({ ...cfg, limites: lim });

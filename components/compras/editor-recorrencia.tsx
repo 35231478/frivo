@@ -77,7 +77,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
     if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
     if (!proximaEm) return setErro("Informe a próxima data.");
-    if (fimEm && fimEm < proximaEm) return setErro("O fim não pode ser antes da próxima data.");
+    if (fimEm && fimEm < proximaEm) return setErro("O fim não pode ser antes da próxima data. Confira as datas.");
     const corpo = {
       nome: nome.trim(), fornecedorId: fornecedorId || null, compradorId: compradorId || null, motivo: motivo.trim() || null, observacao: observacao.trim() || null,
       frequencia, intervalo: n, proximaEm, fimEm: fimEm || null, ativo: regra?.ativo ?? true,

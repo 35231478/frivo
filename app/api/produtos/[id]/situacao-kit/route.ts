@@ -7,6 +7,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { erro, resposta, session } = await exigirPermissao("estoque", "visualizar");
   if (erro) return resposta;
   const s = await situacaoDoKit(session.user.empresaId, (await params).id);
-  if (!s) return NextResponse.json({ erro: "Kit não encontrado." }, { status: 404 });
+  if (!s) return NextResponse.json({ erro: "Kit não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(s, { headers: { "Cache-Control": "private, no-store" } });
 }

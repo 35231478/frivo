@@ -52,7 +52,7 @@ export async function acaoEmLote(acao: AcaoLote, ids: string[], para?: TipoLanca
     const parecidos = res.filter((x) => x.parecido).map((x) => x.id);
     if (parecidos.length && (await perguntarParecidos(parecidos.length))) {
       const de = await postar("/api/contas-pagar/importacoes/lote", { acao, ids: parecidos, mesmoAssim: true });
-      const segunda = (de.ok ? de.d.resultados ?? [] : parecidos.map((id) => ({ id, ok: false, erro: de.d.erro ?? "Não foi possível agora." }))) as typeof res;
+      const segunda = (de.ok ? de.d.resultados ?? [] : parecidos.map((id) => ({ id, ok: false, erro: de.d.erro ?? "Não foi possível concluir. Tente de novo." }))) as typeof res;
       res = [...res.filter((x) => !x.parecido), ...segunda];
     }
     const certos = res.filter((x) => x.ok).length, errados = res.filter((x) => !x.ok);

@@ -302,14 +302,14 @@ describe("o modal Emitir NFS-e", () => {
     previa.pendencias = [
       { area: "tomador", texto: "Endereço do cliente: CEP.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" },
       { area: "item", itemId: "i9", texto: "Item “Visita”: escolha o serviço do catálogo (de onde vêm os dados fiscais)." },
-      { area: "emitente", texto: "A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte." },
+      { area: "emitente", texto: "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo." },
     ];
     previa.itensSemServico = [{ id: "i9", descricao: "Visita", valorTotal: 80 }];
     await abrirModal();
     const p = modal()!.querySelector("[data-pendencias]")!;
     expect([...p.querySelectorAll("[data-pendencia]")].map((li) => [li.getAttribute("data-pendencia"), texto(li)])).toEqual([
       ["tomador", "• Endereço do cliente: CEP.Exige a permissão Clientes › Editar."],
-      ["emitente", "• A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte."],
+      ["emitente", "• A emissão de NFS-e não está ligada. Fale com o suporte do Frivo."],
     ]);
     expect(p.querySelector('[data-completar-sem-permissao]')).not.toBeNull(); // 22/12: o cliente se completa ali mesmo (completar-cliente-ui)
     expect(confirmar().disabled).toBe(true);

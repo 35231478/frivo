@@ -117,7 +117,7 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
     ]);
     expect(r.json.total).toBe(1550);
     expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual([
-      "Já está em aberto: não tem pagamento.", "Conta cancelada.", "Não encontrada (ou de outra empresa).",
+      "Já está em aberto: não tem pagamento.", "Conta cancelada.", "Conta não encontrada. Atualize a página.",
     ]);
     const d = await conta(duas.id);
     expect([d.status, Number(d.valorPago), Number(d.saldoRestante)]).toEqual(["PENDENTE", 0, 1000]);
@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
     const antes = new Date();
     const r = await lote({ acao: "agendar", ids: [aberta.id, vencida.id, paga.id, cancelada.id] });
     expect(r.json.feitas.map((f: any) => f.detalhe)).toEqual(["Agendada", "Agendada"]);
-    expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Esta conta já foi paga.", "Conta cancelada."]);
+    expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Esta conta já foi paga. Atualize a página.", "Conta cancelada."]);
     const a = await conta(aberta.id);
     expect(a.agendadoPorId).toBe("u1");
     expect(a.agendadoEm.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000);

@@ -114,8 +114,8 @@ describe("Informar recebimento (PR B): encargos e total", () => {
 
   it("nenhum encargo negativo; desconto e tarifa não passam do que entra", () => {
     expect(motivoEncargosRecebimento(100, zero)).toBeNull();
-    expect(motivoEncargosRecebimento(100, { ...zero, juros: -1 })).toBe("Juros, multa, desconto e tarifa não podem ser negativos.");
-    expect(motivoEncargosRecebimento(100, { ...zero, tarifa: Number.NaN })).toBe("Juros, multa, desconto e tarifa não podem ser negativos.");
+    expect(motivoEncargosRecebimento(100, { ...zero, juros: -1 })).toBe("Juros, multa, desconto e tarifa não podem ser negativos. Informe zero ou mais.");
+    expect(motivoEncargosRecebimento(100, { ...zero, tarifa: Number.NaN })).toBe("Juros, multa, desconto e tarifa não podem ser negativos. Informe zero ou mais.");
     expect(motivoEncargosRecebimento(100, { ...zero, juros: 5, desconto: 100, tarifa: 5 })).toBeNull(); // total 0 ainda fecha
     expect(motivoEncargosRecebimento(100, { ...zero, desconto: 100, tarifa: 0.01 })).toBe("Desconto e tarifa passam do valor recebido com juros e multa.");
   });
@@ -160,7 +160,7 @@ describe("Informar pagamento (PR C): o pagar grava juros e multa juntos, só na 
     expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: 7.5 }, 100)).toBeNull();
     expect(motivoValorPagamento(100, { juros: 2, multa: 1, desconto: 7.5 }, 100)).toBeNull();
     expect(motivoValorPagamento(60, { juros: 0, multa: 0, desconto: 7.5 }, 100)?.replace(/ /g, " ")).toBe("Juros, multa e desconto entram só no pagamento do saldo inteiro (R$ 100,00).");
-    expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: -1 }, 100)).toBe("Juros, multa e desconto não podem ser negativos.");
+    expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: -1 }, 100)).toBe("Juros, multa e desconto não podem ser negativos. Informe zero ou mais.");
     expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: 100 }, 100)).toBe("O desconto precisa ser menor que o valor pago com juros e multa.");
     expect(motivoValorPagamento(100, { juros: 5, multa: 0, desconto: 104.99 }, 100)).toBeNull();
   });

@@ -166,7 +166,7 @@ export async function registrarLembreteCliente(p: {
   let para: string | undefined;
   if (p.enviar && p.canal === "email") {
     const r = await enviarLembreteContasVencidas(p.empresaId, p.clienteId, abertas.map((c) => c.id));
-    if (!r.ok) return { registradas: 0, erro: r.erro ?? "O e-mail não saiu." };
+    if (!r.ok) return { registradas: 0, erro: r.erro ?? "O e-mail não saiu. Tente de novo." };
     para = [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ");
   }
   const agora = new Date();

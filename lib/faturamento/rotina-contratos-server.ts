@@ -62,7 +62,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       medicaoId = ja.id;
     } else {
       if (ct.status !== "ATIVO" || !ct.faturamentoAutomatico) {
-        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? `O contrato não está ativo (${ct.status}).` : "O faturamento automático foi desligado no contrato.");
+        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? "O contrato não está ativo. Reative o contrato para cobrar." : "O faturamento automático foi desligado no contrato.");
         return false;
       }
       // QA-32: a mensalidade já está numa conta lançada sem medição (recebida direto ou lançada à mão): não cobra de novo
@@ -122,7 +122,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       if (r === "pendencia") return false;
       if (!r) {
         const agora = await prisma.medicao.findUnique({ where: { id: m.id }, select: { status: true } });
-        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada (está como ${agora?.status ?? "apagada"}).`);
+        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada. Abra a fatura e confira a situação.`);
       }
       return true;
     }

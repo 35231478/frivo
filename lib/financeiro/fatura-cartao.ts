@@ -253,12 +253,12 @@ export const MSG_FATURA = {
 
 export const MSG_PAGAR_FATURA = {
   mes: "Escolha a fatura.",
-  faturaNaoEncontrada: "Fatura não encontrada neste cartão.",
+  faturaNaoEncontrada: "Fatura não encontrada neste cartão. Atualize a página.",
   origem: "Escolha a conta de onde sai o pagamento.",
   origemCartao: "Pague a fatura de uma conta corrente, poupança ou caixa, não de outro cartão.",
   data: "Informe a data do pagamento.",
   valor: "Informe um valor maior que zero.",
-  jaPaga: "Esta fatura já está paga.",
+  jaPaga: "Esta fatura já está paga. Atualize a página.",
   /** Pagamento acima do que falta: o excedente fica de crédito no cartão (abate a próxima fatura) */
   credito: (valor: string) => `${valor} a mais ficam de crédito no cartão e abatem a próxima fatura.`,
   pago: (mes: string) => `Pagamento da fatura de ${mes} registrado.`,

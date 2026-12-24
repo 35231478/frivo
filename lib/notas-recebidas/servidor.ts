@@ -288,7 +288,7 @@ export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
       if (!(await temModulo(empresaId, "fiscal"))) continue;
       const r = await buscarRecebidas(empresaId, { agora });
       novas += r.novas;
-      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A consulta de notas recebidas falhou.")); }
+      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "Não foi possível consultar as notas recebidas. Tente de novo em instantes.")); }
       else await acertoNaRotina(empresaId);
     } catch (e) {
       comErro++;
@@ -480,7 +480,7 @@ export async function arquivoDaRecebida(empresaId: string, id: string, tipo: "xm
     return { bytes: new TextEncoder().encode(n.xml), contentType: "application/xml", nome: `${nome}.xml` };
   }
   const nfe = n.tipo === "NFE";
-  if (nfe ? !n.xmlCompleto : !n.plugnotasId) throw new ErroRecebidas("O PDF desta nota não está disponível.", 404);
+  if (nfe ? !n.xmlCompleto : !n.plugnotasId) throw new ErroRecebidas("O PDF desta nota não está disponível. Peça ao fornecedor.", 404);
   try {
     const amb = n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO";
     // NF-e: o DANFE pela chave; NFS-e: o DANFSE pelo id do PlugNotas

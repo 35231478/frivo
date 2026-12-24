@@ -132,7 +132,7 @@ const ESCOPOS = {
     exemplo: "Ex.: posto shell, posto ipiranga", exemploNome: "Ex.: Tarifas do banco", descricaoVazia: "A do banco",
   },
   documento: {
-    rota: "/api/contas-pagar/importacoes/automacoes", acao: "fluxoCaixa", semPermissao: "Sem permissão para lançar despesas.",
+    rota: "/api/contas-pagar/importacoes/automacoes", acao: "fluxoCaixa", semPermissao: "Sem permissão para lançar despesas. Fale com o administrador.",
     campos: CAMPOS_CONDICAO_DOCUMENTO, rotulos: ROTULO_CONDICAO_DOCUMENTO as Partial<Record<CampoCondicaoDocumento, string>>, campoInicial: "CONTRAPARTE" as CampoCondicaoDocumento,
     modelos: MODELOS_AUTOMACAO_DOCUMENTO as readonly ModeloAutomacao[], intro: "Regras para os documentos que se repetem: energia, telefone, contabilidade.",
     ordem: "Quando mais de uma regra serve para o documento, vale a que está mais em cima.",

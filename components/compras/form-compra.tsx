@@ -270,7 +270,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
           ...d, notaCompraId: daNota ? nota!.id : null, ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null,
         }, "POST", () => aba?.fechar());
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra."); return; }
+      if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra. Tente de novo."); return; }
       if (r.whatsappUrl) aba?.ir(r.whatsappUrl); else aba?.fechar();
       const { falhas } = arquivos.length ? await enviarAnexos(r.id, arquivos, "/api/pedidos-compra") : { falhas: [] };
       toast(soMotivo ? "Compra cancelada." : "Compra salva.");

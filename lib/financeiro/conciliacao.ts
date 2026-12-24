@@ -248,10 +248,10 @@ export function lerChave(chave: string): { origem: OrigemCandidato; id: string }
 
 export const MSG_CONCILIACAO = {
   itemNaoEncontrado: "Lançamento do banco não encontrado. Atualize a página.",
-  jaConciliado: "Este lançamento do banco já foi conciliado.",
+  jaConciliado: "Este lançamento do banco já foi conciliado. Atualize a página.",
   arquivado: "Este lançamento do banco está arquivado. Restaure antes de conciliar.",
   parNaoEncontrado: "Lançamento do Frivo não encontrado. Atualize a página.",
-  parJaConciliado: "Este lançamento do Frivo já está conciliado com outro lançamento do banco.",
+  parJaConciliado: "Este lançamento já está conciliado com outro do banco. Desfaça a conciliação para trocar.",
   valorDiferente: "O valor do lançamento do Frivo é diferente do valor do banco.",
   sentidoDiferente: "O lançamento do banco é um recebimento e o do Frivo um pagamento (ou o contrário).",
   outraConta: "O lançamento do Frivo é de outra conta.",
@@ -443,7 +443,7 @@ export function revisaoDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pic
 export const MSG_REVISAR = {
   umaAberta: "Para revisar valores, escolha uma conta em aberto (a diferença vai para ela).",
   ajusteInvalido: "Este ajuste não fecha a diferença entre o banco e a conta.",
-  soAberta: "Só a conta em aberto se revisa: o que já foi baixado entra pelo valor que tem.",
+  soAberta: "Só a conta em aberto pode ser revisada. Atualize a página.",
   semDiferenca: "Os outros lançamentos escolhidos já passam do valor do banco.",
   dica: "Para fechar a diferença com juros, desconto, tarifa ou baixa parcial, escolha uma conta em aberto.",
 } as const;

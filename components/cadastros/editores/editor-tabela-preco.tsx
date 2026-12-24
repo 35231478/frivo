@@ -123,7 +123,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     fetch(`/api/cadastros/tabelas-preco/${item.id}/contratos`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (cancelado) return; const cs: ContratoDaTabela[] = Array.isArray(d?.contratos) ? d.contratos : []; setContratos(cs); setContratosCarregados(assinaturaClientes(cs)); setContratosOk(true); })
-      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os contratos da tabela."); })
+      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os contratos da tabela. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregandoContratos(false); });
     return () => { cancelado = true; };
   }, [aberto, item, podeVerContratos]);
@@ -137,7 +137,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     fetch(`/api/cadastros/tabelas-preco/${item.id}/clientes`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (cancelado) return; const cs: ClienteDaTabela[] = Array.isArray(d?.clientes) ? d.clientes : []; setClientes(cs); setClientesCarregados(assinaturaClientes(cs)); setClientesOk(true); })
-      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os clientes da tabela."); })
+      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os clientes da tabela. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregandoClientes(false); });
     return () => { cancelado = true; };
   }, [aberto, item, podeVerClientes]);
@@ -157,7 +157,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     let cancelado = false;
     setCarregando(true);
     fetch(`/api/cadastros/tabelas-preco/${id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setAbertos(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setAbertos(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela. Tente de novo."); })
       .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     if (item && podeReajustar) {

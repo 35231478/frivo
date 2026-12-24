@@ -393,7 +393,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       resultado.push({ id: nota.id, status: "PROCESSANDO" as StatusNota });
     } catch (e) {
       const incerto = !(e instanceof ErroPlugNotas) || e.incerto;
-      const msg = e instanceof ErroPlugNotas ? e.message : "Erro inesperado no envio.";
+      const msg = e instanceof ErroPlugNotas ? e.message : "Não foi possível enviar. Tente de novo.";
       // Sem resposta: pode ter chegado. Fica ENVIANDO e a consulta pelo nosso id decide
       const status: StatusNota = incerto ? "ENVIANDO" : "REJEITADO";
       await prisma.notaFiscal.update({ where: { id: nota.id }, data: { status, motivo: incerto ? `${msg} Consultando o status…` : msg } });

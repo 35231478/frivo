@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ erro: textoComErros(analise.resumo.erros), analise: paraTela(analise) }, { status: 400 });
   if (analise.resumo.criar + analise.resumo.atualizar === 0)
     return NextResponse.json({
-      erro: (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nenhuma linha para gravar: confira a planilha e envie de novo.",
+      erro: (analise.resumo.fora ?? 0) > 0 ? "Nada para importar: tudo já está no Frivo." : "Nenhuma linha para gravar: confira a planilha e envie de novo.",
     }, { status: 400 });
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo

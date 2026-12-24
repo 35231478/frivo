@@ -187,7 +187,7 @@ async function contagemDaEmpresa(db: Tx | typeof prisma, empresaId: string, id: 
  * por categoria. `todos`: a lista inteira do filtro, para "Adicionar todos".
  */
 export async function produtosParaInventario(ator: AtorContagem, f: { q?: string | null; categoriaId?: string | null; pagina?: number; todos?: boolean }) {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário.", 403);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário. Fale com o administrador.", 403);
   const t = (f.q ?? "").trim().slice(0, 100), cod = /^\d{1,9}$/.test(t) ? Number(t) : null;
   const where = await ignorarAcento<Prisma.ProdutoWhereInput>("Produto", ator.empresaId, {
     empresaId: ator.empresaId, ativo: true, controlaEstoque: true,
@@ -279,7 +279,7 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
     conferirAcesso(ator, c, "contar");
-    if (c.situacao !== "ABERTA") throw new ErroContagem(c.situacao === "CANCELADA" ? "O inventário foi cancelado." : "O inventário já foi concluído.", 409);
+    if (c.situacao !== "ABERTA") throw new ErroContagem(c.situacao === "CANCELADA" ? "O inventário foi cancelado." : "O inventário já foi concluído. Atualize a página.", 409);
     // CT-3 (decidido 07/12): a diferença vale pelo CUSTO MÉDIO, o mesmo da lista do estoque (lib/estoque/custo)
     const custos = await custosMedios(ator.empresaId, itens.map((i) => i.produtoId), tx);
     // A17: contagem de VEÍCULO com "Controlar estoque do veículo" ligado compara com o saldo DO VEÍCULO (desligado: o
@@ -432,7 +432,7 @@ async function decidirNaTransacao(tx: Tx, ator: AtorContagem, id: string, d: Dec
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque:${ator.empresaId}`}))`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
   const c = await contagemDaEmpresa(tx, ator.empresaId, id);
-  if (c.situacao !== "CONFERENCIA") throw new ErroContagem(c.situacao === "ABERTA" ? "O inventário ainda está em andamento." : "O inventário já foi encerrado.", 409);
+  if (c.situacao !== "CONFERENCIA") throw new ErroContagem(c.situacao === "ABERTA" ? "O inventário ainda está em andamento." : "O inventário já foi encerrado. Atualize a página.", 409);
   const gravados = await tx.contagemEstoqueItem.findMany({
     where: { contagemId: id },
     select: { id: true, produtoId: true, quantidade: true, saldoSistema: true, contadoEm: true, situacao: true, contadoPorId: true, produto: { select: { nome: true } } },

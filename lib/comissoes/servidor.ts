@@ -897,7 +897,7 @@ export async function trocarVendedor(o: { empresaId: string; orcamentoId: string
 /* ───────── a configuração (Configurações › Comissões) ───────── */
 
 export const MSG_REGRA_REPETIDA = "Já existe uma regra ativa para a mesma pessoa/cargo e o mesmo alvo. Edite a que existe.";
-export const MSG_REFERENCIA = "Pessoa, cargo ou serviço não encontrado nesta empresa.";
+export const MSG_REFERENCIA = "Pessoa, cargo ou serviço não encontrado nesta empresa. Atualize a página.";
 
 /** A tela de Comissões: as regras (com os nomes), a configuração da empresa e as opções dos seletores */
 export async function telaDeComissoes(empresaId: string) {

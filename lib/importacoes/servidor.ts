@@ -128,10 +128,10 @@ export async function receberArquivos(
 /** O que a tela mostra para cada falha do leitor de imagem (sem falar de IA: regra "sem cara de IA") */
 const MSG_LEITURA: Record<number, string> = {
   400: "Não foi possível abrir este arquivo. Tente de novo.",
-  413: "Arquivo grande demais para ler.",
+  413: "Arquivo grande demais para ler. Envie um menor ou preencha à mão.",
   422: "Não foi possível ler este documento. Preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
-  503: "A leitura de foto e PDF está indisponível agora.",
+  503: "Leitura de foto e PDF indisponível.",
   504: "A leitura demorou demais.",
 };
 export const MSG_SEM_LEITURA = "Leitura de foto e PDF desligada nesta empresa. Preencha à mão.";
@@ -217,7 +217,7 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
     if (!conhecido) console.error("[importacoes] leitura falhou:", e);
     const status = conhecido ? e.status : 502;
     await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", duracaoMs: Date.now() - inicio });
-    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
+    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? `Não foi possível ler o documento agora.${status >= 500 ? "" : " Tente de novo."}`;
     return gravar([], status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
   }
   await registrarUso({
@@ -601,7 +601,7 @@ export async function lancarEmLote(empresaId: string, usuarioId: string | null, 
       r.push(feito);
     } catch (e) {
       if (!(e instanceof ErroFila)) console.error("[importacoes] lançar em lote", e instanceof Error ? e.message : e);
-      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora.", ...(e instanceof ErroParecido && { parecido: true }) });
+      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora. Tente de novo.", ...(e instanceof ErroParecido && { parecido: true }) });
     }
   }
   return r;

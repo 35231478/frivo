@@ -217,7 +217,7 @@ describe.skipIf(!URL_PG)("Decisões 05/12, caixa (PostgreSQL real)", () => {
     it("mês futuro: recusado, nada gravado", async () => {
       entrar();
       for (const c of ["2027-01", "2030-05"]) {
-        expect(await fechar(c)).toEqual({ status: 400, json: { erro: "Mês futuro não pode ser fechado" } });
+        expect(await fechar(c)).toEqual({ status: 400, json: { erro: "Mês futuro não pode ser fechado. Escolha o mês atual ou um anterior." } });
         expect(await fotos("e1", c)).toBe(0);
       }
       // o mês atual continua valendo

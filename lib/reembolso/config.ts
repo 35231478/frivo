@@ -107,7 +107,7 @@ export const reembolsoConfigSchema = z.object({
     .refine((v) => v.tipo !== "DIA_UTIL" || v.dia <= MAX_DIA_UTIL, { message: `Dia útil: de 1 a ${MAX_DIA_UTIL}.`, path: ["dia"] }),
   diaSemana: z.number().int().min(0).max(6),
   nDias: z.number().int().min(1, "Pelo menos 1 dia.").max(N_DIAS_MAX, `No máximo ${N_DIAS_MAX} dias.`),
-  base: z.string().regex(DIA, "Data-base inválida."),
+  base: z.string().regex(DIA, "Data-base inválida. Confira o dia, o mês e o ano."),
   antecedenciaDias: z.number().int().min(0).max(ANTECEDENCIA_MAX),
   limites: z.record(z.enum(IDS), z.object({ porDespesa: limiteValor, porDia: limiteValor })),
   exigeOs: z.boolean(),

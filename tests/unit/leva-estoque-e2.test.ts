@@ -436,7 +436,7 @@ describe("lançar a nota", () => {
     expect([r.status, r.json.erro]).toEqual([409, `O pedido PC-0312 já tem a conta a pagar CP-${ANO}-0005: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`]);
     const id2 = (await importar(XML2)).json.nota.id;
     const r2 = await lancarApi(id2, { pedidoCompraId: "pedB", itens: itensDa(id2).map((i) => ({ itemId: i.id, produtoId: "pGas" })) });
-    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido."]);
+    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido. Escolha outro."]);
   });
 
   it("lançar 2x é recusado: estoque e contas não dobram", async () => {

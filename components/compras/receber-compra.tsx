@@ -117,11 +117,11 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
       if (!x.l.temProduto) return `${x.l.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`;
       if (!Number.isFinite(x.p) || x.p < 0) return `${x.l.descricao}: preço inválido.`;
     }
-    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos.";
+    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos. Informe zero ou mais.";
     if (descontoTipo === "%" && num(desconto) > 100) return "O desconto em % vai de 0 a 100.";
     if (calc.r.valorTotal < 0) return "O desconto passou do valor da compra.";
     if (!data) return "Informe a data de recebimento.";
-    if (data > chaveHojeBR()) return "A data de recebimento não pode ser futura.";
+    if (data > chaveHojeBR()) return "A data de recebimento não pode ser futura. Informe hoje ou um dia anterior.";
     if (comFinanceiro && total > 0) {
       if (!categoria) return "Escolha a categoria de despesa.";
       if (!pagamento.plano.length) return "Informe o vencimento.";

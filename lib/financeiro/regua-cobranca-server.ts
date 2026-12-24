@@ -215,7 +215,7 @@ const saindo = (contaReceberId: string, canal: CanalRegua, etapa: number, venc: 
 async function liberar(contaReceberId: string, canal: CanalRegua, etapa: number, venc: string, e: unknown) {
   await prisma.cobrancaLembrete.updateMany({
     where: { chave: chaveLembrete(contaReceberId, canal, etapa, venc), status: "ENVIANDO", para: null },
-    data: { status: "ERRO", erro: e instanceof Error ? e.message.slice(0, 500) : "Erro inesperado no envio." },
+    data: { status: "ERRO", erro: e instanceof Error ? e.message.slice(0, 500) : "Não foi possível enviar. Tente de novo." },
   }).catch(() => {});
 }
 

@@ -119,7 +119,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
   const somas = somarEncargos(enc, planoFinal);
   const invalido = !marcadas.length ? "Escolha pelo menos uma conta."
     : motivoEncargosInvalidos(saldo, enc) ?? motivoPlanoRenegociacao(total, planoFinal) ?? motivoParcelasInvalidas(planoFinal)
-      ?? (planoFinal.some((p) => p.vencimento < hoje) ? "O vencimento não pode ser antes de hoje." : null);
+      ?? (planoFinal.some((p) => p.vencimento < hoje) ? "O vencimento não pode ser antes de hoje. Informe hoje ou um dia depois." : null);
   // Quem vence hoje não tem "pagar antes" nem lembrete
   const adiante = planoFinal.filter((p) => venceDepoisDeHoje(p.vencimento, hoje));
   const semAdiante = adiante.length === 0;

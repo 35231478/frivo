@@ -228,7 +228,7 @@ async function editar(req: NextRequest, { params }: Params) {
     const g = await marcarFornecedor();
     if (!g.ok) return g.resposta;
     const f = g.id ? await prisma.fornecedor.findFirst({ where: { id: g.id, empresaId }, select: { nome: true, documento: true } }) : null;
-    if (!g.id || !f) return erroNoCampo("fornecedorId", "Cadastro não encontrado.");
+    if (!g.id || !f) return erroNoCampo("fornecedorId", "Cadastro não encontrado. Atualize a página.");
     fornecedor = { fornecedorId: g.id, nome: f.nome, documento: f.documento };
   }
 

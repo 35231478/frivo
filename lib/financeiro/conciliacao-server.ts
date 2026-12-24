@@ -683,7 +683,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     // só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico do cadastro). Aqui só confere (permissão,
     // empresa, inativo), sem gravar; a etiqueta é marcada na MESMA transação que cria a conta e a baixa
     if (marca) {
-      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro." });
+      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro. Fale com o administrador.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro. Fale com o administrador." });
       const r = await conferirEscolhaSemGravar(db, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
       if (!r.ok) return falha(r.status, r.motivo, { [campoContraparte]: r.motivo });
     } else if (entrada) {
@@ -702,7 +702,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     if (marca && p.marcarTipo) {
       // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado
       const r = await resolverEscolha(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
-      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado." : r.motivo);
+      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado. Atualize a página." : r.motivo);
       d = { ...d, contraparteId: r.id };
       if (entrada) cliente = await tx.cliente.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { cpfCnpj: true } });
       else {

@@ -74,7 +74,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
       const d = await r.json().catch(() => null);
       if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os dados financeiros. Tente de novo."); return; }
       aplicar(d);
-    } catch { setErro("Sem conexão. Os dados financeiros não foram carregados."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão: os dados financeiros não foram carregados. Tente de novo."); } finally { setCarregando(false); }
   }, [colaboradorId]);
   useEffect(() => { void carregar(); }, [carregar]);
 

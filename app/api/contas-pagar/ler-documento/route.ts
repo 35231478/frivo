@@ -21,10 +21,10 @@ export const maxDuration = 60;
  */
 const MSG_TELA: Record<number, string> = {
   400: "Não foi possível abrir este arquivo. Tente de novo.",
-  413: "Arquivo grande demais para ler.",
+  413: "Arquivo grande demais para ler. Envie um menor ou preencha à mão.",
   422: "Não foi possível ler este documento. Tente outra foto ou preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
-  503: "A leitura de foto e PDF está indisponível agora.",
+  503: "Leitura de foto e PDF indisponível.",
   504: "A leitura demorou demais.",
 };
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     const status = conhecido ? e.status : 502;
     // Em ia_uso fica o motivo técnico; na tela, o texto da leitura (sem falar de IA nem de chave)
     await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });
-    const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
+    const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? `Não foi possível ler o documento agora.${status >= 500 ? "" : " Tente de novo."}`;
     return NextResponse.json({ erro: `${naTela}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
   }
 }

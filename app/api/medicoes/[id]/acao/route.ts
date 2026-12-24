@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   switch (a.acao) {
     case "ENVIAR": {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
-        return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação. Atualize a página." }, { status: 400 });
       }
       const doc = medicao.avulsa ? "fatura" : "medição";
       // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (canal === "whatsapp" && !whatsappDestino) {
         return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
-      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 409 });
+      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação. Atualize a página." }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `${referenciaNota(medicao)} · ${nomeExibido(medicao.empresa)}`;
       const corpo =
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     case "APROVAR_MANUAL": {
       if (medicao.status !== "AGUARDANDO_APROVACAO") {
-        return NextResponse.json({ erro: "Medição não está aguardando aprovação" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não está aguardando aprovação. Atualize a página." }, { status: 400 });
       }
       // Atômico (b): o 2º "Aprovar" simultâneo não passa daqui; a conta nasce uma vez só (núcleo único, D2 no vencimento)
       // QA-49/50: sem conta a receber, nada é aprovado e o motivo volta para a tela
@@ -102,14 +102,14 @@ export async function POST(req: NextRequest, { params }: Params) {
         throw e;
       });
       if (aprovada && "erro" in aprovada) return NextResponse.json({ erro: aprovada.erro }, { status: 409 });
-      if (!aprovada) return NextResponse.json({ erro: "Medição não está aguardando aprovação" }, { status: 409 });
+      if (!aprovada) return NextResponse.json({ erro: "A medição não está aguardando aprovação. Atualize a página." }, { status: 409 });
       await trilha(`Aprovou a ${rotuloMedicao(medicao)}`);
       return NextResponse.json({ ok: true, status: aprovada.status });
     }
 
     case "REGISTRAR_PC": {
       if (medicao.status !== "AGUARDANDO_PC") {
-        return NextResponse.json({ erro: "Medição não está aguardando PC" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não está aguardando o pedido de compra. Atualize a página." }, { status: 400 });
       }
       if (!a.pcNumero) return NextResponse.json({ erro: "Informe o número do PC" }, { status: 400 });
       // Um jeito só: o PC da fatura é o PEDIDO DO CLIENTE das OS/orçamentos dela (lib/pedido-cliente) — fica nelas
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     case "REGISTRAR_NF": {
       if (medicao.status !== "PC_RECEBIDO") {
-        return NextResponse.json({ erro: "Medição não está liberada para NF" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não está liberada para a nota fiscal. Atualize a página." }, { status: 400 });
       }
       if (!a.nfNumero) return NextResponse.json({ erro: "Informe o número da NF" }, { status: 400 });
       // NFS-e emitida aqui pelo PlugNotas (enviando, processando ou autorizada): registrar outra à mão duplicaria a NF
@@ -239,7 +239,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       const recusa = await prisma.$transaction(async (tx) => {
         await travarMedicaoComCobrancas(tx, id);
         const agora = await tx.medicao.findUniqueOrThrow({ where: { id }, select: { status: true } });
-        if (agora.status === "CANCELADA") return { erro: "Esta fatura já está cancelada." };
+        if (agora.status === "CANCELADA") return { erro: "Esta fatura já está cancelada. Atualize a página." };
         const travam = await cobrancasQueTravamMedicao(id, tx);
         if (travam.length) return { erro: `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes de cancelar.` };
         if (agora.status === "PAGO") return { erro: "Fatura paga não pode ser cancelada. Estorne o recebimento no Contas a Receber antes." };

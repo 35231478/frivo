@@ -42,7 +42,7 @@ async function lerOfx(f: File): Promise<{ ok: true; nome: string; dataUrl: strin
   return { ok: true, nome: f.name, dataUrl: `data:application/x-ofx;base64,${btoa(s)}` };
 }
 const MSG_SEM_CONEXAO = "Sem conexão. Confirme quando a conexão voltar.";
-const MSG_SEM_RESPOSTA = "Sem resposta do servidor. Confira na tela antes de tentar de novo.";
+const MSG_SEM_RESPOSTA = "Sem resposta. Confira na tela antes de tentar de novo.";
 
 function useConectado() {
   const [on, setOn] = useState(true);

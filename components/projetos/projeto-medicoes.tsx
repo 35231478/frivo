@@ -172,7 +172,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
     const e: Record<string, string> = {};
     if (!inicio) e.periodoInicio = "Informe o início do período.";
     if (!fim) e.periodoFim = "Informe o fim do período.";
-    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início.";
+    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início. Confira as datas.";
     if (!erros.validar(e)) return;
     setSalvando(true);
     try {
@@ -345,7 +345,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     const e: Record<string, string> = {};
     if (!inicio) e.periodoInicio = "Informe o início do período.";
     if (!fim) e.periodoFim = "Informe o fim do período.";
-    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início.";
+    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início. Confira as datas.";
     for (const x of calc!.linhas) if (x.erro) e[`linha:${x.l.id}`] = x.erro;
     if (!erros.validar(e, calc!.nErros > 1 ? `${calc!.nErros} itens passam de 100%. Ajuste as quantidades.` : null)) return false;
     const ok = await chamar("salvar", url, {

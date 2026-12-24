@@ -64,7 +64,7 @@ export interface ResultadoLote {
 }
 
 const SUFIXO = " (ação em lote)";
-const NAO_ENCONTRADA = "Não encontrada (ou de outra empresa).";
+const NAO_ENCONTRADA = "Conta não encontrada. Atualize a página.";
 const PRAZO_TX_MS = 55_000;
 
 /** Devolve as linhas pedidas na ordem dos ids, com "não encontrada" para o que não é da empresa */
@@ -184,7 +184,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
           where: { id: c.id, empresaId: p.empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
           data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: p.motivo!.trim() },
         });
-        if (!virou.count) { resumo.ignoradas.push({ ...item, motivo: "Esta conta já está cancelada (ou mudou)." }); return; }
+        if (!virou.count) { resumo.ignoradas.push({ ...item, motivo: "Esta conta já foi cancelada ou alterada. Atualize a página." }); return; }
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "CANCELADA", detalhe: p.motivo!.trim() + SUFIXO, usuarioId: p.usuarioId }, tx);
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
       } else if (p.acao === "excluir") {

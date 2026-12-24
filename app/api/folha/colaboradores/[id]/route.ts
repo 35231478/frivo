@@ -62,7 +62,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const r = await carregar(id, guard.session.user!.empresaId);
-  if (!r) return NextResponse.json({ erro: "Colaborador não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Colaborador não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);
 }
 
@@ -73,19 +73,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existe = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!existe) return NextResponse.json({ erro: "Colaborador não encontrado" }, { status: 404 });
+  if (!existe) return NextResponse.json({ erro: "Colaborador não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = folhaColaboradorSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const primeiro = parsed.error.issues[0];
-    return NextResponse.json({ erro: primeiro?.message ?? "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: primeiro?.message ?? "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
   const { salario, modeloEncargosId, ...d } = parsed.data;
 
   // Modelo de encargos escolhido: precisa ser da mesma empresa e do mesmo regime
   if (modeloEncargosId) {
     const m = await prisma.modeloEncargos.findFirst({ where: { id: modeloEncargosId, empresaId }, select: { regime: true, ativo: true } });
-    if (!m) return NextResponse.json({ erro: "Modelo de encargos inválido" }, { status: 400 });
+    if (!m) return NextResponse.json({ erro: "Modelo de encargos inválido. Escolha outro." }, { status: 400 });
     if (m.regime !== d.regime) return NextResponse.json({ erro: "O modelo de encargos é de outro tipo de contrato" }, { status: 400 });
     // Escolha NOVA precisa ser de modelo ativo; manter o que ele já usava (mesmo inativo) é aceito
     if (!m.ativo) {

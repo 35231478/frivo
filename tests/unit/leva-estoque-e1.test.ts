@@ -168,12 +168,12 @@ describe("regras", () => {
     expect(msg({ operacao: "ENTRADA", quantidade: "abc" })).toBe("Informe a quantidade.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1.2345 })).toBe("Use no máximo 3 casas decimais.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1e10 })).toBe("Quantidade grande demais.");
-    expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo.");
+    expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo. Informe zero ou mais.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3 })).toBe("Ajuste exige o motivo (observação).");
     expect(msg(null)).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
-    expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
+    expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo. Informe zero ou mais.");
     expect(ok({ operacao: "AJUSTE", novoSaldo: 0, observacao: "perda" }).success).toBe(true);
     // ES-5: o Inventário manual virou o Ajuste; a API não aceita mais a operação solta
     expect(msg({ operacao: "INVENTARIO", contagem: 0 })).toBe("Escolha entrada, saída, ajuste ou custo médio.");
@@ -249,8 +249,8 @@ describe("movimentar: lançamento + saldo juntos", () => {
       ["ENTRADA", 0, "A quantidade precisa ser maior que zero."], ["SAIDA", -2, "A quantidade precisa ser maior que zero."],
       ["DEVOLUCAO", Number.NaN, "A quantidade precisa ser maior que zero."], ["ENTRADA", Infinity, "A quantidade precisa ser maior que zero."],
       ["ENTRADA", 0.0001, "A quantidade precisa ser maior que zero."],
-      ["AJUSTE", -1, "O saldo informado não pode ser negativo."], ["INVENTARIO", -0.5, "O saldo informado não pode ser negativo."],
-      ["INVENTARIO", Number.NaN, "O saldo informado não pode ser negativo."],
+      ["AJUSTE", -1, "O saldo informado não pode ser negativo. Informe zero ou mais."], ["INVENTARIO", -0.5, "O saldo informado não pode ser negativo. Informe zero ou mais."],
+      ["INVENTARIO", Number.NaN, "O saldo informado não pode ser negativo. Informe zero ou mais."],
     ] as const) await expect(mov("p1", op, v)).rejects.toThrow(m);
     expect(db.escritas).toEqual([]);
     expect(await mov("p1", "INVENTARIO", 0)).toMatchObject({ saldo: 0 }); // contar zero é válido

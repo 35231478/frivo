@@ -235,7 +235,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
         )}
       </div>
 
-      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Este inventário não está mais em andamento.</p>}
+      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Este inventário não está mais em andamento. Atualize a página.</p>}
 
       {aberta && podeCancelar && (
         <div className="flex justify-end" data-cancelar-contar>

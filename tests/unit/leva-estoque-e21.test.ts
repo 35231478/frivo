@@ -245,7 +245,7 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     expect(await fin({ categoriaId: "catVelha" })).toMatchObject({ status: 400 });
     const p = (x: Record<string, unknown>) => ({ duplicata: null, vencimento: "2026-11-20", valor: 100, boleto: null, ...x });
     expect(await fin({ parcelas: [p({}), p({ valor: 0 })] })).toMatchObject({ status: 400, json: { erro: "Parcela 2: Toda parcela precisa de valor maior que zero." } });
-    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido." } });
+    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido. Confira a data." } });
     expect((await fin({ parcelas: [p({ boleto: trocar(BOLETO_CAIXA.linha, 3) })] })).json.erro).toMatch(/^Parcela 1: Dígito verificador não confere no campo 1/);
     expect((await fin({ parcelas: [] })).json.erro).toBe("A nota precisa de ao menos uma parcela.");
     expect((await fin({ parcelas: Array(121).fill(p({})) })).json.erro).toBe("No máximo 120 parcelas.");

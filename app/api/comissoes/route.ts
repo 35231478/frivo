@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest) {
   const empresaId = guard.session.user!.empresaId;
   const d = parsed.data;
   if (d.tiposRetorno?.length && (await prisma.tipoOs.count({ where: { empresaId, id: { in: d.tiposRetorno } } })) !== new Set(d.tiposRetorno).size) {
-    return NextResponse.json({ erro: "Tipo de OS não encontrado nesta empresa." }, { status: 400 });
+    return NextResponse.json({ erro: "Tipo de OS não encontrado nesta empresa. Atualize a página." }, { status: 400 });
   }
   const data = {
     comissaoQuando: d.quando, comissaoLiquidaImpostos: d.liquidaImpostos,
