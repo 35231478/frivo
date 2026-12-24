@@ -6,6 +6,7 @@ import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCampo } from "@/components/ui/campo-contexto";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { cepCompleto, consultarCep, enderecoDoCep, formatarCep } from "@/lib/cep";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -184,6 +185,8 @@ export function SelectCadastroRapido({
   const cadastrado = entidade.feminino ? "cadastrada" : "cadastrado";
 
   const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  useCaberNaTela(caixaRef, aberto);
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -278,7 +281,7 @@ export function SelectCadastroRapido({
       </button>
 
       {aberto && !disabled && (
-        <div className="absolute z-40 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover overflow-hidden">
+        <div ref={caixaRef} className="absolute z-40 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover overflow-hidden">
           {opcoes.length > 6 && (
             <div className="p-2 border-b border-surface-border relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />

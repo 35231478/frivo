@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { cn } from "@/lib/utils";
 import { filtrarCodigos, type OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 
@@ -27,6 +28,8 @@ export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disab
   const [aberto, setAberto] = useState(false);
   const [ativo, setAtivo] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listaRef = useRef<HTMLUListElement>(null);
+  useCaberNaTela(listaRef, aberto);
   const filtradas = useMemo(() => filtrarCodigos(opcoes, value), [opcoes, value]);
 
   function escolher(o: OpcaoCodigo) {
@@ -74,7 +77,7 @@ export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disab
       </button>
       {aberto && !disabled && (
         <ul
-          id={listaId} role="listbox"
+          ref={listaRef} id={listaId} role="listbox"
           className="absolute z-30 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1"
         >
           {filtradas.length === 0 && <li className="px-3 py-2 text-xs text-ink-subtle italic">{semResultado}</li>}

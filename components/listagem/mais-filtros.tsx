@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { registrarVoltar } from "@/components/ui/camadas";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { useLugarDosCampos } from "@/components/listagem/cabecalho-lista";
@@ -70,6 +71,8 @@ export function BotaoMaisFiltros({ filtros, menu, ativos }: {
 }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLUListElement>(null);
+  useCaberNaTela(lista, aberto, true);
   useEffect(() => {
     if (!aberto) return;
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
@@ -94,8 +97,9 @@ export function BotaoMaisFiltros({ filtros, menu, ativos }: {
       </button>
       {aberto && (
         // No celular a lista abre presa embaixo, logo acima da barra de baixo (Início, OS...): solta abaixo do botão ela
-        // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, igual.
-        <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
+        // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, embaixo
+        // do botão, dentro da tela (useCaberNaTela).
+        <ul ref={lista} role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
           {filtros.map((f) => {
             const v = menu.marcados.includes(f);
             return (
