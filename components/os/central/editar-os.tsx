@@ -4,6 +4,8 @@ import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ClienteELocal } from "@/components/os/central/cliente-e-local";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
@@ -22,12 +24,13 @@ import { camposAlterados } from "@/lib/edicao-contexto";
 import { chaveDiaCivil, chaveHojeBR, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
-const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
+const CAMPOS = ["clienteId", "unidadeId", "contratoId", "responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
 type Campo = (typeof CAMPOS)[number];
 
 /**
@@ -93,7 +96,8 @@ function Rotulo({ texto, dica }: { texto: string; dica?: string }) {
  * é a de quem agenda (anotações de 01/12): cliente e local, equipamentos, responsável e equipe, dia,
  * hora, prazo, tipo e observações; prioridade e descrição ficam em "Mais detalhes", no fim.
  *
- *   • Cliente/local, equipamentos, equipe e tipo são LEITURA aqui (cada um tem o seu lugar de editar).
+ *   • Equipamentos, equipe e tipo são LEITURA aqui (cada um tem o seu lugar de editar). O CLIENTE e o LOCAL se corrigem
+ *     com `trocaCliente` (a tela da OS); na Agenda seguem só para ler.
  *   • DIA e HORA: com `visita`, os da visita (PATCH com a atividade, o do arrastar); sem visita, a agenda
  *     da própria OS — a antiga "Data prevista", que era um segundo campo de dia e saiu (a coluna ficou):
  *     o mesmo PATCH, sem a atividade. OS com visitas agendadas não muda o dia por aqui (ele segue a última
@@ -108,7 +112,7 @@ function Rotulo({ texto, dica }: { texto: string; dica?: string }) {
  *   • `rodapeExtra`    — um lugar no rodapé para "Abrir a OS" (o resto da central é lá).
  */
 export function EditarOs({
-  os, aberto, onFechar, onAtualizado, visita, somenteLeitura = false, motivoLeitura, rodapeExtra, onReagendado,
+  os, aberto, onFechar, onAtualizado, visita, somenteLeitura = false, motivoLeitura, rodapeExtra, onReagendado, trocaCliente = false,
 }: {
   os: any;
   aberto: boolean;
@@ -121,13 +125,19 @@ export function EditarOs({
   rodapeExtra?: React.ReactNode;
   /** A visita mudou de dia/hora: quem abriu a gaveta atualiza o cartão sem esperar o servidor */
   onReagendado?: (v: { atividadeId: string; data: string; hora: string }) => void;
+  /** Cliente e local como campos (24/12): a OS aberta no cliente errado, ou sem local, se corrige aqui */
+  trocaCliente?: boolean;
 }) {
+  const router = useRouter();
   const [usuarios, setUsuarios] = useState<{ id: string; nome: string }[]>([]);
   const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const [salvando, setSalvando] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (dia/hora, descrição); a faixa no alto da gaveta é o resumo
   const erros = useErrosDoFormulario();
   const inicial = (): Record<Campo, string> => ({
+    clienteId: os.clienteId ?? os.cliente?.id ?? "",
+    unidadeId: os.unidadeId ?? os.unidade?.id ?? "",
+    contratoId: os.contratoId ?? os.contrato?.id ?? "",
     responsavelId: os.responsavelId ?? "",
     prazoExecucao: soData(os.prazoExecucao),
     prioridade: os.prioridade ?? "NORMAL",
@@ -197,6 +207,7 @@ export function EditarOs({
     if (agendaMudou && !dia && visita) faltando.visitaData = "Informe o dia da visita.";
     // A hora só é exigida quando já havia uma: a visita "sem horário" continua sem, se ninguém escolher
     else if (agendaMudou && dia && !hora && ini.hora) faltando.visitaHora = MSG_HORA_INVALIDA;
+    if (!form.clienteId && trocaCliente) faltando.clienteId = "Selecione o cliente da OS.";
     if (!form.descricao.trim()) faltando.descricao = "Descreva o serviço da OS.";
     if (!erros.validar(faltando)) return;
     const alterados = camposAlterados(inicial(), form, CAMPOS);
@@ -246,6 +257,8 @@ export function EditarOs({
       }
       onAtualizado(atualizada);
       onFechar();
+      // Cliente e local mudam a tela inteira da OS (equipamentos, vínculos, cobrança): ela se refaz no servidor
+      if (alterados.some((c) => c === "clienteId" || c === "unidadeId" || c === "contratoId")) router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
@@ -266,7 +279,7 @@ export function EditarOs({
   return (
     <ErrosDoFormulario valor={erros}>
     <Drawer
-      aberto={aberto} onFechar={onFechar} titulo={`${somenteLeitura ? "OS" : "Editar a OS"} ${os.chamadoNumero ?? os.numero}`}
+      aberto={aberto} onFechar={onFechar} titulo={somenteLeitura ? rotuloDaOs(os.chamadoNumero ?? os.numero) : `Editar a ${rotuloDaOs(os.chamadoNumero ?? os.numero)}`}
       rodape={
         <div className="flex items-center justify-between gap-2 w-full">
           <div>{rodapeExtra}</div>
@@ -291,6 +304,10 @@ export function EditarOs({
         {erros.temErros && <div data-erro-os><ResumoDeErros /></div>}
 
         {/* 1. Cliente e local */}
+        {trocaCliente && !somenteLeitura && aberto ? (
+          <ClienteELocal key={aberta.form.clienteId + aberta.form.unidadeId} os={os} valores={form} original={aberta.form} travado={travado}
+            onMudar={(p) => setForm((f) => ({ ...f, ...p }))} />
+        ) : (
         <div className="text-sm" data-cliente-os>
           <Rotulo texto="Cliente e local" />
           {cliente ? (
@@ -300,6 +317,7 @@ export function EditarOs({
             </p>
           ) : <p className="text-ink-muted">—</p>}
         </div>
+        )}
 
         {/* 2. Equipamentos (o lote da visita; sem visita, os da OS) */}
         <div className="text-sm" data-equipamentos-os>
