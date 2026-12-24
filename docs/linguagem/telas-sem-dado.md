@@ -418,6 +418,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Obra · Diário para o cliente | `components/projetos/diario-cliente.tsx` | sim: “Nenhum registro no período.” | sem pesquisa | página | página |
 | Obra · Documentos | `components/projetos/projeto-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | sim |
 | Obra · Entrega | `components/projetos/projeto-entrega.tsx` | sim: “Nenhum equipamento na obra.” | sem pesquisa | sim | sim |
+| Obra · hoje na obra | `components/projetos/hoje-na-obra.tsx` | sim: “Nenhuma etapa.” | sem pesquisa | página | página |
 | Obra · Materiais | `components/projetos/projeto-materiais.tsx` | sim: “Nenhum material previsto nesta etapa.” | sim | sim | sim |
 | Obra · Medições | `components/projetos/projeto-medicoes.tsx` | sim: “Nenhuma medição cadastrada.” | sem pesquisa | página | sim |
 | Obra · Modelos | `components/projetos/projeto-etapas.tsx` | sim: “Nenhuma etapa cadastrada.” | sem pesquisa | sim | sim |
