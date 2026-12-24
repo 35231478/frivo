@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { cotacaoPublica } from "@/lib/compras/cotacao-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { cotacaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { RespostaCotacaoPublica } from "@/components/compras/resposta-cotacao-publica";
@@ -19,8 +20,8 @@ export default async function CotacaoPublicaPage({ params }: { params: Promise<{
   if (!/^[0-9a-f-]{36}$/i.test(token)) notFound();
   const d = await cotacaoPublica(token);
   if (!d) notFound();
-  if (d.pedido.cancelado || d.cotacao.situacao === "DESCARTADA") return <DocumentoCancelado />;
-  if (await cotacaoVencidaNoLink(token)) return <LinkVencido />;
+  if (d.pedido.cancelado || d.cotacao.situacao === "DESCARTADA") return <DocumentoCancelado empresa={await empresaDoToken("cotacao", token)} />;
+  if (await cotacaoVencidaNoLink(token)) return <LinkVencido empresa={await empresaDoToken("cotacao", token)} />;
   const empresa = d.empresa.nomeFantasia || d.empresa.nome;
   return (
     <div className="min-h-screen bg-surface-page py-4 sm:py-8">

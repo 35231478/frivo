@@ -420,7 +420,7 @@ export default async function OrcamentoDetalhePage({
         )}
         {faturaDaNota && (
           <div className="card-padded" data-secao-nfse-venda>
-            <NotasFiscais medicaoId={faturaDaNota.id} origem="MEDICAO" abrirEmissao={sp.emitir === "nfse"} motivoTravado={motivoNaoEmitirNota(faturaDaNota)} />
+            <NotasFiscais medicaoId={faturaDaNota.id} origem="MEDICAO" abrirEmissao={sp.emitir === "nfse"} motivoTravado={motivoNaoEmitirNota(faturaDaNota)} recarregarQuando={faturaDaNota.status} />
           </div>
         )}
         {contasReceber.length > 0 && (

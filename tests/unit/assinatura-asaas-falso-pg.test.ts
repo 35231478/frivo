@@ -682,6 +682,54 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     ]);
     expect(t.resumo.proxima).toEqual({ data: "2028-07-10", valorCentavos: t.cobrancas[0].valorCentavos });
     expect(t.resumo.cartao).toBeNull(); // a forma agora é boleto
+    // O mês foi pago no Essencial: o valor pago diz de qual plano é, e o preço original é o do plano de agora
+    expect(t.resumo).toMatchObject({ valorPagoCentavos: 31760, planoDoPeriodo: "Essencial", valorOriginalCentavos: 69700 });
+  });
+
+  it("o mês de agora estornado, contestado ou inexistente: a tela não mostra o mês passado como se fosse o atual", async () => {
+    dia("2029-01-31");
+    const e = await empresa("ePeriodo");
+    expect((await assinarDo(e, PC, "CARTAO")).status).toBe(200);
+    const ver = async () => { como(`u_${e}`, e); return (await json(await rota.GET())).d; };
+    const sub = await subDa(e);
+    const pagarHoje = async (id: string, d: string) => { dia(d); asaas.pagar(id, d, "CONFIRMED"); await aviso(asaas.aviso("PAYMENT_CONFIRMED", id)); };
+    await pagarHoje(asaas.cobrancasDa(sub)[0].id, "2029-01-31");
+    const fev = asaas.gerarProxima(sub), mar = asaas.gerarProxima(sub);
+    for (const [c, vence] of [[fev, "2029-02-28"], [mar, "2029-03-31"]] as const) { c.dueDate = vence; await aviso(asaas.aviso("PAYMENT_CREATED", c.id)); }
+    await pagarHoje(fev.id, "2029-02-28");
+    // Vence no dia 31: o período de fevereiro vai até a véspera da fatura de 31/03, sem dias soltos
+    dia("2029-03-29");
+    let t = await ver();
+    expect(t.resumo).toMatchObject({ periodo: { de: "2029-02-28", ate: "2029-03-30" }, valorPagoCentavos: 69700 });
+    expect(t.cobrancas.map((c: any) => [c.periodo.de, c.periodo.ate])).toEqual([["2029-03-31", "2029-04-29"], ["2029-02-28", "2029-03-30"], ["2029-01-31", "2029-02-27"]]);
+    // Março pago e contestado: o período é o de março, estornado; nada a pagar e nada trava
+    await pagarHoje(mar.id, "2029-03-31");
+    dia("2029-04-10");
+    asaas.mudar(mar.id, "CHARGEBACK_REQUESTED"); await aviso(asaas.aviso("PAYMENT_CHARGEBACK_REQUESTED", mar.id));
+    t = await ver();
+    expect(t.resumo).toMatchObject({ periodo: { de: "2029-03-31", ate: "2029-04-29" }, estornado: true, valorPagoCentavos: null });
+    expect(t.estado.fase).toBe("EM_DIA");
+    // Isenta e de volta sem assinar, meses depois: nenhum período correndo
+    await dono(e, { acao: "isentar" });
+    dia("2029-07-01");
+    await dono(e, { acao: "tirar-isencao" });
+    t = await ver();
+    expect(t.resumo).toMatchObject({ periodo: null, valorPagoCentavos: null, proxima: null });
+    expect(t.resumo.estornado).toBeUndefined();
+  });
+
+  it("painel: o teste que acabou sem assinar não é atraso (não há fatura)", async () => {
+    dia("2029-08-01");
+    const e = await empresa("eTesteAcabou");
+    await dono(e, { acao: "iniciar-teste", planoId: PC }); // até 30/08
+    dia("2029-10-01");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    const p = await srv.painelDoDono(new Date());
+    expect(p.linhas.find((l) => l.empresaId === e)).toMatchObject({ testeAcabou: true, testeAte: "2029-08-30", rotulo: "Somente leitura" });
+    // Os atrasados são os que têm fatura vencida em aberto
+    const devendo = new Set((await prisma.cobrancaFrivo.findMany({ where: { situacao: { in: ["PENDENTE", "VENCIDA"] }, vencimento: { lt: new Date("2029-10-01") } } })).map((c: any) => c.empresaId));
+    expect(p.resumo.emAtraso).toBe(p.linhas.filter((l) => devendo.has(l.empresaId)).length);
+    expect(p.linhas.filter((l) => l.testeAcabou).length).toBeGreaterThanOrEqual(1);
   });
 
   it("notas: só as autorizadas e só das faturas da própria empresa; o Asaas fora do ar não derruba a tela", async () => {

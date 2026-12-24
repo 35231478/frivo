@@ -84,6 +84,46 @@ describe("Pedir ajuste no link do orçamento", () => {
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("antes de a página responder (internet lenta), os três botões chegam desligados, e não calados; depois, ligados", async () => {
+    const [{ renderToString }, { RespostaPublica }] = await Promise.all([import("react-dom/server"), import("@/components/orcamento/resposta-publica")]);
+    caixa = document.body.appendChild(document.createElement("div"));
+    caixa.innerHTML = renderToString(createElement(RespostaPublica, { token: "tk1" }));
+    const botoes = () => ["[data-abrir-aprovacao]", "[data-abrir-recusa]", "[data-abrir-ajuste]"].map((s) => ($(s) as HTMLButtonElement).disabled);
+    expect(botoes()).toEqual([true, true, true]);
+    expect($("[data-abrir-aprovacao]")!.getAttribute("aria-busy")).toBe("true");
+    const { hydrateRoot } = await import("react-dom/client");
+    await act(async () => { root = hydrateRoot(caixa, createElement(RespostaPublica, { token: "tk1" })); });
+    await esperar();
+    expect(botoes()).toEqual([false, false, false]);
+  });
+
+  it("registrada a resposta, a confirmação vem para a tela com o foco; sair do formulário sem responder não rola", async () => {
+    const { ResultadoDaResposta } = await import("@/components/public/atualizar-pagina");
+    const resultado = () => createElement(ResultadoDaResposta, { "data-aviso-ajuste": "", children: "Ajuste pedido" });
+    const antes = Element.prototype.scrollIntoView;
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    for (const [abrir, campos, confirmar] of [
+      ["[data-abrir-ajuste]", ["[data-ajuste-nome]", "[data-ajuste-comentario]"], "[data-confirmar-ajuste]"],
+      ["[data-abrir-recusa]", ["[data-recusa-nome]", "#recusa-motivo"], "[data-confirmar-recusa]"],
+    ] as const) {
+      rolar.mockClear();
+      await montar();
+      await clicar($(abrir));
+      await clicar([...document.querySelectorAll("button")].find((b) => b.textContent === "Voltar") ?? null);
+      await clicar($(abrir));
+      for (const c of campos) await digitar($(c), "Juliana Ramos");
+      await clicar($(confirmar));
+      expect(rolar, "ainda com o formulário na tela").not.toHaveBeenCalled();
+      // A página atualizada sai do servidor sem o formulário, com o aviso do resultado
+      await act(async () => { root.render(resultado()); });
+      expect(rolar).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe($("[data-aviso-ajuste]"));
+      act(() => root.unmount()); caixa.remove();
+    }
+    Element.prototype.scrollIntoView = antes;
+  });
+
   it("erro do servidor fica na tela; voltar devolve os três caminhos", async () => {
     resposta = { status: 410, corpo: { erro: "Orçamento vencido: a validade terminou." } };
     await montar();
@@ -125,6 +165,9 @@ describe("o pedido em aberto (regra pura)", () => {
     const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
     expect(ler("lib/orcamentos/ciclo.ts")).toContain('AJUSTE_PEDIDO: "Ajuste pedido pelo cliente"');
     expect(ler("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("{ajuste && <AvisoAjustePedido ajuste={ajuste} />}");
+    // Também durante a edição, onde o ajuste é feito
+    expect(ler("app/(dashboard)/orcamentos/[id]/editar/page.tsx")).toContain("ajuste={ajuste}");
+    expect(ler("components/forms/orcamento-form.tsx")).toContain("{ajuste && <AvisoAjustePedido ajuste={ajuste} editando />}");
     expect(ler("app/(publico)/orcamento/[token]/page.tsx")).toContain('orcamento.status === "RASCUNHO" && !ajuste');
   });
 });
