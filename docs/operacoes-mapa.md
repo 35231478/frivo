@@ -56,6 +56,20 @@ As colunas antigas não foram tocadas (hoje só são preenchidas à mão, por um
 - **Cada um só envia a própria posição:** o servidor usa o técnico do usuário logado; o envio não
   aceita outro identificador.
 
+### Fora do expediente e sem autorização (24/12)
+
+- **Fora do expediente, nada é guardado nem mostrado.** O app não liga o GPS, o servidor descarta a leitura feita fora do
+  horário (a hora da leitura, não a do envio) e a posição guardada não sai do servidor. No mapa, a pessoa fica em
+  **"Fora do expediente"**, com o motivo: férias, afastado, feriado, não trabalha no dia ou o horário dela.
+- **De quem é o horário:** a jornada do colaborador, inclusive a que passa da meia-noite. Sem jornada, ou com escala em
+  texto ("12x36"), o horário comercial da empresa. No intervalo nada novo é guardado; a última posição continua com a hora.
+- **Em serviço conta como expediente:** visita em andamento, sem pausa, há até 12 h, ou "A caminho"/"Cheguei" das últimas
+  4 h. Pausar ou concluir encerra. Nas férias e no afastamento, nem isso.
+- **Localização negada no celular:** o app avisa o servidor, sem posição nenhuma, e a última posição guardada é apagada.
+  Em "Sem localização" aparece o motivo: sem acesso ao app, app não aberto hoje ou localização não autorizada.
+- **Posição antiga também no grupo:** o marcador do grupo usa quem foi visto por último e fica cinza quando ela é antiga.
+- A regra fica em `lib/colaborador/expediente.ts` (pura, no app e no servidor). Sem SQL.
+
 **Decisões para conferir:**
 
 1. **O consentimento é da empresa com os colaboradores.** O sistema dá a chave, o aviso e a faixa de
@@ -65,12 +79,12 @@ As colunas antigas não foram tocadas (hoje só são preenchidas à mão, por um
    ficam na tabela. Não apaguei por conta própria (exclusão de dados). Se preferir que desligar
    apague, me diga.
 3. **O navegador ainda pede a permissão de localização** ao técnico. Se ele negar, nada é enviado, o
-   app segue funcionando e a faixa passa a dizer "Localização bloqueada: nada é enviado". O técnico
-   aparece em "Sem localização" no mapa.
+   app segue funcionando, a faixa passa a dizer "Localização bloqueada: nada é enviado" e a última
+   posição guardada é apagada. O técnico aparece em "Sem localização" no mapa.
 
 ## Quando o app lê a posição
 
-Só com o app aberto, na frente:
+Só com o app aberto, na frente, e dentro do expediente ("Cheguei", iniciar e concluir leem também fora dele):
 
 | Momento | Regra |
 |---|---|

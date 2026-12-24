@@ -19,7 +19,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { situacaoPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
 import { configDoPerfil, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
-import { configDaLocalizacao } from "@/lib/tecnico/localizacao-modo";
+import { expedienteParaOAparelho } from "@/lib/colaborador/expediente-server";
+import { configDaLocalizacao, rastreiaLocalizacao } from "@/lib/tecnico/localizacao-modo";
 
 export const metadata: Metadata = { title: "Meu dia" };
 
@@ -78,6 +79,8 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
+  // Fora do expediente o app não lê a localização: a jornada vai com a página (só no Acompanhar)
+  const expediente = tecnico && rastreiaLocalizacao(configApp, comMapa) ? await expedienteParaOAparelho(u.empresaId, tecnico.id).catch(() => null) : null;
   // P-05: o equipamento em campo segue a permissão do perfil (a configuração da empresa decide se o app oferece)
   const permEquip = permissaoEquipamento(u.permissoes, u.role);
   return (
@@ -104,6 +107,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
             entrouEm: u.entrouEm ?? null,
+            expediente,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),
           }}

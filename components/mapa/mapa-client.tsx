@@ -16,7 +16,7 @@ import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
 import type { AtividadeNoMapa, EmpresaNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
+import { ROTULO_SEM_POSICAO, frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
@@ -40,7 +40,8 @@ const PONTO: Record<Frescor, string> = {
   antiga: "bg-surface-linha text-ink-muted border-ink-subtle",
 };
 /** MAP-02: a nota que ficava fixa no rodapé da lista */
-const AJUDA_SEM_LOCALIZACAO = "Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.";
+const AJUDA_SEM_LOCALIZACAO = "No expediente, sem nenhuma posição guardada.";
+const AJUDA_FORA = "Fora do expediente a localização não é guardada nem mostrada. O horário é o da jornada do colaborador; sem ela, o horário comercial da empresa. Visita em andamento conta como expediente.";
 const AJUDA_SEM_ENDERECO = "O local da OS não tem coordenadas. Preencha o endereço do local do cliente para a atividade aparecer no mapa.";
 
 const LEGENDA: { idade: Frescor; texto: string }[] = [
@@ -158,7 +159,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
     const com = lista.filter((t): t is TecnicoComPosicao => !!t.posicao);
     return ponto ? ordenarPorDistancia(com, ponto) : com;
   }, [lista, ponto]);
-  const semPosicao = useMemo(() => lista.filter((t) => !t.posicao), [lista]);
+  const semPosicao = useMemo(() => lista.filter((t) => !t.posicao && !t.fora), [lista]);
+  const foraDoExpediente = useMemo(() => lista.filter((t) => !t.posicao && t.fora), [lista]);
   const fotos = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.foto])), [tecnicos]);
   const nomes = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.nome])), [tecnicos]);
   const temPino = noMapa.length > 0 || pinos.length > 0;
@@ -300,8 +302,26 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 {semPosicao.map((t) => (
                   <li key={t.id} className="px-4 py-2.5 text-sm" data-tecnico-sem-posicao={t.id}>
                     <span className="block font-medium text-ink truncate">{t.nome}</span>
+                    {t.semPosicao && <span className="block text-xs text-ink-muted" data-motivo-sem-posicao={t.semPosicao}>{ROTULO_SEM_POSICAO[t.semPosicao]}</span>}
                     {t.os && <span className="block text-xs truncate"><LinhaOs os={t.os} /></span>}
                     <AndamentoDoTecnico os={t.os} className="flex" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {foraDoExpediente.length > 0 && (
+            <section className="bg-white rounded-card border border-surface-border" data-fora-do-expediente>
+              <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">
+                Fora do expediente <span className="font-medium text-ink-muted" data-total-fora>· {foraDoExpediente.length}</span>{" "}
+                <Dica texto={AJUDA_FORA} rotulo="Fora do expediente" lado="esquerda" />
+              </h2>
+              <ul className="divide-y divide-surface-border">
+                {foraDoExpediente.map((t) => (
+                  <li key={t.id} className="px-4 py-2.5 text-sm" data-tecnico-fora={t.id}>
+                    <span className="block font-medium text-ink truncate">{t.nome}</span>
+                    <span className="block text-xs text-ink-muted first-letter:uppercase">{t.fora}</span>
                   </li>
                 ))}
               </ul>
