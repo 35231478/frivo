@@ -700,7 +700,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                           {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </div>
                       )}
-                      {!item.ativo && !temColunaSituacao && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
+                      {!item.ativo && !temColunaSituacao && !def.situacaoSempre && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
@@ -709,6 +709,13 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                             <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
                           </div>
                         ))}
+                        {/* A Situação que no computador é coluna sempre (locais de estoque) */}
+                        {def.situacaoSempre && !temColunaSituacao && (
+                          <div className="contents">
+                            <dt className="text-ink-subtle">{def.tituloSituacao ?? "Situação"}</dt>
+                            <dd className="text-ink min-w-0" data-cartao-valor="situacao">{`${item.ativo ? "Ativ" : "Inativ"}${def.feminino ? "a" : "o"}`}</dd>
+                          </div>
+                        )}
                       </dl>
                     </div>
                     <div className="absolute top-2 right-2">{acoes(item, true)}</div>

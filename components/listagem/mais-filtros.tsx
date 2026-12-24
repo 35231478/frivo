@@ -171,7 +171,7 @@ export function MaisFiltros({ filtros, navegar }: { filtros: FiltroDef[]; navega
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!filtros.length) return null;
-  if (filtros.length === 1) return <FiltroUnico filtro={filtros[0]} className="w-full sm:w-48" />;
+  if (filtros.length === 1) return <FiltroUnico filtro={filtros[0]} className="w-full sm:w-60" />;
   const campos = menu.abertos.length > 0 && <CamposDosFiltros menu={menu} className="card p-3 sm:p-4" />;
   return (
     <>

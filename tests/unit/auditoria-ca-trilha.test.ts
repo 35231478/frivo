@@ -26,6 +26,14 @@ describe("caminho do topo", () => {
     expect(gerarBreadcrumb("/configuracoes/qr-code").at(-1)!.label).toBe("QR Code");
   });
 
+  it("Situação de estoque e Movimentações manuais: o caminho termina com o título da tela", () => {
+    const caminho = (p: string) => gerarBreadcrumb(p).map((i) => i.label);
+    expect(caminho("/estoque")).toEqual(["Situação de estoque"]);
+    expect(caminho("/estoque/movimentacoes")).toEqual(["Estoque", "Movimentações manuais"]);
+    // O relatório com o mesmo pedaço de endereço é outra tela e fica com o nome dele
+    expect(caminho("/estoque/relatorios/movimentacoes").at(-1)).toBe("Movimentações de estoque");
+  });
+
   it("nenhuma pasta do painel com hífen aparece crua no caminho", () => {
     const comHifen = [...new Set(pastas("app/(dashboard)"))].filter((n) => n.includes("-") && !/^[[(@]/.test(n));
     const cru = (seg: string) => seg.charAt(0).toUpperCase() + seg.slice(1);

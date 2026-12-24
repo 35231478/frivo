@@ -51,4 +51,9 @@ describe("colunas dos cadastros", () => {
     const t = await titulos("locais-estoque");
     for (const c of ["Nome do local", "Descrição", "Situação"]) expect(t, c).toContain(c);
   });
+
+  it("Locais de estoque no celular: o cartão também traz a Situação", async () => {
+    await titulos("locais-estoque");
+    expect(caixa.querySelector("[data-cartao] [data-cartao-valor=situacao]")?.parentElement?.textContent).toBe("SituaçãoAtivo");
+  });
 });
