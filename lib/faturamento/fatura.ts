@@ -4,7 +4,7 @@
  * O número interno MED-AAAA-NNNN não muda: na tela vira "Fatura AAAA-NNNN".
  */
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
-import { calcularOrcamento, repartirNoMaior, round2, totalDoItem, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
+import { calcularOrcamento, repartirNoMaior, round2, totalDoItem, totalDoUnitario, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
 import { descricaoNaOs } from "@/lib/orcamentos/descricao-na-os";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
@@ -114,15 +114,60 @@ export interface Fatura { linhas: LinhaFatura[]; valorTotal: number; descontoVal
 
 type ItemOrc = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem?: number | null };
 
+type Preco = { valorTotal: number; valorUnitario: number };
+const cent = (v: number) => Math.round(v * 100);
+/** Até quantos centavos de sobra cabem no total de uma linha; mais que isso, a repartição antiga distorce menos */
+const CENTAVOS_NA_LINHA = 5;
+
+/**
+ * Reparte `alvo` nas linhas com quantidade × unitário = total em cada uma, e a soma igual a `alvo` (2 × 693,28 = 1.386,56,
+ * e não 1.386,55). O que o arredondamento dos unitários deixa vai em um centavo no unitário de algumas linhas ou na de
+ * quantidade 1. Quando nenhuma combinação fecha (uma linha só, 3 un. por 100,00), a soma continua exata e a diferença
+ * fica no total da maior linha.
+ */
+function fecharNasLinhas(alvo: number, brutos: number[], quantidades: unknown[]): Preco[] {
+  const soma = brutos.reduce((s, b) => s + b, 0), q = quantidades.map((x) => Number(x) || 0);
+  const linhas = brutos.map((b, i): Preco => {
+    const valorUnitario = unitarioDoTotal((b * alvo) / soma, q[i]);
+    return { valorUnitario, valorTotal: totalDoUnitario(q[i], valorUnitario) };
+  });
+  let sobra = cent(alvo) - linhas.reduce((s, l) => s + cent(l.valorTotal), 0);
+  /** A linha com um centavo a mais ou a menos no unitário, e quantos centavos o total dela anda */
+  const andar = (i: number, passo: 1 | -1) => {
+    const valorUnitario = round2(linhas[i].valorUnitario + passo / 100), valorTotal = totalDoUnitario(q[i], valorUnitario);
+    return linhas[i].valorTotal > 0 && valorUnitario > 0 ? { linha: { valorUnitario, valorTotal }, anda: cent(valorTotal) - cent(linhas[i].valorTotal) } : null;
+  };
+  for (const i of brutos.map((_, k) => k).sort((x, y) => q[y] - q[x] || x - y)) {
+    if (!sobra) return linhas;
+    const m = andar(i, sobra > 0 ? 1 : -1);
+    if (!m?.anda || Math.abs(m.anda) > Math.abs(sobra)) continue;
+    linhas[i] = m.linha; sobra -= m.anda;
+  }
+  // Duas linhas de quantidades diferentes: uma sobe, a outra desce, e a diferença entre elas é a sobra (3 un. e 2 un. dão 1)
+  for (let i = 0; sobra && i < linhas.length; i++) {
+    const sobe = andar(i, 1);
+    for (let j = 0; sobe && sobra && j < linhas.length; j++) {
+      const desce = j === i ? null : andar(j, -1);
+      if (desce && sobe.anda + desce.anda === sobra) { linhas[i] = sobe.linha; linhas[j] = desce.linha; sobra = 0; }
+    }
+  }
+  if (!sobra) return linhas;
+  const maior = linhas.reduce((m, l, i) => (l.valorTotal > linhas[m].valorTotal ? i : m), 0);
+  if (Math.abs(sobra) > CENTAVOS_NA_LINHA || cent(linhas[maior].valorTotal) + sobra <= 0) return repartirNoMaior(alvo, brutos).map((valorTotal, i) => ({ valorTotal, valorUnitario: unitarioDoTotal(valorTotal, q[i]) }));
+  linhas[maior] = { ...linhas[maior], valorTotal: round2(linhas[maior].valorTotal + sobra / 100) };
+  return linhas;
+}
+
 /**
  * Os itens de um grupo (serviços ou produtos) pelo preço aprovado: o total aprovado do grupo, com o desconto e o ISS
- * dentro, repartido na proporção dos itens, e a diferença de centavo no maior. O grupo sem desconto nem ISS não muda.
+ * dentro, repartido na proporção dos itens (fecharNasLinhas). O grupo sem desconto nem ISS não muda.
  */
-function peloPrecoAprovado(brutos: number[], quantidades: unknown[], grupo: { bruto: number; aprovado: number }): { valorTotal: number; valorUnitario: number }[] | null {
+function peloPrecoAprovado(brutos: number[], quantidades: unknown[], grupo: { bruto: number; aprovado: number }): Preco[] | null {
   if (grupo.bruto <= 0 || grupo.aprovado === grupo.bruto || !brutos.length) return null;
   const soma = round2(brutos.reduce((s, b) => s + b, 0));
+  if (soma <= 0) return brutos.map(() => ({ valorTotal: 0, valorUnitario: 0 }));
   const alvo = soma === grupo.bruto ? grupo.aprovado : round2((soma * grupo.aprovado) / grupo.bruto);
-  return repartirNoMaior(alvo, brutos).map((valorTotal, i) => ({ valorTotal, valorUnitario: unitarioDoTotal(valorTotal, quantidades[i]) }));
+  return fecharNasLinhas(alvo, brutos, quantidades);
 }
 
 /**
