@@ -34,7 +34,7 @@ export function destinoDoPortal(user: unknown, pedido?: string | null): string {
  */
 export function destinoSeguroDoPortal(v: unknown): string | null {
   if (typeof v !== "string" || v.length > 200) return null;
-  if (!/^\/portal\/[a-z0-9\-/]*$/i.test(v) || v.includes("//")) return null;
+  if (!/^\/portal\/[\w\-/]*$/i.test(v) || v.includes("//")) return null;
   if (/^\/portal\/(login|trocar-senha|esqueci-senha|definir-senha)/.test(v)) return null;
   return v;
 }

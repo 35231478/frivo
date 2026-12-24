@@ -40,7 +40,8 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-giro-abc>
-      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
+      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]}
+        acoes={<ExportarRelatorio href={(f) => hrefGiro(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
@@ -51,7 +52,6 @@ export function GiroAbcView(p: GiroAbcViewProps) {
             {CLASSES_ABC.map((c) => <option key={c} value={c}>{ROTULO_CLASSE[c]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefGiro(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-resumo-giro>

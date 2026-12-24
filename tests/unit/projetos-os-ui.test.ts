@@ -81,7 +81,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
 });
 const OS = (extra: Partial<OsDaObraTela> = {}): OsDaObraTela => ({
   vinculoId: "v1", origem: "GERADA", osId: "os1", numero: "OS-101", status: "AGENDADA", dia: "2026-12-03", etapaId: "et1", etapa: "Instalação dos aparelhos",
-  quantidadePrevista: 50, unidadeQuantidade: "aparelhos", quantidadeExecutada: null, executor: "Lia (fictícia)", atrasada: false, futura: true, ...extra,
+  quantidadePrevista: 50, unidadeQuantidade: "aparelhos", quantidadeExecutada: null, executor: "Lia (fictícia)", atrasada: false, futura: true, teste: 0, ...extra,
 });
 const LISTA = [
   OS({ vinculoId: "v0", osId: "os0", numero: "OS-100", dia: "2026-12-01", status: "AGENDADA", atrasada: true, futura: false }),

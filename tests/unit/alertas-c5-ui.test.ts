@@ -50,7 +50,7 @@ describe("Despesas possivelmente duplicadas: a tela", () => {
     expect($$("[data-conta-duplicada]").map((li) => li.getAttribute("data-conta-duplicada"))).toEqual(["d1", "d2"]);
     expect($$("[data-abrir-conta]").map((a) => a.getAttribute("href"))).toEqual(["/financeiro/contas-pagar/d1", "/financeiro/contas-pagar/d2"]);
     expect($$("[data-conta-status]").map(txt)).toEqual(["Em aberto", "Pago"]);
-    expect($("[data-voltar-contas-pagar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar");
+    expect($("[data-voltar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar");
   });
 
   it("'Não são duplicadas': pergunta, manda o grupo inteiro, avisa e recarrega", async () => {

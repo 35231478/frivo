@@ -51,6 +51,8 @@ const pn = vi.hoisted(() => ({
   modo: "ok" as "ok" | "recusa" | "sem-resposta" | "erro500", seq: 0, viacep: [] as string[],
   /** GET /empresa/{cnpj}: null = emitente não achado (404); "erro" = 500; senão, o nfseNacional dele */
   nacional: null as boolean | "erro" | null,
+  /** nfse.config.rps do emitente, e o que foi gravado nele (PATCH) */
+  rps: null as any, patches: [] as any[],
 }));
 
 function resposta(status: number, corpo: unknown, tipo = "application/json") {
@@ -86,9 +88,10 @@ async function fetchFalso(entrada: string | URL, init?: RequestInit) {
   }
   let m: RegExpMatchArray | null;
   if ((m = caminho.match(/^\/empresa\/(\d+)$/))) {
+    if (init?.method === "PATCH") { pn.patches.push(JSON.parse(String(init.body))); return resposta(200, { message: "Atualizada" }); }
     if (pn.nacional === "erro") return resposta(500, { error: { message: "Erro interno" } });
     return pn.nacional === null ? resposta(404, { error: { message: "Empresa não encontrada" } })
-      : resposta(200, { cpfCnpj: m[1], nfse: { ativo: true, config: { nfseNacional: pn.nacional } } });
+      : resposta(200, { cpfCnpj: m[1], nfse: { ativo: true, config: { nfseNacional: pn.nacional, ...(pn.rps ? { rps: pn.rps } : {}) } } });
   }
   if ((m = caminho.match(/^\/nfse\/consultar\/([^/]+)\/(\d+)$/))) {
     const n = [...pn.notas.values()].find((x) => x.idIntegracao === decodeURIComponent(m![1]));
@@ -147,7 +150,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
     vi.stubEnv("PLUGNOTAS_API_TOKEN", TOKEN);
     vi.stubEnv("PLUGNOTAS_API_URL", "");
     vi.stubEnv("NFSE_EMISSAO_PRODUCAO", "");
-    pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.modo = "ok"; pn.viacep = []; pn.seq = 0; pn.nacional = null;
+    pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.modo = "ok"; pn.viacep = []; pn.seq = 0; pn.nacional = null; pn.rps = null; pn.patches = [];
     for (const t of ["notaFiscalEvento", "notaFiscalItem", "notaFiscal", "osHistorico", "medicaoNf", "contaReceber", "medicaoItem", "medicao", "ordemServico", "servico", "cliente", "configuracao", "empresaFiscal", "usuario", "empresa"]) {
       await prisma[t].deleteMany({});
     }
@@ -272,7 +275,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(t).toEqual([
         "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes).",
         "O certificado digital venceu: envie o novo em Dados fiscais.",
-        "A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte.",
+        "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo.",
         "A medição MED-2026-0012 já tem NF registrada à mão (nº 555): não emitimos outra.",
       ]);
     });
@@ -340,6 +343,32 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         ["140101", false, "5220454", "4322302"],
         ["140601", false, "5220454", "4321500"],
       ]);
+    });
+
+    it("RPS: sem mudar nada, a nota sai sem o campo; número mudado entra na sequência do emissor; a data vai na nota", async () => {
+      vi.setSystemTime(new Date("2026-10-29T15:00:00Z"));
+      const limpar = async () => { await prisma.notaFiscalItem.deleteMany({}); await prisma.notaFiscalEvento.deleteMany({}); await prisma.notaFiscal.deleteMany({}); };
+      pn.nacional = false; pn.rps = { numeracaoAutomatica: true, numeracao: [{ serie: "1", numero: 41 }] };
+      expect((await emitir()).status).toBe(201);
+      expect([pn.patches, pn.envios.map((e) => "rps" in e[0])]).toEqual([[], [false, false]]);
+      // Data futura, data inexistente e número fora da faixa: nada sai nem muda no emissor
+      await limpar(); pn.envios = [];
+      for (const rps of [{ data: "2026-10-30" }, { data: "2026-02-31" }, { numero: 0 }]) expect((await emitir({ rps })).status, JSON.stringify(rps)).toBe(422);
+      expect([pn.envios, pn.patches]).toEqual([[], []]);
+      expect((await emitir({ rps: { numero: 50, data: "2026-10-27" } })).status).toBe(201);
+      expect(pn.patches).toEqual([{ nfse: { config: { rps: { numeracao: [{ serie: "1", numero: 50 }] } } } }]);
+      expect(pn.envios.map((e) => e[0].rps)).toEqual(Array(2).fill({ dataEmissao: "2026-10-27T12:00:00-03:00", competencia: "2026-10-27" }));
+      const ev = await prisma.notaFiscalEvento.findMany({ where: { tipo: "ENVIO", mensagem: { contains: "escolhido na emissão" } }, orderBy: { criadoEm: "asc" } });
+      expect(ev.map((e: any) => /RPS (\d+), escolhido na emissão\. Data do RPS: 27\/10\/2026\./.exec(e.mensagem)?.[1])).toEqual(["50", "51"]);
+      // Numeração automática desligada no emissor: o número vai na própria nota, em ordem
+      await limpar(); pn.envios = []; pn.patches = []; pn.rps.numeracaoAutomatica = false;
+      expect((await emitir({ rps: { numero: 60 } })).status).toBe(201);
+      expect([pn.patches, pn.envios.map((e) => e[0].rps)]).toEqual([[], [{ serie: "1", numero: 60 }, { serie: "1", numero: 61 }]]);
+      // Emissor sem resposta: com o número mudado, para antes de enviar; sem mudar, emite como sempre
+      await limpar(); pn.envios = []; pn.nacional = "erro";
+      expect((await emitir({ rps: { numero: 70 } })).status).toBe(502);
+      expect(pn.envios).toEqual([]);
+      vi.useRealTimers();
     });
 
     it("consulta do emitente falhando (500) ou sem nfseNacional: a nota sai no formato de antes", async () => {

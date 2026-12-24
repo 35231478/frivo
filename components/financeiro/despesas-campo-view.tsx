@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, Clock3, FastForward, FileSpreadsheet, Image as ImageIcon, Info, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaResumo } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paramsDe } from "@/lib/listagem";
@@ -32,6 +34,8 @@ import {
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
+import { lerLitros, litrosParaCampo, pedeLitros, pedeVeiculo, textoLitros } from "@/lib/execucao/veiculo-despesa";
+import { CamposVeiculoDespesa, litrosErrados, useVeiculosDaDespesa } from "@/components/veiculos/campos-veiculo-despesa";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -39,11 +43,11 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
-const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hourglass; cor: string }[] = [
-  { id: "PENDENTE", nome: "A aprovar", icone: Hourglass, cor: "text-atencao" },
-  { id: "APROVADA", nome: "Aprovadas", icone: CheckCircle2, cor: "text-ok" },
-  { id: "RECUSADA", nome: "Recusadas", icone: Ban, cor: "text-atrasado" },
-  { id: "TODAS", nome: "Todas", icone: ListChecks, cor: "text-primary-600" },
+const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; cor: string }[] = [
+  { id: "PENDENTE", nome: "A aprovar", cor: "text-atencao-texto" },
+  { id: "APROVADA", nome: "Aprovadas", cor: "text-ok-texto" },
+  { id: "RECUSADA", nome: "Recusadas", cor: "text-atrasado-texto" },
+  { id: "TODAS", nome: "Todas", cor: "text-acento" },
 ];
 // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
 const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
@@ -224,6 +228,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
       {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar */}
       <AbasDaTela abas={abas} />
 
+      <PainelDaLista>
       {filtro === "EXCLUIDAS" ? (
         <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
       ) : (
@@ -233,17 +238,15 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
       )}
 
       {situacoes && (
-        <GradeCards colunas={4}>
-          {CARDS.map((c) => (
-            <CardResumo key={c.id} id={c.id} rotulo={c.nome} icone={c.icone} cor={c.cor} q={situacoes[c.id].q} v={situacoes[c.id].v} unidade={["despesa", "despesas"]}
-              legenda={c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${situacoes.PENDENTE.q} ${situacoes.PENDENTE.q === 1 ? "despesa" : "despesas"} · ${formatarMoeda(situacoes.aReembolsar)} de reembolso` : undefined}
-              ativo={filtro === c.id} onClick={() => setFiltro(filtro === c.id && c.id !== "TODAS" ? "TODAS" : c.id)} />
-          ))}
-        </GradeCards>
+        <FaixaResumo quantidadeNoRotulo unidade={["despesa", "despesas"]} ativo={filtro} onEscolher={(id) => setFiltro(filtro === id && id !== "TODAS" ? "TODAS" : id as Filtro)}
+          itens={CARDS.map((c) => ({
+            id: c.id, rotulo: c.nome, cor: c.cor, q: situacoes[c.id].q, v: situacoes[c.id].v,
+            dica: c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${formatarMoeda(situacoes.aReembolsar)} de reembolso.` : undefined,
+          }))} />
       )}
 
       {podeDecidir && filtro === "PENDENTE" && elegiveis.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-white px-3 py-2" data-barra-massa>
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2" data-barra-massa>
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
             <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
@@ -259,13 +262,13 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
       )}
 
       {erroLista && (
-        <div className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
+        <div><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
       )}
       {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
-        <ul className="space-y-2" data-excluidas>
+        <ul className="divide-y divide-surface-border" data-excluidas>
           {excluidas.map((x, i) => (
-            <li key={`${x.id}-${i}`} className="rounded-card bg-white border border-surface-border p-4 space-y-1" data-despesa-excluida={x.id}>
+            <li key={`${x.id}-${i}`} className="px-4 py-3 space-y-1" data-despesa-excluida={x.id}>
               <p className="font-semibold text-ink">{x.colaborador}</p>
               <p className="text-sm text-ink-muted">{x.detalhes}</p>
               <p className="text-xs text-ink-subtle" data-excluida-por>{x.porEscritorio
@@ -281,12 +284,12 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
           : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-surface-border">
           {lista.map((d) => {
             const c = d.contexto;
             const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d) && !d.propria;
             return (
-              <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
+              <li key={d.id} className={cn("px-4 py-3 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" && "bg-atencao-claro/40")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
                 {podeDecidir && d.status === "PENDENTE" && !d.propria && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
@@ -374,7 +377,8 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
         </ul>
       )}
       {/* FIN-92: paginada no servidor (antes parava em 500, sem aviso) */}
-      {lista && filtro !== "EXCLUIDAS" && <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} />}
+      {lista && filtro !== "EXCLUIDAS" && <div className="px-4 py-3 empty:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} /></div>}
+      </PainelDaLista>
 
       {aberta && (
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir} podeGerir={podeGerir} verFinanceiro={verFinanceiro}
@@ -459,6 +463,8 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeGerir, verFina
         <dl className="divide-y divide-surface-border">
           {linha("Colaborador", <>{d.colaborador}{c ? ` · ${c.colaborador.equipe}` : ""}</>)}
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
+          {d.litros != null && linha("Litros", <>{textoLitros(d.litros)} · {formatarMoeda(d.valor / d.litros)} por litro</>, "litros")}
+          {d.veiculo && linha("Veículo", <Link href={`/veiculos/${d.veiculo.id}/editar`} className="text-acento hover:underline">{d.veiculo.placa}</Link>, "veiculo")}
           {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
           {linha("OS", c?.os ? <><LinkSePode href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</LinkSePode> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
@@ -772,18 +778,23 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   );
 }
 
-/** O escritório corrige valor e categoria antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
+/** O escritório corrige valor, categoria, litros e veículo antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
 function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
   const [valor, setValor] = useState(d.valor.toFixed(2).replace(".", ","));
   const [categoria, setCategoria] = useState<CategoriaDespesa>(d.categoria);
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [litros, setLitros] = useState(litrosParaCampo(d.litros));
+  const [veiculoId, setVeiculoId] = useState(d.veiculo?.id ?? "");
+  const veiculos = useVeiculosDaDespesa("");
   const novo = lerValor(valor);
-  const mudou = categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
-  const ok = novo > 0 && mudou && motivo.trim().length >= 3;
+  const mudou = (pedeLitros(categoria) && lerLitros(litros) !== (d.litros ?? null)) || (pedeVeiculo(categoria) && veiculoId !== (d.veiculo?.id ?? "")) || categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
+  const ok = novo > 0 && mudou && !litrosErrados(categoria, litros) && motivo.trim().length >= 3;
   async function corrigir() {
     setSalvando(true);
-    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, { valor: novo, categoria, motivo: motivo.trim() });
+    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, {
+      valor: novo, categoria, ...(pedeLitros(categoria) && { litros: lerLitros(litros) }), ...(pedeVeiculo(categoria) && { veiculoId: veiculoId || null }), motivo: motivo.trim(),
+    });
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
     toast("Despesa corrigida. O colaborador foi avisado.");
@@ -804,6 +815,7 @@ function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFecha
             {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </Select>
         </label>
+        <CamposVeiculoDespesa categoria={categoria} litros={litros} onLitros={setLitros} veiculoId={veiculoId} onVeiculo={setVeiculoId} veiculos={veiculos} atual={d.veiculo} />
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Motivo</span>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label="Motivo da correção" data-motivo-correcao />

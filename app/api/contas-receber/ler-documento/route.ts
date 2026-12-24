@@ -4,6 +4,7 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { empresaTemModulo, MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
@@ -19,10 +20,10 @@ export const maxDuration = 60;
 /** O que a tela mostra para cada falha do leitor de arquivo (sem falar de IA nem de chave: regra do Edione) */
 const MSG_TELA: Record<number, string> = {
   400: "Não consegui abrir este arquivo.",
-  413: "Arquivo grande demais para ler.",
+  413: "Arquivo grande demais para ler. Envie um menor ou preencha à mão.",
   422: "Não consegui ler este documento. Tente outra foto ou preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
-  503: "A leitura de foto e PDF está indisponível agora.",
+  503: "Leitura de foto e PDF indisponível.",
   504: "A leitura demorou demais.",
 };
 
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest) {
   if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return NextResponse.json({ erro: "Foto maior que 5 MB. Envie um arquivo menor." }, { status: 413 });
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA)
     return NextResponse.json({ erro: "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão." }, { status: 429 });
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) return NextResponse.json({ erro: limite, fallback: true }, { status: 429 });
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[contas a receber] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
   const inicio = Date.now();
@@ -76,8 +79,8 @@ export async function POST(req: NextRequest) {
     if (!conhecido) console.error("[ler-documento-receita] leitura com IA falhou:", e);
     const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora. Tente de novo.";
     const status = conhecido ? e.status : 502;
-    await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });
-    const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
+    await registrarUso({ ctx, pergunta, erro: mensagem, gasto: e instanceof ErroOcr || e instanceof ErroDocumento ? e.gasto : undefined, duracaoMs: Date.now() - inicio });
+    const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? `Não foi possível ler o documento agora.${status >= 500 ? "" : " Tente de novo."}`;
     return NextResponse.json({ erro: `${naTela}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
   }
 }

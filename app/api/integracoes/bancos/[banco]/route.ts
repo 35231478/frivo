@@ -9,6 +9,7 @@ import { situacaoDoItau } from "@/lib/bancos/situacao-server";
 import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { faltasDoItau, juntar } from "@/lib/bancos/registro";
 import { carregarConfigItau, registrarAvisoItau, testarConexaoItau } from "@/lib/bancos/itau-api";
+import { semRotulo } from "@/lib/bancos/itau-regras";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { randomBytes } from "node:crypto";
 import { itauSimulado, TEXTO_ITAU_SIMULADO } from "@/lib/bancos/itau-simulado";
@@ -26,13 +27,13 @@ type Params = { params: Promise<{ banco: string }> };
 const digitos = (max: number) => z.string().trim().max(max).regex(/^\d*$/, "Use só números.").optional().nullable();
 const schema = z.object({
   ambiente: z.enum(["SANDBOX", "PRODUCAO"]).optional(),
-  clientId: z.string().trim().max(200).optional().nullable(),
+  clientId: z.string().max(300).transform(semRotulo).optional().nullable(),
   agencia: digitos(10),
   conta: digitos(20),
   carteira: digitos(10),
   contaBancariaId: z.string().max(40).nullable().optional(),
   // Segredos: só atualizam quando enviados (não vazios)
-  clientSecret: z.string().max(500).optional().nullable(),
+  clientSecret: z.string().max(500).transform(semRotulo).optional().nullable(),
   certificado: z.string().max(50_000).optional().nullable(),
   chavePrivada: z.string().max(50_000).optional().nullable(),
   ativo: z.boolean().optional(),
@@ -61,7 +62,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "visualizar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   const empresaId = guard.session.user.empresaId;
   const [reg, contas] = await Promise.all([
     prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: b.id } } }),
@@ -96,17 +97,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   if (d.ativo === true && !b.emite) return NextResponse.json({ erro: NAO_EMITE }, { status: 409 });
 
   if (d.contaBancariaId) {
     const conta = await prisma.contaBancaria.findFirst({ where: { id: d.contaBancariaId, empresaId }, select: { ativo: true, codigoBanco: true } });
-    if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada." }, { status: 404 });
+    if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada. Atualize a página." }, { status: 404 });
     if (!conta.ativo) return NextResponse.json({ erro: "Conta inativa não recebe boleto: reative antes." }, { status: 400 });
     if (conta.codigoBanco !== b.compe) return NextResponse.json({ erro: `Escolha uma conta do ${b.nome} (${b.compe}).` }, { status: 400 });
   }
@@ -213,7 +214,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   if (!b.emite) return NextResponse.json({ ok: false, erro: NAO_EMITE }, { status: 409 });
   const empresaId = guard.session.user.empresaId;
   const r = await testarConexaoItau(empresaId);

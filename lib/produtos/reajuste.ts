@@ -58,7 +58,7 @@ export const reajusteSchema = z.object({
   motivo: z.string().trim().max(200).optional().transform((v) => v || null),
   arredondar: z.enum(ARREDONDAMENTOS).optional(),
   /** Preço digitado para um produto (id → preço): vale no lugar do calculado */
-  precos: z.record(z.string(), z.number().min(0, "O preço não pode ser negativo.").max(10_000_000)).optional(),
+  precos: z.record(z.string(), z.number().min(0, "O preço não pode ser negativo. Informe zero ou mais.").max(10_000_000)).optional(),
   /** true = só calcula (prévia), não grava */
   previa: z.boolean().optional(),
 }).superRefine((d, ctx) => {
@@ -72,7 +72,7 @@ export const reajusteSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["valor"], message: "A margem sobre a venda fica entre 0% e 99,99%." });
   }
   if (d.tipo === "DEFINIR" && (d.valor < 0 || d.valor > 10_000_000)) {
-    ctx.addIssue({ code: "custom", path: ["valor"], message: "O preço não pode ser negativo." });
+    ctx.addIssue({ code: "custom", path: ["valor"], message: "O preço não pode ser negativo. Informe zero ou mais." });
   }
 });
 export type DadosReajuste = z.infer<typeof reajusteSchema>;

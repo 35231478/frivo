@@ -7,8 +7,9 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { CampoCtx } from "@/components/ui/campo-contexto";
 import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { MSG_EQUIPE_SEM_EXECUTOR_TELA, MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import {
-  SeletorTecnicos, VALOR_TECNICOS_VAZIO, corpoTecnicos, valorDaAtividade, valorDaEquipe,
+  SeletorTecnicos, VALOR_TECNICOS_VAZIO, corpoTecnicos, equipesDoValor, valorDaAtividade, valorDaEquipe,
   type Conhecidos, type EquipeOpcao, type TecnicoOpcao, type ValorTecnicos,
 } from "@/components/os/seletor-tecnicos";
 
@@ -58,6 +59,10 @@ export function corpoExecucao(v: ValorExecucao) {
 }
 
 export const temExecutor = (v: ValorTecnicos) => v.tecnicoIds.length > 0;
+
+/** O aviso de quem falta: com a equipe já escolhida, "Escolha uma equipe" contradiz a tela */
+export const msgSemExecutor = (v: ValorTecnicos) => (equipesDoValor(v).length ? MSG_EQUIPE_SEM_EXECUTOR_TELA : MSG_SEM_EXECUTOR_TELA);
+export const ehMsgSemExecutor = (m: string) => m === MSG_SEM_EXECUTOR_TELA || m === MSG_EQUIPE_SEM_EXECUTOR_TELA;
 
 /**
  * Aplica a sugestão de quem executa (Princípio 9): a equipe entra com os membros aptos, o

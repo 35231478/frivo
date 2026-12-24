@@ -115,7 +115,7 @@ export function lerNfe(xml: string): NotaNfe {
   if (txt(ide.mod) !== "55") throw new ErroNfe(`Modelo ${txt(ide.mod) || "?"} não suportado: só NF-e modelo 55 (NFC-e e outros ficam de fora).`);
 
   const chave = so(txt(inf["@Id"]));
-  if (!chaveValida(chave)) throw new ErroNfe("Chave de acesso inválida (44 dígitos com dígito verificador).");
+  if (!chaveValida(chave)) throw new ErroNfe("Chave de acesso inválida: confira os 44 dígitos.");
   const prot = proc?.protNFe?.infProt;
   if (prot && txt(prot.chNFe) && so(txt(prot.chNFe)) !== chave) throw new ErroNfe("O protocolo não é desta nota (chave diferente).");
   const status = prot ? { codigo: txt(prot.cStat), motivo: txt(prot.xMotivo) } : null;

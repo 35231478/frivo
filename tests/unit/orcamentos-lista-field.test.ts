@@ -78,6 +78,13 @@ describe("chips da lista de orçamentos", () => {
 });
 
 describe("alto da lista", () => {
+  it("nenhum nome de coluna se repete no menu Colunas (a data do orçamento e a de criação)", () => {
+    const p = ler("app/(dashboard)/orcamentos/page.tsx");
+    const nomes = [...p.slice(p.indexOf('{ id: "data", titulo:')).matchAll(/\{ id: "\w+", titulo: "([^"]+)"/g)].map((m) => m[1]);
+    expect(nomes).toContain("Criado em");
+    expect(nomes.length).toBe(new Set(nomes).size);
+  });
+
   it("cabeçalho padrão: busca, Mais filtros, Mais ações (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
     const f = ler("components/orcamento/topo-lista-orcamentos.tsx");
     for (const t of ["<CabecalhoLista", "<BuscaUrl", "<MaisFiltros", "<MaisAcoes", "data-exportar-orcamentos", "data-novo-orcamento", "<FiltrosAplicados"]) expect(f).toContain(t);

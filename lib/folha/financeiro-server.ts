@@ -34,14 +34,15 @@ const cent = (v: unknown) => Math.round(num(v) * 100);
 
 /* ───────── A configuração ───────── */
 
-export async function configDaFolha(empresaId: string, db: Db = prisma): Promise<{ config: ConfigFolha; gravada: boolean; regimeTributario: string | null }> {
+export async function configDaFolha(empresaId: string, db: Db = prisma): Promise<{ config: ConfigFolha; padrao: ConfigFolha; gravada: boolean; regimeTributario: string | null }> {
   const [categorias, c, fiscal] = await Promise.all([
     db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, grupo: true, ativo: true } }),
     db.configuracao.findUnique({ where: { empresaId }, select: { folhaFinanceiro: true } }),
     db.empresaFiscal.findUnique({ where: { empresaId }, select: { regimeTributario: true } }),
   ]);
   const regimeTributario = fiscal?.regimeTributario ?? null;
-  return { config: lerConfig(c?.folhaFinanceiro, configPadrao(categorias, regimeTributario)), gravada: !!c?.folhaFinanceiro, regimeTributario };
+  const padrao = configPadrao(categorias, regimeTributario);
+  return { config: lerConfig(c?.folhaFinanceiro, padrao), padrao, gravada: !!c?.folhaFinanceiro, regimeTributario };
 }
 
 /** Confere os vínculos (categoria de despesa, centro e fornecedor da empresa) e grava */

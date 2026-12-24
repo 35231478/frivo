@@ -3,11 +3,14 @@
  * folha da rota do dia de cada colaborador, na ordem sugerida, para o técnico levar no papel. Regra pura: só monta o
  * HTML (tudo escapado); quem abre a janela e chama a impressão é a tela.
  */
-import type { RotaColaborador } from "@/lib/atividades/otimizador";
+import type { PontoRota, RotaColaborador } from "@/lib/atividades/otimizador";
 import { horaBR } from "@/lib/fuso";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
+
+/** A hora marcada, ou "sem horário" */
+export const horaDaParada = (p: Pick<PontoRota, "agendada" | "semHorario">) => (p.semHorario ? "sem horário" : horaBR(p.agendada));
 
 /** "2026-12-22" → "22/12/2026" */
 export const diaPorExtenso = (dia: string) => dia.split("-").reverse().join("/");
@@ -15,9 +18,9 @@ export const diaPorExtenso = (dia: string) => dia.split("-").reverse().join("/")
 export function htmlDaRotaImpressa(rotas: RotaColaborador[], dia: string): string {
   const titulo = `Rotas de ${diaPorExtenso(dia)}`;
   const blocos = rotas.map((r) => {
-    const paradas = r.sugerida.map((p) => `<li><strong>${esc(horaBR(p.agendada))}</strong> · ${esc(p.identificador)} · ${esc(p.cliente)}${p.localizacao ? ` · ${esc(p.localizacao)}` : ""}</li>`).join("");
+    const paradas = r.sugerida.map((p) => `<li><strong>${esc(horaDaParada(p))}</strong> · ${esc(p.identificador)} · ${esc(p.cliente)}${p.localizacao ? ` · ${esc(p.localizacao)}` : ""}</li>`).join("");
     const sem = r.semPosicao.length
-      ? `<p class="sem">Sem posição no cadastro do local: ${r.semPosicao.map((p) => `${esc(horaBR(p.agendada))} ${esc(p.identificador)} · ${esc(p.cliente)}`).join("; ")}</p>`
+      ? `<p class="sem">Sem posição no cadastro do local: ${r.semPosicao.map((p) => `${esc(horaDaParada(p))} ${esc(p.identificador)} · ${esc(p.cliente)}`).join("; ")}</p>`
       : "";
     return `<section><h2>${esc(r.colaborador)}${r.kmSugerida > 0 ? ` <span>${esc(km(r.kmSugerida))} em linha reta</span>` : ""}</h2>${paradas ? `<ol>${paradas}</ol>` : ""}${sem}</section>`;
   }).join("");

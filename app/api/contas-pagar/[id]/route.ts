@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { LABELS_FORMA_PAGAMENTO, formatarMoeda } from "@/lib/utils";
 import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouPagar } from "@/lib/ao-mesmo-tempo/quem-server";
@@ -22,10 +22,12 @@ import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/pro
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
+import { chaveDoDestino, destinoComPix, lerChavePix } from "@/lib/financeiro/chave-pix";
+import { deduzirTipo, mascararChave, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { CANCELAVEL, MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
+import { CANCELAVEL, MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, ehPagaPorInteiro, motivoEdicaoContaPagar, motivoNaoCancelarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
-import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { distribuirRateio, motivoRateioInvalido, principalDoRateio, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
@@ -66,6 +68,7 @@ const camposDaConta = (c: Prisma.ContaPagarGetPayload<{ include: { categoriaFina
   codigoReferencia: { rotulo: "Código de referência", valor: c.codigoReferencia },
   previsaoPagamento: { rotulo: "Previsão de pagamento", valor: c.previsaoPagamento, tipo: "dia" },
   boleto: { rotulo: "Boleto", valor: c.linhaDigitavel },
+  chavePix: { rotulo: "Chave PIX", valor: chaveDoDestino(c.pagamentoDestino) },
   rateio: { rotulo: "Rateio", valor: temRateio(rateio) ? rateio : null, texto: temRateio(rateio) ? "alterado" : "sem rateio", tipo: "rateio" },
 });
 
@@ -126,8 +129,8 @@ async function editar(req: NextRequest, { params }: Params) {
   const conciliada = await contaConciliada(empresaId, "pagar", id);
   const travadaConciliada = motivoEdicaoConciliada(conciliada, d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
-  // Paga ou cancelada está encerrada (a tela já não oferece "Editar")
-  const travada = motivoNaoEditarContaPagar(existente);
+  // Cancelada está encerrada; a paga só muda a categoria, a competência e o centro de custo
+  const travada = motivoEdicaoContaPagar(existente, d);
   if (travada && !(conciliada && existente.status !== "CANCELADO" && soCamposLivres(d))) return NextResponse.json({ erro: travada }, { status: 409 });
 
   if (d.valorTotal !== undefined && Number(d.valorTotal) !== Number(existente.valorTotal) && temDespesaDeCampo(existente))
@@ -167,6 +170,12 @@ async function editar(req: NextRequest, { params }: Params) {
   // Boleto: ausente = não mexe; "" ou null = tira; senão confere os DVs
   const boleto = boletoParaGravar(d.boleto);
   if (!boleto.ok) return NextResponse.json({ erro: boleto.erro }, { status: 400 });
+  // Chave Pix: ausente = não mexe; "" ou null = tira. A do reembolso vem do cadastro do colaborador e não muda aqui
+  const pix = d.chavePix ? lerChavePix(d.chavePix) : null;
+  if (pix && !pix.ok) return erroNoCampo("chavePix", pix.erro);
+  const destinoAtual = (existente.pagamentoDestino ?? null) as DestinoPagamento | null;
+  const chaveAtual = chaveDoDestino(destinoAtual), chaveNova = pix?.ok ? pix.chave : null;
+  const mudaPix = d.chavePix !== undefined && !existente.reembolsoTipo && chaveNova !== chaveAtual;
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -228,7 +237,7 @@ async function editar(req: NextRequest, { params }: Params) {
     const g = await marcarFornecedor();
     if (!g.ok) return g.resposta;
     const f = g.id ? await prisma.fornecedor.findFirst({ where: { id: g.id, empresaId }, select: { nome: true, documento: true } }) : null;
-    if (!g.id || !f) return erroNoCampo("fornecedorId", "Cadastro não encontrado.");
+    if (!g.id || !f) return erroNoCampo("fornecedorId", "Cadastro não encontrado. Atualize a página.");
     fornecedor = { fornecedorId: g.id, nome: f.nome, documento: f.documento };
   }
 
@@ -293,13 +302,23 @@ async function editar(req: NextRequest, { params }: Params) {
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
         previsaoPagamento: d.previsaoPagamento === undefined ? undefined : d.previsaoPagamento ? new Date(d.previsaoPagamento.slice(0, 10)) : null,
         ...boleto.dados,
+        ...(mudaPix && { pagamentoDestino: pix?.ok ? destinoComPix(pix, { nome: fornecedor.nome ?? existente.fornecedor, documento: fornecedor.documento ?? existente.fornecedorCnpj }, destinoAtual) as unknown as Prisma.InputJsonValue : Prisma.DbNull }),
       },
     });
     if (linhasNovas) await gravarRateioPagar(tx, { empresaId, contaId: id, linhas: linhasNovas });
+    // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
+    if (mudaPix) await registrarEventoCP({
+      empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
+      detalhe: `Chave PIX: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`,
+    }, tx);
     // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
     await registrarEventoCP({
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
-      detalhe: oQueMudou(existente, d, { categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
+      detalhe: oQueMudou(existente, d, {
+        categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId,
+        categoria: await nomeDe(tx.categoriaFinanceira, categoria.categoriaId), centro: await nomeDe(tx.centroCusto, centro.centroCustoId),
+        rateio: linhasNovas && d.rateio !== undefined ? mudancaDoRateio(rateioAtual, linhasNovas) : null,
+      }),
     }, tx);
   }));
   try { await gravar(); } catch (e) {
@@ -307,7 +326,8 @@ async function editar(req: NextRequest, { params }: Params) {
     throw e;
   }
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
-  const conta = await recalcularContaPagar(id);
+  // Na paga nada do dinheiro mudou: a situação e a data do pagamento ficam como estão
+  const conta = ehPagaPorInteiro(existente) ? await prisma.contaPagar.findUnique({ where: { id }, include: { pagamentos: true } }) : await recalcularContaPagar(id);
   return NextResponse.json(alcance ? { ...conta, ...alcance } : conta);
 }
 
@@ -351,11 +371,23 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
 const diaIso = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
 
-/** O texto do evento "Editou a despesa": os campos de texto, valor e datas como no receber; os vínculos, só "alterado" */
+/** "Rateio: sem rateio → 2 informadas"; as mesmas quantas linhas com outro conteúdo = "Rateio alterado" */
+function mudancaDoRateio(antes: readonly LinhaRateio[], depois: readonly LinhaRateio[]): string | null {
+  const [a, b] = [antes, depois].map((ls) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio"));
+  const linhas = (ls: readonly LinhaRateio[]) => JSON.stringify(ls.map((l) => [l.categoriaId, Number(l.valor), l.centros.map((c) => [c.centroCustoId, Number(c.valor)])]));
+  return a !== b ? `Rateio: ${a} → ${b}` : linhas(antes) !== linhas(depois) ? "Rateio alterado" : null;
+}
+
+/** O nome da categoria ou do centro de custo escolhido, para o histórico */
+async function nomeDe(onde: { findUnique: (a: { where: { id: string }; select: { nome: true } }) => Promise<{ nome: string } | null> }, id: string | null | undefined): Promise<string | null> {
+  return id ? (await onde.findUnique({ where: { id }, select: { nome: true } }))?.nome ?? null : null;
+}
+
+/** O texto do evento "Editou a despesa", como no receber: "Campo: antes → depois" */
 function oQueMudou(
-  a: { descricao: string; valorTotal: unknown; dataVencimento: Date | null; formaPagamento: string | null; observacao: string | null; dataCompetencia: Date | null; codigoReferencia: string | null; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null },
+  a: { descricao: string; valorTotal: unknown; dataVencimento: Date | null; formaPagamento: string | null; observacao: string | null; dataCompetencia: Date | null; codigoReferencia: string | null; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null; categoriaFinanceira: { nome: string } | null; centroCusto: { nome: string } | null },
   d: z.infer<typeof schemaEdicao>,
-  o: { categoriaId?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null },
+  o: { categoriaId?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null; categoria?: string | null; centro?: string | null; rateio?: string | null },
 ): string {
   const antes: AlteracaoConta = {
     descricao: a.descricao, valor: Number(a.valorTotal), dataVencimento: diaIso(a.dataVencimento), formaPagamento: a.formaPagamento,
@@ -371,8 +403,9 @@ function oQueMudou(
     ...(d.codigoReferencia !== undefined && { codigoReferencia: d.codigoReferencia || null }),
   };
   const partes = [descreverAlteracoes(antes, depois)].filter(Boolean);
-  if (o.categoriaId !== undefined && (o.categoriaId ?? null) !== a.categoriaId) partes.push("Categoria alterada");
-  if (o.centroCustoId !== undefined && (o.centroCustoId ?? null) !== a.centroCustoId) partes.push("Centro de custo alterado");
+  if (o.categoriaId !== undefined && (o.categoriaId ?? null) !== a.categoriaId) partes.push(`Categoria: ${a.categoriaFinanceira?.nome ?? "—"} → ${o.categoria ?? "—"}`);
+  if (o.centroCustoId !== undefined && (o.centroCustoId ?? null) !== a.centroCustoId) partes.push(`Centro de custo: ${a.centroCusto?.nome ?? "—"} → ${o.centro ?? "—"}`);
   if (o.contaBancariaId !== undefined && (o.contaBancariaId ?? null) !== a.contaBancariaId) partes.push("Conta de pagamento alterada");
+  if (o.rateio) partes.push(o.rateio);
   return partes.join("; ");
 }

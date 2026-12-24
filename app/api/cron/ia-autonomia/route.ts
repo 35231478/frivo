@@ -14,5 +14,5 @@ export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !segredoDoCronConfere(req.headers.get("authorization"), secret)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
-  return responderRotina("ia-autonomia", () => rodarAutonomiaNivel3());
+  return responderRotina("ia-autonomia", () => rodarAutonomiaNivel3(), req);
 }

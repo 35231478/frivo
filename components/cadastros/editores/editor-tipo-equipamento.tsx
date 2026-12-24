@@ -3,7 +3,7 @@
 import { aVista } from "@/components/ui/a-vista";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useId, useState } from "react";
-import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, ListChecks } from "lucide-react";
+import { Check, X, Search, FileText, Settings2, Loader2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -28,7 +28,6 @@ interface Vinculo {
   formularioTemplateId: string;
   tipoOsId: string;
   obrigatorioConcluir: boolean;
-  obrigatorioImpedimento: boolean;
   formulario: { id: string; nome: string; qtdPerguntas: number };
   tipoOs: { id: string; nome: string; cor: string } | null;
 }
@@ -204,7 +203,6 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
         formularioTemplateId: opt.id,
         tipoOsId: "",
         obrigatorioConcluir: false,
-        obrigatorioImpedimento: false,
         formulario: { id: opt.id, nome: opt.nome, qtdPerguntas: opt.campos?.length ?? 0 },
         tipoOs: null,
       },
@@ -231,7 +229,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
       atualizarLocal(chave, { tipoOsId, tipoOs: to });
       const res = await fetch(base, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formularioTemplateId: row.formularioTemplateId, tipoOsId, obrigatorioConcluir: row.obrigatorioConcluir, obrigatorioImpedimento: row.obrigatorioImpedimento }),
+        body: JSON.stringify({ formularioTemplateId: row.formularioTemplateId, tipoOsId, obrigatorioConcluir: row.obrigatorioConcluir }),
       });
       const data = await res.json();
       if (!res.ok) { setErro(data?.erro ?? "Não foi possível vincular. Tente de novo."); atualizarLocal(chave, { tipoOsId: "", tipoOs: null }); return; }
@@ -239,7 +237,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
     }
   }
 
-  async function toggleFlag(row: Vinculo, campo: "obrigatorioConcluir" | "obrigatorioImpedimento") {
+  async function toggleFlag(row: Vinculo, campo: "obrigatorioConcluir") {
     if (!row.id) return; // precisa estar persistido (tipo de OS selecionado)
     setErro("");
     const chave = keyOf(row);
@@ -332,17 +330,8 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
                     ativo={v.obrigatorioConcluir}
                     disabled={!v.id}
                     onClick={() => toggleFlag(v, "obrigatorioConcluir")}
-                    cor="verde"
                     icone={<Check className="w-3.5 h-3.5" />}
-                    label="Obrigatório para concluir a visita"
-                  />
-                  <ChipToggle
-                    ativo={v.obrigatorioImpedimento}
-                    disabled={!v.id}
-                    onClick={() => toggleFlag(v, "obrigatorioImpedimento")}
-                    cor="ambar"
-                    icone={<AlertTriangle className="w-3.5 h-3.5" />}
-                    label="Obrigatório para registrar impedimento"
+                    label="Obrigatório ao concluir"
                   />
                 </div>
               </div>
@@ -357,22 +346,20 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
   );
 }
 
-function ChipToggle({ ativo, disabled, onClick, cor, icone, label }: {
-  ativo: boolean; disabled?: boolean; onClick: () => void; cor: "verde" | "ambar"; icone: React.ReactNode; label: string;
+function ChipToggle({ ativo, disabled, onClick, icone, label }: {
+  ativo: boolean; disabled?: boolean; onClick: () => void; icone: React.ReactNode; label: string;
 }) {
-  const on = cor === "verde" ? "bg-success-50 border-success-300 text-success-700" : "bg-atencao-claro border-atencao/40 text-atencao-texto";
   return (
     <button
       type="button" onClick={onClick} disabled={disabled} title={label}
       className={cn(
         "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border transition-colors",
-        ativo ? on : "bg-white border-surface-border text-ink-muted hover:bg-surface-alt",
+        ativo ? "bg-success-50 border-success-300 text-success-700" : "bg-white border-surface-border text-ink-muted hover:bg-surface-alt",
         disabled && "opacity-50 cursor-not-allowed",
       )}
     >
       {icone}
-      <span className="hidden md:inline">{label}</span>
-      <span className="md:hidden">{cor === "verde" ? "Concluir" : "Impedimento"}</span>
+      {label}
     </button>
   );
 }

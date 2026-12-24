@@ -1,4 +1,6 @@
+import { LABEL_MEDIDA_TESTE, medidasPresentes } from "@/lib/projetos/teste-pressao";
 import type { Metadata } from "next";
+import { formatarDocumento } from "@/lib/documento";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
@@ -43,7 +45,7 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink truncate">{t.empresa.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[t.empresa.cnpj && `CNPJ ${t.empresa.cnpj}`, t.empresa.telefone, t.empresa.email].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-ink-muted truncate">{[t.empresa.cnpj && `CNPJ ${formatarDocumento(t.empresa.cnpj)}`, t.empresa.telefone, t.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <a href={`/obra/termo/${token}/pdf`} target="_blank" rel="noopener noreferrer" data-baixar-termo
@@ -90,6 +92,20 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
                 </ul>
               ) : <p className="text-sm text-ink-muted">Nenhum equipamento cadastrado na obra.</p>}
             </div>
+
+            {t.testes.length > 0 && (
+              <div className="space-y-2" data-testes-termo>
+                <h2 className="text-base font-semibold text-ink">Teste de pressão e vácuo</h2>
+                <ul className="divide-y divide-surface-border/60 text-sm">
+                  {t.testes.map((x, i) => (
+                    <li key={i} className="py-2">
+                      <p className="text-ink font-medium">{[x.nome, x.tag && `TAG ${x.tag}`].filter(Boolean).join(" · ")}</p>
+                      <p className="text-xs text-ink-muted break-words">{[...medidasPresentes([x]).map((m) => `${LABEL_MEDIDA_TESTE[m]}: ${x.medidas[m]}`), dataBR(x.dia)].join(" · ")}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {t.pendenciasJustificadas.length > 0 && (
               <div className="space-y-2" data-pendencias-termo>

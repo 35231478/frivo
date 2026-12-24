@@ -3,6 +3,7 @@
  *  - "Inadimplente" só quando há valor em atraso (com o valor só para quem vê o financeiro); adimplente não mostra nada;
  *  - contratos só se houver contrato ativo (link aos ativos só para quem vê contratos); "a receber em 30 dias" só
  *    quando há valor (e só para quem vê o financeiro);
+ *  - a visita (24/12): a em andamento ou a atrasada, e a próxima, com o dia, a hora e quem vai (link da OS);
  *  - "Inativo" só quando o cliente está inativo (ativo é o normal: não ocupa espaço);
  *  - o botão único "Novo ▾": só os itens que o perfil permite, e só para cliente ativo.
  */
@@ -10,9 +11,10 @@ import { formatarMoeda } from "@/lib/utils";
 import type { TomStatus } from "@/components/ui/status-pill";
 import type { Acao } from "@/lib/permissoes";
 import { avaliacoesTexto, mediaTexto } from "@/lib/clientes/satisfacao";
+import { visitasDoCabecalho, type SinalDeVisita, type VisitaDoCliente } from "@/lib/clientes/visitas-cabecalho";
 
 /** `icone: "estrela"`: o selo da satisfação leva o ícone Star na frente (como a lista), não um caractere no texto */
-export interface SinalCliente { id: "etiquetas" | "aPagarVencido" | "aPagar" | "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
+export interface SinalCliente { id: "etiquetas" | "aPagarVencido" | "aPagar" | "inativo" | SinalDeVisita["id"] | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
 
 export interface DadosDoCabecalho {
   clienteId: string;
@@ -22,6 +24,8 @@ export interface DadosDoCabecalho {
   contratosAtivos: number;
   /** Média das notas do aceite (1 a 5) e quantas avaliações; sem avaliação, nada */
   satisfacao?: { media: number | null; avaliacoes: number } | null;
+  /** As visitas em aberto (lib/clientes/visitas-cabecalho-server): vazio para quem não vê as OS */
+  visitas?: VisitaDoCliente[];
   /** Quem vê o contas a receber: o "Inadimplente" vira link para as contas vencidas do cliente */
   podeVerReceber?: boolean;
   /** Quem não vê o financeiro não recebe os valores: só se há atraso ("Inadimplente", sem o valor) */
@@ -51,6 +55,7 @@ export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const s: SinalCliente[] = [];
   if (d.etiquetas?.length) s.push({ id: "etiquetas", rotulo: d.etiquetas.join(" e ").replace(" e Fornecedor", " e fornecedor"), tom: "previsto" });
   if (!d.ativo) s.push({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
+  for (const v of visitasDoCabecalho(d.visitas ?? [])) s.push({ id: v.id, rotulo: v.rotulo, titulo: v.titulo, href: `/ordens/${v.osId}`, tom: v.id === "visitaAtrasada" ? "atrasado" : v.id === "visitaEmAndamento" ? "atencao" : "acento" });
   const atraso = centavos(d.valorEmAtraso);
   if (atraso > 0 || d.emAtraso) s.push({ id: "inadimplente", rotulo: atraso > 0 ? `Inadimplente · ${formatarMoeda(atraso)} em atraso` : "Inadimplente", tom: "atrasado", ...(d.podeVerReceber ? { href: `/financeiro/contas-receber?clienteId=${d.clienteId}&card=VENCIDO&periodo=todos` } : {}) });
   if (d.contratosAtivos > 0) s.push({ id: "contratos", rotulo: `${d.contratosAtivos} contrato${d.contratosAtivos > 1 ? "s" : ""} ativo${d.contratosAtivos > 1 ? "s" : ""}`, tom: "ok", ...(d.podeVerContratos ? { href: `/contratos?clienteId=${d.clienteId}&status=ATIVO` } : {}) });
@@ -85,14 +90,18 @@ export function perdasParaTela<P extends { valor?: number }>(perdas: P, veFinanc
   return resto as P;
 }
 
-export interface ItemNovo { id: "os" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
+export interface ItemNovo { id: "os" | "reclamacao" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
 
-/** O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão. */
-export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean): ItemNovo[] {
+/**
+ * O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão.
+ * `ocorrencias`: as Pendências técnicas estão ligadas na empresa (sem elas, a reclamação não tem onde ficar).
+ */
+export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean, ocorrencias = false): ItemNovo[] {
   if (!ativo) return [];
   const q = `clienteId=${encodeURIComponent(clienteId)}`;
   const itens: (ItemNovo & { ok: boolean })[] = [
     { id: "os", rotulo: "Ordem de serviço", href: `/ordens/nova?${q}`, ok: pode("ordens", "criar") },
+    { id: "reclamacao", rotulo: "Reclamação do cliente", href: `/ocorrencias?registrar=reclamacao&${q}`, ok: ocorrencias && pode("ocorrencias", "tratarReclamacao") },
     { id: "orcamento", rotulo: "Orçamento", href: `/orcamentos/novo?${q}`, ok: pode("orcamentos", "criar") },
     { id: "contrato", rotulo: "Contrato", href: `/contratos/novo?${q}`, ok: pode("contratos", "criar") },
     { id: "documentacao", rotulo: "Envio de documentação da equipe", href: `/documentacao-equipe/novo?${q}`, ok: pode("documentos", "enviar") },

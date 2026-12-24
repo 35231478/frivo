@@ -167,11 +167,11 @@ export function previsaoDoPedido(p: { status: string; movimento?: string | null;
 /* ───────── Corpo das rotas ───────── */
 
 const dinheiro = (rotulo: string) => z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)),
-  z.number({ invalid_type_error: `${rotulo}: valor inválido.` }).finite(`${rotulo}: valor inválido.`).min(0, `${rotulo}: não pode ser negativo.`).max(9_999_999_999, `${rotulo}: valor inválido.`));
+  z.number({ invalid_type_error: `${rotulo}: valor inválido.` }).finite(`${rotulo}: valor inválido.`).min(0, `${rotulo}: não pode ser negativo. Informe zero ou mais.`).max(9_999_999_999, `${rotulo}: valor inválido.`));
 const diaCampo = (msg: string) => z.string().refine(diaValido, msg);
 const idOpcional = z.string().max(64).optional().nullable();
 
-export const parcelasSchema = z.array(z.object({ vencimento: diaCampo("Informe o vencimento da parcela."), valor: z.number().finite().nonnegative("A parcela não pode ser negativa.") }))
+export const parcelasSchema = z.array(z.object({ vencimento: diaCampo("Informe o vencimento da parcela."), valor: z.number().finite().nonnegative("A parcela não pode ser negativa. Informe zero ou mais.") }))
   .max(MAX_PARCELAS, `No máximo ${MAX_PARCELAS} parcelas.`);
 export const FORMAS_PAGAMENTO = Object.keys(LABELS_FORMA_PAGAMENTO) as [string, ...string[]];
 
@@ -195,7 +195,7 @@ export const camposCompra = {
   /** Repetir compra: cria o pedido recorrente com estes itens */
   repetir: z.object({
     frequencia: z.enum(["SEMANAL", "QUINZENAL", "MENSAL"]), intervalo: z.number().int().min(1, "De 1 a 12.").max(12, "De 1 a 12."),
-    proximaEm: diaCampo("Informe a próxima data."), fimEm: diaCampo("Data inválida.").optional().nullable(),
+    proximaEm: diaCampo("Informe a próxima data."), fimEm: diaCampo("Data inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   }).optional().nullable(),
 };
 
@@ -228,7 +228,7 @@ export function faltaNaCompra(d: {
   if (d.movimento === "PEDIDO" && !d.prazoNecessario) e.prazoNecessario = "Informe a data prevista.";
   if (compra) {
     if (!d.dataRecebimento) e.dataRecebimento = "Informe a data de recebimento.";
-    else if (d.dataRecebimento > hoje) e.dataRecebimento = "A data de recebimento não pode ser depois de hoje.";
+    else if (d.dataRecebimento > hoje) e.dataRecebimento = "A data de recebimento não pode ser depois de hoje. Informe hoje ou um dia anterior.";
   }
   const { itens, total } = totaisDaCompra(d.itens, d.custos);
   if (d.custos.desconto > cent(itens + d.custos.frete + d.custos.seguro + d.custos.impostos + d.custos.outrasDespesas)) e.desconto = "O desconto passou do valor da compra.";
@@ -238,7 +238,7 @@ export function faltaNaCompra(d: {
     if (m) e.parcelas = m;
   }
   if (d.repetir && d.repetir.proximaEm <= hoje) e.proximaEm = "A próxima data precisa ser depois de hoje.";
-  if (d.repetir?.fimEm && d.repetir.fimEm < d.repetir.proximaEm) e.fimEm = "O fim não pode ser antes da próxima data.";
+  if (d.repetir?.fimEm && d.repetir.fimEm < d.repetir.proximaEm) e.fimEm = "O fim não pode ser antes da próxima data. Confira as datas.";
   return e;
 }
 

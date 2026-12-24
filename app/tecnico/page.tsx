@@ -20,7 +20,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { situacaoPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
 import { configDoPerfil, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
-import { configDaLocalizacao } from "@/lib/tecnico/localizacao-modo";
+import { expedienteParaOAparelho } from "@/lib/colaborador/expediente-server";
+import { configDaLocalizacao, rastreiaLocalizacao } from "@/lib/tecnico/localizacao-modo";
 
 export const metadata: Metadata = { title: "Meu dia" };
 
@@ -61,7 +62,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   // O dono que atende em campo: o app tem a volta para o escritório, a cobrança da OS e a ficha dele para corrigir
   const noEscritorio = !ehTecnicoPuro(u.role, u.permissoes);
   const editaFicha = noEscritorio && !!tecnico && pode(u.permissoes, "equipes", "gerenciar", u.role);
-  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro] = await Promise.all([
+  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa] = await Promise.all([
     pode(u.permissoes, "veiculos", "checklist", u.role) ? resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null,
     temModulo(u.empresaId, "qrcodes"),
     // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
@@ -82,9 +83,12 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
         .then((s) => (editaFicha ? { ...s, pixAplica: false } : s)).catch(() => null)
       : null,
     noEscritorio ? temModulo(u.empresaId, "financeiro") : false,
+    temModulo(u.empresaId, "frivoIa"),
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
+  // Fora do expediente o app não lê a localização: a jornada vai com a página (só no Acompanhar)
+  const expediente = tecnico && rastreiaLocalizacao(configApp, comMapa) ? await expedienteParaOAparelho(u.empresaId, tecnico.id).catch(() => null) : null;
   // P-05: o equipamento em campo segue a permissão do perfil (a configuração da empresa decide se o app oferece)
   const permEquip = permissaoEquipamento(u.permissoes, u.role);
   return (
@@ -107,13 +111,14 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
             assinaturaPendente: u.assinaturaBloqueada === true,
-            avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
+            avatar, desempenho: noDesempenho, qrcodes, conversa, estoque, perguntar: comIa && !!tecnico,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
             escritorio: noEscritorio
               ? { cobrar: comFinanceiro && pode(u.permissoes, "financeiro", "contasReceber", u.role), ficha: editaFicha ? `/colaboradores/${tecnico!.id}/editar` : null }
               : null,
             entrouEm: u.entrouEm ?? null,
+            expediente,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),
           }}

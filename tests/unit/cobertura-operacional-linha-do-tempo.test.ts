@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { esquecerFiltrosDoDia } from "@/components/listagem/usar-filtros-do-dia";
 import type { AtividadeDoDia, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,7 +49,7 @@ async function escolher(rotulo: string, valor: string) {
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
-beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); window.localStorage.clear(); });
+beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); window.localStorage.clear(); esquecerFiltrosDoDia(); });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
 describe("VO-12 — total da Linha do tempo", () => {

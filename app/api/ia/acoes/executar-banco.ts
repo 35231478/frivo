@@ -17,7 +17,7 @@ import { POST as desfazerRota } from "@/app/api/financeiro/conciliacao/[itemId]/
  * Frivo IA, tarefas pelo chat (grupo 4): o Confirmar da transferência e do extrato do banco. Cada tipo chama a rota da
  * tela (permissão, regras, travas e histórico são os dela); aqui só se monta o pedido e a frase do que foi feito.
  */
-export type Execucao = { ok: true; feito: FeitoIA; registro: string } | { ok: false; erro: string; status: number };
+export type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[] } | { ok: false; erro: string; status: number };
 export interface AjudaGrupo4 {
   pedido: (caminho: string, dados: unknown) => NextRequest;
   /** O formulário da tela com o arquivo anexado no cartão (null: a pessoa não anexou) */
@@ -63,7 +63,7 @@ export async function executarBanco(c: ConteudoProposta, ctx: ContextoIA, a: Aju
     const j = await r.json() as { feitos: string[]; falhas: { itemId: string; erro: string }[] };
     if (!j.feitos.length) return { ok: false, erro: j.falhas[0]?.erro ?? "Nada foi conciliado.", status: 409 };
     const motivos = [...new Set(j.falhas.map((f) => f.erro))].slice(0, 2).join(" ");
-    return { ok: true, feito: { texto: `${plural(j.feitos.length, "lançamento conciliado", "lançamentos conciliados")}.${j.falhas.length ? ` ${plural(j.falhas.length, "ficou", "ficaram")} de fora. ${motivos}` : ""}`, href }, registro: j.feitos.join(",").slice(0, 200) };
+    return { ok: true, feito: { texto: `${plural(j.feitos.length, "lançamento conciliado", "lançamentos conciliados")}.${j.falhas.length ? ` ${plural(j.falhas.length, "ficou", "ficaram")} de fora. ${motivos}` : ""}`, href }, registro: j.feitos.join(",").slice(0, 200), ids: j.feitos };
   }
   if (c.tipo === "lancar_extrato") {
     const itemId = String(d.itemId);

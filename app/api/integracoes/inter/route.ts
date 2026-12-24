@@ -10,6 +10,7 @@ import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { situacaoBoletoDaIntegracao } from "@/lib/financeiro/contas-bancarias-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { deveRegistrarAvisoNoBanco, faltasParaRegistrarAviso } from "@/lib/financeiro/inter-cobranca";
+import { faltasDoInter, juntar } from "@/lib/bancos/registro";
 import { situacaoDoInter } from "@/lib/bancos/situacao-server";
 import { CODIGO_INTER as COMPE_INTER } from "@/lib/financeiro/bancos";
 
@@ -92,6 +93,16 @@ export async function PUT(req: NextRequest) {
     if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada." }, { status: 404 });
     if (!conta.ativo) return NextResponse.json({ erro: "Conta inativa não recebe boleto: reative antes." }, { status: 400 });
     if (conta.codigoBanco !== COMPE_INTER) return NextResponse.json({ erro: "Escolha uma conta do Banco Inter (077)." }, { status: 400 });
+  }
+
+  // Ligar só com tudo preenchido (o que falta, pelo nome), como no Itaú
+  if (d.ativo === true) {
+    const faltas = faltasDoInter({
+      clientId: d.clientId ?? atual?.clientId, temSecret: !!(d.clientSecret || atual?.clientSecret),
+      temCertificado: !!(d.certificado || atual?.certificado), temChave: !!(d.chavePrivada || atual?.chavePrivada),
+      contaCorrente: d.contaCorrente ?? atual?.contaCorrente,
+    });
+    if (faltas.length) return NextResponse.json({ erro: `Para ligar, falta ${juntar(faltas)}.` }, { status: 400 });
   }
 
   // Certificado ilegível, vencido ou com a chave de outro par: recusa já no envio (antes, só falhava no banco)

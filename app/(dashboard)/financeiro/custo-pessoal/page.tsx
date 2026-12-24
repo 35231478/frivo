@@ -14,6 +14,8 @@ import { AVISO_GESTAO, FUNCOES_CUSTO_HORA, REGIME_LABEL, competenciaDe, rotuloCo
 import { FecharMes } from "@/components/folha/fechar-mes";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl } from "@/components/listagem/lista-url";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
@@ -70,7 +72,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
   return (
     <div className="space-y-6">
-      <CabecalhoRelatorio id="custo-pessoal" titulo="Custo de pessoal" ajuda={AJUDA}
+      <CabecalhoRelatorio id="custo-pessoal" cartaoUnico={false} titulo="Custo de pessoal" ajuda={AJUDA}
         sub={<span className="inline-block first-letter:uppercase">{rotuloCompetencia(competencia, true)} · folha estimada com encargos e benefícios</span>}
         acoes={<>
           {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
@@ -168,10 +170,10 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
       {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular; busca no padrão das listas */}
       <ListaUrl chave="custo-pessoal" paramBusca="q" qAtual={busca}>
-      <div className="space-y-3">
-      <div className="sm:max-w-sm" data-busca-custo-pessoal><BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" /></div>
+      <PainelDaLista>
+      <div className="p-3" data-busca-custo-pessoal><LinhaPesquisa busca={<BuscaSimplesUrl placeholder="Colaborador, função ou equipe" rotulo="Pesquisar colaborador" />} /></div>
       <ConteudoUrl>
-      <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-colaboradores">
+      <section className="overflow-hidden" aria-labelledby="titulo-colaboradores">
         <h2 id="titulo-colaboradores" className="sr-only">Por colaborador</h2>
         {naLista.length === 0 ? (
           busca ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum colaborador ativo." texto="O cadastro fica em Equipes › Colaboradores; a planilha entra em Importar." />
@@ -274,7 +276,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
         )}
       </section>
       </ConteudoUrl>
-      </div>
+      </PainelDaLista>
       </ListaUrl>
     </div>
   );

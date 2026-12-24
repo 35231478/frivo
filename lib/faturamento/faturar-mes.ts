@@ -65,6 +65,10 @@ export function ultimaAoLigar(dia: number, ultima: string | null, agora: Date = 
   return ultima === chave || hoje > dia ? chave : chaveCompetencia(competenciaVizinha(comp, -1));
 }
 
+/** Ligar (ou trocar para) este dia agora só gera no mês que vem? O dia já passou, ou a competência já saiu. O dia 0 sempre passou. */
+export const soGeraNoMesQueVem = (dia: number, ultima: string | null, agora: Date = new Date()): boolean =>
+  ultimaAoLigar(dia, ultima, agora) === ultimaAoLigar(0, null, agora);
+
 /** FX-22: a rodada que marcou a competência e parou no meio (sem resumo) é retomada depois desta folga */
 export const FOLGA_RETOMADA_MS = 60 * 60 * 1000;
 export function rodadaInterrompida(c: { ultima: string | null; em: Date | null; resumo: ResumoAutomatico | null }, agora: Date = new Date()): Competencia | null {

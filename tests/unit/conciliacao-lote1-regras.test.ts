@@ -1,9 +1,9 @@
 /** Conciliação como no Conta Azul, lote 1 — as regras puras da barra, do Pesquisar lançamento e do Revisar valores */
 import { describe, expect, it } from "vitest";
 import {
-  aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, textoSelecionados, type ItemSelecao,
+  aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, textoQueSeRepete, textoSelecionados, type ItemSelecao,
 } from "@/lib/financeiro/conciliacao-selecao";
-import { baixaRevisada, contaDaRevisao, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
+import { baixaRevisada, contaDaRevisao, formaEscolhida, formasDaDiferenca, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
 import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, foraPelaPesquisa, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
 import type { CandidatoFrivo, LinhaBanco } from "@/lib/financeiro/conciliacao";
 
@@ -12,10 +12,27 @@ const cand = (x: Partial<CandidatoFrivo>): CandidatoFrivo => ({
   chave: "cr:c1", origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: "2026-12-05", valor: 100, descricao: "Serviço", nome: "João", numero: "R-1", href: "", contaBancariaId: "c1", ...x,
 });
 
+describe("a regra que nasce da linha", () => {
+  it("fica com o trecho seguido que se repete, sem número, data nem mês", () => {
+    expect(textoQueSeRepete("TARIFA PACOTE SERVICOS 02/2027")).toBe("TARIFA PACOTE SERVICOS");
+    expect(textoQueSeRepete("DEB 1234 CESTA RELACIONAMENTO FEV")).toBe("CESTA RELACIONAMENTO");
+    expect(textoQueSeRepete("Tarifa, cesta mensal")).toBe("cesta mensal");
+    expect(textoQueSeRepete("0012 34")).toBe("0012 34");
+  });
+  it("leva o que a pessoa já preencheu; a descrição que veio do banco não vai", () => {
+    const l = linha(-49.9, { descricao: "TARIFA PACOTE 02/2027" });
+    const r = { ...rascunhoInicial(l, null), categoriaId: "catT" };
+    expect(regraDaLinha(l, r)).toMatchObject({ nome: "Tarifa pacote", tipo: "DESPESA", descricao: "", categoriaId: "catT", conciliar: true, condicoes: [{ campo: "DESCRICAO", operador: "CONTEM", valor: "TARIFA PACOTE" }] });
+    expect(regraDaLinha(linha(3), { ...r, descricao: "Rendimento" })).toMatchObject({ tipo: "RECEITA", descricao: "Rendimento" });
+  });
+});
+
 describe("barra de seleção", () => {
-  it("o grau: mesma data é Encontramos; outra data é Quase lá", () => {
-    expect(grauDoPar({ dia: "2026-12-05" }, { dia: "2026-12-05" })).toBe("ENCONTRAMOS");
-    expect(grauDoPar({ dia: "2026-12-05" }, { dia: "2026-12-07" })).toBe("QUASE_LA");
+  it("o grau: mesma data é Encontramos; outra data ou o nome de outra pessoa é Quase lá", () => {
+    expect(grauDoPar(linha(100), cand({}))).toBe("ENCONTRAMOS");
+    expect(grauDoPar(linha(100), cand({ dia: "2026-12-07" }))).toBe("QUASE_LA");
+    expect(grauDoPar(linha(100), cand({ nome: "Loja Moda Centro" }))).toBe("QUASE_LA");
+    expect(grauDoPar(linha(100, { descricao: "DEPOSITO" }), cand({ nome: "Loja Moda Centro" }))).toBe("ENCONTRAMOS");
   });
   it("cada opção do menu escolhe as linhas dela", () => {
     const itens: ItemSelecao[] = [{ id: "a", grau: "ENCONTRAMOS", sugestao: false }, { id: "b", grau: "QUASE_LA", sugestao: false }, { id: "c", grau: null, sugestao: true }, { id: "d", grau: null, sugestao: false }];
@@ -65,6 +82,37 @@ describe("Revisar valores", () => {
   it("com uma conta só, a diferença já vem preenchida", () => {
     expect(revisaoInicial(linha(105), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, juros: 5 });
     expect(revisaoInicial(linha(90), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, parcial: 90 });
+  });
+  it("o boleto creditado líquido abre na tarifa; faltando centavos, no desconto", () => {
+    const tarifa = { ...REVISAO_VAZIA, tarifa: 2 };
+    expect(revisaoInicial(linha(98, { descricao: "LIQ COBRANCA FARMACIA" }), [cand({})])["cr:c1"]).toEqual(tarifa);
+    expect(revisaoInicial(linha(98), [cand({ boletoEmitidoContaId: "c1" })])["cr:c1"]).toEqual(tarifa);
+    expect(revisaoInicial(linha(98), [cand({ chave: "r:1", origem: "RECEBIMENTO" })])).toEqual({ "r:1": tarifa });
+    expect(revisaoInicial(linha(99.98), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, desconto: 0.02 });
+    expect(revisaoInicial(linha(-98, { descricao: "PAG BOLETO" }), [cand({ chave: "cp:1", origem: "PAGAR_ABERTA", tipo: "SAIDA" })])["cp:1"]).toEqual({ ...REVISAO_VAZIA, parcial: 98 });
+  });
+  it("as formas de lançar a diferença: cada uma fecha a conta sozinha", () => {
+    const campos = (l: LinhaBanco, e: CandidatoFrivo[]) => {
+      const f = formasDaDiferenca(l, e);
+      for (const x of f) { expect(contaDaRevisao(l, e, x.revisoes)).toMatchObject({ diferenca: 0, fecha: true }); expect(formaEscolhida(f, x.revisoes)).toBe(x.campo); }
+      return f.map((x) => x.campo);
+    };
+    const recebido = cand({ chave: "r:1", origem: "RECEBIMENTO" }), aPagar = cand({ chave: "cp:1", origem: "PAGAR_ABERTA", tipo: "SAIDA" });
+    expect(campos(linha(98), [cand({})])).toEqual(["tarifa", "desconto", "parcial"]);
+    expect(campos(linha(98), [cand({ boletoEmitidoContaId: "c1" })])).toEqual(["tarifa", "desconto"]);
+    expect(campos(linha(105), [cand({})])).toEqual(["juros", "multa"]);
+    expect(campos(linha(98), [recebido])).toEqual(["tarifa"]);
+    expect(campos(linha(98), [{ ...recebido, tarifa: 1 }])).toEqual([]);
+    expect(campos(linha(105), [recebido])).toEqual([]);
+    expect(campos(linha(-98), [aPagar])).toEqual(["desconto", "parcial"]);
+    expect(campos(linha(100), [cand({})])).toEqual([]);
+    expect(formaEscolhida(formasDaDiferenca(linha(98), [cand({})]), { "cr:c1": { ...REVISAO_VAZIA, tarifa: 1, desconto: 1 } })).toBeNull();
+  });
+  it("um crédito de vários boletos divide a tarifa por igual, no centavo", () => {
+    const tres = [cand({}), cand({ chave: "cr:c2" }), cand({ chave: "r:3", origem: "RECEBIMENTO" })];
+    const [f] = formasDaDiferenca(linha(292.99), tres);
+    expect(tres.map((c) => f.revisoes[c.chave].tarifa)).toEqual([2.34, 2.34, 2.33]);
+    expect(formasDaDiferenca(linha(1), [cand({ valor: 2 }), cand({ chave: "cr:c2", valor: 200 })])).toEqual([]);
   });
 });
 

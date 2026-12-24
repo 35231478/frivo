@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { kitsDosProdutos } from "@/lib/produtos/kit-server";
 import { arred, custoMedioMovel, type EntradaComCusto } from "@/lib/estoque/regras";
@@ -61,6 +61,38 @@ export function entradasPorProduto<M extends { produtoId: string; tipo: string; 
   return entradas;
 }
 
+type OpcoesCusto = { excetoNotaId?: string; antesDe?: Date | null };
+interface LancamentoDoCusto { produtoId: string; tipo: string; quantidade: unknown; custoUnitario: unknown; saldoApos: unknown }
+
+/** Os LANCAMENTOS_DO_CUSTO_MEDIO dos produtos, na ordem do razão */
+export const lancamentosDoCusto = (empresaId: string, ids: string[], db: Prisma.TransactionClient | typeof prisma, o: OpcoesCusto): Promise<LancamentoDoCusto[]> =>
+  db.movimentacaoEstoque.findMany({
+    where: {
+      empresaId, produtoId: { in: ids },
+      AND: [{ OR: LANCAMENTOS_DO_CUSTO_MEDIO }, foraDe(o.excetoNotaId ? [o.excetoNotaId] : [])],
+      ...(o.antesDe && { data: { lt: o.antesDe } }),
+    },
+    orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
+    select: { produtoId: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
+  });
+
+/** Acima de uma página de produtos (os relatórios e o valor em estoque leem todos), a leitura é direta */
+const LEITURA_DIRETA_ACIMA_DE = 200;
+/**
+ * A mesma leitura direto no banco: a média precisa do razão inteiro e, com cinco anos, montar 40 mil linhas pelo Prisma
+ * levava 0,9 s em toda tela de estoque. A igualdade das duas é provada em tests/unit/consultas-5-anos-pg.test.ts.
+ */
+export const lancamentosDiretos = (empresaId: string, ids: string[], db: Prisma.TransactionClient | typeof prisma, o: OpcoesCusto): Promise<LancamentoDoCusto[]> =>
+  db.$queryRaw<LancamentoDoCusto[]>`
+    SELECT produto_id AS "produtoId", tipo::text AS tipo, quantidade::float8 AS quantidade, custo_unitario::float8 AS "custoUnitario", saldo_apos::float8 AS "saldoApos"
+      FROM movimentacoes_estoque
+     WHERE empresa_id = ${empresaId} AND produto_id = ANY(${ids}::text[])
+       AND (tipo IN ('RESERVA', 'DEVOLUCAO') OR (custo_unitario IS NOT NULL AND (
+             (tipo = 'ENTRADA' AND quantidade > 0) OR (tipo = 'AJUSTE' AND origem = 'AJUSTE' AND quantidade = 0) OR (tipo = 'SAIDA' AND origem = 'COMPRA' AND quantidade < 0))))
+       ${o.excetoNotaId ? Prisma.sql`AND ref_id IS DISTINCT FROM ${o.excetoNotaId}` : Prisma.empty}
+       ${o.antesDe ? Prisma.sql`AND data < ${o.antesDe}` : Prisma.empty}
+     ORDER BY data, criado_em, id`;
+
 /**
  * CUSTO MÉDIO de cada produto (regra em lib/estoque/regras › custoMedioMovel), em LOTE: uma consulta só para todos os
  * produtos (a página da lista), com as ENTRADAS que têm custo, na ordem do razão. Produto sem entrada com custo fica fora
@@ -75,20 +107,12 @@ export function entradasPorProduto<M extends { produtoId: string; tipo: string; 
  */
 export async function custosMedios(
   empresaId: string, produtoIds: string[], db: Prisma.TransactionClient | typeof prisma = prisma,
-  opcoes: { excetoNotaId?: string; antesDe?: Date | null } = {},
+  opcoes: OpcoesCusto = {},
 ): Promise<Map<string, number>> {
   const ids = [...new Set(produtoIds)];
   const medios = new Map<string, number>();
   if (!ids.length) return medios;
-  const movs = await db.movimentacaoEstoque.findMany({
-    where: {
-      empresaId, produtoId: { in: ids },
-      AND: [{ OR: LANCAMENTOS_DO_CUSTO_MEDIO }, foraDe(opcoes.excetoNotaId ? [opcoes.excetoNotaId] : [])],
-      ...(opcoes.antesDe && { data: { lt: opcoes.antesDe } }),
-    },
-    orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-    select: { produtoId: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
-  });
+  const movs = await (ids.length > LEITURA_DIRETA_ACIMA_DE ? lancamentosDiretos : lancamentosDoCusto)(empresaId, ids, db, opcoes);
   for (const [produtoId, entradas] of entradasPorProduto(movs)) {
     const medio = custoMedioMovel(entradas);
     if (medio != null) medios.set(produtoId, medio);

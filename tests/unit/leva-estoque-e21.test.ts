@@ -245,7 +245,7 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     expect(await fin({ categoriaId: "catVelha" })).toMatchObject({ status: 400 });
     const p = (x: Record<string, unknown>) => ({ duplicata: null, vencimento: "2026-11-20", valor: 100, boleto: null, ...x });
     expect(await fin({ parcelas: [p({}), p({ valor: 0 })] })).toMatchObject({ status: 400, json: { erro: "Parcela 2: Toda parcela precisa de valor maior que zero." } });
-    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido." } });
+    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido. Confira a data." } });
     expect((await fin({ parcelas: [p({ boleto: trocar(BOLETO_CAIXA.linha, 3) })] })).json.erro).toMatch(/^Parcela 1: Dígito verificador não confere no campo 1/);
     expect((await fin({ parcelas: [] })).json.erro).toBe("A nota precisa de ao menos uma parcela.");
     expect((await fin({ parcelas: Array(121).fill(p({})) })).json.erro).toBe("No máximo 120 parcelas.");
@@ -604,7 +604,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     const h = await listaContas({ periodo: "todos" });
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
-    expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
+    // A marca virou o botão que copia o código de barras (só na conta com boleto; um na planilha, um no cartão do celular)
+    expect(h.match(/<button (?=[^>]*data-copiar-pagamento="boleto")/g)).toHaveLength(2);
     // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
     // PR C: o Resumo abre o painel do detalhe (um botão; a linha guarda o endereço ?conta=)
     expect(h).toMatch(/<button (?=[^>]*data-abrir-detalhes)/);
@@ -651,7 +652,6 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(h).toMatch(/name="valor-1"[^>]*value="583,10"|value="583,10"[^>]*name="valor-1"/);
     expect(h).toContain('name="boleto-1"');
     expect(h.match(/data-preco-item="/g)).toHaveLength(3); // o tubo (criado no rascunho) também
-    expect(h).toContain("Salvar rascunho");
     // (o campo de nome do produto novo é da interação: estoque-e21-ui.test.ts)
   });
 

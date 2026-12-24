@@ -32,6 +32,7 @@ import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Con
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 
 export type EquipLinha = {
   id: string;
@@ -236,12 +237,11 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
   ];
   const cadastro = [{ value: "semExterna", label: "Sem unidade externa" }, { value: "etiqueta", label: "Falta nº de série, marca ou modelo" }];
   const valorCadastro = f.semExterna ? "semExterna" : f.etiquetaAConfirmar ? "etiqueta" : "";
-  const rotuloDe = (ops: OpcaoBusca[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";
   return [
     {
       id: "cliente", label: "Cliente", params: ["cliente"],
-      etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, f.cliente)}`,
+      etiqueta: () => etiquetaDeCadastro("Cliente", f.cliente, opcoes.clientes),
       render: () => (
         <FiltroBusca valor={f.cliente} onChange={(v) => navegar({ cliente: v || null, unidade: null, setor: null })} opcoes={opcoes.clientes} rotulo="Cliente" vazio="Todos os clientes" param="cliente" />
       ),
@@ -249,7 +249,7 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     // A unidade depende do cliente: o filtro só aparece depois de escolher um
     ...(f.cliente || f.unidade ? [{
       id: "unidade", label: "Local", params: ["unidade"],
-      etiqueta: () => `Local: ${rotuloDe(opcoes.unidades, f.unidade)}`,
+      etiqueta: () => etiquetaDeCadastro("Local", f.unidade, opcoes.unidades),
       render: () => (
         <FiltroBusca valor={f.unidade} onChange={(v) => navegar({ unidade: v || null, setor: null })} opcoes={opcoes.unidades} rotulo="Local" vazio="Todos os locais" param="unidade" />
       ),
@@ -260,11 +260,11 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     },
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
-      etiqueta: () => `Tipo: ${f.tipos.map((t) => rotuloDe(opcoes.tipos, t)).join(", ")}`,
+      etiqueta: () => etiquetaDeOpcao("Tipo", f.tipos.join(","), opcoes.tipos),
       render: () => <CaixasEscolhas rotulo="Tipo" opcoes={opcoes.tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} icone={(v) => <TipoIcone tipo={v} tamanho="sm" className="w-6 h-6" />} />,
     },
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Status", params: ["status"], etiqueta: () => etiquetaDeOpcao("Status", f.status, ROTULO_STATUS),
       render: () => (
         <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null })} vazio="Ativos" rotulo="Status" className={largo}
           opcoes={[{ value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
@@ -273,26 +273,26 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     // Situação atual: a do último atendimento (lib/equipamento/situacao-atual)
     ...(usaSituacao || f.situacao ? [{
       id: "situacao", label: "Situação", params: ["situacao"],
-      etiqueta: () => `Situação: ${f.situacao ? ROTULO_FILTRO_SITUACAO[f.situacao] : ""}`,
+      etiqueta: () => etiquetaDeOpcao("Situação", f.situacao, ROTULO_FILTRO_SITUACAO),
       render: () => (
         <SelectFiltro valor={f.situacao} onChange={(v) => navegar({ situacao: v || null })} vazio="Situação: todas" rotulo="Situação" className={largo}
           opcoes={FILTROS_SITUACAO.map((x) => ({ value: x, label: ROTULO_FILTRO_SITUACAO[x] }))} />
       ),
     } satisfies FiltroDef] : []),
     {
-      id: "garantia", label: "Garantia", params: ["garantia"], etiqueta: () => `Garantia: ${rotuloDe(garantias, f.garantia)}`,
+      id: "garantia", label: "Garantia", params: ["garantia"], etiqueta: () => etiquetaDeOpcao("Garantia", f.garantia, garantias),
       render: () => <SelectFiltro valor={f.garantia} onChange={(v) => navegar({ garantia: v || null })} vazio="Todas" rotulo="Garantia" className={largo} opcoes={garantias} />,
     },
     // A24/A30: o que falta conferir no cadastro (a interna sem a externa; série, marca ou modelo a confirmar)
     {
-      id: "cadastro", label: "Cadastro", params: ["semExterna", "etiqueta"], etiqueta: () => `Cadastro: ${rotuloDe(cadastro, valorCadastro)}`,
+      id: "cadastro", label: "Cadastro", params: ["semExterna", "etiqueta"], etiqueta: () => etiquetaDeOpcao("Cadastro", valorCadastro, cadastro),
       render: () => (
         <SelectFiltro valor={valorCadastro} rotulo="Cadastro" className={largo} vazio="Todos" opcoes={cadastro}
           onChange={(v) => navegar({ semExterna: v === "semExterna" ? "1" : null, etiqueta: v === "etiqueta" ? "1" : null })} />
       ),
     },
     ...(temQr ? [{
-      id: "qr", label: "QR Code", params: ["qr"], etiqueta: () => `QR: ${ROTULO_QR[f.qr] ?? f.qr}`,
+      id: "qr", label: "QR Code", params: ["qr"], etiqueta: () => etiquetaDeOpcao("QR", f.qr, ROTULO_QR),
       render: () => <SelectFiltro valor={f.qr} onChange={(v) => navegar({ qr: v || null })} vazio="Todos" rotulo="QR Code" className={largo} opcoes={[{ value: "com", label: "Com QR" }, { value: "sem", label: "Sem QR" }]} />,
     } satisfies FiltroDef] : []),
     {

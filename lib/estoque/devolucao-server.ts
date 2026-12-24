@@ -143,3 +143,25 @@ export async function respostaPortaoPrestacao(empresaId: string, osId: string, a
   if (!p.bloqueia) return null;
   return NextResponse.json({ erro: `Para ${acao}, falta: ${p.texto}.`, materiais: p.texto }, { status: 422 });
 }
+
+/** Os Portões 2/3 para muitas OS de uma vez (Faturar o mês): o que falta em cada OS travada; a que não está no mapa segue */
+export async function travasFaturarPrestacao(empresaId: string, osIds: string[]): Promise<Map<string, string>> {
+  const saida = new Map<string, string>();
+  const unicos = [...new Set(osIds)];
+  if (!unicos.length) return saida;
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true } });
+  if (!cfg?.osExigirPrestacaoMaterial) return saida;
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const materiais = await prisma.osMaterial.findMany({
+      where: { ordemServicoId: { in: unicos.slice(i, i + 5000) }, ordemServico: { empresaId, status: { not: "CANCELADA" } }, quantidade: { gt: 0 }, produtoId: { not: null }, estadoSeparacao: { in: ["SEPARADO", "CONSUMIDO"] } },
+      select: { ...SELECT, ordemServicoId: true }, orderBy: { ordem: "asc" },
+    });
+    const porOs = new Map<string, typeof materiais>();
+    for (const m of materiais) porOs.set(m.ordemServicoId, [...(porOs.get(m.ordemServicoId) ?? []), m]);
+    for (const [id, lista] of porOs) {
+      const texto = textoPortaoPrestacao(lista.map(paraSeparavel));
+      if (texto) saida.set(id, `Para faturar, falta: ${texto}.`);
+    }
+  }
+  return saida;
+}

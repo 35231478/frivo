@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { camposVeiculoDespesa, textoLitros } from "@/lib/execucao/veiculo-despesa";
 
 export const CATEGORIAS_DESPESA = [
   { id: "COMBUSTIVEL", nome: "Combustível" },
@@ -96,6 +97,8 @@ const camposDespesa = {
   /** Paga pela empresa: dinheiro ou cartão (o app de antes não manda: o escritório escolhe a conta na aprovação) */
   meio: z.enum(MEIOS_DESPESA).optional(),
   descricao: z.string().trim().max(DESCRICAO_MAX).optional(),
+  /** Os litros (só no combustível) e o veículo da despesa: lib/execucao/veiculo-despesa */
+  ...camposVeiculoDespesa,
   foto: z.string().min(30, "Tire a foto do cupom.").startsWith("data:image/", "Tire a foto do cupom."),
 };
 /** REEMBOLSO: a foto é obrigatória por padrão; a empresa pode liberar (política "exige foto"). O servidor confere. */
@@ -127,7 +130,7 @@ export const despesaEscritorioSchema = z.object({
   categoria: camposDespesa.categoria, valor: camposDespesa.valor, data: camposDespesa.data, pagamento: camposDespesa.pagamento,
   /** "Quem pagou: Empresa" — a conta ou o cartão que pagou (vira a sugerida na aprovação) */
   contaBancariaId: z.string().min(1).max(64).optional(),
-  descricao: camposDespesa.descricao, foto: fotoOpcional,
+  descricao: camposDespesa.descricao, foto: fotoOpcional, ...camposVeiculoDespesa,
 }).strict().refine(outrosDescrita, MSG_OUTROS);
 export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
 
@@ -155,7 +158,8 @@ export const avisoDaExclusao = (semSinal: boolean) => (semSinal ? "Exclusão gua
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
-type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null };
+type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null;
+  litros?: number | null; /** A placa */ veiculo?: string | null };
 /** D7 — a trilha da correção: o que mudou, "campo: antes → depois" (a foto, só "trocada"). Nada mudou = []. */
 export function mudancasDaDespesa(antes: CamposComparados, depois: CamposComparados, fotoTrocada = false): string[] {
   const m: string[] = [];
@@ -166,12 +170,14 @@ export function mudancasDaDespesa(antes: CamposComparados, depois: CamposCompara
   if (pa !== pd) m.push(`Pagamento: ${pa} → ${pd}`);
   const da = (antes.descricao ?? "").trim(), dd = (depois.descricao ?? "").trim();
   if (da !== dd) m.push(`Descrição: ${da ? `“${da}”` : "(sem)"} → ${dd ? `“${dd}”` : "(sem)"}`);
+  if ((antes.litros ?? null) !== (depois.litros ?? null)) m.push(`Litros: ${antes.litros ? textoLitros(antes.litros) : "(sem)"} → ${depois.litros ? textoLitros(depois.litros) : "(sem)"}`);
+  if ((antes.veiculo ?? null) !== (depois.veiculo ?? null)) m.push(`Veículo: ${antes.veiculo ?? "(sem)"} → ${depois.veiculo ?? "(sem)"}`);
   if (fotoTrocada) m.push("Foto do cupom trocada");
   return m;
 }
 /** D7 — o que a despesa excluída era (fica na trilha) */
 export function resumoDaDespesa(d: CamposComparados): string {
-  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
+  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), d.litros ? textoLitros(d.litros) : null, d.veiculo ?? null, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
 }
 /**
  * D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar).
@@ -298,6 +304,8 @@ export interface DespesaTela {
   /** Paga pela empresa: dinheiro ou cartão (null: do bolso, ou de antes da escolha) */
   meio?: MeioDespesa | null;
   descricao: string | null; osNumero: string | null; situacao: SituacaoDespesa; motivoRecusa: string | null;
+  /** Os litros do combustível e o veículo da despesa (`veiculo` = a placa). Ausentes: a cópia guardada é de antes */
+  litros?: number | null; veiculoId?: string | null; veiculo?: string | null;
   /** Gravada no aparelho, ainda não enviada (a foto é a local) */
   pendente?: boolean; fotoLocal?: string;
   /** O servidor recusou o envio (fica no aparelho, com o motivo, até o técnico ver na fila) */

@@ -244,3 +244,20 @@ describe("a barra genérica sem a prévia (as outras listas) continua igual", ()
     expect(confirmar().disabled).toBe(false);
   });
 });
+
+describe("milhares de etiquetas (cinco anos de dados)", () => {
+  it("a tela desenha 50 de cada vez; a contagem e a busca valem para todas", async () => {
+    const { QrcodesClient } = await import("@/app/(dashboard)/qrcodes/qrcodes-client");
+    const muitas = Array.from({ length: 1230 }, (_, i) => linha(`m${i}`, `QR-${1000 + i}`, "ativo", `Split ${i}`));
+    await montar(createElement(QrcodesClient, { lista: muitas, equipamentosLivres: [], proximoCodigo: "QR-9999" } as any), GERENCIA);
+    expect(txt($("[data-contagem-qr]"))).toBe("1230 de 1230");
+    expect($$("[data-qr]")).toHaveLength(50);
+    expect(txt($("[data-ver-mais-lote]"))).toBe("Mostrando 50 de 1230Ver mais 50");
+    await clicar($("[data-ver-mais]"));
+    expect($$("[data-qr]")).toHaveLength(100);
+    // A última etiqueta, longe do primeiro lote, aparece pela busca
+    await digitar($('input[type="search"], input[placeholder*="quisar"], input[aria-label*="quisar"]'), "QR-2229");
+    expect($$("[data-qr]").map((e) => e.getAttribute("data-qr"))).toEqual(["m1229"]);
+    expect($("[data-ver-mais-lote]")).toBeNull();
+  });
+});

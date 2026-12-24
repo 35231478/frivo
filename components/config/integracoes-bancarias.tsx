@@ -16,7 +16,7 @@ import { quandoFoi } from "@/components/config/bancos/quando-foi";
 import type { CartaoBanco } from "@/lib/bancos/situacao-server";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
 
-const AMBIENTE = { SANDBOX: "Sandbox", PRODUCAO: "Produção" } as const;
+const AMBIENTE = { SANDBOX: "Teste", PRODUCAO: "Produção" } as const;
 
 /**
  * Configurações › Integrações bancárias: um cartão por banco que emite boleto (lib/bancos/registro), com a situação
@@ -36,7 +36,7 @@ export function IntegracoesBancarias() {
       const r = await fetch("/api/integracoes/bancos");
       if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar as integrações bancárias. Tente de novo.")); return; }
       setBancos((await r.json()).bancos ?? []);
-    } catch { setErroCarga("Sem conexão ao carregar as integrações bancárias."); }
+    } catch { setErroCarga("Sem conexão: as integrações bancárias não foram carregadas. Tente de novo."); }
   }
   useEffect(() => { void carregar(); }, []);
 

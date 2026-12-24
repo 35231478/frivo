@@ -61,7 +61,7 @@ export function GerarCompra({ nota, onFechar }: { nota: NotaRecebidaLinha; onFec
     })) {
       const l = await pedir(`/api/compras/notas/${dados.notaCompraId}/lancar`, { method: "POST", headers: J, body: "{}" });
       if (l.ok) { toast("Nota lançada."); router.refresh(); return; }
-      toast(String(l.dados.erro ?? "Não foi possível lançar a nota."), "erro");
+      toast(String(l.dados.erro ?? "Não foi possível lançar a nota. Tente de novo."), "erro");
     } else {
       toast("Nota de compra criada. Confira os itens e lance.");
     }

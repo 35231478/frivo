@@ -14,6 +14,7 @@
 import type { Prisma } from "@prisma/client";
 import type { prisma } from "@/lib/prisma";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { retirarTarifas } from "@/lib/financeiro/conciliacao-tarifa-server";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 
 type Tx = Prisma.TransactionClient | typeof prisma;
@@ -132,9 +133,10 @@ export async function exigirSemConciliacao(
   return linhas;
 }
 
-/** Desfaz a conciliação de uma linha do banco inteira (trava a linha): as ligações ficam guardadas como desfeitas */
+/** Desfaz a conciliação de uma linha do banco inteira (trava a linha): as ligações ficam guardadas como desfeitas, e a tarifa que ela lançou sai */
 export async function desfazerLinha(tx: Tx, empresaId: string, itemId: string, usuarioId: string | null, agora = new Date()) {
   await tx.$queryRaw`SELECT id FROM extrato_itens WHERE id = ${itemId} AND empresa_id = ${empresaId} FOR UPDATE`;
+  await retirarTarifas(tx, empresaId, itemId, usuarioId);
   const r = await tx.conciliacao.updateMany({ where: { extratoItemId: itemId, empresaId, desfeitaEm: null }, data: { desfeitaEm: agora, desfeitaPorId: usuarioId } });
   await tx.extratoItem.updateMany({ where: { id: itemId, empresaId, situacao: "CONCILIADO" }, data: { situacao: "PENDENTE" } });
   return r.count;

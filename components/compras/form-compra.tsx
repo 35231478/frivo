@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -270,7 +271,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
           ...d, notaCompraId: daNota ? nota!.id : null, ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null,
         }, "POST", () => aba?.fechar());
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra."); return; }
+      if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra. Tente de novo."); return; }
       if (r.whatsappUrl) aba?.ir(r.whatsappUrl); else aba?.fechar();
       const { falhas } = arquivos.length ? await enviarAnexos(r.id, arquivos, "/api/pedidos-compra") : { falhas: [] };
       toast(soMotivo ? "Compra cancelada." : "Compra salva.");
@@ -394,7 +395,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
 
         {!soMotivo && (
           <>
-            <section className={CARD} aria-labelledby="titulo-itens-compra" data-bloco="itens">
+            <section className={CARD} aria-labelledby="titulo-itens-compra" data-bloco="itens" {...LINHAS_TECLADO}>
               <h2 id="titulo-itens-compra" className={TITULO}>Itens da compra</h2>
               {tipo === "PRODUTO" && <SugestoesCompra itens={sugestoes} jaNaLista={(sg) => itens.some((it) => it.produtoId === sg.produtoId)} onUsar={usarSugestao} />}
               <FormField label="Itens" name="itens" rotuloOculto>
@@ -409,7 +410,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
                     const u = it.produtoId ? ultimas[it.produtoId] : undefined;
                     const semRotulo = "lg:[&_label]:sr-only";
                     return (
-                      <div key={it._k} className="border border-surface-border lg:border-0 rounded-lg p-3 lg:p-0" data-item-compra={k + 1}>
+                      <div key={it._k} className="border border-surface-border lg:border-0 rounded-lg p-3 lg:p-0" data-item-compra={k + 1} {...linhaDoTeclado(!!it.produtoId || !!it.descricao.trim())}>
                         <div className={cn("grid grid-cols-2 gap-3 items-start", GRADE[tipo])}>
                           {tipo === "PRODUTO" && (
                             <FormField label="Produto" name={campo("produtoId")} valor={it.produtoId} className={cn("col-span-2 lg:col-span-1 min-w-0", semRotulo)}>
@@ -450,7 +451,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
                   })}
                 </div>
               </FormField>
-              <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline py-1" data-adicionar-item>
+              <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline py-1" data-adicionar-item data-nova-linha>
                 <Plus className="w-4 h-4" /> Adicionar nova linha
               </button>
             </section>

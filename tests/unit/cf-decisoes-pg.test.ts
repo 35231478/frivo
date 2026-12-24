@@ -154,7 +154,7 @@ describe.skipIf(!URL_PG)("CF-02, CF-08 e CF-10 (PostgreSQL real)", () => {
       expect(await desempenho()).toBe(12);
       const zero = await rota("comissoes", "PUT", { quando: "RECEBIMENTO", liquidaImpostos: true, retornoDias: 0 });
       expect(zero.status).toBe(400);
-      expect(zero.json.erro).toBe("Dias do retorno: de 1 a 365.");
+      expect(zero.json.erro).toBe("Prazo do retorno: de 1 a 365 dias.");
       expect(await desempenho()).toBe(12);
     });
 

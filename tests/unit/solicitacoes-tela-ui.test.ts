@@ -56,6 +56,19 @@ describe("Solicitações no padrão do Field", () => {
     expect(nav.refresh).toHaveBeenCalled();
     expect($("[data-solicitacao-aberta]")).toBeNull();
   });
+  it("vindo da conversa do WhatsApp (?aceitar=1): o aceite já está aberto; sem permissão ou já tratada, a solicitação", async () => {
+    const { hrefAceitarSolicitacao } = await import("@/lib/solicitacoes");
+    expect(hrefAceitarSolicitacao("s1")).toBe("/solicitacoes?id=s1&aceitar=1");
+    await montar("id=s1&aceitar=1");
+    await clicar('[data-aceite="s1"]');
+    expect(url()).toBe("/solicitacoes");
+    await montar("id=s1&aceitar=1", {}, montarPermissoes({ ordens: ["visualizar"] }), "OPERADOR");
+    expect($("[data-aceite]")).toBeNull();
+    expect($('[data-solicitacao-aberta="s1"]')).toBeTruthy();
+    await montar("id=s2&aceitar=1");
+    expect($("[data-aceite]")).toBeNull();
+    expect(txt("[data-recusa]")).toContain("Recusada por Ana");
+  });
   it("a recusada mostra quem, quando e por quê, sem os botões de decidir", async () => {
     await montar("id=s2&situacao=RECUSADA");
     expect(txt("[data-recusa]")).toBe("Recusada por Ana em 23/12/2026 às 10:00. Motivo: Fora da área");

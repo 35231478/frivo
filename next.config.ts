@@ -63,8 +63,11 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
   },
   {
     // APIs internas — rede primeiro com timeout curto. As do app do técnico ficam de fora: ele guarda
-    // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede
-    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/"),
+    // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede.
+    // Fora também o que uma tela aberta o dia todo pergunta a cada minuto (posições, versão da agenda, sino): a cópia
+    // guardada de uma hora atrás apareceria como se fosse de agora
+    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/")
+      && !/^\/api\/(calendario\/versao|mapa\/posicoes|alertas|notificacoes)$/.test(url.pathname),
     handler: "NetworkFirst",
     options: {
       plugins: [paginaSemInternet],
@@ -119,7 +122,7 @@ const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
   register: true,
-  // Recarregar quando a conexão volta: só no sistema do escritório (components/pwa/recarregar-ao-voltar);
+  // Reler quando a conexão volta: só no sistema do escritório (components/pwa/faixa-conexao), sem recarregar a página;
   // no app do técnico a volta do sinal só sincroniza (não interrompe uma foto ou observação)
   reloadOnOnline: false,
   // Desligados (docs/performance-abertura-telas.md): a cada troca de endereço, um worker baixava de novo o HTML inteiro

@@ -152,7 +152,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
 
   it("conciliar: o recebimento, o pagamento em aberto (com a baixa) e a transferência; o mesmo par não liga duas vezes", async () => {
     expect((await conciliarRota(item.A2, `r:${recA2}`)).status).toBe(200);
-    expect((await conciliarRota(item.A2, `r:${recA2}`)).json.erro).toBe("Este lançamento do banco já foi conciliado.");
+    expect((await conciliarRota(item.A2, `r:${recA2}`)).json.erro).toBe("Este lançamento do banco já foi conciliado. Atualize a página.");
     expect((await conciliarRota(item.A1, `r:${recA2}`)).status).toBe(409);
     expect((await conciliarRota(item.A3, "cp:cp1")).status).toBe(200);
     const cp = await prisma.contaPagar.findUnique({ where: { id: "cp1" }, include: { pagamentos: true } });

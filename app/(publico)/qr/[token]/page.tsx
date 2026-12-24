@@ -18,6 +18,8 @@ import { pmocDoEquipamento } from "@/lib/pmoc-qr-server";
 import { dataBR as dataBRDoPlano } from "@/lib/pmoc";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 import { inicioHojeBR } from "@/lib/fuso";
+import { modulosDoPortal } from "@/lib/portal/modulos-server";
+import { loginComDestino } from "@/lib/portal/senha-provisoria";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +99,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {
-    const wpp = linkWhatsapp(contato.whatsapp);
+    const wpp = cfg.botaoWhatsapp ? linkWhatsapp(contato.whatsapp) : null;
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />
@@ -168,6 +170,18 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   // ── PMOC PR C (C2): a situação do PMOC deste equipamento (nada sem plano em vigor) ──
   const pmoc = cfg.mostrarPmoc ? await pmocDoEquipamento(empresaId, equip) : null;
 
+  // O fiscal na porta: do equipamento ao documento do local dele. Abre direto para quem já pode ver (o contato do cliente
+  // com "Ver documentos" ou a equipe com PMOC); os outros entram no portal e caem nos documentos deste local.
+  const contatoDoCliente = logado && clienteDoEquip ? sessao!.user : null;
+  const equipePmoc = sessaoEquipe?.user?.empresaId === empresaId && pode(sessaoEquipe.user.permissoes, "pmoc", "visualizar", sessaoEquipe.user.role);
+  const doLocal = `local=${encodeURIComponent(equip.unidadeId ?? "")}&inline=1`;
+  const documentosDoLocal = `/portal/documentos/local/${equip.unidadeId}`;
+  const portalLigado = pmoc ? (await modulosDoPortal(empresaId)).portal : false;
+  const documentoPmoc = !pmoc || !equip.unidadeId ? null
+    : contatoDoCliente?.permissoes?.verDocumentos && portalLigado ? { href: `/api/portal/pmocs/${pmoc.pmocId}/documento?${doLocal}`, todos: documentosDoLocal, entrar: false }
+      : equipePmoc ? { href: `/api/pmocs/${pmoc.pmocId}/documento?${doLocal}`, todos: null, entrar: false }
+        : !contatoDoCliente && portalLigado ? { href: loginComDestino(documentosDoLocal), todos: null, entrar: true } : null;
+
   const dados = {
     token,
     empresaNome: branding.empresaNome,
@@ -203,7 +217,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
       : null,
     pmoc: pmoc
       ? { vigenteAte: dataBRDoPlano(pmoc.vigenteAte), rtNome: pmoc.rtNome, rtRegistro: pmoc.rtRegistro,
-          ultima: pmoc.ultima ? dataBRDoPlano(pmoc.ultima) : null, proxima: pmoc.proxima ? dataBRDoPlano(pmoc.proxima) : null }
+          ultima: pmoc.ultima ? dataBRDoPlano(pmoc.ultima) : null, proxima: pmoc.proxima ? dataBRDoPlano(pmoc.proxima) : null, documento: documentoPmoc }
       : null,
     botoes: {
       whatsapp: cfg.botaoWhatsapp ? linkWhatsapp(contato.whatsapp) : null,

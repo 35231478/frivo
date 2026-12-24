@@ -32,8 +32,9 @@ function rosto(padrao: DocumentoPadrao, r: RelatorioMensal) {
 }
 
 function manutencoes(d: Desenho, r: RelatorioMensal) {
-  d.titulo(`1. Manutenções de ${r.mesTitulo.charAt(0).toLowerCase()}${r.mesTitulo.slice(1)}`);
+  const secao = `1. Manutenções de ${r.mesTitulo.charAt(0).toLowerCase()}${r.mesTitulo.slice(1)}`;
   if (!r.manutencoes.length) {
+    d.titulo(secao);
     d.paragrafo("O cronograma não previu manutenção neste mês.", { tamanho: 9, cor: C.apoio });
     return;
   }
@@ -43,7 +44,7 @@ function manutencoes(d: Desenho, r: RelatorioMensal) {
     [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: comLocal ? 160 : 170, negrito: true }, ...(comLocal ? [{ titulo: "Local", largura: 94 }] : []), { titulo: "Serviço", largura: comLocal ? 110 : 120 },
       { titulo: "Ordem de serviço", largura: 92 }, { titulo: "Situação", largura: comLocal ? 84 : 110 }, { titulo: "Técnico e observação", largura: d.util - fixas }],
     r.manutencoes.map((m) => [m.data, m.equipamento, ...(comLocal ? [m.local ?? "—"] : []), m.servico, m.os, m.situacao, m.atendimento || "—"]),
-    { links: r.manutencoes.map((m) => [null, null, ...(comLocal ? [null] : []), null, m.osHref]) },
+    { secao, links: r.manutencoes.map((m) => [null, null, ...(comLocal ? [null] : []), null, m.osHref]) },
   );
   if (r.manutencoes.some((m) => m.osHref)) d.paragrafo("O número da OS abre o relatório completo dela: fotos de antes e depois, medições, checklist e assinatura.", { tamanho: 8.25, cor: C.apoio, depois: 4 });
 }
@@ -60,8 +61,7 @@ function ocorrencias(d: Desenho, r: RelatorioMensal) {
   if (r.ocorrencias.length) d.tabela(colunas, r.ocorrencias.map(linha), links(r.ocorrencias));
   else d.paragrafo("Nenhuma ocorrência registrada no mês.", { tamanho: 9, cor: C.apoio });
   if (r.ocorrenciasAbertas.length) {
-    d.titulo("Registradas antes e ainda não resolvidas");
-    d.tabela(colunas, r.ocorrenciasAbertas.map(linha), links(r.ocorrenciasAbertas));
+    d.tabela(colunas, r.ocorrenciasAbertas.map(linha), { secao: "Registradas antes e ainda não resolvidas", ...links(r.ocorrenciasAbertas) });
   }
 }
 
@@ -69,8 +69,9 @@ function ocorrencias(d: Desenho, r: RelatorioMensal) {
 function pendencias(d: Desenho, r: RelatorioMensal) {
   const fim = assinaturas(d, r);
   if (!r.pendenciasAnteriores.length) d.manterJunto(23 + 24 + fim.altura);
-  d.titulo("3. Pendências de meses anteriores");
+  const secao = "3. Pendências de meses anteriores";
   if (!r.pendenciasAnteriores.length) {
+    d.titulo(secao);
     d.paragrafo("Nenhuma: todas as manutenções dos meses anteriores que já venceram foram realizadas.", { tamanho: 9, cor: C.apoio });
     fim.desenhar();
     return;
@@ -79,7 +80,7 @@ function pendencias(d: Desenho, r: RelatorioMensal) {
   d.tabela(
     [{ titulo: "Data prevista", largura: 76 }, { titulo: "Equipamento", largura: 260, negrito: true }, { titulo: "Serviço", largura: 140 }, { titulo: "Ordem de serviço", largura: 92 }, { titulo: "Situação", largura: d.util - 568 }],
     lista.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
-    { links: lista.map((p) => [null, null, null, p.osHref]), fecho: fim },
+    { secao, links: lista.map((p) => [null, null, null, p.osHref]), fecho: fim },
   );
 }
 

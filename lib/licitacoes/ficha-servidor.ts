@@ -67,7 +67,7 @@ export interface FichaLicitacao {
   lances: LanceDaFicha[];
   achados: AchadoDaFicha[];
   pedidos: PedidoDaFicha[];
-  cliente: { id: string; nome: string } | null;
+  cliente: { id: string; nome: string; orgaoPublico: boolean } | null;
   contrato: { id: string; numero: string } | null;
   obra: { id: string; numero: string; titulo: string } | null;
   /** Os documentos atuais da empresa (para ligar à exigência); vazio sem o módulo ou a permissão */
@@ -119,7 +119,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
   const itemPorId = new Map(itens.map((i) => [i.id, i]));
 
   const [cliente, contrato, obra] = await Promise.all([
-    l.clienteId ? prisma.cliente.findFirst({ where: { id: l.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }) : null,
+    l.clienteId ? prisma.cliente.findFirst({ where: { id: l.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true, orgaoPublico: true } }) : null,
     l.contratoId ? prisma.contrato.findFirst({ where: { id: l.contratoId, empresaId }, select: { id: true, numero: true } }) : null,
     l.projetoId ? prisma.projeto.findFirst({ where: { id: l.projetoId, empresaId }, select: { id: true, numero: true, titulo: true } }) : null,
   ]);
@@ -169,7 +169,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
       });
       return { id: p.id, numero: p.numero, data: chaveDiaCivil(p.data), observacao: p.observacao, itens: linhas, valor: Math.round(linhas.reduce((s, x) => s + (x.valor ?? 0), 0) * 100) / 100 };
     }),
-    cliente: cliente ? { id: cliente.id, nome: cliente.nomeFantasia || cliente.nome } : null,
+    cliente: cliente ? { id: cliente.id, nome: cliente.nomeFantasia || cliente.nome, orgaoPublico: cliente.orgaoPublico } : null,
     contrato,
     obra,
     documentos: docsParaExigencia.filter((d) => !d.substituido).map((d) => ({ id: d.id, nome: d.nome, tipo: d.tipo, validoAte: d.validoAte ? chaveDiaCivil(d.validoAte) : null })),

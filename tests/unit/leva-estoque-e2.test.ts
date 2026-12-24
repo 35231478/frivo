@@ -436,7 +436,7 @@ describe("lançar a nota", () => {
     expect([r.status, r.json.erro]).toEqual([409, `O pedido PC-0312 já tem a conta a pagar CP-${ANO}-0005: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`]);
     const id2 = (await importar(XML2)).json.nota.id;
     const r2 = await lancarApi(id2, { pedidoCompraId: "pedB", itens: itensDa(id2).map((i) => ({ itemId: i.id, produtoId: "pGas" })) });
-    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido."]);
+    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido. Escolha outro."]);
   });
 
   it("lançar 2x é recusado: estoque e contas não dobram", async () => {
@@ -530,14 +530,16 @@ describe("telas", () => {
     // o pedido virou campo com busca (lista no cliente): o que a página mostra é o campo,
     // com a ordem em que os pedidos chegaram do servidor
     expect(h).toMatch(/data-pedidos="[^"]+"/);
-    expect(h).toContain("Confirmar e lançar");
+    // Salvar rascunho e Confirmar e lançar ficam no rodapé da tela cheia, que só existe no navegador (estoque-e21-ui)
+    expect(h).toContain("data-financeiro-nota");
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const sem = await detalhe(id2);
     expect(sem).toContain("data-sem-lancar");
     expect(sem).not.toMatch(/data-pedidos="[^"]+"/);
     logar(so({ estoque: { visualizar: true } }));
     const leitura = await detalhe(id2);
-    expect(leitura).not.toContain("Confirmar e lançar");
+    expect(leitura).not.toContain("data-financeiro-nota");
+    expect(leitura).not.toContain("data-vinculo=");
     // ES-16 (varredura 16/12): sem o aviso fixo de permissão embaixo dos itens
     expect(leitura).not.toContain("Só quem gerencia o Estoque");
   });

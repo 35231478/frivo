@@ -14,6 +14,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LinhaVeiculoRelatorio, PainelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
 import { GRUPOS_CUSTO_VEICULO, ROTULO_CUSTO_VEICULO, SEM_VEICULO, type GrupoCustoVeiculo } from "@/lib/relatorios-operacional/custo-veiculo";
 import { avisoForaDoCusto } from "@/lib/relatorios-operacional/tabelas";
+import { textoKmPorLitro } from "@/lib/veiculos/consumo";
+import { textoLitros } from "@/lib/execucao/veiculo-despesa";
 import type { CustoDoVeiculo, PainelCustos } from "@/lib/relatorios-operacional/veiculos-custo-server";
 import { Bloco, CartaoNumero } from "./pecas";
 import { Dica } from "@/components/ui/dica";
@@ -72,6 +74,7 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
             }))}
             cartoes={
               <div className="p-3 grid grid-cols-1 gap-2">
+                <span className="text-sm text-ink-muted">Uso por veículo</span>
                 {painel.veiculos.map((l) => (
                   <Link key={l.id} href={href("vei-usos", { veiculo: l.id })} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-veiculo={l.id}>
                     <span className="flex justify-between gap-2"><span className="font-display font-semibold tabular-nums text-acento">{l.placa}</span><span className="text-sm tabular-nums text-ink">{n(l.dias)} {l.dias === 1 ? "dia" : "dias"}</span></span>
@@ -94,17 +97,24 @@ function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }
   const valor = (n: number, v?: CustoDoVeiculo, cat?: GrupoCustoVeiculo) => (n === 0 ? <span className={PLANILHA.apagado}>—</span>
     : <Link href={href(v, cat)} prefetch={false} aria-label={`${cat ? ROTULO_CUSTO_VEICULO[cat] : "Custo"} de ${v?.placa ?? "todos"}: ${formatarMoeda(n)}. Abrir a lista`} className={cn("tabular-nums text-acento hover:underline", !cat && "font-semibold")}>{formatarMoeda(n)}</Link>);
   const porKm = (v: CustoDoVeiculo) => (v.porKm === null ? null : formatarMoeda(v.porKm));
+  const kmPorLitro = (v: CustoDoVeiculo) => {
+    if (!v.consumo) return <span className={PLANILHA.apagado}>—</span>;
+    const { kmPorLitro: n, km, litros } = v.consumo, texto = textoKmPorLitro(n);
+    return <Link href={href(v, "combustivel")} prefetch={false} title={`${textoKm(km)} com ${textoLitros(litros)}`} aria-label={`Km por litro de ${v.placa}: ${texto}. Abrir os abastecimentos`} className="tabular-nums text-acento hover:underline">{texto}</Link>;
+  };
   const fora = avisoForaDoCusto(custos);
+  const titulo = <span className="inline-flex items-center gap-1 text-sm text-ink-muted">Custo por veículo <Dica rotulo="Custo por veículo" texto="Soma das contas a pagar do período, pela competência. A despesa de campo entra no veículo informado nela." /></span>;
   return (
     <div className="card overflow-hidden" data-bloco="tabela-custos">
       {custos.veiculos.length === 0 ? <SemResultado periodo frase="Nenhum custo de veículo no período." data-lista-vazia /> : (
         <TabelaPro
           tela="relatorio-custo-veiculos"
-          barra={<span className="inline-flex items-center gap-1 text-sm text-ink-muted">Custo por veículo <Dica rotulo="Custo por veículo" texto="Soma das contas a pagar do período, pela competência. A despesa de campo entra no veículo da atividade ou do checklist do dia." /></span>}
+          barra={titulo}
           colunas={[
             { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "modelo", titulo: "Modelo", classe: "truncate" },
             ...GRUPOS_CUSTO_VEICULO.map((g) => ({ id: g, titulo: g === "pedagio" ? "Pedágio e estac." : ROTULO_CUSTO_VEICULO[g], largura: g === "documentos" ? 180 : 150, alinhar: "direita" as const })),
             { id: "total", titulo: "Total", largura: 130, obrigatoria: true, alinhar: "direita" }, { id: "porKm", titulo: "R$ por km", largura: 110, alinhar: "direita" },
+            { id: "kmPorLitro", titulo: "Km por litro", largura: 130, alinhar: "direita", dicaVisivel: true, dica: "Só entre dois abastecimentos seguidos com litros e hodômetro do dia. Sem isso, um traço." },
           ]}
           linhas={[
             ...custos.veiculos.map((v) => ({
@@ -113,19 +123,21 @@ function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }
                 placa: <span className={v.id ? PLANILHA.codigo : PLANILHA.nome}>{v.placa}</span>, modelo: <span className={cn(PLANILHA.nome, "truncate")}>{v.modelo}</span>,
                 ...Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((g) => [g, valor(v.grupos[g], v, g)])), total: valor(v.total, v),
                 porKm: <span className={cn("tabular-nums", v.porKm === null && PLANILHA.apagado)}>{porKm(v) ?? "—"}</span>,
+                kmPorLitro: kmPorLitro(v),
               },
             })),
             {
               id: "total", atributos: { "data-custo-total": "" },
-              celulas: { placa: <span className="font-semibold text-ink">Total</span>, modelo: null, ...Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((g) => [g, valor(custos.grupos[g], undefined, g)])), total: valor(custos.total), porKm: null },
+              celulas: { placa: <span className="font-semibold text-ink">Total</span>, modelo: null, ...Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((g) => [g, valor(custos.grupos[g], undefined, g)])), total: valor(custos.total), porKm: null, kmPorLitro: null },
             },
           ]}
           cartoes={
             <div className="p-3 grid grid-cols-1 gap-2">
+              {titulo}
               {custos.veiculos.map((v) => (
                 <Link key={v.id ?? SEM_VEICULO} href={href(v)} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-custo-veiculo={v.id ?? SEM_VEICULO}>
                   <span className="flex justify-between gap-2"><span className={cn("font-semibold text-acento", v.id && "font-display tabular-nums")}>{v.placa}</span><span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(v.total)}</span></span>
-                  <span className="flex justify-between gap-2 text-xs text-ink-muted mt-0.5"><span className="truncate">{v.modelo}</span>{v.porKm !== null && <span className="tabular-nums whitespace-nowrap">{porKm(v)} por km</span>}</span>
+                  <span className="flex justify-between gap-2 text-xs text-ink-muted mt-0.5"><span className="truncate">{v.modelo}</span>{v.id && <span className="tabular-nums whitespace-nowrap">{[v.porKm !== null && `${porKm(v)} por km`, `${v.consumo ? textoKmPorLitro(v.consumo.kmPorLitro) : "—"} km por litro`].filter(Boolean).join(" · ")}</span>}</span>
                   <span className="block text-xs text-ink-muted mt-1">{GRUPOS_CUSTO_VEICULO.filter((g) => v.grupos[g]).map((g) => `${ROTULO_CUSTO_VEICULO[g]} ${formatarMoeda(v.grupos[g])}`).join(" · ")}</span>
                 </Link>
               ))}

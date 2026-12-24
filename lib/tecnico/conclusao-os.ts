@@ -8,7 +8,7 @@
 import { faixaNaUnidade, foraDaFaixa } from "@/lib/checklist/faixas";
 import { horaBR } from "@/lib/fuso";
 import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
-import { modeloDoTipo } from "@/lib/relatorio-os/modelos";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 import { textoResumoCliente, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
@@ -75,7 +75,7 @@ export function equipamentoDoResumo(e: EquipamentoTela): EquipamentoDoResumo {
  * do tipo de OS e os não atendidos com o motivo (a observação do técnico).
  */
 export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): ResumoDosEquipamentos {
-  const modelo = modeloDoTipo(x.atividade?.tipoOs?.modeloRelatorio);
+  const modelo = modeloEmUso(x.atividade?.tipoOs);
   return resumoDosEquipamentos(x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos), {
     verSituacao: true,
     ...(modelo && { participio: modelo.participio }),
@@ -83,17 +83,26 @@ export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { ativi
   });
 }
 
+/** O que mais o resumo lê do aparelho: o tipo e o título da atividade e as medidas da vistoria */
+interface ParaResumo {
+  atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> & Partial<Pick<ExecucaoTela["atividade"], "titulo">>;
+  orcamento?: ExecucaoTela["orcamento"];
+}
+
 /**
  * A entrada do resumo da conclusão com o que está NO APARELHO (sem sinal também): o serviço (o tipo de OS), os
  * atendidos e os não atendidos (com o motivo) na estrutura do resumo do relatório, os serviços extras e a dispensa.
  */
-export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): EntradaResumoCliente {
+export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & ParaResumo): EntradaResumoCliente {
   return {
     servico: x.atividade?.tipoOs?.nome ?? null,
     atendidos: x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos),
     naoAtendidos: x.equipamentos.filter((e) => !e.feito).map((e) => ({ ...identificacaoNoAparelho(e), motivo: e.observacao })).sort(ordemDosEquipamentos),
     extras: x.adicionais.map((a) => a.descricao),
     semEquipamento: !!x.conclusao.dispensa,
+    oQueFoiFeito: x.atividade?.titulo ?? null,
+    ambientes: (x.orcamento?.medidas ?? []).map((m) => m.ambiente),
+    semSituacao: !!modeloEmUso(x.atividade?.tipoOs)?.semSituacao,
   };
 }
 
@@ -105,7 +114,7 @@ export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "a
  * o que ele editou não é sobrescrito (a tela cuida disso). Os materiais saíram do resumo: estão na seção deles no
  * relatório.
  */
-export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { materiais?: ExecucaoTela["materiais"]; atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): string {
+export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { materiais?: ExecucaoTela["materiais"] } & ParaResumo): string {
   return textoResumoCliente(entradaDoResumoCliente(x)).slice(0, LIMITE_RESUMO);
 }
 

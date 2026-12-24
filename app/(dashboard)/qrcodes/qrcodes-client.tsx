@@ -27,6 +27,8 @@ import type { AcaoItem } from "@/lib/acoes-massa/acoes";
 import { filtrarQrcodes, FILTROS_STATUS_QR, previaAcaoQr, type LinhaQr } from "@/lib/qrcodes/lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 
 type QrItem = LinhaQr;
 
@@ -51,6 +53,9 @@ const COLUNAS: ColunaPro[] = [
 
 /** Quantos equipamentos o diálogo de vincular mostra de uma vez (o resto vem pela pesquisa) */
 const LIMITE_OPCOES = 50;
+
+/** Quantas etiquetas a lista desenha de cada vez: com milhares, a tela não abria no celular */
+const ETIQUETAS_POR_VEZ = 50;
 
 /** Lê o erro que a rota devolveu ({ erro }), ou o texto de reserva */
 async function erroDa(res: Response, reserva: string): Promise<string> {
@@ -120,6 +125,9 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   // "N de M": M é o universo do filtro de status (canceladas à parte: não contam como etiquetas em uso)
   const emUso = lista.filter((x) => x.status !== "cancelado").length;
   const universo = filtroStatus === "cancelado" ? lista.length - emUso : emUso;
+  // A lista aparece em lotes; a contagem, o filtro e "selecionar todos" continuam valendo para todas
+  const lote = useLotes(filtrada.length, `${q}|${filtroVinculo}|${filtroStatus}`, { tamanho: ETIQUETAS_POR_VEZ });
+  const naTela = useMemo(() => filtrada.slice(0, lote.mostrados), [filtrada, lote.mostrados]);
   // Imprimir: só as que não foram canceladas (etiqueta cancelada não se imprime)
   const paraImprimir = [...sel.selecionados].filter((id) => porId.get(id)?.status !== "cancelado");
 
@@ -194,7 +202,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   // Vínculo e Status no painel Filtros, com etiquetas (os mesmos parâmetros da URL de antes)
   const filtros: FiltroDef[] = [
     {
-      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => `Vínculo: ${ROTULO_VINCULO[filtroVinculo] ?? filtroVinculo}`,
+      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => etiquetaDeOpcao("Vínculo", filtroVinculo, ROTULO_VINCULO),
       render: () => (
         <Select value={filtroVinculo} onChange={(e) => setFiltroVinculo(e.target.value)} aria-label="Vínculo" className="w-full" data-filtro-vinculo>
           <option value="">Todos</option>
@@ -204,7 +212,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       ),
     },
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", filtroStatus, FILTROS_STATUS_QR.map((f) => ({ value: f.valor, label: f.rotulo }))),
       render: () => (
         <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Situação" className="w-full" data-filtro-status>
           {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
@@ -236,7 +244,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
               <span>{filtrada.length} de {universo}</span>
             </div>
             <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>
-              {filtrada.map((x) => (
+              {naTela.map((x) => (
                 <li key={x.id} data-cartao={x.id} className={cn("flex items-start gap-3 px-3 py-3", !x.ativo && "opacity-70")}>
                   <span className="pt-0.5">{caixa(x)}</span>
                   <div className="min-w-0 flex-1">
@@ -253,7 +261,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
               tela="qrcodes" quebra="sm" className="hidden sm:block" atributos={{ "data-tabela-qrcodes": true }}
               barra={<span data-contagem-qr>{filtrada.length} de {universo}</span>}
               colunas={COLUNAS.map((c) => (c.id === "sel" ? { ...c, cabecalho: <CheckboxPagina /> } : c))}
-              linhas={filtrada.map((x) => ({
+              linhas={naTela.map((x) => ({
                 id: x.id, atributos: { "data-qr": x.id }, classe: x.ativo ? undefined : "opacity-70",
                 titulos: {
                   equipamento: x.equipamento ? `${x.equipamento.nome}${x.equipamento.local ? ` · ${x.equipamento.local}` : ""}` : undefined,
@@ -265,6 +273,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
                 },
               }))}
             />
+            <VerMaisLote {...lote} className="px-3 py-2 border-t border-surface-border" />
           </>
         )}
       </div>
