@@ -97,8 +97,8 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
   return (
     <div className="space-y-3" data-checklist-diario>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="space-y-1 text-xs font-medium text-ink-muted">De <InputData value={de} onChange={(v) => v && setDe(v)} aria-label="De" /></label>
-        <label className="space-y-1 text-xs font-medium text-ink-muted">Até <InputData value={ate} onChange={(v) => v && setAte(v)} aria-label="Até" /></label>
+        <label className="self-start space-y-1 text-xs font-medium text-ink-muted">De <InputData value={de} onChange={(v) => v && setDe(v)} aria-label="De" /></label>
+        <label className="self-start space-y-1 text-xs font-medium text-ink-muted">Até <InputData value={ate} onChange={(v) => v && setAte(v)} aria-label="Até" /></label>
         <Dica rotulo="Checklist obrigatório no app" texto="Nos dias de checklist, quem tem veículo padrão só usa o app depois do checklist do veículo. “Sem registro” é dia que passou sem checklist; configure em Frota › Checklists." />
       </div>
       {dados && !dados.ativo && (

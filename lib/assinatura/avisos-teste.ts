@@ -89,6 +89,7 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
     const envios = [];
     for (const { email } of admins) envios.push(await enviar(a.empresaId, email, assunto, html));
     if (envios.some((r) => r.ok)) enviados++; else semEmail++;
+    // sem-empresa: rotina do Frivo; a assinatura é a que acabou de ser marcada acima
     if (soCorreioForaDoAr(envios)) await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, avisosTeste: { equals: [...a.avisosTeste, ...devidos] } }, data: { avisosTeste: a.avisosTeste } });
   }
   return { avisosEnviados: enviados, avisosSoNoSistema: semEmail };

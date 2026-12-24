@@ -22,10 +22,13 @@ import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
 
 interface OsMes { id: string; numero: string; status: string; previsaoConclusao: string | null; tecnicoId: string | null; tecnicoNome: string | null }
+interface LocalDoMes { unidadeId: string; nome: string; statusMes: StatusMes; dataAgendada: string; os: OsMes | null }
 interface Item {
   contratoId: string; numero: string; cliente: string; clienteId: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; statusMes: StatusMes; progresso: number; dataAgendada: string;
   os: OsMes | null; ultimaManutencao: string | null;
+  /** Só do contrato com mais de um local no mês */
+  locais?: LocalDoMes[]; locaisFeitos?: number;
 }
 interface Opcao { value: string; label: string }
 
@@ -43,7 +46,7 @@ const COR_FREQ: Record<string, string> = {
 };
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
-const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o progresso das atividades da OS do plano. Atrasado é previsão vencida sem conclusão.";
+const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o progresso das atividades da OS do plano. Contrato de vários locais só fica concluído com todos feitos. Atrasado é previsão vencida sem conclusão.";
 
 /**
  * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): o topo é o dos relatórios, e a troca de mês guarda a
@@ -64,7 +67,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
 
   const filtrados = itens.filter((i) =>
     (!fStatus || i.statusMes === fStatus) &&
-    (!fTecnico || i.os?.tecnicoId === fTecnico) &&
+    (!fTecnico || i.os?.tecnicoId === fTecnico || !!i.locais?.some((l) => l.os?.tecnicoId === fTecnico)) &&
     (!fCliente || i.clienteId === fCliente),
   );
   const lotes = useLotes(filtrados.length, `${ano}-${mes}|${fStatus}|${fTecnico}|${fCliente}`);
@@ -183,6 +186,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
                       <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", COR_FREQ[i.periodicidade])}>{rotuloPeriodicidade(i)}</span>
                     </div>
                     <div className="flex items-center gap-3">
+                      {!!i.locais?.length && <span className="text-xs text-ink-muted" data-locais-feitos={i.contratoId}>{i.locaisFeitos ?? 0} de {i.locais.length} locais</span>}
                       {i.valorMensal != null && <span className="text-sm font-semibold text-ink">{formatarMoeda(i.valorMensal)}</span>}
                       <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1", COR_STATUS[i.statusMes])}>
                         {i.statusMes === "CONCLUIDO" ? <CheckCircle2 className="w-3 h-3" /> : i.statusMes === "ATRASADO" ? <AlertTriangle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
@@ -198,7 +202,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
 
                 {aberto && (
                   <div className="border-t border-surface-border p-4 bg-surface-alt/20 text-sm space-y-3">
-                    {i.os ? (
+                    {i.locais?.length ? <LocaisDoMes locais={i.locais} /> : i.os ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div><span className="text-ink-muted">OS do mês:</span> <span className="font-mono text-primary-600">{i.os.numero}</span></div>
                         <div><span className="text-ink-muted">Técnico:</span> {i.os.tecnicoNome ?? "A designar"}</div>
@@ -211,7 +215,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
                       </div>
                     )}
                     <div className="flex items-center gap-2">
-                      {i.os ? (
+                      {i.locais?.length ? null : i.os ? (
                         <Link href={`/ordens/${i.os.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium bg-white border border-surface-border px-3 py-1.5 rounded-lg hover:bg-surface-alt"><ExternalLink className="w-3.5 h-3.5" aria-hidden /> Ver OS</Link>
                       ) : (
                         // A OS do mês não é mais gerada pelo contrato (anotação do dono, 30/11): o caminho é o plano de manutenção
@@ -229,6 +233,23 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
         </div>
       )}
     </div>
+  );
+}
+
+/** A manutenção do mês, local por local (o contrato que atende vários) */
+function LocaisDoMes({ locais }: { locais: LocalDoMes[] }) {
+  return (
+    <ul className="divide-y divide-surface-linha" data-locais-do-mes>
+      {locais.map((l) => (
+        <li key={l.unidadeId} className="py-2 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_8rem_7rem_minmax(0,1fr)_6rem] gap-x-3 gap-y-1 items-center" data-local-do-mes={l.statusMes}>
+          <span className="font-medium text-ink truncate">{l.nome}</span>
+          <span className={cn("text-xs font-semibold px-2.5 py-0.5 rounded-full justify-self-end sm:justify-self-start", COR_STATUS[l.statusMes])}>{LABEL_STATUS[l.statusMes]}</span>
+          <span className="text-ink-muted tabular-nums">{formatarData(l.os?.previsaoConclusao ?? l.dataAgendada)}</span>
+          <span className="hidden sm:block text-ink-muted truncate">{l.os ? l.os.tecnicoNome ?? "A designar" : ""}</span>
+          {l.os ? <Link href={`/ordens/${l.os.id}`} className="font-mono text-primary-600 hover:underline justify-self-end">{l.os.numero}</Link> : <span />}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -7,7 +7,7 @@
  *  - Vencido = contrato ativo (acima) com o fim da vigência antes de hoje, no dia civil de Brasília (lib/fuso):
  *    o último dia da vigência ainda é vigente; vence na virada do dia seguinte.
  */
-import { diaCivilPassou, hojeDiaCivil } from "@/lib/fuso";
+import { diaCivilPassou, hojeDiaCivil, partesBR } from "@/lib/fuso";
 
 /**
  * Proposta 5.4 (CT-07): os status que o contrato NOVO pode ter. "Aguardando assinatura" é a porta de entrada do
@@ -31,6 +31,24 @@ export const condContratoAtivo = () => ({ status: { in: [...STATUS_CONTRATO_ATIV
 
 export function condContratoVencido(agora: Date = new Date()) {
   return { ...condContratoAtivo(), dataFim: { lt: hojeDiaCivil(agora) } };
+}
+
+/**
+ * O que entra na soma por mês dos Ativos (24/12): o contrato ativo que está cobrando. O de vigência vencida segue ativo na
+ * lista (D14), mas não gera mais cobrança: aparece à parte, com o valor dele. O que só começa depois deste mês ainda não
+ * cobra. O trimestral (ou de outro intervalo) entra pelo equivalente por mês, como no resto da lista.
+ */
+export function condContratoCobrando(agora: Date = new Date()) {
+  const { ano, mes } = partesBR(agora); // mes: 0 a 11
+  return {
+    ...condContratoAtivo(), dataInicio: { lt: new Date(Date.UTC(ano, mes + 1, 1)) },
+    OR: [{ dataFim: null }, { dataFim: { gte: hojeDiaCivil(agora) } }],
+  };
+}
+/** Ativo que só começa depois deste mês: fora da soma, dito na explicação do quadro */
+export function condContratoPorComecar(agora: Date = new Date()) {
+  const { ano, mes } = partesBR(agora);
+  return { ...condContratoAtivo(), dataInicio: { gte: new Date(Date.UTC(ano, mes + 1, 1)) }, OR: [{ dataFim: null }, { dataFim: { gte: hojeDiaCivil(agora) } }] };
 }
 
 /**

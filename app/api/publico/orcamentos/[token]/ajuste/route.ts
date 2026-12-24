@@ -6,6 +6,7 @@ import { diaCivilPassou } from "@/lib/fuso";
 import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN, EVENTO_AJUSTE, detalheDoAjuste } from "@/lib/orcamentos/ajuste";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
 
@@ -43,9 +44,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
 
   const ip = ipDaRequisicao(req.headers);
-  const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO" },
-    data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
+  const r = await prisma.$transaction(async (tx) => {
+    // A versão que o cliente leu fica guardada, para comparar com a próxima
+    await guardarAntesDeReabrir(tx, { empresaId: orcamento.empresaId, orcamentoId: orcamento.id, usuarioId: null });
+    return tx.orcamento.updateMany({
+      where: { id: orcamento.id, status: "ENVIADO" },
+      data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
+    });
   });
   if (r.count !== 1) {
     const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });

@@ -28,6 +28,7 @@ import { filtrarQrcodes, FILTROS_STATUS_QR, previaAcaoQr, type LinhaQr } from "@
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 type QrItem = LinhaQr;
 
@@ -201,7 +202,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   // Vínculo e Status no painel Filtros, com etiquetas (os mesmos parâmetros da URL de antes)
   const filtros: FiltroDef[] = [
     {
-      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => `Vínculo: ${ROTULO_VINCULO[filtroVinculo] ?? filtroVinculo}`,
+      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => etiquetaDeOpcao("Vínculo", filtroVinculo, ROTULO_VINCULO),
       render: () => (
         <Select value={filtroVinculo} onChange={(e) => setFiltroVinculo(e.target.value)} aria-label="Vínculo" className="w-full" data-filtro-vinculo>
           <option value="">Todos</option>
@@ -211,7 +212,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       ),
     },
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", filtroStatus, FILTROS_STATUS_QR.map((f) => ({ value: f.valor, label: f.rotulo }))),
       render: () => (
         <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Situação" className="w-full" data-filtro-status>
           {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}

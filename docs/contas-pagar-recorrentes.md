@@ -98,7 +98,7 @@ Nada é apagado, em nenhum caminho:
 | **Retomar** | volta a valer e regera do mês corrente em diante |
 | **Encerrar** (é o que "excluir" faz) | regra `ENCERRADA` com data e motivo; cancela as futuras em aberto; o histórico fica inteiro |
 | **Editar a regra** | as futuras em aberto acompanham; se o término encolheu, as que ficaram fora são canceladas; se cresceu, as que passaram a caber nascem |
-| **Conta paga ou parcialmente paga** | **nunca** muda por edição de regra, por pausa ou por encerramento. Tentar devolve 409 "Conta já paga não muda: lance um estorno ou um ajuste." |
+| **Conta paga ou parcialmente paga** | **nunca** muda por edição de regra, por pausa ou por encerramento. Tentar devolve 409 "Conta já paga não muda: lance um estorno ou um ajuste." No Editar da própria conta paga, categoria, competência e centro de custo mudam. |
 | **Tornar avulsa em recorrente** | a conta **não** é recriada: continua com o número, os pagamentos e o histórico dela, e passa a ser a primeira ocorrência (1/N), mesmo que seja de um mês que já passou |
 
 Cada conta gerada é independente: pagar, ajustar o valor ou cancelar uma não mexe na regra nem nas

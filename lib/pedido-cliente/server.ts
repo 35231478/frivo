@@ -451,8 +451,8 @@ export async function resumoAguardandoEmpresa(empresaId: string, escopoOs: Prism
   return resumoOsAguardando(Object.keys(escopoOs).length ? { AND: [{ empresaId }, escopoOs] } : { empresaId });
 }
 
-/** O sino: OS aguardando há mais que os dias da empresa (desde a conclusão; no "para executar", desde a aprovação) */
-export async function contarPedidosAtrasados(empresaId: string, agora: Date = new Date(), escopoOs: Prisma.OrdemServicoWhereInput = {}) {
+/** As OS aguardando há mais que os dias da empresa (desde a conclusão; no "para executar", desde a aprovação), a mais antiga antes */
+export async function idsPedidoAtrasado(empresaId: string, agora: Date = new Date(), escopoOs: Prisma.OrdemServicoWhereInput = {}) {
   const [cfg, oss] = await Promise.all([
     prisma.configuracao.findUnique({ where: { empresaId }, select: { pedidoClienteDiasAlerta: true } }),
     prisma.ordemServico.findMany({
@@ -466,7 +466,13 @@ export async function contarPedidosAtrasados(empresaId: string, agora: Date = ne
     const inicio = inicioDaEspera({ modo: modoEfetivo(o.cliente, o.unidade), aprovadoEm: o.orcamentoOrigem?.assinadoEm ?? null, criadoEm: o.criadoEm, concluidoEm: o.dataConclusao });
     return inicio !== null && diasEsperando(inicio, agora) > dias;
   });
-  return { pedidosAtrasados: atrasadas.length, pedidoAtrasadoOsId: atrasadas[0]?.id ?? null, diasAlertaPedido: dias };
+  return { ids: atrasadas.map((o) => o.id), dias };
+}
+
+/** O sino: quantas são, a mais antiga e os dias da empresa. A lista de OS (?aviso=pedido-parado) usa os mesmos ids */
+export async function contarPedidosAtrasados(empresaId: string, agora: Date = new Date(), escopoOs: Prisma.OrdemServicoWhereInput = {}) {
+  const { ids, dias } = await idsPedidoAtrasado(empresaId, agora, escopoOs);
+  return { pedidosAtrasados: ids.length, pedidoAtrasadoOsId: ids[0] ?? null, diasAlertaPedido: dias };
 }
 
 /**

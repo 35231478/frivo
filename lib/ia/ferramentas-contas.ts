@@ -287,7 +287,7 @@ async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): 
     `Conta: ${c.numero}, ${t(c.quem || c.descricao, 80)}`,
     ...(c.quem && c.descricao ? [`Descrição: ${t(c.descricao, 120)}`] : []),
     `Valor: ${formatarMoeda(valor)}${passa > 0 ? `, com ${formatarMoeda(passa)} de juros ou multa` : ""}`,
-    ...(parcial ? [`Continua em aberto: ${formatarMoeda(-passa)}`] : []),
+    parcial ? `Em aberto: ${formatarMoeda(-passa)} (antes: ${formatarMoeda(c.saldo)})` : `Situação: ${lado === "pagar" ? "Paga" : "Recebida"} (antes: Em aberto)`,
     `Data: ${diaBR(data)}`, linhaBanco, `Forma: ${forma ? ROTULO_FORMA[forma] : "a definir"}`,
   ], avisos, registros([c]));
 }
