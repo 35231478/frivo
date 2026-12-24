@@ -46,9 +46,13 @@ function fraseDaSituacao(t: TelaAssinatura): string | null {
       return estado.diasDeTeste === 1 ? `Último dia do teste grátis: ${ate}.` : `Faltam ${estado.diasDeTeste} dias de teste grátis, até ${ate}.`;
     }
     case "EM_DIA": return null;
-    case "CARENCIA": return primeiraFaturaEmAberto(estado)
-      ? `Primeira fatura em aberto. Somente leitura em ${estado.diasAteLeitura} ${estado.diasAteLeitura === 1 ? "dia" : "dias"} sem o pagamento.`
-      : `Fatura em atraso desde ${dataBR(estado.faturaVencidaEm ?? estado.pendenteDesde)}. Pague para não ficar em somente leitura.`;
+    case "CARENCIA": {
+      const n = estado.diasAteLeitura;
+      const prazo = n === 1 ? "1 dia" : `${n} dias`;
+      if (primeiraFaturaEmAberto(estado)) return `Primeira fatura em aberto. Somente leitura em ${prazo} sem o pagamento.`;
+      const desde = dataBR(estado.faturaVencidaEm ?? estado.pendenteDesde);
+      return `Fatura em atraso desde ${desde}. Pague para não ficar em somente leitura.`;
+    }
     case "LEITURA": return estado.testeAcabou
       ? "O teste grátis acabou: o sistema está somente leitura até assinar. Nenhum dado foi apagado."
       : "O sistema está somente leitura até o pagamento. Nenhum dado foi apagado.";
