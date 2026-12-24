@@ -494,6 +494,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Meu perfil · Avisos por e-mail | `components/perfil/notificacoes-email.tsx` | sim | sem pesquisa | página | sim |
 | Modelos de e-mail | `components/config/email-templates-client.tsx` | sim: “Nenhum modelo próprio.” | sem pesquisa | sim | sim |
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
+| Página pública · Cadastro da empresa | `components/cadastro-publico/cadastro-empresa.tsx` | não se aplica: é o formulário de cadastro, sem lista | sem pesquisa | página | não se aplica: o erro aparece ao lado do campo, com a saída |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
 | Plano e faturamento · Resumo do plano | `components/assinatura/plano-e-assinatura.tsx` | não se aplica: a lista é dos recursos de cada plano | sem pesquisa | página | não se aplica: a situação vem com a página; a leitura é só da volta do pagamento |
