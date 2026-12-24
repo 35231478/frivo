@@ -188,7 +188,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         </div>
         <p className="text-xs text-ink-muted">{falhou ? "Sem conexão · " : ""}Última posição conhecida, atualizada às {horaBR(dados.geradoEm)}.</p>
       </header>
-      <header className="max-lg:hidden flex flex-wrap items-start justify-between gap-3">
+      <header className="max-lg:hidden lg:!mt-0 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight">Mapa</h1>
           <p className="text-sm text-ink-muted mt-1">Última posição conhecida de cada técnico. Não é tempo real.</p>
