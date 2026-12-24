@@ -10,9 +10,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235, já na master |
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
-| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `4c18e0de3` | #2286, com a CI rodando |
-| AS | 22 | `claude/soma-as` | `8eb888a7b` | sem PR ainda |
-| AT | 15 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
+| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI rodando |
+| AS | 22 | `claude/soma-as` | `3c22a23f1` | sem PR ainda |
+| AT | 29 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
 - **AR, AS e AT:** cada ramo já contém os anteriores.
 
@@ -22,15 +22,15 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 - **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228. A ponta `711193fc5` do #2022 também está nele.
 - **Passou:** tipos do projeto inteiro sem erro, as travas do projeto e os testes ligados aos arquivos mudados (6.890 sem banco e 1.249 com banco).
-- **Suíte inteira:** fica por conta da CI do #2286. Fora dela, cerca de 350 arquivos de um quarto da suíte passaram, e outra nuvem segue com outro quarto.
-- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato e fatura iguais aos prints. Conciliação, Frivo IA e ficha da OS em conferência. As correções chegam em `claude/soma-ar-correcoes`.
+- **Suíte inteira:** fica por conta da CI do #2286. Fora dela, um quarto (745 arquivos, com banco) passou em outra nuvem.
+- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato, fatura, conciliação, sino e Perguntar no app conferidos em 1440 e 390. Falta ver as correções de Ctrl+Enter, DRE, Rotinas e veículos. As correções chegam em `claude/soma-ar-correcoes`.
 - **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
 
 ### AS
 
 - **PRs, na ordem:** #2230, #2231, #2232, #2233, #2254, #2236, #2237, #2239, #2240, #2241, #2243, #2244, #2246, #2247, #2248, #2249, #2250, #2251, #2253, #2255, #2256 e #2252.
-- **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189), #2238, #2242 e #2245 (em ajuste em Cadastros).
-- **Passou:** os 73 arquivos de teste sem banco que os PRs mudaram, os testes de comissão com banco, as travas de linguagem e de empresa em toda consulta. Os tipos do código deram dois erros, já corrigidos; os testes com banco dos PRs e as outras travas seguem rodando.
+- **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189). O #2238, o #2242 e o #2245 entraram no AT.
+- **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os tipos do código deram dois erros, já corrigidos; a última das seis partes parou por falta de memória e se repete no AT.
 - **Falta:** suíte inteira, build e telas.
 - **Em teste, na sessão do AO:** suíte sem banco, build e documento do PMOC.
 - **Olhar primeiro:**
@@ -41,12 +41,20 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AT
 
-- **PRs, na ordem:** #2257, #2258, #2260, #2261, #2262, #2273, #2263, #2264, #2265, #2269, #2266, #2267, #2268, #2271 e #2272.
+- **PRs, na ordem:** #2257, #2258, #2260, #2261, #2262, #2273, #2263, #2264, #2265, #2269, #2266, #2267, #2268, #2271, #2272, #2238, #2242, #2245, #2274, #2275, #2276, #2277, #2278, #2279, #2280, #2281, #2282, #2283 e #2284.
 - **Fora até novo aviso:** #2259 (em correção) e #2270 (espera decisão do dono do produto).
-- **Conflitos:** seis, só de linhas vizinhas; os dois lados ficaram.
-- **Passou:** só a junção. Tipos e testes dos arquivos mudados começaram em 24/12, 11h20.
+- **Uma regra só para o nome na linha do banco (#2211, #2253 e #2279):** `nomeConfere`, em `lib/financeiro/conciliacao.ts`.
+  - O nome de outro cliente ou fornecedor do cadastro tira o lançamento da sugestão.
+  - O nome fora do cadastro só sugere, e uma pessoa confere.
+  - O lançamento sem cliente, com um nome na linha do banco, é sugerido e não concilia sozinho.
+- **E-mail Orçamento enviado (#2242 com o AS):** a opção continua fora de E-mails automáticos.
+- **Envio do PMOC (#2242 com o documento por local):** o plano de um local segue os contatos daquele local, e o documento de um local só vai ao responsável por ele.
+- **Boleto pago em conta já recebida (#2280):** o aviso novo convive com a confirmação de pagamento. A emissão do Inter não mudou.
+- **Demais conflitos:** linhas vizinhas; os dois lados ficaram.
+- **Passou:** os testes sem banco que os PRs mudaram, as travas de linguagem e de empresa em toda consulta e os testes da regra do nome na conciliação. Tipos do projeto e testes com banco rodando em 24/12, 11h35.
 - **Falta:** suíte inteira, build e telas.
 - **Olhar primeiro:**
+  - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
   - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
   - ficha da OS: o equipamento desinstalado (#2260) junto do aviso de alteração por outra pessoa;
   - app do técnico: a visita não iniciada ontem (#2258) junto dos veículos na despesa.
@@ -73,6 +81,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Pendências pequenas
 
+- **PIX devolvido na seleção em lote:** em Selecionar lançamentos, Encontramos, o PIX que foi devolvido ainda entra, e o Conciliar em lote daria baixa nele. O #2214 só tratou a conciliação automática.
 - **Tipos com a pasta `.next` compilada:** `app/(dashboard)/financeiro/fornecedores/page.tsx` acusa TS2344. Já está assim na master e não aparece sem a pasta.
 - **Celular em 390, já na master:** o filtro Todas as etapas da obra passa da borda, e o aviso de vigência vencida em Contratos encosta na borda do cartão.
 
