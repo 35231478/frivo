@@ -49,7 +49,7 @@ describe("colunas dos cadastros", () => {
 
   it("Locais de estoque: a Situação aparece já na aba que abre", async () => {
     const t = await titulos("locais-estoque");
-    for (const c of ["Nome do local", "Situação"]) expect(t, c).toContain(c);
-    expect(t).not.toContain("Descrição"); // vai embaixo do nome
+    // Como no Conta Azul, a Descrição é coluna: não vai embaixo do nome
+    for (const c of ["Nome do local", "Descrição", "Situação"]) expect(t, c).toContain(c);
   });
 });

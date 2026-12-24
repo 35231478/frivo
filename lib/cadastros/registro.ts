@@ -1652,7 +1652,8 @@ export const LISTAS_DE_CONFIGURACAO: EntidadeCadastro[] = [
   "naturezas-operacao", "regras-fiscais", "series-nfe",
 ];
 for (const e of LISTAS_DE_CONFIGURACAO) CADASTROS[e].acoesComNome = true;
-for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "locais-estoque", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
+// Locais de estoque fica de fora: no Conta Azul, a Descrição é coluna
+for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);
