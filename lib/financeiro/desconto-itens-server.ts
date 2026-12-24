@@ -23,7 +23,7 @@ export async function precosDasFaturas(db: Db, empresaId: string, medicaoIds: re
     emLotesDeIds([...new Set(medicoes.map((m) => m.clienteId))], (lote) => db.contrato.findMany({
       where: { empresaId, clienteId: { in: lote } },
       select: {
-        id: true, clienteId: true, numero: true, periodicidade: true, nfseReferencia: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
+        id: true, clienteId: true, numero: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
         itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { servicoId: true, descricao: true, quantidade: true, valorUnitario: true } },
       },
     })),
