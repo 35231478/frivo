@@ -138,6 +138,10 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
+    {
+      id: "pendencia", label: "Pendência", params: ["pendencia"], etiqueta: () => "Com pendência",
+      render: () => opcao("pendencia", "1", "Com contrato em vigor, OS em aberto ou conta vencida"),
+    },
     ...doCadastro,
     // Só pelo link das Pendências: aparece para dar para tirar
     ...(sp.get("relatorio") ? [{ id: "relatorio", label: "Relatório", params: ["relatorio"], etiqueta: () => "Sem contato para receber relatório", render: () => <span className="text-sm text-ink-muted">Sem contato para receber relatório</span> } satisfies FiltroDef] : []),

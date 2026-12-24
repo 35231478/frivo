@@ -13,6 +13,7 @@ import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { StatusOrcamento, TipoOrcamento } from "@prisma/client";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { erroClienteInativo } from "@/lib/clientes/cliente-inativo-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
@@ -97,6 +98,9 @@ export async function POST(req: NextRequest) {
   const escolha = await prepararEscolha(session.user!, "cliente", data.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
   data.clienteId = escolha.paraConferir ?? "";
+  // Da OS que já existe, o orçamento sai mesmo com o cliente inativo: a OS segue até o fim
+  const inativo = data.osOrigemId ? null : await erroClienteInativo(empresaId, data.clienteId);
+  if (inativo) return erroNoCampo("clienteId", inativo, 400);
 
   // Cliente, responsável técnico e itens do catálogo precisam ser da mesma empresa
   try {
