@@ -5,7 +5,7 @@ import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados, SecaoAtividadeRelatorio } from "@/lib/relatorio-os/dados";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
+import { comoFoiOAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
@@ -274,7 +274,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-ok-texto flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" aria-hidden /> {d.aceite.ressalva ? t.aceiteRessalva : t.aceite}</p>
             <p className="text-sm font-semibold text-ink" data-aceite-relatorio-quem>{textoDoAceite(d.aceite)}</p>
-            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite)}</p>
+            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{comoFoiOAceite(d.aceite)}</p>
             {d.aceite.ressalva && (
               <p className="text-sm text-ink whitespace-pre-wrap break-words" data-aceite-relatorio-ressalva><strong>{t.ressalva}:</strong> {d.aceite.ressalva}</p>
             )}

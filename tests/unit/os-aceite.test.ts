@@ -261,9 +261,9 @@ describe("aceite do cliente: a central da OS e o relatório", () => {
   });
   const CONFIRMADO = { situacao: "CONFIRMADO", nome: "João Pereira", confirmadoEm: new Date("2026-11-05T17:32:00Z"), metodo: "LOCAL", ip: "189.10.20.30", assinatura: ASSINATURA, ressalva: null, colhidoPor: { nome: "Carlos Oliveira" } };
 
-  it("RELATÓRIO: o aceite confirmado entra como prova — quem, quando, como, de onde, a assinatura e quem colheu", () => {
+  it("RELATÓRIO: o aceite confirmado entra como prova: quem, quando, como, a assinatura e quem colheu, sem o endereço IP", () => {
     expect(montarRelatorioOs(paraRelatorio(CONFIRMADO), null).aceite).toEqual({
-      nome: "João Pereira", confirmadoEm: new Date("2026-11-05T17:32:00Z"), metodo: "LOCAL", ip: "189.10.20.30", assinatura: ASSINATURA, colhidoPor: "Carlos Oliveira", ressalva: null, avaliacao: null, avaliacaoComentario: null,
+      nome: "João Pereira", confirmadoEm: new Date("2026-11-05T17:32:00Z"), metodo: "LOCAL", assinatura: ASSINATURA, colhidoPor: "Carlos Oliveira", ressalva: null, avaliacao: null, avaliacaoComentario: null,
     });
     const remoto = montarRelatorioOs(paraRelatorio({ ...CONFIRMADO, metodo: "REMOTO", assinatura: null, colhidoPor: null, ressalva: "  O split ainda pinga " }), null).aceite;
     expect(remoto).toMatchObject({ metodo: "REMOTO", assinatura: null, colhidoPor: null, ressalva: "O split ainda pinga" }); // a RESSALVA vai no relatório

@@ -251,19 +251,19 @@ export function textoDaRecusa(r: RecusaDaOs): string {
   return [r.motivo, `${q.dia} às ${q.hora}`, r.por ?? ""].filter(Boolean).join(" · ");
 }
 
+/** Como o cliente confirmou, em uma linha, para o relatório (o mesmo para o cliente e a empresa): nunca com o IP */
+export function comoFoiOAceite(a: Pick<AceiteResumo, "metodo" | "colhidoPor">): string {
+  return a.metodo === "LOCAL" ? `no local, com assinatura${a.colhidoPor ? ` colhida por ${a.colhidoPor}` : ""}` : "pelo link de confirmação";
+}
+
 /**
- * A prova, em uma linha: como foi, por quem foi colhido e de onde veio.
- * Jornada 20/12: no aceite colhido no local, o IP gravado é o do celular do técnico (a assinatura sobe pela fila do
- * app), não o do cliente; no que vai para o cliente (link e relatório) ele sai e fica a assinatura e quem colheu. O
- * escritório continua vendo o IP; no aceite pelo link, o IP é do cliente e fica nos dois.
+ * A prova, em uma linha, no comprovante do aceite DENTRO da OS (só o escritório): como foi e, no aceite pelo link, o
+ * endereço IP de quem confirmou. O IP não vai para o relatório nem para a página do cliente (decisão do Edione, 24/12):
+ * fica aqui e no histórico da OS (lib/os/aceite-server). No aceite no local, o IP é o do celular de quem colheu, não o
+ * do cliente (21/12): só no histórico.
  */
 export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPor">): string {
-  const noLocal = a.metodo === "LOCAL";
-  const como = noLocal ? `no local, com assinatura${a.colhidoPor ? ` colhida por ${a.colhidoPor}` : ""}` : "pelo link de confirmação";
-  // Relatório único (decisão do Edione, 21/12): o IP do aceite no local é o do celular de quem colheu, não o do
-  // cliente; fica só no histórico da OS (lib/os/aceite-server). O do link, sim, é do cliente e continua.
-  const ip = a.ip && !noLocal ? `IP ${a.ip}` : "";
-  return [como, ip].filter(Boolean).join(" · ");
+  return [comoFoiOAceite(a), a.ip && a.metodo !== "LOCAL" ? `IP ${a.ip}` : ""].filter(Boolean).join(" · ");
 }
 
 /** O link público de confirmação (sem login: quem tem o token confirma) */
