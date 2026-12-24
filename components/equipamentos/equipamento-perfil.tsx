@@ -8,6 +8,7 @@ import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/util
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
+import { TrocarEquipamento } from "@/components/equipamentos/trocar-equipamento";
 import { QrBotao } from "@/components/equipamentos/qr-botao";
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
@@ -53,6 +54,8 @@ interface Props {
   qrAberto?: boolean;
   /** T3 (17): a condensadora a que ele está ligado e as internas ligadas a ele */
   ligacoes?: { ligadaA: EquipamentoLigacao | null; internas: EquipamentoLigacao[] };
+  /** Trocar por outro: por qual foi trocado e no lugar de qual entrou */
+  trocas?: { trocadoPor: { id: string; rotulo: string } | null; noLugarDe: { id: string; rotulo: string } | null };
   /** A24/A30: quantos dados deste cadastro foram alterados em campo e ainda estão a conferir */
   alteracoesPendentes?: number;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
@@ -115,7 +118,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const painel = usePainelSobreLista();
   const podeEditar = pode("equipamentos", "editar");
@@ -242,6 +245,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 <Pencil className="w-4 h-4" /> Editar
               </Link>
             )}
+            {e.ativo && <TrocarEquipamento equipamento={e} />}
             {!e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={false} variante="botao" />}
           </div>
         </div>
@@ -265,6 +269,13 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
           />
         </div>
       </section>
+
+      {(trocas?.trocadoPor || trocas?.noLugarDe) && (
+        <div className="flex flex-col gap-1 rounded-card border border-surface-border bg-white px-4 py-3 text-sm text-ink-muted" data-troca-equipamento>
+          {trocas.trocadoPor && <p className="break-words">Trocado por <Link href={`/equipamentos/${trocas.trocadoPor.id}`} className="font-medium text-primary-600 hover:underline">{trocas.trocadoPor.rotulo}</Link></p>}
+          {trocas.noLugarDe && <p className="break-words">No lugar de <Link href={`/equipamentos/${trocas.noLugarDe.id}`} className="font-medium text-primary-600 hover:underline">{trocas.noLugarDe.rotulo}</Link>, com o histórico anterior</p>}
+        </div>
+      )}
 
       {/* A24/A30: dados deste cadastro alterados em campo, a conferir */}
       {alteracoesPendentes > 0 && (
