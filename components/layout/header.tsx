@@ -1,6 +1,7 @@
 "use client";
 
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
+import { cn } from "@/lib/utils";
 import { sair } from "@/lib/sair";
 import { IconeConversas } from "@/components/chat/icone-conversas";
 import { FrivoIA } from "@/components/ia/frivo-ia";
@@ -414,8 +415,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         className="hidden sm:flex flex-row-reverse flex-wrap justify-end content-start gap-x-1.5 gap-y-4 h-6 leading-6 text-sm min-w-0 overflow-hidden"
         aria-label="Caminho" data-trilha onBlur={(e) => { e.currentTarget.scrollTop = 0; }}
       >
-        {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
-        <span className={PARTE_DA_TRILHA} style={{ order: breadcrumb.length }}>
+        {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total"). Abaixo de 1100 px ele nunca cabe:
+            sai de vez, para a pesquisa não encolher por causa dele */}
+        <span className={cn(PARTE_DA_TRILHA, "max-[1099px]:hidden")} style={{ order: breadcrumb.length }}>
           <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
             {usuario.empresaNome}
           </Link>

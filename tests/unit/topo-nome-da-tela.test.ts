@@ -39,7 +39,7 @@ describe("o caminho no topo", () => {
   });
   it("a pesquisa encolhe antes do caminho e volta à largura cheia com o cursor nela", () => {
     const b = readFileSync("components/layout/busca-global.tsx", "utf8"), h = readFileSync("components/layout/header.tsx", "utf8");
-    expect(b).not.toContain("md:w-64"); expect(b).toContain("md:basis-64"); expect(b).toContain("md:focus-within:min-w-[16rem]");
+    expect(b).not.toContain("md:w-64"); expect(b).toContain("md:basis-64"); expect(b).toContain("md:min-w-[4.5rem] min-[1100px]:min-w-[9rem]"); expect(b).toContain("md:focus-within:min-w-[16rem]");
     expect(h).toContain("sm:shrink-[999]");
   });
 });
