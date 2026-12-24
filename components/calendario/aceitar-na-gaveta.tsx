@@ -14,6 +14,9 @@ import { toast } from "@/components/ui/avisos";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
+import { agendaDeHoje } from "@/lib/os/nova-os";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import type { RegraContratoTela } from "@/lib/contratos/contrato-do-chamado";
@@ -51,6 +54,8 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   onAceito: (id: string) => void;
 }) {
   const erros = useErrosDoFormulario();
+  const horaPadrao = useHoraPadraoAgenda();
+  const [agendaMexida, setAgendaMexida] = useState(false);
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
   const [tentativa, setTentativa] = useState(0);
@@ -83,6 +88,13 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, tentativa]);
+
+  // Como na Nova OS (24/12): o dia já vem hoje, na hora padrão da empresa; se ela passou, a próxima meia hora
+  useEffect(() => {
+    if (agendaMexida) return;
+    const hoje = agendaDeHoje(new Date(), horaPadrao);
+    setDia(chaveDiaBR(hoje)); setHora(horaBR(hoje));
+  }, [horaPadrao, agendaMexida]);
 
   async function aceitar() {
     if (!dados) return;
@@ -167,7 +179,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
 
         <CamposAgendamento
           legenda="Agendamento do atendimento" rotuloDia="Dia" rotuloHora="Hora" obrigatorio
-          dia={dia} hora={hora} onDia={setDia} onHora={setHora} desabilitado={salvando}
+          dia={dia} hora={hora} onDia={(v) => { setAgendaMexida(true); setDia(v); }} onHora={(v) => { setAgendaMexida(true); setHora(v); }} desabilitado={salvando}
           nomeDia="dataHora" nomeHora="horaAceite"
         />
 
