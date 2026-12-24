@@ -44,7 +44,8 @@ beforeAll(async () => {
 beforeEach(() => {
   db.t = {
     // As duas empresas de produção têm "apenas um dispositivo ativo" ligado
-    empresa: [{ id: "e1", ativo: true, configuracao: { appUmDispositivo: true } }],
+    empresa: [{ id: "e1", ativo: true }],
+    configuracao: [{ id: "cfg1", empresaId: "e1", appUmDispositivo: true }],
     usuario: [
       { id: "uT", empresaId: "e1", nome: "Carlos", email: "carlos@x.com", ativo: true, role: "TECNICO", sessaoAtiva: "nonce-NOVO" },
       { id: "uA", empresaId: "e1", nome: "Zé", email: "ze@x.com", ativo: true, role: "ADMIN", sessaoAtiva: "nonce-NOVO" },
