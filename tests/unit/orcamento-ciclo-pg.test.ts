@@ -411,6 +411,15 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect((await eventos(o.id)).at(-1)).toMatchObject({ detalhe: "Enviado → Recusado" });
     });
 
+    it("'Cliente recusou' com o motivo (24/12): grava o que o cliente disse e escreve na linha do tempo; motivo em outra situação não vale", async () => {
+      const o = await criar();
+      expect((await chamar("orcamentos/[id]", "PUT", { status: "REPROVADO", motivo: "  Preço acima do orçado " }, { id: o.id })).status).toBe(200);
+      expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({ status: "REPROVADO", recusaMotivo: "Preço acima do orçado" });
+      expect((await eventos(o.id)).at(-1)).toMatchObject({ detalhe: "Enviado → Recusado. Motivo: Preço acima do orçado" });
+      const e = await criar();
+      expect((await chamar("orcamentos/[id]", "PUT", { status: "RASCUNHO", motivo: "x" }, { id: e.id })).status).toBe(400);
+    });
+
     it("aprovar é só do cliente; reenviar com validade vencida não; mesmo status = nada muda", async () => {
       const o = await criar();
       const r = await put(o.id, "APROVADO");
