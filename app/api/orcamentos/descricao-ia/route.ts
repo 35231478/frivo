@@ -4,6 +4,7 @@ import { z } from "zod";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { contextoDaOs, gerarDescricaoOrcamento, temBaseParaDescricao } from "@/lib/ia/descricao-orcamento";
 import type { ContextoIA } from "@/lib/ia/ferramentas";
 
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
   if (!temBaseParaDescricao(entrada, os)) {
     return NextResponse.json({ erro: "Adicione ao menos um item (ou abra o orçamento a partir de uma OS) para a IA ter o que descrever." }, { status: 400 });
   }
+  const doMes = await bloqueioDoMes(ctx.empresaId);
+  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429 });
   }

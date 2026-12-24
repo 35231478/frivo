@@ -6,6 +6,7 @@ import type { Permissoes } from "@/lib/permissoes";
 import {
   ErroIA, LIMITE_POR_HORA, MODELO_REGRA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { avisoIaNoTeste, conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -67,6 +68,8 @@ export async function POST(req: NextRequest) {
   // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (configurável no painel do dono)
   const limiteDoTeste = await conferirIaNoTeste(ctx.empresaId);
   if (limiteDoTeste) return NextResponse.json({ erro: limiteDoTeste }, { status: 429 });
+  const doMes = await bloqueioDoMes(ctx.empresaId);
+  if (doMes) return NextResponse.json({ erro: doMes, falha: "limite" }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente de novo mais tarde; as telas seguem normais.`, falha: "limite" }, { status: 429 });
   }

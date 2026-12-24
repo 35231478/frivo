@@ -5,6 +5,8 @@ import { formatarUsd } from "@/lib/ia/uso";
 import { formatarDataHora } from "@/lib/utils";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
+import { LimiteDeGasto } from "@/components/ia/limite-de-gasto";
+import { LIMITE_MENSAL_MAX_USD, LIMITE_MENSAL_MIN_USD, LIMITE_MENSAL_PADRAO_USD, limiteMensal } from "@/lib/ia/limite-mes";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const CARTAO = "bg-white rounded-card border border-surface-border";
@@ -27,8 +29,8 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
 export async function TelaFrivoIa() {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
-  const [uso, autonomia, mudancas] = await Promise.all([
-    usoIADoMes(empresaId), autonomiaDaEmpresa(empresaId), mudancasDeAutonomia(empresaId).catch(() => []),
+  const [uso, autonomia, mudancas, limite] = await Promise.all([
+    usoIADoMes(empresaId), autonomiaDaEmpresa(empresaId), mudancasDeAutonomia(empresaId).catch(() => []), limiteMensal(empresaId),
   ]);
   const erros = uso.comErro === 1 ? "1 sem resposta" : `${uso.comErro} sem resposta`;
 
@@ -43,9 +45,11 @@ export async function TelaFrivoIa() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Numero rotulo="Perguntas no mês" valor={String(uso.perguntas)} detalhe={uso.comErro > 0 ? erros : undefined} />
-        <Numero rotulo="Custo no mês" valor={formatarUsd(uso.custoUsd)} />
+        <Numero rotulo="Custo no mês" valor={formatarUsd(uso.custoUsd)} detalhe={`Limite de ${formatarUsd(limite)}`} />
         <Numero rotulo="Pessoas que perguntaram" valor={String(uso.pessoas)} />
       </div>
+
+      <LimiteDeGasto inicial={limite} padrao={LIMITE_MENSAL_PADRAO_USD} minimo={LIMITE_MENSAL_MIN_USD} maximo={LIMITE_MENSAL_MAX_USD} />
 
       <NiveisAutonomia inicial={autonomia.niveis} semTabela={autonomia.semTabela}
         mudancas={mudancas.map((m) => ({ texto: m.texto, detalhe: `${m.nome} · ${formatarDataHora(m.criadoEm)}` }))} />

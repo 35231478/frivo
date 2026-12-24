@@ -39,6 +39,7 @@ import { descricaoDaLeituraReceita } from "@/lib/financeiro/documento-receita";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, MAX_LOTE_LINHAS, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
@@ -205,6 +206,8 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
   // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
   if (!usuarioId) return gravar([], MSG_LER_NA_FILA);
   if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar([], "Foto maior que 5 MB. Preencha à mão.");
+  const doMes = await bloqueioDoMes(empresaId);
+  if (doMes) return gravar([], `${doMes} Preencha à mão.`);
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar([], "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[importações] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;

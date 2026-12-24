@@ -17,6 +17,7 @@ import { apagarPartes, guardarParte, juntarPartes } from "@/lib/arquivos/partes"
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { identificarTipo, nomeSeguro } from "@/lib/anexos";
 import { LIMITE_POR_HORA, perguntasNaUltimaHora } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { ErroManual, lerManualPdf, type ClienteLeitura } from "@/lib/manuais/leitura-server";
 import {
   BYTES_PARTE, ENVIO_VALIDO, MAX_BYTES_NO_BANCO, MAX_BYTES_PDF, MAX_BYTES_TABELA, MAX_PARTES, MAX_PERGUNTA, MSG, assuntoPerigoso, codigosDaPergunta, cortarTrecho, forcaDoModelo,
@@ -127,6 +128,8 @@ export async function enviarManual(
 
   // PDF: a leitura (páginas sempre; códigos pela IA, conferidos) e o custo medido
   // o mesmo limite por hora das outras leituras com IA; a tabela CSV não passa por aqui (não usa a IA)
+  const doMes = await bloqueioDoMes(empresaId);
+  if (doMes) throw new ErroManual(doMes, 429);
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
   const inicio = Date.now();
   const leitura = await lerManualPdf(bytes, op);
@@ -198,6 +201,8 @@ export async function receberParte(empresaId: string, usuarioId: string, p: { en
   if (!(await armazenamentoLigado())) throw new ErroManual(MSG.semArmazenamento, 503);
   if (p.parte === 0) {
     if (identificarTipo(p.bytes) !== "application/pdf") throw new ErroManual(MSG.tipo, 415);
+    const doMes = await bloqueioDoMes(empresaId);
+    if (doMes) throw new ErroManual(doMes, 429);
     if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
   }
   if (!(await guardarParte(empresaId, idDoEnvio(empresaId, usuarioId, p.envio), p.parte, p.bytes))) throw new ErroManual(MSG.semArmazenamento, 503);

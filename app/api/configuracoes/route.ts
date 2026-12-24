@@ -325,7 +325,7 @@ export async function PUT(req: NextRequest) {
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
     // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
     folhaFinanceiro: _folhaFin,
-    // Frivo IA, Fase 3 — o limite de gasto mensal da IA não tem tela ainda (SQL ou rota própria); a tela geral não sobrescreve
+    // Frivo IA, Fase 3 — o limite de gasto mensal da IA tem rota própria (/api/configuracoes/limite-ia); a tela geral não sobrescreve
     iaLimiteMensalUsd: _iaLimite,
     ...entrada
   } = semCampoMorto(body);

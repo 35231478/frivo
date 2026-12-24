@@ -10,6 +10,7 @@ import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server
 import { aplicarCurtos, linhasLongas, marcaDasLinhas } from "@/lib/tecnico/antes-de-comecar";
 import { ORIGEM_IA_APP, encurtarTextos } from "@/lib/ia/antes-de-comecar";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 
 export const maxDuration = 60;
@@ -58,6 +59,8 @@ export async function POST(_: NextRequest, { params }: Params) {
 
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
   const usuarioId = guard.session.user.id;
+  const doMes = await bloqueioDoMes(empresaId);
+  if (doMes) return NextResponse.json({ erro: doMes, fallback: true }, { status: 429, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }

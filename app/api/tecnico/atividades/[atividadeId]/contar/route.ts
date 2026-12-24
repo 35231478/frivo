@@ -6,6 +6,7 @@ import { carregarExecucao } from "@/lib/execucao/dados";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, type RespostaIA } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { ORIGEM_CONTAR, contarComIA, osDoPmoc, outrosQueResponderam, podeContar } from "@/lib/ia/contar-server";
 import { contextoContar } from "@/lib/tecnico/contar";
 import type { Permissoes } from "@/lib/permissoes";
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, corpo.data.equipamentoId ? { equipamentoId: corpo.data.equipamentoId } : {});
   if (!ctx.ok) return ctx.resposta;
+  const doMes = await bloqueioDoMes(ctx.empresaId);
+  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429, headers: SEM_CACHE });
   }

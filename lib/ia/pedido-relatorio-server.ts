@@ -7,6 +7,7 @@ import { anoBR } from "@/lib/fuso";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, type ClienteIA } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { ehTecnico, type ContextoIA } from "@/lib/ia/base";
@@ -33,6 +34,8 @@ export async function acharRelatorios(pedido: string, ctx: ContextoIA, cliente?:
 
   const doTeste = await conferirIaNoTeste(ctx.empresaId);
   if (doTeste) throw new ErroIA(doTeste, 429);
+  const doMes = await bloqueioDoMes(ctx.empresaId);
+  if (doMes) throw new ErroIA(doMes, 429);
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) throw new ErroIA(`Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.`, 429);
   const inicio = Date.now();
   try {

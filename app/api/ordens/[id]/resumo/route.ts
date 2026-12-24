@@ -4,6 +4,7 @@ import { guardaDoAceite } from "@/lib/os/aceite-rotas";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { dadosDoResumo, gerarResumoOs } from "@/lib/ia/resumo-os";
 import { RESUMO_MAX, marcaDoResumo, resumoPrecisaRefazer } from "@/lib/os/ficha/dados-novos-field";
 
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!refazer && !resumoPrecisaRefazer(os, marca)) return NextResponse.json(corpo(os), { headers: SEM_CACHE });
 
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json(corpo(os, { motivo: "A IA não está ligada nesta instalação." }), { status: refazer ? 503 : 200, headers: SEM_CACHE });
+  const doMes = await bloqueioDoMes(ator.empresaId);
+  if (doMes) return NextResponse.json(refazer ? { erro: doMes } : corpo(os, { motivo: doMes }), { status: refazer ? 429 : 200, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ator.usuarioId)) >= LIMITE_POR_HORA) {
     const motivo = `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`;
     return NextResponse.json(refazer ? { erro: motivo } : corpo(os, { motivo }), { status: refazer ? 429 : 200, headers: SEM_CACHE });

@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { bloqueioDoMes } from "@/lib/ia/limite-mes";
 import { iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { MAX_DESCRICAO, sugerirRelatorio } from "@/lib/ia/sugestao-relatorio";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
@@ -35,6 +36,8 @@ export async function POST(req: NextRequest) {
   const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada. Fale com o administrador." }, { status: 503 });
+  const doMes = await bloqueioDoMes(ctx.empresaId);
+  if (doMes) return NextResponse.json({ erro: doMes }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429 });
   }
