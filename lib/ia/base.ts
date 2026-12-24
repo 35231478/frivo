@@ -5,7 +5,6 @@
  */
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
