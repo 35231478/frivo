@@ -32,7 +32,7 @@ import {
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
-import { ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
+import { RodapeDoPainel, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
@@ -196,6 +196,8 @@ export interface EncaixesLancamento {
   fimDasInformacoes?: Encaixe;
   /** Abaixo da forma de pagamento: Linha digitável do boleto */
   abaixoDaForma?: Encaixe;
+  /** Ao lado do vencimento: Previsão de pagamento (Editar da despesa), como a Previsão de recebimento da receita */
+  aoLadoDoVencimento?: Encaixe;
   /** Dentro da repetição, abaixo das configurações: Valor a confirmar (despesa) */
   naRepeticao?: Encaixe;
   /** No alto, antes de Informações do lançamento: o alcance do ajuste na conta de uma repetição (Editar da despesa) */
@@ -657,7 +659,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   );
 
   const campoObservacoes = (
-    <FormField label="Observações" hint="Descreva observações relevantes sobre esse lançamento financeiro">
+    <FormField label="Observações" rotuloOculto={!!edicao} hint={edicao ? undefined : "Descreva observações relevantes sobre esse lançamento financeiro"}>
       <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} />
     </FormField>
   );
@@ -706,15 +708,22 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       </div>
     </div>
   );
+  // Editar: os cartões do painel do Editar da receita (o mesmo lançamento, a mesma tela)
+  const cartao = edicao ? CARD_EDITAR : CARD, tituloCartao = edicao ? TITULO_EDITAR : TITULO;
+  const blocoRateio = comRateio && (
+    <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
+      onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />
+  );
+  const aoLadoDoVencimento = mostrar(encaixes.aoLadoDoVencimento, estado);
   return (
     <ErrosDoFormulario valor={erros}>
-      <div ref={erros.ref} className="space-y-5 pb-4" data-form-lancamento={tipo} key={versao}>
+      <div ref={erros.ref} className={edicao ? "space-y-4" : "space-y-5 pb-4"} data-form-lancamento={tipo} key={versao}>
         <ResumoDeErros />
 
         {mostrar(encaixes.antesDasInformacoes, estado) && <div data-encaixe="antes">{mostrar(encaixes.antesDasInformacoes, estado)}</div>}
 
-        <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
-          <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
+        <section className={cartao} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
+          <h2 id="titulo-info-lancamento" className={tituloCartao}>Informações do lançamento</h2>
           {edicao ? (
             // Como no Editar do Conta Azul: contraparte, código e competência na mesma linha, com a categoria ao lado; a
             // categoria, o centro de custo e a descrição como texto, com o lápis que abre o campo
@@ -757,12 +766,17 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               {campoCodigo(comRateio && cn(largo, !estreito && (aceitaRateio ? "lg:col-start-4" : "lg:col-start-3")))}
             </div>
           )}
-          {comRateio && (
-            <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
-              onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />
-          )}
+          {!edicao && blocoRateio}
           {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{mostrar(encaixes.fimDasInformacoes, estado)}</div>}
         </section>
+
+        {/* No Editar, o rateio é um cartão próprio, como na receita e no Conta Azul */}
+        {edicao && blocoRateio && (
+          <section className={cartao} aria-labelledby="titulo-rateio" data-bloco="rateio">
+            <h2 id="titulo-rateio" className={tituloCartao}>Informações de categoria e centro de custo</h2>
+            {blocoRateio}
+          </section>
+        )}
 
         {aceitaRetencao && (
           <section className={CARD} aria-labelledby="titulo-retencao" data-bloco="retencao">
@@ -804,7 +818,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           </section>
         )}
 
-        <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
+        <section className={cartao} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
           {cfg.temRepeticao && !edicao && !umaConta && (
             <div className="flex flex-col sm:flex-row sm:items-center gap-x-5 gap-y-3" data-linha-repetir>
@@ -816,8 +830,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               )}
             </div>
           )}
-          <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+          <h2 id="titulo-condicao" className={tituloCartao}>Condição de pagamento</h2>
+          <div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
             {edicao || umaConta || repetir ? null : (
               <FormField label="Parcelamento" required>
                 <Select value={String(f.parcelamento)} data-parcelamento
@@ -836,6 +850,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento} {...destaque("dataVencimento")}>
               <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
+            {aoLadoDoVencimento}
             {parcelado && (
               <FormField label="Intervalo entre parcelas" name="intervalo" dica={AJUDA_INTERVALO} className="col-span-2 lg:col-span-1">
                 <div className="space-y-2" data-intervalo>
@@ -860,7 +875,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className="col-span-2 lg:col-span-1"
+            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={aoLadoDoVencimento ? undefined : "col-span-2 lg:col-span-1"}
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
@@ -935,7 +950,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
             bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
                 {/* Na tela cheia, o rodapé fixo dela (Voltar à esquerda e Salvar à direita, nas bordas do conteúdo) */}
-        {voltarNoPainel ? rodapeDaPagina : (
+        {voltarNoPainel ? (
+          <RodapeDoPainel fora={rodapeDaPagina}>{botoesDoRodape}</RodapeDoPainel>
+        ) : (
           <RodapeTelaCheia fora={rodapeDaPagina}>
             <div className="flex items-center justify-between gap-3" data-rodape-lancamento="tela-cheia">{botoesDoRodape}</div>
           </RodapeTelaCheia>
@@ -947,3 +964,6 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
 const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";
 const TITULO = "text-base font-semibold text-ink";
+/** Os cartões do Editar: os do painel (Bloco, em detalhe/painel-detalhe.tsx) */
+const CARD_EDITAR = "bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4 space-y-4";
+const TITULO_EDITAR = "font-display text-base font-semibold text-ink border-b border-surface-linha pb-3";

@@ -759,6 +759,8 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
       <div className="space-y-4" data-editar-conta ref={formRef}>
         <AvisoMesFechado mes={conta.mesFechado} />
         <Erro texto={erro} />
+        {/* O alcance vem antes dos campos, como na despesa: diz em quantas contas a alteração entra */}
+        {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
         <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
           {/* Como no Conta Azul: cliente, código e competência na mesma linha, com a categoria ao lado; a categoria, o
               centro de custo e a descrição como texto, com o lápis que abre o campo */}
@@ -853,16 +855,14 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               </FormField>
             )}
           </div>
+          {/* Observações e Anexo no pé do mesmo cartão, como na Nova, na despesa e no Conta Azul. Os anexos são gravados
+              na hora (adicionar e [x]); Salvar e Voltar valem para os campos */}
+          <div data-bloco="observacoes">
+            <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
+              observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={3} maxLength={2000} /></FormField>}
+              anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
+          </div>
         </Bloco>
-        {/* Observações e Anexo (PR 5): as mesmas abas da Nova receita. Os anexos são gravados na hora (adicionar e [x]),
-            como os da OS; Salvar e Voltar valem para os campos */}
-        <section className="bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4">
-          <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
-            observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>}
-            anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
-        </section>
-
-        {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
       </div>
     </PainelDetalhe>
   );
