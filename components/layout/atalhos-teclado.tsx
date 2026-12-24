@@ -83,6 +83,7 @@ export function AtalhosTeclado() {
             <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">Janelas e formulários</h3>
             <ul className="divide-y divide-surface-border">
               <li className="flex items-center justify-between py-2"><span className="text-ink">Próximo campo / campo anterior</span><span className="inline-flex items-center gap-1"><Tecla>Tab</Tecla> / <Tecla>Shift</Tecla>+<Tecla>Tab</Tecla></span></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Ajuda do campo</span><Tecla>F1</Tecla></li>
               <li className="flex items-center justify-between py-2"><span className="text-ink">Confirmar a janela</span><Tecla>Enter</Tecla></li>
               <li className="flex items-center justify-between py-2"><span className="text-ink">Salvar de qualquer campo</span><span className="inline-flex items-center gap-1"><Tecla>Ctrl</Tecla>+<Tecla>Enter</Tecla></span></li>
               <li className="flex items-center justify-between py-2"><span className="text-ink">Fechar ou cancelar</span><Tecla>Esc</Tecla></li>
