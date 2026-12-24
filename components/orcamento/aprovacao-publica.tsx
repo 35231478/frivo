@@ -1,15 +1,17 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eraser, Loader2, PenLine } from "lucide-react";
+import { useRespostaRegistrada } from "@/components/orcamento/use-resposta-registrada";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 const TEXTO_TRES_CAMINHOS = "Para aprovar, assine abaixo. Para recusar, informe o motivo. Para mudar algo, peça ajuste.";
+
+const semAviso = () => () => undefined;
 
 function mascararCpf(v: string): string {
   const n = v.replace(/\D/g, "").slice(0, 11);
@@ -25,7 +27,10 @@ function mascararCpf(v: string): string {
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  */
 export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: string; onRecusar?: () => void; onPedirAjuste?: () => void }) {
-  const router = useRouter();
+  const { atualizando, mostrar } = useRespostaRegistrada();
+  // Na internet lenta o documento aparece uns 5 s antes de a página responder: até lá os botões ficam desligados, com o
+  // sinal de carregando (o toque se perdia calado)
+  const pronta = useSyncExternalStore(semAviso, () => true, () => false);
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
@@ -57,11 +62,11 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (foiRespondido(err)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(err)) mostrar(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
-      router.refresh();
+      mostrar();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -80,17 +85,19 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
           <button
             type="button"
             onClick={() => setAberto(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-acento text-white hover:bg-acento-hover font-bold px-6 py-3 rounded-lg transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-acento text-white hover:bg-acento-hover font-bold px-6 py-3 rounded-lg transition-colors disabled:opacity-60"
+            disabled={!pronta} aria-busy={!pronta || undefined}
             data-abrir-aprovacao
           >
-            <PenLine className="w-5 h-5" />
+            {pronta ? <PenLine className="w-5 h-5" /> : <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
             Aprovar proposta
           </button>
           {onRecusar && (
             <button
               type="button"
               onClick={onRecusar}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt font-semibold px-6 py-3 rounded-lg transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt font-semibold px-6 py-3 rounded-lg transition-colors disabled:opacity-60"
+              disabled={!pronta}
               data-abrir-recusa
             >
               Recusar
@@ -100,7 +107,8 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
             <button
               type="button"
               onClick={onPedirAjuste}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt font-semibold px-6 py-3 rounded-lg transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt font-semibold px-6 py-3 rounded-lg transition-colors disabled:opacity-60"
+              disabled={!pronta}
               data-abrir-ajuste
             >
               Pedir ajuste
@@ -188,7 +196,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       <Button
         variant="success"
         onClick={confirmar}
-        loading={enviando}
+        loading={enviando || atualizando}
         className="w-full justify-center text-base py-3"
       >
         <CheckCircle2 className="w-5 h-5" /> Confirmar aprovação
