@@ -118,6 +118,8 @@ export interface ContratoNaVenda {
   itens: ItemTabela[];
   onItens: React.Dispatch<React.SetStateAction<ItemTabela[]>>;
   venda: VendaNaTela;
+  /** Mandar antes ao cliente, como proposta (Opções avançadas); ausente = quem só cria contratos */
+  onProposta?: () => void;
 }
 
 interface ContratoFormProps {
@@ -1231,13 +1233,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
         </FormGrid>
         {!isEditing && (
-          <div className="rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
+          <div className="divide-y divide-surface-border rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
             <ToggleSwitch
               label="Aguardar a assinatura"
               description="As cobranças começam quando o contrato for ativado."
               checked={statusVal === "AGUARDANDO_ASSINATURA"}
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
+            {naVenda?.onProposta && (
+              <ToggleSwitch label="Mandar antes como proposta" description="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
+            )}
           </div>
         )}
         <div className="space-y-2" data-faturamento-adicionais>

@@ -28,7 +28,7 @@ import { TotaisBloco } from "@/components/orcamento/totais-bloco";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
-  BlocoRecolhido, TipoESituacao, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
+  BlocoRecolhido, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
 } from "@/components/orcamento/venda-campos";
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
 import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
+import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
@@ -1333,9 +1334,12 @@ export function OrcamentoForm({
     return contrato({
       tipo: (
         <FormGrid cols={3}>
-          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} />
+          <div className="sm:col-span-2" data-meia-linha>
+            <TipoDaVenda valor={modoVenda} onChange={(m) => { mudarModo(m); venda.voltarSituacao(); }} podeAprovar={podeAprovarVenda} soContrato={soContrato} />
+          </div>
         </FormGrid>
       ),
+      onProposta: soContrato ? undefined : () => venda.setSituacao("EM_ANDAMENTO"),
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
     });
