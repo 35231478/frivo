@@ -99,7 +99,7 @@ export const SP_CONTAS_VENCIDAS = { card: "VENCIDO", periodo: "todos" } as const
 const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeitadas: 0, nfseRejeitadaMedicaoId: null, nfseAguardando: 0, nfseAguardandoMedicaoId: null };
 const SEM_VEICULOS = {
   checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0,
-  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
+  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisoesVeiculo: 0, revisaoVeiculoId: null,
 } satisfies Omit<Awaited<ReturnType<typeof contarAlertasVeiculos>>, "diasAvisoVeiculo">;
 /** O sino leva as contagens; os dias de aviso são do bloco Frota do painel (lib/dashboard/dados › dadosFrota) */
 const semDiasAviso = ({ diasAvisoVeiculo: _dias, ...contagens }: Awaited<ReturnType<typeof contarAlertasVeiculos>>) => contagens;

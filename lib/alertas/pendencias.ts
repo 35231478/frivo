@@ -26,7 +26,7 @@ import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
-import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
+import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
 import { ROTULO_PENDENCIA_DUPLICADAS, URL_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
 import { hrefReceitasSemNfse, ROTULO_PENDENCIA_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
@@ -53,6 +53,8 @@ export interface DadosPendencias {
   pmocsVencendo: number;
   /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
   documentosVencendo?: number; documentoVencendoVeiculoId?: string | null;
+  /** Veículos com a revisão vencida ou próxima (e o veículo, quando é um só) */
+  revisoesVeiculo?: number; revisaoVeiculoId?: string | null;
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
@@ -309,6 +311,11 @@ export const PENDENCIAS = {
     // dias de aviso da empresa (o mesmo número do sino). Um veículo: a ficha dele, aba Documentos; mais: a frota no aviso
     area: "operacao", rotulo: "Documentos de veículo vencendo", tom: "atencao", icone: "veiculo", escopo: "veiculos",
     valor: (d) => d.documentosVencendo ?? 0, href: (d) => hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId),
+  },
+  revisoesVeiculo: {
+    // A revisão vencida ou próxima, pela data ou pela quilometragem (lib/veiculos/revisao-aviso)
+    area: "operacao", rotulo: "Revisão de veículo vencida ou próxima", tom: "atencao", icone: "veiculo", escopo: "veiculos",
+    valor: (d) => d.revisoesVeiculo ?? 0, href: (d) => hrefRevisoes(d.revisoesVeiculo, d.revisaoVeiculoId),
   },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
