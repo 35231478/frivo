@@ -22,7 +22,7 @@ import { plural } from "@/lib/texto/plural";
 // CF-06 (Edione, 17/12): "OS concluída" também saiu: o envio do relatório ao concluir é uma escolha só, em Envio do relatório.
 const NOTIFS: { key: string; label: string; desc: string }[] = [
   { key: "notifBoletoEmitido", label: "Enviar boleto ao emitir", desc: "Envia o boleto por e-mail no momento da emissão." },
-  { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Confirma ao cliente o recebimento do pagamento." },
+  { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Enviado quando a conta é quitada, com recebimento de até 5 dias atrás. Várias contas do mesmo cliente saem em um e-mail. Conta importada por planilha não avisa." },
   { key: "notifOrcamentoEnviado", label: "Orçamento enviado", desc: "Envia o orçamento por e-mail." },
 ];
 

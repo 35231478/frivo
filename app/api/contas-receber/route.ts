@@ -19,6 +19,7 @@ import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 const schema = z.object({
   /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
@@ -138,9 +139,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   });
   /** O mesmo aviso ao cliente do Informar recebimento */
   const avisarRecebida = async (contaId: string) => {
-    if (!d.baixaEm) return;
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    await enviarConfirmacaoPagamento(contaId).catch(() => {});
+    if (d.baixaEm) await confirmarQuitadas([contaId]);
   };
 
   if (regra) {

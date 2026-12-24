@@ -27,7 +27,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { agendarPush, comLoteDePush } from "@/lib/push/eventos";
+import { agendarJunto, comLoteDePush } from "@/lib/push/eventos";
 import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -470,9 +470,9 @@ async function emTransacao<T extends object>(fn: (tx: Tx) => Promise<T>, db: typ
   }
 }
 
-/** Depois da transação que valeu: a Confirmação de pagamento de cada conta que esta conciliação quitou */
+/** Depois da transação que valeu: a Confirmação de pagamento das contas quitadas; no lote, todas juntas no fim */
 function avisando<T extends object>(quitadas: string[], r: Resultado<T>): Resultado<T> {
-  if (r.ok && quitadas.length) agendarPush(() => confirmarQuitadas(quitadas));
+  if (r.ok && quitadas.length) agendarJunto("confirmacao-pagamento", quitadas, confirmarQuitadas);
   return r;
 }
 
@@ -656,7 +656,7 @@ export async function conciliarLote(
   const feitos: string[] = [];
   const falhas: { itemId: string; erro: string }[] = [];
   const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, podeReceber: p.podeReceber, podePagar: p.podePagar };
-  // Os avisos aos clientes saem juntos, um depois do outro, no fim do lote
+  // Os avisos aos clientes saem no fim do lote, um e-mail por cliente
   await comLoteDePush(async () => {
     for (const l of p.pares) {
       const recusa = await p.recusa?.(l);

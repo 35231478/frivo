@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const r = await importarExtrato({ empresaId: u.empresaId, contaId, usuarioId: u.id ?? null, arquivoNome: arquivo.name, bytes: new Uint8Array(await arquivo.arrayBuffer()) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   // O extrato já entrou: se a conciliação automática falhar, as linhas ficam pendentes, como sempre
-  // A Confirmação de pagamento das contas quitadas sai depois da resposta, uma por vez
+  // A Confirmação de pagamento das contas quitadas sai depois da resposta, um e-mail por cliente
   const conciliados = r.novos ? await comLoteDePush(() => conciliarSozinho({
     empresaId: u.empresaId, usuarioId: u.id ?? null, importacaoId: r.importacaoId, semFolha: semFolhaPara(u), ...poderesDeLancar(u),
     recusaCategoria: async (categoriaId) => !!(await recusaVirarFolha(u, { categoriaId })),

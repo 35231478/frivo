@@ -1,7 +1,7 @@
 /**
  * E-MAIL E COMUNICAÇÃO (PostgreSQL real, Resend FALSO: nada sai da máquina). Cada opção nos dois sentidos:
- *  - Confirmação de pagamento: sai no boleto pago pelo banco, na conciliação e ao pagar a medição, só quando a conta
- *    quita e uma vez só; desligada na empresa ou no cliente, não sai;
+ *  - Confirmação de pagamento: sai em toda baixa, só quando a conta quita e uma vez só; desligada na empresa ou no
+ *    cliente, não sai; recebimento de mais de 5 dias e conta importada nunca avisam; o mesmo cliente, um e-mail só;
  *  - o contato marcado na aba Comunicação recebe o orçamento por WhatsApp, o PMOC, a fatura e a carta; sem marcado, vai
  *    ao principal; quem só acessa um local nunca recebe o que não é dele;
  *  - os modelos de senha, convite e código não ficam inativos, e a recuperação que não saiu aparece no Histórico, com a
@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_config_comunicacao_${process.pid}`;
@@ -42,7 +43,11 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 const dia = (d: string) => new Date(`${d}T00:00:00Z`);
+/** O dia civil de n dias atrás */
+const ha = (n: number) => hojeDiaCivil(new Date(), -n);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
 const confirmacoes = () => h.emails.filter((m) => String(m.subject).startsWith("Pagamento confirmado"));
+const textoDe = (m: any) => String(m.html).replace(/<[^>]+>/g, " ").replace(/&nbsp;|\u00a0/g, " ");
 const para = (m: any) => [m.to].flat();
 
 describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
@@ -52,7 +57,7 @@ describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
     const id = `cr${++n}`;
     return prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c1", numero: `R-${n}`, descricao: `Serviço ${n}`, valor: 100, status: "A_RECEBER", dataVencimento: dia("2026-12-05"), contaBancariaId: "cb1", ...extra } });
   };
-  const linha = (valor: number) => prisma.extratoItem.create({ data: { empresaId: "e1", contaBancariaId: "cb1", importacaoId: "imp1", idBanco: `L${++n}`, data: dia("2026-12-06"), valor, descricao: `PIX ${n}` } });
+  const linha = (valor: number, data = ha(1)) => prisma.extratoItem.create({ data: { empresaId: "e1", contaBancariaId: "cb1", importacaoId: "imp1", idBanco: `L${++n}`, data, valor, descricao: `PIX ${n}` } });
   const contato = (id: string, clienteId: string, extra: Record<string, unknown> = {}) =>
     prisma.contatoCliente.create({ data: { id, empresaId: "e1", clienteId, nome: id, email: `${id}@x.test`, whatsapp: `119${String(++n).padStart(8, "0")}`, ...extra } });
   const marcar = (contatoId: string, clienteId: string, tipo: string, canal = "AMBOS") => prisma.comunicacaoPreferencia.create({ data: { empresaId: "e1", clienteId, contatoId, tipo, canal } });
@@ -136,20 +141,71 @@ describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
       expect(confirmacoes()).toHaveLength(1);
     });
 
-    it("conciliação em lote: uma por conta quitada, no fim", async () => {
+    it("conciliação em lote: as três contas do cliente num e-mail só, no fim, com o total", async () => {
       const { conciliarLote } = await import("@/lib/financeiro/conciliacao-server");
       const pares = [];
       for (let i = 0; i < 3; i++) pares.push({ itemId: (await linha(100)).id, chave: `cr:${(await conta()).id}` });
       expect((await conciliarLote({ empresaId: "e1", usuarioId: "u1", pares })).feitos).toHaveLength(3);
       expect(confirmacoes()).toHaveLength(0);
       await assentar();
-      expect(confirmacoes()).toHaveLength(3);
+      expect(confirmacoes()).toHaveLength(1);
+      expect(confirmacoes()[0].subject).toContain("3 cobranças");
+      expect(textoDe(confirmacoes()[0])).toMatch(/R\$ 300,00/);
+      expect(textoDe(confirmacoes()[0]).match(/R\$ 100,00/g)).toHaveLength(3);
+    });
+
+    describe("recebimento antigo, conta importada e o mesmo cliente", () => {
+      const status = async (id: string) => (await prisma.contaReceber.findUnique({ where: { id } })).status;
+      /** Cada caminho que quita a conta `id` com a data `d` */
+      const CAMINHOS: Record<string, (id: string, d: Date) => Promise<unknown>> = {
+        "Informar recebimento": (id, d) => chamar("contas-receber/[id]/recebimentos", "POST", { id }, { data: iso(d), contaBancariaId: "cb1", formaPagamento: "PIX" }),
+        "lote de Contas a receber": (id, d) => chamar("contas-receber/lote", "POST", {}, { acao: "baixar", ids: [id], data: iso(d), contaBancariaId: "cb1" }),
+        "lote do Extrato": (id, d) => chamar("financeiro/extrato/lote", "POST", {}, { acao: "quitar", linhas: [`ar-${id}`], data: iso(d), contaBancariaId: "cb1" }),
+        conciliação: async (id, d) => (await import("@/lib/financeiro/conciliacao-server")).conciliar({ empresaId: "e1", usuarioId: "u1", itemId: (await linha(100, d)).id, chave: `cr:${id}` }),
+        boleto: async (id, d) => {
+          await prisma.contaReceber.update({ where: { id }, data: { boletoId: `bx${id}`, boletoStatus: "EMITIDO" } });
+          return (await import("@/lib/financeiro/boleto-conferir-server")).conferirBoletoDaConta("e1", id, d);
+        },
+        fatura: async (id, d) => {
+          const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: `MED-${id}`, tokenPublico: `tk-${id}`, status: "APROVADA", valorLiquido: 100 } });
+          await prisma.contaReceber.update({ where: { id }, data: { medicaoId: m.id } });
+          return chamar("medicoes/[id]/acao", "POST", { id: m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: iso(d), formaPagamento: "PIX", contaBancariaId: "cb1" });
+        },
+      };
+      it.each(Object.keys(CAMINHOS))("%s: 5 dias atrás avisa, 6 dias não, importada não", async (nome) => {
+        const [recente, antiga, importada] = [await conta(), await conta(), await conta()];
+        await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: importada.id, tipo: "CRIADA", detalhe: "Importada por planilha (receitas.xlsx, linha 2)" } });
+        for (const [c, d, quantos] of [[recente, ha(5), 1], [antiga, ha(6), 0], [importada, ha(0), 0]] as const) {
+          h.emails.length = 0;
+          await CAMINHOS[nome](c.id, d); await assentar();
+          expect(await status(c.id)).toBe("RECEBIDO");
+          expect(confirmacoes()).toHaveLength(quantos);
+        }
+      });
+
+      it("a parcela de conta importada não avisa", async () => {
+        const mae = await conta({ status: "PARCELADO" }), parcela = await conta({ lancamentoId: mae.id });
+        await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: mae.id, tipo: "CRIADA", detalhe: "Importada por planilha (linha 2)" } });
+        await CAMINHOS["Informar recebimento"](parcela.id, ha(0)); await assentar();
+        expect(await status(parcela.id)).toBe("RECEBIDO");
+        expect(confirmacoes()).toHaveLength(0);
+      });
+
+      it("lote com dois clientes e uma conta antiga: um e-mail por cliente, sem a antiga", async () => {
+        await prisma.cliente.createMany({ data: [{ id: "c2", empresaId: "e1", nome: "Cliente c2", cpfCnpj: "c2", email: "c2@x.test" }], skipDuplicates: true });
+        const { conciliarLote } = await import("@/lib/financeiro/conciliacao-server");
+        const pares = [];
+        for (const [cliente, d] of [["c1", 1], ["c1", 2], ["c1", 90], ["c2", 0]] as const) pares.push({ itemId: (await linha(100, ha(d))).id, chave: `cr:${(await conta({ clienteId: cliente })).id}` });
+        expect((await conciliarLote({ empresaId: "e1", usuarioId: "u1", pares })).feitos).toHaveLength(4);
+        await assentar();
+        expect(confirmacoes().map((m) => [para(m)[0], /2 cobranças/.test(m.subject)]).sort()).toEqual([["c1@x.test", true], ["c2@x.test", false]]);
+      });
     });
 
     it("pagar a medição: uma por cobrança quitada; recusada, nenhuma", async () => {
       const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: "MED-1", tokenPublico: "tk-med-1", status: "APROVADA", valorLiquido: 100 } });
       const c = await conta({ medicaoId: m.id });
-      const pagar = () => chamar("medicoes/[id]/acao", "POST", { id: m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-06", formaPagamento: "PIX", contaBancariaId: "cb1" });
+      const pagar = () => chamar("medicoes/[id]/acao", "POST", { id: m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: iso(ha(1)), formaPagamento: "PIX", contaBancariaId: "cb1" });
       const r = await pagar();
       expect(r).toMatchObject({ status: 200, json: { status: "PAGO" } });
       expect((await prisma.contaReceber.findUnique({ where: { id: c.id } })).status).toBe("RECEBIDO");
@@ -255,7 +311,7 @@ describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
       // o modelo comum inativo continua parando o e-mail dele
       h.emails.length = 0;
       const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-      expect(await enviarConfirmacaoPagamento((await conta()).id)).toMatchObject({ ok: false, erro: "Template inativo." });
+      expect(await enviarConfirmacaoPagamento([(await conta()).id])).toMatchObject({ ok: false, erro: "Template inativo." });
       await prisma.emailTemplate.deleteMany({});
     });
 
@@ -285,7 +341,7 @@ describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
   it("e-mails em cópia: recebem junto; o endereço inválido é recusado no cadastro", async () => {
     await prisma.cliente.update({ where: { id: "c1" }, data: { emailsCopia: ["copia@x.test"] } });
     const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    await enviarConfirmacaoPagamento((await conta()).id);
+    await enviarConfirmacaoPagamento([(await conta()).id]);
     expect(confirmacoes()[0].cc).toEqual(["copia@x.test"]);
     const { clienteSchema } = await import("@/lib/validations");
     const erro = (emailsCopia: string[]) => clienteSchema.safeParse({ tipoPessoa: "JURIDICA", nome: "X", emailsCopia }).error?.issues.some((i) => i.path[0] === "emailsCopia") ?? false;

@@ -7,6 +7,7 @@ import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ACOES_DA_LISTA, ACOES_LOTE, CAMPOS_DA_LISTA, CAMPOS_DATA, MAX_DIAS, MAX_LOTE, MAX_VALOR, motivoPedidoInvalido, type TipoLista } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type PedidoLote, type ResultadoLote } from "@/lib/financeiro/lote-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 /**
  * Rota das ações em lote (POST /api/contas-receber/lote e /api/contas-pagar/lote): a MESMA permissão
@@ -80,9 +81,6 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   console.info(JSON.stringify({ evento: "acao_em_lote", quando: new Date().toISOString(), lista: tipo, acao: d.acao, usuarioId, empresaId, pedidas: d.ids.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length }));
 
   // Confirmação por e-mail das cobranças quitadas (depois do commit; falha não derruba a resposta)
-  if (tipo === "receber" && r.quitadas.length) {
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    for (const id of r.quitadas) await enviarConfirmacaoPagamento(id).catch(() => {});
-  }
+  if (tipo === "receber") await confirmarQuitadas(r.quitadas);
   return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas, total: r.total, resumo: { pedidas: d.ids.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length } });
 }

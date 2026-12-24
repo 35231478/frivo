@@ -18,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { hojeBR } from "@/lib/periodo";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_acoes_lote_pg_${process.pid}`;
@@ -25,7 +26,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-const email = vi.hoisted(() => ({ enviarConfirmacaoPagamento: vi.fn(async (_id: string) => ({ ok: true })) }));
+const email = vi.hoisted(() => ({ enviarConfirmacaoPagamento: vi.fn(async (_ids: string[]) => ({ ok: true })) }));
 vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: email.enviarConfirmacaoPagamento, enviarBoleto: vi.fn(async () => {}) }));
 // Para provar a transação: a baixa de uma conta marcada "explode" no meio do lote
 const bomba = vi.hoisted(() => ({ ids: new Set<string>() }));
@@ -96,8 +97,9 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
     it("dar como recebido: 5 marcadas (1 já recebida) → 4 baixadas pelo saldo, com recebimento, evento, status e e-mail só das quitadas; a parcial quita o restante", async () => {
       const a = await cr(); const b = await cr({ valor: 500 }); const paga = await cr({ status: "RECEBIDO", valorRecebido: 1000, dataRecebimento: new Date() });
       const parcial = await cr({ valor: 800, valorRecebido: 300 }); const atrasada = await cr({ status: "ATRASADO", valor: 0.1, dataVencimento: dia("2026-10-01") });
+      const hoje = hojeBR(); // recebimento recente: o antigo não avisa o cliente
       email.enviarConfirmacaoPagamento.mockClear();
-      const r = await lote("receber", { acao: "baixar", ids: [a.id, b.id, paga.id, parcial.id, atrasada.id], data: "2026-11-05", formaPagamento: "PIX", contaBancariaId: "cb1" });
+      const r = await lote("receber", { acao: "baixar", ids: [a.id, b.id, paga.id, parcial.id, atrasada.id], data: hoje, formaPagamento: "PIX", contaBancariaId: "cb1" });
       expect(r.status).toBe(200);
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 4, ignoradas: 1 });
       expect(r.json.ignoradas).toEqual([{ id: paga.id, numero: paga.numero, motivo: "Esta conta já foi recebida." }]);
@@ -107,14 +109,14 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
         const g = await prisma.contaReceber.findUnique({ where: { id: c.id }, include: { recebimentos: true } });
         expect(g.status).toBe("RECEBIDO");
         expect(Number(g.valorRecebido)).toBe(Number(c.valor));
-        expect(g.dataRecebimento.toISOString().slice(0, 10)).toBe("2026-11-05");
+        expect(g.dataRecebimento.toISOString().slice(0, 10)).toBe(hoje);
         expect(g.formaPagamento).toBe("PIX");
         const rec = g.recebimentos.at(-1);
         expect(rec).toMatchObject({ contaBancariaId: "cb1", formaPagamento: "PIX", origem: "MANUAL", observacao: "Baixa em lote", usuarioId: "u1" });
         expect((await eventos(c.id)).at(-1)[0]).toBe("RECEBIDA");
       }
       expect(Number((await prisma.contaReceber.findUnique({ where: { id: parcial.id }, include: { recebimentos: true } })).recebimentos.at(-1).valor)).toBe(500);
-      expect(email.enviarConfirmacaoPagamento.mock.calls.map((c) => c[0]).sort()).toEqual([a.id, b.id, parcial.id, atrasada.id].sort());
+      expect(email.enviarConfirmacaoPagamento.mock.calls.flatMap((c) => c[0]).sort()).toEqual([a.id, b.id, parcial.id, atrasada.id].sort());
       // Repetir: todas já recebidas → 0 feitas, 4 ignoradas (+ a de antes), nada muda
       const r2 = await lote("receber", { acao: "baixar", ids: [a.id, b.id, paga.id], data: "2026-11-06" });
       expect(r2.json.resumo).toEqual({ pedidas: 3, feitas: 0, ignoradas: 3 });

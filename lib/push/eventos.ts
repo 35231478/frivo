@@ -60,6 +60,24 @@ export async function comLoteDePush<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const juntos = new WeakMap<object, Map<string, unknown[]>>();
+/**
+ * Como o agendarPush, para o aviso que reúne vários itens num envio só: dentro de `comLoteDePush`, os itens da mesma
+ * `chave` são somados e `fn` roda uma vez, com todos. Fora do lote, roda com os que vieram.
+ */
+export function agendarJunto<T>(chave: string, itens: T[], fn: (todos: T[]) => Promise<unknown>): void {
+  if (!itens.length) return;
+  const fila = agendados.getStore();
+  if (!fila) return agendarPush(() => fn(itens));
+  const doLote = juntos.get(fila) ?? new Map<string, unknown[]>();
+  juntos.set(fila, doLote);
+  const ja = doLote.get(chave);
+  if (ja) { ja.push(...itens); return; }
+  const todos = [...itens];
+  doLote.set(chave, todos);
+  agendarPush(() => fn(todos));
+}
+
 /** Os avisos juntados durante uma transação, soltos depois dela (gravação desfeita não avisa ninguém) */
 export const agendarLote = (avisos: (() => Promise<unknown>)[]) => comLoteDePush(async () => { for (const a of avisos) agendarPush(a); });
 

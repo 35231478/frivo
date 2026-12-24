@@ -9,7 +9,7 @@
  *  - cancelado/expirado no banco: o boleto passa a Cancelado/Vencido;
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
-import { agendarPush, comLoteDePush } from "@/lib/push/eventos";
+import { agendarJunto, agendarPush, comLoteDePush } from "@/lib/push/eventos";
 import { notificarBoletoDeContaEncerrada, notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
@@ -95,7 +95,8 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
         valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
       // O aviso do escritório e, se a conta ficou quitada, a confirmação ao cliente (Confirmação de pagamento)
-      agendarPush(() => Promise.all([notificarRecebimento(empresaId, r.recebimentoId), confirmarQuitadas(r.quitou ? [conta.id] : [])]));
+      agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
+      if (r.quitou) agendarJunto("confirmacao-pagamento", [conta.id], confirmarQuitadas);
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
       // Já recebida à mão (ou travada por outra regra): só o boleto passa a pago
