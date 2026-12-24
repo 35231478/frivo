@@ -155,8 +155,8 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
 
   it("sem sessão é 401 em todas as rotas, e nem um byte sai", async () => {
     deslogado();
-    expect(await erro(chamar("gerados", "GET", { id: "t1" }))).toBe("401 Não autorizado");
-    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: "x" } }))).toBe("401 Não autorizado");
+    expect(await erro(chamar("gerados", "GET", { id: "t1" }))).toBe("401 Sessão encerrada. Entre de novo.");
+    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: "x" } }))).toBe("401 Sessão encerrada. Entre de novo.");
     const pdf = await chamar("pdf", "GET", { id: "x" });
     expect(pdf.status).toBe(401);
     expect(pdf.bytes).toBeNull();
@@ -164,20 +164,20 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
 
   it("sem \"Documentos do colaborador › criar\" é 403 — mesmo para quem gerencia colaboradores", async () => {
     semPermissao();
-    expect(await erro(chamar("gerados", "GET", { id: "t1" }))).toBe("403 Sem permissão para esta ação");
-    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: "x" } }))).toBe("403 Sem permissão para esta ação");
+    expect(await erro(chamar("gerados", "GET", { id: "t1" }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
+    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: "x" } }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("colaborador de OUTRA empresa é 404 — nunca o papel", async () => {
     const modeloId = await criarModelo({ nome: "Termo", tipo: "TERMO", texto: "Recebi {{nome}} o equipamento." });
-    expect(await erro(chamar("gerados", "POST", { id: "t2", corpo: { modeloId } }))).toBe("404 Colaborador não encontrado");
+    expect(await erro(chamar("gerados", "POST", { id: "t2", corpo: { modeloId } }))).toBe("404 Colaborador não encontrado. Atualize a página.");
   });
 
   it("modelo de outra empresa não gera nada", async () => {
     const alheio = await prisma.documentoModelo.create({
       data: { empresaId: "e2", nome: "De fora", tipo: "OUTRO", texto: "Texto qualquer para o teste." },
     });
-    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: alheio.id } }))).toBe("404 Modelo não encontrado");
+    expect(await erro(chamar("gerados", "POST", { id: "t1", corpo: { modeloId: alheio.id } }))).toBe("404 Modelo não encontrado. Atualize a página.");
   });
 
   /* ───────────────────────── o papel ───────────────────────── */
@@ -440,7 +440,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     comoGerador();
     expect(await erro(chamar("gerados", "POST", {
       id: "t1", corpo: { modeloId, valores: { motivo: "atraso reiterado", ocorridoEm: "10/11/2026", medida: "Advertência escrita" } },
-    }))).toBe("403 Sem permissão para esta ação");
+    }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("a advertência some do histórico e o PDF é 404 para quem não tem a permissão", async () => {
@@ -475,7 +475,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
 
     comoGerador();
     expect(await erro(chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } })))
-      .toBe("404 Documento não encontrado");
+      .toBe("404 Documento não encontrado. Atualize a página.");
     const depois = await prisma.documentoEmitido.findUnique({ where: { id: g.json.id } });
     expect([depois.assinaturaEm, depois.assinaturaNome]).toEqual([null, null]);
     expect(await prisma.colaboradorDocumento.count({ where: { colaboradorId: "t1" } })).toBe(0);
@@ -606,8 +606,8 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     const pdf = await chamar("pdf", "GET", { id: alheio.id });
     expect(pdf.status).toBe(404);
     expect(pdf.bytes).toBeNull();
-    expect(await erro(chamar("assinar", "POST", { id: alheio.id, corpo: { nome: "Marina Alves", selfie: FOTO } }))).toBe("404 Documento não encontrado");
-    expect(await erro(chamar("cancelar", "POST", { id: alheio.id, corpo: { motivo: "qualquer coisa" } }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("assinar", "POST", { id: alheio.id, corpo: { nome: "Marina Alves", selfie: FOTO } }))).toBe("404 Documento não encontrado. Atualize a página.");
+    expect(await erro(chamar("cancelar", "POST", { id: alheio.id, corpo: { motivo: "qualquer coisa" } }))).toBe("404 Documento não encontrado. Atualize a página.");
     // e o papel de lá continua intacto
     const depois = await prisma.documentoEmitido.findUnique({ where: { id: alheio.id } });
     expect(depois.assinaturaEm).toBeNull();

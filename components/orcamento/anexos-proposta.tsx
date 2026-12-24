@@ -13,6 +13,7 @@ import { ACCEPT_ANEXO } from "@/lib/anexos";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface AnexoMeta { id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null }
 interface FotoOs { origem: "EXECUCAO" | "ADICIONAL" | "ANEXO"; id: string; src: string; legenda: string; equipamento: string | null }
@@ -30,12 +31,13 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
   const [anexos, setAnexos] = useState<AnexoMeta[] | null>(null);
   const [excluidos, setExcluidos] = useState(0);
   const [escolhendo, setEscolhendo] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const base = `/api/orcamentos/${orcamentoId}/anexos`;
 
   const carregar = useCallback(async () => {
     const r = await fetch(base).catch(() => null);
-    setAnexos(r?.ok ? await r.json() : []);
+    if (r?.ok) { setAnexos(await r.json()); setFalhou(false); } else setFalhou(true);
   }, [base]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -56,7 +58,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
   async function salvarLegenda() {
     if (!editando) return;
     const r = await fetch(`${base}/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legenda: editando.legenda }) }).catch(() => null);
-    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível salvar a legenda.", "erro"); return; }
+    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível salvar a legenda. Tente de novo.", "erro"); return; }
     setEditando(null);
     await depois();
   }
@@ -102,10 +104,12 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
       {editavel && <SituacaoDoEnvio envio={envio} />}
       {editavel && <AnexosExcluidos origem="ORCAMENTO" donoId={orcamentoId} versao={excluidos} aoRecuperar={() => void depois()} />}
 
-      {anexos === null ? (
+      {falhou && anexos === null ? (
+        <ErroAoCarregar compacto oque="os anexos" onTentar={() => void carregar()} />
+      ) : anexos === null ? (
         <p className="text-sm text-ink-muted">Carregando…</p>
       ) : anexos.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-anexos>Nenhum anexo. {editavel ? "Envie um datasheet ou escolha fotos da OS para irem junto." : ""}</p>
+        <PrimeiraVez compacto frase="Nenhum anexo na proposta." texto={editavel ? "Envie um datasheet ou escolha fotos da OS para irem junto." : undefined} data-sem-anexos />
       ) : (
         <div className="space-y-4">
           {fotos.length > 0 && (
@@ -178,13 +182,16 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
 function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string; restam: number; onFechar: () => void; onCopiadas: () => void }) {
   const [grupos, setGrupos] = useState<GrupoFotos[] | null>(null);
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     let ativo = true;
-    fetch(`${base}/fotos-os`).then((r) => (r.ok ? r.json() : [])).then((d) => { if (ativo) setGrupos(Array.isArray(d) ? d : []); }).catch(() => { if (ativo) setGrupos([]); });
+    setFalhou(false);
+    fetch(`${base}/fotos-os`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (ativo) setGrupos(Array.isArray(d) ? d : []); }).catch(() => { if (ativo) setFalhou(true); });
     return () => { ativo = false; };
-  }, [base]);
+  }, [base, tentativa]);
 
   const chave = (f: FotoOs) => `${f.origem}:${f.id}`;
   const alternar = (k: string) => setMarcadas((m) => (m.includes(k) ? m.filter((x) => x !== k) : m.length >= restam ? m : [...m, k]));
@@ -204,10 +211,12 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
   return (
     <Modal aberto onFechar={onFechar} titulo="Fotos da OS para o orçamento" tamanho="lg">
       <div className="space-y-4" data-modal-fotos-os>
-        {grupos === null ? (
+        {falhou ? (
+          <ErroAoCarregar compacto oque="as fotos" onTentar={() => setTentativa((n) => n + 1)} />
+        ) : grupos === null ? (
           <p className="text-sm text-ink-muted">Carregando fotos…</p>
         ) : total === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-fotos-os>As OS vinculadas ainda não têm fotos em Fotos & Anexos.</p>
+          <PrimeiraVez compacto frase="Nenhuma foto nas OS vinculadas." texto="As fotos ficam em Fotos e anexos da OS." data-sem-fotos-os />
         ) : (
           grupos.filter((g) => g.fotos.length).map((g) => (
             <fieldset key={g.os.id} className="space-y-2">

@@ -19,13 +19,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const u = guard.session.user!;
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   const comFinanceiro = pode(u.permissoes, "financeiro", "contasReceber", u.role) || pode(u.permissoes, "financeiro", "medicoes", u.role);
   // Cada módulo só para quem o vê: OS (com aceites e e-mails das OS), orçamentos, contratos e documentação da equipe
   const ve = (modulo: string, acao: Acao = "visualizar") => pode(u.permissoes, modulo, acao, u.role);
   const ateTexto = req.nextUrl.searchParams.get("ate");
   const ate = ateTexto ? new Date(ateTexto) : null;
-  if (ate && Number.isNaN(ate.getTime())) return NextResponse.json({ erro: "Data inválida" }, { status: 400 });
+  if (ate && Number.isNaN(ate.getTime())) return NextResponse.json({ erro: "Data inválida. Confira o campo." }, { status: 400 });
   // Anotação do Edione: o período da aba (dias "AAAA-MM-DD"); as OS entram pela data de agendamento
   const periodo = periodoInstanteBR(req.nextUrl.searchParams.get("periodoDe"), req.nextUrl.searchParams.get("periodoAte"));
   const { eventos, maisAntigos, proximo } = await paginaHistoricoCliente(u.empresaId, id, {

@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(m?.projeto.empresaId, { titulo: m ? `${tituloMedicao(m.numero)} — obra ${m.projeto.numero}` : "Medição", caminho: `/obra/medicao/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(m?.projeto.empresaId, { titulo: m ? `${tituloMedicao(m.numero)} da obra ${m.projeto.numero}` : "Medição", caminho: `/obra/medicao/${encodeURIComponent(token)}` });
 }
 
 /** Uma célula de valor: no celular, o rótulo em cima e o valor inteiro numa linha; no computador, a coluna da tabela */
@@ -99,7 +99,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
               <span className="text-xs font-medium rounded-full px-2.5 py-0.5 bg-surface-alt text-ink" data-situacao={b.situacao}>{b.situacao === "ENVIADA" ? "Aguardando aprovação" : b.situacaoRotulo}</span>
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{b.obra.numero} — {b.obra.titulo}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{b.obra.numero} · {b.obra.titulo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink">{b.obra.cliente}</dd></div>
               {b.obra.local && <div><dt className="text-xs text-ink-muted">Local</dt><dd className="text-ink">{b.obra.local}</dd></div>}
             </dl>

@@ -27,6 +27,7 @@ import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
 export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
@@ -240,7 +241,7 @@ export function VistaDespesas() {
         </button>
       )}
       {servidor === null && <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
-      {servidor !== null && !lista.length && <p className="px-1 text-sm text-ink-muted" data-sem-despesas>Nenhuma despesa</p>}
+      {servidor !== null && !lista.length && <div className={CARTAO}><PrimeiraVez frase="Nenhuma despesa lançada." data-sem-despesas /></div>}
       {/* Uma caixa, uma linha por despesa (docs/padrao-visual-app-tecnico.md, "Despesas (PR D)"): categoria e valor,
           os dados lado a lado (sem "·"), o estado em ponto e texto (cor só para estado); Corrigir/Excluir na barra dividida */}
       {lista.length > 0 && (

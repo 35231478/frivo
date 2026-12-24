@@ -155,7 +155,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(await tentar({ gravidade: undefined })).toBe("400 Escolha a gravidade.");
     expect(await tentar({ gravidade: "URGENTE" })).toBe("400 Escolha a gravidade.");
     expect(await tentar({ data: "10/11/2026" })).toBe("400 Informe a data da ocorrência.");
-    expect(await tentar({ situacao: "FECHADA" })).toBe("400 Situação inválida.");
+    expect(await tentar({ situacao: "FECHADA" })).toBe("400 Situação inválida. Atualize a página e tente de novo.");
     expect(await tentar({ data: "2026-11-13" })).toBe("400 A data da ocorrência não pode ser futura.");
     expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência.");
     expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura.");
@@ -173,8 +173,8 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(await tentar({ equipamentoId: "qE2" })).toBe("400 Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC."); // de outra empresa
     expect(await tentar({ equipamentoId: "nao-existe" })).toBe("400 Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC.");
     expect(await tentar({ ordemServicoId: "osOutro" })).toBe("400 Esta OS é de outro cliente.");
-    expect(await tentar({ ordemServicoId: "osE2" })).toBe("400 OS inválida.");
-    expect(await tentar({ ordemServicoId: "nao-existe" })).toBe("400 OS inválida.");
+    expect(await tentar({ ordemServicoId: "osE2" })).toBe("400 OS inválida. Atualize a página e tente de novo.");
+    expect(await tentar({ ordemServicoId: "nao-existe" })).toBe("400 OS inválida. Atualize a página e tente de novo.");
     expect(await total()).toBe(0);
     // O equipamento de OUTRO plano da mesma empresa também não serve
     const outro = await plano({ nome: "PMOC do almoxarifado", equipamentos: { create: [{ equipamentoId: "q3" }] } });
@@ -213,9 +213,9 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(await tentar(HTML)).toBe("400 O anexo deve ser foto (JPG ou PNG) ou PDF.");
     expect(await tentar(dataUrl(new TextEncoder().encode("GIF89a........"), "image/gif"), "x.gif")).toBe("400 O anexo deve ser foto (JPG ou PNG) ou PDF.");
     expect(await tentar("isto não é um arquivo")).toBe("400 O anexo deve ser foto (JPG ou PNG) ou PDF.");
-    expect(await tentar("data:image/png;base64,")).toBe("400 Arquivo vazio.");
+    expect(await tentar("data:image/png;base64,")).toBe("400 Arquivo vazio. Envie outro.");
     const grande = new Uint8Array(3 * 1024 * 1024 + 1); grande.set(JPEG);
-    expect(await tentar(dataUrl(grande, "image/jpeg"), "grande.jpg")).toBe("413 Anexo acima de 3 MB.");
+    expect(await tentar(dataUrl(grande, "image/jpeg"), "grande.jpg")).toBe("413 Anexo acima de 3 MB. Envie um arquivo menor.");
     const noLimite = new Uint8Array(3 * 1024 * 1024); noLimite.set(JPEG);
     expect((await chamar("lista", "POST", { id, corpo: { ...VAZAMENTO, anexo: dataUrl(noLimite, "image/jpeg"), anexoNome: "limite.jpg" } })).status).toBe(201);
     expect(await total()).toBe(4);
@@ -328,9 +328,9 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     const tentar = (corpo: unknown) => erro(chamar("uma", "PATCH", { id, oc: o.id, corpo }));
     expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência.");
     expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura.");
-    expect(await tentar({ situacao: "CANCELADA" })).toBe("400 Situação inválida.");
-    expect(await tentar({})).toBe("400 Situação inválida.");
-    expect(await tentar({ restaurar: "sim" })).toBe("400 Situação inválida."); // só `restaurar: true` restaura
+    expect(await tentar({ situacao: "CANCELADA" })).toBe("400 Situação inválida. Atualize a página e tente de novo.");
+    expect(await tentar({})).toBe("400 Situação inválida. Atualize a página e tente de novo.");
+    expect(await tentar({ restaurar: "sim" })).toBe("400 Situação inválida. Atualize a página e tente de novo."); // só `restaurar: true` restaura
     expect(await gravada(o.id)).toMatchObject({ situacao: "ABERTA", resolvidaEm: null, ativo: true });
     expect(await historico(id)).toHaveLength(1);
     expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-10" })).toMatch(/^200/); // no mesmo dia da ocorrência
@@ -410,7 +410,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     // A ocorrência é de UM plano: pelo endereço de outro plano (da mesma empresa) ela não existe
     expect((await todas({ id: outroPlano, oc: o.id })).slice(2)).toEqual([404, 404, 404, 404, 404]);
     expect((await todas({ id, oc: "nao-existe" })).slice(2)).toEqual([404, 404, 404, 404, 404]);
-    expect(await erro(chamar("uma", "PUT", { id: outroPlano, oc: o.id, corpo: VAZAMENTO }))).toBe("404 Ocorrência não encontrada");
+    expect(await erro(chamar("uma", "PUT", { id: outroPlano, oc: o.id, corpo: VAZAMENTO }))).toBe("404 Ocorrência não encontrada. Atualize a página.");
     expect(JSON.stringify(await gravada(o.id))).toBe(antes);
     expect(await prisma.pmocOcorrencia.count({ where: { pmocId: daOutra } })).toBe(0);
     expect(await prisma.pmocOcorrencia.count({ where: { empresaId: "e1" } })).toBe(3); // a original + as duas criadas pelas chamadas válidas da e1 (plano e outroPlano)

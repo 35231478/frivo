@@ -91,13 +91,15 @@ describe("C4 — erro de leitura separado do vazio", () => {
   });
 
   it("Modelos de e-mail: GET 403 mostra o erro, não 'Nenhum modelo próprio'; lista vazia de verdade mostra o vazio", async () => {
-    respostas["GET /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["GET /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const { EmailTemplatesClient } = await import("@/components/config/email-templates-client");
     await montar(createElement(EmailTemplatesClient));
-    expect(texto($("[data-erro-lista]"))).toContain("Sem permissão para esta ação");
+    expect(texto($("[data-erro-lista]"))).toContain("Sem permissão para ver os modelos de e-mail.O administrador da empresa libera o acesso em Configurações.");
     expect($("[data-sem-modelos]")).toBeNull();
+    expect($("[data-tentar-de-novo]")).toBeNull(); // repetir não muda a permissão
+    act(() => raiz!.unmount());
     respostas["GET /api/email/templates"] = { status: 200, corpo: [] };
-    await clicar($("[data-tentar-de-novo]"));
+    await montar(createElement(EmailTemplatesClient));
     expect($("[data-erro-lista]")).toBeNull();
     expect($("[data-sem-modelos]")).toBeTruthy();
   });
@@ -208,10 +210,10 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
 
   it("confirmado e a API recusa: a mensagem aparece e o vínculo continua na lista", async () => {
     await abrirVinculos();
-    respostas["DELETE /api/tipos-equipamento/te1/formularios/v1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["DELETE /api/tipos-equipamento/te1/formularios/v1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-remover-vinculo]"));
     expect(chamadas.some((c) => c.metodo === "DELETE" && c.url === "/api/tipos-equipamento/te1/formularios/v1")).toBe(true);
-    expect(texto($("[data-erro-vinculos]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-vinculos]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-remover-vinculo]")).toBeTruthy();
   });
 
@@ -263,14 +265,14 @@ describe("C8 — Comissões › Teto mensal", () => {
     await abrirTetos();
     respostas["DELETE /api/comissoes/tetos/t1"] = "rede";
     await clicar($("[data-teto='t1'] [data-excluir-teto]"));
-    expect((await avisos()).toast).toHaveBeenCalledWith("Erro de conexão: o teto não foi excluído.", "erro");
+    expect((await avisos()).toast).toHaveBeenCalledWith("Sem conexão: o teto não foi excluído. Tente de novo.", "erro");
   });
 
   it("excluir com recusa do servidor mostra o motivo", async () => {
     await abrirTetos();
-    respostas["DELETE /api/comissoes/tetos/t1"] = { status: 404, corpo: { erro: "Teto não encontrado" } };
+    respostas["DELETE /api/comissoes/tetos/t1"] = { status: 404, corpo: { erro: "Teto não encontrado. Atualize a página." } };
     await clicar($("[data-teto='t1'] [data-excluir-teto]"));
-    expect((await avisos()).toast).toHaveBeenCalledWith("Teto não encontrado", "erro");
+    expect((await avisos()).toast).toHaveBeenCalledWith("Teto não encontrado. Atualize a página.", "erro");
   });
 
   it("editar o teto abre o formulário com os valores e grava pelo PATCH (mantém a situação)", async () => {

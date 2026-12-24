@@ -15,7 +15,7 @@ export const mapaDeErrosPtBr: z.ZodErrorMap = (issue, ctx) => {
   switch (issue.code) {
     case C.invalid_type:
       if (issue.received === "undefined" || issue.received === "null") return { message: "Campo obrigatório." };
-      return { message: TIPOS[issue.expected] ?? "Valor inválido." };
+      return { message: TIPOS[issue.expected] ?? "Valor inválido. Confira o campo." };
     case C.invalid_enum_value: case C.invalid_literal: case C.invalid_union_discriminator: return { message: "Opção inválida." };
     case C.unrecognized_keys: return { message: `Campo não permitido: ${issue.keys.join(", ")}.` };
     case C.invalid_date: return { message: "Data inválida." };

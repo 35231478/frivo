@@ -23,18 +23,18 @@ const corpo = z.object({ modelo: z.string().max(60), descricao: z.string().trim(
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const p = corpo.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const modelo = modeloPorId(p.data.modelo);
   if (!modelo?.livre) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
-  if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada." }, { status: 503 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada. Fale com o administrador." }, { status: 503 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429 });
   }
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     q.set("editar", "1");
     return NextResponse.json({ href: `${URL_MONTADO}?${q.toString()}` });
   } catch (e) {
-    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento.", 502);
+    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[relatorio-ia] erro inesperado:", e);
     await registrarUso({ ctx, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ erro: erro.message }, { status: erro.status });

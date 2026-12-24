@@ -12,6 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { neutro } from "@/lib/ui/tokens";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { retangulosEan13 } from "@/lib/produtos/ean";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 import {
   CAMPOS_ETIQUETA, CHAVES_TAMANHO_ETIQUETA, etiquetasPorFolha, hrefImpressaoGuardada, MAX_COPIAS_ETIQUETA, modeloDosDados, MODELOS_ETIQUETA, quantasDoProduto, ROTULO_CAMPO_ETIQUETA,
   TAMANHOS_ETIQUETA_PRODUTO, type CampoEtiqueta, type ConfigEtiqueta, type DadosEtiqueta, type TamanhoEtiquetaProduto,
@@ -50,7 +51,7 @@ function Etiqueta({ e, w, h, dados, empresa, solta = true }: { e: EtiquetaProdut
         {dados.empresa && empresa && <div style={{ fontSize: fonte * 0.8, color: neutro.secundario, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{empresa}</div>}
         <div style={{ fontWeight: 700, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{e.nome}</div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 4, color: neutro.secundario, fontSize: fonte * 0.85 }}>
-          <span>{dados.codigo && e.codigo != null ? `Cód. ${e.codigo}` : ""}{dados.unidade ? `${dados.codigo && e.codigo != null ? " · " : ""}${e.unidade}` : ""}</span>
+          <span>{dados.codigo && e.codigo != null ? `SKU ${e.codigo}` : ""}{dados.unidade ? `${dados.codigo && e.codigo != null ? " · " : ""}${e.unidade}` : ""}</span>
           {dados.local && e.local && <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.local}</span>}
         </div>
       </div>
@@ -70,7 +71,7 @@ function Guardadas({ itens, atual }: { itens: ImpressaoGuardada[]; atual?: strin
   async function apagar(g: ImpressaoGuardada) {
     if (!(await confirmar({ titulo: "Excluir impressão", mensagem: `Excluir “${g.nome}” das impressões guardadas? Os produtos não mudam.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/etiquetas-produto/${g.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir a impressão.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir a impressão. Tente de novo.", "erro"); return; }
     toast("Impressão excluída.");
     router.refresh();
   }
@@ -128,16 +129,13 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
       if (!r.ok) { toast(d?.erro ?? "Não foi possível guardar a impressão.", "erro"); return; }
       toast("Impressão guardada.");
       router.refresh();
-    } catch { toast("Sem conexão: a impressão não foi guardada.", "erro"); } finally { setGuardando(false); }
+    } catch { toast("Sem conexão: a impressão não foi guardada. Tente de novo.", "erro"); } finally { setGuardando(false); }
   }
 
   if (!etiquetas.length) {
     return (
       <div className="max-w-xl mx-auto py-8 px-4 space-y-6" data-sem-etiquetas>
-        <div className="text-center">
-          <p className="text-ink-muted">Nenhum produto selecionado para a etiqueta.</p>
-          <Link href={voltar} className="text-primary-600 hover:underline text-sm mt-2 inline-block">Voltar para produtos</Link>
-        </div>
+        <PrimeiraVez frase="Nenhum produto selecionado para a etiqueta." acao={<Link href={voltar} className="btn-secondary">Voltar para produtos</Link>} />
         <Guardadas itens={guardadas} />
       </div>
     );

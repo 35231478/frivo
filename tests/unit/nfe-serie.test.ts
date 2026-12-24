@@ -37,7 +37,7 @@ describe("série e numeração (puro)", () => {
     expect(serieDaEmissao(series, "a")).toMatchObject({ ok: true, serie: { id: "a" } });
     expect(serieDaEmissao(series, "c")).toEqual({ ok: false, motivo: "Esta série está inativa. Ative ou escolha outra." });
     expect(serieDaEmissao(series, "d")).toEqual({ ok: false, motivo: "A NF-e de produto ainda está em teste: só a homologação está liberada." });
-    expect(serieDaEmissao(series, "x")).toEqual({ ok: false, motivo: "Série não encontrada." });
+    expect(serieDaEmissao(series, "x")).toEqual({ ok: false, motivo: "Série não encontrada. Atualize a página." });
     // sem padrão ativa de homologação (a de produção não serve)
     expect(serieDaEmissao(series.filter((s) => s.id !== "b"))).toEqual({ ok: false, motivo: "Nenhuma série padrão ativa. Marque uma em Série e numeração." });
     expect(serieNumera({ ativo: true, ambiente: "HOMOLOGACAO" })).toEqual({ ok: true });

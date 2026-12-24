@@ -159,15 +159,15 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
 
   it("sem sessão é 401 em tudo, e nada é gravado", async () => {
     deslogado();
-    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("401 Não autorizado");
-    expect(await erro(anexar())).toBe("401 Não autorizado");
+    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("401 Sessão encerrada. Entre de novo.");
+    expect(await erro(anexar())).toBe("401 Sessão encerrada. Entre de novo.");
     expect(await prisma.colaboradorDocumento.count()).toBe(0);
   });
 
   it("quem só VISUALIZA equipes não vê nem anexa documento (é dado sensível da pessoa)", async () => {
     soVisualiza();
-    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("403 Sem permissão para esta ação");
-    expect(await erro(anexar())).toBe("403 Sem permissão para esta ação");
+    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
+    expect(await erro(anexar())).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
     expect(await prisma.colaboradorDocumento.count()).toBe(0);
   });
 
@@ -175,18 +175,18 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
     const doc = await anexado({ arquivoUrl: DOCUMENTO });
     soVisualiza();
     const r = await chamar("doc", "GET", { id: "t1", docId: doc.id });
-    expect(`${r.status} ${r.json?.erro ?? ""}`).toBe("403 Sem permissão para esta ação");
+    expect(`${r.status} ${r.json?.erro ?? ""}`).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
     expect(r.bytes, "nem um byte do arquivo sai").toBeNull();
     // e editar também não
-    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: doc.id, corpo: { nome: "Outro" } }))).toBe("403 Sem permissão para esta ação");
+    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: doc.id, corpo: { nome: "Outro" } }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
     deslogado();
-    expect(await erro(chamar("doc", "GET", { id: "t1", docId: doc.id }))).toBe("401 Não autorizado");
+    expect(await erro(chamar("doc", "GET", { id: "t1", docId: doc.id }))).toBe("401 Sessão encerrada. Entre de novo.");
   });
 
   it("EXCLUIR pede a permissão alta: quem só gerencia recebe 403 e o documento continua na ficha", async () => {
     const doc = await anexado();
     semExcluir();
-    expect(await erro(chamar("doc", "DELETE", { id: "t1", docId: doc.id }))).toBe("403 Sem permissão para esta ação");
+    expect(await erro(chamar("doc", "DELETE", { id: "t1", docId: doc.id }))).toBe("403 Sem permissão para esta ação. Fale com o administrador.");
     expect((await gravado(doc.id)).excluidoEm).toBeNull();
     // mas continua podendo editar e baixar
     expect((await chamar("doc", "PATCH", { id: "t1", docId: doc.id, corpo: { nome: "Outro nome" } })).status).toBe(200);
@@ -198,18 +198,18 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
   it("colaborador e documento de OUTRA empresa são 404 — nunca o arquivo", async () => {
     const doc = await anexado();
     como(permissoesTotais(), "e2");
-    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("404 Colaborador não encontrado");
-    expect(await erro(anexar({}, "t1"))).toBe("404 Colaborador não encontrado");
+    expect(await erro(chamar("docs", "GET", { id: "t1" }))).toBe("404 Colaborador não encontrado. Atualize a página.");
+    expect(await erro(anexar({}, "t1"))).toBe("404 Colaborador não encontrado. Atualize a página.");
     // o id do documento é de outra empresa: não devolve bytes, devolve 404
-    expect(await erro(chamar("doc", "GET", { id: "tE2", docId: doc.id }))).toBe("404 Documento não encontrado");
-    expect(await erro(chamar("doc", "DELETE", { id: "tE2", docId: doc.id }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("doc", "GET", { id: "tE2", docId: doc.id }))).toBe("404 Documento não encontrado. Atualize a página.");
+    expect(await erro(chamar("doc", "DELETE", { id: "tE2", docId: doc.id }))).toBe("404 Documento não encontrado. Atualize a página.");
     expect((await gravado(doc.id)).excluidoEm).toBeNull();
   });
 
   it("o id certo com o colaborador errado DENTRO da mesma empresa também é 404", async () => {
     const doc = await anexado();
     await prisma.tecnico.create({ data: { id: "t2", empresaId: "e1", nome: "Outra pessoa", cpf: "52998224725", telefone: "11955554444" } });
-    expect(await erro(chamar("doc", "GET", { id: "t2", docId: doc.id }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("doc", "GET", { id: "t2", docId: doc.id }))).toBe("404 Documento não encontrado. Atualize a página.");
   });
 
   /* ───────────────────────── anexar ───────────────────────── */
@@ -234,12 +234,12 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
 
   it("sem arquivo, categoria inventada e data torta são recusados", async () => {
     expect(await erro(anexar({ arquivoUrl: "" }))).toMatch(/^400 /);
-    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: (await anexado()).id, corpo: { categoria: "gaveta_inventada" } }))).toBe("400 Categoria inválida");
-    expect(await erro(anexar({ dataVencimento: "ontem" }))).toBe("400 Data de validade inválida");
+    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: (await anexado()).id, corpo: { categoria: "gaveta_inventada" } }))).toBe("400 Categoria inválida. Escolha outra.");
+    expect(await erro(anexar({ dataVencimento: "ontem" }))).toBe("400 Data de validade inválida. Confira o campo.");
   });
 
   it("categoria que NÃO existe é recusada no anexar — não arquivada em \"Outros\" em silêncio", async () => {
-    expect(await erro(anexar({ categoria: "gaveta_inventada" }))).toBe("400 Categoria inválida");
+    expect(await erro(anexar({ categoria: "gaveta_inventada" }))).toBe("400 Categoria inválida. Escolha outra.");
     expect(await prisma.colaboradorDocumento.count(), "e nada é gravado").toBe(0);
     // categoria em branco, sim, vira "Outros": é ausência, não erro de digitação
     expect((await anexado({ categoria: "" })).categoria).toBe("outros");
@@ -298,7 +298,7 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
 
     vi.setSystemTime(new Date(AGORA.getTime() + 60 * 60_000));
     como(permissoesTotais(), "e1", "uA");
-    expect(await erro(chamar("doc", "DELETE", { id: "t1", docId: doc.id }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("doc", "DELETE", { id: "t1", docId: doc.id }))).toBe("404 Documento não encontrado. Atualize a página.");
 
     const depois = await gravado(doc.id);
     expect(depois.excluidoEm.toISOString()).toBe(antes.excluidoEm.toISOString());
@@ -307,8 +307,8 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
   it("documento excluído não volta por editar nem por download", async () => {
     const doc = await anexado();
     await chamar("doc", "DELETE", { id: "t1", docId: doc.id });
-    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: doc.id, corpo: { nome: "Ressuscitar" } }))).toBe("404 Documento não encontrado");
-    expect(await erro(chamar("doc", "GET", { id: "t1", docId: doc.id }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("doc", "PATCH", { id: "t1", docId: doc.id, corpo: { nome: "Ressuscitar" } }))).toBe("404 Documento não encontrado. Atualize a página.");
+    expect(await erro(chamar("doc", "GET", { id: "t1", docId: doc.id }))).toBe("404 Documento não encontrado. Atualize a página.");
   });
 
   /* ───────────────────────── editar ───────────────────────── */

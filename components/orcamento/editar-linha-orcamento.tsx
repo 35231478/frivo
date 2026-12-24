@@ -47,10 +47,10 @@ export function EditarLinhaOrcamento({ orcamentoId, status, faturado, linha }: {
       const corpo: Record<string, unknown> = {};
       for (const k of alterados) corpo[k] = k === "descricao" ? valores[k] : k === "observacao" || k === "motivoPrecoTabela" ? valores[k] || null : numeroDoCampo(valores[k]);
       if ("quantidade" in corpo && !(Number(corpo.quantidade) > 0)) throw new Error("Quantidade deve ser maior que zero.");
-      if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido.");
+      if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido. Confira o campo.");
       const res = await fetch(`/api/orcamentos/${orcamentoId}/linhas/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !d?.linha) throw new Error(d?.erro ?? "Não foi possível salvar o item.");
+      if (!res.ok || !d?.linha) throw new Error(d?.erro ?? "Não foi possível salvar o item. Tente de novo.");
       // O documento e os totais vêm do servidor: a tela lê de novo
       router.refresh();
     },

@@ -28,7 +28,7 @@ const corpoSchema = z.object({
 
 async function contexto(): Promise<ContextoIA | NextResponse> {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   // O assistente é do painel (consulta a empresa toda): no app do técnico, como a busca do topo, não responde
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
   const { pergunta, historico } = parsed.data;
 

@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     where: { id, empresaId: guard.session.user!.empresaId },
     select: { orcamentoOrigem: { select: { tipo: true, parcelas: true } } },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const o = os.orcamentoOrigem;
   return NextResponse.json({ parcelas: o && o.tipo === "COMUM" ? parcelasDaVenda(o.parcelas) : 1 });
 }

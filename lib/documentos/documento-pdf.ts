@@ -105,7 +105,7 @@ function formatarDia(dia: string | null | undefined): string {
 
 export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<ArquivoGerado & { paginas: number }> {
   const assinado = !!dados.assinatura?.em;
-  const titulo = `${dados.titulo} — ${dados.colaborador.nome}`;
+  const titulo = `${dados.titulo} · ${dados.colaborador.nome}`;
 
   const doc = await PDFDocument.create();
   doc.setTitle(titulo);
@@ -123,7 +123,7 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
   if (dados.exigeAssinatura && !assinado) {
-    d.escrever("PRÉVIA — AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
+    d.escrever("PRÉVIA, AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
     d.y += 20;
   }
 

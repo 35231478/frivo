@@ -167,7 +167,7 @@ export async function baixarMidia(token: string, midiaId: string, limite: number
   try {
     res = await fetch(info.url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000), cache: "no-store" });
   } catch {
-    throw new ErroMeta("Não foi possível baixar o arquivo da Meta agora.", null, 0);
+    throw new ErroMeta("Não foi possível baixar o arquivo da Meta agora. Tente de novo.", null, 0);
   }
   if (!res.ok) throw new ErroMeta("A Meta recusou o download do arquivo.", null, res.status);
   const bytes = new Uint8Array(await res.arrayBuffer());
