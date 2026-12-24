@@ -12,6 +12,7 @@ import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeir
 import { motivoSemConta, msgContaInativa } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoEncargosRecebimento } from "@/lib/financeiro/detalhe-lancamento";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -95,10 +96,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       conferirRepetida: !d.confirmarRepetida,
     }), { timeout: 20_000 });
     agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
-    if (r.quitou) {
-      const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-      await enviarConfirmacaoPagamento(id).catch(() => {});
-    }
+    if (r.quitou) await confirmarQuitadas([id]);
     return NextResponse.json({ ok: true, ...r }, { status: 201 });
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });

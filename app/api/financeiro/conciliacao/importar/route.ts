@@ -4,6 +4,7 @@ import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { importarExtrato } from "@/lib/financeiro/conciliacao-server";
 import { conciliarSozinho } from "@/lib/financeiro/conciliacao-automatica-server";
 import { recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { comLoteDePush } from "@/lib/push/eventos";
 import { MAX_BYTES_OFX, MSG_OFX } from "@/lib/financeiro/ofx";
 
 /** A importação espera a conciliação automática (até 40 s; o resto fica pendente) */
@@ -28,9 +29,10 @@ export async function POST(req: NextRequest) {
   const r = await importarExtrato({ empresaId: u.empresaId, contaId, usuarioId: u.id ?? null, arquivoNome: arquivo.name, bytes: new Uint8Array(await arquivo.arrayBuffer()) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   // O extrato já entrou: se a conciliação automática falhar, as linhas ficam pendentes, como sempre
-  const conciliados = r.novos ? await conciliarSozinho({
+  // A Confirmação de pagamento das contas quitadas sai depois da resposta, um e-mail por cliente
+  const conciliados = r.novos ? await comLoteDePush(() => conciliarSozinho({
     empresaId: u.empresaId, usuarioId: u.id ?? null, importacaoId: r.importacaoId, semFolha: semFolhaPara(u), ...poderesDeLancar(u),
     recusaCategoria: async (categoriaId) => !!(await recusaVirarFolha(u, { categoriaId })),
-  }).catch((e) => { console.error("[conciliacao] automática", e); return 0; }) : 0;
+  })).catch((e) => { console.error("[conciliacao] automática", e); return 0; }) : 0;
   return NextResponse.json({ importacaoId: r.importacaoId, novos: r.novos, repetidos: r.repetidos, arquivados: r.arquivados, conciliados, inicio: r.inicio, fim: r.fim }, { status: 201 });
 }

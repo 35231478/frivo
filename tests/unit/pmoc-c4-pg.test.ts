@@ -251,7 +251,7 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     const r = await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL", mes: "2027-02" } });
     expect(r.json).toMatchObject({ canal: "EMAIL", emailEnviado: true, para: "marta@clinica.exemplo" });
     expect(email.enviar.mock.calls[0]).toEqual(["e1", {
-      tipo: "PMOC_RELATORIO_MENSAL", para: "marta@clinica.exemplo", referenciaId: id, referenciaTipo: "Pmoc",
+      tipo: "PMOC_RELATORIO_MENSAL", para: ["marta@clinica.exemplo"], referenciaId: id, referenciaTipo: "Pmoc",
       variaveis: { cliente_nome: "Clínica Boa Saúde (fictícia)", pmoc_nome: "PMOC 2027 — Clínica", vigencia: "12/11/2026 a 11/11/2027", link_documento: r.json.publicUrl, mes_referencia: "fevereiro de 2027" },
     }]);
     expect(await historico(id)).toEqual([["Relatório de fevereiro de 2027 enviado por e-mail", "marta@clinica.exemplo"]]);
