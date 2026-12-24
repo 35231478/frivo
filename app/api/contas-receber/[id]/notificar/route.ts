@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null } });
-  if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const atualizada = await prisma.contaReceber.update({
     where: { id },

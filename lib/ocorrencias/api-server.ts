@@ -10,11 +10,11 @@ import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 import { ErroOcorrencias, type Ator } from "@/lib/ocorrencias/servidor";
 
 export const MSG_DESLIGADAS = "As pendências técnicas estão desligadas nesta empresa (Configurações › Pendências técnicas).";
-export const MSG_SEM_TIPO = "Sem permissão para tratar pendências técnicas.";
+export const MSG_SEM_TIPO = "Sem permissão para tratar pendências técnicas. Fale com o administrador.";
 
 export async function exigirOcorrencias(): Promise<{ erro: true; resposta: NextResponse } | { erro: false; ator: Ator }> {
   const session = await auth();
-  if (!session?.user?.empresaId || !session.user.id) return { erro: true, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!session?.user?.empresaId || !session.user.id) return { erro: true, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const tipos = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
   if (!tipos.length) return { erro: true, resposta: NextResponse.json({ erro: MSG_SEM_TIPO }, { status: 403 }) };
   if (!(await ocorrenciasLigadas(session.user.empresaId))) return { erro: true, resposta: NextResponse.json({ erro: MSG_DESLIGADAS }, { status: 403 }) };

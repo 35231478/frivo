@@ -225,9 +225,9 @@ describe("PMOC › Renovar: o diálogo", () => {
   });
 
   it("a prévia não carrega (403, erro): mostra a mensagem do servidor e não deixa confirmar", async () => {
-    respostas[`GET ${URL_R}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação." } };
+    respostas[`GET ${URL_R}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirDialogo(null);
-    expect(texto($("[data-erro-renovacao]"))).toBe("Sem permissão para esta ação.");
+    expect(texto($("[data-erro-renovacao]"))).toBe("Sem permissão para ver a renovação.O administrador da empresa libera o acesso em Configurações.");
     expect(($("[data-confirmar-renovacao]") as HTMLButtonElement).disabled).toBe(true);
     expect($(NOME)).toBeNull();
   });
@@ -252,7 +252,7 @@ describe("PMOC › Renovar: confirmar", () => {
 
   it("erro do servidor (400, 403, 404): a mensagem aparece no diálogo, que continua aberto, e nada navega", async () => {
     await abrirDialogo();
-    for (const [status, erro] of [[400, "A data de expiração deve ser depois da data de início."], [403, "Sem permissão para esta ação."], [404, "PMOC não encontrado"]] as const) {
+    for (const [status, erro] of [[400, "A data de expiração deve ser depois da data de início."], [403, "Sem permissão para esta ação. Fale com o administrador."], [404, "PMOC não encontrado. Atualize a página."]] as const) {
       respostas[`POST ${URL_R}`] = { status, corpo: { erro } };
       await clicar($("[data-confirmar-renovacao]"));
       expect(texto($("[data-erro-renovacao]"))).toBe(erro);

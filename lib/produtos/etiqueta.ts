@@ -24,7 +24,7 @@ export const CAMPOS_ETIQUETA = ["preco", "codigo", "barras", "unidade", "local",
 export type CampoEtiqueta = (typeof CAMPOS_ETIQUETA)[number];
 export type DadosEtiqueta = Record<CampoEtiqueta, boolean>;
 export const ROTULO_CAMPO_ETIQUETA: Record<CampoEtiqueta, string> = {
-  preco: "Preço de venda", codigo: "Código do produto", barras: "Código de barras (EAN-13)", unidade: "Unidade", local: "Local no estoque", empresa: "Nome da empresa",
+  preco: "Preço de venda", codigo: "Código (SKU)", barras: "Código de barras (EAN-13)", unidade: "Unidade", local: "Local no estoque", empresa: "Nome da empresa",
 };
 const dados = (...com: CampoEtiqueta[]): DadosEtiqueta => Object.fromEntries(CAMPOS_ETIQUETA.map((c) => [c, com.includes(c)])) as DadosEtiqueta;
 /** Os três formatos prontos */

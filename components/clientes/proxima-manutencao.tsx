@@ -18,6 +18,7 @@ import {
   type PrazoRetorno,
 } from "@/lib/retornos/regras";
 import type { OpcoesRetorno, RetornoDaTela } from "@/lib/retornos/servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Escolha = PrazoRetorno | "data";
 const ROTULO_ESCOLHA: Record<string, string> = { 6: "Em 6 meses", 12: "Em 12 meses", data: "Escolher data" };
@@ -70,11 +71,11 @@ export function ProximaManutencao({ clienteId, podeGerenciar }: { clienteId: str
   return (
     <FormSection title="Próxima manutenção" icon={<CalendarClock className="w-3.5 h-3.5" />} dica="Avisa em Pendências antes da data. Não entra na agenda nem na lista de OS.">
       <div className="space-y-3" data-proxima-manutencao>
-        {erroCarga && <p className="text-sm text-atrasado" role="alert">Não foi possível carregar. <button type="button" className="underline" onClick={() => void carregar()}>Tentar de novo</button></p>}
+        {erroCarga && <ErroAoCarregar compacto oque="os retornos" onTentar={() => void carregar()} />}
         {!dados && !erroCarga && <p className="text-sm text-ink-muted">Carregando…</p>}
         {dados?.comContrato && <p className="text-sm text-ink-muted" data-retorno-com-contrato>{MSG_CLIENTE_COM_CONTRATO}</p>}
         {dados && abertos.length === 0 && !dados.comContrato && (
-          <p className="text-sm text-ink-muted" data-retorno-vazio>Nenhuma manutenção combinada.</p>
+          <PrimeiraVez compacto frase="Nenhuma manutenção combinada." data-retorno-vazio />
         )}
         {abertos.length > 0 && (
           <ul className="divide-y divide-surface-border" data-retornos-abertos>
@@ -217,7 +218,7 @@ function FormularioRetorno({ clienteId, opcoes, atual, onFechar, onSalvo }: {
         <fieldset className="space-y-1.5 min-w-0">
           <legend className="text-sm font-medium text-ink">Equipamentos</legend>
           {equipamentos.length === 0 ? (
-            <p className="text-sm text-ink-muted">Nenhum equipamento cadastrado {unidadeId ? "neste local" : "para o cliente"}.</p>
+            <PrimeiraVez compacto frase={`Nenhum equipamento cadastrado ${unidadeId ? "neste local" : "para o cliente"}.`} />
           ) : (
             <div className="max-h-48 overflow-y-auto rounded-lg border border-surface-border divide-y divide-surface-border" data-equipamentos-retorno>
               {equipamentos.map((e) => (

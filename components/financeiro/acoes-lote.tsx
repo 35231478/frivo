@@ -223,13 +223,13 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       if (acao === "boletos") {
         const r = await fetch("/api/contas-receber/lote/boletos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { setErro(d.erro ?? "Não foi possível emitir os boletos."); setEtapa("form"); return; }
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível emitir os boletos. Tente de novo."); setEtapa("form"); return; }
         setResultado(d as Resultado); setEtapa("resultado");
         return;
       }
       if (acao === "cobranca") {
         const r = await fetch("/api/contas-receber/lote/cobranca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível baixar os boletos."); setEtapa("form"); return; }
+        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível baixar os boletos. Tente de novo."); setEtapa("form"); return; }
         baixarArquivo(await r.blob(), "cobrancas.pdf");
         let res: Resultado = { feitas: [], ignoradas: [], total: 0 };
         try { res = JSON.parse(decodeURIComponent(r.headers.get("X-Lote-Resultado") ?? "")); } catch { /* o PDF veio; o resumo fica vazio */ }

@@ -10,6 +10,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface AnaliseCategoriasViewProps {
   periodo: PeriodoTela;
@@ -93,7 +94,7 @@ function Secao({ titulo, itens, total, cor, tipo, p }: {
         <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(total)}</span>
       </header>
       {itens.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-ink-muted" data-secao-vazia>Nenhum lançamento no período.</p>
+        <SemResultado compacto periodo frase="Nenhum lançamento no período." data-secao-vazia />
       ) : (
         <ul className="divide-y divide-surface-border">
           {itens.map((i) => {

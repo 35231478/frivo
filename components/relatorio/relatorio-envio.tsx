@@ -27,7 +27,7 @@ export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whats
   const publicUrl = `${origin}${path}${consulta}`;
   const printUrl = `${path}/imprimir${consulta}`;
 
-  const assunto = `Relatório ${numero} — ${empresaNome}`;
+  const assunto = `Relatório ${numero} · ${empresaNome}`;
   const corpo = `${saudacao()}\n\nSegue o relatório ${numero}:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`;
   const mailto = emailDestino
     ? `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`

@@ -155,7 +155,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
     // A foto se salva na aba Dados (o "Salvar" é dela): escolhida de outra aba, a tela vai para Dados
     if (aba !== "dados") trocarAba("dados");
     try { setPreview(await redimensionar(file)); }
-    catch { falhaFoto("Não foi possível processar a imagem."); }
+    catch { falhaFoto("Não foi possível processar a imagem. Tente de novo."); }
   }
 
   async function enviarFoto(): Promise<boolean> {
@@ -178,7 +178,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
     setRemovendoFoto(true);
     const res = await fetch("/api/perfil/avatar", { method: "DELETE" }).catch(() => null);
     setRemovendoFoto(false);
-    if (!res?.ok) { toast("Não foi possível remover a foto.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível remover a foto. Tente de novo.", "erro"); return; }
     setAvatar(null); onAvatar?.(null); toast("Foto removida.");
   }
 

@@ -82,7 +82,7 @@ describe("Situação de estoque", () => {
   });
 
   it("com uma linha marcada, só ela vira campo; a recusa aparece na barra e o digitado fica", async () => {
-    resposta = { status: 400, corpo: { erro: "Gás: o saldo mudou para 9 un. Conferir a lista e editar de novo." } };
+    resposta = { status: 400, corpo: { erro: "Gás: o saldo mudou para 9 un. Confira a lista e edite de novo." } };
     await abrir();
     await clicar(tabela('[data-selecao-linha="a"]'));
     expect(tabela("[data-barra-contagem]")!.textContent).toBe("1 registro selecionado");
@@ -90,7 +90,7 @@ describe("Situação de estoque", () => {
     expect(tabela('[data-editar-saldo="b"]')).toBeNull();
     await digitar(tabela('[data-editar-saldo="a"]'), "8");
     await clicar(tabela("[data-salvar-edicao]"));
-    expect(tabela("[data-erro-edicao]")!.textContent).toBe("Gás: o saldo mudou para 9 un. Conferir a lista e editar de novo.");
+    expect(tabela("[data-erro-edicao]")!.textContent).toBe("Gás: o saldo mudou para 9 un. Confira a lista e edite de novo.");
     expect((tabela('[data-editar-saldo="a"]') as HTMLInputElement).value).toBe("8");
     expect(avisos).toEqual([]);
     await clicar(tabela("[data-cancelar-edicao]"));

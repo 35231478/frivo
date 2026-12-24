@@ -70,7 +70,7 @@ export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar
       if (modo === "fechar") { toast(d.ids.length === 1 ? "1 equipamento cadastrado e marcado." : `${d.ids.length} equipamentos cadastrados e marcados.`); onFechar(); return; }
       setAdicionados((n) => n + d.ids.length);
       mudar({ nome: "", quantidade: "1" });
-    } catch (e) { setErro(e instanceof Error && e.message ? e.message : "Erro de conexão."); } finally { ocupado.current = false; setSalvando(""); }
+    } catch (e) { setErro(e instanceof Error && e.message ? e.message : "Sem conexão. Tente de novo."); } finally { ocupado.current = false; setSalvando(""); }
   }
 
   return (

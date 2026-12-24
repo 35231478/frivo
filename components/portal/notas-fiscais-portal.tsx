@@ -1,8 +1,9 @@
-import { FileText, FileCode, FileBadge } from "lucide-react";
-import { PortalSecao, PortalVazio } from "@/components/portal/portal-ui";
+import { FileText, FileCode } from "lucide-react";
+import { PortalSecao } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatarMoeda } from "@/lib/utils";
 import { NOTAS_NO_PORTAL, TITULO_NOTAS, VAZIO_NOTAS, type LinhaNota } from "@/lib/portal/notas-portal";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const LINK = "inline-flex items-center gap-1 text-xs font-medium text-acento hover:underline";
 
@@ -12,7 +13,7 @@ export function NotasFiscaisPortal({ notas, verValores }: { notas: LinhaNota[]; 
     <PortalSecao titulo={TITULO_NOTAS} apoio={notas.length >= NOTAS_NO_PORTAL ? `últimas ${NOTAS_NO_PORTAL}` : notas.length || undefined}
       corpo="lista" data-notas-portal>
       {notas.length === 0 ? (
-        <PortalVazio compacto icone={FileBadge} titulo={VAZIO_NOTAS} />
+        <PrimeiraVez compacto frase={VAZIO_NOTAS} />
       ) : (
         <div className="divide-y divide-surface-linha">
           {notas.map((n) => (
