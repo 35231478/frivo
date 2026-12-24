@@ -592,6 +592,13 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
 }
 
+/* Cadastro em tela cheia (produto, serviço): quatro campos por linha a partir de 1280 px, em vez de dois. O nome ocupa
+   dois, e o texto longo, a linha toda. */
+@media (min-width: 1280px) {
+  :is([data-tamanho-janela="cheia"], [data-tela-cheia]) [data-grupo-colunas] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :is([data-tamanho-janela="cheia"], [data-tela-cheia]) [data-grupo-colunas] > :has(textarea) { grid-column: 1 / -1; }
+}
+
 /* Venda, orçamento e contrato: o título de cada cartão é igual ao do Conta Azul (frase, em destaque). Os subtítulos de
    dentro de um cartão que abre e fecha continuam pequenos */
 [data-orcamento-form] .card-padded > [data-form-secao] > h3:first-child,
