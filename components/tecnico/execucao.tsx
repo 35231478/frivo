@@ -90,7 +90,7 @@ import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } 
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import { agoraAcertado } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraAcertadoMs, horaDoToque } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -177,7 +177,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
-  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
+  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, agoraAcertadoMs(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
     const id = proximoEquipamento(tela, null);
@@ -203,7 +203,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   }
   // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
-  if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
+  if (!podeEntrar(tela.atividade.status, tela.avisos, agoraAcertadoMs(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
@@ -1053,7 +1053,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
 const TIPOS_DE_TRABALHO = new Set(["resposta", "audio", "tudoOk", "foto", "equipamento", "formulario", "scan", "vincular", "cadastrarEquipamento", "adicional", "adicionalFoto", "fotoOs", "material"]);
 /** A última gravação: a do servidor ou a mais recente no aparelho (sem sinal também). */
 export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): Date | null {
-  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => o.em ?? o.criadoEm)]);
+  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
 type TempoConclusao = { inicio: string | null; ultima: Date | null; limite: number };

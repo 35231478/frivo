@@ -43,6 +43,7 @@ import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-ac
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
 import { chaveDiaBR } from "@/lib/fuso";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -206,7 +207,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   useEffect(() => {
     if (!travadoPorteiro || !motor || adiantou.current) return;
     adiantou.current = true;
-    void baixarMeuDia(motor, () => chaveDiaBR(new Date())).catch(() => { /* sem sinal: o Meu dia tenta de novo ao abrir */ });
+    void baixarMeuDia(motor, () => chaveDiaBR(agoraAcertado())).catch(() => { /* sem sinal: o Meu dia tenta de novo ao abrir */ });
   }, [travadoPorteiro, motor]);
 
   // G12/UX-3: quem clicou num link do escritório foi trazido para cá — avisa em vez de só "piscar". Quem já ganhou

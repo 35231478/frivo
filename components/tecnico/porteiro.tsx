@@ -28,6 +28,7 @@ import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situac
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import { BotaoDitar } from "@/components/tecnico/captura";
 import { PassoFotosVeiculo, registrarFotosVeiculo, type FotosPorAngulo } from "@/components/tecnico/fotos-veiculo-app";
+import { agoraAcertado, agoraAcertadoMs } from "@/lib/tecnico/relogio";
 
 export interface EstadoPorteiro {
   /** O porteiro aparece agora (o resto do app fica atrás dele) */
@@ -57,7 +58,7 @@ export interface EstadoPorteiro {
 /** Liga o porteiro ao aparelho: lê o que foi guardado, decide se abre, envia a fila quando há sinal. */
 export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: { fila?: FilaDiario; agora?: () => number } = {}): EstadoPorteiro {
   const { motor, semBanco } = useTecnico();
-  const agora = opcoes.agora ?? Date.now;
+  const agora = opcoes.agora ?? agoraAcertadoMs;
   const fila = useMemo(() => opcoes.fila ?? (motor ? new FilaDiario(armazemDoBanco(motor.banco)) : semBanco ? new FilaDiario(armazemNaMemoria()) : null),
     [opcoes.fila, motor, semBanco]);
   const [guardado, setGuardado] = useState<Guardado | null>(null);
@@ -150,7 +151,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const { modelo, veiculo } = resumo;
   const frequencia = frequenciaValida(resumo.frequencia);
 
-  const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: new Date().toISOString(), veiculoId: veiculo.id });
+  const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: agoraAcertado().toISOString(), veiculoId: veiculo.id });
 
   async function enviar() {
     setErro(""); setErroEnvio("");

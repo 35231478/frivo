@@ -28,6 +28,7 @@ import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/co
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
 export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
@@ -367,7 +368,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const politica = config.politicaDespesas;
   // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
   const conhecidas = useDespesasConhecidas() ?? [];
-  const hoje = chaveHojeBR();
+  const hoje = chaveHojeBR(0, agoraAcertado());
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
   const [data, setData] = useState(corrigir?.data ?? hoje);

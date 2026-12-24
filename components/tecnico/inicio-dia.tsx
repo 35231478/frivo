@@ -48,6 +48,7 @@ import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { acertarMs } from "@/lib/tecnico/relogio";
 
 /** Prioridades que merecem destaque no cartão (texto simples, sem cor de alerta) */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
@@ -215,7 +216,8 @@ export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "e
 export function AvisoConexaoInicio({ lista, onTentar, atualizando }: { lista: ListaDoAparelho | null; onTentar: () => void; atualizando: boolean }) {
   const { estado } = useTecnico();
   const agora = useAgora();
-  const a = avisoDaConexao(estado, lista, agora);
+  // `baixadoEm` é do relógio do aparelho: acertado, como o `agora` da tela
+  const a = avisoDaConexao(estado, lista && { ...lista, baixadoEm: lista.baixadoEm && acertarMs(lista.baixadoEm) }, agora);
   if (!a) return null;
   const Icone = a.causa === "sem-internet" ? CloudOff : a.acao === "sincronizacao" ? AlertTriangle : Clock3;
   return (

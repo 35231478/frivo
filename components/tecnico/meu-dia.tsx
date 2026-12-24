@@ -39,10 +39,11 @@ import {
   situacaoNoInicio, usePuxarParaAtualizar,
 } from "@/components/tecnico/inicio-dia";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { acertarMs, agoraAcertado } from "@/lib/tecnico/relogio";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 
-const horaBaixada = (ms: number | null) => (ms ? horaBR(ms) : null);
+const horaBaixada = (ms: number | null) => (ms ? horaBR(acertarMs(ms)) : null);
 
 /** O tom do texto do prazo: discreto enquanto há tempo, âmbar no dia e vermelho depois dele (texto, sem pílula) */
 const TEXTO_PRAZO: Record<string, string> = { NO_PRAZO: "text-ink-muted", VENCE_HOJE: "text-atencao-texto", ATRASADO: "text-atrasado-texto" };
@@ -369,7 +370,7 @@ export function MeuDia() {
     // Abrir o Meu dia é um dos momentos em que o app envia a localização (só com o rastreamento ligado)
     capturarPosicao("ABRIU_APP");
     setAtualizando(true);
-    const hoje = () => chaveDiaBR(new Date());
+    const hoje = () => chaveDiaBR(agoraAcertado());
     // Virada do dia com o app aberto: com internet, a lista de ontem sai da tela enquanto a de hoje não chega
     if (typeof navigator === "undefined" || navigator.onLine !== false) setR((a) => (a?.dados?.dia && a.dados.dia !== hoje() ? null : a));
     // Velocidade: a lista de hoje guardada no aparelho (ou a que a página já pediu) aparece na hora, e a de agora toma o
@@ -660,8 +661,8 @@ export function Agenda() {
   const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
   const anteriores = daAgenda(d?.anteriores ?? []);
   const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []))
-    .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(new Date()));
-  const hoje = chaveDiaBR(new Date());
+    .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(agoraAcertado()));
+  const hoje = chaveDiaBR(agoraAcertado());
   const passados = antes ? diasAnteriores(antes.dados?.dias ?? [], hoje) : [];
   const desdeMais = proximoDesde(frente.length);
   const maisDoAparelho = frente.find((f) => f.r.doAparelho && f.r.baixadoEm)?.r;

@@ -23,6 +23,7 @@ import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
+import { horaDoToque } from "@/lib/tecnico/relogio";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
 } from "@/lib/tecnico/offline/tipos";
@@ -141,19 +142,19 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // Item 4 (2ª rodada): o "Acompanhado por" que foi junto vale já (a assinatura do cliente abre com o mesmo nome)
       const acompanhante = acompanhanteNaTela(x.acompanhante, op.dados.acompanhante);
       // G12: a hora do término (o confirmado no Concluir ou a do toque) e o resumo, no topo da OS (sem sinal também)
-      const concluidaEm = op.dados.terminoEm ?? op.em ?? op.criadoEm;
+      const concluidaEm = op.dados.terminoEm ?? horaDoToque(op);
       return { ...x, atividade: { ...x.atividade, status: "CONCLUIDA", concluidaEm, resumo: op.dados.resumo ?? null }, bloqueada: true, pausa: null, ...(acompanhante && { acompanhante }) };
     }
 
     // D1: a pausa vale já na tela (sem sinal também); o servidor confere o motivo ao sincronizar
     case "pausar":
       return x.atividade.status !== "EM_ANDAMENTO" || x.pausa ? x
-        : { ...x, pausa: { clientId: op.dados.clientId, motivo: op.dados.motivo, impedimento: op.dados.impedimento, inicio: op.em ?? op.criadoEm, observacao: op.dados.observacao ?? null, pendente: true } };
+        : { ...x, pausa: { clientId: op.dados.clientId, motivo: op.dados.motivo, impedimento: op.dados.impedimento, inicio: horaDoToque(op), observacao: op.dados.observacao ?? null, pendente: true } };
     case "retomar":
       return x.pausa?.clientId === op.dados.pausaClientId ? { ...x, pausa: null } : x;
     case "naoConcluida":
       return x.pausa?.clientId === op.dados.pausaClientId
-        ? { ...x, pausa: null, avisos: avisosDepoisDe(x.avisos, op.em ?? op.criadoEm), atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
+        ? { ...x, pausa: null, avisos: avisosDepoisDe(x.avisos, horaDoToque(op)), atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: horaDoToque(op) } }
         : x;
 
     // Leva campo (item 23): "Precisa de orçamento" vale já na tela (sem sinal também); recusada no servidor, não vale
@@ -162,16 +163,16 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     case "aceite":
       // O cliente assinou no aparelho: vale já na tela (sem sinal também); a assinatura sobe pela fila
-      return { ...x, aceiteLocal: { nome: op.dados.nome, em: op.em ?? op.criadoEm } };
+      return { ...x, aceiteLocal: { nome: op.dados.nome, em: horaDoToque(op) } };
 
     case "aceiteRecusado":
       // O cliente não assinou: o motivo aparece já (sem sinal também)
-      return { ...x, recusaLocal: { motivo: op.dados.motivo, em: op.em ?? op.criadoEm, por: null } };
+      return { ...x, recusaLocal: { motivo: op.dados.motivo, em: horaDoToque(op), por: null } };
 
     case "avisoCliente": {
       // O horário do toque vale já (sem sinal também). Um por evento, por dia: o que o servidor já
       // registrou hoje fica; o toque repetido não muda nada
-      const avisos = aplicarToque(x.avisos, op.dados.evento, op.em ?? op.criadoEm);
+      const avisos = aplicarToque(x.avisos, op.dados.evento, horaDoToque(op));
       // Primeira vez no app (23/12): chegar já começa a atividade, como no servidor. Sem sinal ela seguia "A fazer", e o
       // menu não tinha o Pausar: com o cliente ausente, não havia o que fazer
       const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido;
@@ -255,7 +256,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     // A1: "Iniciar limpeza" — o primeiro toque vale (o do servidor, se já veio no retrato)
     case "iniciarLimpeza":
       if (op.dados?.desfazer) return mudarEquip(op.equipamentoId, (e) => ({ ...e, limpezaIniciadaEm: null }));
-      return mudarEquip(op.equipamentoId, (e) => (e.limpezaIniciadaEm ? e : { ...e, limpezaIniciadaEm: op.em ?? op.criadoEm }));
+      return mudarEquip(op.equipamentoId, (e) => (e.limpezaIniciadaEm ? e : { ...e, limpezaIniciadaEm: horaDoToque(op) }));
 
     case "fotoRemover":
       return {
@@ -343,7 +344,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return { ...x, equipamentos: x.equipamentos.map((e) => {
         let equipamento = aplicarNoEquipamento(e.equipamento, op);
         if (op.tipo === "corrigirEquipamento" && equipamento.id === op.equipamentoId && temCampoDaFolha(op.dados))
-          equipamento = aplicarCorrecaoNaTela(equipamento, op.dados, op.correcaoNaTela ? "CONFERENCIA" : "SUGERE", dadosDaCorrecao(r).tipos, op.em ?? op.criadoEm);
+          equipamento = aplicarCorrecaoNaTela(equipamento, op.dados, op.correcaoNaTela ? "CONFERENCIA" : "SUGERE", dadosDaCorrecao(r).tipos, horaDoToque(op));
         return equipamento === e.equipamento ? e : { ...e, equipamento };
       }) };
     // A23: a etiqueta lida depois do cadastro preenche SÓ o vazio (a mesma regra do servidor: lib/tecnico/etiqueta-sem-sinal)
@@ -425,13 +426,13 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "semMaterial":
       if (!op.dados.marcar) return x.semMaterial ? { ...x, semMaterial: null } : x;
       if (x.semMaterial || (x.materiais ?? []).length) return x;
-      return { ...x, semMaterial: { por: null, em: op.em ?? op.criadoEm, pendente: true } };
+      return { ...x, semMaterial: { por: null, em: horaDoToque(op), pendente: true } };
 
     case "materialRemover":
       return { ...x, materiais: removerMaterialDaLista(x.materiais ?? [], op.dados) };
 
     case "comentario":
-      return { ...x, comentarios: aplicarComentario(x.comentarios ?? [], op.dados, op.em ?? op.criadoEm) };
+      return { ...x, comentarios: aplicarComentario(x.comentarios ?? [], op.dados, horaDoToque(op)) };
 
     case "despesa":
     case "despesaEditar":

@@ -30,6 +30,7 @@ import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
 import { chaveDiaBR } from "@/lib/fuso";
 import { CHAVE_PRIMEIRO_ACESSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, contadorDoGuia, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 
@@ -147,7 +148,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
       const temLista = async () => !!(await motor.banco.ler("meuDia").catch(() => null));
       const comSinal = typeof navigator === "undefined" || navigator.onLine !== false;
       if (!(await temLista()) && comSinal) {
-        baixando.current ??= baixarMeuDia(motor, () => chaveDiaBR(new Date())).catch(() => null);
+        baixando.current ??= baixarMeuDia(motor, () => chaveDiaBR(agoraAcertado())).catch(() => null);
         await baixando.current;
       }
       const r = await leituraDoAparelho(motor).catch(() => null);

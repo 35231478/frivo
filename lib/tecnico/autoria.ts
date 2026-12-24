@@ -11,6 +11,7 @@
  */
 import { horaBR } from "@/lib/fuso";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import { horaDoToque } from "@/lib/tecnico/relogio";
 
 /** Quem quer mexer: o usuário do aparelho e, quando a regra aceita, se ele é o líder da atividade */
 export interface QuemMexe { usuarioId: string; lider?: boolean }
@@ -48,7 +49,7 @@ export function ultimoToqueNoAparelho(fila: readonly OperacaoFila[], atividadeId
   let ultimo: number | null = null;
   for (const o of fila) {
     if (o.atividadeId !== atividadeId || !("equipamentoId" in o) || o.equipamentoId !== equipamentoId) continue;
-    const t = instante(o.em ?? o.criadoEm);
+    const t = instante(horaDoToque(o));
     if (t !== null && (ultimo === null || t > ultimo)) ultimo = t;
   }
   return ultimo;

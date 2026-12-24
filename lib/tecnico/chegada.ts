@@ -18,6 +18,7 @@ import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, 
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
 import type { CartaoTela, EquipamentoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { agoraAcertadoMs, horaDoToque } from "@/lib/tecnico/relogio";
 
 export type EstadoCartao = "antes" | "a-caminho" | "chegou" | "em-andamento" | "concluida" | "cancelada";
 
@@ -62,11 +63,11 @@ export function equipamentosResolvidos(lista: readonly EquipamentoTela[]): { tot
 const resolvido = (e: EquipamentoTela) => (e.feito && e.completo) || naoAtendido(e);
 
 /** A execução da OS abre? Agendada só depois do "Cheguei"; qualquer outra situação, sim. `dia` = o dia agendado */
-export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): boolean {
+export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = agoraAcertadoMs(), dia: string | null = null): boolean {
   return status !== "AGENDADA" || !!chegadaAberta(avisos, dia, agora);
 }
 
-export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): EstadoCartao {
+export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = agoraAcertadoMs(), dia: string | null = null): EstadoCartao {
   if (status === "CONCLUIDA") return "concluida";
   if (status === "CANCELADA") return "cancelada";
   if (status !== "AGENDADA") return "em-andamento";
@@ -93,7 +94,7 @@ export function situacaoDoCartao(
   c: CartaoTela, fila: OperacaoFila[],
   op: { guardado?: Guardado | null; /** quando a lista foi baixada */ listaEm?: number | null; agora?: number } = {},
 ) {
-  const agora = op.agora ?? Date.now();
+  const agora = op.agora ?? agoraAcertadoMs();
   const g = op.guardado ?? null;
   const minhas = fila.filter((o) => o.atividadeId === c.atividadeId).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const aEnviar = minhas.filter((o) => o.estado !== "enviada");
@@ -104,8 +105,8 @@ export function situacaoDoCartao(
   const deOutraVisita = !!g && g.status === "EM_ANDAMENTO" && c.status === "AGENDADA" && g.salvoEm < (op.listaEm ?? 0);
   let avisos = juntarAvisos(c.avisos, deOutraVisita ? null : g?.avisos);
   for (const o of minhas) {
-    if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, o.em ?? o.criadoEm);
-    else if (o.tipo === "naoConcluida" && o.estado !== "erro") avisos = avisosDepoisDe(avisos, o.em ?? o.criadoEm);
+    if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, horaDoToque(o));
+    else if (o.tipo === "naoConcluida" && o.estado !== "erro") avisos = avisosDepoisDe(avisos, horaDoToque(o));
   }
   const estado = estadoDoCartao(status, avisos, agora, c.dia ?? null);
   return {

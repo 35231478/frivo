@@ -23,6 +23,7 @@ import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { useAgora } from "@/lib/tecnico/use-agora";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 const semSinal = () => typeof navigator !== "undefined" && navigator.onLine === false;
@@ -41,12 +42,6 @@ export const legendaFotoPausa = (motivo: string) => `Pausa: ${motivo}`.slice(0, 
 export function motivosDoRetrato(r: Pick<RetratoAtividade, "motivosPausa">): MotivoPausaTela[] {
   if (r.motivosPausa?.length) return r.motivosPausa;
   return MOTIVOS_PADRAO.map((m) => ({ id: `padrao:${m.nome}`, nome: m.nome, tipo: m.tipo, pedeTexto: m.pedeTexto }));
-}
-
-function useMinuto() {
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  return agora;
 }
 
 /** Retomar a atividade pausada (a faixa do equipamento e o botão principal da OS usam o mesmo). */
@@ -74,7 +69,7 @@ function usePodeGravar(): boolean {
 }
 
 export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; registrar: Registrar; semRetomar?: boolean }) {
-  const agora = useMinuto();
+  const agora = useAgora();
   const { retomar, gravando: retomando } = useRetomar(x, registrar);
   const [encerrando, setEncerrando] = useState(false);
   const [perguntando, setPerguntando] = useState(false);

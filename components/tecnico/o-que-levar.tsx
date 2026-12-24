@@ -13,6 +13,7 @@ import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { DESDES_FRENTE, chaveDoTrecho } from "@/lib/tecnico/agenda";
 import { oQueLevarNoDia, quantidadeComUnidade, resumoDoQueLevar, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 
 /** A lista: o material à esquerda, quantidade e unidade à direita (o que o técnico confere ao carregar). */
 function ListaDeMateriais({ itens }: { itens: MaterialPrevisto[] }) {
@@ -95,7 +96,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
     const trechos = dia && banco ? Promise.all(DESDES_FRENTE.map((desde) => banco.ler<ListaGuardada>(chaveDoTrecho({ tipo: "frente", desde })).catch(() => null))) : [];
     void Promise.all([banco?.ler<ListaGuardada>("meuDia") ?? null, banco?.ler<ListaGuardada>("agenda") ?? null, banco?.fila() ?? [], trechos]).then(([meuDia, agenda, fila, mais]) => {
       if (!vivo) return;
-      const hoje = meuDia?.dados?.dia ?? chaveDiaBR(new Date());
+      const hoje = meuDia?.dados?.dia ?? chaveDiaBR(agoraAcertado());
       const alvo = dia ?? hoje;
       // A10 (auditoria 05/12): aberta pela Agenda (com `dia`), a lista é a do dia DA AGENDA — a mesma do card tocado,
       // também quando o dia é hoje. Sem `dia` (o card do Meu dia), a do Meu dia
@@ -104,7 +105,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
       const cartoes = daAgenda
         ?? (alvo === hoje && meuDia?.dados ? [...(meuDia.dados.anteriores ?? []), ...(meuDia.dados.atividades ?? [])] : []);
       setLido({ dia: alvo, cartoes, fila, hoje: alvo === hoje });
-    }).catch(() => { if (vivo) setLido({ dia: dia ?? chaveDiaBR(new Date()), cartoes: [], fila: [], hoje: !dia }); });
+    }).catch(() => { if (vivo) setLido({ dia: dia ?? chaveDiaBR(agoraAcertado()), cartoes: [], fila: [], hoje: !dia }); });
     return () => { vivo = false; };
   }, [motor, estado.versao, dia]);
 
@@ -119,7 +120,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
   const { itens, os } = config.oQueLevar ? oQueLevarNoDia(lido.cartoes, statusDe) : { itens: [], os: 0 };
   const origens = origensDosMateriais(lido.cartoes, statusDe);
   const separados = separadosDoDia(g, lido.dia, itens);
-  const hoje = chaveDiaBR(new Date());
+  const hoje = chaveDiaBR(agoraAcertado());
   const marcar = (chave: string, sim: boolean) => guardar(marcarSeparado(g, lido.dia, chave, sim, hoje));
   return (
     <div className="space-y-4" data-vista="levar" data-dia-levar={lido.dia}>

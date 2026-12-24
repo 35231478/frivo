@@ -1,7 +1,7 @@
 "use client";
 
 import { inicioBloqueado } from "@/lib/tecnico/assinatura-pendente";
-import { useAgora } from "@/lib/ui/use-agora";
+import { useAgora } from "@/lib/tecnico/use-agora";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
 import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { agoraAcertadoMs } from "@/lib/tecnico/relogio";
 
 const TOM: Record<TomAviso, string> = {
   ok: "bg-success-50 border-success-200 text-success-800",
@@ -25,7 +26,7 @@ const TOM: Record<TomAviso, string> = {
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
 
-// O relógio da tela é um só para o sistema inteiro (lib/ui/use-agora.ts); quem já importava daqui continua funcionando
+// O relógio das telas do app, acertado pela hora do servidor (lib/tecnico/use-agora.ts); quem já importava daqui continua funcionando
 export { useAgora };
 
 /**
@@ -42,7 +43,7 @@ export function useToqueAviso(atividadeId: string) {
   const tocados = useRef(new Set<string>());
 
   const tocar = useCallback(async (evento: EventoAviso, longe?: Longe | null, posicaoLocal?: PosicaoLocal | null): Promise<boolean> => {
-    const marca = `${evento}|${chaveDiaBR(Date.now())}`;
+    const marca = `${evento}|${chaveDiaBR(agoraAcertadoMs())}`;
     if (!motor || tocados.current.has(marca)) return false;
     tocados.current.add(marca);
     setTocando(evento);

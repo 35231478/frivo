@@ -47,6 +47,23 @@ export function registrarHoraDoServidor(dataHttp: string | null | undefined, rec
 /** A hora de agora pelo relógio acertado (o do aparelho quando não há diferença conhecida) */
 export const agoraAcertado = (): Date => new Date(Date.now() + desvioDoRelogio());
 
+/** O mesmo, em ms: é dele que saem "hoje" no app, o dia futuro, o prazo e há quanto tempo a OS está em andamento */
+export const agoraAcertadoMs = (): number => Date.now() + desvioDoRelogio();
+
+/** Um horário carimbado pelo aparelho (ms), pelo relógio acertado */
+export const acertarMs = (ms: number): number => ms + desvioDoRelogio();
+
+/**
+ * A hora do toque guardado na fila, para a tela. A fila guarda a do aparelho (o servidor a compara com a hora do envio,
+ * do mesmo relógio: horarioDoToque) e aqui ela sai acertada, no mesmo relógio do que o servidor já gravou.
+ */
+export function horaDoToque(op: { em?: string | null; criadoEm: string }): string {
+  const iso = op.em ?? op.criadoEm;
+  const d = desvioDoRelogio();
+  const t = d ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? new Date(t + d).toISOString() : iso;
+}
+
 /** Só para testes: esquece a diferença guardada */
 export function esquecerDesvio(): void {
   desvio = null;
