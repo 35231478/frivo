@@ -28,6 +28,10 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
  * baixar este número (ou trocar por um canal de eventos) — o resto da tela não muda.
  */
 export const INTERVALO_ATUALIZACAO_MS = 60_000;
+/** Sem mudança no dia, as atividades recarregam mesmo assim a cada 5 min: o atraso depende só do relógio */
+export const RECARGA_DO_DIA_MS = 5 * 60_000;
+/** Sem conexão, cada tentativa espera mais que a anterior, até 5 min */
+export const esperaAposFalhas = (falhas: number) => Math.min(INTERVALO_ATUALIZACAO_MS * 2 ** falhas, 5 * 60_000);
 
 const MapaLeaflet = dynamic(() => import("@/components/mapa/mapa-leaflet").then((m) => m.MapaLeaflet), {
   ssr: false,
@@ -106,16 +110,26 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
     areaMapa.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, []);
 
-  const atualizar = useCallback(async () => {
+  const versao = useRef<string | null>(null), recarregadoEm = useRef(Date.now()), buscadoEm = useRef(Date.now()), falhas = useRef(0);
+  /** `tudo`: o botão Atualizar recarrega as atividades mesmo sem mudança */
+  const atualizar = useCallback(async (tudo = false) => {
     setAtualizando(true);
-    // As atividades do dia vêm com a página: buscar de novo é o mesmo que recarregar os dados dela
-    if (dia) router.refresh();
+    buscadoEm.current = Date.now();
     try {
-      const r = await fetch("/api/mapa/posicoes", { cache: "no-store" });
+      const r = await fetch(dia ? `/api/mapa/posicoes?dia=${dia}` : "/api/mapa/posicoes", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      setDados(await r.json());
+      const novo: RespostaMapa & { versao?: string | null } = await r.json();
+      setDados(novo);
       setFalhou(false);
+      falhas.current = 0;
+      // As atividades vêm com a página. Só depois da resposta: sem conexão, recarregar trocaria o mapa pela página de erro
+      if (dia && (tudo || (novo.versao ?? null) !== versao.current || Date.now() - recarregadoEm.current >= RECARGA_DO_DIA_MS)) {
+        versao.current = novo.versao ?? null;
+        recarregadoEm.current = Date.now();
+        router.refresh();
+      }
     } catch {
+      falhas.current += 1;
       setFalhou(true); // fica o que já estava na tela, com o horário de quando foi buscado
     } finally {
       setAgora(Date.now());
@@ -125,9 +139,11 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
 
   useEffect(() => {
     const visivel = () => document.visibilityState === "visible";
-    const busca = setInterval(() => { if (visivel()) void atualizar(); }, INTERVALO_ATUALIZACAO_MS);
-    const relogio = setInterval(() => setAgora(Date.now()), 30_000);
-    const aoVoltar = () => { if (visivel()) void atualizar(); };
+    // Aba escondida não consulta nada; a troca de aba só busca o que já passou da hora
+    const naHora = () => Date.now() - buscadoEm.current >= esperaAposFalhas(falhas.current) - 5_000; // folga do relógio do navegador
+    const busca = setInterval(() => { if (visivel() && naHora()) void atualizar(); }, INTERVALO_ATUALIZACAO_MS);
+    const relogio = setInterval(() => { if (visivel()) setAgora(Date.now()); }, 30_000);
+    const aoVoltar = () => { if (!visivel()) return; setAgora(Date.now()); if (naHora()) void atualizar(); };
     document.addEventListener("visibilitychange", aoVoltar);
     return () => { clearInterval(busca); clearInterval(relogio); document.removeEventListener("visibilitychange", aoVoltar); };
   }, [atualizar]);
@@ -181,11 +197,11 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
           {dia && <Button variant="outline" size="sm" className="max-md:hidden" onClick={() => setOtimizador(true)} title="Otimizador de rotas" data-otimizador><Route className="w-4 h-4" aria-hidden /> Otimizador</Button>}
           <FiltrarAtividades tela="mapa" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} />
           {temPino && <Button variant="outline" size="sm" className="max-md:hidden" onClick={enquadrarTodos} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
-          <Button variant="outline" size="sm" className="max-md:hidden" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
+          <Button variant="outline" size="sm" className="max-md:hidden" onClick={() => void atualizar(true)} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
           <MaisAcoes acoes={[]} soCelular={[
             ...(dia ? [{ id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true) }] : []),
             ...(temPino ? [{ id: "enquadrar", rotulo: "Enquadrar todos", icone: Maximize2, onClick: enquadrarTodos }] : []),
-            { id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: () => void atualizar(), desabilitado: atualizando ? "Atualizando as posições" : null },
+            { id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: () => void atualizar(true), desabilitado: atualizando ? "Atualizando as posições" : null },
           ]} />
           {podeCriar && (
             <Link href={novaAtividade()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600 max-md:h-9 max-md:py-0" title="Nova atividade" data-nova-atividade>
