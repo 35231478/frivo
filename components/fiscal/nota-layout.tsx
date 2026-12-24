@@ -57,6 +57,7 @@ export const TEXTO_RETENCOES_NA_FATURA = "As retenções federais (IR, PIS, COFI
 export const TEXTO_RETIDOS = "Retidos pelo cliente e descontados do valor a receber.";
 export const TEXTO_SEM_RETIDOS = "Nenhum imposto federal retido nesta nota.";
 export const OPCOES_PESSOA = [{ id: "FISICA", rotulo: "Física" }, { id: "JURIDICA", rotulo: "Jurídica" }];
+export const OPCAO_ESTRANGEIRA = [{ id: "ESTRANGEIRA", rotulo: "Estrangeira" }];
 export const OPCOES_RECOLHIMENTO = [{ id: "EMPRESA", rotulo: "Minha empresa" }, { id: "CLIENTE", rotulo: "Meu cliente" }];
 
 /** O painel "Totais da nota fiscal" (à direita no desktop; embaixo no celular) */

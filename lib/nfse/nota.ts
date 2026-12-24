@@ -157,18 +157,34 @@ export interface TomadorEmissao {
   tipoPessoa?: string | null;
   endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
   cidade?: string | null; estado?: string | null; cep?: string | null;
+  /** Órgão público no cadastro: a nota avisa a prefeitura */
+  orgaoPublico?: boolean | null;
+  /** Só a da cidade da empresa: a prefeitura não conhece a inscrição de outro município */
+  inscricaoMunicipal?: string | null;
   /** Código IBGE da cidade (resolvido pelo servidor a partir do CEP/cidade); null = não achado */
   codigoCidade: string | null;
 }
 
-export function pendenciasTomador(t: TomadorEmissao): Pendencia[] {
+/**
+ * Cliente do exterior: a nota dele pede país, documento de lá e a tributação da exportação, que mudam com a cidade. O
+ * Frivo ainda não envia; diz isso numa frase, em vez de cobrar CPF, UF e CEP que o cliente não tem. Estrangeiro com CPF
+ * ou CNPJ (mora ou tem empresa aqui) segue o caminho de todos.
+ */
+const docBrasileiro = (d: string) => (d.length === 11 ? cpfValido(d) : d.length === 14 ? cnpjValido(d) : false);
+export const tomadorDoExterior = (t: { tipoPessoa?: string | null; cpfCnpj?: string | null }) => t.tipoPessoa === "ESTRANGEIRA" && !docBrasileiro(digitos(t.cpfCnpj ?? ""));
+export const PENDENCIA_ESTRANGEIRO = "Cliente estrangeiro: emita a nota no site da prefeitura e registre o número dela na fatura.";
+
+export function pendenciasTomador(t: TomadorEmissao, faturaId?: string): Pendencia[] {
+  if (tomadorDoExterior(t)) {
+    return [{ area: "tomador", texto: PENDENCIA_ESTRANGEIRO, ...(faturaId ? { link: `/financeiro/faturas/${faturaId}`, rotuloLink: "Abrir a fatura" } : {}) }];
+  }
   const link = `/clientes/${t.id}/editar`;
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "tomador", texto, link, rotuloLink: "Editar o cliente" });
   const doc = digitos(t.cpfCnpj ?? "");
   // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): a nota pede na hora de emitir
   if (!doc) add("CPF/CNPJ do cliente: informe para emitir a nota.");
-  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  else if (!docBrasileiro(doc)) add("CPF/CNPJ do cliente inválido.");
   if (!t.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[t.endereco, "logradouro"], [t.numero, "número"], [t.bairro, "bairro"], [t.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);
@@ -443,6 +459,8 @@ export function corpoNotaPlugNotas(n: DadosNota) {
     tomador: {
       cpfCnpj: digitos(t.cpfCnpj ?? ""),
       razaoSocial: t.nome.trim(),
+      ...(t.inscricaoMunicipal?.trim() ? { inscricaoMunicipal: t.inscricaoMunicipal.trim() } : {}),
+      ...(t.orgaoPublico ? { orgaoPublico: true } : {}),
       ...(email ? { email } : {}),
       endereco: {
         descricaoCidade: (t.cidade ?? "").trim(),

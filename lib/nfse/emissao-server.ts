@@ -201,6 +201,7 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
     cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
+    orgaoPublico: cl.orgaoPublico, inscricaoMunicipal: codigoCidade && codigoCidade === c.fiscal?.codigoMunicipio ? cl.inscricaoMunicipal : null,
   };
 }
 
@@ -226,7 +227,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   const pendencias = [
     ...pendenciasEmitente(emitente),
     ...pendenciasMedicao({ id: c.medicao.id, numero: c.medicao.numero, status: c.medicao.status, nfManual: nfManual(c) }, LABELS_STATUS_MEDICAO[c.medicao.status] ?? c.medicao.status),
-    ...pendenciasTomador(tomador),
+    ...pendenciasTomador(tomador, c.medicao.id),
     ...pendenciasItens(itens, opcoes),
     ...pendenciasIncidencia(grupos),
   ];

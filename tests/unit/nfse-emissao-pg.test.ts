@@ -533,6 +533,22 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       ]);
     });
 
+    it("órgão público e inscrição municipal do cadastro vão na nota; a inscrição só quando o cliente é da cidade da empresa", async () => {
+      await prisma.cliente.update({ where: { id: "c1" }, data: { orgaoPublico: true, inscricaoMunicipal: "45678" } });
+      try {
+        await emitir();
+        expect(pn.envios[0][0].tomador).toMatchObject({ orgaoPublico: true, inscricaoMunicipal: "45678" });
+        await prisma.notaFiscal.deleteMany({});
+        await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "São Paulo", estado: "SP", cep: "01310-100" } });
+        pn.envios.length = 0;
+        await emitir();
+        expect(pn.envios[0][0].tomador.orgaoPublico).toBe(true);
+        expect(pn.envios[0][0].tomador).not.toHaveProperty("inscricaoMunicipal");
+      } finally {
+        await prisma.cliente.update({ where: { id: "c1" }, data: { orgaoPublico: false, inscricaoMunicipal: null, cidade: "Senador Canedo", estado: "GO", cep: "75250-000" } });
+      }
+    });
+
     it("3b: Enviar por e-mail só da nota autorizada, com o PDF e o XML; os e-mails da tela ficam na nota; outra empresa 404", async () => {
       await emitir();
       const [n1] = await notasDb();
