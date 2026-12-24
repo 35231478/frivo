@@ -161,6 +161,14 @@ describe("versaoCliente: ISS embutido nos serviços, sem linha própria", () => 
     expect(v.descontoServicos).toBe(round2(v.subtotalServicos * 0.1));
   });
 
+  it("o centavo que sobra vai para o serviço que não se repete, mesmo com quantidade 2", () => {
+    const servicos = [{ quantidade: 3, valorUnitario: 612.5 }, { quantidade: 1, valorUnitario: 612.5 }, { quantidade: 2, valorUnitario: 1234.56 }];
+    const v = confere({ servicos, produtos: [], descontoServicos: 1500, issAliquota: 5 });
+    // 633,79 numa linha e 633,77 na outra: agora as duas iguais, e a instalação leva os dois centavos
+    expect(v.servicos.map((l) => l.valorUnitario)).toEqual([633.79, 633.79, 1277.46]);
+    expect([v.descontoServicos, v.arredondamentoServicos, v.totalGeral]).toEqual([1500, 0, 3590.08]);
+  });
+
   it("desconto em R$ com muitas linhas de quantidade alta: a diferença do unitário some nos itens, sem sair do digitado", () => {
     const servicos = Array.from({ length: 60 }, (_, i) => ({ quantidade: 1 + ((i * 7) % 23), valorUnitario: round2(11.37 + i * 3.19) }));
     const v = confere({ servicos, produtos: [], descontoServicos: 1500, issAliquota: 5 });

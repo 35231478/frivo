@@ -293,6 +293,17 @@ function linhasQueFecham(alvo: number, itens: ItemCalculo[]): ItemCliente[] {
   for (const it of itens) vezes.set(num(it.valorUnitario), (vezes.get(num(it.valorUnitario)) ?? 0) + 1);
   const repetida = linhas.map((_, i) => Number((vezes.get(num(itens[i].valorUnitario)) ?? 0) > 1));
   let sobra = round2(alvo - linhas.reduce((s, l) => s + l.valorTotal, 0));
+  const cabe = (l: ItemCliente, i: number) => (l.quantidade === 1 || digitado(i)) && l.valorTotal + sobra > 0;
+  // A única linha que aceitaria a sobra é de serviço repetido: antes, um centavo no unitário de uma linha de preço único
+  // cuja quantidade caiba na sobra (2 × 1.277,47 leva os dois centavos)
+  if (sobra && Math.abs(sobra) <= SOBRA_NA_LINHA && !linhas.some((l, i) => cabe(l, i) && !repetida[i])) {
+    for (const i of linhas.map((_, k) => k).filter((k) => !repetida[k] && !digitado(k)).sort((a, b) => linhas[b].quantidade - linhas[a].quantidade || a - b)) {
+      const l = linhas[i], valorUnitario = round2(l.valorUnitario + Math.sign(sobra) / 100), valorTotal = totalDoUnitario(l.quantidade, valorUnitario);
+      if (valorUnitario <= 0 || round2(valorTotal - l.valorTotal) !== sobra) continue;
+      linhas[i] = { ...l, valorUnitario, valorTotal };
+      return linhas;
+    }
+  }
   if (Math.abs(sobra) > SOBRA_NA_LINHA) {
     for (const i of linhas.map((_, k) => k).sort((a, b) => repetida[a] - repetida[b] || linhas[b].quantidade - linhas[a].quantidade || a - b)) {
       const l = linhas[i], valorUnitario = round2(l.valorUnitario + Math.sign(sobra) / 100), valorTotal = totalDoUnitario(l.quantidade, valorUnitario);
@@ -304,7 +315,6 @@ function linhasQueFecham(alvo: number, itens: ItemCalculo[]): ItemCliente[] {
     }
   }
   if (!sobra || Math.abs(sobra) > SOBRA_NA_LINHA) return linhas;
-  const cabe = (l: ItemCliente, i: number) => (l.quantidade === 1 || digitado(i)) && l.valorTotal + sobra > 0;
   const qual = linhas.reduce((m, l, i) => (cabe(l, i) && (m < 0 || repetida[i] < repetida[m] || (repetida[i] === repetida[m] && l.valorTotal > linhas[m].valorTotal)) ? i : m), -1);
   if (qual >= 0) {
     const valorTotal = round2(linhas[qual].valorTotal + sobra);
