@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { PROPOSTA_SEM_ITENS, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
@@ -98,10 +99,15 @@ export default async function OrcamentosPage({
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
   // Quadros da lista: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);
-  const soma = (c: string) => prisma.orcamento.aggregate({
-    where: { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
-    _sum: { totalGeral: true }, _count: true,
-  });
+  // A proposta de contrato sem itens soma pelo valor mensal (lib/orcamentos/valor-da-negociacao)
+  const soma = async (c: string) => {
+    const doQuadro = { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] };
+    const [todos, semItens] = await Promise.all([
+      prisma.orcamento.aggregate({ where: doQuadro, _sum: { totalGeral: true }, _count: true }),
+      prisma.orcamento.aggregate({ where: { ...doQuadro, ...PROPOSTA_SEM_ITENS }, _sum: { valorMensal: true } }),
+    ]);
+    return { v: Math.round((Number(todos._sum.totalGeral ?? 0) + Number(semItens._sum.valorMensal ?? 0)) * 100) / 100, q: todos._count };
+  };
 
   // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session.user.permissoes, "ordens", "visualizar", session.user.role);
@@ -150,10 +156,7 @@ export default async function OrcamentosPage({
     prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
-  const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
-    const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
-    return [k, { v: Number(a._sum?.totalGeral ?? 0), q: Number(a._count) || 0 }];
-  })) as ResumoOrcamentos;
+  const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => [k, aggCards[i]])) as ResumoOrcamentos;
   const pagina = paginaValida(paginaPedida, porPagina, total);
   const orcamentos = total ? await prisma.orcamento.findMany({
     where,
@@ -226,7 +229,7 @@ export default async function OrcamentosPage({
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
-                  <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
+                  <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(valorDaNegociacao(o))}</span>
                 </div>
               </Link>
               <AcoesDaNegociacao linha={linhaDaAcao(o)} cartao />
@@ -295,7 +298,7 @@ export default async function OrcamentosPage({
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
                   status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
-                  valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
+                  valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(valorDaNegociacao(o))}</span>,
                   nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
                   os: ordens.length ? (
@@ -321,7 +324,7 @@ export default async function OrcamentosPage({
         </ConteudoUrl>
         {orcamentos.length > 0 && (
           <PainelTotaisOrcamentos periodo={periodoTela(periodo)} resumo={resumo}
-            itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
+            itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: valorDaNegociacao(o) }))} />
         )}
         {total > 0 && (
           <div className="px-4 py-3 border-t border-surface-border">

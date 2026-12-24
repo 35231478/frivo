@@ -6,6 +6,7 @@
  *  - Recusados: com quem recusou e o motivo.
  * Rascunho e cancelado não aparecem: o cliente nunca os recebeu, ou a empresa os retirou.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { etapaCiclo, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
@@ -26,6 +27,8 @@ export interface OrcamentoDoHistorico {
   tipo: string;
   status: string;
   totalGeral: unknown;
+  /** a proposta de contrato sem itens vale pelo valor mensal */
+  valorMensal?: unknown;
   validadeEm: Date | null;
   tokenPublico: string;
   enviadoEm: Date | null;
@@ -92,7 +95,7 @@ export function historicoDeOrcamentos(orcamentos: readonly OrcamentoDoHistorico[
     grupos[grupo].push({
       id: o.id, rotulo: tituloDoOrcamentoParaOCliente({ codigo: o.codigo, proposta: o.tipo === "PROPOSTA_CONTRATO" }), nome: o.nome, apoio,
       motivo: grupo === "recusados" ? o.recusaMotivo?.trim() || null : null, local: o.unidade?.nome ?? null,
-      valor: Number(o.totalGeral), situacao: SITUACAO[etapa]!, href: linkDoOrcamentoNoPortal(o.tokenPublico),
+      valor: valorDaNegociacao(o), situacao: SITUACAO[etapa]!, href: linkDoOrcamentoNoPortal(o.tokenPublico),
       em: (quando ?? o.criadoEm).getTime(),
     });
   }
