@@ -7,7 +7,8 @@
 import { prisma } from "@/lib/prisma";
 import { baixarNfse, ErroPlugNotas } from "@/lib/nfse/plugnotas";
 import type { Ambiente } from "@/lib/nfse/regras";
-import { wherePeriodo } from "@/lib/nfse/central";
+import { ORIGEM_IMPORTADA, WHERE_COM_ARQUIVO, wherePeriodo } from "@/lib/nfse/central";
+import { xmlGuardado } from "@/lib/nfse/importar-xml";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import type { ParamsUrl } from "@/lib/listagem";
 import { montarZip, semRepetir, type ArquivoZip } from "@/lib/zip";
@@ -28,7 +29,7 @@ export const periodoDoLote = (sp: ParamsUrl, agora = new Date()) => lerPeriodo(s
 
 /** As notas que o zip leva: de produção, autorizadas ou canceladas, com o arquivo no emissor */
 const whereDoLote = (empresaId: string, periodo: Periodo) => ({
-  empresaId, ambiente: AMBIENTE_DO_LOTE, status: { in: [...STATUS_DO_LOTE] }, plugnotasId: { not: null }, ...wherePeriodo(periodo),
+  empresaId, ambiente: AMBIENTE_DO_LOTE, status: { in: [...STATUS_DO_LOTE] }, AND: [WHERE_COM_ARQUIVO], ...wherePeriodo(periodo),
 });
 
 /** O período tem alguma nota para o zip? Sem nenhuma, a tela desliga "Baixar as NFS-e do período" e diz o motivo. */
@@ -41,7 +42,7 @@ async function notasDoPeriodo(empresaId: string, periodo: Periodo) {
     where: whereDoLote(empresaId, periodo),
     select: {
       id: true, numero: true, status: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
-      valorServicos: true, issRetido: true, codigoVerificacao: true, plugnotasId: true, ambiente: true,
+      valorServicos: true, issRetido: true, codigoVerificacao: true, plugnotasId: true, ambiente: true, origem: true, xmlUrl: true,
     },
     take: NOTAS_LOTE_MAX + 1,
   });
@@ -72,12 +73,13 @@ export async function montarLote(empresaId: string, sp: ParamsUrl, agora = new D
   const notas = await notasDoPeriodo(empresaId, periodo);
   if (!notas.length) throw new ErroLote(MSG_LOTE_VAZIO, 404);
   if (notas.length > NOTAS_LOTE_MAX) throw new ErroLote(MSG_LOTE_GRANDE, 413);
-  const pedidos = notas.flatMap((n) => (["pdf", "xml"] as const).map((tipo) => ({ n, tipo })));
+  // A importada só tem o XML, guardado na própria nota
+  const pedidos = notas.flatMap((n) => (n.origem === ORIGEM_IMPORTADA ? ["xml"] as const : ["pdf", "xml"] as const).map((tipo) => ({ n, tipo })));
   const faltas: FaltaDoLote[] = [];
   const baixados = await emParalelo(pedidos, DOWNLOADS_SIMULTANEOS, async ({ n, tipo }) => {
     try {
-      const a = await baixarNfse(n.ambiente as Ambiente, tipo, n.plugnotasId!);
-      return { nome: arquivoDaNota(n, tipo), bytes: a.bytes, data: n.autorizadaEm ?? n.criadoEm } satisfies ArquivoZip;
+      const bytes = xmlGuardado(n.xmlUrl) ?? (await baixarNfse(n.ambiente as Ambiente, tipo, n.plugnotasId!)).bytes;
+      return { nome: arquivoDaNota(n, tipo), bytes, data: n.autorizadaEm ?? n.criadoEm } satisfies ArquivoZip;
     } catch (e) {
       faltas.push({ notaId: n.id, tipo, motivo: e instanceof ErroPlugNotas ? e.message : "erro ao baixar do PlugNotas" });
       return null;
@@ -86,7 +88,7 @@ export async function montarLote(empresaId: string, sp: ParamsUrl, agora = new D
   const arquivos = baixados.filter((a): a is NonNullable<typeof a> => !!a);
   if (!arquivos.length) throw new ErroLote(`O PlugNotas não devolveu nenhum arquivo. ${faltas[0]?.motivo ?? ""}`.trim(), 502);
   const nomes = semRepetir(arquivos.map((a) => a.nome));
-  const resumo: NotaDoLote[] = notas.map(({ plugnotasId: _p, ambiente: _a, ...n }) => n);
+  const resumo: NotaDoLote[] = notas.map(({ plugnotasId: _p, ambiente: _a, origem: _o, xmlUrl: _x, ...n }) => n);
   const zip = montarZip([
     ...arquivos.map((a, i) => ({ ...a, nome: nomes[i] })),
     { nome: "resumo.csv", bytes: new TextEncoder().encode(resumoCsv(resumo, faltas)) },

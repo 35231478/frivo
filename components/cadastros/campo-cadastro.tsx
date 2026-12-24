@@ -13,11 +13,14 @@
  *  - "Novo cliente" / "Novo fornecedor" no fim, para quem pode criar.
  */
 import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
+import { flushSync } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { cursorNoFim, ehDigitacao, focarOCampo, seguirParaOProximo, voltarAoCampo } from "@/components/ui/proximo-campo";
 import { cpfValido } from "@/lib/documento";
 import { useCampo } from "@/components/ui/campo-contexto";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { confirmar } from "@/components/ui/avisos";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
 import { idDoAvulso } from "@/lib/clientes/perfis";
@@ -187,6 +190,8 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   const [busca, setBusca] = useState("");
   const [ativo, setAtivo] = useState(0);
   const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  useCaberNaTela(caixaRef, aberto);
   const [rotuloEscolhido, setRotuloEscolhido] = useState(initialLabel ?? "");
   const ref = useRef<HTMLDivElement>(null);
   const idLista = `cadastros-${useId()}`;
@@ -227,7 +232,11 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
     ...achados.map((o) => ({ k: "cad" as const, o })),
     ...extrasAchados.map((o) => ({ k: "extra" as const, o })),
   ];
-  const destacado = Math.min(ativo, Math.max(0, linhas.length - 1));
+  // A última posição do teclado: o "Novo cliente" no pé, para quem pode criar; senão a última opção
+  const comNovo = podeCriar && !carregando;
+  const paradas = linhas.length + (comNovo ? 1 : 0);
+  const destacado = Math.min(ativo, Math.max(0, paradas - 1));
+  const noNovo = comNovo && destacado === linhas.length;
   const idOpcao = (i: number) => `${idLista}-op-${i}`;
 
   useEffect(() => {
@@ -235,35 +244,64 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destacado, aberto]);
 
-  async function escolher(l: (typeof linhas)[number]) {
+  /** `peloTeclado`: escolhido com Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, nada muda */
+  async function escolher(l: (typeof linhas)[number], peloTeclado = false) {
+    if (await escolherLinha(l) && peloTeclado) seguirParaOProximo(ref.current);
+  }
+  async function escolherLinha(l: (typeof linhas)[number]): Promise<boolean> {
     setAberto(false);
     setBusca("");
-    if (l.k === "extra") { setRotuloEscolhido(l.o.nome); onChange(l.o.valor); return; }
+    if (l.k === "extra") { setRotuloEscolhido(l.o.nome); onChange(l.o.valor); return true; }
     const o = l.o;
     // Quem ainda não tem o tipo do campo: o aviso de sempre antes de escolher (marca ao salvar)
-    if (o.falta && !(await confirmar(avisoMarcarTipo(rotuloDe(o), papel)))) return;
+    if (o.falta && !(await confirmar(avisoMarcarTipo(rotuloDe(o), papel)))) return false;
     setRotuloEscolhido(rotuloDe(o));
     onChange(o.valor, { id: o.valor, nome: o.nome, nomeFantasia: o.nomeFantasia, cpfCnpj: o.cpfCnpj, tipo: o.tipo, falta: o.falta });
+    return true;
   }
 
   function teclado(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") { setAberto(false); return; }
+    if (e.key === "Escape") {
+      // Fecha só a lista: sem isso o Esc chegava à janela em volta e fechava o formulário
+      if (aberto) { e.preventDefault(); e.stopPropagation(); setAberto(false); if (value) { setBusca(""); voltarAoCampo(ref); } }
+      return;
+    }
+    // Saiu de Tab: a lista fecha antes (aberta, ela cobria os campos de baixo e ficava com o Esc da tela)
+    if (e.key === "Tab" && aberto) {
+      flushSync(() => { setAberto(false); if (value) setBusca(""); });
+      if (value) focarOCampo(ref.current);
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setAberto(true);
-      if (!linhas.length) return;
+      if (!paradas) return;
       setAtivo((a) => {
-        const atual = Math.min(a, linhas.length - 1);
-        return e.key === "ArrowDown" ? (atual + 1) % linhas.length : (atual - 1 + linhas.length) % linhas.length;
+        const atual = Math.min(a, paradas - 1);
+        return e.key === "ArrowDown" ? (atual + 1) % paradas : (atual - 1 + paradas) % paradas;
       });
       return;
     }
     // Enter escolhe a destacada; nunca envia o formulário em volta
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      if (aberto && linhas[destacado]) void escolher(linhas[destacado]);
+      // Quem digita mais rápido do que a lista chega: a escolha espera por ela
+      if (carregando && termo) enterAntes.current = termo;
+      else if (aberto && linhas[destacado]) void escolher(linhas[destacado], true);
+      else if (aberto && noNovo) abrirCadastro();
     }
   }
+
+  const enterAntes = useRef("");
+  useEffect(() => {
+    const pedido = enterAntes.current;
+    if (carregando || !pedido) return;
+    enterAntes.current = "";
+    if (value || pedido !== termo) return;
+    const [o] = filtrarClientes(opcoes.filter((x) => (!soDoTipo || !x.falta) && x.valor !== excluirId), pedido).lista;
+    if (o && !o.falta) void escolher({ k: "cad", o }, true);
+  // Só quando a lista chega
+  }, [carregando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** O que foi pesquisado já vai no cadastro: o nome, ou o CPF/CNPJ quando são só números (ou o telefone do cliente) */
   function abrirCadastro() {
@@ -301,6 +339,11 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
           type="button" aria-haspopup="listbox" aria-expanded={false} aria-label={`${ehCliente ? "Cliente" : "Fornecedor"}: ${rotuloEscolhido}. Trocar`} {...aria}
           disabled={disabled}
           onClick={() => { setAberto(true); setBusca(""); }}
+          // Já escolhido, a primeira letra pesquisa outro e o Delete limpa (o × é só do mouse)
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || ehDigitacao(e)) { e.preventDefault(); setBusca(e.key === "ArrowDown" ? "" : e.key); setAtivo(0); setAberto(true); }
+            else if (e.key === "Delete") { e.preventDefault(); limpar(); voltarAoCampo(ref); }
+          }}
           // w-0 min-w-full: o nome escolhido nunca alarga quem está em volta (coluna, cartão); não cabendo, corta com reticências
           className={cn(
             "w-0 min-w-full flex items-center justify-between gap-2 min-h-[42px] bg-white border rounded-lg px-3 py-1.5 text-sm text-left transition-all disabled:bg-surface-linha disabled:cursor-not-allowed",
@@ -330,10 +373,10 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             disabled={disabled}
             onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }}
             // O foco que a tela cheia põe no 1º campo ao abrir (data-foco-inicial) não abre a lista: só o da pessoa
-            onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); subirAcimaDoTeclado(ref.current); }}
+            onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); cursorNoFim(e); subirAcimaDoTeclado(ref.current); }}
             onKeyDown={teclado}
             role="combobox" aria-label={`Pesquisar ${sing}`} aria-autocomplete="list" {...aria} aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
-            aria-activedescendant={aberto && linhas.length ? idOpcao(destacado) : undefined}
+            aria-activedescendant={aberto && linhas.length && !noNovo ? idOpcao(destacado) : undefined}
             placeholder={vazio}
             className="w-full text-sm text-ink placeholder:text-ink-subtle focus:outline-none bg-transparent"
           />
@@ -342,7 +385,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
       {escolhida?.falta && <p className="mt-1 text-xs text-ink-muted" data-lembrete-tipo>{lembreteMarcarTipo(papel)}</p>}
 
       {aberto && (
-        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg overflow-hidden">
+        <div ref={caixaRef} className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg overflow-hidden">
           <div className="max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label={ehCliente ? "Clientes" : "Fornecedores"}>
             {linhas.length === 0 ? (
               <p className="px-3 py-3 text-sm text-ink-subtle" data-clientes-vazio>
@@ -384,9 +427,9 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
               </p>
             )}
           </div>
-          {podeCriar && !carregando && (
-            <button type="button" onClick={abrirCadastro} {...(ehCliente ? { "data-novo-cliente": "" } : { "data-novo-fornecedor": "" })}
-              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page">
+          {comNovo && (
+            <button type="button" tabIndex={-1} onClick={abrirCadastro} data-opcao-ativa={noNovo || undefined} {...(ehCliente ? { "data-novo-cliente": "" } : { "data-novo-fornecedor": "" })}
+              className={cn("w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border", noNovo ? "bg-primary-50" : "bg-surface-page")}>
               <Plus className="w-4 h-4 shrink-0" aria-hidden />
               <span className="truncate">{termo && linhas.length === 0 ? `Criar “${termo}”` : ehCliente ? "Novo cliente" : "Novo fornecedor"}</span>
             </button>
@@ -422,6 +465,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             setCadastrando(null);
             const c = criado.current;
             if (c) { setRotuloEscolhido(c.nomeFantasia || c.nome); onChange(c.id, c); }
+            voltarAoCampo(ref);
           }}
         />
       )}

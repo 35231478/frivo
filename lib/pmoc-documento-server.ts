@@ -30,8 +30,9 @@ import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 import { assinaturasDosPlanos } from "@/lib/pmoc-assinatura-server";
 import { cpfMascarado } from "@/lib/pmoc-assinatura";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
+import { recortarPorLocal } from "@/lib/pmoc-local";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
-import { atendimentosDasOs, conteudoDosMeses, mudouDepoisDaAprovacao } from "@/lib/pmoc-aprovacao-server";
+import { atendimentosDasOs, conteudoDosMeses, mudouDepoisDaAprovacao, type LocaisDaComparacao } from "@/lib/pmoc-aprovacao-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -106,6 +107,14 @@ export async function destinoDoCliente(clienteId: string, empresaId: string, alv
   };
 }
 
+/** O responsável pelo local (cadastro do local), com o WhatsApp e o e-mail dele. null = sem responsável ativo */
+export async function destinoDoLocal(unidadeId: string, clienteId: string, empresaId: string): Promise<(DestinoDoCliente & { local: string }) | null> {
+  const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, telefone: true, email: true, ativo: true } } } });
+  if (!u) return null;
+  const c = u.contatoResponsavel?.ativo ? u.contatoResponsavel : null, limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+  return { local: u.nome, contato: limpo(c?.nome), whatsapp: limpo(c?.whatsapp) ?? limpo(c?.telefone), email: limpo(c?.email), emails: [limpo(c?.email)].filter((e): e is string => !!e) };
+}
+
 /** De que local é o plano, para escolher quem recebe: o do plano; com equipamento de outro local, é do cliente inteiro */
 export async function alvoDoPlano(pmoc: { id: string; unidadeId: string }): Promise<AlvoDoAviso> {
   const deOutro = await prisma.pmocEquipamento.count({ where: { pmocId: pmoc.id, equipamento: { unidadeId: { not: pmoc.unidadeId } } } });
@@ -116,7 +125,7 @@ export async function alvoDoPlano(pmoc: { id: string; unidadeId: string }): Prom
 
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
-const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } satisfies Prisma.UnidadeSelect;
+const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: { select: { nome: true, cargo: true, ativo: true } } } satisfies Prisma.UnidadeSelect;
 const SELECT_EQUIPAMENTO = {
   id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
   setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { clienteId: true, ...SELECT_LOCAL } },
@@ -192,7 +201,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     prisma.pmocOcorrencia.findMany({
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
       select: {
-        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } },
+        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true, unidadeId: true } },
         ordemServico: { select: { id: true, numero: true } }, osCorretiva: { select: { id: true, numero: true } },
       },
     }),
@@ -253,7 +262,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         contato: [p.cliente.telefone?.trim() || p.cliente.celular, p.cliente.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
       },
       unidade: p.unidade, equipamentos, retirados,
-      locais: locais.map(([id, nome]) => (id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), estado: cron.estado,
+      locais: locais.map(([id, nome]) => ({ ...((id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), id })), estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, nomeOuFabricante(l.equipamento)].filter(Boolean).join(" · ") : null,
@@ -262,7 +271,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       assinaturaCliente: assinado && assinado.situacao !== "SEM" ? { situacao: assinado.situacao, nome: assinado.nome ?? "", cpf: cpfMascarado(assinado.cpf), em: assinado.em!, imagem: assinado.imagem } : null,
       laudos: locais.map(([unidadeId, local]) => {
         const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
-        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
+        return { local, unidadeId, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
       }),
       diasAvisoLaudo: diasLaudo,
       ambientes: ambientes.map((a) => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) })),
@@ -276,7 +285,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Quem executou cada OS do plano e os meses que o RT aprovou (e se o registro mudou depois): Portaria 3.523, Anexo I, item 5 */
-async function registroDoPlano(c: DocumentoCarregado): Promise<Pick<DadosDocumento, "atendimentos" | "aprovacoes">> {
+async function registroDoPlano(c: DocumentoCarregado, locais: LocaisDaComparacao | null): Promise<Pick<DadosDocumento, "atendimentos" | "aprovacoes">> {
   const [atendimentos, aprovados] = await Promise.all([
     atendimentosDasOs([...new Set(c.dados.estado.execucoes.flatMap((x) => (x.os ? [x.os.id] : [])))]),
     prisma.pmocAprovacaoMes.findMany({ where: { pmocId: c.pmocId, empresaId: c.empresaId, ativo: true }, select: { mes: true, rtNome: true, aprovadoEm: true, conteudo: true } }),
@@ -284,21 +293,23 @@ async function registroDoPlano(c: DocumentoCarregado): Promise<Pick<DadosDocumen
   const agora = await conteudoDosMeses(c, aprovados.map((a) => a.mes), atendimentos);
   return {
     atendimentos: atendimentos.map(({ osId, equipamentoId, feitoEm, tecnico }) => ({ osId, equipamentoId, feitoEm, tecnico })),
-    aprovacoes: aprovados.map((a) => ({ mes: a.mes, rtNome: a.rtNome, em: chaveDiaBR(a.aprovadoEm), alterada: mudouDepoisDaAprovacao(a.conteudo, agora.get(a.mes)) })),
+    aprovacoes: await Promise.all(aprovados.map(async (a) => ({ mes: a.mes, rtNome: a.rtNome, em: chaveDiaBR(a.aprovadoEm), alterada: await mudouDepoisDaAprovacao(a.conteudo, agora.get(a.mes), locais) }))),
   };
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-7"; // 7: o registro das execuções, a periodicidade por tipo e o contato do cliente; 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
+const GERADOR_DOCUMENTO = "pmoc-documento-8"; // 8: o título da seção na folha do começo do que vem embaixo; 7: o registro das execuções, a periodicidade por tipo e o contato do cliente; 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
- * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo
+ * O PDF do documento do plano, inteiro ou de um `local` só (null = plano não existe para esta referência, ou não cobre o local). DOC-83: guardado pelo conteúdo
  * (lib/pdf-pelo-conteudo): a mesma versão do modelo e da ART não gera o PDF de novo; `versao` vira o ETag.
  */
-export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
+export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null, local?: string | readonly string[] | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
   const c = await carregarDocumento(ref, agora, origem);
   if (!c) return null;
-  const modelo = montarDocumento({ ...c.dados, ...(await registroDoPlano(c)) });
+  const dados = local ? recortarPorLocal(c.dados, local) : c.dados;
+  if (!dados) return null;
+  const modelo = montarDocumento({ ...dados, ...(await registroDoPlano(c, dados.recorte && local ? { empresaId: c.empresaId, unidadeIds: typeof local === "string" ? [local] : [...local] } : null)) });
   const versao = versaoDoConteudo(GERADOR_DOCUMENTO, { modelo, art: c.art?.nome ?? null }, [c.art?.bytes]);
   return { ...(await pdfPeloConteudo(versao, () => gerarPdfDocumento(modelo, c.art))), versao, carregado: c };
 }

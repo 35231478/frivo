@@ -18,8 +18,9 @@ import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-period
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
-import { cn } from "@/lib/utils";
+import { cn, LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { NAO_ENCONTRADO, etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 type Opcao = { value: string; label: string };
 
@@ -115,21 +116,21 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   const { navegar, pendente } = useListaUrl();
   const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
 
-  const escolhido = (opcoes: Opcao[], param: string) => opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param);
   const filtros: FiltroDef[] = [
     ...chips.map((c): FiltroDef => ({
       id: c.param, label: c.rotulo, params: [c.param], largo: true,
       etiqueta: () => {
-        const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
-        return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
+        // Os de busca são cadastros (a lista filtra mesmo sem achar); os outros, lista fixa: o que não existe é ignorado
+        const nomes = lerLista(sp.get(c.param)).flatMap((v) => c.opcoes.find((o) => o.value === v)?.label ?? (c.busca ? NAO_ENCONTRADO : []));
+        return nomes.length === 0 ? null : `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
       },
       render: () => <ListaMarcar def={c} valor={sp.get(c.param) ?? ""} aoMudar={(v) => navegar({ [c.param]: v })} />,
     })),
     { id: "item", label: "Tipo de item", params: ["item"],
-      etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
+      etiqueta: () => etiquetaDeOpcao("Tipo de item", sp.get("item"), TIPOS_DE_ITEM),
       render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
     // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
-    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => etiquetaDeOpcao("Tipo", sp.get("tipo"), tipos.length ? tipos : LABELS_TIPO_ORCAMENTO),
       render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
     { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
   ];

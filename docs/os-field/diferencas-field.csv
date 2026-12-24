@@ -167,35 +167,35 @@
 166,"OS aberta, Cobrança",Fatura,Não tem a aba,"A mesma fatura aparecia duas vezes, com duas situações: Pedido recebido e A emitir",incomoda,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
 167,"Relatório do cliente, 390",Botões do alto,Falta print do celular,"Idioma, Imprimir, E-mail e WhatsApp ocupam três linhas antes do relatório",detalhe,"no master desde 24/12: #1703, pelo Pacote Y (#1821)"
 168,Nova OS,Identificador,Campo travado com a palavra Automático,Não mostra; o número aparece ao criar,detalhe,"fica: o campo não aceita nada, só ocuparia espaço"
-169,Veículo aberto,Salvar,"Fica à vista, no pé da janela",Ficava no fim da página,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-170,"Veículo aberto, 390",X de fechar,No alto,Caía na linha de Inativar e Excluir,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-171,"Veículo, Documentos e Manutenções",Valores e quilometragem,Valor em reais e número com ponto,"Valor sem formato, espaço vazio no alto e rótulo em duas linhas",detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-172,"Veículos, lista",Responsável e equipe,Nome inteiro,Cortados com espaço sobrando ao lado,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-173,Colaborador aberto,Salvar e X de fechar,Salvar à vista e X no alto,"Salvar no fim da página; no celular, o X na linha das ações",incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-174,"Colaboradores, lista",Altura da linha,Uma linha por pessoa,O selo Líder dobrava a altura e o nome da equipe saía cortado,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-181,Atividades do dia,Botões do alto,"Otimizador, Filtrar e criar",Só o link para a Agenda,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-182,Atividades do dia,Seleção em lote,Caixa em cada linha,Não tinha,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-183,Atividades do dia,Ao clicar na linha,"Falta print; em Atividades, a OS abre por cima da lista",Saía da lista para a página da OS,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-184,Atividades do dia,Linha do agora e separação por hora,Não tem,Separava as visitas por hora,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933): a tela segue a lista do Field; no Início a separação por hora continua
-185,"Atividades, lista",Filtro Tipo de OS,Vários de uma vez,Um só,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933)
-186,Solicitações,Tela própria,"Item no menu, com lista à esquerda e a solicitação aberta à direita","Só a lista de OS já filtrada, sem item no menu",muda o trabalho,no master desde 24/12: #1828, pelo Pacote AC (#1933)
-187,Solicitações,Aceitar e recusar,Falta print da solicitação aberta,Só na gaveta da Agenda ou dentro da OS,muda o trabalho,no master desde 24/12: #1828, pelo Pacote AC (#1933)
-188,Solicitações,Aceitas e recusadas,Situação de cada uma,"A recusada sumia entre as OS canceladas, sem mostrar quem recusou nem o motivo",incomoda,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+169,Veículo aberto,Salvar,"Fica à vista, no pé da janela",Ficava no fim da página,incomoda,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+170,"Veículo aberto, 390",X de fechar,No alto,Caía na linha de Inativar e Excluir,incomoda,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+171,"Veículo, Documentos e Manutenções",Valores e quilometragem,Valor em reais e número com ponto,"Valor sem formato, espaço vazio no alto e rótulo em duas linhas",detalhe,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+172,"Veículos, lista",Responsável e equipe,Nome inteiro,Cortados com espaço sobrando ao lado,incomoda,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+173,Colaborador aberto,Salvar e X de fechar,Salvar à vista e X no alto,"Salvar no fim da página; no celular, o X na linha das ações",incomoda,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+174,"Colaboradores, lista",Altura da linha,Uma linha por pessoa,O selo Líder dobrava a altura e o nome da equipe saía cortado,detalhe,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,"no master desde 24/12: #1772, pelo Pacote Z (#1848)"
+178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+181,Atividades do dia,Botões do alto,"Otimizador, Filtrar e criar",Só o link para a Agenda,incomoda,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+182,Atividades do dia,Seleção em lote,Caixa em cada linha,Não tinha,incomoda,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+183,Atividades do dia,Ao clicar na linha,"Falta print; em Atividades, a OS abre por cima da lista",Saía da lista para a página da OS,incomoda,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+184,Atividades do dia,Linha do agora e separação por hora,Não tem,Separava as visitas por hora,detalhe,"no master desde 24/12: #1827, pelo Pacote AC (#1933): a tela segue a lista do Field; no Início a separação por hora continua"
+185,"Atividades, lista",Filtro Tipo de OS,Vários de uma vez,Um só,detalhe,"no master desde 24/12: #1827, pelo Pacote AC (#1933)"
+186,Solicitações,Tela própria,"Item no menu, com lista à esquerda e a solicitação aberta à direita","Só a lista de OS já filtrada, sem item no menu",muda o trabalho,"no master desde 24/12: #1828, pelo Pacote AC (#1933)"
+187,Solicitações,Aceitar e recusar,Falta print da solicitação aberta,Só na gaveta da Agenda ou dentro da OS,muda o trabalho,"no master desde 24/12: #1828, pelo Pacote AC (#1933)"
+188,Solicitações,Aceitas e recusadas,Situação de cada uma,"A recusada sumia entre as OS canceladas, sem mostrar quem recusou nem o motivo",incomoda,"no master desde 24/12: #1828, pelo Pacote AC (#1933)"
 189,Solicitações,Filtros,"Situação, identificador, tipo de OS, abertura e responsável",Os da lista de OS,incomoda,"no master desde 24/12: #1828, pelo Pacote AC (#1933): situação nas abas e os outros na gaveta, com cliente a mais"
-190,Solicitações,Estado vazio,"Nenhuma solicitação selecionada, no quadro da direita",Lista de OS vazia,detalhe,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+190,Solicitações,Estado vazio,"Nenhuma solicitação selecionada, no quadro da direita",Lista de OS vazia,detalhe,"no master desde 24/12: #1828, pelo Pacote AC (#1933)"
 191,Solicitações,Exportar,"Exportar em Excel, no alto",Só na lista de OS,detalhe,"no master desde 24/12: #1828, pelo Pacote AC (#1933): em Mais ações, com o que está filtrado"
 192,Solicitações,Visão em quadro,Alterna entre lista e quadro por situação,Só a lista,detalhe,"fica: são três situações, já separadas nas abas; rever se houver uso"
 193,Solicitações,Nova solicitação,O escritório abre uma solicitação,"A solicitação vem só do cliente (portal, QR Code e WhatsApp); o escritório abre a OS direto",incomoda,fica: evita dois passos para o mesmo serviço; decisão de negócio anotada para o Edione
 194,Solicitações,Selecionar tudo,Caixa em cada solicitação,Não tem,detalhe,"fica: cada solicitação pede data, hora e responsável; recusar várias de uma vez espera o print das ações do lote"
 195,Solicitações,Gerenciar e painel de números,Dois botões no alto,Não tem,detalhe,falta print do que abrem
 196,Recorrências,Tela de recorrências,"Item no menu com lista: Situação, Cliente, Colaborador, Tipo de OS, Recorrência e Editar","Não tem. A repetição sai do PMOC, do contrato e da próxima manutenção do equipamento",muda o trabalho,"decisão de negócio: a recomendação é fazer depois da virada, para a visita que se repete sem contrato nem PMOC; precisa de tabela nova"
-197,Mapa,Botões de zoom,"Embaixo, à direita","No alto, à esquerda, sobre os pinos",detalhe,no master desde 24/12: #1829, pelo Pacote AC (#1933)
+197,Mapa,Botões de zoom,"Embaixo, à direita","No alto, à esquerda, sobre os pinos",detalhe,"no master desde 24/12: #1829, pelo Pacote AC (#1933)"
 198,Mapa,Barra do dia,"Data, setas, Hoje e Opções","Data, setas e Hoje",detalhe,falta print do que abre em Opções
 199,Mapa,Frase embaixo do título,Não tem,Última posição conhecida de cada colaborador. Não é tempo real.,detalhe,fica: avisa que a posição pode ser antiga
 200,Mapa,Lista ao lado,Só o mapa,Lista de quem está no mapa e de quem está sem localização,detalhe,"fica: útil, o despachante acha a pessoa pelo nome"
@@ -207,41 +207,41 @@
 206,"Clientes, lista, 390",Texto da pesquisa,Curto,Cortado no celular (Pesquisar cadastrc),detalhe,"no master desde 24/12: #1791, pelo Pacote AC (#1933), da sessão da barra de filtros"
 207,"Cliente aberto, 390",X de fechar,"No alto, à direita",Caía na linha das ações,incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
 208,Cliente aberto,Exportar e Arquivar,Botões no alto,Dentro de Mais ações,detalhe,"fica: uso raro, e o alto da tela fica igual ao das outras fichas"
-209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,em PR: #1863
-210,"Relatórios, todas as abas",Colaborador e Tipo de OS,Vários de uma vez,Um só,muda o trabalho,em PR: #1863
-211,"Relatórios, Prazos",Filtro Localização,Tem,Não tinha,incomoda,em PR: #1863
-212,"Relatórios, Atividades",Cor dos números,Cada situação na sua cor,Todos na mesma cor,detalhe,em PR: #1864
-213,"Relatórios, Atividades e Ordens de serviço",Período de cada número,Escrito embaixo do número,Só na explicação,incomoda,em PR: #1864
-214,"Relatórios, Colaboradores",OS atendidas,Coluna na tabela,Só atividades concluídas e horas,muda o trabalho,em PR: #1865: coluna com a lista das OS de cada um
-215,"Relatórios, Prazos",Situação do prazo,Gráfico ao lado dos quadros,Só os quadros,incomoda,em PR: #1866
-216,"Relatórios, Prazos",OS sem prazo definido,Não mostra,Número sem lista,incomoda,em PR: #1866
-217,"Relatórios, Prazos",Período vazio,Uma linha,Um quadro alto e vazio para cada prazo,incomoda,em PR: #1866
-218,"Relatórios, Veículos",Km rodados,Falta print,Número sem lista na tabela,detalhe,em PR: #1867
-219,Histórico de viagens,Exportar,"À vista, no alto",Dentro de Mais ações,incomoda,em PR: #1867
-220,Histórico de viagens,Filtros,Falta print dos filtros,Só Veículo,incomoda,em PR: #1867: Colaboradores e Cliente a mais
+209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,"no master desde 24/12: #1863, pelo Pacote AD (#1969)"
+210,"Relatórios, todas as abas",Colaborador e Tipo de OS,Vários de uma vez,Um só,muda o trabalho,"no master desde 24/12: #1863, pelo Pacote AD (#1969)"
+211,"Relatórios, Prazos",Filtro Localização,Tem,Não tinha,incomoda,"no master desde 24/12: #1863, pelo Pacote AD (#1969)"
+212,"Relatórios, Atividades",Cor dos números,Cada situação na sua cor,Todos na mesma cor,detalhe,"no master desde 24/12: #1864, pelo Pacote AD (#1969)"
+213,"Relatórios, Atividades e Ordens de serviço",Período de cada número,Escrito embaixo do número,Só na explicação,incomoda,"no master desde 24/12: #1864, pelo Pacote AD (#1969)"
+214,"Relatórios, Colaboradores",OS atendidas,Coluna na tabela,Só atividades concluídas e horas,muda o trabalho,"no master desde 24/12: #1865, pelo Pacote AD (#1969): coluna com a lista das OS de cada um"
+215,"Relatórios, Prazos",Situação do prazo,Gráfico ao lado dos quadros,Só os quadros,incomoda,"no master desde 24/12: #1866, pelo Pacote AD (#1969)"
+216,"Relatórios, Prazos",OS sem prazo definido,Não mostra,Número sem lista,incomoda,"no master desde 24/12: #1866, pelo Pacote AD (#1969)"
+217,"Relatórios, Prazos",Período vazio,Uma linha,Um quadro alto e vazio para cada prazo,incomoda,"no master desde 24/12: #1866, pelo Pacote AD (#1969)"
+218,"Relatórios, Veículos",Km rodados,Falta print,Número sem lista na tabela,detalhe,"no master desde 24/12: #1867, pelo Pacote AD (#1969)"
+219,Histórico de viagens,Exportar,"À vista, no alto",Dentro de Mais ações,incomoda,"no master desde 24/12: #1867, pelo Pacote AD (#1969)"
+220,Histórico de viagens,Filtros,Falta print dos filtros,Só Veículo,incomoda,"no master desde 24/12: #1867, pelo Pacote AD (#1969): Colaboradores e Cliente a mais"
 221,Histórico de viagens,Atualizar,Botão no alto,A lista se atualiza sozinha a cada minuto,detalhe,fica: regra de todas as listas do Frivo
-222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,em PR: #1868
-223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,em PR: #1868
+222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,"no master desde 24/12: #1868, pelo Pacote AD (#1969)"
+223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,"no master desde 24/12: #1868, pelo Pacote AD (#1969)"
 224,"Relatórios, Avaliações, Orçamentos, Pontuação e Mapa de calor",Números e gráficos,Falta print,Todo número abre a lista dele,detalhe,fica: conferida com os prints de 24/12; o que faltava virou as linhas 227 a 233
 225,Relatórios,Climatização,Não tem,"Aba a mais, com PMOC, retornos e garantias",detalhe,fica: o Frivo tem a mais
-226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,em PR: #1919
-227,"Relatórios, Despesas",Ordem e cor dos cartões,"Total, em orçamentos, pendente e reembolsado, cada um com a sua cor",Outra ordem e todos da mesma cor,detalhe,em PR: #1937
-228,"Relatórios, Orçamentos",Cor dos cartões,"Aprovado, recusado, produtos e serviços com cores diferentes",Todos da mesma cor,detalhe,em PR: #1937
-229,"Relatórios, Orçamentos",Filtros,"Situação, localização, tipo de equipamento e equipamento",Só cliente e vendedor,incomoda,corrigir: Situação e Localização entram depois do Pacote AD (mesmas linhas do #1863); equipamento pede coluna nova no item do orçamento
-230,"Relatórios, Avaliações",Média,Nota grande em um terço da largura; gráfico nos outros dois,"Metade e metade, nota menor",detalhe,em PR: #1937
-231,"Relatórios, Pontuação",Pódio,O primeiro no centro e maior,"Os três iguais, em fila",detalhe,em PR: #1937
-232,"Relatórios, Mapa de calor",Fundo do mapa,"Claro, para a mancha aparecer","Cores fortes, que disputam com a mancha",detalhe,em PR: #1937
-233,"Relatórios, Veículos","Disponíveis, variação e viagens",Disponíveis; variação ante o período anterior; caminho para as viagens,Sem uso; sem variação; sem caminho,incomoda,em PR: #1937
+226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,"no master desde 24/12: #1919, pelos Pacotes AF a AH (#2069)"
+227,"Relatórios, Despesas",Ordem e cor dos cartões,"Total, em orçamentos, pendente e reembolsado, cada um com a sua cor",Outra ordem e todos da mesma cor,detalhe,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
+228,"Relatórios, Orçamentos",Cor dos cartões,"Aprovado, recusado, produtos e serviços com cores diferentes",Todos da mesma cor,detalhe,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
+229,"Relatórios, Orçamentos",Filtros,"Situação, localização, tipo de equipamento e equipamento",Só cliente e vendedor,incomoda,em PR: #2186
+230,"Relatórios, Avaliações",Média,Nota grande em um terço da largura; gráfico nos outros dois,"Metade e metade, nota menor",detalhe,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
+231,"Relatórios, Pontuação",Pódio,O primeiro no centro e maior,"Os três iguais, em fila",detalhe,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
+232,"Relatórios, Mapa de calor",Fundo do mapa,"Claro, para a mancha aparecer","Cores fortes, que disputam com a mancha",detalhe,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
+233,"Relatórios, Veículos","Disponíveis, variação e viagens",Disponíveis; variação ante o período anterior; caminho para as viagens,Sem uso; sem variação; sem caminho,incomoda,"no master desde 24/12: #1937, pelos Pacotes AF a AH (#2069)"
 234,"Relatórios, Ordens de serviço e Formulários",Conferência com os prints,Mesmos números e blocos,Equivalente,detalhe,fica: nenhuma diferença a corrigir
-235,Nova OS,Trocar o cliente no meio,Falta print,"A garantia, o retorno, o local, o contrato e o acordo do primeiro cliente seguiam para o segundo",muda o trabalho,em PR: #1938
-236,Nova OS,Nova atividade,Pede quem executa em cada uma,Também pedia de novo; agora vem com a equipe e o veículo da anterior,incomoda,em PR: #1938
-237,Nova OS,Formulário obrigatório,Falta print,Só aparecia ao concluir a OS; agora é avisado ao abrir,incomoda,em PR: #1938
-238,Nova OS,Lugar da descrição,"Junto dos dados da OS, logo depois do tipo","No fim da coluna, depois dos equipamentos",incomoda,em PR: #1938
-239,Editar atividade,Sair com alterações,Falta print,Descartava tudo sem perguntar,muda o trabalho,em PR: #1939
-240,Editar atividade,Hora ou data inválida,Falta print,Mensagem sem dizer o campo; a data obrigatória podia ser apagada,incomoda,em PR: #1939
-241,Localizações,Filtros,"Falta print; nas outras listas, vários filtros",Só Inativos,incomoda,em PR: #1940: Cliente e Cidade
-242,Localizações,Local aberto,Falta print,Sem caminho para abrir uma OS no local,incomoda,em PR: #1940
-243,Localizações,Cartão no celular,Falta print,Não mostrava quantos equipamentos há no local,detalhe,em PR: #1940
+235,Nova OS,Trocar o cliente no meio,Falta print,"A garantia, o retorno, o local, o contrato e o acordo do primeiro cliente seguiam para o segundo",muda o trabalho,"no master desde 24/12: #1938, pelos Pacotes AF a AH (#2069)"
+236,Nova OS,Nova atividade,Pede quem executa em cada uma,Também pedia de novo; agora vem com a equipe e o veículo da anterior,incomoda,"no master desde 24/12: #1938, pelos Pacotes AF a AH (#2069)"
+237,Nova OS,Formulário obrigatório,Falta print,Só aparecia ao concluir a OS; agora é avisado ao abrir,incomoda,"no master desde 24/12: #1938, pelos Pacotes AF a AH (#2069)"
+238,Nova OS,Lugar da descrição,"Junto dos dados da OS, logo depois do tipo","No fim da coluna, depois dos equipamentos",incomoda,"no master desde 24/12: #1938, pelos Pacotes AF a AH (#2069)"
+239,Editar atividade,Sair com alterações,Falta print,Descartava tudo sem perguntar,muda o trabalho,"no master desde 24/12: #1939, pelos Pacotes AF a AH (#2069)"
+240,Editar atividade,Hora ou data inválida,Falta print,Mensagem sem dizer o campo; a data obrigatória podia ser apagada,incomoda,"no master desde 24/12: #1939, pelos Pacotes AF a AH (#2069)"
+241,Localizações,Filtros,"Falta print; nas outras listas, vários filtros",Só Inativos,incomoda,"no master desde 24/12: #1940, pelos Pacotes AF a AH (#2069): Cliente e Cidade"
+242,Localizações,Local aberto,Falta print,Sem caminho para abrir uma OS no local,incomoda,"no master desde 24/12: #1940, pelos Pacotes AF a AH (#2069)"
+243,Localizações,Cartão no celular,Falta print,Não mostrava quantos equipamentos há no local,detalhe,"no master desde 24/12: #1940, pelos Pacotes AF a AH (#2069)"
 244,"OS, aba Produtos",Material usado em campo,Aparece na aba,A aba dizia que não havia produto; o material só aparecia em Movimentações,incomoda,em PR: #1977
 245,"Relatórios, Despesas",Despesas por tipo,Uma linha por tipo,"O mesmo tipo em duas linhas, quando um registro guardava o nome no lugar do código",incomoda,em PR: #1978
 246,"Relatórios, OS e Atividades",Tipos de OS com o mesmo nome,Falta print,Uma linha e uma opção de filtro para cada um; agora são um só,incomoda,em PR: #1978
@@ -257,6 +257,41 @@
 256,"OS, quando dá errado",Excluir atividade com registro,Falta print,"Excluía a atividade com material lançado, e a baixa do estoque ficava sem origem",muda o trabalho,em PR: #1982
 257,"OS, quando dá errado",Concluir sem formulário,Falta print,"Dizia o que falta, sem levar até lá",incomoda,em PR: #1983
 258,"OS, quando dá errado",Trocar o tipo com formulário respondido,Falta print,"Guardava as respostas, sem avisar",incomoda,em PR: #1984
-259,"OS, quando dá errado",Cancelar com material reservado,Falta print,A janela não dizia que o material continua reservado,incomoda,"em PR: #1946, da sessão do almoxarifado"
+259,"OS, quando dá errado",Cancelar com material reservado,Falta print,A janela não dizia que o material continua reservado,incomoda,"no master desde 24/12: #1946, pelos Pacotes AF a AH (#2069), da sessão do almoxarifado"
 260,"OS, quando dá errado",Reabrir,Falta print,Pede o motivo e diz o que impede e onde resolver,detalhe,fica: já resolvido
 261,"OS, quando dá errado",Duas pessoas editando a mesma OS,Falta print,Mostra o que a outra pessoa mudou e pergunta antes de gravar,detalhe,fica: já resolvido
+262,Início,Atualização com a tela aberta,Falta print,Só ao recarregar a página,muda o trabalho,"em PR: #2107, a cada 30 segundos"
+263,Início,Precisa da sua atenção,Atividades atrasadas e solicitações a triar,"Os mesmos dois; faltavam não iniciada, parada, cliente esperando e prazo de hoje",muda o trabalho,em PR: #2107: a mais que o Field
+264,Início,Operação do dia com muitas atividades,"Lista por hora, com início e fim","A mesma, sempre aberta na primeira hora do dia",incomoda,em PR: #2107
+265,Início,Atividade não iniciada,Só a situação,"Só a situação, sem dizer há quanto tempo",incomoda,em PR: #2107: a mais que o Field
+266,Início,Técnico sem sinal,Falta print,Não aparecia,muda o trabalho,em PR: #2107: a mais que o Field
+267,Início,Acessados recentemente,Falta print,"No fim da página, com Ver todas",detalhe,fica: já existe
+268,Notificações,Aviso já resolvido,Falta print,"Continuava não lido, mesmo com o registro aberto ou resolvido",muda o trabalho,em PR: #2109
+269,Notificações,Aviso repetido,Falta print,Atividade esquecida somava um aviso por dia; vídeo na abertura e ocorrência avisavam em dobro,incomoda,em PR: #2109
+270,Notificações,OS cancelada,Falta print,Continuava nas pendências e nos prazos,incomoda,em PR: #2109
+271,Notificações,Item com várias OS,Falta print,"Abria uma OS só, e as outras ficavam sem caminho",muda o trabalho,em PR: #2110
+272,Notificações,"Todas, Favoritas, dias e central","Duas abas, agrupado por dia, com estrela e a central no rodapé","O mesmo, com a aba Pendências a mais",detalhe,fica: já resolvido
+273,"Ordens de serviço, lista",Pesquisa por telefone e série,Falta print,Não achava,muda o trabalho,em PR: #2108
+274,"Ordens de serviço, lista",Pesquisa por endereço,Falta print,Achava a rua; não achava com o número nem pelo bairro,incomoda,em PR: #2108
+275,"Ordens de serviço, filtros",Por estado,"Todos, Ativas e Arquivadas","Filtro Status; a OS não se arquiva, e a cancelada fica fora da lista",detalhe,"fica: arquivar OS pede coluna nova, e Status já separa"
+276,"Ordens de serviço, filtros",Datas de criação e de abertura da solicitação,"Dois filtros, com de e até",Os mesmos dois,detalhe,fica: já resolvido
+277,Filtros das listas,Filtro salvo,Falta print,"Perdia o período, e era preciso reaplicar todo dia",incomoda,em PR: #2113: a lista de OS abre com o filtro escolhido
+278,"Relatórios, Prazos","Quadros, situação e motivos","Cinco quadros por prazo, com o gráfico da situação e os motivos","Os mesmos, com a lista de OS e o PDF do cliente a mais",detalhe,"fica: já resolvido, com #1866"
+279,Todas as telas,Queda da conexão,Falta print,"Nada indicava, e a lista podia trocar por uma cópia antiga",muda o trabalho,em PR: #2111
+280,Todas as telas,Volta da conexão,Falta print,Recarregava a página e apagava o que estava sendo preenchido,muda o trabalho,em PR: #2111
+281,Todas as telas,Tela aberta de um dia para o outro,Falta print,Mapa e Linha do tempo ficavam no dia anterior; página com erro ficava parada,incomoda,em PR: #2111
+282,Linha do tempo,Duas pessoas movendo a mesma atividade,Falta print,"A segunda desfazia a hora da primeira, sem aviso",muda o trabalho,em PR: #2112
+283,"Atividades, lista","Remarcar várias, já mudadas por outra pessoa",Falta print,"Gravava por cima, sem aviso",muda o trabalho,em PR: #2112
+284,"OS aberta, atividades",Cancelar ou excluir o que o técnico acabou de iniciar,Falta print,"Gravava por cima ou excluía, sem aviso",muda o trabalho,em PR: #2112
+285,OS aberta,Mudança feita no celular ou por outra pessoa,Falta print,Só aparecia ao recarregar,muda o trabalho,"em PR: #2179: a cada 20 segundos, sem apagar o que está sendo digitado"
+286,Linha do tempo e Mapa,Filtro ao trocar o dia,Falta print,Voltava a mostrar todos,incomoda,em PR: #2184
+287,"Atividades, lista",Técnico faltou com cinco visitas,Falta print,Uma pessoa só para todas; dividir pedia seis toques por visita,muda o trabalho,em PR: #2180: cada visita com quem está livre e perto
+288,"Atividades, lista",Chuva: três externas para outro dia,Falta print,Procurar o próximo dia útil no calendário; o aviso não dizia o motivo,incomoda,em PR: #2180
+289,"Atividades, lista",Visita sem hora que muda de dia,Falta print,Pede a hora para mudar o dia,detalhe,fica: anotado para uma próxima volta
+290,Veículo aberto,Veículo quebrou no meio do dia,Falta print,Nada dizia quais visitas saíam com ele; seis toques por visita,muda o trabalho,em PR: #2181
+291,"OS aberta, atividades",Cliente cancelou em cima da hora,Falta print,"O horário ficava vazio, sem sugestão de quem encaixar",muda o trabalho,em PR: #2183
+292,Nova OS,Emergência que fura a fila,Falta print,"A sugestão era quem atendeu por último, ocupado ou não",muda o trabalho,em PR: #2178
+293,Linha do tempo,Visita que estourou o horário,Falta print,Nada dizia quais atrasavam; cada uma arrastada à mão,muda o trabalho,em PR: #2182
+294,App do técnico,Assumir a visita do colega,Falta print,"No escritório, dois toques; no app, não existe",incomoda,fora: é da sessão do app; achado enviado em 24/12
+295,"OS aberta, atividades",Cliente diz que ninguém foi,Falta print,"Hora, lugar e fotos em três abas; a resposta era escrita à mão",muda o trabalho,em PR: #2185
+296,"Relatórios, Orçamentos",Filtro por equipamento e tipo,Dois filtros a mais,Não tem,detalhe,fora: pede coluna nova no orçamento

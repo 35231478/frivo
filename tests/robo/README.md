@@ -122,8 +122,13 @@ Duas empresas fictícias com uma linha em cada tabela e um login por perfil. O a
 
 ```bash
 npm run robo:isolamento:seed   # recria os canários (rodar de novo depois da parte escrita, que os suja)
-npm run robo:isolamento        # --partes leitura,listas,telas,portal,inativo,escrita
+npm run robo:isolamento        # --partes leitura,listas,telas,portal,inativo,publico,busca,rotinas,escrita
+npm run robo:isolamento:ia     # as ferramentas da Frivo IA, com os ids e os nomes da outra empresa
 ```
+
+- `npm run robo:isolamento:seed -- --gemeas`: as duas empresas nascem com os mesmos nomes de cliente e os mesmos números de OS. Só o código do registro separa uma da outra.
+- `publico`: links públicos, QR, foto e anexo com o token de uma empresa e o item da outra. `busca`: pesquisa e filtros pelos termos da outra empresa. `rotinas`: cada tarefa automática roda com as duas empresas no banco.
+- Consulta nova sem a empresa reprova sozinha em `tests/unit/empresa-em-toda-consulta.test.ts`, sem precisar do robô.
 
 - Achado: dado da A na resposta da B, linha da A alterada, vínculo gravado com id da A ou acesso que sobra ao usuário inativo.
 - Sem controle: nem a própria empresa abriu o registro (o canário não serve para aquela rota). A rota não foi provada; conferir pela leitura do código.

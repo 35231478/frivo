@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { portalLogout } from "@/app/(portal)/portal/actions";
-import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, ClipboardCheck, HardHat, MoreHorizontal, Users, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, MapPin, FileSignature, ClipboardCheck, HardHat, MoreHorizontal, Users, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { estadoMenu, lerPreferenciaMenu, preferenciaDoClique, LARGURA_MENU_AUTOMATICO, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
 import { acento } from "@/lib/ui/tokens";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -27,15 +27,18 @@ interface Props {
   modulos?: Partial<Record<string, boolean>>;
   /** Pessoas no portal (#607, item c): o Administrador do cliente, com a autogestão ligada pela empresa */
   pessoas?: boolean;
+  /** O resumo por local: só para quem vê vários (lib/portal/locais › MINIMO_DE_LOCAIS) */
+  locais?: boolean;
   children: React.ReactNode;
 }
 
 type Perms = Record<string, boolean>;
 // `modulo`: o item some com o módulo da empresa desligado (Loja de Módulos)
-const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean; orcamentos: boolean; pessoas: boolean }) => boolean }[] = [
+const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean; orcamentos: boolean; pessoas: boolean; locais: boolean }) => boolean }[] = [
   { href: "/portal/dashboard", label: "Início", icone: LayoutDashboard, perm: () => true },
   { href: "/portal/chamados", label: "Chamados", icone: Headset, perm: (p) => !!(p?.verOS || p?.abrirChamados) },
   { href: "/portal/equipamentos", label: "Equipamentos", curto: "Equip.", icone: Snowflake, modulo: "equipamentos", perm: (p) => !!p?.verEquipamentos },
+  { href: "/portal/locais", label: "Locais", icone: MapPin, perm: (p, e) => e.locais && !!(p?.verEquipamentos || p?.verOS || p?.verDocumentos) },
   { href: "/portal/agenda", label: "Agenda", icone: CalendarDays, perm: (p) => !!p?.verOS },
   { href: "/portal/documentos", label: "Documentos", curto: "Docs", icone: FileText, perm: (p) => !!p?.verDocumentos },
   // "Faturas" (rótulo leigo — C1): é aqui que o boleto e a fatura do mês se entregam sozinhos
@@ -66,10 +69,10 @@ const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slic
  * no portal vira só um filete fino no topo; sem cor, o petróleo do Frivo), o cliente e quem está logado; navegação
  * LATERAL no computador e BARRA INFERIOR no celular (até 5 itens; com mais, "Mais" abre o resto). Item ativo no acento.
  */
-export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, orcamentos = false, modulos = {}, pessoas = false, children }: Props) {
+export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, orcamentos = false, modulos = {}, pessoas = false, locais = false, children }: Props) {
   const pathname = usePathname() ?? "";
   // Portal desligado: nenhuma seção (o layout mostra a mensagem); módulo desligado: a seção dele some
-  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras, orcamentos, pessoas }));
+  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras, orcamentos, pessoas, locais }));
   const cor = branding.cor || acento.DEFAULT;
   const ativo = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const naBarra = itens.length <= NA_BARRA ? itens : itens.slice(0, NA_BARRA - 1);

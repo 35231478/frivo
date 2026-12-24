@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { limiteDoCliente, locaisDoCliente } from "@/lib/portal/limite-acessos-server";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -47,12 +48,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const parsed = limiteSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: "limite" }, { status: 400 });
   const { limite, autogestao } = parsed.data;
+  const antes = await prisma.cliente.findFirst({ where: { id, empresaId }, select: { portalLimiteAcessos: true, portalAutogestao: true } });
   // Por empresa: um id de cliente de outra empresa não muda nada (404)
   const { count } = await prisma.cliente.updateMany({
     where: { id, empresaId },
     data: { ...(limite !== undefined ? { portalLimiteAcessos: limite } : {}), ...(autogestao !== undefined ? { portalAutogestao: autogestao } : {}) },
   });
   if (!count) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
+  await registrarNoAcesso({ empresaId, clienteId: id }, { usuarioId: session.user!.id, nome: session.user!.name }, [
+    ...(limite !== undefined && limite !== antes?.portalLimiteAcessos ? [{ acao: "TROCOU_LIMITE" as const, detalhe: limite === null ? "Padrão" : String(limite) }] : []),
+    ...(autogestao !== undefined && autogestao !== antes?.portalAutogestao ? [{ acao: "AUTOGESTAO" as const, detalhe: autogestao ? "Ligado" : "Desligado" }] : []),
+  ]);
   // Baixar o limite não tira o acesso de ninguém: só não entra ninguém novo até liberar vaga. Desligar a autogestão
   // não tira ninguém: só o Administrador deixa de ver "Pessoas" no portal
   const [situacao, cliente] = await Promise.all([

@@ -43,6 +43,8 @@ const ESPERADO = {
     resultadoAno: 9088.39, brutaAno: 17773.45,
     // As vendas: a receita líquida do imposto retido, sem encargo
     vendas: [4050, 11850, 1223.45],
+    // Com o imposto retido na fonte, como a Relação de vendas: 650,00 retidos em novembro
+    vendasBruto: [4050, 12500, 1223.45],
     // Caixa: entrou e saiu das contas, e o saldo no fim do mês (dezembro com o que ainda vence)
     caixa: [[2979.84, 1200], [933.33, 2845.5], [123.45, 385.4]], caixaAno: -394.28,
     saldoFim: [12279.84, 10367.67, 19321.72],
@@ -54,6 +56,7 @@ const ESPERADO = {
     receitaBruta: [0, 300, 850.05], receitaLiquida: [0, 300, 825.05], resultado: [0, 300.91, 714.93],
     resultadoAno: 1515.84, brutaAno: 1650.05,
     vendas: [0, 300, 825.05],
+    vendasBruto: [0, 300, 850.05],
     caixa: [[500, 0], [34.24, 0], [150.1, 10.07]], caixaAno: 674.27,
     saldoFim: [1500, 1534.24, 1674.27],
   },
@@ -361,14 +364,14 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
       }
     });
 
-    it("vendas do mês: o gráfico da Visão geral, o relatório de vendas e o faturado da IA são a competência, com a renegociada no mês da venda", async () => {
+    it("vendas do mês: o gráfico da Visão geral, com o imposto retido, e o faturado da IA, sem ele, são a competência, com a renegociada no mês da venda", async () => {
       const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
       const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
       for (const [i, mes] of x.meses.entries()) {
         const c = await competenciaDaEmpresa(e, { mes }, HOJE[e]);
         expect(soma(c.todas.filter((l) => l.tipo === "ENTRADA" && !l.encargo).map((l) => l.valor)), `competência ${mes}`).toBe(x.receitaLiquida[i]);
       }
-      expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendas);
+      expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendasBruto);
       expect((await ia(e, "resumo_financeiro")).faturadoMes, "IA").toBe(x.vendas[2]);
     });
 
@@ -417,5 +420,32 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
         todos.forEach((v, i) => { if (!indices.includes(i)) expect(v, `${e} ${base} ${id} ${i}`).toBe(0); });
       }
     }
+  });
+
+  // Início do dono (24/12): quanto entra e sai nesta semana
+  it("a semana do Painel financeiro: receitas e despesas iguais ao Extrato que abrem, também na virada do ano", async () => {
+    const { dadosFluxo } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefSemana } = await import("@/lib/dashboard/visao-geral");
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    // O Pedido de compra previsto está no gráfico, mas não no Extrato: não entra no total da semana
+    const pedido = await prisma.pedidoCompraInterno.create({ data: {
+      empresaId: "e1", numero: "PC-SEMANA", solicitanteId: "u-e1", status: "SOLICITADO", movimento: "PEDIDO", gerarFinanceiro: true,
+      parcelas: [{ vencimento: "2026-12-23", valor: 777.77 }], itens: { create: [{ descricao: "Gás R-410A", quantidade: 1, valorEstimado: 777.77 }] },
+    } });
+    try {
+      let comValor = 0;
+      for (const e of EMPRESAS) for (const dia of ["2026-12-01", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-31", "2027-01-01"]) {
+        const agora = new Date(`${dia}T15:00:00Z`), { semana, dias } = await dadosFluxo(e, agora);
+        for (const [tipo, valor] of [["RECEITA", semana.receitas], ["DESPESA", -semana.despesas]] as const) {
+          const lista = await extratoDaEmpresa(e, Object.fromEntries(new URL(hrefSemana(tipo), "http://x").searchParams), agora);
+          expect(lista.totais.total.v + 0, `${e} ${dia} ${tipo}`).toBe(valor + 0);
+          expect([lista.periodo.dias!.de, lista.periodo.dias!.ate]).toEqual([semana.de, semana.ate]);
+          if (valor) comValor += 1;
+        }
+        if (e === "e1" && dia === "2026-12-22") expect(dias.find((d) => d.dia === "2026-12-23")!.pagamentos).toBeGreaterThanOrEqual(777.77);
+      }
+      expect(comValor).toBeGreaterThan(8);
+      expect((await dadosFluxo("e1", new Date("2027-01-01T15:00:00Z"))).semana).toMatchObject({ de: "2026-12-28", ate: "2027-01-03" });
+    } finally { await prisma.pedidoCompraInterno.delete({ where: { id: pedido.id } }); }
   });
 });

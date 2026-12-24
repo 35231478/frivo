@@ -24,6 +24,7 @@ import { formatarMoeda } from "@/lib/utils";
 import {
   avisoContasDaObra, dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
   SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
+  SITUACOES_COM_ANDAMENTO,
 } from "@/lib/projetos/regras";
 import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
 import type { OsDaObraTela } from "@/lib/projetos/os-server";
@@ -55,6 +56,8 @@ import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
 import { ProjetoAditivos } from "@/components/projetos/projeto-aditivos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { HojeNaObraCartao } from "@/components/projetos/hoje-na-obra";
+import type { HojeNaObra } from "@/lib/projetos/hoje-na-obra";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "aditivos", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
@@ -64,9 +67,11 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null, sugestao = null, medicoesAntigas = [] }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null, sugestao = null, medicoesAntigas = [], hojeNaObra = null }: {
   /** O-6 (PR B): o que já foi faturado desta obra pela medição de Financeiro › Medições (só leitura) */
   medicoesAntigas?: MedicaoAntigaDaObra[];
+  /** O quadro "Hoje na obra" do Resumo */
+  hojeNaObra?: HojeNaObra | null;
   /** O-5 (PR D): a sugestão de contrato ou PMOC depois da entrega (nada quando não se aplica) */
   sugestao?: SugestaoTela | null;
   /** O-3 (PR C): o orçado × realizado e os avisos de custo — o servidor só manda para quem vê o custo da obra */
@@ -189,7 +194,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
         {(ativa) => (
           <div className="pt-4">
             {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} custoReal={verCusto ? custoReal : null}
-              comparacao={verCusto ? comparacao : null} avisosCusto={verCusto ? avisosCusto : null} sugestao={cartaoSugestao("lg:col-span-3")} />}
+              comparacao={verCusto ? comparacao : null} avisosCusto={verCusto ? avisosCusto : null} sugestao={cartaoSugestao("lg:col-span-3")} hojeNaObra={hojeNaObra} />}
             {ativa === "contrato" && (
               <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.aditivos.aprovados ? projeto.aditivos.valorVigente : projeto.valorFechado}
                 rotuloValor={projeto.aditivos.aprovados ? "valor vigente" : undefined}
@@ -270,7 +275,7 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparacao, avisosCusto, sugestao }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null; custoReal?: CustoReal | null; comparacao?: OrcadoRealizado | null; avisosCusto?: AvisosCustoObra | null; sugestao?: React.ReactNode }) {
+function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparacao, avisosCusto, sugestao, hojeNaObra }: { hojeNaObra: HojeNaObra | null; projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null; custoReal?: CustoReal | null; comparacao?: OrcadoRealizado | null; avisosCusto?: AvisosCustoObra | null; sugestao?: React.ReactNode }) {
   const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
   const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
@@ -286,6 +291,10 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
       {/* O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados */}
       {sugestao}
+      {/* O que acontece hoje, antes dos números da obra */}
+      {hojeNaObra && projeto.ativo && SITUACOES_COM_ANDAMENTO.includes(projeto.situacao) && (projeto.etapas.length > 0 || hojeNaObra.visitas.length > 0) && (
+        <HojeNaObraCartao hoje={hoje} dados={hojeNaObra} etapas={projeto.etapas} irPara={irPara} className="lg:col-span-3" />
+      )}
       {resultado && <ResultadoPrevistoCartao resultado={resultado} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />}
       {/* O-3 (PR B): o custo real, só quando a obra tem custo previsto ou algum custo lançado (caminho curto) */}
       {avisosCusto && <AvisosCustoCartao avisos={avisosCusto} className="lg:col-span-3" />}
@@ -376,7 +385,6 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
     </div>
   );
 }
-const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO", "PAUSADO"];
 
 /* ───────── Histórico ───────── */
 

@@ -16,6 +16,7 @@ import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-serv
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { situacaoDaAtividade, type Situacao } from "@/lib/operacao/situacao";
 import { SELECT_AUSENCIA, motivoDaAusencia } from "@/lib/operacao/ausencia";
+import { SELECT_OBRA_DA_OS, obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 
 export interface AtividadeDoDia {
   id: string;
@@ -26,6 +27,8 @@ export interface AtividadeDoDia {
   titulo: string;
   unidade: { nome: string; lat: number | null; lng: number | null } | null;
   tipoOs: { id: string; nome: string } | null;
+  /** D-58: a obra e a etapa, na OS de obra */
+  obra?: ObraDaVisita | null;
   /** O responsável (tecnico_id) */
   responsavelId: string | null;
   /** O responsável e os demais da atividade */
@@ -95,6 +98,7 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
           id: true, numero: true, status: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidade: { select: { nome: true, latitude: true, longitude: true } },
+          projetoVinculo: SELECT_OBRA_DA_OS,
         },
       },
     },
@@ -120,6 +124,7 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       titulo: a.titulo,
       unidade: os.unidade ? { nome: os.unidade.nome, lat: os.unidade.latitude, lng: os.unidade.longitude } : null,
       tipoOs: a.tipoOs,
+      obra: obraDaVisita(os.projetoVinculo),
       responsavelId: a.tecnicoId,
       tecnicoIds,
       inicio: a.dataAgendada?.toISOString() ?? null,

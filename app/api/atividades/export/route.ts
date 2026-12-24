@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const linhas = await atividadesParaPlanilha(session.user!.empresaId, Object.fromEntries(req.nextUrl.searchParams), new Date(), session.user);
 
-  const cabecalho = ["Identificador", "Data do agendamento", "Cliente", "Localização", "Endereço", "Atividade", "Descrição da OS", "Tipo de OS", "Situação", "Colaborador", "Arquivada"];
+  const cabecalho = ["Identificador", "Data do agendamento", "Cliente", "Localização", "Endereço", "Atividade", "Descrição da OS", "Tipo de OS", "Situação", "Colaborador", "Arquivada", "Obra", "Etapa da obra"];
   const corpo = linhas.map((a) => [
     a.identificador,
     textoAgendamento(a.agendada, a.semHorario, formatarData, a.duracaoMin),
@@ -35,6 +35,8 @@ export async function GET(req: NextRequest) {
     ROTULO_SITUACAO_ATIVIDADE[a.situacao as SituacaoAtividadeLista] ?? a.situacao,
     a.colaborador ?? "—",
     a.arquivada ? "Sim" : "Não",
+    a.obra ? `${a.obra.numero} ${a.obra.titulo}` : "—",
+    a.obra?.etapa ?? "—",
   ].map(csvCampo).join(";"));
 
   // BOM + ";" para abrir certo no Excel em português

@@ -27,6 +27,7 @@ import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
 import { etiquetasDoTopo, itensDoNovo, sinaisDoCliente, type LadoAPagar, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import type { VisitaDoCliente } from "@/lib/clientes/visitas-cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/clientes/conversas-whatsapp";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -134,6 +135,10 @@ interface ClienteFormProps {
   satisfacaoAceite?: ResumoSatisfacao | null;
   /** Atendimento WhatsApp (PR 4): as conversas do cliente (só para quem vê o atendimento; vazio sem o módulo) */
   conversasWhatsapp?: ConversaDoCliente[];
+  /** A visita em andamento, a atrasada e a próxima, para o cabeçalho da ficha (vazio para quem não vê as OS) */
+  visitas?: VisitaDoCliente[];
+  /** Pendências técnicas ligadas na empresa: o "Novo ▾" oferece registrar a reclamação */
+  ocorrenciasLigadas?: boolean;
 }
 
 /** As abas da ficha em consulta */
@@ -185,7 +190,7 @@ const validarCadastro: Resolver<ClienteInput> = async (valores, contexto, opcoes
   return { values: {}, errors: { ...outros, nomeFantasia: valores.nomeFantasia?.trim() ? { type: "custom", message: nome?.message } : { type: "required", message: "Informe o nome fantasia." } } };
 };
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], visitas, ocorrenciasLigadas = false, fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -631,12 +636,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
     emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0, aPagar,
     etiquetas: etiquetasDoTopo({ cliente: initialData!.perfilCliente !== false, fornecedor: !!initialData!.fornecedor && initialData!.fornecedor.perfilFornecedor !== false }),
-    contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
+    visitas, contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
     podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
   // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
   const podeNoModuloLigado = (m: string, a: Acao) => pode(m, a) && !permissaoDeModuloDesligado(new Set(desligados), m, a);
-  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado) : [];
+  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado, ocorrenciasLigadas) : [];
   const editarHref = consulta && podeSalvar ? (aba === "geral" ? `${fichaHref}/editar` : `${fichaHref}/editar?aba=${aba}`) : null;
   const voltar = consulta || !isEditing
     ? { href: avulso || perfilInicial === "fornecedor" ? "/clientes?perfil=fornecedores" : "/clientes", rotulo: "Voltar para a lista" }
@@ -1129,7 +1134,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               Portal do cliente desligado em Configurações › Empresa › Módulos. Os acessos ficam guardados.
             </p>
           ) : (
-          <fieldset disabled={consulta} className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-4">
           {/* Na ficha (consulta) os botões ficam desligados: o caminho é o Editar, dito aqui (antes, nada explicava) */}
           {consulta && editarHref && (
             <p className="text-xs text-ink-muted" data-portal-consulta>
@@ -1141,9 +1146,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
             </p>
           )}
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={naTela("portal")} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
-          {isEditing && <PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} />}
-          </fieldset>
+          {isEditing && <PortalContatos clienteId={initialData!.id} consulta={consulta} ativo={naTela("portal")} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && <fieldset disabled={consulta} className="min-w-0 empty:hidden"><PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} /></fieldset>}
+          </div>
           )}
         </SecaoCadastro>
       )}

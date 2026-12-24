@@ -14,6 +14,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerBytes } from "@/lib/arquivos/servidor";
 import { MODELO_IA, custoUsd, type Uso } from "@/lib/ia/assistente";
+import { avisarLimiteIa } from "@/lib/ia/limite-server";
 import { ErroConversa, MSG_INDISPONIVEL, erroDaApi } from "@/lib/ia/orcamento/conversa-server";
 import { contarPaginas } from "@/lib/ia/orcamento/documentos-server";
 import { ErroLicitacao } from "@/lib/licitacoes/servidor";
@@ -112,5 +113,7 @@ export async function registrarUsoEdital(d: {
     });
   } catch (e) {
     console.error("[licitacao-edital] não foi possível registrar o uso:", e instanceof Error ? e.message : e);
+    return;
   }
+  if (d.resultado?.custoUsd) await avisarLimiteIa(d.empresaId);
 }

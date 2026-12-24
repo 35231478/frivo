@@ -230,7 +230,7 @@ portal foi conferido à mão na base de QA:
 | `POST /api/contas-pagar` aceita 29/02/2027 (ROBO-04) | API do pagar | grava 01/03/2027 | VF-22, corrigido (#1104) |
 | "Mais filtros › Baixa" sem efeito | Detalhe da conta financeira | a caixa "Baixa" abre com as duas datas | ok (falso positivo) |
 | Detalhe dos valores, Observações, Anexos, Categoria e centro de custo, Histórico sem efeito | Detalhe da despesa | os 6 abrem e fecham (`aria-expanded` muda) | ok (falso positivo) |
-| `GET /api/contas-pagar/[id]/editar` responde 409 | Competência, "Editar lançamento" de despesa paga | o painel mostra "Conta já paga não muda: lance um estorno ou um ajuste." | ok (regra da conta paga) |
+| `GET /api/contas-pagar/[id]/editar` responde 409 | Competência, "Editar lançamento" de despesa cancelada | o painel mostra "Conta cancelada não muda." A paga abre com categoria, competência e centro de custo | ok (regra da conta paga) |
 | `GET /api/fiscal/municipio` responde 404 | Notas fiscais e Dados fiscais | a busca do código IBGE usa ViaCEP e BrasilAPI, que o robô bloqueia; a tela mostra o aviso e deixa digitar o código | ok (sem rede de fora) |
 | Hidratação do React (#418) | 13 telas do financeiro e 2 do portal | não reproduziu | VF-09, observação |
 | Fluxo contrato, Faturar o mês, fatura, NFS-e, boleto e baixa | ponta a ponta | ok no robô | ok |

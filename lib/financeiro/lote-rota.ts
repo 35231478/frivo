@@ -26,6 +26,8 @@ const schema = z.object({
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().max(40).optional().nullable(),
   banco: z.string().max(120).optional().nullable(),
+  /** Definir como pago: os juros e a multa de cada conta (id → R$) */
+  encargos: z.record(z.string().min(1).max(40), z.number().min(0).max(MAX_VALOR).refine((v) => v === 0 || temCentavo(v), "Juros ou multa inválido.")).optional().nullable(),
   vencimento: z.discriminatedUnion("modo", [
     z.object({ modo: z.literal("datas"), vencimento: dia.optional().nullable(), previsao: dia.optional().nullable() }),
     z.object({ modo: z.literal("data"), data: dia, campo: z.enum(CAMPOS_DATA).optional() }),
@@ -52,6 +54,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
   if (d.acao === "cobranca" || d.acao === "boletos" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   if (d.vencimento && d.vencimento.modo !== "datas" && d.vencimento.campo && !CAMPOS_DA_LISTA[tipo].includes(d.vencimento.campo)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
+  if (d.encargos && (tipo !== "pagar" || d.acao !== "baixar")) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   const invalido = motivoPedidoInvalido(d.acao, d, tipo);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
 
@@ -69,7 +72,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const pedido: PedidoLote = {
     empresaId, usuarioId, acao: d.acao, ids: d.ids, data: d.data ?? null, formaPagamento: d.formaPagamento ?? null,
     contaBancariaId, banco: d.banco ?? null, vencimento: d.vencimento ?? null, motivo: d.motivo ?? null,
-    valor: d.valor ?? null, nomeConta,
+    encargos: d.encargos ?? null, valor: d.valor ?? null, nomeConta,
   };
   let r: ResultadoLote;
   try {

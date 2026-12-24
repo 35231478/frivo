@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pencil, Plus, Printer, Send, Star, X } from "lucide-react";
+import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, MessageSquareWarning, Pencil, Plus, Printer, Send, Star, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -9,7 +9,7 @@ import { cn, formatarCpfCnpj, formatarData } from "@/lib/utils";
 import type { ItemNovo, SinalCliente } from "@/lib/clientes/cabecalho";
 
 const ICONE_NOVO: Record<ItemNovo["id"], React.ComponentType<{ className?: string }>> = {
-  os: ClipboardPlus, orcamento: Calculator, contrato: FileSignature, documentacao: Send,
+  os: ClipboardPlus, reclamacao: MessageSquareWarning, orcamento: Calculator, contrato: FileSignature, documentacao: Send,
 };
 
 // O selo da satisfação: o mesmo ícone Star da lista de clientes (components/clientes/satisfacao-cliente.tsx)

@@ -22,6 +22,7 @@ import { colunasDaExterna, colunasExtrasDaExterna } from "@/lib/equipamento-exte
 import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { avisarEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
 import { grafiaExistente } from "@/lib/texto/comparar";
 import { aprenderTipoDoModelo, conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
@@ -215,6 +216,8 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
     motivoQr && qr ? `QR ${qr} gerado: ${motivoQr}.` : null,
     avisoLigacao,
   ].filter(Boolean);
+
+  if (d.etiquetaIlegivel) await avisarEtiquetaIlegivel(ctx, d.id);
 
   const tiposDaEmpresa = await tiposParaCadastro(empresaId);
   const titulo = apresentarCadastro(d, tiposDaEmpresa).titulo;

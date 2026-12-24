@@ -1281,6 +1281,8 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  /** Itaú em modo teste: o banco conferiu e aprovou, sem registrar */
+  const [aprovado, setAprovado] = useState("");
 
   useEffect(() => {
     fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d: Encargos | null) => {
@@ -1290,14 +1292,14 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   }, []);
 
   async function emitir() {
-    setErro(""); setSalvando(true);
+    setErro(""); setAprovado(""); setSalvando(true);
     const encargos = podeMudarEncargos ? { multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined } : {};
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
+      if (!res.ok) { const e = await res.json(); if (e.teste) setAprovado(e.erro); else setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
       const d = await res.json();
       if (d.emEspera) { toast(d.texto, "info"); onEspera?.(); return; }
       onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null }, vencimento);
@@ -1321,6 +1323,7 @@ export function EmitirBoleto({ conta, onEmitido, onEspera }: {
   return (
     <div className="space-y-4">
       {situacaoDoPedido}
+      {aprovado && <p role="status" className="rounded-lg p-3 text-sm bg-primary-50 text-primary-700" data-boleto-teste>{aprovado}</p>}
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
         <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />
