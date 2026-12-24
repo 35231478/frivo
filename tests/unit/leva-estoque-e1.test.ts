@@ -558,7 +558,8 @@ describe("complemento da E1", () => {
     await mov("p2", "SAIDA", 1);
     const h = await lista("aba=todos");
     expect(h).toContain("data-cabecalho-lista");
-    expect(h).toContain('placeholder="Pesquisar produtos"');
+    expect(h).toContain('placeholder="Pesquisar"');
+    expect(h).toContain('aria-label="Pesquisar produtos no estoque');
     expect(h).toContain("data-mais-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
