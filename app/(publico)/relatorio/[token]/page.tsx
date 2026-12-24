@@ -16,6 +16,7 @@ import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
   // Relatório único (c): o endereço antigo abre o relatório da OS (o da atividade, na seção dela); a medição completa fica
   const destino = await destinoDoRelatorioAntigo(token);
   if (destino) redirect(destino);
@@ -39,7 +40,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();
   // SEG-12: OS cancelada, o link do relatório mostra só "cancelado"
-  if (osCancelada(dados.os.status)) return <DocumentoCancelado />;
+  if (osCancelada(dados.os.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />;
   const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
   // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
   const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;

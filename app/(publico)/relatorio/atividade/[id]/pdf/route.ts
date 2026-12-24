@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { carregarAtividade } from "@/lib/relatorio-server";
-import { atividadeDoRelatorioCancelada, MSG_DOCUMENTO_CANCELADO } from "@/lib/publico/cancelado";
+import { atividadeDoRelatorioCancelada } from "@/lib/publico/cancelado";
 import { montagemDaAtividade, pdfDaAtividade, pdfJaGuardado, prepararPdf, versaoDoPdf, type PedidoPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { nomeArquivoRelatorio } from "@/lib/relatorio-atividade-pdf";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
-import { atividadeVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
 
 export const dynamic = "force-dynamic";
@@ -42,8 +44,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const dados = await carregarAtividade(id, q.get("t"), { fotos: "referencia" });
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // SEG-12: cancelado, nem o PDF sai
-  if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
-  if (await atividadeVencidaNoLink(dados.atividade)) return respostaLinkVencido(); // SEG-12: 180 dias desde o último envio
+  if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return respostaPdfIndisponivel(req, "cancelado", () => empresaDoLink(dados.atividade.empresaId));
+  if (await atividadeVencidaNoLink(dados.atividade)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoLink(dados.atividade.empresaId)); // SEG-12: 180 dias desde o último envio
   // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
   const { semFotos, montar, capas } = await montagemDaAtividade(dados, new Date(), urlBasePublica(req.nextUrl.origin));
   const { empresaId, id: atividadeId } = dados.atividade;

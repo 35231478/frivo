@@ -10,6 +10,7 @@ import { AutoPrint } from "@/components/orcamento/auto-print";
 import { idiomaDoEndereco } from "@/lib/relatorio-os/idioma";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +24,11 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
   const { token } = await params;
   const idioma = idiomaDoEndereco((await searchParams)?.idioma);
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const r = await relatorioPorToken(token, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
-  if (osCancelada(r.dados.status)) return <DocumentoCancelado />; // SEG-12
+  if (osCancelada(r.dados.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />; // SEG-12
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` }, true);
   const [config, executadoPor] = await Promise.all([getConfigRelatorio(r.empresaId), executadoPorDoToken(token)]);
 

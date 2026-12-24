@@ -3,24 +3,32 @@ import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, FileText } from "lucide-react";
 import { AssinarPlanos } from "@/components/public/assinar-planos";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
 import { caminhoPublicoDocumento } from "@/lib/pmoc-avisos";
 import { pedidoPeloToken } from "@/lib/pmoc-assinatura-server";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 import { linkVencido } from "@/lib/publico/validade";
 import { abreSemValidade } from "@/lib/publico/validade-server";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Planos de manutenção", robots: { index: false, follow: false } };
+
+/** A prévia do link no WhatsApp: a empresa e o contrato, como nos outros documentos (sem o nome do cliente) */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const p = await pedidoPeloToken(token);
+  return metadataDaEmpresa(p?.empresaId, { titulo: "Planos de manutenção", detalhe: p ? `Contrato ${p.contratoNumero}` : null, caminho: `/relatorio/pmoc-assinatura/${encodeURIComponent(token)}` });
+}
 
 /** PMOC do zero: o cliente confere o documento de cada plano do contrato e assina uma vez, por todos. */
 export default async function AssinaturaDosPlanosPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const p = await pedidoPeloToken(token);
   if (!p) notFound();
-  if (linkVencido([p.enviadoEm, p.assinado?.em]) && !(await abreSemValidade(p))) return <LinkVencido />;
+  if (linkVencido([p.enviadoEm, p.assinado?.em]) && !(await abreSemValidade(p))) return <LinkVencido empresa={await empresaDoLink(p.empresaId)} />;
   const marca = await getPortalBranding(p.empresaId);
   return (
     <div className="flex min-h-screen flex-col">

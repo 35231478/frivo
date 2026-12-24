@@ -8,6 +8,7 @@ import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 
@@ -20,14 +21,14 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
   // Relatório único (c): o endereço antigo abre o relatório da OS (o da atividade, na seção dela); a medição completa fica
   const destino = await destinoDoRelatorioAntigo(token, { imprimir: true });
   if (destino) redirect(destino);
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const dados = await carregarRelatorioComFotosPeloLink(token, true);
   if (!dados) notFound();
-  if (osCancelada(dados.os.status)) return <DocumentoCancelado />; // SEG-12
+  if (osCancelada(dados.os.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />; // SEG-12
   const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
   // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
   const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;

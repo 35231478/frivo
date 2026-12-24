@@ -13,6 +13,7 @@ import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
@@ -55,8 +56,8 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
   const origem = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : null;
   const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
-  if (medicaoCancelada(b.situacao)) return <DocumentoCancelado />;
-  if (await medicaoObraVencidaNoLink(token)) return <LinkVencido />;
+  if (medicaoCancelada(b.situacao)) return <DocumentoCancelado empresa={await empresaDoToken("medicaoObra", token)} />;
+  if (await medicaoObraVencidaNoLink(token)) return <LinkVencido empresa={await empresaDoToken("medicaoObra", token)} />;
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;
   return (
