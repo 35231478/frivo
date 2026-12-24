@@ -323,6 +323,8 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       select: { id: true },
     });
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
+    // Emitir desfaz o "Excluir nota" da linha pronta: se a nota falhar, a fatura volta a contar como "em aberto"
+    await tx.nfseRascunho.updateMany({ where: { medicaoId, empresaId, excluidaEm: { not: null } }, data: { excluidaEm: null, excluidaPorId: null } });
     const criadas = [];
     for (const g of grupos) {
       const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));
