@@ -281,6 +281,7 @@ export async function carregarContexto(
       const cs = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } });
       mapas.gruposCategoria = new Map();
       mapas.categoriasPorNome = new Map();
+      mapas.categoriasSemTipo = new Map(cs.flatMap((c) => (!c.grupo && !c.tipo ? [[c.id, c.nome] as const] : [])));
       for (const c of cs) {
         const k = chaveNome(c.nome);
         if (c.grupo) { if (c.tipo) mapas.gruposCategoria.set(`${c.tipo}|${k}`, c.id); continue; }
@@ -391,7 +392,8 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       where: { ...onde(), grupo: false }, orderBy: pg ? porId : [{ tipo: "asc" }, { nome: "asc" }, { id: "asc" }], take, select: { id: true, nome: true, tipo: true, grupoPai: { select: { nome: true } } },
     }) as unknown as Promise<Record<string, unknown>[]>;
     case "centros-custo": return prisma.centroCusto.findMany({ where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
-    case "contas-bancarias": return prisma.contaBancaria.findMany({ where: { ...onde(), NOT: { tipo: "CARTAO_CREDITO" } }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
+    // Conta sem tipo (de antes do cadastro com tipo) sai também: no banco, "diferente de cartão" sozinho a deixaria de fora
+    case "contas-bancarias": return prisma.contaBancaria.findMany({ where: { ...onde(), OR: [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }] }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
       select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, ...(!o.semCpf && { responsavel: { select: { cpf: true } } }) },
@@ -909,7 +911,9 @@ async function gravarFinanceiroDaImplantacao(
       const c = await tx.categoriaFinanceira.create({ data: { empresaId, nome: String(dados.nome), tipo: String(dados.tipo), grupo: false, grupoId: (dados.grupoId as string | undefined) ?? null }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
+    // A classificar: a planilha diz o lado. Já classificada por outra pessoa no meio do caminho, não muda
+    if (dados.classificar) await tx.categoriaFinanceira.updateMany({ where: { id: l.existenteId, empresaId, grupo: false, tipo: null }, data: { tipo: String(dados.tipo), grupoId: (dados.grupoId as string | undefined) ?? null } });
+    else await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
     return { r: "atualizado", id: l.existenteId };
   }
   if (entidade === "centros-custo") {
