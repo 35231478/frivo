@@ -63,9 +63,12 @@ describe("PMOC: o alto da lista", () => {
     expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0]))).toContain("/api/pmocs/configuracao");
   });
 
-  it("sem editar: sem Mais ações; sem criar: sem Novo PMOC", async () => {
+  it("sem editar: Mais ações só com as Aprovações do RT (no celular); sem criar: sem Novo PMOC", async () => {
     await montar({ podeEditar: false, podeCriar: false });
-    expect($("[data-mais-acoes]")).toBeNull();
+    await clicar($("[data-mais-acoes]"));
+    expect($("[data-config-pmoc]")).toBeNull();
+    expect($$("[data-mesa-rt-link]").every((a) => a.getAttribute("href") === "/pmoc/aprovar")).toBe(true);
+    expect($$("[data-mesa-rt-link]").length).toBeGreaterThan(0);
     expect($("[data-novo-pmoc]")).toBeNull();
   });
 

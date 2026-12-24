@@ -7,6 +7,7 @@ import { mesesDoRelatorio, tituloCompetencia } from "@/lib/pmoc-relatorio-mensal
 import { listaDeMudancas, type ConteudoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
 import { MSG_MES_APROVACAO, MSG_PLANO_PUBLICADO, MSG_SEM_APROVACAO, MSG_SO_RT, mesAprovavel, textoDaAprovacao } from "@/lib/pmoc-aprovacao-mes";
 import { alteracaoDepoisDaAprovacao, conteudoDosMeses } from "@/lib/pmoc-aprovacao-server";
+import { devolucoesDosPlanos } from "@/lib/pmoc-mesa-rt-server";
 import { carregarDocumento, registrarHistorico } from "@/lib/pmoc-documento-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 
@@ -47,8 +48,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const hoje = hojeISO();
   const aprovacoes = await prisma.pmocAprovacaoMes.findMany({ where: { pmocId: c.plano.id, ativo: true }, orderBy: { mes: "desc" } });
   const agora = await conteudoAtual(c.plano.id, c.u.empresaId, aprovacoes.filter((a) => a.conteudo).map((a) => a.mes));
+  const devolucoes = [...((await devolucoesDosPlanos([c.plano.id])).get(c.plano.id) ?? [])].filter(([mes]) => !aprovacoes.some((a) => a.mes === mes)).map(([mes, d]) => ({ mes, ...d }));
   return NextResponse.json({
     souRt: c.souRt,
+    // Mesa do RT: o mês devolvido (o motivo) ou reenviado, enquanto não é aprovado
+    ...(devolucoes.length ? { devolucoes } : {}),
     aprovaveis: mesesDoRelatorio(vigencia(c.plano), hoje).filter((m) => mesAprovavel(m, vigencia(c.plano), hoje)),
     aprovacoes: await Promise.all(aprovacoes.map(async (a) => ({
       mes: a.mes, texto: textoDaAprovacao(a), aprovadoEm: a.aprovadoEm.toISOString(), alterado: await alteracaoDepoisDaAprovacao(a, agora.get(a.mes)),
