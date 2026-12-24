@@ -190,6 +190,10 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await rota("api/push/preferencias", "PUT", { OS_NOVA: true });
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
+    // A Frivo IA vem desligada: o aviso do limite dela só aparece com o módulo ligado
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("IA_LIMITE");
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "frivoIa", ativo: true } });
+    (await import("@/lib/modulos/servidor")).esquecerModulos("e1");
     // A34: o administrador trata as ocorrências (ligadas de fábrica)
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "VISITA_ASSUMIDA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "IA_LIMITE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
     // Ocorrências desligadas: o tipo some das preferências
