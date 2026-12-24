@@ -24,6 +24,7 @@ import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { finalidadeDaNatureza, formatarNcm, tributacaoDoItem, type NaturezaDaRegra } from "@/lib/nfe/fiscal-produto";
 import { garantirNaturezas, regrasDaEmpresa } from "@/lib/nfe/fiscal-produto-server";
 import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
+import { valorDesconto } from "@/lib/orcamentos/calculo";
 import { naturezaSugerida } from "@/lib/nfe/natureza-sugerida";
 import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
@@ -57,6 +58,10 @@ type LinhaOrcamento = { id: string; produtoId: string | null; descricao: string;
 
 /* ───────── Carregar a origem ───────── */
 
+/** O desconto dos produtos em R$: na venda ele fica gravado como foi digitado, em R$ ou em % */
+const SELECT_DESCONTO = { descontoProdutos: true, tipoDescontoProdutos: true } as const;
+const descontoDe = (o: { descontoProdutos: unknown; tipoDescontoProdutos: "VALOR" | "PERCENTUAL"; produtos: { valorTotal: unknown }[] }) =>
+  valorDesconto(o.produtos.reduce((soma, p) => soma + Number(p.valorTotal), 0), o.descontoProdutos, o.tipoDescontoProdutos);
 /** O frete digitado na venda: a nota já vem com ele. O desconto dos produtos também (a nota soma o que a venda cobra) */
 const freteDe = (despesas: { valorTotal: unknown }[]) => despesas.reduce((s, d) => s + Number(d.valorTotal), 0);
 
@@ -64,13 +69,13 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   if (origem.tipo === "ORCAMENTO") {
     const o = await prisma.orcamento.findFirst({
       where: { id: origem.id, empresaId },
-      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
+      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, ...SELECT_DESCONTO, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
     });
     if (!o) throw new ErroNfe("Orçamento não encontrado. Atualize a página.", 404);
     if (o.status !== "APROVADO" && o.status !== "CONVERTIDA") throw new ErroNfe("A NF-e sai do orçamento aprovado. Aprove o orçamento antes.", 422);
     return {
       rotulo: `Orçamento ${o.codigo}`, cliente: o.cliente as ClienteCarga, linhas: o.produtos as LinhaOrcamento[], linhasDaOrigem: true,
-      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), desconto: Number(o.descontoProdutos), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
+      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), desconto: descontoDe(o), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
       link: `/orcamentos/${o.id}`,
     };
   }
@@ -79,7 +84,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorBruto: true, formaPagamento: true, lancamentoId: true,
       cliente: { select: SELECT_CLIENTE },
-      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
+      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, ...SELECT_DESCONTO, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
     },
   });
   if (!c) throw new ErroNfe("Receita não encontrada. Atualize a página.", 404);
@@ -89,7 +94,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   return {
     rotulo: `Receita ${c.numero}`, cliente: c.cliente as ClienteCarga, linhas: (doOrcamento ? c.orcamento!.produtos : []) as LinhaOrcamento[],
     linhasDaOrigem: doOrcamento, formaPagamento: c.formaPagamento as string | null, valorReceita: Number(c.valorBruto ?? c.valor),
-    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, desconto: doOrcamento ? Number(c.orcamento!.descontoProdutos) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
+    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, desconto: doOrcamento ? descontoDe(c.orcamento!) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
   };
 }
 
