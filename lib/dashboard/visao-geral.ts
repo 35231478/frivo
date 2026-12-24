@@ -25,6 +25,9 @@ export const FILTRO_PARTE: Record<ParteFinanceira, ParamsLista> = {
 export const hrefReceber = (parte: ParteFinanceira) => hrefLista(LISTA_RECEBER, FILTRO_PARTE[parte]);
 export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILTRO_PARTE[parte]);
 
+/** As receitas ou as despesas da semana no Extrato: o "Total do período" dele é o número do painel */
+export const hrefSemana = (tipo: "RECEITA" | "DESPESA") => `/financeiro/extrato?${new URLSearchParams({ periodo: "semana", tipo })}`;
+
 /**
  * O que a barra de um mês ("AAAA-MM") do Gráfico de vendas abre. O gráfico soma pela data da venda (a competência), e
  * a Visão de competência nas receitas soma igual: a barra e a lista dão o mesmo total (prova de 22/12: dezembro 74.235,80
