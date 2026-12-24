@@ -182,7 +182,7 @@ describe("diálogo Renovar", () => {
     await clicar($("[data-chave-reajustar] [role='switch']"));
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toHaveLength(0); // falta o percentual
-    expect(txt($("[data-chave-reajustar]"))).toContain("Informe um percentual maior que zero");
+    expect(txt($("[data-chave-reajustar]"))).toContain("Informe um percentual entre -99,99 e 99,99");
     await digitar($("[data-renovar-percentual]"), "7,5");
     expect(txt($("[data-valor-reajustado]"))).toBe("Valor: R$ 1.000,00 → R$ 1.075,00");
     await clicar($("[data-confirmar-renovacao]"));

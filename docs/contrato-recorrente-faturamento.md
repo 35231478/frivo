@@ -71,6 +71,7 @@ motor da medição/fatura e o módulo fiscal, com as mesmas travas, sem caminho 
   - uma decisão por contrato × ano (índice único) e o contrato trancado no aplicar: dois cliques ou duas abas não aplicam duas vezes; se o valor do contrato mudou depois que a tela abriu, recusa;
   - "Avisar antes do aniversário" mostra o aniversário que vem chegando na lista (sem sino e sem aplicar antes da hora);
   - só o percentual fixo gera a sugestão; índice (IPCA, IGP-M, INPC) fica para reajustar à mão;
+  - índice de 12 meses negativo (IGP-M, por exemplo): o campo fica vazio e o aviso mostra o acumulado. Digitado com o sinal, reduz o valor do contrato; a alternativa é dispensar;
   - o aniversário que passou sem decisão não acumula: vale o mais recente.
 
 ## Decisões em aberto (do levantamento)

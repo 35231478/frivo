@@ -15,7 +15,7 @@ import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indic
 import { formatarMoeda, LABELS_INDICE_REAJUSTE, cn } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
-import { valorNovoDe } from "@/lib/contratos/reajuste";
+import { MSG_PERCENTUAL, valorNovoDe } from "@/lib/contratos/reajuste";
 import { lerPercentual } from "@/lib/contratos/reajuste-lote";
 import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
@@ -129,7 +129,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
   const dica = useAcumuladoDoIndice(indice, aberto && reajustar ? dados.contratoId : "", (p) => { if (!digitou.current) setTexto(String(p).replace(".", ",")); });
   const percentual = lerPercentual(texto);
   const doPrevisto = !!r?.aplicavel && indice === (r.indice ?? "PERCENTUAL_FIXO") && percentual === (r.pct ?? null);
-  const erroPercentual = reajustar && percentual == null ? "Informe um percentual maior que zero, até 99,99." : null;
+  const erroPercentual = reajustar && percentual == null ? MSG_PERCENTUAL : null;
   const valor = dados.valor ?? null;
   const valorNovo = !reajustar || percentual == null ? null : doPrevisto ? r!.valorNovo : valor ? valorNovoDe({ valorMensal: valor.mensal, itens: valor.itens, desconto: valor.desconto }, percentual) : null;
   const soComAceite = !!dados.exigeAceite && !r?.aplicavel;

@@ -3,6 +3,7 @@
  * todos de uma vez; cada um passa pela mesma rota e pelas mesmas conferências do "Aplicar" da linha (o valor esperado
  * evita aplicar sobre um valor que mudou no meio do caminho). Regra pura: a tela e os testes.
  */
+import { percentualVale } from "@/lib/contratos/reajuste";
 import { formatarMoeda } from "@/lib/utils";
 
 interface LinhaLote { contratoId: string; situacao: "PENDENTE" | "ADIADO" | "EM_BREVE"; valorAtual: number; valorNovo: number; aplicavel?: boolean }
@@ -16,15 +17,15 @@ export const linhasDoLote = <T extends LinhaLote>(linhas: readonly T[], marcados
 
 const centavos = (v: number) => Math.round(v * 100);
 
-/** O aumento por mês somado do lote, em reais (soma em centavos, sem erro de arredondamento) */
+/** A diferença por mês somada do lote, em reais (soma em centavos, sem erro de arredondamento); negativa = o lote diminui */
 export const aumentoDoLote = (linhas: readonly Pick<LinhaLote, "valorAtual" | "valorNovo">[]) =>
   linhas.reduce((t, l) => t + centavos(l.valorNovo) - centavos(l.valorAtual), 0) / 100;
 
-/** A pergunta da confirmação: quantos contratos, quanto a mais por mês e quantos dos marcados ficam de fora */
+/** A pergunta da confirmação: quantos contratos, quanto a mais (ou a menos) por mês e quantos dos marcados ficam de fora */
 export function textoConfirmacaoLote(linhas: readonly Pick<LinhaLote, "valorAtual" | "valorNovo">[], deFora = 0): string {
-  const n = linhas.length;
+  const n = linhas.length, aumento = aumentoDoLote(linhas);
   const qual = n === 1 ? "1 contrato" : `${n} contratos`;
-  return `Aplicar o reajuste em ${qual}: ${formatarMoeda(aumentoDoLote(linhas))} a mais por mês, somados. O valor novo vale só para as cobranças futuras; o já cobrado não muda.${deFora ? ` ${deFora === 1 ? "1 marcado fica" : `${deFora} marcados ficam`} de fora: falta o percentual, o aceite ou a renovação.` : ""}`;
+  return `Aplicar o reajuste em ${qual}: ${formatarMoeda(Math.abs(aumento))} ${aumento < 0 ? "a menos" : "a mais"} por mês, somados. O valor novo vale só para as cobranças futuras; o já cobrado não muda.${deFora ? ` ${deFora === 1 ? "1 marcado fica" : `${deFora} marcados ficam`} de fora: falta o percentual, o aceite ou a renovação.` : ""}`;
 }
 
 /** O aviso do fim: quantos foram aplicados e quantos não (o motivo de cada um vai num aviso próprio) */
@@ -52,8 +53,8 @@ export function textoDoLote(r: { feitos: number; falhas: readonly { numero: stri
   return `${ok}; ${r.falhas.length === 1 ? "1 não foi" : `${r.falhas.length} não foram`}. ${f.numero}: ${f.erro}`;
 }
 
-/** "4,5" ou "4.5" → 4.5; null quando não é percentual (maior que zero, até 99,99) */
+/** "4,5" ou "4.5" → 4.5; "-3,32" → -3.32; null quando não é percentual (diferente de zero, até 99,99) */
 export function lerPercentual(texto: string): number | null {
-  const n = Number(texto.trim().replace("%", "").replace(",", "."));
-  return texto.trim() && Number.isFinite(n) && n > 0 && n <= 99.99 ? Math.round(n * 1000) / 1000 : null;
+  const n = Math.round(Number(texto.trim().replace("%", "").replace("−", "-").replace(",", ".")) * 1000) / 1000;
+  return texto.trim() && percentualVale(n) ? n : null;
 }
