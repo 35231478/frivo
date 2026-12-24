@@ -656,7 +656,7 @@ function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categ
   const centro = centros.length > 1 ? rotuloCentros(centros.length) : c.centroCusto?.nome ?? null;
   const tituloRepeticao = `Lançamento que se repete${c.refAno && c.refMes ? ` (${rotuloCompetencia(c.refAno, c.refMes)})` : ""}`;
   return (
-    <div className="min-w-0" data-resumo-lancamento>
+    <div className="min-w-0 py-0.5" data-resumo-lancamento>
       <button type="button" onClick={onAbrir} title={resumo} className="flex items-center gap-1 max-w-full text-left text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
         {c.recorrenciaId && <span className="inline-flex shrink-0 text-ink-muted" title={tituloRepeticao} data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label={tituloRepeticao} /></span>}
         <span className="truncate">{resumo}</span>
