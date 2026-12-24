@@ -16,7 +16,8 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
-import { espelharResposta, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { espelharResposta } from "@/lib/formularios/modelo-novo";
+import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
@@ -268,8 +269,8 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const { formularioId, campoId } = d;
   // O formulário precisa ser o deste tipo de equipamento neste tipo de OS (ou já ter resposta aqui)
   // Formulários, modelo único: o vínculo do modelo novo; sem a cópia feita, o de form_type_mappings
-  const mapeado = ctx.atividade.tipoOsId && vinculo.equipamento.tipoEquipamentoId
-    ? (await vinculosDosTipos(ctx.empresaId, [ctx.atividade.tipoOsId], [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
+  const mapeado = vinculo.equipamento.tipoEquipamentoId
+    ? (await vinculosDaAtividade(ctx.empresaId, atividadeId, ctx.atividade.tipoOsId, [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
     : false;
   const campo = await prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true } });
   const ja = await prisma.respostaFormularioEquipamento.findFirst({ where: { atividadeId, equipamentoId, campoId }, select: { id: true } });

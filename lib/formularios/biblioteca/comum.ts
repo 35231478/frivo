@@ -115,6 +115,12 @@ export const vacuo: P[] = [
   medir("Vácuo com a bomba desligada", "µmHg", { d: FABRICANTE, ...OBR }),
   medir("Tempo de espera com a bomba desligada", "min"),
 ];
+/** Teste de pressão e vácuo: só as perguntas do teste que a instalação do equipamento já tem, mais as fotos dos instrumentos */
+export const testeDaInstalacao = (instalacao: readonly P[]): P[] => [
+  ...instalacao.filter((p) => !p.se && /estanqueidade|hidrostático|vácuo|vazamento|bomba desligada/i.test(p.l)),
+  fotos("Fotos do manômetro e do vacuômetro"),
+  longo("Observações"),
+];
 export const cargaAdicional = (fluidos: readonly string[]): P[] => [
   uma("Fluido refrigerante", fluidos, OBR),
   simNao("Carga adicional de fluido refrigerante", { k: "carga", ...OBR }),

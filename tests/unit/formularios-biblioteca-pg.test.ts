@@ -3,7 +3,7 @@
  * Dados fictícios.
  *  - importar cria um formulário novo da empresa, com perguntas, condições, origem e histórico;
  *  - o que já existia não muda; importar de novo cria outra cópia; outra empresa não vê;
- *  - editar a cópia vale só nela, e mudar o modelo não muda a cópia; os 56 modelos importam;
+ *  - editar a cópia vale só nela, e mudar o modelo não muda a cópia; os 63 modelos importam;
  *  - sem Configurações › Gerenciar, não importa.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5432/postgres" npx vitest run tests/unit/formularios-biblioteca-pg --maxWorkers=1
  */
@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("Biblioteca de climatização: importar (PostgreSQL rea
     expect(await prisma.formularioTemplate.count()).toBe(total);
   });
 
-  it("os 56 modelos importam por inteiro", async () => {
+  it("os 63 modelos importam por inteiro", async () => {
     como("e2");
     for (const m of BIBLIOTECA) {
       const r = await importar(m.id);

@@ -527,6 +527,7 @@ model Empresa {
   checklistTipoItens      ChecklistTipoItem[]
   checklistModelos        ChecklistModelo[]
   atividadesChecklist     AtividadeChecklistModelo[]
+  atividadesFormulario    AtividadeFormulario[]
   checklistRespostas      ChecklistResposta[]
   fotosAtendimento        FotoAtendimento[]
   servicosAdicionais      ServicoAdicional[]
@@ -2917,6 +2918,7 @@ model TipoEquipamentoCustom {
   checklistItens   ChecklistTipoItem[]
   checklistModelos ChecklistModelo[]
   atividadesModelo AtividadeChecklistModelo[]
+  atividadesFormulario AtividadeFormulario[]
 
   pmocCronogramas PmocCronograma[]
   formulariosVinculos FormularioVinculo[]
@@ -3466,6 +3468,7 @@ model FormularioTemplate {
   vinculos             FormularioVinculo[]
   historico            FormularioHistorico[]
   preenchimentos       FormularioPreenchimento[]
+  atividades           AtividadeFormulario[]
 
   @@unique([empresaId, origemLegado])
   @@map("formulario_templates")
@@ -4001,6 +4004,8 @@ model AtividadeOs {
   checklistRespostas   ChecklistResposta[]
   /// D10: o modelo de checklist de cada tipo de equipamento, congelado quando a atividade começou
   checklistModelos     AtividadeChecklistModelo[]
+  /// O formulário escolhido para esta atividade (teste e start-up da obra)
+  formulariosDaAtividade AtividadeFormulario[]
   fotosAtendimento     FotoAtendimento[]
   servicosAdicionais   ServicoAdicional[]
   anexosOs             OsAnexo[]
@@ -4495,6 +4500,28 @@ model AtividadeChecklistModelo {
   @@unique([atividadeId, tipoEquipamentoId])
   @@index([empresaId])
   @@map("atividade_checklist_modelos")
+}
+
+/// O formulário que cada tipo de equipamento responde NESTA atividade, no lugar do vínculo do tipo de OS. Hoje, as OS
+/// da obra: o teste de pressão e vácuo e o start-up. Sem linha aqui, vale o vínculo do tipo de OS, como sempre.
+model AtividadeFormulario {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  atividadeId       String   @map("atividade_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  formularioId      String   @map("formulario_id")
+  /// "TESTE" (pressão e vácuo) ou "STARTUP"
+  finalidade        String
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividade       AtividadeOs           @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  formulario      FormularioTemplate    @relation(fields: [formularioId], references: [id], onDelete: Restrict)
+
+  @@unique([atividadeId, tipoEquipamentoId])
+  @@index([empresaId])
+  @@map("atividade_formularios")
 }
 
 /// Resposta de UM item do checklist para UM equipamento atendido numa atividade. Gravada item a

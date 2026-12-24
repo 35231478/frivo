@@ -96,6 +96,7 @@ const NOMES: Record<string, [string, string]> = {
   DespesaCampo: ["despesa de campo", "despesas de campo"], ColaboradorDocumento: ["documento do colaborador", "documentos do colaborador"],
   DocumentoEmitido: ["documento emitido", "documentos emitidos"], FolhaLancamento: ["lançamento da folha", "lançamentos da folha"], Admissao: ["admissão", "admissões"],
   Configuracao: ["checklist diário do app", "checklist diário do app"], AtividadeChecklistModelo: ["checklist preenchido em OS", "checklists preenchidos em OS"],
+  AtividadeFormulario: ["OS da obra", "OS da obra"],
   AnexoContrato: ["anexo", "anexos"], ProjetoDocumento: ["documento da obra", "documentos da obra"], VeiculoDocumento: ["documento do veículo", "documentos do veículo"],
   EquipamentoAlteracaoCampo: ["alteração feita em campo", "alterações feitas em campo"], OsEquipamentoRemovido: ["OS", "OS"], TecnicoAssinatura: ["assinatura guardada", "assinaturas guardadas"],
   VeiculoPedidoFotos: ["pedido de fotos", "pedidos de fotos"], AtividadePresente: ["atividade de OS", "atividades de OS"], ColaboradorPagamentoEvento: ["pagamento ao colaborador", "pagamentos ao colaborador"],

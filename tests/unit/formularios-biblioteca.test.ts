@@ -1,6 +1,6 @@
 /**
  * Biblioteca de formulários de climatização: o conteúdo (puro).
- *  - 7 equipamentos x 8 serviços; ids, nomes e chaves únicos;
+ *  - 7 equipamentos x 9 serviços; ids, nomes e chaves únicos;
  *  - toda pergunta passa no que a API e o construtor exigem; toda condição aponta para uma pergunta anterior;
  *  - faixa só com fonte (e a lista das que existem é esta: uma faixa nova precisa entrar aqui, com o documento);
  *  - a preventiva mais completa contém a rotina da anterior.
@@ -16,10 +16,10 @@ const rotulos = (id: string) => modeloDaBiblioteca(id)!.perguntas.map((p) => p.l
 describe("Biblioteca de formulários de climatização", () => {
   it("um modelo por equipamento e serviço, com id e nome únicos", () => {
     expect(EQUIPAMENTOS.map((e) => e.id)).toEqual(["split", "piso-teto", "cassete", "vrf", "splitao", "chiller", "camara-fria"]);
-    expect(SERVICOS).toHaveLength(8);
-    expect(BIBLIOTECA).toHaveLength(56);
-    expect(new Set(BIBLIOTECA.map((m) => m.id)).size).toBe(56);
-    expect(new Set(BIBLIOTECA.map((m) => m.nome)).size).toBe(56);
+    expect(SERVICOS).toHaveLength(9);
+    expect(BIBLIOTECA).toHaveLength(63);
+    expect(new Set(BIBLIOTECA.map((m) => m.id)).size).toBe(63);
+    expect(new Set(BIBLIOTECA.map((m) => m.nome)).size).toBe(63);
   });
 
   it.each(BIBLIOTECA.map((m) => [m.id, m] as const))("%s: perguntas válidas, condições para trás, sem texto repetido", (_id, m) => {
@@ -44,10 +44,10 @@ describe("Biblioteca de formulários de climatização", () => {
   it("faixa só com fonte; as que existem são as duas do vácuo, em split, piso-teto e cassete", () => {
     const comFaixa = BIBLIOTECA.flatMap((m) => m.perguntas.filter((p) => p.tipo === "NUMERO").map((p) => ({ m: m.id, p, ...configNumero(p.opcoes) })))
       .filter((x) => x.min !== null || x.max !== null || x.p.fonte);
-    expect(comFaixa.map((x) => [x.m, x.p.label, x.min, x.max, x.unidade, x.p.fonte])).toEqual(["split", "piso-teto", "cassete"].flatMap((e) => [
-      [`${e}/instalacao`, "Vácuo com a bomba ligada", null, 500, "µmHg", "MMA_SPLIT"],
-      [`${e}/instalacao`, "Vácuo após 5 minutos com a bomba desligada", null, 1500, "µmHg", "MMA_SPLIT"],
-    ]));
+    expect(comFaixa.map((x) => [x.m, x.p.label, x.min, x.max, x.unidade, x.p.fonte])).toEqual(["split", "piso-teto", "cassete"].flatMap((e) => ["instalacao", "teste"].flatMap((s) => [
+      [`${e}/${s}`, "Vácuo com a bomba ligada", null, 500, "µmHg", "MMA_SPLIT"],
+      [`${e}/${s}`, "Vácuo após 5 minutos com a bomba desligada", null, 1500, "µmHg", "MMA_SPLIT"],
+    ])));
     // a fonte da faixa também está nas fontes do modelo
     for (const x of comFaixa) expect(modeloDaBiblioteca(x.m)!.fontes).toContain(x.p.fonte);
   });
@@ -60,7 +60,8 @@ describe("Biblioteca de formulários de climatização", () => {
     for (const m of BIBLIOTECA) {
       const r = resumoDoModelo(m);
       expect(r.fotos, m.id).toBeGreaterThan(0);
-      expect(r.condicionais, m.id).toBeGreaterThan(0);
+      // o teste de pressão e vácuo é curto, sem pergunta que dependa de outra
+      if (m.servico !== "teste") expect(r.condicionais, m.id).toBeGreaterThan(0);
     }
     for (const e of EQUIPAMENTOS) expect(rotulos(`${e.id}/higienizacao`)).toEqual(expect.arrayContaining(["Fotos antes da limpeza", "Fotos depois da limpeza"]));
   });
