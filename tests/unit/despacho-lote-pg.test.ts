@@ -164,6 +164,19 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect((await lote({ acao: "trocar-tecnico", ids: [v9, semHora], de: "tBia", destinos: { [v9]: "tAna" } })).status).toBe(400);
   });
 
+  it("chuva: o próximo dia útil pula o fim de semana; o motivo vai no Histórico e no e-mail", async () => {
+    const { GET } = await import("@/app/api/despacho/proximo-dia/route");
+    const dia = async (depois: string) => (await (await GET(new NextRequest(`http://localhost/api/despacho/proximo-dia?depois=${depois}`))).json()).dia;
+    expect(await dia("2027-03-12")).toBe("2027-03-15"); // sexta → segunda
+    expect(await dia("x") > new Date().toISOString().slice(0, 10)).toBe(true);
+    const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    expect((await lote({ acao: "remarcar", ids: [v], dia: AMANHA, motivo: " Chuva ", avisarClientes: true })).json.itens[0].ok).toBe(true);
+    const textos = (await historico(v)).map((x: any) => x.detalhes).join(" | ");
+    expect(textos).toContain("pela lista de Atividades (motivo: Chuva)");
+    expect(textos).toContain("Motivo: Chuva.");
+    expect(emails.enviados[0].dados).toContainEqual({ rotulo: "Motivo", valor: "Chuva" });
+  });
+
   it("quem pode cobrir: só quem é apto e trabalha; duas no mesmo horário não vão para a mesma pessoa; empresa e permissão", async () => {
     const pedir = async (corpo: unknown) => {
       const mod = await import("@/app/api/despacho/quem-pode/route");

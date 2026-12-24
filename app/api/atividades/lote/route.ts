@@ -23,6 +23,8 @@ const corpoSchema = z.object({
   /** Remarcar: o novo dia ("aaaa-mm-dd") e, se informada, a mesma hora para todas */
   dia: z.string().optional(),
   hora: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  /** Remarcar: "Chuva"; vai no Histórico e no e-mail ao cliente */
+  motivo: z.string().trim().max(80).optional(),
   /** Trocar técnico: quem sai e quem entra */
   de: id.optional(),
   para: id.optional(),
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  const { acao, dia: diaTexto, hora, de, para, destinos, confirmarConflito, avisarClientes } = lido.data;
+  const { acao, dia: diaTexto, hora, de, para, destinos, motivo, confirmarConflito, avisarClientes } = lido.data;
   const ids = [...new Set(lido.data.ids)];
 
   let dia: string | null = null;
@@ -89,7 +91,7 @@ export async function POST(req: NextRequest) {
       hora: acao === "remarcar" ? hora ?? null : null,
       ...(acao === "trocar-tecnico" && { troca: { de: de!, para: destinos?.[atividadeId] ?? para! }, manterSemHora: true, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
       confirmarConflito,
-      origem: "pela lista de Atividades",
+      origem: `pela lista de Atividades${acao === "remarcar" && motivo ? ` (motivo: ${motivo})` : ""}`,
     });
     if (!r.ok) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: r.erro, ...(r.conflitos && { conflito: true }) }); continue; }
     const item: (typeof itens)[number] = { id: atividadeId, rotulo, ok: true };
@@ -103,7 +105,7 @@ export async function POST(req: NextRequest) {
   // Os e-mails só depois de todas as visitas gravadas (o envio lento não deixa visita sem remarcar), 5 de cada vez
   for (let i = 0; i < avisos.length; i += AVISOS_POR_VEZ) {
     await Promise.all(avisos.slice(i, i + AVISOS_POR_VEZ).map(async ({ item, osId, quando }) => {
-      const aviso = await avisarClienteRemarcacao(empresaId, usuarioId, { osId, quando, ...(acao === "trocar-tecnico" && { modelo: TEMPLATE_OUTRO_TECNICO, semHora: semHora.has(item.id) }) });
+      const aviso = await avisarClienteRemarcacao(empresaId, usuarioId, { osId, quando, motivo, ...(acao === "trocar-tecnico" && { modelo: TEMPLATE_OUTRO_TECNICO, semHora: semHora.has(item.id) }) });
       item.avisado = aviso.ok;
       if (!aviso.ok) item.aviso = aviso.motivo;
     }));

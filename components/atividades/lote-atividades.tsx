@@ -7,6 +7,7 @@ import { CalendarClock, TriangleAlert, UserRoundCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
+import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { InputHora } from "@/components/ui/input-hora";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
@@ -14,6 +15,8 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { DistribuirVisitas, type Destinos } from "@/components/atividades/distribuir-visitas";
+import { chaveDiaBR } from "@/lib/fuso";
+import { formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
@@ -43,6 +46,9 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   const [hora, setHora] = useState("");
   // A hora começada e incompleta não pode passar por vazia ("fica na hora que já tem")
   const [horaTexto, setHoraTexto] = useState("");
+  // Chuva: o próximo dia com expediente em um toque, e o motivo para o Histórico e o e-mail
+  const [proximoDia, setProximoDia] = useState("");
+  const [motivo, setMotivo] = useState("");
   const [de, setDe] = useState("");
   const [para, setPara] = useState("");
   // Técnico faltou: cada visita para quem está livre e perto (o padrão) ou todas para um técnico só
@@ -65,7 +71,13 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
-    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); setUmSo(false); setDestinos({}); setAvisar(false); }
+    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); setMotivo(""); verProximoDia(); } else { setDe(sugestaoDe); setPara(""); setUmSo(false); setDestinos({}); setAvisar(false); }
+  }
+  async function verProximoDia() {
+    setProximoDia("");
+    const ultimo = escolhidas.map((l) => (l.agendada ? chaveDiaBR(l.agendada) : "")).sort().at(-1) ?? "";
+    const d = await fetch(`/api/despacho/proximo-dia?depois=${ultimo}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (typeof d?.dia === "string") setProximoDia(d.dia);
   }
   function fechar() {
     if (enviando) return;
@@ -83,7 +95,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
       const r = await fetch("/api/atividades/lote", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
-          ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito }
+          ? { acao, ids, dia, ...(hora && { hora }), ...(motivo.trim() && { motivo: motivo.trim() }), avisarClientes: avisar, confirmarConflito }
           : { acao, ids, de, confirmarConflito, avisarClientes: avisar, ...(umSo ? { para } : { destinos: Object.fromEntries(ids.map((i) => [i, destinos[i]])) }),
               // As que já trocaram na primeira vez entram no mesmo aviso a quem saiu
               ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
@@ -143,6 +155,15 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">
                   <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem." rotulo="Hora" /></span>
                   <span data-lote-hora><InputHora value={hora} onChange={setHora} onTexto={setHoraTexto} aria-label="Hora" /></span>
+                </label>
+                {proximoDia && dia !== proximoDia && (
+                  <button type="button" onClick={() => setDia(proximoDia)} className="col-span-2 max-lg:min-h-11 text-left text-xs font-medium text-acento hover:underline" data-proximo-dia>
+                    Próximo dia útil: {formatarData(`${proximoDia}T12:00:00-03:00`, "EEEE, dd/MM")}
+                  </button>
+                )}
+                <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-muted">Motivo (opcional)
+                  <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={80} placeholder="Chuva" list="motivos-remarcar" data-motivo-remarcar />
+                  <datalist id="motivos-remarcar"><option value="Chuva" /><option value="Pedido do cliente" /><option value="Falta de peça" /></datalist>
                 </label>
               </div>
             )}

@@ -33,7 +33,7 @@ beforeEach(() => {
   nav.replace.mockClear(); nav.refresh.mockClear(); nav.qs = ""; pedidos.length = 0; localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     pedidos.push({ url: String(url), corpo: init?.body ? JSON.parse(String(init.body)) : null });
-    const corpo = String(url) === "/api/atividades/lote" ? respostaLote : String(url) === "/api/despacho/quem-pode" ? { itens: LIVRES } : { valor: null };
+    const corpo = String(url) === "/api/atividades/lote" ? respostaLote : String(url) === "/api/despacho/quem-pode" ? { itens: LIVRES } : String(url).startsWith("/api/despacho/proximo-dia") ? { dia: "2026-12-14" } : { valor: null };
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -146,6 +146,13 @@ describe("o dia do despachante na lista de Atividades", () => {
     expect($<HTMLInputElement>("[data-lote-avisar] input")!.checked).toBe(true);
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
     expect($("[data-confirmar-lote]")!.getAttribute("title")).toBe("Informe o novo dia.");
+    // Um toque põe o próximo dia com expediente depois do dia da visita; o motivo vai junto
+    expect(pedidos.some((p) => p.url === "/api/despacho/proximo-dia?depois=2026-12-11")).toBe(true);
+    expect(txt($("[data-proximo-dia]"))).toBe("Próximo dia útil: segunda-feira, 14/12");
+    await clicar($("[data-proximo-dia]"));
+    await act(async () => { const i = $<HTMLInputElement>("[data-motivo-remarcar]")!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, "Chuva"); i.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar($("[data-confirmar-lote]"));
+    expect(pedidos.find((p) => p.url === "/api/atividades/lote")!.corpo).toMatchObject({ acao: "remarcar", dia: "2026-12-14", motivo: "Chuva", avisarClientes: true });
   });
 
   it("Passou do horário fica ao lado do Ver hoje, liga o filtro e vira etiqueta", async () => {
