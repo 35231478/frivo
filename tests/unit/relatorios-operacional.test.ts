@@ -10,6 +10,7 @@ import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
 import { hrefAba, hrefExportar, hrefLista, lerAba, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import { relatorioTabela, secoesAtividades, secoesColaboradores, textoPonto, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento, type CampoRelatorio } from "@/lib/relatorios-operacional/formularios";
+import { COR_SITUACAO } from "@/lib/operacao/situacao";
 import { mesesDoPmoc } from "@/lib/relatorios-operacional/climatizacao";
 import { horasDosTrajetos } from "@/lib/relatorios-operacional/veiculos-server";
 import { eixoContagem } from "@/components/relatorios-operacional/grafico-pontos";
@@ -132,6 +133,19 @@ describe("Relatórios do Operacional: a página", () => {
       expect([p.get("lista"), p.get("clienteId"), p.get("periodo")], c).toEqual([c, "c1", "30d"]);
     }
     expect(texto(pedaco(html, 'data-cartao="concluidas"', "data-cartao=\"canceladas\""))).toContain("1.234");
+  });
+
+  it("cada número na cor da situação dele, com o período embaixo; Pendentes e Atrasadas são de todo o período", async () => {
+    const html = await pagina();
+    const cartao = (id: string) => pedaco(html, `data-cartao="${id}"`, 'data-cartao="');
+    for (const [id, s] of [["agendadas", "AGENDADA"], ["deslocamento", "EM_DESLOCAMENTO"], ["andamento", "EM_ANDAMENTO"], ["pausadas", "PAUSADA"], ["impedidas", "IMPEDIDA"], ["concluidas", "CONCLUIDA"]] as const) {
+      expect(cartao(id), id).toContain(`color:${COR_SITUACAO[s].borda}`);
+      expect(texto(cartao(id)), id).toContain("Últimos 7 dias");
+    }
+    expect(texto(cartao("pendentes"))).toContain("Todo o período");
+    const os = await pagina("aba=ordens&mes=2026-12");
+    expect(texto(pedaco(os, 'data-cartao="os-concluidas"', 'data-cartao="os-atrasadas"'))).toContain("Dezembro de 2026");
+    expect(texto(pedaco(os, 'data-cartao="os-atrasadas"', "data-bloco"))).toContain("Todo o período");
   });
 
   it("os pontos com dado e os tipos também abrem a lista; o ponto zerado não é link", async () => {

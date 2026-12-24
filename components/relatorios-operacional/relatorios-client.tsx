@@ -152,14 +152,14 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
       <FiltrosAplicados filtros={filtros} navegar={navegar} className="md:hidden" />
       <ConteudoUrl className={cn(atualizando && "opacity-60")}>
         {conteudo.tipo === "lista" ? <ListaNumero aba={aba} sp={sp} qual={conteudo.qual} titulo={conteudo.titulo} lista={conteudo.lista} porPagina={conteudo.porPagina} abreOs={abreOs} />
-          : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} />
+          : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} periodo={periodo.rotulo} />
             : conteudo.tipo === "avaliacoes" ? <AbaAvaliacoes painel={conteudo.painel} sp={sp} abreOs={abreOs} />
               : conteudo.tipo === "colaboradores" ? <AbaColaboradores painel={conteudo.painel} sp={sp} />
                 : conteudo.tipo === "formularios" ? <AbaFormularios painel={conteudo.painel} sp={sp} abreOs={abreOs} />
                   : conteudo.tipo === "pontuacao" ? <AbaPontuacao painel={conteudo.painel} sp={sp} />
                     : conteudo.tipo === "mapa" ? <AbaMapa painel={conteudo.painel} sp={sp} />
                       : conteudo.tipo === "orcamentos" ? <AbaOrcamentos painel={conteudo.painel} sp={sp} />
-                        : conteudo.tipo === "ordens" ? <AbaOrdens painel={conteudo.painel} sp={sp} />
+                        : conteudo.tipo === "ordens" ? <AbaOrdens painel={conteudo.painel} sp={sp} periodo={periodo.rotulo} />
                           : conteudo.tipo === "veiculos" ? <AbaVeiculos painel={conteudo.painel} sp={sp} />
                             : conteudo.tipo === "despesas" ? <AbaDespesas painel={conteudo.painel} sp={sp} />
                               : conteudo.tipo === "climatizacao" ? <AbaClimatizacao painel={conteudo.painel} sp={sp} />
