@@ -84,6 +84,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | OS de cadastro (0 equipamentos) | Adicionar equipamento › Escanear, Escolher do local (45), Cadastrar novo | ok | |
 | Cadastrar equipamento | tipo, marca, capacidade, sala (sugestões), setor, foto | ok | gravou em equipamentos com a foto e já vinculado à OS |
 | Cadastrar equipamento | Unidade externa (marca, série, local Telhado) | ok | externa_marca, externa_numero_serie e externa_local gravados |
+| Câmara fria | temperatura interna fora da faixa do cadastro | corrigido | aviso ao medir e em Concluir, sem impedir; a faixa fica no cadastro do equipamento |
 | Cadastrar equipamento | depois de cadastrar: Abrir o equipamento, Cadastrar outro igual | ok | |
 | Perfil | Comissões, Despesas, Dados de pagamento, Meus dados, Assinatura, Avisos, App de rota, Localização, Sincronização | ok | |
 | Perfil | Contagem de estoque | fora | abre a tela do escritório (/estoque/contagens), fora do app, com o "Voltar" de 20 px de altura |
