@@ -10,6 +10,7 @@ import { linhaAtividade, whereAtividades } from "@/lib/atividades/lista";
 import { SELECT_ATIVIDADE_LISTA, opcoesDosFiltros } from "@/lib/atividades/lista-server";
 import { PARAMS_FILTROS_DIA, lerSituacaoDoDia, ordemDoRoteiro, type VisitaDoDia } from "@/lib/atividades/dia";
 import { concluidasDoDia, contagemPorSituacao, situacaoNoPainel } from "@/lib/dashboard/operacao-dia";
+import { donosDoTelefone } from "@/lib/listas/busca-telefone";
 import { dadosOperacao } from "@/lib/dashboard/visao-geral-server";
 
 export async function carregarAtividadesDoDia(empresaId: string, sp: ParamsUrl, dia: string, agora: Date, quem: QuemVe) {
@@ -23,7 +24,7 @@ export async function carregarAtividadesDoDia(empresaId: string, sp: ParamsUrl, 
   const [achadas, opcoes] = await Promise.all([
     temFiltro && ids.length
       ? prisma.atividadeOs.findMany({
-        where: { AND: [{ id: { in: ids } }, await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, { ...daGaveta, arquivadas: "1" }, agora, filtroOrdens(quem)))] },
+        where: { AND: [{ id: { in: ids } }, await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, { ...daGaveta, arquivadas: "1" }, agora, filtroOrdens(quem), await donosDoTelefone(empresaId, um(sp.busca))))] },
         select: { id: true },
       }).then((l) => new Set(l.map((a) => a.id)))
       : null,

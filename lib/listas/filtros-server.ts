@@ -16,6 +16,7 @@ import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { idsAFaturar } from "@/lib/os/a-faturar-server";
 import { FILTRO_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { osComAvisoChegada } from "@/lib/os/aviso-chegada-server";
+import { donosDoTelefone } from "./busca-telefone";
 import { whereOrdens } from "./filtros";
 
 type SP = Parameters<typeof whereOrdens>[1];
@@ -28,7 +29,7 @@ export const filtroAtendimento = (valor: string | undefined | null): FiltroAtend
 export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date = new Date(), quem?: QuemVe) {
   const filtros = filtroAtendimento(sp.atendimento);
   const ids = filtros.length ? (await Promise.all(filtros.map((f) => idsPorAtendimento(empresaId, f, agora)))).flat() : null;
-  const where = await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, sp, agora, ids));
+  const where = await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, sp, agora, ids, await donosDoTelefone(empresaId, sp.busca)));
   // PC-2: "Pedido recebido — conferir" (o sino e o push levam para cá quando há mais de uma OS)
   const comPedido = sp.pedido === FILTRO_CONFERIR_PEDIDO ? { AND: [where, { id: { in: await osEmConferencia(empresaId) } }] } : where;
   // "OS a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)

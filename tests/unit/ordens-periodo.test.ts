@@ -71,7 +71,7 @@ describe("período da lista de OS", () => {
   it("o período convive com os outros filtros (status, busca) sem derrubá-los", () => {
     const w = whereOrdens("e1", { periodo: "hoje", status: "ABERTA,AGENDADA", busca: "split" }, AGORA);
     expect(w.status).toEqual({ in: ["ABERTA", "AGENDADA"] });
-    expect(w.OR).toHaveLength(7); // a busca (leva 4 de cadastros: + o nome fantasia do cliente; 24/12: + o nome e a rua do local)
+    expect(w.OR).toHaveLength(8); // a busca (leva 4 de cadastros: + o nome fantasia do cliente; 24/12: + o nome, a rua e o bairro do local)
     expect(w.AND).toHaveLength(1); // o período
   });
 });

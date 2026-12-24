@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { donosDoTelefone } from "@/lib/listas/busca-telefone";
 
 /**
  * Pesquisa que ignora acento ("manutencao" acha "Manutenção"). O `contains` do Prisma ignora só maiúsculas, e a
@@ -63,7 +64,11 @@ const juntar = (...c: (object | null)[]): any[] => c.filter(Boolean);
 
 /** O que somar ao OR da pesquisa de cada lista própria (as do motor de cadastros usam `idsSemAcento` direto) */
 export const BUSCA_SEM_ACENTO = {
-  clientes: async (empresaId: string, q?: string | null) => juntar(emIds(await idsSemAcento("Cliente", ["nome", "nomeFantasia"], empresaId, q))),
+  // Também pelo telefone, do cadastro ou de um contato: quem atende pesquisa o número que ligou
+  clientes: async (empresaId: string, q?: string | null) => {
+    const [nomes, telefone] = await Promise.all([idsSemAcento("Cliente", ["nome", "nomeFantasia"], empresaId, q), donosDoTelefone(empresaId, q)]);
+    return juntar(emIds(nomes), emIds(telefone.clientes));
+  },
   veiculos: async (empresaId: string, q?: string | null) => {
     const [proprios, pessoas, equipes] = await Promise.all([
       idsSemAcento("Veiculo", ["modelo", "marca"], empresaId, q), idsSemAcento("Tecnico", ["nome"], empresaId, q), idsSemAcento("Equipe", ["nome"], empresaId, q),
