@@ -1,9 +1,10 @@
 /**
- * LINHA DO TEMPO de quem despacha — regras puras: quem está fora no dia e o deslocamento que não cabe no intervalo.
+ * LINHA DO TEMPO de quem despacha — regras puras: quem está fora no dia, o deslocamento que não cabe no intervalo e quem
+ * pode receber as visitas do técnico que falta.
  */
 import { describe, expect, it } from "vitest";
 import { motivoDaAusencia } from "@/lib/operacao/ausencia";
-import { deslocamentosApertados, type VisitaDaLinha } from "@/lib/linha-do-tempo/despacho";
+import { deslocamentosApertados, quemPodeReceber, type VisitaDaLinha } from "@/lib/linha-do-tempo/despacho";
 
 const DIA = "2027-01-14"; // quinta
 const br = (h: string) => new Date(`${DIA}T${h}:00.000-03:00`).toISOString();
@@ -46,5 +47,18 @@ describe("O deslocamento que não cabe", () => {
     expect(duas({ inicio: br("08:30") })).toBe(0);
     expect(duas({ inicio: br("09:10"), iniciadaEm: br("09:05") })).toBe(0);
     expect(duas({ inicio: br("09:10"), situacao: "CANCELADA" })).toBe(0);
+  });
+});
+
+describe("Quem recebe as visitas do técnico que falta", () => {
+  const T = [{ id: "a", nome: "Ana" }, { id: "b", nome: "Bia" }, { id: "c", nome: "Caio", ausencia: "férias" }, { id: "d", nome: "Davi" }, { id: "e", nome: "Eva" }];
+  const minhas = [visita("1"), visita("2", { inicio: br("10:00") })];
+  const todas = [...minhas, visita("3", { tecnicoIds: ["b"] }), visita("4", { tecnicoIds: ["d"], inicio: br("15:00") })];
+  it("livre primeiro, depois sem conflito, com conflito e por último quem está ausente; quem sai não entra", () => {
+    expect(quemPodeReceber(minhas, "a", T, todas, DIA).map((q) => [q.id, q.visitas, q.conflitos])).toEqual([["e", 0, 0], ["d", 1, 0], ["b", 1, 1], ["c", 0, 0]]);
+  });
+  it("a visita que os dois já fazem juntos não conta como conflito", () => {
+    const juntos = visita("9", { tecnicoIds: ["a", "b"] });
+    expect(quemPodeReceber([juntos], "a", T.slice(0, 2), [juntos], DIA)[0].conflitos).toBe(0);
   });
 });
