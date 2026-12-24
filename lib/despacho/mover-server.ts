@@ -10,11 +10,12 @@
  * Quem chama confere a permissão ("ordens › editar") e o painel do técnico antes.
  */
 import type { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ErroTecnicos, gravarTecnicos, resolverTecnicos } from "@/lib/atividade-tecnicos";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
-import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { lerDia, limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, conflitosNoHorario, telaVelha, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
@@ -50,6 +51,21 @@ export interface VisitaMovida {
 export type ResultadoMover =
   | { ok: true; visita: VisitaMovida }
   | { ok: false; status: number; erro: string; conflitos?: string[]; codigo?: string; resposta?: NextResponse };
+
+/**
+ * Trava a visita e o dia de cada executor na transação (VO-45): quem confere o choque de horário e quem grava é um por vez,
+ * venha da Linha do tempo, da Agenda ou da lista de Atividades.
+ */
+export async function travarVisitaNoDia(tx: Prisma.TransactionClient, atividadeId: string, executores: readonly string[], dia: string) {
+  await tx.$queryRaw`SELECT id FROM atividades_os WHERE id = ${atividadeId} FOR UPDATE`;
+  for (const t of [...new Set(executores)].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agenda-dia:${t}:${dia}`}))`;
+}
+
+/** A visita ainda está no dia e na hora que o cartão mostrava? */
+export function mudouDaTela(v: { dataAgendada: Date | null; semHorario: boolean }, tela: { dia: string; hora: string | null }): boolean {
+  if (!v.dataAgendada) return true;
+  return chaveDiaBR(v.dataAgendada) !== tela.dia || (v.semHorario ? null : horaBR(v.dataAgendada)) !== tela.hora;
+}
 
 const falha = (status: number, erro: string, extra: { conflitos?: string[]; codigo?: string; resposta?: NextResponse } = {}): ResultadoMover => ({ ok: false, status, erro, ...extra });
 
@@ -117,12 +133,11 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Dois gestores pondo
   // visitas no mesmo horário do mesmo técnico ao mesmo tempo não passam os dois pela conferência
   const res = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM atividades_os WHERE id = ${ativ.id} FOR UPDATE`;
-    for (const t of [...executores].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agenda-dia:${t}:${dia}`}))`;
-    // Com a visita travada: alguém mudou o técnico ou o dia entre a leitura e a trava?
-    const agora = await tx.atividadeOs.findUnique({ where: { id: ativ.id }, select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
+    await travarVisitaNoDia(tx, ativ.id, executores, dia);
+    // Com a visita travada: alguém mudou o técnico ou o dia, ou o técnico começou, entre a leitura e a trava?
+    const agora = await tx.atividadeOs.findUnique({ where: { id: ativ.id }, select: { status: true, dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
     const deNovo = [agora?.tecnicoId, ...(agora?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter((x): x is string => !!x);
-    if (!agora || [...deNovo].sort().join() !== [...atuais].sort().join() || agora.dataAgendada?.getTime() !== ativ.dataAgendada?.getTime()) return { mudou: true as const };
+    if (!agora || agora.status !== "AGENDADA" || [...deNovo].sort().join() !== [...atuais].sort().join() || agora.dataAgendada?.getTime() !== ativ.dataAgendada?.getTime()) return { mudou: true as const };
     const outras = await visitasDosTecnicosNoDia(tx, empresaId, executores, limitesDoDia(dia), ativ.id);
     const conflitos = conflitosNoHorario(
       outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),

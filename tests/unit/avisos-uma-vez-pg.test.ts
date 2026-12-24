@@ -328,6 +328,19 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
       const r = await GET(new NextRequest("https://app.exemplo/api/email/processar-lembretes", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
       expect(r.status).toBe(200);
       expect(h.emails.map((e) => String(e.to))).toEqual(["cAtivo@cliente.exemplo"]);
+      // Na linha do tempo do orçamento, com para quem foi
+      expect(await prisma.orcamentoEvento.findMany({ where: { tipo: "LEMBRETE_EMAIL" }, select: { empresaId: true, detalhe: true, orcamento: { select: { codigo: true } } } }))
+        .toEqual([{ empresaId: "e1", detalhe: "Sem resposta · cAtivo@cliente.exemplo", orcamento: { codigo: "ORC-cAtivo" } }]);
+    });
+
+    it("lembrete de orçamento: quem recebeu o orçamento (o contato A/C) recebe o lembrete", async () => {
+      const { enviarLembreteOrcamento, enviarOrcamento } = await import("@/lib/email");
+      await prisma.cliente.create({ data: { id: "cAC", empresaId: "e1", nome: "cAC", cpfCnpj: "doc-ac", email: "geral@cliente.exemplo" } });
+      const ac = await prisma.contatoCliente.create({ data: { empresaId: "e1", clienteId: "cAC", nome: "Artur", email: "artur@cliente.exemplo" } });
+      const o = await prisma.orcamento.create({ data: { empresaId: "e1", clienteId: "cAC", contatoClienteId: ac.id, codigo: "ORC-AC", nome: "Limpeza", criadoPorId: "uAna", status: "ENVIADO", enviadoEm: new Date(), tokenPublico: "tok-ac" } });
+      const a = await enviarOrcamento(o.id), b = await enviarLembreteOrcamento(o.id, "nao_respondido");
+      expect([a.para, a.cc]).toEqual([b.para, b.cc]);
+      expect(b.para).toBe("artur@cliente.exemplo");
     });
 
     it("o e-mail saiu e só o registro falhou: conta como enviado (quem chama não manda outro)", async () => {

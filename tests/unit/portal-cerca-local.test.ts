@@ -76,6 +76,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/pessoas/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
   "app/api/portal/pessoas/[id]/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
   "app/api/portal/pessoas/[id]/convite/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
+  "app/api/portal/avisos/route.ts": { usa: ["where: { id, empresaId, clienteId, ativo: true }"], por: "os avisos opcionais do próprio contato, pelo e-mail do cadastro dele" },
   "app/api/portal/perfil/route.ts": { usa: ["id: sessao.user.id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId"], por: "os dados do próprio contato (PC2-15)" },
   // ── Fora do portal, com a sessão do portal ──
   "app/api/qr/[token]/chamado/route.ts": { usa: ["contatoVeLocal(sessao.user, equip.unidadeId)"], por: "de outro local, abre como sem login (item j)" },

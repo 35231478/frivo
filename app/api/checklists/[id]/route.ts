@@ -6,8 +6,10 @@ import { itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
 import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { gravarHodometro, hodometroDoChecklist, hodometroLigado } from "@/lib/veiculos/hodometro-server";
 import { KM_MAXIMO } from "@/lib/veiculos/hodometro";
+import { ITENS_MAX_CHECKLIST, MSG_ITENS_CHECKLIST } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
+import { fotoDoEscritorio } from "@/lib/veiculos/checklist-foto";
 import { ERRO_CHECKLIST_INATIVO, itemGeraAlerta, primeiroObrigatorioFaltando, statusPelosAlertas, type RespostaDoItem } from "@/lib/veiculos/checklist";
 
 type Params = { params: Promise<{ id: string }> };
@@ -52,7 +54,7 @@ const editarSchema = z.object({
     valor: z.string().max(5000).nullable().optional(),
     // Foto: ausente = fica a que está; null = tira; texto = troca
     foto: z.string().nullable().optional(),
-  })).default([]),
+  })).max(ITENS_MAX_CHECKLIST, MSG_ITENS_CHECKLIST).default([]),
 });
 
 /**
@@ -87,9 +89,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const depois = new Map<string, RespostaDoItem>(atual.itens.map((i) => [i.itemTemplateId, { valor: i.valor, foto: i.foto }]));
   for (const i of d.itens) {
     const antes = depois.get(i.itemTemplateId)!;
+    const nova = i.foto === undefined ? null : fotoDoEscritorio(i.foto, antes.foto);
+    if (nova && !nova.ok) return NextResponse.json({ erro: nova.erro }, { status: 400 });
     depois.set(i.itemTemplateId, {
       valor: i.valor === undefined ? antes.valor : (i.valor ?? "").trim() || null,
-      foto: i.foto === undefined ? antes.foto : i.foto || null,
+      foto: nova ? nova.foto : antes.foto,
     });
   }
   const falta = primeiroObrigatorioFaltando(atual.itens.map((i) => i.itemTemplate), Object.fromEntries(depois));

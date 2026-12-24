@@ -1,7 +1,7 @@
 import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
 import { garantirAceite } from "@/lib/os/aceite-server";
 import { pendenciaAoConcluir } from "@/lib/orcamentos/pendencia-server";
-import { relatoriosDaOsConcluida } from "@/lib/relatorio-envio/server";
+import { relatoriosAoConcluir } from "@/lib/relatorio-envio/espera-server";
 import { after } from "next/server";
 
 /**
@@ -21,7 +21,7 @@ export async function aoConcluirOs(osId: string, empresaId: string, usuarioId: s
   catch (e) { console.error("Falha ao gerar relatórios automáticos da OS", e); }
   try { await garantirAceite(osId, empresaId); }
   catch (e) { console.error("Falha ao abrir o aceite do cliente da OS", e); }
-  try { await relatoriosDaOsConcluida(osId, empresaId, usuarioId); }
+  try { await relatoriosAoConcluir(osId, empresaId, usuarioId); }
   catch (e) { console.error("Falha no envio automático do relatório da atividade", e); }
   // R5: o "Orçamento a fazer" (o tipo pede ou o técnico pediu; lib/orcamentos/pendencia-server)
   try { await pendenciaAoConcluir(osId, empresaId); }

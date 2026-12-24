@@ -69,12 +69,12 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "BOLETO_EMITIDO", nome: "Boleto emitido", assunto: "Boleto de {{descricao}}, vencimento {{vencimento}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>{{pix_boleto}}`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
-  { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} · {{empresa_nome}}",
+  { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de vencimento", assunto: "Vence {{prazo_vencimento}}: {{descricao}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
-  { tipo: "CONFIRMACAO_PAGAMENTO", nome: "Confirmação de pagamento", assunto: "Pagamento confirmado · {{empresa_nome}}",
+  { tipo: "CONFIRMACAO_PAGAMENTO", nome: "Confirmação de pagamento", assunto: "Pagamento confirmado: {{descricao}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Confirmamos o recebimento de <strong>{{valor}}</strong> referente a <strong>{{descricao}}</strong>.</p>` },
-  { tipo: "COBRANCA_ATRASO", nome: "Cobrança em atraso", assunto: "Cobrança em atraso · {{empresa_nome}}",
+  { tipo: "COBRANCA_ATRASO", nome: "Cobrança em atraso", assunto: "Cobrança em atraso: {{descricao}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto. O pagamento pode ser feito pelo botão abaixo.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
   // Prova das funções (68): o "Enviar por e-mail" dos Inadimplentes, uma mensagem só com as vencidas escolhidas
@@ -148,7 +148,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: "{{mensagem_relatorio}}", botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
-  { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço · {{empresa_nome}}",
+  { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço da OS {{numero_os}} · {{empresa_nome}}",
     corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Aceite do cliente: o link para ler o relatório da OS e confirmar o recebimento do serviço
   { tipo: "OS_CONFIRMACAO", nome: "Confirmação do serviço (aceite do cliente)", assunto: "Confirme o serviço da OS {{numero_os}} · {{empresa_nome}}",
@@ -326,7 +326,7 @@ export function quadroDeValores(valores?: readonly { rotulo: string; valor: stri
  *  - `cor`: a cor da empresa (a do portal) no cabeçalho e no botão; sem ela, o acento do sistema;
  *  - `logoSrc`: o endereço do logo (no envio, `cid:logo-empresa`); só a altura é fixa, o logo retangular não deforma.
  */
-export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: string; botaoLabel?: string; botaoUrl?: string; cor?: string | null; logoSrc?: string | null }): string {
+export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: string; botaoLabel?: string; botaoUrl?: string; cor?: string | null; logoSrc?: string | null; pararUrl?: string | null }): string {
   const { empresa, corpoHtml, botaoLabel, botaoUrl } = opts;
   const cor = opts.cor && /^#[0-9a-f]{6}$/i.test(opts.cor) ? opts.cor : acento.DEFAULT;
   const nome = escaparHtml(empresa.nome);
@@ -339,8 +339,10 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
   const logo = logoSrc
     ? `<td style="padding-right:12px;"><img src="${escaparHtml(logoSrc)}" alt="${nome}" height="40" style="height:40px;width:auto;max-width:160px;padding:5px 8px;background:${neutro.superficie};border-radius:8px;vertical-align:middle;" /></td>`
     : "";
-  const endereco = [empresa.endereco, empresa.cidade && `${empresa.cidade}${empresa.estado ? "/" + empresa.estado : ""}`].filter(Boolean).map((x) => escaparHtml(String(x))).join(" — ");
+  const endereco = [empresa.endereco, empresa.cidade && `${empresa.cidade}${empresa.estado ? "/" + empresa.estado : ""}`].filter(Boolean).map((x) => escaparHtml(String(x))).join(" · ");
   const contatos = [empresa.telefone, empresa.email, empresa.site].filter(Boolean).map((x) => escaparHtml(String(x))).join(" · ");
+
+  const parar = opts.pararUrl ? `<br/><a href="${escaparHtml(opts.pararUrl)}" style="color:${neutro.secundario};text-decoration:underline;">Parar de receber estes avisos</a>` : "";
 
   // Sem "não responda": o e-mail sai com "Responder para" da empresa, e há modelos que pedem a resposta
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
@@ -356,7 +358,7 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
         </td></tr>
         <tr><td style="padding:18px 28px;background:${neutro.fundo};border-top:1px solid ${neutro.borda};font-size:12px;color:${neutro.secundario};line-height:1.5;">
           <strong style="color:${neutro.texto};">${nome}</strong><br/>
-          ${endereco ? endereco + "<br/>" : ""}${contatos}
+          ${endereco ? endereco + "<br/>" : ""}${contatos}${parar}
         </td></tr>
       </table>
     </td></tr>

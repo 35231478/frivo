@@ -1,25 +1,29 @@
 # Auditoria de padrão Conta Azul (22/12)
 
 <!-- placar:inicio -->
-## Placar das 666 linhas
+## Placar das 735 linhas
 
-Conferido em 23/12/2026, 21:10 (Brasília), na tela e no código da `master` (#1612). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
+Conferido em 24/12/2026, 00:47 (Brasília), na tela e no código da `master` (até o PR #1651). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
 
-**554 iguais ao Conta Azul, 71 por corrigir e 41 que ficam como estão.**
+**559 iguais ao Conta Azul, 134 por corrigir (58 já prontas em PR aberto) e 42 que ficam como estão.**
 
 | Situação | Muda o trabalho | Incomoda | Detalhe | Total |
 |---|---:|---:|---:|---:|
-| Corrigida, conferida na tela da master | 119 | 232 | 200 | 551 |
-| Já estava igual ao Conta Azul | 0 | 1 | 2 | 3 |
-| Por corrigir | 19 | 31 | 21 | 71 |
+| Corrigida, conferida na tela da master | 121 | 232 | 200 | 553 |
+| Já estava igual ao Conta Azul | 0 | 2 | 4 | 6 |
+| Por corrigir, pronta num PR aberto | 14 | 26 | 18 | 58 |
+| Por corrigir | 5 | 17 | 54 | 76 |
 | Não corrigir: botões do topo à direita (Edione, 23/12) | 0 | 1 | 5 | 6 |
 | Fica, por decisão do Edione | 5 | 10 | 9 | 24 |
-| Fica, proposta da sessão a confirmar com o Edione | 2 | 2 | 7 | 11 |
-| **Total** | **145** | **277** | **244** | **666** |
+| Fica, proposta da sessão a confirmar com o Edione | 2 | 2 | 8 | 12 |
+| **Total** | **147** | **290** | **298** | **735** |
 
+- **Quem corrige:** cada linha por corrigir diz o PR ou a sessão que está com ela. Antes de começar uma linha, procurar o número dela nos PRs abertos.
 - **Corrigida** só quando a tela da `master` está igual ao Conta Azul: cada linha foi aberta no servidor local, com dados fictícios, ou lida no código quando depende de banco, prefeitura ou outro serviço.
-- **Por corrigir, por tela:** Contas a receber e a pagar (lista) (7); Ações em lote (receber e pagar) (35); Editar parcela e Editar lançamento (57); Avisos e confirmações (todas as telas) (99, 101); Relatório aberto (todos) (116, 117, 118); Relatório aberto (todos menos a Relação de contas) (119, 120); Relatório aberto (Categorias, Centros, Lançamentos por centro, Posição, Impostos por nota, Vendas, Contratos, Orçamentos, Compras) (121); Relatório aberto (tabelas) (123); DRE Gerencial (136, 137); Fluxo de caixa mensal (144); Análise por categorias (155, 156); Análise por centros de custo (159); Relatórios da Análise financeira (160, 161); Relatório personalizado (180, 181); Agendador de relatórios (184); Contas financeiras (lista) (201); Configuração da conciliação (237); Importações (documentos) (251); Excluir categoria (271); Centros de custo (284); Painel financeiro (Visão Geral) (295); Configurações (297, 298); Dados da empresa (303, 304, 307); Usuários (309); Novo usuário (312); Orçamentos e vendas (lista) (314, 317, 324, 330, 332); Nova venda e Novo orçamento (formulário) (339, 352); Contratos (lista) (361, 370); Contrato aberto (385); Novo contrato (formulário) (397, 398); Notas fiscais de serviço (423, 425); Notas fiscais de produto (431, 435); Fornecedores (468); Produtos (494, 497); Produto (cadastro) (507); Serviços (546, 553, 554); Locais de estoque (572); Situação de estoque (588); Inventários (605, 610); Compras (630, 633); Nova compra (636, 641); Detalhe da compra (653); Notas de compra (660, 663); Novo registro (666).
-- **A confirmar com o Edione:** 47, 78, 89, 110, 290, 300, 302, 311, 478, 481, 609.
+- **Por corrigir das 666, por tela:** Contas a receber e a pagar (lista) (7); Ações em lote (receber e pagar) (35); Editar parcela e Editar lançamento (57); Avisos e confirmações (todas as telas) (99, 101); Relatório aberto (todos) (117, 118); Relatório aberto (todos menos a Relação de contas) (119, 120); Relatório aberto (Categorias, Centros, Lançamentos por centro, Posição, Impostos por nota, Vendas, Contratos, Orçamentos, Compras) (121); Relatório aberto (tabelas) (123); DRE Gerencial (136, 137); Fluxo de caixa mensal (144); Análise por categorias (155, 156); Análise por centros de custo (159); Relatórios da Análise financeira (160, 161); Relatório personalizado (180, 181); Contas financeiras (lista) (201); Configuração da conciliação (237); Importações (documentos) (251); Excluir categoria (271); Centros de custo (284); Painel financeiro (Visão Geral) (295); Configurações (297, 298); Dados da empresa (303, 304, 307); Usuários (309); Novo usuário (312); Orçamentos e vendas (lista) (314, 317, 324, 330, 332); Nova venda e Novo orçamento (formulário) (339, 352); Contratos (lista) (361); Contrato aberto (385); Novo contrato (formulário) (397, 398); Notas fiscais de serviço (423, 425); Notas fiscais de produto (435); Fornecedores (468); Produtos (494, 497); Produto (cadastro) (507); Serviços (546, 553, 554); Locais de estoque (572); Situação de estoque (588); Inventários (605, 610); Compras (633); Nova compra (636, 641); Detalhe da compra (653); Notas de compra (660); Novo registro (666).
+- **Linhas novas, por tela:** Ações em lote (receber e pagar) (726); DRE Gerencial (727); Importações (documentos) (723); Painel financeiro (Visão Geral) (717); Orçamentos e vendas (lista) (670, 700, 701); Contratos (lista) (673, 674); Notas fiscais de serviço (686, 722); Notas fiscais de produto (721); Produtos (702, 703, 704); Situação de estoque (732); Todas as listas (667, 668, 672, 682, 683); Contas a receber e a pagar (listas) (669, 679, 714); Contas a receber, Contas a pagar, Extrato e Competência (671, 688); Extrato (675, 689, 690); Listas com período (receber, pagar, extrato, competência, notas, histórico) (676); Extrato, Competência, Notas, Orçamentos, Contratos, Clientes, Estoque, Categorias, Centros de custo e Conciliação (677); Listas com período (678); Extrato, Competência, Notas, Orçamentos, Contratos, Clientes, Estoque, Centros de custo e Histórico (680); Fluxo de caixa, Contas financeiras, Centros de custo, Histórico e Produtos (681); Competência (684, 691, 692); Extrato, Competência, Contas a receber e a pagar (685); Extrato, Competência, Notas, Fluxo de caixa e Histórico (687); Fluxo de caixa diário (693, 694, 695); Categorias e Centros de custo (696); Categorias, Centros de custo, Orçamentos, Contratos, Clientes e Estoque (697); Orçamentos e Contratos (listas) (698); Clientes (lista) (699, 720); Relatórios (página inicial) (705); Nova receita e Nova despesa (706, 707, 708, 709, 710); Editar conta financeira (711); Categorias financeiras (712); Editar lançamento (713, 735); Página da conta (715, 718, 719); Histórico (716); Conciliação (724, 725); Visão de caixa (728); Inadimplentes (729); Relatórios de vendas e de margem (730); Histórico do produto (731); Renegociar (733); Custo de pessoal (734).
+- **Varredura nova (24/12):** linhas 667 a 735, tela por tela, pelos prints do Conta Azul. As últimas 14 são defeitos do Frivo vistos no caminho, sem print do Conta Azul: a coluna diz Falta print, e nenhum nome se troca por elas. Nenhuma tem código começado.
+- **A confirmar com o Edione:** 47, 78, 89, 110, 116, 290, 300, 302, 311, 478, 481, 609.
 <!-- placar:fim -->
 
 O pedido do Edione: achar o que **já foi feito** diferente do Conta Azul (CA) e corrigir. A referência são os 20 prints do
