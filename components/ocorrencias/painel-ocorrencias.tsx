@@ -18,8 +18,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { cn } from "@/lib/utils";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
@@ -482,7 +481,7 @@ function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; 
   const opcoes = useOpcoesExecucao(true);
   const locais = useMemo(() => agruparPorLocal(linhas), [linhas]);
   async function salvar() {
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(msgSemExecutor(execucao)); return; }
     if (horaRuim) { setErro(horaRuim); return; }
     setErro(""); setSalvando(true);
     try {
