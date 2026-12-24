@@ -205,8 +205,9 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.faturar && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar": "" }} dica="na aba Cobrança">Faturar</ItemMenu>}
                     {itensMais.saldo && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
-                    {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
+                    {/* A ordem do Field: Imprimir, Arquivar atividades e Abrir relatório */}
                     <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
+                    {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
                     {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
@@ -320,7 +321,7 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
 function LinkMenu({ href, icone: Icone, children, dados, mesmaAba }: { href: string; icone: typeof Pencil; children: ReactNode; dados?: Record<`data-${string}`, string>; mesmaAba?: boolean }) {
   const alvo = mesmaAba ? {} : { target: "_blank", rel: "noopener" };
   return (
-    <Link href={href} role="menuitem" {...alvo} {...dados} className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
+    <Link href={href} role="menuitem" {...alvo} {...dados} className="flex items-center gap-2 px-3 py-2 max-md:min-h-11 text-sm text-ink hover:bg-surface-page">
       <Icone className="w-4 h-4 text-ink-muted" aria-hidden /> {children}
     </Link>
   );
@@ -332,7 +333,7 @@ function ItemMenu({ children, icone: Icone, onClick, desabilitado, titulo, perig
 }) {
   return (
     <button type="button" role="menuitem" onClick={onClick} disabled={desabilitado} title={titulo} {...dados}
-      className={cn("w-full flex items-start gap-2 px-3 py-2 text-sm text-left hover:bg-surface-page disabled:opacity-60 disabled:cursor-not-allowed", perigo ? "text-atrasado-texto" : "text-ink")}>
+      className={cn("w-full flex items-start gap-2 px-3 py-2 max-md:min-h-11 max-md:items-center text-sm text-left hover:bg-surface-page disabled:opacity-60 disabled:cursor-not-allowed", perigo ? "text-atrasado-texto" : "text-ink")}>
       <Icone className={cn("w-4 h-4 mt-0.5 shrink-0", perigo ? "text-atrasado-texto" : "text-ink-muted")} aria-hidden />
       <span className="min-w-0">{children}{dica && <span className="block text-xs text-ink-muted">{dica}</span>}</span>
     </button>
