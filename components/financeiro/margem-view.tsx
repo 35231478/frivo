@@ -38,6 +38,9 @@ const DICA_VISAO: Partial<Record<VisaoMargem, string>> = {
   cliente: "Todas as contas a receber do cliente, com a mensalidade do contrato, menos os custos das OS e das obras dele.",
   tecnico: "Receita, material e despesa de cada OS divididos pelas horas de quem trabalhou nela. A mão de obra é o custo da própria pessoa. A mensalidade do contrato não entra.",
 };
+/** Uma ⓘ só por título: o que vale para toda visão e, depois, o que é da visão aberta */
+const DICA_VALORES = "Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra.";
+const dicaValores = (v: VisaoMargem) => [DICA_VALORES, DICA_VISAO[v]].filter(Boolean).join(" ");
 
 /** Uma célula de valor: o custo com o sinal (como a DRE), o lucro e a margem negativos em vermelho */
 function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: boolean }) {
@@ -115,8 +118,7 @@ export function MargemView(p: MargemViewProps) {
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-margem>
             Margem {visaoNaFrase(p.visao)}
-            <Dica rotulo="De onde vem cada valor" texto="Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra." />
-            {DICA_VISAO[p.visao] && <Dica rotulo={`Como se divide ${visaoNaFrase(p.visao)}`} texto={DICA_VISAO[p.visao]!} />}
+            <Dica rotulo="De onde vem cada valor" texto={dicaValores(p.visao)} />
           </h2>
           {!vazio && <p className="text-xs text-ink-muted max-sm:text-right" data-aviso-linha><span className="lg:hidden">Toque</span><span className="max-lg:hidden">Clique</span> na linha para ver o mês a mês</p>}
         </div>
