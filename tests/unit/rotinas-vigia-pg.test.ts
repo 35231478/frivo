@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { bancoDeTeste, URL_PG } from "../util/modulos-pg";
 import { ultimoHorarioPrevisto } from "@/lib/rotinas/horario";
 import { quantoFez } from "@/lib/rotinas/quanto-fez";
-import { horarioDaRotina, ROTINAS } from "@/lib/rotinas/catalogo";
+import { cronsDaRotina, horarioDaRotina, ROTINAS, type DefRotina } from "@/lib/rotinas/catalogo";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { permissoesTotais } from "@/lib/permissoes";
 
@@ -49,7 +49,12 @@ describe.skipIf(!URL_PG)("a vigia das rotinas (PostgreSQL real)", () => {
     prisma.rotinaExecucao.create({ data: { rotina, situacao: "OK", iniciadaEm: t(quando), terminadaEm: t(quando), duracaoMs: 10, resumo: { resultado: {}, falhas: [] }, ...extra } });
   /** Tudo rodou no dia, menos o que a prova tira */
   const tudoRodou = async (dia: string, menos: string[] = []) => {
-    for (const [id, d] of Object.entries(ROTINAS)) if (d.origem === "AGENDADA" && !menos.includes(id)) await rodou(id, `${dia}T12:40:00Z`);
+    for (const [id, d] of Object.entries(ROTINAS)) if (d.origem === "AGENDADA" && !menos.includes(id)) {
+      await rodou(id, `${dia}T12:40:00Z`);
+      // A de vários horários também rodou nos da tarde
+      const crons = cronsDaRotina(d as DefRotina);
+      if (crons.length > 1) for (const [m, h] of crons.map((c) => c.split(" "))) if (Number(h) > 12) await rodou(id, `${dia}T${h}:${m}:30Z`);
+    }
   };
   const faltas = async (agora: string) => (await v.rotinasComFalta(t(agora))).map((f) => `${f.id} ${f.tipo}`);
 

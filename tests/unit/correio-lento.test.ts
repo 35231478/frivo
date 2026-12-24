@@ -36,7 +36,7 @@ beforeEach(() => { respostas = []; chaves.length = 0; prazos.length = 0; });
 describe("correio lento ou fora do ar", () => {
   it("sem resposta: encerra no prazo, tenta mais uma vez com a mesma chave e o e-mail sai uma vez", async () => {
     respostas = ["nada"];
-    expect(await mandar("re_ficticia", MSG)).toEqual({ ok: true });
+    expect(await mandar("re_ficticia", MSG)).toEqual({ ok: true, id: "ok" });
     expect(chaves).toHaveLength(2);
     expect(chaves[0]).toBe(chaves[1]);
     expect(chaves[0]).not.toBe("undefined");
@@ -51,7 +51,7 @@ describe("correio lento ou fora do ar", () => {
 
   it("limite por segundo: espera e manda, com a mesma chave", async () => {
     respostas = [erro(429, "rate_limit_exceeded")];
-    expect(await mandar("re_ficticia", MSG, "cr:1")).toEqual({ ok: true });
+    expect(await mandar("re_ficticia", MSG, "cr:1")).toEqual({ ok: true, id: "ok" });
     expect(chaves).toEqual(["cr:1", "cr:1"]);
   });
 

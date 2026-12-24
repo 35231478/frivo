@@ -11,6 +11,7 @@
 import { falhaNaRotina } from "@/lib/rotinas/servidor";
 import { ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
+import { JA_SAIU } from "@/lib/email-devolvido";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { soEmUso } from "@/lib/rotinas/servidor";
@@ -79,7 +80,7 @@ async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Dat
   // Sem boleto, os detalhes são o mesmo lembrete da régua: o que saiu ontem ou anteontem já disse
   const desde = conta.boletoStatus === "EMITIDO" ? ct.inicio : new Date(ct.inicio.getTime() - 2 * 86_400_000);
   const ja = await prisma.emailLog.findFirst({
-    where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", status: "ENVIADO", enviadoEm: { gte: desde } },
+    where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", ...JA_SAIU, enviadoEm: { gte: desde } },
     select: { id: true },
   });
   if (ja) return "jaEnviados";

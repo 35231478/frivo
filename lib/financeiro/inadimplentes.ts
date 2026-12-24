@@ -50,6 +50,8 @@ export interface ContaInadimplencia {
   clienteEmail?: string | null;
   /** C4: a última cobrança registrada (lembrete, WhatsApp, e-mail) e a data em que o cliente disse que paga */
   ultimaCobrancaEm?: Date | string | null;
+  /** O último e-mail desta conta voltou (lib/email-devolvido) */
+  emailDevolvido?: boolean;
   previsaoRecebimento?: Date | string | null;
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
@@ -76,6 +78,8 @@ export interface ParcelaVencida {
   saldo: number;
   /** O saldo inteiro da conta, quando `saldo` é só a parte da pílula (a cobrança ao cliente é sempre pelo inteiro) */
   saldoConta?: number;
+  /** O último e-mail desta conta voltou: o cliente não recebeu a cobrança */
+  emailDevolvido?: boolean;
   /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
   valor?: number;
   valorRecebido?: number;
@@ -134,6 +138,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     g.parcelas.push({
       ...(c.linkBoleto && { linkBoleto: c.linkBoleto }),
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
+      ...(c.emailDevolvido && { emailDevolvido: true }),
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
       boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && { semNota: true }), ...(c.semJuros && { semJuros: c.semJuros }),
     });
@@ -395,7 +400,7 @@ export function mensagemLembreteCliente(d: {
 
 /** O histórico de cobranças do cliente: o que entra (o resto do histórico da conta fica no detalhe dela) */
 export const TIPOS_HISTORICO_COBRANCA = [
-  "COBRANCA_ENVIADA", "BOLETO_EMITIDO", "RECEBIDA", "RECEBIMENTO_PARCIAL", "RENEGOCIADA", "PERDA", "PERDA_REVERTIDA", "ESTORNADA",
+  "COBRANCA_ENVIADA", "COBRANCA_DEVOLVIDA", "BOLETO_EMITIDO", "RECEBIDA", "RECEBIMENTO_PARCIAL", "RENEGOCIADA", "PERDA", "PERDA_REVERTIDA", "ESTORNADA",
 ] as const;
 
 export interface EventoCobranca { id: string; em: string; tipo: string; rotulo: string; contaId: string; numero: string; detalhe: string | null; quem: string }
