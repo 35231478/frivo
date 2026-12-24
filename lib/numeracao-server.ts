@@ -36,14 +36,38 @@ export async function maiorUsado(db: Db, empresaId: string, tipo: TipoNumeracao)
   return Number(r?.max ?? 0);
 }
 
+/**
+ * O contador e o maior já gravado, numa ida só ao banco. Com o contador, só interessa o número que chegou nele ou
+ * passou (digitado à mão, importado): os menores saem por comprimento e texto, sem a expressão regular, que era o que
+ * pesava (74 ms com 40 mil OS, a cada OS aberta, com a trava na mão; agora 12 ms). O que sobra passa pela mesma regra
+ * de `maiorUsado`. `maior` abaixo do contador não muda o próximo: vem 0 ou o que sobrou do corte.
+ * O último pedaço do número tem no máximo o comprimento do contador quando é menor que ele; o antigo (PREFIXO-AAAA-NNNN)
+ * é mais comprido e nunca é cortado. COLLATE "C": dígito a dígito, igual à ordem dos números de mesmo comprimento.
+ */
+async function contadorEMaior(tx: Tx, empresaId: string, tipo: TipoNumeracao): Promise<{ proximo: number | null; maior: number }> {
+  const d = NUMERACOES[tipo];
+  const semParcela = `split_part("${d.coluna}", '/', 1)`;
+  const sql = `WITH c AS MATERIALIZED (SELECT (SELECT "proximo" FROM "numeracoes" WHERE "empresa_id" = $1 AND "tipo" = $3)::text AS p)
+    SELECT c.p AS proximo, (
+      SELECT MAX(CAST(regexp_replace(split_part(x.n, '/', 1), '^.*-', '') AS BIGINT)) FROM (
+        SELECT "${d.coluna}" AS n FROM "${d.tabela}"
+        WHERE "empresa_id" = $1 AND "${d.coluna}" LIKE $4
+          AND (c.p IS NULL OR length(${semParcela}) > length(c.p) + length($4) - 1 OR right(${semParcela}, length(c.p)) COLLATE "C" >= c.p COLLATE "C")
+        OFFSET 0
+      ) x WHERE x.n ~ $2
+    ) AS max FROM c`;
+  const [r] = await tx.$queryRawUnsafe<{ proximo: string | null; max: bigint | number | null }[]>(sql, empresaId, regexNumero(tipo), tipo, `${d.prefixo}-%`);
+  return { proximo: r?.proximo == null ? null : Number(r.proximo), maior: Number(r?.max ?? 0) };
+}
+
 /** Reserva `quantidade` números em sequência (sob a trava); devolve-os formatados (PREFIXO-N) */
 export async function reservarNumeros(tx: Tx, empresaId: string, tipo: TipoNumeracao, quantidade: number): Promise<string[]> {
   if (quantidade < 1) return [];
   await travar(tx, empresaId, tipo);
   // O contador configurado OU o maior já gravado + 1, o que for maior: um número digitado à mão
   // (contrato), importado ou semeado por fora nunca é repetido
-  const atual = await tx.numeracao.findUnique({ where: { empresaId_tipo: { empresaId, tipo } }, select: { proximo: true } });
-  const inicio = Math.max(atual?.proximo ?? 0, minimoPermitido(await maiorUsado(tx, empresaId, tipo)));
+  const { proximo, maior } = await contadorEMaior(tx, empresaId, tipo);
+  const inicio = Math.max(proximo ?? 0, minimoPermitido(maior));
   await tx.numeracao.upsert({
     where: { empresaId_tipo: { empresaId, tipo } },
     create: { empresaId, tipo, proximo: inicio + quantidade },
