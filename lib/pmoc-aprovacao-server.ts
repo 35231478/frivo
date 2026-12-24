@@ -10,7 +10,7 @@ import { descricaoEquipamento, equipamentosDoRegistro } from "@/lib/pmoc-documen
 import type { DocumentoCarregado } from "@/lib/pmoc-documento-server";
 import { ROTULO_GERAL } from "@/lib/pmoc-ocorrencias";
 import { fimDoMes, type AtendimentoDoMes } from "@/lib/pmoc-relatorio-mensal";
-import { compararConteudo, conteudoDoBanco, tituloDaAlteracao, type AlteracaoDoMes, type ConteudoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
+import { compararConteudo, conteudoDoBanco, tituloDaAlteracao, type AlteracaoDoMes, type ConteudoDoMes, soDosEquipamentos } from "@/lib/pmoc-aprovacao-conteudo";
 
 export type AtendimentoComTecnico = AtendimentoDoMes & { tecnicoId: string | null };
 
@@ -119,10 +119,22 @@ async function diaDaMudanca(osIds: string[], ocorrenciaIds: string[], depoisDe: 
   return em ? chaveDiaBR(em) : null;
 }
 
-/** O que mudou no mês depois da aprovação (null = nada, ou a aprovação é de antes desta regra) */
-export async function alteracaoDepoisDaAprovacao(a: { conteudo: unknown; aprovadoEm: Date }, agora: ConteudoDoMes | undefined): Promise<AlteracaoDoMes | null> {
-  const antes = conteudoDoBanco(a.conteudo);
-  if (!antes || !agora) return null;
+/** Os dois lados da comparação só com o que é dos locais dados: quem recebe o relatório de um local não vê os equipamentos dos outros */
+async function soDosLocais(lados: ConteudoDoMes[], empresaId: string, unidadeIds: string[]): Promise<ConteudoDoMes[]> {
+  const ocorrencias = await prisma.pmocOcorrencia.findMany({
+    where: { id: { in: [...new Set(lados.flatMap((c) => c.ocorrencias.map((o) => o.id)))] }, empresaId }, select: { id: true, equipamentoId: true },
+  });
+  const pedidos = new Set([...lados.flatMap((c) => c.linhas.map((l) => l.k.split("|")[1])), ...ocorrencias.flatMap((o) => (o.equipamentoId ? [o.equipamentoId] : []))]);
+  const meus = await prisma.equipamento.findMany({ where: { id: { in: [...pedidos] }, empresaId, unidadeId: { in: unidadeIds } }, select: { id: true } });
+  const ids = new Set(meus.map((e) => e.id)), daOcorrencia = new Map(ocorrencias.map((o) => [o.id, o.equipamentoId]));
+  return lados.map((c) => soDosEquipamentos(c, ids, daOcorrencia));
+}
+
+/** O que mudou no mês depois da aprovação, no plano inteiro ou só nos `locais` (null = nada, ou a aprovação é de antes desta regra) */
+export async function alteracaoDepoisDaAprovacao(a: { conteudo: unknown; aprovadoEm: Date }, doMes: ConteudoDoMes | undefined, locais?: { empresaId: string; unidadeIds: string[] } | null): Promise<AlteracaoDoMes | null> {
+  const guardado = conteudoDoBanco(a.conteudo);
+  if (!guardado || !doMes) return null;
+  const [antes, agora] = locais ? await soDosLocais([guardado, doMes], locais.empresaId, locais.unidadeIds) : [guardado, doMes];
   const { mudancas, osIds, ocorrenciaIds } = compararConteudo(antes, agora);
   if (!mudancas.length) return null;
   return { titulo: tituloDaAlteracao(await diaDaMudanca(osIds, ocorrenciaIds, a.aprovadoEm)), mudancas };

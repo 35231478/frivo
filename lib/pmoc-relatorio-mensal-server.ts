@@ -29,8 +29,9 @@ export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown,
   // D-28: a aprovação do RT no sistema, quando há (opcional)
   const aprovacao = await prisma.pmocAprovacaoMes.findFirst({ where: { pmocId: carregado.pmocId, mes, ativo: true }, select: { rtNome: true, rtRegistro: true, aprovadoEm: true, conteudo: true } });
   const atendimentos = await atendimentosDasOs(osDosMeses(carregado, [mes]));
-  // D-29: o registro mudou depois da aprovação? O PDF diz quando e o que mudou
-  const alteracao = aprovacao ? await alteracaoDepoisDaAprovacao(aprovacao, (await conteudoDosMeses(carregado, [mes], atendimentos)).get(mes)) : null;
+  // D-29: o registro mudou depois da aprovação? O PDF diz quando e o que mudou (no de um local, só o que é dele)
+  const alteracao = aprovacao ? await alteracaoDepoisDaAprovacao(aprovacao, (await conteudoDosMeses(carregado, [mes], atendimentos)).get(mes),
+    dados.recorte && local ? { empresaId: carregado.empresaId, unidadeIds: typeof local === "string" ? [local] : [...local] } : null) : null;
   const modelo = montarRelatorioMensal(dados, mes, atendimentos, aprovacao ? textoDaAprovacao(aprovacao) : null, alteracao);
   // DOC-83: guardado pelo conteúdo (lib/pdf-pelo-conteudo); a versão vira o ETag da resposta
   const versao = versaoDoConteudo(GERADOR_RELATORIO_MENSAL, modelo);

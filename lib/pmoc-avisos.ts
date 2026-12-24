@@ -87,8 +87,6 @@ export const caminhoPublicoDocumento = (token: string) => `/relatorio/pmoc/${tok
 /** PMOC C4: caminho público do relatório mensal ("AAAA-MM"), ao lado do documento */
 export const caminhoPublicoRelatorio = (token: string, mes: string) => `/relatorio/pmoc/${token}/${mes}`;
 
-/** O mesmo link, só com um dos locais do plano (lib/pmoc-local) */
-export const comLocal = (caminho: string, local?: string | null) => (local ? `${caminho}?local=${encodeURIComponent(local)}` : caminho);
 const planoComLocal = (nome: string, local?: string | null) => `${/pmoc/i.test(nome) ? nome : `PMOC ${nome}`}${local ? `, ${local}` : ""}`;
 
 /** Texto da mensagem do WhatsApp (e do e-mail pelo programa do usuário) */
