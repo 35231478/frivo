@@ -103,6 +103,8 @@ interface ItensTabelaProps {
   /** Explicação da tabela, no ⓘ ao lado do título (ex.: as linhas valem só neste documento) */
   dica?: string;
   labelAdicionar: string;
+  /** Rótulo à vista em cima da busca (como no Conta Azul); com ele, a tabela só aparece depois do primeiro item */
+  rotuloBusca?: string;
   catalogo: CatalogoItem[];
   itens: ItemTabela[];
   onChange: (itens: ItemTabela[]) => void;
@@ -289,7 +291,7 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
-export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros }: ItensTabelaProps) {
+export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
   // ERRO NO CAMPO: os erros das células ("servicos.2.quantidade") e o da lista ("servicos") vêm do formulário
   const form = useErrosCtx();
   const idErro = useId();
@@ -385,13 +387,13 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="section-title flex items-center gap-1.5">{titulo}{dica && <Dica texto={dica} rotulo={titulo} />}</h3>
-        <div className="text-sm">
+        <div className={cn("text-sm", rotuloBusca && !itens.length && "hidden")}>
           <span className="text-ink-muted">Subtotal: </span>
           <span className="font-bold text-ink tabular-nums" data-subtotal-grupo>{formatarMoeda(subtotal)}</span>
         </div>
       </div>
 
-      <div className="border border-surface-border rounded-lg overflow-hidden" role="table" aria-label={titulo}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo}>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -555,7 +557,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       </div>
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
-      <div className="flex flex-wrap items-center gap-2">
+      {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
+      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
         <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
