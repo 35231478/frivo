@@ -38,8 +38,9 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
  * "Quem atendeu" com a foto de perfil, o nome e a função de cada presente (anotação 07/12). rel-cliente-4: símbolos
  * ("CO₂", "Δt"), acento separado da letra e texto maior que a folha. rel-cliente-5: 3 fotos por linha, como no Field.
  * rel-cliente-6: três fileiras de fotos por folha e o toque na sala, na tabela do resumo, que leva ao equipamento.
+ * rel-cliente-7: as faixas de uma ou duas fotos dividem a linha.
  */
-export const VERSAO_GERADOR = "rel-cliente-6";
+export const VERSAO_GERADOR = "rel-cliente-7";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
