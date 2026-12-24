@@ -31,8 +31,14 @@ const salvar = () => [...caixa.querySelectorAll("button")].filter((b) => txt(b) 
 const mensagemDe = (el: Element) => txt(document.getElementById(el.getAttribute("aria-describedby")!.split(" ").find((id) => id.endsWith("-erro"))!));
 async function clicar(el: Element | null) { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await flush(); }
 async function digitar(el: HTMLInputElement, valor: string) {
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
   await flush();
+}
+/** O contrato ativo não se salva sem item com valor */
+async function umItem() {
+  await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Linha em branco")) ?? null);
+  await digitar(document.querySelector("[data-itens-contrato] [aria-label='Descrição do item']") as HTMLInputElement, "Visita mensal");
+  await digitar(document.querySelector("[data-itens-contrato] [data-campo='unitario']") as HTMLInputElement, "100");
 }
 async function montar() {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
@@ -82,6 +88,19 @@ describe("contrato: erro no campo", () => {
     expect(caixa.textContent).not.toContain("Verifique os campos obrigatórios");
   });
 
+  it("ativo sem item: não grava, a pesquisa de itens recebe o foco e a lista não abre por cima da mensagem; o toque abre", async () => {
+    await montar();
+    await clicar(salvar());
+    expect(gravou()).toBe(false);
+    const busca = $<HTMLInputElement>("[data-itens-contrato] input[aria-invalid=true]")!;
+    expect(document.activeElement).toBe(busca);
+    expect(txt(document.getElementById(busca.getAttribute("aria-describedby")!))).toBe("Inclua um item com valor: o contrato ativo gera cobrança.");
+    const listaAberta = () => !!busca.parentElement!.querySelector(".absolute.top-full");
+    expect(listaAberta()).toBe(false);
+    await clicar(busca);
+    expect(listaAberta()).toBe(true);
+  });
+
   it("corrigir a data tira o erro", async () => {
     await montar();
     await digitar(inicio(), "");
@@ -94,6 +113,7 @@ describe("contrato: erro no campo", () => {
   it("número repetido (servidor): cai no Número do contrato, com foco", async () => {
     rotas["POST /api/contratos"] = { status: 409, corpo: { erro: "Número de contrato já cadastrado", campos: { numero: "Número de contrato já cadastrado" } } };
     await montar();
+    await umItem();
     await digitar(inicio(), "01/02/2027");
     await clicar(salvar());
     expect(gravou()).toBe(true);
@@ -108,6 +128,7 @@ describe("contrato: erro no campo", () => {
   it("prazo de atendimento recusado (servidor, caminho do zod): abre o Atendimento e mostra a mensagem lá", async () => {
     rotas["POST /api/contratos"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", campos: { "prazosAtendimento.0.horas": "Informe as horas do prazo." } } };
     await montar();
+    await umItem();
     await digitar(inicio(), "01/02/2027");
     expect(atendimento().open).toBe(false);
     await clicar(salvar());
