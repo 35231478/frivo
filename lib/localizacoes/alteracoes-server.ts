@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { formatarDocumento } from "@/lib/documento";
 import { prisma } from "@/lib/prisma";
 import type { AcaoCliente, AlteracaoCampo } from "@/lib/clientes/alteracoes";
 import { ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
@@ -19,6 +20,7 @@ export function diferencasDoLocal(antes: Registro, depois: Registro, contatos: R
     if (v === null || v === undefined || v === "") return null;
     if (campo === "ativo") return v ? "Ativo" : "Inativo";
     if (campo === "contatoResponsavelId") return contatos.get(String(v)) ?? "Contato excluído";
+    if (campo === "cnpj") return formatarDocumento(String(v).trim()) || null;
     if (campo === "exigePedido") return ROTULO_MODO_PEDIDO[v as keyof typeof ROTULO_MODO_PEDIDO] ?? String(v);
     return typeof v === "boolean" ? (v ? "Sim" : "Não") : String(v).trim() || null;
   };

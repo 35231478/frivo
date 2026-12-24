@@ -207,7 +207,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
                   <li key={e.id} className="p-4 space-y-1" data-empresa={e.id}>
                     <p className="flex items-center gap-2 font-medium text-ink"><Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden /> {e.nomeFantasia || e.nome} {!e.ativo && <SeloInativa encerraEm={e.encerraEm} />}</p>
                     {e.nomeFantasia && <p className="text-xs text-ink-muted">{e.nome}</p>}
-                    <p className="text-xs text-ink-muted tabular-nums">{e.cnpj} · {e.usuarios} {e.usuarios === 1 ? "usuário" : "usuários"} · criada em {formatarData(e.criadoEm)}</p>
+                    <p className="text-xs text-ink-muted tabular-nums">{mascararCnpj(e.cnpj)} · {e.usuarios} {e.usuarios === 1 ? "usuário" : "usuários"} · criada em {formatarData(e.criadoEm)}</p>
                     <div className="pt-1 flex flex-wrap gap-2">{acoes(e)}</div>
                   </li>
                 ))}
@@ -224,7 +224,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
                     {e.nomeFantasia && <span className="block text-xs text-ink-muted ml-6 truncate">{e.nome}</span>}
                   </span>
                 ),
-                cnpj: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{e.cnpj}</span>,
+                cnpj: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{mascararCnpj(e.cnpj)}</span>,
                 situacao: e.ativo ? <span className="text-sm text-ok-texto" data-empresa-ativa>Ativa</span> : <SeloInativa encerraEm={e.encerraEm} />,
                 usuarios: e.usuarios,
                 criada: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(e.criadoEm)}</span>,
@@ -341,7 +341,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
       if (!vivo) return;
       if (!r.ok) { setFalhouCarga(true); setErro(d.erro ?? "Não foi possível carregar a empresa. Tente de novo."); return; }
       const e = d.empresa as DadosEmpresa;
-      setF({ razaoSocial: e.razaoSocial ?? "", nomeFantasia: e.nomeFantasia ?? "", cnpj: e.cnpj ?? "", email: e.email ?? "", telefone: e.telefone ?? "" });
+      setF({ razaoSocial: e.razaoSocial ?? "", nomeFantasia: e.nomeFantasia ?? "", cnpj: mascararCnpj(e.cnpj ?? ""), email: e.email ?? "", telefone: e.telefone ?? "" });
       setEventos(d.eventos ?? []);
     }).catch(() => { if (vivo) { setFalhouCarga(true); setErro("Sem conexão. Tente de novo."); } }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };

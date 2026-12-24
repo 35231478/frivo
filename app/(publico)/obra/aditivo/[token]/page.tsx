@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatarDocumento } from "@/lib/documento";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
@@ -45,7 +46,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink truncate">{a.empresa.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[a.empresa.cnpj && `CNPJ ${a.empresa.cnpj}`, a.empresa.telefone, a.empresa.email].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-ink-muted truncate">{[a.empresa.cnpj && `CNPJ ${formatarDocumento(a.empresa.cnpj)}`, a.empresa.telefone, a.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <a href={`/obra/aditivo/${token}/pdf`} target="_blank" rel="noopener noreferrer" data-baixar-aditivo

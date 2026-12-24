@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
@@ -55,7 +56,7 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink truncate">{r.empresa.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[r.empresa.cnpj && `CNPJ ${r.empresa.cnpj}`, r.empresa.telefone, r.empresa.email].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-ink-muted truncate">{[r.empresa.cnpj && `CNPJ ${formatarDocumento(r.empresa.cnpj)}`, r.empresa.telefone, r.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <a href={`/obra/relatorio/${token}/pdf${qs ? `?${qs}` : ""}`} target="_blank" rel="noopener noreferrer" data-baixar-relatorio

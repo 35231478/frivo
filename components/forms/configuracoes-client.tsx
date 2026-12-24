@@ -21,7 +21,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { validarFormato, type ErrosDeCampo } from "@/lib/forms/erros";
-import { digitos } from "@/lib/documento";
+import { digitos, formatarDocumento } from "@/lib/documento";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
@@ -127,7 +127,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const gravados = () => ({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
-    cnpj: initialEmpresa.cnpj,
+    cnpj: formatarDocumento(initialEmpresa.cnpj ?? ""),
     email: initialEmpresa.email,
     telefone: initialEmpresa.telefone ?? "",
     celular: initialEmpresa.celular ?? "",

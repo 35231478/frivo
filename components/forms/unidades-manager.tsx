@@ -193,7 +193,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   const doLocal = (u: UnidadeComLocal): UnidadeFormData => ({
-    cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
+    cnpj: formatarDocumento(u.cnpj ?? ""), razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
     nome: u.nome, principal: u.principal,
     logradouro: u.logradouro ?? "", numero: u.numero ?? "",
     complemento: u.complemento ?? "", bairro: u.bairro ?? "",
@@ -491,7 +491,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
                   {(local.cnpj || responsavel || (local.contatoResponsavelId && contatos.length > 0)) && (
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5 sm:pl-6" data-local-detalhe>
-                      {local.cnpj && <span data-local-cnpj-linha>CNPJ {local.cnpj}{local.razaoSocial ? ` · ${local.razaoSocial}` : ""}</span>}
+                      {local.cnpj && <span data-local-cnpj-linha>CNPJ {formatarDocumento(local.cnpj)}{local.razaoSocial ? ` · ${local.razaoSocial}` : ""}</span>}
                       {responsavel && <span className="inline-flex items-center gap-1" data-local-responsavel><UserRound className="w-3 h-3" aria-hidden /> {responsavel.nome}</span>}
                       {!responsavel && local.contatoResponsavelId && contatos.length > 0 && <span className="text-atencao-texto" data-responsavel-inativo>Contato responsável inativo</span>}
                     </p>

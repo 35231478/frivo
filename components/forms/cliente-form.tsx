@@ -21,7 +21,7 @@ import { enderecoDoCep } from "@/lib/cep";
 import { CampoNumero } from "@/components/ui/campo-numero";
 import { AvisosDaConsulta } from "@/components/clientes/avisos-consulta";
 import { avisoDaSituacao, mudancasDaConsulta, type MudancasDaConsulta } from "@/lib/clientes/consulta-cnpj";
-import { cnpjValido } from "@/lib/documento";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
@@ -308,7 +308,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData), cpfCnpj: initialData.cpfCnpj ?? "",
+          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData),
+          // Gravado só com os números (planilha, integração): a edição mostra com a pontuação; o do estrangeiro fica como está
+          cpfCnpj: initialData.tipoPessoa === "ESTRANGEIRA" ? initialData.cpfCnpj ?? "" : formatarDocumento(initialData.cpfCnpj ?? ""),
           codigo: initialData.codigo ?? "", rg: initialData.rg ?? "", dataNascimento: diaDoCampo(initialData.dataNascimento) as any,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
