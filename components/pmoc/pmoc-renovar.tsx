@@ -122,20 +122,21 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                     <ul className="text-sm text-ink space-y-1.5">
                       <li>Cliente, unidade, responsável técnico e texto técnico.</li>
                       <li data-equipamentos-vao>{plural(plano.equipamentoIds.length, "equipamento ativo", "equipamentos ativos")}.</li>
-                      <li data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</li>
+                      <li><span data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</span>
+                        {plano.itens.length > 0 && (
+                          <ul className="text-xs text-ink-muted space-y-1 mt-1.5 pl-3 border-l border-ok/30">
+                            {plano.itens.map((i) => (
+                              <li key={i.origemId} data-item-renovado>
+                                <span className="text-ink font-medium">{item(i.origemId)?.servico}</span> · {item(i.origemId)?.aplicaA} · {rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}
+                                {" · "}a partir de <strong>{dataBR(i.dataInicio)}</strong>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
                       {quemVai.length > 0 && <li data-executor-vai>Quem executa: {quemVai.join(", ")}.</li>}
                       {previa.ambientes > 0 && <li data-ambientes-vao>{plural(previa.ambientes, "ambiente climatizado", "ambientes climatizados")}.</li>}
                     </ul>
-                    {plano.itens.length > 0 && (
-                      <ul className="text-xs text-ink-muted space-y-1 pl-3 border-l border-ok/30">
-                        {plano.itens.map((i) => (
-                          <li key={i.origemId} data-item-renovado>
-                            <span className="text-ink font-medium">{item(i.origemId)?.servico}</span> · {item(i.origemId)?.aplicaA} · {rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}
-                            {" · "}a partir de <strong>{dataBR(i.dataInicio)}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </section>
                   <section className="border border-surface-border bg-surface-alt rounded-lg px-3 py-2.5 space-y-1.5" data-nao-vai>
                     <h4 className="text-sm font-semibold text-ink flex items-center gap-1.5"><X className="w-4 h-4" /> O que não vai</h4>

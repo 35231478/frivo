@@ -145,6 +145,10 @@ describe("PMOC › Renovar: o diálogo", () => {
       { rotulo: "Carlos Lima", ativo: true }, { rotulo: "Equipe Sul", ativo: true, servico: "Limpeza Química" }, { rotulo: "Bruno Dias", ativo: false, servico: "Revisão Anual" },
     ] });
     expect(texto($("[data-executor-vai]"))).toBe("Quem executa: Carlos Lima, Equipe Sul (Limpeza Química).");
+    // depois da lista dos itens, não entre o título dela e os itens
+    const itens = $$("[data-item-renovado]"), quem = $("[data-executor-vai]")!;
+    expect(itens.length).toBeGreaterThan(0);
+    for (const i of itens) expect(i.compareDocumentPosition(quem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(texto($("[data-ambientes-vao]"))).toBe("12 ambientes climatizados.");
     expect(texto($("[data-executor-fora]"))).toBe("Quem executa, inativo: Bruno Dias (Revisão Anual). Escolha outro antes de publicar.");
     // Plano sem executor e sem ambientes: nenhuma das linhas
