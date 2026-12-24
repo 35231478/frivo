@@ -51,6 +51,7 @@ import type { Permissoes } from "@/lib/permissoes";
 import { LIVRES, MODELOS } from "@/lib/relatorios/modelos";
 import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-server";
 import { filtrosEmTexto } from "@/lib/relatorios/montador";
+import { OPERACIONAIS } from "@/lib/relatorios/operacionais-server";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export interface QuemGera extends QuemVe { permissoes: Permissoes | null | undefined; role?: string }
@@ -163,6 +164,14 @@ const GERADORES: Record<string, Gerador> = {
     return [t];
   },
 };
+
+// As telas de trabalho: a mesma tabela do Exportar delas. Nas Manutenções o endereço leva o mês e o ano separados
+for (const id of Object.keys(OPERACIONAIS)) {
+  GERADORES[id] = async ({ empresaId, sp, quem, agora }) => {
+    const [ano, mes] = id === "manutencoes" && sp.mes?.includes("-") ? sp.mes.split("-") : [];
+    return [await OPERACIONAIS[id].tabela({ id: quem.id ?? undefined, empresaId, permissoes: quem.permissoes, role: quem.role }, ano ? { ...sp, ano, mes: String(Number(mes)) } : sp, agora)];
+  };
+}
 
 for (const m of [...MODELOS, ...LIVRES]) GERADORES[m.id] = async ({ empresaId, sp, quem, agora }) => [tabelaDoMontado(await relatorioMontado(empresaId, m, sp, quem, agora))];
 

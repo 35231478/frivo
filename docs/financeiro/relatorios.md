@@ -195,7 +195,9 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
   próximo envio antes de ativar.
 - **Relatórios que dá para agendar:** todos os que têm Exportar em PDF e planilha (`RELATORIOS_AGENDAVEIS`, em
   lib/relatorios/agendador) e os personalizados que a pessoa abre. Cada um sai com o mesmo montador do Exportar da tela
-  dele (lib/relatorios/geradores).
+  dele (lib/relatorios/geradores). As telas de trabalho (Faturamento de contratos, Posição de estoque, Custo de pessoal,
+  Manutenções de contratos e Cumprimento de prazos) saem pela tabela do Exportar delas e pedem a mesma permissão de
+  exportar. No Custo de pessoal, o mês já fechado sai da foto do fechamento.
 - **Período:** cada relatório tem tipo e período próprios, 17 opções (lib/relatorios/agendador-periodos), contados a
   partir do dia do envio. O relatório que só trabalha por mês ou por ano usa o mês ou o ano do fim do período, e a tela
   diz isso na linha. O de posição (Inadimplentes, por exemplo) sai sempre com o dia do envio.
