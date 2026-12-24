@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { EncaixarNaVaga, temVaga } from "@/components/os/ficha/encaixar-na-vaga";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
@@ -73,7 +74,7 @@ export const ATIVIDADES_MAX = 20;
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  * `depoisDaLista`: o que vem depois da última atividade (no Field, elas começam no alto da coluna).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0, osCancelada = false }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -100,6 +101,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onEditarAtividade?: (a: any) => void;
   /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
   semNova?: boolean;
+  /** A OS inteira foi cancelada: as visitas marcadas dela também abriram horário */
+  osCancelada?: boolean;
   /** "Agendar visita" da OS sem atividade: abre o formulário da nova; o número muda a cada pedido (0 = nenhum) */
   abrirNova?: number;
 }) {
@@ -505,7 +508,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
           onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
-          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
+          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>
+          {/* Cancelou em cima da hora: o horário que abriu, com quem encaixar */}
+          {podeEditar && (a.status === "CANCELADA" || osCancelada) && temVaga(a) && <div className="px-3 pb-3 sm:px-4"><EncaixarNaVaga atividadeId={a.id} /></div>}
+          {aberto && detalhe(a)}
+        </CartaoField>;
         return (
           <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}

@@ -82,6 +82,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
         tipoOsPadrao={os.tipoOsId ?? ""}
         semNova={os.status === "CONCLUIDA" && !os.statusManual && !pode("ordens", "reabrir")}
+        osCancelada={os.status === "CANCELADA"}
         novaNoTopo
         field
         onCompartilhar={() => onVerRelatorio()}
