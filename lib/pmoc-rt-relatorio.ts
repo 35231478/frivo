@@ -10,6 +10,7 @@
  */
 
 import { registroRt } from "@/lib/rt/registro";
+import { ACAO_TROCA_RT, lerTrocas, rtDoMes } from "@/lib/pmoc-troca-rt";
 
 /** O plano de que a OS veio (pela execução do cronograma) */
 export type PmocDaOs = { nome: string; rtNome: string | null; rtCrea: string | null; artNumero: string | null };
@@ -28,12 +29,18 @@ export const SELECT_PMOC_DA_OS = {
   pmocExecucoes: {
     take: 1,
     orderBy: { criadoEm: "asc" as const },
-    select: { pmoc: { select: { nome: true, rtNome: true, rtCrea: true, artNumero: true } } },
+    select: { periodo: true, pmoc: { select: { nome: true, rtNome: true, rtCrea: true, artNumero: true, historico: { where: { acao: ACAO_TROCA_RT }, orderBy: [{ criadoEm: "asc" as const }, { id: "asc" as const }], select: { detalhes: true } } } } },
   },
 };
 
-export function pmocDaOs(os: { pmocExecucoes?: { pmoc: PmocDaOs }[] | null }): PmocDaOs | null {
-  return os.pmocExecucoes?.[0]?.pmoc ?? null;
+/** O plano da OS com o RT e a ART do mês dela: a troca de RT no meio do ano não muda o relatório de antes */
+export function pmocDaOs(os: { pmocExecucoes?: { periodo?: string; pmoc: PmocDaOs & { historico?: { detalhes: string | null }[] } }[] | null }): PmocDaOs | null {
+  const x = os.pmocExecucoes?.[0];
+  if (!x) return null;
+  const { historico, ...plano } = x.pmoc;
+  if (!historico?.length || !x.periodo) return plano;
+  const rt = rtDoMes(lerTrocas(historico), { tecnicoId: null, nome: plano.rtNome, crea: plano.rtCrea, registroUf: null, rnp: null, artId: null, artNumero: plano.artNumero }, x.periodo);
+  return { nome: plano.nome, rtNome: rt.nome, rtCrea: rt.crea, artNumero: rt.artNumero };
 }
 
 const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
