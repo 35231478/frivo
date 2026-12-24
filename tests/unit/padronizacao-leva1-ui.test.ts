@@ -182,6 +182,10 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     expect(campo("Descrição")!.value).toBe("Visita mensal");
     // edição complexa: link para o cadastro completo, em outra aba (não perde este formulário)
     const link = [...painel()!.querySelectorAll("a")].find((a) => txt(a) === "Abrir cadastro completo")!;
+    // o link vem antes dos botões: o rodapé da janela é o último e encosta na borda de baixo
+    const rodape = [...painel()!.querySelectorAll("button")].find((b) => txt(b) === "Cancelar")!.parentElement!;
+    expect(rodape.nextElementSibling).toBeNull();
+    expect(link.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(link.getAttribute("href")).toBe("/configuracoes?secao=tipos-os");
     expect(link.getAttribute("target")).toBe("_blank");
     // o botão diz só "Salvar" (não "Salvar e selecionar": nada é selecionado aqui)
