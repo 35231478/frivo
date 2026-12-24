@@ -159,6 +159,6 @@ describe("o motivo das ignoradas no aviso", () => {
     expect(aviso([MES])).toBe("dezembro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês");
   });
   it("motivos curtos continuam contados, com a primeira letra minúscula", () => {
-    expect(aviso(["Esta conta já foi recebida.", "Esta conta já foi recebida.", "Sem acesso a Contas a receber."])).toBe("2 já foi recebida · 1 sem acesso a Contas a receber");
+    expect(aviso(["Esta conta já foi recebida.", "Esta conta já foi recebida.", "Sem acesso a Contas a receber."])).toBe("2 já foram recebidas · 1 sem acesso a Contas a receber");
   });
 });

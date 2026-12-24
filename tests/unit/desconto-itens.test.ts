@@ -1,5 +1,6 @@
 /** Linha 730: o desconto fica nos itens a que pertence (lib/financeiro/desconto-itens.ts) */
 import { describe, expect, it } from "vitest";
+import { descricaoDaLinha } from "@/lib/contratos/itens";
 import { precosDaFatura, precosDoOrcamento, type LinhaDaFatura } from "@/lib/financeiro/desconto-itens";
 import { descontosDaVenda, itensDaVenda, type ItemBruto } from "@/lib/financeiro/vendas-detalhe";
 
@@ -37,6 +38,15 @@ describe("o desconto por item", () => {
     // Mudado à mão para menos que o do contrato: vale a proporção
     expect(precosDaFatura({ ...f, desconto: 60 }).map((p) => p.desconto)).toEqual([40, 20]);
     expect(precosDaFatura({ ...f, desconto: 0 }).map((p) => p.desconto)).toEqual([0, 0]);
+  });
+
+  it("contrato de 4 em 4 meses (#1725): a linha leva a referência do intervalo, e o desconto continua só nela", () => {
+    const de4 = { ...contrato, periodicidade: "TRIMESTRAL", intervaloMeses: 4 };
+    const linhas = [linha({ descricao: descricaoDaLinha(de4, "Manutenção", 2026, 6), valorTotal: 1000 }), linha({ descricao: "OS 7 — Limpeza", valorTotal: 500, ordemServicoId: "os7" })];
+    const f = { ...base, linhas, ligados: ["k1"], desconto: 100 };
+    expect(precosDaFatura({ ...f, contratos: [de4] }).map((p) => p.liquido)).toEqual([900, 500]);
+    // Sem ler o intervalo, a linha não era reconhecida e o desconto se espalhava
+    expect(precosDaFatura({ ...f, contratos: [{ ...de4, intervaloMeses: null }] }).map((p) => p.liquido)).not.toEqual([900, 500]);
   });
 
   it("fatura de orçamento de antes de 23/12: o desconto do grupo; a de hoje já tem o desconto na linha", () => {
