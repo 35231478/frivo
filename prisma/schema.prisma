@@ -5117,6 +5117,9 @@ model OsItemOrcamento {
   conferirCampo       Boolean    @default(false) @map("conferir_campo")
   conferidoCampoEm    DateTime?  @map("conferido_campo_em")
   conferidoCampoPorId String?    @map("conferido_campo_por_id")
+  /// Grupo opcional da linha, copiado do orçamento (lib/orcamentos/grupos)
+  pavimento           String?
+  ambiente            String?
 
   ordemServico     OrdemServico       @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   orcamentoServico OrcamentoServico?  @relation(fields: [orcamentoServicoId], references: [id], onDelete: SetNull)
@@ -5782,6 +5785,9 @@ model OrcamentoServico {
   metrosLinha         Decimal? @map("metros_linha") @db.Decimal(10, 2)
   metrosPadrao        Decimal? @map("metros_padrao") @db.Decimal(10, 2)
   valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
+  /// Grupo opcional da linha (lib/orcamentos/grupos): pavimento com o ambiente dentro. Nulos = sem pavimento
+  pavimento       String?
+  ambiente        String?
 
   orcamento Orcamento           @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   servico   Servico?            @relation(fields: [servicoId], references: [id])
@@ -5804,6 +5810,9 @@ model OrcamentoProduto {
 
   /// E3.3 — peça (venda à parte) gerada do material de um serviço: a linha é derivada dele (não se edita aqui)
   materialId String? @unique @map("material_id")
+  /// Grupo opcional da linha (lib/orcamentos/grupos). A peça leva o do serviço de onde veio
+  pavimento  String?
+  ambiente   String?
 
   orcamento Orcamento          @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   produto   Produto?           @relation(fields: [produtoId], references: [id])

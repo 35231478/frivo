@@ -4,7 +4,8 @@ import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/co
 import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
-import { calcularOrcamento, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
+import { emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
+import { calcularOrcamento, round2, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { PLANILHA } from "@/lib/planilha";
 import { lerPlano } from "@/lib/orcamentos/venda";
 import { CLASSE_ETAPA, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
@@ -38,6 +39,10 @@ export interface ItemDoc {
   produtoId?: string | null;
   servico?: { nome: string } | null;
   produto?: { nome: string } | null;
+  /** Pavimento e ambiente, opcionais, e a posição gravada (lib/orcamentos/grupos) */
+  pavimento?: string | null;
+  ambiente?: string | null;
+  ordem?: number | null;
   /** Leva D: materiais do serviço (sem custo — ver SELECT_MATERIAL_DOCUMENTO); só aparecem com a opção ligada */
   materiais?: MaterialOrcamentoEntrada[] | null;
 }
@@ -224,7 +229,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
   const vc = versao === "cliente" ? versaoCliente(entrada) : null;
   const grupoServicos: GrupoDoc = vc
-    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, total: vc.totalServicos }
+    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos }
     : { itens: orcamento.servicos.map((s) => ({ quantidade: n(s.quantidade), valorUnitario: n(s.valorUnitario), valorTotal: n(s.valorTotal) })), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
@@ -232,6 +237,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const grupoDespesas: GrupoDoc = vc
     ? { itens: vc.despesas, subtotal: vc.totalDespesas, desconto: 0, total: vc.totalDespesas }
     : { itens: despesas.map((d) => ({ quantidade: n(d.quantidade), valorUnitario: n(d.valorUnitario), valorTotal: n(d.valorTotal) })), subtotal: t.totalDespesas, desconto: 0, total: t.totalDespesas };
+  const agrupado = temGrupos([...orcamento.servicos, ...orcamento.produtos]);
   const qtdGrupos = [orcamento.servicos, orcamento.produtos, despesas].filter((l) => l.length > 0).length;
 
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
@@ -357,11 +363,15 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
         )}
       </section>
 
-      {orcamento.servicos.length > 0 && (
+      {agrupado && (
+        <TabelaGrupo titulo="Itens" rotulo="itens" fecho={!despesas.length && totalGeral} tipoCatalogo="produto" {...juntarPorPavimento(orcamento.servicos, orcamento.produtos, grupoServicos, grupoProdutos)} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={!despesas.length} />
+      )}
+
+      {!agrupado && orcamento.servicos.length > 0 && (
         <TabelaGrupo titulo="Serviços" rotulo="serviços" fecho={ultimoGrupo === "serviços" && totalGeral} tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={qtdGrupos === 1} />
       )}
 
-      {orcamento.produtos.length > 0 && (
+      {!agrupado && orcamento.produtos.length > 0 && (
         <div className="border-t border-surface-border">
           <TabelaGrupo titulo="Produtos" rotulo="produtos" fecho={ultimoGrupo === "produtos" && totalGeral} tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={qtdGrupos === 1} />
         </div>
@@ -589,10 +599,45 @@ export interface GrupoDoc {
   itens: { quantidade: number; valorUnitario: number; valorTotal: number }[];
   subtotal: number;
   desconto: number;
+  /** O centavo que nenhuma linha pôde levar (lib/orcamentos/calculo › versaoCliente) */
+  arredondamento?: number;
   total: number;
   /** Só na versão interna: o ISS em linha própria */
   issAliquota?: number;
   valorIss?: number;
+}
+
+/** O título do pavimento ou do ambiente, com o subtotal; na impressão não fica sozinho no pé da folha */
+export function FaixaDoDocumento({ faixa: f, colunas, semValor = false }: { faixa: Faixa; colunas: number; semValor?: boolean }) {
+  const pavimento = f.nivel === "pavimento";
+  return (
+    <tr className={cn("break-after-avoid break-inside-avoid border-b border-surface-linha print:[print-color-adjust:exact]", pavimento && "bg-surface-alt")} data-faixa-grupo={f.nivel}>
+      <td colSpan={colunas} className="px-2 py-1.5 print:py-1">
+        <span className={cn("flex items-baseline justify-between gap-3", pavimento ? "font-bold text-ink" : "pl-4 font-semibold text-ink-muted")}>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{f.nome}</span>
+          {!semValor && <span className="shrink-0 whitespace-nowrap tabular-nums" data-subtotal-faixa>{valorSemMoeda(f.subtotal)}</span>}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** Soma todo valor em dinheiro dos dois grupos (subtotal, desconto, total e o que mais o grupo tiver); a alíquota é a do serviço */
+function somarGrupos(gs: GrupoDoc, gp: GrupoDoc): GrupoDoc {
+  const a = gs as unknown as Record<string, unknown>, b = gp as unknown as Record<string, unknown>;
+  const somas = Object.keys({ ...b, ...a }).filter((k) => typeof (a[k] ?? b[k]) === "number").map((k) => [k, round2(Number(a[k] ?? 0) + Number(b[k] ?? 0))]);
+  return { ...gp, ...gs, ...Object.fromEntries(somas), issAliquota: gs.issAliquota };
+}
+
+/** Serviços e produtos numa tabela só, na ordem dos pavimentos. Os valores são os mesmos das duas tabelas */
+export function juntarPorPavimento(servicos: ItemDoc[], produtos: ItemDoc[], gs: GrupoDoc, gp: GrupoDoc): { itens: ItemDoc[]; grupo: GrupoDoc; faixas: Faixa[][]; partes: (readonly [string, number])[] } {
+  const valores = new Map<ItemDoc, GrupoDoc["itens"][number]>([...servicos.map((s, i) => [s, gs.itens[i]] as const), ...produtos.map((p, i) => [p, gp.itens[i]] as const)]);
+  const linhas = linhasComFaixas(emOrdem(servicos, produtos), (l) => valores.get(l)?.valorTotal ?? 0);
+  return {
+    itens: linhas.map((l) => l.item), faixas: linhas.map((l) => l.faixas),
+    grupo: { ...somarGrupos(gs, gp), itens: linhas.map((l) => valores.get(l.item)!) },
+    partes: servicos.length && produtos.length ? [["Serviços", gs.subtotal], ["Produtos", gp.subtotal]] : [],
+  };
 }
 
 /**
@@ -600,7 +645,11 @@ export interface GrupoDoc {
  * é cortada ao meio; os subtotais (e o total geral, no último grupo) ficam no mesmo grupo da última linha
  * (CorpoTabela) e não num tfoot, que o navegador repetiria em toda página.
  */
-export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false, cabecalho, acaoLinha, fecho }: {
+export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false, cabecalho, acaoLinha, fecho, faixas, partes = [] }: {
+  /** Com pavimento: os títulos que vêm antes de cada linha, com o subtotal */
+  faixas?: Faixa[][];
+  /** Com pavimento: quanto do subtotal é serviço e quanto é produto */
+  partes?: (readonly [string, number])[];
   titulo: string; rotulo: string; tipoCatalogo: "servico" | "produto" | "despesa"; itens: ItemDoc[]; grupo: GrupoDoc; edicao?: { orcamentoId: string; faturado: boolean; status: string; naTabela?: string[] };
   /** Aba Itens (parte 18c): o título com a contagem e o botão do grupo, no lugar do rótulo do documento */
   cabecalho?: React.ReactNode;
@@ -616,13 +665,20 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
   regraMateriais?: string | null;
 }) {
   const comIss = (grupo.valorIss ?? 0) > 0;
-  const mostrarTotal = grupo.desconto > 0 || comIss;
+  const arredondamento = grupo.arredondamento ?? 0;
+  const mostrarTotal = grupo.desconto > 0 || comIss || arredondamento !== 0;
   const qtds = quantidadesAlinhadas(itens.map((it) => n(it.quantidade)));
   // O estilo de planilha da casa (lib/planilha.ts), com o ajuste de impressão
   const th = DOC.th;
   const td = DOC.td;
-  const subtotais = !(unico && !mostrarTotal) && (
+  const subtotais = !(unico && !mostrarTotal && !partes.length) && (
     <dl className="mt-1 ml-auto w-full sm:w-80 text-[13px] print:text-[11px]" data-subtotais-grupo={rotulo}>
+      {partes.map(([nome, valor]) => (
+        <div key={nome} className="flex justify-between gap-3 px-2 py-0.5" data-parte-do-subtotal={nome}>
+          <dt className="text-ink-muted">{nome}</dt>
+          <dd className="text-ink tabular-nums">{formatarMoeda(valor)}</dd>
+        </div>
+      ))}
       <div className="flex justify-between gap-3 px-2 py-1">
         <dt className="font-semibold text-ink-muted">Subtotal {rotulo}</dt>
         <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.subtotal)}</dd>
@@ -631,6 +687,12 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
         <div className="flex justify-between gap-3 px-2 py-0.5">
           <dt className="text-ink-muted">Desconto {rotulo}</dt>
           <dd className="text-atrasado tabular-nums">− {formatarMoeda(grupo.desconto)}</dd>
+        </div>
+      )}
+      {arredondamento !== 0 && (
+        <div className="flex justify-between gap-3 px-2 py-0.5" data-arredondamento>
+          <dt className="text-ink-muted">Arredondamento</dt>
+          <dd className="text-ink-muted tabular-nums">{arredondamento < 0 ? "−" : "+"} {formatarMoeda(Math.abs(arredondamento))}</dd>
         </div>
       )}
       {comIss && (
@@ -665,7 +727,7 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
               {(edicao || acaoLinha) && <th scope="col" className={cn(th, "w-12 print:hidden")}><span className="sr-only">Editar</span></th>}
             </tr>
           </thead>
-          <CorpoTabela colunas={edicao || acaoLinha ? 6 : 5} partir={linhaLonga(ultimo?.descricao, ultimo?.observacao)} fecho={(subtotais || fecho) && <>{subtotais}{fecho}</>} linhas={itens.map((it, i) => (
+          <CorpoTabela colunas={edicao || acaoLinha ? 6 : 5} partir={linhaLonga(ultimo?.descricao, ultimo?.observacao)} fecho={(subtotais || fecho) && <>{subtotais}{fecho}</>} linhas={itens.flatMap((it, i) => [...(faixas?.[i] ?? []).map((f) => <FaixaDoDocumento key={`${f.nivel}-${i}`} faixa={f} colunas={edicao || acaoLinha ? 6 : 5} />), (
               <tr key={i} className={cn(DOC.linha, DOC.zebra(i), quebraDaLinha(it.descricao, it.observacao))} data-linha-item>
                 <td className={cn(td, "text-right text-ink-subtle tabular-nums")}>{i + 1}</td>
                 <td className={cn(td, "text-ink [overflow-wrap:anywhere]")}>
@@ -691,7 +753,7 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
                   </td>
                 )}
               </tr>
-            ))} />
+            )])} />
         </table>
       </div>
     </section>

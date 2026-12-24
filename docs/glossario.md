@@ -22,6 +22,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
 | Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
+| Pavimento | Andar, Piso, Bloco (como nome do grupo) | O grupo opcional dos itens do orçamento e da OS, com subtotal. O nome de cada um é livre: "Térreo", "Cobertura", "Bloco B". |
+| Ambiente | Cômodo, Sala (como nome do grupo) | O grupo dentro do pavimento: "Recepção", "Sala 101". |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações
@@ -31,6 +33,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Novo / Nova + entidade | Criar um registro: "Novo cliente", "Nova OS", "Novo local" | Adicionar, Criar, Cadastrar, Incluir |
 | Adicionar + o que | Incluir um item dentro de um formulário: "Adicionar item", "Adicionar foto", "Adicionar etapa" | Novo |
 | Salvar | Confirmar formulário ou diálogo de edição. "Confirmar" só em diálogo de confirmação; "Aplicar" só em reajuste | Gravar |
+| Clonar | Criar um registro novo com os dados de outro, que não muda; o nome ganha "(cópia)". Como no Conta Azul. Decisão do Edione em 24/12/2026. Texto e link continuam "Copiar" | Duplicar, Criar cópia |
 | Editar | Mudar um registro. Senha: "Trocar senha"; situação: "Mudar situação". No financeiro, os nomes do Conta Azul ("Alterar vencimento") | Alterar, Modificar |
 | Pesquisar | Procurar em lista ou campo. Fonte externa (Receita, CEP, Serasa): "Consultar" | Buscar, Procurar |
 | Mais filtros | Financeiro, Vendas, Compras, Estoque e os cadastros do Conta Azul: botão na linha da busca, com a seta e a contagem dos ligados. Abre o menu com os nomes; escolher um abre o campo, a escolha vale na hora e vira etiqueta com ×. "Limpar filtros" tira todos. Com um filtro só, ele fica à vista e o botão não existe | Filtros, Filtrar, Aplicar filtros |
@@ -90,6 +93,8 @@ O teste `tests/unit/glossario.test.ts` lê esta tabela e reprova qualquer termo 
 | Proibido | Use | Permitido só em |
 |---|---|---|
 | Dashboard | Painel | |
+| Duplicar | Clonar | |
+| Criar cópia | Clonar | |
 | Calendário | Agenda | |
 | Projeto | Obra | "Projeto executivo"; "Projeto e ART"; "Projeto do ambiente" |
 | Projetos | Obras | |

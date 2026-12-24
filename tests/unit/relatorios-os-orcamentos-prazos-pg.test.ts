@@ -72,6 +72,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     ] });
     await prisma.usuario.createMany({ data: ["uA", "uV", "uJ"].map((id) => ({ id, empresaId: "e1", nome: id, email: `${id.toLowerCase()}@ficticio.test`, senha: "x" })).concat([{ id: "uZ", empresaId: "e2", nome: "uZ", email: "uz@ficticio.test", senha: "x" }]) });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Hospital Fictício", cpfCnpj: "1" }, { id: "c2", empresaId: "e1", nome: "Escola Fictícia", cpfCnpj: "2" }, { id: "cZ", empresaId: "e2", nome: "Loja Outra", cpfCnpj: "3" }] });
+    await prisma.unidade.createMany({ data: [{ id: "l1", empresaId: "e1", clienteId: "c1", nome: "Bloco A" }, { id: "l2", empresaId: "e1", clienteId: "c2", nome: "Sede" }, { id: "lZ", empresaId: "e2", clienteId: "cZ", nome: "Filial" }] });
     await prisma.contrato.create({ data: { id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-0001", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: civil("01") } });
     await prisma.tipoOs.createMany({ data: [{ id: "prev", empresaId: "e1", nome: "Preventiva" }, { id: "corr", empresaId: "e1", nome: "Corretiva" }] });
 
@@ -98,7 +99,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     const os = (id: string, extra: Record<string, unknown> = {}) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `OS-${String(++k).padStart(4, "0")}`, clienteId: "c1", criadoPorId: "uA", descricao: "Serviço fictício", criadoEm: dia("20"), ...extra } });
     const at = (ordemServicoId: string, tecnicoId: string | null, tipoOsId: string | null, extra: Record<string, unknown> = {}) => prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId, titulo: "Visita", tecnicoId, tipoOsId, dataAgendada: dia("20"), ...extra } });
     await os("oTipo", { tipoOsId: "corr", prazoExecucao: civil("30") }); await at("oTipo", "tC", "prev"); // vale o tipo da OS
-    await os("oAtiv", { vendedorId: "uV", prazoExecucao: civil("23") }); await at("oAtiv", "tJ", "prev"); await at("oAtiv", "tJ", "corr", { status: "CANCELADA" });
+    await os("oAtiv", { vendedorId: "uV", unidadeId: "l1", prazoExecucao: civil("23") }); await at("oAtiv", "tJ", "prev"); await at("oAtiv", "tJ", "corr", { status: "CANCELADA" });
     await os("oVarios", { clienteId: "c2", prazoExecucao: civil("20") }); await at("oVarios", "tC", "prev"); await at("oVarios", "tJ", "corr");
     await os("oSem", {}); await at("oSem", null, null);
     // Aberta antes, concluída no período, com o prazo cumprido
@@ -160,8 +161,8 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
   });
 
   const FILTROS: Record<string, string>[] = [
-    {}, { periodo: "todos" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC", periodo: "todos" }, { tecnicoId: "tJ" }, { tipoOsId: "corr" }, { tipoOsId: "sem" }, { tipoOsId: "prev", tecnicoId: "tC", periodo: "todos" },
-    { contratoId: "ct1" }, { vendedorId: "uV" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
+    {}, { periodo: "todos" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC", periodo: "todos" }, { tecnicoId: "tJ" }, { tipoOsId: "corr" }, { tipoOsId: "sem" }, { tipoOsId: "corr,sem", tecnicoId: "tC,tJ", periodo: "todos" }, { tipoOsId: "prev", tecnicoId: "tC", periodo: "todos" },
+    { contratoId: "ct1" }, { unidadeId: "l1" }, { vendedorId: "uV" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);
@@ -186,6 +187,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
 
     const z = await prz.painelPrazos(c);
     expect(await total(c, r("prazos"))).toBe(z.linhas.length);
+    expect(await total(c, r("prazos", { sit: "SEM_PRAZO" })), "sem prazo definido").toBe(z.semPrazo);
     let medidosTotal = 0;
     for (const prazo of PRAZOS) {
       for (const sit of SITUACOES_PRAZO) expect(await total(c, r("prazos", { prazo, sit })), `${prazo} ${sit}`).toBe(z.situacoes[prazo][sit]);
@@ -199,6 +201,17 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     }
     expect(medidosTotal).toBe(z.resumo.geral.cumpridos + z.resumo.geral.descumpridos);
   }, 90_000);
+
+  it("Prazos: a localização recorta as OS, e o seletor oferece só as da empresa e do cliente escolhido", async () => {
+    const { opcoesDoRelatorio } = await import("@/lib/relatorios-operacional/opcoes-server");
+    expect(await ids(ctx({ unidadeId: "l1" }), r("prazos"))).toEqual(["oAtiv"]);
+    expect(await ids(ctx({ unidadeId: "lZ" }), r("prazos"))).toEqual([]);
+    const locais = async (sp = {}, u = usuario(), aba: "prazos" | "ordens" = "prazos") => (await opcoesDoRelatorio(ctx(sp, u), aba)).locais;
+    expect(await locais()).toEqual([{ value: "l2", label: "Escola Fictícia (Sede)" }, { value: "l1", label: "Hospital Fictício (Bloco A)" }]);
+    expect(await locais({ clienteId: "c1" })).toEqual([{ value: "l1", label: "Bloco A" }]);
+    expect(await locais({}, usuario({ id: "uJ", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tJ" }))).toEqual([{ value: "l1", label: "Hospital Fictício (Bloco A)" }]);
+    expect(await locais({}, usuario(), "ordens")).toEqual([]);
+  });
 
   it("o técnico vê só o que é dele, e 'Ver só os próprios' vale", async () => {
     const tecnico = usuario({ id: "uJ", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tJ" });
@@ -253,10 +266,14 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
       const papel = async (q: string) => textoDoPdf(new Uint8Array(await (await GET(new NextRequest(`http://localhost/api/relatorios/cumprimento-prazos?${q}`))).arrayBuffer()));
       logar({ relatorios: ["visualizar", "exportar"], ordens: ["visualizar"] });
       const t = await papel("periodo=7d&tecnicoId=tJ&tipoOsId=corr");
-      expect(t).toMatch(/Colaborador\s+João Fictício/);
-      expect(t).toMatch(/Tipo de OS\s+Corretiva/);
+      expect(t).toMatch(/Colaboradores\s+João Fictício/);
+      expect(t).toMatch(/Tipos de OS\s+Corretiva/);
       expect(t).toContain("CH-0001");
       expect(t).not.toContain("OS-0001");
+      const doLocal = await papel("periodo=7d&unidadeId=l1");
+      expect(doLocal).toMatch(/Localização\s+Bloco A/);
+      expect(doLocal).toContain("Nenhum prazo a relatar no período."); // a OS do local ainda está no prazo
+      expect(doLocal).not.toContain("OS-0001");
       logar({}, { role: "TECNICO", id: "uJ", tecnicoId: "tJ", permissoes: { ...PRESETS.TECNICO, relatorios: { visualizar: true, exportar: true } } });
       const dele = await papel("periodo=7d&tecnicoId=tC");
       expect(dele).toContain("CH-0001");

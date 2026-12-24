@@ -113,7 +113,7 @@ describe("a tela não escolhe tipo de documento (o Tipo de venda é outra coisa:
     // 22/12 (pedido do dono): venda avulsa e venda recorrente no MESMO formulário; o tipo nasce do registro
     // (novo = COMUM, proposta gravada continua proposta) e dentro da OS é sempre COMUM
     // (novo = COMUM, ou o que o link pediu em ?venda=; proposta gravada continua proposta)
-    expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : vendaPedida \? \(vendaPedida === "RECORRENTE" \? "PROPOSTA_CONTRATO" : "COMUM"\) : inicial\?\.tipo \?\? "COMUM"\)/);
+    expect(src).toMatch(/useState<TipoOrcamento>\((?:r \? r\.tipo : )?embutido \? "COMUM" : vendaPedida \? \(vendaPedida === "RECORRENTE" \? "PROPOSTA_CONTRATO" : "COMUM"\) : inicial\?\.tipo \?\? "COMUM"\)/);
     expect(readFileSync("components/orcamento/tipo-da-venda.tsx", "utf8")).toContain('aria-label="Tipo da venda"');
   });
 
