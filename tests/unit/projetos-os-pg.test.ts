@@ -200,7 +200,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       como();
       const e = await etapaDe({ dataFim: "2026-12-01" });
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "os-501" } })).json.campos).toEqual({ numero: "A OS é de outro cliente." });
-      expect((await chamar("os", "POST", { id: obra, corpo: { numero: "OS-999" } })).json.campos).toEqual({ numero: "OS não encontrada." });
+      expect((await chamar("os", "POST", { id: obra, corpo: { numero: "OS-999" } })).json.campos).toEqual({ numero: "OS não encontrada. Atualize a página." });
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "500", etapaId: e } })).status).toBe(201);
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "OS-500" } })).json.campos.numero).toBe("A OS já está na obra OBR-1.");
       expect(await candidatas()).toEqual([]); // já na obra, sai da escolha

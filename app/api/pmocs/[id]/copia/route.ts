@@ -23,7 +23,7 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
       equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
     },
   });
-  if (!o) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!o) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   const copia = await prisma.pmoc.create({
     data: {
       empresaId, criadoPorId: session.user!.id, status: "RASCUNHO",

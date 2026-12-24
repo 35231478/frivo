@@ -9,6 +9,7 @@ import { AnexosExcluidos } from "@/components/anexos/excluidos";
 import { ACCEPT_ANEXO, DIAS_ANEXO_EXCLUIDO, podeVisualizarInline, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
 import { Modal } from "@/components/ui/modal";
 import { Upload, FileText, Image, File, Trash2, Eye } from "lucide-react";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Anexo {
   id: string;
@@ -21,7 +22,7 @@ interface Anexo {
 function formatarTamanho(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 function iconeDoTipo(tipo: string) {
@@ -132,7 +133,7 @@ export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somen
       )}
 
       {somenteLeitura ? (
-        anexos.length === 0 && <p className="text-sm text-ink-muted" data-sem-anexos>Nenhum anexo.</p>
+        anexos.length === 0 && <PrimeiraVez compacto frase="Nenhum anexo." data-sem-anexos />
       ) : (
         <>
           <Button

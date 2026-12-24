@@ -16,6 +16,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const linhas = await materiaisCampoDaOs(guard.session.user.empresaId, id);
-  if (!linhas) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!linhas) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ linhas }, { headers: { "Cache-Control": "private, no-store" } });
 }

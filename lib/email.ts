@@ -137,7 +137,7 @@ export async function enviarEmail(empresaId: string, p: {
   if (!destinos.length) return { ok: false, erro: "Destinatário sem e-mail." };
 
   const visual = await visualDaEmpresa(empresaId);
-  if (!visual) return { ok: false, erro: "Empresa não encontrada." };
+  if (!visual) return { ok: false, erro: "Empresa não encontrada. Atualize a página." };
   const { empresa } = visual;
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
@@ -165,8 +165,8 @@ export async function enviarEmail(empresaId: string, p: {
     const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
     let res = await mandar();
     if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
-    if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "Erro no envio."; }
-  } catch (e: any) { ok = false; erro = e?.message ?? "Erro no envio."; }
+    if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "E-mail não enviado. Tente de novo."; }
+  } catch (e: any) { ok = false; erro = e?.message ?? "E-mail não enviado. Tente de novo."; }
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
   await prisma.emailLog.create({
@@ -192,10 +192,10 @@ export async function enviarEmailInterno(
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "Erro no envio." };
+    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
     return { ok: true };
   } catch (e: any) {
-    return { ok: false, erro: e?.message ?? "Erro no envio." };
+    return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." };
   }
 }
 
@@ -209,10 +209,10 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração — Frivo", html } as any);
+    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
     return { ok: true };
-  } catch (e: any) { return { ok: false, erro: e?.message ?? "Erro no envio." }; }
+  } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
 }
 
 /**
@@ -223,7 +223,7 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo. Preencha a chave e o remetente em Configurações › E-mail." };
   const visual = await visualDaEmpresa(empresaId);
-  if (!visual) return { ok: false, erro: "Empresa não encontrada." };
+  if (!visual) return { ok: false, erro: "Empresa não encontrada. Atualize a página." };
   // Os dados da empresa são os dela; do exemplo, só os do cliente e do documento
   const exemplo = Object.fromEntries(Object.entries(amostraParaLer(m.tipo)).filter(([v]) => !v.startsWith("empresa_")));
   const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, { variaveis: exemplo });
@@ -233,9 +233,9 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
     const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({
       from, to: para, replyTo: fixo ?? cfg.replyTo ?? undefined, subject: `[Teste] ${assunto}`, html, attachments: anexos.length ? anexos : undefined,
     } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "Erro no envio." };
+    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
     return { ok: true, para };
-  } catch (e: any) { return { ok: false, erro: e?.message ?? "Erro no envio." }; }
+  } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
 }
 
 function ccDoCliente(cli: { emailsCopia?: string[] | null }): string[] {
@@ -367,7 +367,7 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
  */
 export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean } = {}): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!o.manual && !cfg?.notifBoletoEmitido) return { ok: false, erro: "Notificação desativada." };
@@ -399,7 +399,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
 
 export async function enviarLembreteVencimento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
@@ -421,7 +421,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
  */
 export async function enviarLembreteRegua(contaReceberId: string, etapa: number, unico?: { chaveUnica: string; antesDeEnviar: (para: string) => Promise<unknown> }): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE, semDestinatario: true };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
@@ -449,7 +449,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
  */
 export async function enviarCobrancaManual(contaReceberId: string): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, select: { dataVencimento: true } });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   return enviarLembreteRegua(contaReceberId, etapaDaCobrancaManual(c.dataVencimento));
 }
 
@@ -471,7 +471,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
       include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } },
     }),
   ]);
-  if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada." };
+  if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente)." };
   const dest = montarDestinatarios(await getEmailsCobranca(cliente), cliente);
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança." };
@@ -491,7 +491,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
@@ -504,7 +504,7 @@ export async function enviarConfirmacaoPagamento(contaReceberId: string): Promis
 
 export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> {
   const m = await prisma.medicao.findUnique({ where: { id: medicaoId }, include: { cliente: true } });
-  if (!m) return { ok: false, erro: "Medição não encontrada." };
+  if (!m) return { ok: false, erro: "Medição não encontrada. Atualize a página." };
   if (!m.cliente.emailReceberRelatorios) return { ok: false, erro: "Cliente não recebe relatórios." };
   const dest = montarDestinatarios(await getEmailsComunicacao(m.cliente.id, TipoComunicacao.ORDENS), m.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
@@ -526,7 +526,7 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
 
 export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
-  if (!o) return { ok: false, erro: "Orçamento não encontrado." };
+  if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
   // O contato A/C do orçamento recebe primeiro; os de comunicação de orçamentos vão em cópia
   const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
@@ -549,7 +549,7 @@ const TIPO_TPL_ORC: Record<TipoLembreteOrc, string> = {
 
 export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLembreteOrc): Promise<ResultadoEmail> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true } });
-  if (!o) return { ok: false, erro: "Orçamento não encontrado." };
+  if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
   const dest = montarDestinatarios(await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId }), o.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
@@ -566,7 +566,7 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
  */
 export async function enviarPedidoCompra(pedidoId: string): Promise<ResultadoEmail> {
   const p = await prisma.pedidoCompraInterno.findUnique({ where: { id: pedidoId }, include: { fornecedor: { select: { nome: true, email: true } }, comprador: { select: { email: true } } } });
-  if (!p) return { ok: false, erro: "Pedido não encontrado." };
+  if (!p) return { ok: false, erro: "Pedido não encontrado. Atualize a página." };
   const para = p.fornecedor?.email?.trim();
   if (!p.fornecedor) return { ok: false, erro: "Escolha o fornecedor do pedido." };
   if (!para) return { ok: false, erro: `O fornecedor ${p.fornecedor.nome} não tem e-mail no cadastro.` };

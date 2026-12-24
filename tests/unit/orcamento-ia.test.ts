@@ -41,7 +41,7 @@ describe("documentos: tipo, tamanho e partes", () => {
   it("o anúncio confere tipo e tamanho antes de qualquer byte; partes de 3 MB", () => {
     expect(conferirAnuncio("memorial.pdf", 5_000_000)).toBeNull();
     expect(conferirAnuncio("memorial.docx", 5_000)).toBe(MSG_TIPO);
-    expect(conferirAnuncio("memorial.pdf", 0)).toBe("Arquivo vazio.");
+    expect(conferirAnuncio("memorial.pdf", 0)).toBe("Arquivo vazio. Envie outro.");
     expect(conferirAnuncio("memorial.pdf", DOCUMENTO_MAX_BYTES + 1)).toBe(MSG_TAMANHO);
     expect(conferirAnuncio("cliente.xlsx", PLANILHA_MAX_BYTES + 1)).toMatch(/Planilha maior/);
     expect(partesDe(1)).toBe(1);

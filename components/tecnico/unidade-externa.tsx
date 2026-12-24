@@ -35,6 +35,7 @@ import {
   fotosDaExterna, linhasDaSugestao, mudancasDaExterna, sugerirCondensadora, sugerirEvaporadoras, textoLigacao, type CamposExterna, type FormExterna,
 } from "@/lib/tecnico/unidade-externa";
 import type { EquipamentoInfo, ExecucaoTela, FotoExterna, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** O que a pessoa pode nesta tela: ligar/desligar e as fotos (Equipamentos › Editar) e os dados (o modo da correção) */
 export interface PodeExterna { ligar: boolean; dados: boolean }
@@ -265,7 +266,7 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
                 </button>
               </li>
             ))}
-            {!filtradas.length && <li className="px-3 py-3 text-sm text-ink-muted">Nenhuma condensadora encontrada.</li>}
+            {!filtradas.length && <li>{busca.trim() ? <SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} /> : <PrimeiraVez compacto frase="Nenhuma condensadora neste local." />}</li>}
           </ul>
           <button type="button" onClick={() => { setEscolher(false); setBusca(""); }} className={BOTAO}>Fechar</button>
         </section>
@@ -338,7 +339,7 @@ function LigarEvaporadoras({ cond, lista, x, registrar, endereco }: { cond: Equi
               </li>
             ))}
           </ul>
-        ) : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhuma evaporadora ligada.</p>}
+        ) : <div className={CARTAO}><PrimeiraVez compacto frase="Nenhuma evaporadora ligada." /></div>}
       </section>
 
       {sugeridas.length > 0 && (
@@ -381,7 +382,7 @@ function LigarEvaporadoras({ cond, lista, x, registrar, endereco }: { cond: Equi
                 </li>
               );
             })}
-            {!filtradas.length && <li className="px-3 py-3 text-sm text-ink-muted">Nenhuma evaporadora encontrada.</li>}
+            {!filtradas.length && <li>{busca.trim() ? <SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} /> : <PrimeiraVez compacto frase="Nenhuma evaporadora neste local." />}</li>}
           </ul>
           <button type="button" disabled={!marcadas.size} onClick={() => void ligar([...marcadas])} data-ligar-marcadas className={BOTAO_PRIMARIO}>
             <Link2 className="w-5 h-5" aria-hidden /> {marcadas.size ? `Ligar (${marcadas.size})` : "Ligar"}

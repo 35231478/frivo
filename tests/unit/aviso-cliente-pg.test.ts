@@ -140,7 +140,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(email.to).toBe("manutencao@hospital.com");
     expect(email.cc).toEqual(["copia@hospital.com"]);
     expect(email.from).toBe("Clima Total <avisos@ct.com.br>");
-    expect(email.subject).toBe("Técnico a caminho — Clima Total");
+    expect(email.subject).toBe("Técnico a caminho · Clima Total");
     expect(email.html).toContain("o técnico está a caminho do atendimento.");
     expect(email.html).toContain("Ordem de serviço OS-0042.");
     // Varredura 23/12: quem chega (a portaria libera pelo nome); sem local na OS, a linha não sai; sem acesso ao portal, sem botão
@@ -157,7 +157,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     const [h] = (await historico("osA")).filter((x: any) => x.criadoEm.getTime() === reg.registradoEm.getTime());
     expect(h).toMatchObject({ acao: "Técnico a caminho", usuarioId: "uT", detalhes: `"Preventiva mensal": cliente avisado por e-mail (manutencao@hospital.com) (app do colaborador)` });
     // O e-mail fica no log de e-mails da empresa, ligado à OS
-    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho — Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com", referenciaTipo: "OrdemServico" });
+    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho · Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com", referenciaTipo: "OrdemServico" });
     // Avisar não é começar o atendimento
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("AGENDADA");
   });
@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     await sync([toque("A_CAMINHO", a)]);
     const [r] = await sync([toque("CHEGOU", a)]);
     expect(r.dados).toMatchObject({ evento: "CHEGOU", status: "ENVIADO", aviso: "Cliente avisado: técnico no local." });
-    expect(resend.enviados.map((e) => e.subject)).toEqual(["Técnico a caminho — Clima Total", "Técnico no local — Clima Total"]);
+    expect(resend.enviados.map((e) => e.subject)).toEqual(["Técnico a caminho · Clima Total", "Técnico no local · Clima Total"]);
     expect(resend.enviados[1].html).toContain("o técnico chegou ao local.");
     expect((await registros(a)).map((x: any) => x.evento)).toEqual(["A_CAMINHO", "CHEGOU"]);
     // Chegou = começou (G): a atividade Agendada passa a Em andamento no servidor
@@ -352,7 +352,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     const chegou = (await registros(a)).find((x: any) => x.evento === "CHEGOU");
     expect(chegou).toMatchObject({ avisoStatus: "INDISPONIVEL", avisoPara: null, avisoDetalhe: "falha no envio do e-mail: Domínio não verificado" });
     // A falha também fica no log de e-mails
-    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", status: "ERRO", assunto: "Técnico no local — Clima Total" } })).toBeTruthy();
+    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", status: "ERRO", assunto: "Técnico no local · Clima Total" } })).toBeTruthy();
   });
 
   it("modelo editado pela empresa (Configurações › E-mail › Modelos) é o que sai; modelo inativo = sem envio", async () => {

@@ -35,16 +35,16 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
   const semApp = await exigirModuloNaApi(empresaId, "app-tecnico");
   if (semApp) return semApp;
-  if (!podeContar(guard.session.user.permissoes, guard.session.user.role)) return NextResponse.json({ erro: "Sem permissão." }, { status: 403 });
+  if (!podeContar(guard.session.user.permissoes, guard.session.user.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   if (!(await temModulo(empresaId, MODULO_IA))) return NextResponse.json({ erro: "O módulo Frivo IA está desligado nesta empresa." }, { status: 403 });
 
   const { atividadeId } = await params;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, corpo.data.equipamentoId ? { equipamentoId: corpo.data.equipamentoId } : {});
   if (!ctx.ok) return ctx.resposta;
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido.` }, { status: 429, headers: SEM_CACHE });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429, headers: SEM_CACHE });
   }
 
   const osId = ctx.atividade.ordemServico.id;
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     osDoPmoc(ctx.empresaId, osId),
     outrosQueResponderam(ctx.empresaId, atividadeId, ctx.usuarioId),
   ]);
-  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   // todos os equipamentos da atividade (a fala pode citar outro: "a da sala 3 ficou parada"), o mesmo contexto do aparelho
   const eqs = execucao.equipamentos;
   const contexto = contextoContar(eqs, corpo.data.equipamentoId ?? null, pmoc, outros);

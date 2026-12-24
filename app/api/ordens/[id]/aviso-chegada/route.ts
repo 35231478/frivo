@@ -18,6 +18,6 @@ export async function POST(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const u = guard.session.user!;
   const marcados = await marcarAvisosChegadaCiente(u.empresaId, id, u.id!);
-  if (marcados === null) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (marcados === null) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ marcados });
 }

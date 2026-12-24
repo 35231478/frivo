@@ -29,19 +29,16 @@ export default function OfflinePage() {
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-surface-page text-ink px-6 text-center">
       <FrivoMark size={72} />
       <div className="space-y-2">
-        <div className="flex items-center justify-center gap-2 text-ink-muted">
-          <WifiOff className="w-5 h-5" />
-          <span className="text-sm font-medium uppercase tracking-wider">Sem conexão</span>
-        </div>
+        <WifiOff className="w-5 h-5 mx-auto text-ink-muted" aria-hidden />
         <h1 className="text-2xl font-bold text-ink">Sem conexão</h1>
         <p className="text-sm text-ink-muted max-w-sm">
-          Os últimos dados carregados continuam disponíveis; reconecte para ver os mais recentes.
+          As telas já abertas continuam com os últimos dados.
         </p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3">
         {appTecnico && (
           <a href="/tecnico" className="inline-flex items-center justify-center gap-2 bg-acento hover:bg-acento-hover text-white px-5 py-3 rounded-lg text-sm font-semibold transition-colors touch-target">
-            <Wrench className="w-4 h-4" /> Abrir o app do técnico (funciona sem sinal)
+            <Wrench className="w-4 h-4" /> Abrir o app do colaborador
           </a>
         )}
         <button
@@ -49,7 +46,7 @@ export default function OfflinePage() {
           onClick={() => window.location.reload()}
           className="inline-flex items-center justify-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink px-5 py-3 rounded-lg text-sm font-semibold transition-colors touch-target"
         >
-          <RotateCw className="w-4 h-4" /> Tentar novamente
+          <RotateCw className="w-4 h-4" /> Tentar de novo
         </button>
       </div>
     </div>
