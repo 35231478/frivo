@@ -75,6 +75,7 @@ export function avisoMexidoNoFrivo(atualizadoEm: Date, importadoEm: Date): strin
 export interface ContratoNoFrivo {
   clienteId: string; tipo: string; status: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; dataInicio: string; dataFim: string | null; diaVencimento: number | null;
+  formaPagamento?: string | null; servicoId?: string | null; unidadeIds?: string[];
 }
 
 export interface ContratoDaPlanilha {
@@ -98,7 +99,9 @@ export function diferencasDoContrato(
   if (p.clienteId && p.clienteId !== f.clienteId) out.push("cliente: é outro CNPJ/CPF na planilha");
   if (p.tipo && p.tipo !== f.tipo) out.push(no("tipo", rotulo.tipo(f.tipo), rotulo.tipo(p.tipo)));
   if (p.situacao) {
-    const mesmo = p.situacao === f.status || (p.situacao === "ATIVO" && f.status === "SUSPENSO");
+    // A planilha tem três situações: Vencido sai como Encerrado e as demais em vigor, como Ativo
+    const mesmo = p.situacao === f.status || (p.situacao === "ENCERRADO" && f.status === "VENCIDO")
+      || (p.situacao === "ATIVO" && !["ENCERRADO", "VENCIDO", "CANCELADO"].includes(f.status));
     if (!mesmo) out.push(no("situação", rotulo.situacao(f.status), rotulo.situacao(p.situacao)));
   }
   if (p.valorMensal !== undefined && (f.valorMensal === null || Math.abs(p.valorMensal - f.valorMensal) >= 0.005))
@@ -110,6 +113,10 @@ export function diferencasDoContrato(
   if (p.dataFim && p.dataFim !== f.dataFim) out.push(no("fim", dataBr(f.dataFim), dataBr(p.dataFim)));
   return out;
 }
+
+/** A linha exportada que voltou editada, na planilha que só cadastra: as colunas mudadas e onde ajustar */
+export const msgMudouNaPlanilha = (quem: string, colunas: string[], tela: string) =>
+  `${quem} já está no Frivo e mudou na planilha: ${colunas.join(", ")}. A planilha não altera o que já existe: ajuste na tela ${tela} e retire a linha.`;
 
 export const msgContratoIgual = (numero: string) => `Já está no Frivo, igual (${numero}): nada a fazer.`;
 

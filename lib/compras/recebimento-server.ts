@@ -271,7 +271,7 @@ export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuar
       if (i.produtoId && entrou.has(i.produtoId)) {
         await movimentar({
           empresaId, produtoId: i.produtoId, operacao: "DEVOLUCAO_COMPRA", valor: Number(i.quantidade), usuarioId, custoUnitario: Number(i.custoUnitario), refId: rec.id,
-          bloquearNegativo: bloquear, data: entrou.get(i.produtoId), observacao: `Compra ${rec.pedido.numero} alterada · ${rec.pedido.fornecedor?.nome ?? ""}`.slice(0, 500),
+          bloquearNegativo: bloquear, data: entrou.get(i.produtoId), observacao: `Compra ${rec.pedido.numero} ${refaz ? "alterada" : "desfeita"} · ${rec.pedido.fornecedor?.nome ?? ""}`.slice(0, 500),
         }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroRecebimento(400, `${i.pedidoItem.descricao}: ${e.message}`) : e; });
       }
       await tx.pedidoCompraRecebimentoItem.update({ where: { id: i.id }, data: { quantidadeDevolvida: i.quantidade } });

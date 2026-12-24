@@ -382,6 +382,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Imprimir etiquetas | `app/(dashboard)/qrcodes/imprimir/page.tsx` | sim: “Nenhum equipamento com etiqueta nos locais escolhidos.” | sem pesquisa | página | página |
 | PMOC · Configurações | `components/pmoc/pmoc-config-botao.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC · Laudos | `components/pmoc/laudos-qualidade-ar.tsx` | sim: “Nenhum laudo registrado para este local.” | sem pesquisa | sim | sim |
+| PMOC · planos | `components/pmoc/pmoc-lote.tsx` | não se aplica: a janela abre com os planos marcados na lista | sem pesquisa | sim | sim |
 | PMOC | `app/(dashboard)/pmoc/page.tsx` | sim: “Nenhum PMOC cadastrado.” | sim | página | página |
 | PMOC e Novo PMOC · Acompanhamento | `components/pmoc/pmoc-acompanhamento.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · Ambientes | `components/pmoc/pmoc-ambientes.tsx` | sim: “Nenhum ambiente cadastrado neste plano.” | sem pesquisa | sim | sim |
@@ -390,6 +391,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · Histórico | `components/pmoc/pmoc-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · PMOC editor | `components/pmoc/pmoc-editor.tsx` | sim: “Nenhum equipamento neste PMOC.” | sem pesquisa | página | sim |
 | PMOC e Novo PMOC · PMOC futuras | `components/pmoc/pmoc-futuras.tsx` | não se aplica: o aviso só aparece com OS futura | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
+| PMOC e Novo PMOC · pmoc prorrogar | `components/pmoc/pmoc-prorrogar.tsx` | não se aplica: sem visita nova, a janela diz que nenhuma entra na agenda | sem pesquisa | página | não se aplica: a prévia que falha mostra o motivo na própria janela |
 | PMOC e Novo PMOC · Renovação | `components/pmoc/pmoc-renovar.tsx` | não se aplica: o plano renovado sempre tem item | sem pesquisa | sim | sim |
 | QR Codes | `app/(dashboard)/qrcodes/qrcodes-client.tsx` | sim: “Nenhum QR Code gerado.” | sim | página | página |
 | Tabela de preço · Clientes | `components/cadastros/editores/clientes-da-tabela.tsx` | sim: “Nenhum cliente para adicionar.” | sim | página | sim |

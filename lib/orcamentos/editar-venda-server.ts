@@ -64,7 +64,7 @@ async function lerFatos(db: Db, empresaId: string, id: string) {
     db.ordemServico.findFirst({ where: { empresaId, orcamentoOrigemId: id, status: { not: "CANCELADA" } }, select: { id: true, numero: true, status: true } }),
   ]);
   // O número digitado na fatura, sem nota do Frivo por trás, é de uma nota emitida fora: também conta
-  const daPrefeitura = new Set(nfse.map((x) => String(x.numero ?? "")));
+  const daPrefeitura = new Set([...nfse, ...nfe].map((x) => String(x.numero ?? "")));
   const notas = [
     ...[...nfse.filter((x) => NOTA_VIVA.includes(x.status)), ...nfe].map((x) => (x.numero == null ? "sem número" : String(x.numero))),
     ...fat.faturas.flatMap((f) => (f.nfNumero && !daPrefeitura.has(f.nfNumero) ? [f.nfNumero] : [])),

@@ -13,6 +13,7 @@ import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas, servicosDasLinhas } from "@/lib/financeiro/retencoes-server";
@@ -34,10 +35,11 @@ export type ContratoComCliente = Contrato & { cliente: Cliente };
 /**
  * Os contratos que a competência cobra: os ativos e o que saiu de Ativo (suspenso, encerrado...) e ainda tem a previsão
  * daquela competência em aberto: como no Conta Azul, a parcela atual fica quando o contrato para
- * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra.
+ * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra. O que trocou de repetição no meio da
+ * vigência vem como cobra neste mês (lib/contratos/troca-repeticao).
  */
 export async function contratosQueCobram(db: Db, empresaId: string, ano: number, mes: number) {
-  return db.contrato.findMany({
+  const contratos = await db.contrato.findMany({
     where: {
       empresaId,
       OR: [
@@ -51,6 +53,7 @@ export async function contratosQueCobram(db: Db, empresaId: string, ano: number,
     include: { cliente: true },
     orderBy: { numero: "asc" },
   });
+  return contratosNaCompetencia(db, contratos, ano, mes);
 }
 
 /**
@@ -486,8 +489,8 @@ async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<Result
         valorTotal, descontoValor, valorLiquido, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
         tokenPublico: crypto.randomUUID(),
         itens: {
-          create: itens.map((it) => ({
-            tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
+          create: itens.map((it, k) => ({
+            ...ret.itens[k], tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
             orcamentoId: it.orcamentoId ?? null, ordemServicoId: it.ordemServicoId ?? null, servicoId: it.servicoId ?? null, ordem: it.ordem,
             produtoId: it.produtoId ?? null, osItemId: it.osItemId ?? null,
           })),

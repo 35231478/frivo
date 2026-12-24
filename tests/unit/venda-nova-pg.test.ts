@@ -183,6 +183,26 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     expect(ct).toMatchObject({ ...CLASSIFICACAO, formaPagamento: "BOLETO", observacaoNota: "Contrato mensal", observacoesPagamento: "Boleto por e-mail" });
   });
 
+  it("venda recorrente: os itens que somam o valor da cobrança vão para o contrato; o pedido de compra do cliente não é desligado", async () => {
+    await prisma.cliente.update({ where: { id: "c1" }, data: { exigePcAntesNf: true } });
+    await prisma.servico.create({ data: { id: "sPrev", empresaId: "e1", nome: "Preventiva", codigo: "PREV01", categoria: "Manutenção" } });
+    const servicos = [{ ...BASE.servicos[0], catalogoId: "sPrev", descricao: "Preventiva mensal" }];
+    const gerar = async (d: object) => {
+      const r = await criar({ tipo: "PROPOSTA_CONTRATO", vigenciaMeses: 12, frequenciaContrato: "MENSAL", dataInicioContrato: "2027-01-01", diaFaturamento: 5, servicos, ...d });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      await aprovar(r.json.id);
+      expect((await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: r.json.id }, {})).status).toBeLessThan(300);
+      return prisma.contrato.findFirstOrThrow({ where: { origemOrcamentoId: r.json.id }, include: { itens: true } });
+    };
+    const igual = await gerar({ valorMensal: 1000 });
+    expect([igual.servicoId, Number(igual.valorMensal)]).toEqual(["sPrev", 1000]);
+    expect(igual.itens.map((i: any) => [i.servicoId, i.descricao, Number(i.quantidade), Number(i.valorUnitario)])).toEqual([["sPrev", "Preventiva mensal", 1, 1000]]);
+    const outro = await gerar({ valorMensal: 500 });
+    expect(outro.itens.map((i: any) => [i.servicoId, Number(i.valorUnitario)])).toEqual([[null, 500]]);
+    expect((await prisma.cliente.findUniqueOrThrow({ where: { id: "c1" } })).exigePcAntesNf).toBe(true);
+    await prisma.cliente.update({ where: { id: "c1" }, data: { exigePcAntesNf: false } });
+  });
+
   it("coluna Nota fiscal da lista: NFS-e da fatura e NF-e do orçamento; cancelada e de outra empresa não contam", async () => {
     const { notasDosOrcamentos } = await import("@/lib/orcamentos/notas-lista-server");
     const a = (await criar()).json.id, b = (await criar()).json.id;

@@ -1,8 +1,10 @@
+import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { respostaRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
@@ -66,10 +68,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const parsed = medicaoSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() },
-      { status: 400 }
-    );
+    return erroDeValidacao(parsed.error);
   }
   const data = parsed.data;
 
@@ -105,6 +104,11 @@ export async function POST(req: NextRequest) {
   const tokenPublico = crypto.randomUUID();
 
   const totais = calcularTotaisMedicao(data.itens, data.descontoValor, data.descontoPercent);
+
+  // As retenções que os serviços marcam, como na fatura da venda e do contrato: a nota sai com elas, e a conta a receber também
+  const ret = await retencoesHerdadas(empresaId, {
+    valorTotal: totais.valorTotal, valorLiquido: totais.valorLiquido, linhas: data.itens.map((i) => ({ ...i, valorTotal: Math.round(i.quantidade * i.valorUnitario * 100) / 100 })),
+  }, { clienteId: data.clienteId, contratoId: data.contratoId || null });
 
   // Enriquece itens com dados fiscais do serviço de catálogo, quando vinculado
   const servicoIds = data.itens.map((i) => i.servicoId).filter((x): x is string => !!x);
@@ -152,6 +156,7 @@ export async function POST(req: NextRequest) {
         descontoValor: data.descontoValor,
         descontoPercent: data.descontoPercent,
         valorLiquido: totais.valorLiquido,
+        ...ret.campos, valorRetencoes: ret.total,
         tokenPublico,
         itens: {
           create: data.itens.map((it, idx) => {
@@ -174,6 +179,7 @@ export async function POST(req: NextRequest) {
               aliquotaIR: it.aliquotaIR ?? f?.aliquotaIR ?? null,
               observacao: it.observacao ?? null,
               ordem: idx,
+              ...ret.itens[idx],
             };
           }),
         },

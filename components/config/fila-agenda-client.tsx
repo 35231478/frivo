@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,7 @@ export function FilaAgendaClient({ inicial, podeEditar }: { inicial: FilaDaAgend
           </div>
         </div>
       </div>
-      {msg && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-fila>{msg}</p>}
+      {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-fila>{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end">
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-fila>Salvar fila</Button>

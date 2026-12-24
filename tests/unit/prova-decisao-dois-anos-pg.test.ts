@@ -64,22 +64,27 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
 
   /* ───────── Margem ───────── */
 
+  /** O custo médio de cada produto, entrada por entrada, e o de cada saída do estoque: o médio na hora dela (o estorno vale o mesmo que a saída que ele desfaz) */
+  const CUSTO_MEDIO = `entrada AS (SELECT produto_id, data, quantidade AS q, custo_unitario AS c, saldo_apos - quantidade AS antes, row_number() OVER (PARTITION BY produto_id ORDER BY data) AS i
+        FROM movimentacoes_estoque WHERE empresa_id = '${E}' AND tipo = 'ENTRADA'),
+      medio AS (SELECT produto_id, data, i, c::numeric AS valor FROM entrada WHERE i = 1
+        UNION ALL SELECT e.produto_id, e.data, e.i, (greatest(e.antes, 0) * m.valor + e.q * e.c) / (greatest(e.antes, 0) + e.q) FROM medio m JOIN entrada e ON e.produto_id = m.produto_id AND e.i = m.i + 1),
+      saiu AS (SELECT s.id, s.produto_id, s.ref_id, round(-s.quantidade * (SELECT round(m.valor, 4) FROM medio m WHERE m.produto_id = s.produto_id AND m.data <= s.data ORDER BY m.data DESC LIMIT 1), 2) AS valor
+        FROM movimentacoes_estoque s WHERE s.empresa_id = '${E}' AND s.tipo = 'SAIDA' AND s.quantidade < 0),
+      saidas AS (SELECT m.produto_id, m.origem::text AS origem, m.ref_id AS os, (m.data - interval '3 hours')::date AS dia,
+          CASE WHEN m.quantidade < 0 THEN (SELECT valor FROM saiu WHERE id = m.id) ELSE -(SELECT valor FROM saiu WHERE ref_id = m.ref_id AND produto_id = m.produto_id) END AS valor
+        FROM movimentacoes_estoque m WHERE m.empresa_id = '${E}' AND m.tipo = 'SAIDA')`;
   /** Cada lançamento de margem, por SQL: tipo, dia, valor e a OS, a obra, o contrato e o cliente de quem ele é */
-  const LANCAMENTOS = `WITH ${QUEM}, ${HORAS}, ${custoPessoal(null)},
+  const LANCAMENTOS = `WITH RECURSIVE ${CUSTO_MEDIO}, ${QUEM}, ${HORAS}, ${custoPessoal(null)},
     hora AS (SELECT id, round(total / horas_mes, 2) AS custo FROM pessoal),
     ordem AS (SELECT o.id, o.contrato_id, o.cliente_id, o.orcamento_origem_id, (SELECT p.projeto_id FROM projeto_os p WHERE p.ordem_servico_id = o.id) AS obra FROM ordens_servico o WHERE o.empresa_id = '${E}'),
     conta AS (SELECT c.id, c.medicao_id, c.projeto_id, c.contrato_id, c.cliente_id, c.data_competencia::date AS dia, c.valor + COALESCE(m.valor_retencoes, 0) AS valor
       FROM contas_receber c LEFT JOIN medicoes m ON m.id = c.medicao_id WHERE c.empresa_id = '${E}' AND c.status <> 'CANCELADO' AND c.lancamento_id IS NULL),
     item AS (SELECT c.dia, i.valor_total AS valor, o.id AS os FROM conta c JOIN medicao_itens i ON i.medicao_id = c.medicao_id JOIN ordem o ON o.id = i.ordem_servico_id OR o.orcamento_origem_id = i.orcamento_id),
-    saida AS (SELECT m.ref_id AS os, (m.data - interval '3 hours')::date AS dia, m.quantidade AS q,
-        -- a saída vale o último custo de compra até ela; o estorno vale o mesmo que a saída que ele desfaz
-        (SELECT round(-s.quantidade * (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.produto_id = s.produto_id AND e.tipo = 'ENTRADA' AND e.data <= s.data ORDER BY e.data DESC LIMIT 1), 2)
-           FROM movimentacoes_estoque s WHERE s.ref_id = m.ref_id AND s.produto_id = m.produto_id AND s.quantidade < 0) AS valor
-      FROM movimentacoes_estoque m WHERE m.empresa_id = '${E}' AND m.origem = 'OS'),
     lanc AS (
       SELECT 'receita' AS tipo, c.dia, c.valor, NULL::text AS os, c.projeto_id AS obra, c.contrato_id AS contrato, c.cliente_id AS cliente FROM conta c
       UNION ALL SELECT 'receitaOs', i.dia, i.valor, i.os, o.obra, o.contrato_id, NULL FROM item i JOIN ordem o ON o.id = i.os
-      UNION ALL SELECT 'material', s.dia, CASE WHEN s.q < 0 THEN s.valor ELSE -s.valor END, s.os, o.obra, o.contrato_id, o.cliente_id FROM saida s JOIN ordem o ON o.id = s.os
+      UNION ALL SELECT 'material', s.dia, s.valor, s.os, o.obra, o.contrato_id, o.cliente_id FROM saidas s JOIN ordem o ON o.id = s.os WHERE s.origem = 'OS'
       UNION ALL SELECT 'maoDeObra', h.dia, round(h.h * x.custo, 2), h.os, o.obra, o.contrato_id, o.cliente_id FROM horas h JOIN quem q ON q.atividade_id = h.atividade_id JOIN hora x ON x.id = q.tecnico_id JOIN ordem o ON o.id = h.os
       UNION ALL SELECT CASE WHEN d.categoria = 'MATERIAL' THEN 'material' ELSE 'despesaCampo' END, d.data, d.valor, d.ordem_servico_id, o.obra, o.contrato_id, o.cliente_id
         FROM despesas_campo d JOIN ordem o ON o.id = d.ordem_servico_id WHERE d.status = 'APROVADA'
@@ -284,20 +289,18 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
 
   it("giro, curva ABC e estoque parado: consumo, saldo, estoque médio e valor de cada produto; a Posição tem o mesmo saldo e custo", async () => {
     const { giroDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
-    // O custo médio, entrada por entrada
-    const medio = new Map((await sql(`WITH RECURSIVE e AS (SELECT produto_id, quantidade AS q, custo_unitario AS c, saldo_apos - quantidade AS antes, row_number() OVER (PARTITION BY produto_id ORDER BY data) AS i
-        FROM movimentacoes_estoque WHERE empresa_id = '${E}' AND tipo = 'ENTRADA'),
-      m AS (SELECT produto_id, i, c::numeric AS medio FROM e WHERE i = 1 UNION ALL SELECT e.produto_id, e.i, (greatest(e.antes, 0) * m.medio + e.q * e.c) / (greatest(e.antes, 0) + e.q) FROM m JOIN e ON e.produto_id = m.produto_id AND e.i = m.i + 1)
-      SELECT DISTINCT ON (produto_id) produto_id, round(medio, 4) AS medio FROM m ORDER BY produto_id, i DESC`)).map((l) => [l.produto_id, Number(l.medio)]));
+    // O estoque vale pelo custo médio de hoje; o consumo, pelo da hora de cada saída
+    const medio = new Map((await sql(`WITH RECURSIVE ${CUSTO_MEDIO} SELECT DISTINCT ON (produto_id) produto_id, round(valor, 4) AS medio FROM medio ORDER BY produto_id, i DESC`)).map((l) => [l.produto_id, Number(l.medio)]));
     for (const p of PERIODOS) {
       const fim = p.ate < "2026-12-30" ? p.ate : "2026-12-30";
-      const fora = await sql(`WITH m AS (SELECT produto_id, (data - interval '3 hours')::date AS dia, tipo::text AS tipo, quantidade AS q FROM movimentacoes_estoque WHERE empresa_id = '${E}')
+      const fora = await sql(`WITH RECURSIVE ${CUSTO_MEDIO}, m AS (SELECT produto_id, (data - interval '3 hours')::date AS dia, tipo::text AS tipo, quantidade AS q FROM movimentacoes_estoque WHERE empresa_id = '${E}')
         SELECT p.id, COALESCE((SELECT sum(q) FROM m WHERE produto_id = p.id AND dia <= '${p.ate}'), 0) AS saldo, COALESCE((SELECT -sum(q) FROM m WHERE produto_id = p.id AND tipo = 'SAIDA' AND dia BETWEEN '${p.de}' AND '${p.ate}'), 0) AS consumo,
+          COALESCE((SELECT sum(valor) FROM saidas WHERE produto_id = p.id AND dia BETWEEN '${p.de}' AND '${p.ate}'), 0) AS consumido,
           (SELECT count(*) FROM m WHERE produto_id = p.id AND dia BETWEEN '${p.de}' AND '${p.ate}') AS movs,
           (SELECT round(avg(x.s), 3) FROM (SELECT d, COALESCE((SELECT sum(q) FROM m WHERE produto_id = p.id AND dia <= d), 0) AS s FROM generate_series('${p.de}'::date, '${fim}'::date, interval '1 day') d) x) AS medio
         FROM produtos p WHERE p.empresa_id = '${E}'`);
       const g = await giroDaEmpresa(E, p, HOJE);
-      const esperado = Object.fromEntries(fora.filter((l) => Number(l.movs) || Number(l.saldo)).map((l) => [l.id, { saldoFinal: Number(l.saldo), consumo: Number(l.consumo), estoqueMedio: Number(l.medio), valorEstoque: c2(Number(l.saldo) * medio.get(l.id)!), valorConsumo: c2(Math.max(0, Number(l.consumo)) * medio.get(l.id)!) }]).sort());
+      const esperado = Object.fromEntries(fora.filter((l) => Number(l.movs) || Number(l.saldo)).map((l) => [l.id, { saldoFinal: Number(l.saldo), consumo: Number(l.consumo), estoqueMedio: Number(l.medio), valorEstoque: c2(Number(l.saldo) * medio.get(l.id)!), valorConsumo: Number(l.consumo) > 0 ? Math.max(0, Number(l.consumido)) : 0 }]).sort());
       expect(Object.fromEntries(g.linhas.map((l) => [l.produtoId, { saldoFinal: l.saldoFinal, consumo: l.consumo, estoqueMedio: l.estoqueMedio, valorEstoque: l.valorEstoque, valorConsumo: l.valorConsumo }]).sort()), p.de).toEqual(esperado);
       // O parado: sem consumo no período
       expect(g.linhas.filter((l) => l.classe === "sem").map((l) => l.produtoId).sort()).toEqual(Object.entries<{ consumo: number }>(esperado as any).filter(([, l]) => l.consumo <= 0).map(([k]) => k).sort());

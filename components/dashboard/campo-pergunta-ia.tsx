@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Paperclip, Send } from "lucide-react";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { guardarEntradaIA } from "@/lib/ia/entrada-inicio";
 
 /** O campo do Frivo IA no Início (como no Field): a pergunta ou o documento seguem para a conversa */
@@ -10,6 +11,9 @@ export function CampoPerguntaIA({ podeAnexar, perguntas = [] }: { podeAnexar: bo
   const router = useRouter();
   const [texto, setTexto] = useState("");
   const arquivo = useRef<HTMLInputElement>(null);
+  const { somenteLeitura } = usePermissoes();
+  // Somente leitura (o contador): o servidor recusa a pergunta e o documento
+  if (somenteLeitura) return null;
   const abrir = (e: Parameters<typeof guardarEntradaIA>[0]) => { guardarEntradaIA(e); router.push("/frivo-ia"); };
   return (
     <div className="space-y-2">

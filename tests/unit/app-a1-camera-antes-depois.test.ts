@@ -136,7 +136,7 @@ describe("no aparelho: aplicadas na tela na hora (sem sinal)", () => {
     expect([x.equipamentos[0].feito, x.equipamentos[1].limpezaIniciadaEm]).toEqual([false, undefined]);
   });
 
-  it("recusadas pelo servidor: não valem na tela e não travam a atividade; a mudança de grupo entra depois de concluída, como a foto", () => {
+  it("recusadas pelo servidor: não valem na tela e não travam a atividade; a mudança de grupo e o início entram depois de concluída, como a foto", () => {
     for (const t of ["fotoMomento", "iniciarLimpeza"]) {
       expect(NAO_VALEM_RECUSADAS.has(t)).toBe(true);
       expect(NAO_TRAVAM.has(t)).toBe(true);
@@ -146,7 +146,7 @@ describe("no aparelho: aplicadas na tela na hora (sem sinal)", () => {
     const x = estadoDaAtividade(r, [opFila({ tipo: "fotoMomento", dados: { id: "f1", momento: "DEPOIS" } }, "erro"), opFila({ tipo: "iniciarLimpeza", equipamentoId: "q1" }, "erro")]);
     expect([x.equipamentos[0].fotos[0].momento, x.equipamentos[0].limpezaIniciadaEm]).toEqual(["ANTES", undefined]);
     expect(ENTRAM_DEPOIS_DE_CONCLUIDA.has("fotoMomento")).toBe(true);
-    expect(ENTRAM_DEPOIS_DE_CONCLUIDA.has("iniciarLimpeza")).toBe(false);
+    expect(ENTRAM_DEPOIS_DE_CONCLUIDA.has("iniciarLimpeza")).toBe(true);
     expect(esperaRecusada("fotoMomento", STATUS_JA_CONCLUIDA)).toBe(false);
     // a mudança de grupo espera a foto dela recusada (outra recusa qualquer da atividade)
     expect(esperaRecusada("fotoMomento")).toBe(true);

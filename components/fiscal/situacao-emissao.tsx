@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import { ROTULO_ESTADO_LINHA, type EstadoLinha } from "@/lib/nfse/cidade";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const TOM: Record<EstadoLinha, TomStatus> = {
   CONFIGURADO: "ok", DESCONFIGURADO: "previsto", RECUSADO: "atrasado", VENCIDO: "atrasado", VENCENDO: "atencao", EM_TESTE: "acento",
@@ -20,7 +20,7 @@ export function SituacaoEmissao({ s }: { s: SituacaoEmissaoTela }) {
         <span className="inline-flex items-center gap-1.5 font-medium text-ok-texto"><CheckCircle2 className="w-3.5 h-3.5" aria-hidden />{s.titulo}</span>
         {s.ambiente && <span data-ambiente-emissao>{s.ambiente}</span>}
         {s.certificadoAte && <span>Certificado A1: {s.certificadoAte.replace(/\.$/, "").toLowerCase()}</span>}
-        <Link href={s.hrefConfig} className="font-medium text-primary-700 hover:underline" data-abrir-dados-fiscais>Dados fiscais</Link>
+        <LinkSePode semAcesso={null} href={s.hrefConfig} className="font-medium text-primary-700 hover:underline" data-abrir-dados-fiscais>Dados fiscais</LinkSePode>
       </div>
     );
   }
@@ -41,7 +41,7 @@ export function SituacaoEmissao({ s }: { s: SituacaoEmissaoTela }) {
               {p.detalhe && <p className="text-xs text-ink-muted">{p.detalhe}</p>}
             </div>
             <StatusPill tom={TOM[p.estado]} className="justify-self-end shrink-0">{ROTULO_ESTADO_LINHA[p.estado]}</StatusPill>
-            <Link href={p.href} className="justify-self-end text-right text-xs font-medium text-primary-700 hover:underline sm:w-36 sm:shrink-0" data-acao-emissao={p.id}>{p.acao}</Link>
+            <LinkSePode semAcesso={null} href={p.href} className="justify-self-end text-right text-xs font-medium text-primary-700 hover:underline sm:w-36 sm:shrink-0" data-acao-emissao={p.id}>{p.acao}</LinkSePode>
           </li>
         ))}
       </ul>

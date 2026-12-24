@@ -9,6 +9,7 @@
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 import { ITENS_CONFIGURACOES, hrefSecaoConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
+import { abreTela } from "@/lib/navegacao/abre-tela";
 
 export interface TelaBusca {
   rotulo: string;
@@ -79,9 +80,12 @@ function pontos(rotulo: string, outros: readonly string[], q: string): number {
   return 1;
 }
 
-export interface QuemBuscaTela { permissoes: Permissoes | null | undefined; role?: string | null }
+export interface QuemBuscaTela { permissoes: Permissoes | null | undefined; role?: string | null; /** O contador: consulta, e as telas de Nova, Importar e Configurações não abrem */ somenteLeitura?: boolean }
+
+const abre = (href: string, quem: QuemBuscaTela) => abreTela(href, { permissoes: quem.permissoes, role: quem.role ?? undefined, somenteLeitura: quem.somenteLeitura });
 
 function podeVerTela(t: TelaBusca, quem: QuemBuscaTela, desligados: ModulosDesligados | null | undefined): boolean {
+  if (!abre(t.href, quem)) return false;
   const role = quem.role ?? undefined;
   const modulo = t.modulo ?? moduloDaRota(t.href);
   if (!modulo) return true;
@@ -99,7 +103,8 @@ export function telasDaBusca(q: string, quem: QuemBuscaTela, desligados: Modulos
     .map((t) => ({ id: t.href, rotulo: t.rotulo, detalhe: t.detalhe, href: t.href, p: pontos(t.rotulo, t.termos ?? [], q) }));
   const config = ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, quem.permissoes, role))
     .filter((i) => { const m = i.modulo ?? moduloDaRota(i.href.split("#")[0]); return !m || !permissaoDeModuloDesligado(desligados, m, i.acao ?? "visualizar"); })
-    .map((i) => ({ id: `config-${i.id}`, rotulo: i.label, detalhe: "Configurações", href: i.pagina ? i.href : hrefSecaoConfig(i.id), p: pontos(i.label, [i.dica, ...(i.termos ?? [])], q) }));
+    .map((i) => ({ id: `config-${i.id}`, rotulo: i.label, detalhe: "Configurações", href: i.pagina ? i.href : hrefSecaoConfig(i.id), p: pontos(i.label, [i.dica, ...(i.termos ?? [])], q) }))
+    .filter((t) => abre(t.href, quem));
   return [...menu, ...config]
     .filter((t) => t.p > 0)
     .sort((a, b) => b.p - a.p || a.rotulo.localeCompare(b.rotulo, "pt-BR"))

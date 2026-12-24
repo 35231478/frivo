@@ -4,11 +4,11 @@
  */
 import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
-import { cobertoPeloPlano, contarCobertos, pendenciasPublicacao } from "@/lib/pmoc";
+import { cobertoPeloPlano, contarCobertos, dataISO, pendenciasPublicacao } from "@/lib/pmoc";
 import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/pmoc-vigente-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
-import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { artQueCobre, artsDosContratos, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { definirArtDoContrato } from "@/lib/arts/art-server";
 
 export class ErroPublicar extends Error {
@@ -45,6 +45,14 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
     if (dadosRt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ rtNome: null }, { rtNome: "" }] }, data: dadosRt })).count;
     return { atualizados };
   });
+}
+
+/** O rascunho sem ART recebe a ART aberta do contrato, quando ela alcança a vigência do plano. O que ele já tem não é trocado */
+export async function completarArtPeloContrato(empresaId: string, id: string): Promise<void> {
+  const p = await prisma.pmoc.findFirst({ where: { id, empresaId, status: "RASCUNHO", ativo: true, OR: [{ artNumero: null }, { artNumero: "" }] }, select: { contratoId: true, dataInicio: true } });
+  if (!p?.contratoId) return;
+  const art = artQueCobre((await artsDosContratos(empresaId, [p.contratoId])).get(p.contratoId), dataISO(p.dataInicio)!);
+  if (art) await prisma.pmoc.updateMany({ where: { id, empresaId, status: "RASCUNHO" }, data: { artId: art.id, artNumero: art.numero } });
 }
 
 /** Publica um rascunho como está gravado e gera as OS do cronograma. Já publicado: responde igual, sem repetir nada */

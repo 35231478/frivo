@@ -7,6 +7,7 @@
  *    sinal e a fila subiu depois disso = o horário fica registrado, o cliente NÃO recebe aviso velho;
  *  - a mensagem é curta, com o nome da empresa, sem tom de assistente e sem emoji.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { z } from "zod";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { longeSchema } from "@/lib/tecnico/chegada-longe";
@@ -111,7 +112,7 @@ export const mesmoDia = (a: string | number | Date, b: string | number | Date) =
  * Brasília). Dia futuro não tem "Cheguei" nem "A caminho" no app (nem o servidor aceita); hoje e os dias passados
  * (atrasadas) seguem como sempre. Sem dia agendado: não é futuro.
  */
-export const ehDiaFuturo = (dia: string | null | undefined, agora: string | number | Date = Date.now()): boolean => !!dia && dia > chaveDiaBR(agora);
+export const ehDiaFuturo = (dia: string | null | undefined, agora: string | number | Date = agoraMs()): boolean => !!dia && dia > chaveDiaBR(agora);
 
 /** N4: o que a OS de dia futuro mostra no lugar do botão principal ("Agendada para sex, 12 dez") */
 export const textoAgendadaPara = (dia: string) => `Agendada para ${dataCurtaDaChave(dia).toLowerCase()}`;
@@ -150,7 +151,7 @@ export function avisosDepoisDe(avisos: AvisosTela | null | undefined, corte: str
 }
 
 /** O toque de HOJE deste evento (o de outro dia não conta: a atividade que continua pode avisar de novo). */
-export function avisoDoDia(avisos: AvisosTela | null | undefined, evento: EventoAviso, agora: number = Date.now()): AvisoTela | null {
+export function avisoDoDia(avisos: AvisosTela | null | undefined, evento: EventoAviso, agora: number = agoraMs()): AvisoTela | null {
   const a = avisos?.[evento];
   return a && mesmoDia(a.em, agora) ? a : null;
 }
@@ -160,11 +161,11 @@ export function avisoDoDia(avisos: AvisosTela | null | undefined, evento: Evento
  * dia, quando a visita é daquele dia ou de antes (chegou às 23:58, abriu o app às 00:02: segue no mesmo atendimento).
  * Reagendada depois da chegada, ou sem dia (a "não concluída"), a chegada antiga não vale.
  */
-export const chegadaVale = (em: string | number | Date, dia: string | null | undefined, agora: string | number | Date = Date.now()): boolean =>
+export const chegadaVale = (em: string | number | Date, dia: string | null | undefined, agora: string | number | Date = agoraMs()): boolean =>
   mesmoDia(em, agora) || (!!dia && chaveDiaBR(em) >= dia && chaveDiaBR(em) <= chaveDiaBR(agora));
 
 /** O "Cheguei" que ainda abre a OS: o de hoje ou o de um dia anterior que atravessou a meia-noite (`chegadaVale`) */
-export function chegadaAberta(avisos: AvisosTela | null | undefined, dia: string | null | undefined, agora: number = Date.now()): AvisoTela | null {
+export function chegadaAberta(avisos: AvisosTela | null | undefined, dia: string | null | undefined, agora: number = agoraMs()): AvisoTela | null {
   const a = avisos?.CHEGOU;
   return a && chegadaVale(a.em, dia, agora) ? a : null;
 }
@@ -175,7 +176,7 @@ export type TomAviso = "ok" | "espera" | "neutro";
  * O que o botão mostra depois do toque: o evento em cima e, embaixo, "avisado às 14:02" — ou o horário
  * com o motivo de o aviso não ter saído. `texto` junta os dois (leitor de tela).
  */
-export function rotuloAviso(evento: EventoAviso, a: AvisoTela, agora: number = Date.now(), /** "Avisar o cliente" ligado na empresa? */ avisa = true): { titulo: string; detalhe: string; texto: string; tom: TomAviso } {
+export function rotuloAviso(evento: EventoAviso, a: AvisoTela, agora: number = agoraMs(), /** "Avisar o cliente" ligado na empresa? */ avisa = true): { titulo: string; detalhe: string; texto: string; tom: TomAviso } {
   const titulo = ROTULO_EVENTO[evento];
   const hora = horaBR(a.em);
   const montar = (detalhe: string, tom: TomAviso) => ({ titulo, detalhe, texto: `${titulo} · ${detalhe}`, tom });

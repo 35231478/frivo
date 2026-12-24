@@ -189,7 +189,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Avançado", avancado: true,
         itens: [
           // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade
-          { id: "marcadores", cartao: { label: "Marcadores e classificações", dica: "As etiquetas da OS e o tipo de cada atividade, para filtrar as listas" }, href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
+          { id: "marcadores", cartao: { label: "Marcadores e classificações", dica: "As etiquetas da OS e o tipo de cada atividade, para filtrar as listas" }, href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas de OS, orçamentos e clientes, para filtrar as listas", termos: ["etiqueta", "tag", "marcador"] },
           { id: "classificacoes", juntoDe: "marcadores", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },

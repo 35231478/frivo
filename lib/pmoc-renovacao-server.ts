@@ -3,13 +3,15 @@
  * novo. As regras (o que vai, o que fica, para onde vai cada data) são as de lib/pmoc-renovacao.
  */
 import { prisma } from "@/lib/prisma";
-import { cobertoPeloPlano, dataBR, dataISO } from "@/lib/pmoc";
+import { cobertoPeloPlano, contarCobertos, dataBR, dataISO, efeitoDoContrato, hojeISO, pendenciasPublicacao } from "@/lib/pmoc";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { artQueCobre, artsDosContratos } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { paraData } from "@/lib/pmoc-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import {
   PREFIXO_RENOVACAO_GERADA, acaoRenovacaoGerada, acaoRenovadoDe, comReferencia, lerReferencia, nomeDaRenovacao, planejarRenovacao, resumoDoQueFoi, vigenciaProposta,
-  type ExecutorDaOrigem, type ItemDeOrigem, type OrigemRenovacao, type PlanoRenovacao, type RenovacaoInput, type Vigencia,
+  type ExecutorDaOrigem, type ItemDeOrigem, type LinhaDoLote, type OrigemRenovacao, type PlanoRenovacao, type RenovacaoInput, type SituacaoRenovacao, type Vigencia,
 } from "@/lib/pmoc-renovacao";
 
 /** Um item do cronograma de origem, com o que o diálogo mostra dele */
@@ -26,6 +28,10 @@ export interface PreviaRenovacao {
   ambientes: number;
   /** Renovações já geradas a partir deste plano que continuam ativas */
   renovacoes: { id: string; nome: string }[];
+  /** Equipamentos ativos dos locais do plano que não estão em nenhum plano em vigor ou por vir: entram se forem marcados */
+  novos: { id: string; rotulo: string; local: string }[];
+  /** O contrato ligado: até quando vai (null = sem contrato) */
+  contrato: { id: string; numero: string; fim: string | null; reajusteMes: number | null } | null;
 }
 
 const SELECT_EXECUTOR = {
@@ -36,12 +42,13 @@ const SELECT_EXECUTOR = {
 const SELECT_ORIGEM = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true,
   responsavelTecnicoId: true, rtNome: true, rtCrea: true, contratoId: true,
+  contrato: { select: { id: true, numero: true, dataFim: true, reajusteAtivo: true, reajusteMesAniversario: true } },
   tecnicoPadrao: SELECT_EXECUTOR.tecnico, equipePadrao: SELECT_EXECUTOR.equipe,
   ambientes: {
     orderBy: { criadoEm: "asc" },
     select: { nome: true, setor: true, areaM2: true, areaEstimada: true, ocupantesFixos: true, ocupantesFlutuantes: true, atividade: true, cargaTermicaBtuh: true },
   },
-  equipamentos: { select: { equipamento: { select: { id: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } } } } },
+  equipamentos: { select: { equipamento: { select: { id: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true, unidadeId: true, unidade: { select: { clienteId: true } } } } } },
   cronograma: {
     orderBy: { criadoEm: "asc" },
     select: {
@@ -83,6 +90,85 @@ async function carregarOrigem(pmocId: string, empresaId: string) {
   return { p, vigencia, itens, equipamentos, origem, executores };
 }
 
+/* ───────── o que entrou no local depois do plano ───────── */
+
+interface OrigemDosLocais { id: string; clienteId: string; unidades: string[] }
+const origemDosLocais = (p: { id: string; clienteId: string; unidadeId: string; equipamentos: { equipamento: { ativo: boolean; unidadeId: string; unidade: { clienteId: string } | null } }[] }): OrigemDosLocais => ({
+  id: p.id, clienteId: p.clienteId,
+  unidades: [...new Set([p.unidadeId, ...p.equipamentos.filter((v) => cobertoPeloPlano(v.equipamento, p.clienteId)).map((v) => v.equipamento.unidadeId)])],
+});
+
+/**
+ * Por plano: os equipamentos ativos dos locais dele que não estão em NENHUM plano ativo em vigor ou por vir (nem neste).
+ * Quem entrou no meio do ano e ficou de fora aparece na renovação em vez de ser esquecido por mais um ano.
+ */
+async function equipamentosSemPlano(empresaId: string, planos: OrigemDosLocais[], agora = new Date()): Promise<Map<string, { id: string; rotulo: string; local: string }[]>> {
+  const unidades = [...new Set(planos.flatMap((p) => p.unidades))];
+  const livres = unidades.length ? await prisma.equipamento.findMany({
+    where: {
+      empresaId, ativo: true, unidadeId: { in: unidades },
+      pmocs: { none: { pmoc: { empresaId, ativo: true, OR: [{ id: { in: planos.map((p) => p.id) } }, { dataExpiracao: { gte: paraData(hojeISO(agora)) } }] } } },
+    },
+    select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidadeId: true, unidade: { select: { nome: true, clienteId: true } } },
+    orderBy: [{ unidadeId: "asc" }, { patrimonio: "asc" }, { criadoEm: "asc" }],
+  }) : [];
+  return new Map(planos.map((p) => [p.id, livres.filter((e) => p.unidades.includes(e.unidadeId) && e.unidade?.clienteId === p.clienteId)
+    .map((e) => ({ id: e.id, rotulo: rotuloEquipamento(e), local: e.unidade!.nome }))]));
+}
+
+/* ───────── a ligação entre o plano e a renovação dele ───────── */
+
+export interface RenovacaoDoPlano { id: string; nome: string; status: SituacaoRenovacao }
+/** A renovação ativa de cada plano da empresa (a publicada na frente do rascunho). Sem `ids`, de todos os planos */
+export async function renovacoesDosPlanos(empresaId: string, ids?: string[]): Promise<Map<string, RenovacaoDoPlano>> {
+  const linhas = await prisma.pmocHistorico.findMany({
+    where: { acao: { startsWith: PREFIXO_RENOVACAO_GERADA }, pmoc: { empresaId }, ...(ids ? { pmocId: { in: ids } } : {}) },
+    select: { pmocId: true, detalhes: true }, orderBy: { criadoEm: "asc" },
+  });
+  const pares = linhas.flatMap((l) => { const para = lerReferencia(l.detalhes).pmocId; return para ? [{ de: l.pmocId, para }] : []; });
+  const saida = new Map<string, RenovacaoDoPlano>();
+  if (!pares.length) return saida;
+  const novos = new Map((await prisma.pmoc.findMany({ where: { id: { in: [...new Set(pares.map((x) => x.para))] }, empresaId, ativo: true }, select: { id: true, nome: true, status: true } })).map((p) => [p.id, p]));
+  for (const { de, para } of pares) {
+    const n = novos.get(para);
+    if (n && saida.get(de)?.status !== "PUBLICADO") saida.set(de, n as RenovacaoDoPlano);
+  }
+  return saida;
+}
+/** Os planos cuja próxima vigência já está publicada: não têm mais o que avisar */
+export const planosRenovadosEPublicados = async (empresaId: string): Promise<string[]> =>
+  [...(await renovacoesDosPlanos(empresaId))].filter(([, r]) => r.status === "PUBLICADO").map(([id]) => id);
+
+/** Os planos marcados na lista, com o que a janela "Renovar" e a "Publicar" mostram, na ordem de expiração */
+export async function previaDoLote(empresaId: string, ids: string[]): Promise<LinhaDoLote[]> {
+  const planos = await prisma.pmoc.findMany({
+    where: { id: { in: ids }, empresaId }, orderBy: [{ dataExpiracao: "asc" }, { nome: "asc" }],
+    select: {
+      id: true, nome: true, ativo: true, status: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true,
+      cliente: { select: { nome: true, nomeFantasia: true } },
+      contratoId: true, contrato: { select: { numero: true, status: true, dataFim: true } },
+      equipamentos: { select: { equipamento: { select: { ativo: true, unidadeId: true, unidade: { select: { clienteId: true } } } } } },
+    },
+  });
+  const [renovacoes, novos, arts] = await Promise.all([
+    renovacoesDosPlanos(empresaId, ids), equipamentosSemPlano(empresaId, planos.map(origemDosLocais)),
+    artsDosContratos(empresaId, planos.filter((p) => p.status === "RASCUNHO" && !p.artNumero?.trim()).flatMap((p) => (p.contratoId ? [p.contratoId] : []))),
+  ]);
+  return planos.map((p) => {
+    const vigencia = { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, nova = vigenciaProposta(vigencia.dataExpiracao);
+    const total = contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId), fim = dataISO(p.contrato?.dataFim);
+    const art = p.artNumero?.trim() || (p.contratoId && artQueCobre(arts.get(p.contratoId), vigencia.dataInicio)?.numero) || null;
+    return {
+      id: p.id, nome: p.nome, cliente: nomeExibido(p.cliente), ativo: p.ativo, status: p.status, contratoEncerrado: efeitoDoContrato(p.contrato) === "ENCERRADO",
+      vigencia, proposta: { nome: nomeDaRenovacao(p.nome, vigencia, nova), ...nova },
+      equipamentos: total, inativos: p.equipamentos.length - total, novos: novos.get(p.id)?.length ?? 0,
+      renovacao: renovacoes.get(p.id) ?? null,
+      contratoAte: p.contrato && fim && fim < nova.dataExpiracao ? { numero: p.contrato.numero, fim } : null,
+      faltam: p.status === "RASCUNHO" ? pendenciasPublicacao({ ...p, artNumero: art }, total) : [],
+    };
+  });
+}
+
 /** Planos ativos desta empresa já gerados como renovação deste (pela linha do histórico) */
 export async function renovacoesDoPlano(pmocId: string, empresaId: string): Promise<{ id: string; nome: string }[]> {
   const linhas = await prisma.pmocHistorico.findMany({ where: { pmocId, acao: { startsWith: PREFIXO_RENOVACAO_GERADA } }, select: { detalhes: true }, orderBy: { criadoEm: "asc" } });
@@ -96,6 +182,7 @@ export async function previaDaRenovacao(pmocId: string, empresaId: string): Prom
   const o = await carregarOrigem(pmocId, empresaId);
   if (!o) return null;
   const nova = vigenciaProposta(o.vigencia.dataExpiracao);
+  const c = o.p.contrato;
   return {
     pmoc: { id: o.p.id, nome: o.p.nome, ...o.vigencia },
     proposta: { nome: nomeDaRenovacao(o.p.nome, o.vigencia, nova), ...nova },
@@ -103,6 +190,8 @@ export async function previaDaRenovacao(pmocId: string, empresaId: string): Prom
     itens: o.itens.filter((i) => i.ativo),
     executores: o.executores, ambientes: o.p.ambientes.length,
     renovacoes: await renovacoesDoPlano(pmocId, empresaId),
+    novos: (await equipamentosSemPlano(empresaId, [origemDosLocais(o.p)])).get(pmocId) ?? [],
+    contrato: c && { id: c.id, numero: c.numero, fim: dataISO(c.dataFim), reajusteMes: c.reajusteAtivo ? c.reajusteMesAniversario : null },
   };
 }
 
@@ -118,6 +207,10 @@ export async function renovarPmoc(pmocId: string, ator: { empresaId: string; usu
   if (!o) return null;
   const nova: Vigencia = { dataInicio: d.dataInicio, dataExpiracao: d.dataExpiracao };
   const plano = planejarRenovacao(o.origem, nova);
+  // Só entra o que a prévia ofereceu: do mesmo cliente, de um local do plano e fora de outro plano
+  const pedidos = new Set(d.equipamentosNovos ?? []);
+  const entram = pedidos.size ? ((await equipamentosSemPlano(ator.empresaId, [origemDosLocais(o.p)], agora)).get(pmocId) ?? []).filter((e) => pedidos.has(e.id)).map((e) => e.id) : [];
+  plano.equipamentoIds.push(...entram);
   const doPlano = executorQueVai({ tecnico: o.p.tecnicoPadrao, equipe: o.p.equipePadrao });
   const doItem = new Map(o.p.cronograma.map((i) => [i.id, executorQueVai(i)]));
   const id = await prisma.$transaction(async (tx) => {
@@ -149,7 +242,7 @@ export async function renovarPmoc(pmocId: string, ator: { empresaId: string; usu
     }
     await registrarHistorico(tx, {
       pmocId: novo.id, usuarioId: ator.usuarioId, acao: acaoRenovadoDe(o.p.nome),
-      detalhes: comReferencia(`Vigência anterior: ${dataBR(o.vigencia.dataInicio)} a ${dataBR(o.vigencia.dataExpiracao)}. ${resumoDoQueFoi(plano, { ambientes: o.p.ambientes.length, executores: o.executores })}`, o.p.id),
+      detalhes: comReferencia(`Vigência anterior: ${dataBR(o.vigencia.dataInicio)} a ${dataBR(o.vigencia.dataExpiracao)}. ${resumoDoQueFoi(plano, { ambientes: o.p.ambientes.length, executores: o.executores })}${entram.length ? ` ${entram.length === 1 ? "Entrou 1 equipamento novo" : `Entraram ${entram.length} equipamentos novos`} do local.` : ""}`, o.p.id),
     });
     await registrarHistorico(tx, {
       pmocId: o.p.id, usuarioId: ator.usuarioId, acao: acaoRenovacaoGerada(d.nome),

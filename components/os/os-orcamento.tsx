@@ -28,6 +28,9 @@ import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
 import { confirmar } from "@/components/ui/avisos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { formatarQtd } from "@/lib/estoque/regras";
+import { textoQuantidade, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
+import { avisoQuantidadeDoItem } from "@/lib/os/quantidade-item";
 
 type Tipo = "SERVICO" | "PRODUTO";
 interface ItemOs {
@@ -69,7 +72,7 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onIrMovimentacoes, onMudou }: {
   /**
    * OS igual ao Field (parte 4): a aba Serviços e a aba Produtos mostram só o seu tipo, com o cabeçalho do Field
    * ("Serviços (n)" e o botão de adicionar), a lista vazia com o zero e o total no rodapé. Sem ele, a lista de antes.
@@ -77,6 +80,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   soTipo?: Tipo | null;
   /** Frente F (item 1): o contrato da OS; a tabela de preço dele vale no lugar da do cliente */
   contratoId?: string | null;
+  /** Leva à aba Movimentações, onde fica o material lançado em campo */
+  onIrMovimentacoes?: () => void;
   /** Gravou algo: a tela recarrega os dados (a outra aba abre com os itens novos, como a peça que veio do serviço) */
   onMudou?: () => void;
   /** "Cobrança à parte": materiais conferidos ainda não faturados */
@@ -253,6 +258,13 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const v = edicao ? valorDaLinha(edicao, regraMateriais) : null;
   const totalEdicao = v ? (edicao!.materiais?.length ? v.valorTotal : totalDoUnitario(quantidadeDaLinha(edicao!.quantidade || 0), edicao!.valorUnitario)) : 0;
 
+  // A quantidade com a unidade do produto (e a de uso, quando tem): "0,62 kg" sozinho não diz quantos metros são
+  const produtoPorId = useMemo(() => new Map(produtos.itens.map((p) => [p.id, p as ItemCadastro & ProdutoComUso])), [produtos.itens]);
+  const textoDaQuantidade = (q: number, produtoId?: string | null) => {
+    const p = produtoId ? produtoPorId.get(produtoId) : null;
+    return p ? textoQuantidade(q, p) : formatarQtd(q);
+  };
+
   // A aba do Field (Serviços ou Produtos): só os itens do tipo, com o total deles
   const visiveis = soTipo ? itens.filter((i) => (i.tipo ?? "SERVICO") === soTipo) : itens;
   const totalDoTipo = soTipo === "SERVICO" ? totalServicos : totalProdutos;
@@ -292,7 +304,13 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         <PrimeiraVez compacto frase="Nenhum item na OS." />
       )}
       {soTipo && visiveis.length === 0 && !edicao && !modo && (
-        <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."} acao={podeAdicionar && botaoAdicionar} data-itens-vazio />
+        <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "O material lançado em campo fica em Movimentações."} data-itens-vazio
+          acao={(podeAdicionar || (!servico && onIrMovimentacoes)) && (
+            <span className="flex flex-wrap items-center justify-center gap-2">
+              {podeAdicionar && botaoAdicionar}
+              {!servico && onIrMovimentacoes && <Button type="button" size="sm" variant="outline" onClick={onIrMovimentacoes} data-acao="ir-movimentacoes">Ver movimentações</Button>}
+            </span>
+          )} />
       )}
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
@@ -322,7 +340,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
                   {i.valorManual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto">Valor manual</span>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end shrink-0">
-                <span className="text-ink-muted tabular-nums"><span className="text-[10px] uppercase text-ink-subtle mr-1">Qtd</span>{" "}{num(i.quantidade)}</span>
+                <span className="text-ink-muted tabular-nums"><span className="text-[10px] uppercase text-ink-subtle mr-1">Qtd</span>{" "}<span data-qtd-item>{textoDaQuantidade(num(i.quantidade), i.produtoId)}</span></span>
                 <span className="text-ink-muted tabular-nums"><span className="text-[10px] uppercase text-ink-subtle mr-1">Unit.</span>{" "}{formatarMoeda(num(i.valorUnitario))}</span>
                 <span className="font-medium text-ink tabular-nums" data-total-item><span className="text-[10px] uppercase text-ink-subtle mr-1">Total</span>{" "}{formatarMoeda(num(i.valorTotal))}</span>
                 <span className="text-center">
@@ -417,6 +435,8 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
   podeAlterarPrecoTabela?: boolean;
 }) {
   const comMateriais = !!e.materiais?.length;
+  const produto = e.produtoId ? produtos.find((p) => p.id === e.produtoId) as (ItemCadastro & ProdutoComUso) | undefined : undefined;
+  const avisoDaQuantidade = avisoQuantidadeDoItem(e.quantidade, produto);
   // Preço de tabela: travado sem a permissão; com ela, alterado pede o motivo (lib/precos/trava-tabela)
   const precoTravado = e.origemPreco === "contrato" && !podeAlterarPrecoTabela;
   const pedeMotivo = !!e.pedeMotivo || itensComPrecoDeTabelaAlterado([e]).length > 0;
@@ -429,7 +449,7 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
         <FormField label="Descrição" required className="sm:col-span-3">
           <Input value={e.descricao} onChange={(ev) => patch({ descricao: ev.target.value })} placeholder="Item ou serviço" data-descricao-item />
         </FormField>
-        <FormField label="Quantidade"><CampoNumero valor={e.quantidade} onValor={(q) => patch({ quantidade: q })} data-quantidade-item className="!bg-white !border-surface-border !py-2" /></FormField>
+        <FormField label={produto ? `Quantidade (${produto.unidade || "un"})` : "Quantidade"} hint={avisoDaQuantidade ? <span data-aviso-quantidade>{avisoDaQuantidade}</span> : undefined}><CampoNumero valor={e.quantidade} onValor={(q) => patch({ quantidade: q })} data-quantidade-item className="!bg-white !border-surface-border !py-2" /></FormField>
         <FormField label={comMateriais ? "Unit. base (R$)" : "Valor unitário (R$)"} dica={comMateriais ? "Preço antes dos materiais. O total = base + materiais inclusos (digite o total para fixar um valor manual)." : undefined}>
           <CampoNumero valor={e.valorUnitario} casas={2} onValor={(u) => patch({ valorUnitario: u })} data-unitario-item className="!bg-white !border-surface-border !py-2"
             disabled={precoTravado} title={precoTravado ? "Preço da tabela do cliente: só quem tem a permissão Alterar preço de tabela muda" : undefined} />

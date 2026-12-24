@@ -55,8 +55,8 @@ export const CAMPOS: Record<Fonte, Campo[]> = {
     { id: "unitario", titulo: "Valor unitário", papel: "medida", tipo: "valor", conta: { razao: ["bruto", "quantidade"] }, ajuda: "Valor bruto dividido pela quantidade." },
     soma("bruto", "Valor bruto"), soma("desconto", "Desconto"), soma("liquido", "Valor líquido"),
     { id: "percentual", titulo: "% do total", papel: "medida", tipo: "percentual", conta: { parte: "liquido" } },
-    { id: "custoMedio", titulo: "Custo médio", papel: "medida", tipo: "valor", conta: { razao: ["custo", "comCusto"] }, ajuda: "O custo médio de hoje no estoque. Produto sem entrada com custo fica em branco." },
-    soma("custo", "Custo total", "Quantidade vezes o custo médio de hoje."),
+    { id: "custoMedio", titulo: "Custo médio", papel: "medida", tipo: "valor", conta: { razao: ["custo", "comCusto"] }, ajuda: "O custo médio do estoque quando o produto saiu ou, sem saída, no dia da venda. Produto sem entrada com custo fica em branco." },
+    soma("custo", "Custo total", "Quantidade vezes o custo médio da saída."),
     ...SITUACAO,
   ],
   compras: [

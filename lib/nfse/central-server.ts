@@ -9,7 +9,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EVENTO_VENDA, MSG_CANCELAR } from "@/lib/nfse/cancelamento";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
-import { LABEL_STATUS_NOTA, whereFalhaResolvida, type StatusNota } from "@/lib/nfse/nota";
+import { LABEL_STATUS_NOTA, statusVivo, whereFalhaResolvida, type StatusNota } from "@/lib/nfse/nota";
+import { FEDERAIS } from "@/lib/financeiro/impostos-notas";
+import { federaisDaNotaEmitida } from "@/lib/financeiro/impostos-notas-server";
+import { servicoUnico } from "@/lib/nfse/motivo";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
@@ -211,7 +214,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
   const n = await prisma.notaFiscal.findFirst({
     where: { id, empresaId },
     include: {
-      itens: { select: { descricao: true, quantidade: true, valorTotal: true, valorDesconto: true } },
+      itens: { select: { medicaoItemId: true, servicoId: true, descricao: true, quantidade: true, valorTotal: true, valorDesconto: true } },
       eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
       emitidaPor: { select: { nome: true } },
       medicao: { select: { id: true, numero: true, avulsa: true, contratoId: true } },
@@ -223,8 +226,12 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
   });
   if (!n) return null;
   if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, [n.id], agora);
+  // Nota viva: a fatura não muda mais depois dela, então a conta de agora é a que foi para a prefeitura
+  const federais = statusVivo(n.status) ? await federaisDaNotaEmitida(empresaId, n) : null;
   return {
     ...paraTela({ ...n, medicao: n.medicao, ordemServico: n.ordemServico }),
+    /** IR, PIS, COFINS, CSLL e INSS retidos na nota; null = nota sem fatura ou que não vale mais */
+    retencoes: federais && FEDERAIS.filter((f) => federais[f.chave] > 0).map((f) => ({ ...f, valor: federais[f.chave] })),
     codigoVerificacao: n.codigoVerificacao, protocolo: n.protocolo,
     codigoLc116: n.codigoLc116, codigoTributacao: n.codigoTributacao,
     aliquotaIss: n.aliquotaIss != null ? Number(n.aliquotaIss) : null, issRetido: n.issRetido,
@@ -234,6 +241,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     tomador: n.cliente,
     /** Frente F, item 3a: o atalho "Corrigir o cadastro do cliente" do motivo da falha */
     clienteId: n.clienteId,
+    servicoId: servicoUnico(n.itens),
     itens: n.itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), valorDesconto: Number(i.valorDesconto) })),
     eventos: n.eventos.map((e) => ({ tipo: e.tipo, status: e.status, mensagem: e.mensagem, criadoEm: e.criadoEm.toISOString(), usuario: e.usuario?.nome ?? null })),
   };

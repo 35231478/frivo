@@ -8,7 +8,9 @@
  *    "Encerrar sem concluir" (precisa voltar: o escritório reagenda, com o motivo). Item 15 (A26): antes de
  *    encerrar, o "Recado para a próxima equipe" (opcional), que vai pela fila junto.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useEffect, useState } from "react";
+import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { Bell, PauseCircle, PlayCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -44,8 +46,8 @@ export function motivosDoRetrato(r: Pick<RetratoAtividade, "motivosPausa">): Mot
 }
 
 function useMinuto() {
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const [agora, setAgora] = useState(agoraMs);
+  useEffect(() => { const t = setInterval(() => setAgora(agoraMs()), 30_000); return () => clearInterval(t); }, []);
   return agora;
 }
 
@@ -69,7 +71,7 @@ export function useRetomar(x: ExecucaoTela, registrar: Registrar) {
  * Na OS o "Retomar" é o botão principal do rodapé (`semRetomar`); no equipamento ele fica na faixa.
  */
 /** Quem está no app pode gravar a execução? Fora do ProvedorTecnico (peças soltas nos testes), pode. */
-function usePodeGravar(): boolean {
+export function usePodeGravar(): boolean {
   try { return useTecnico().usuario?.podeGravar !== false; } catch { return true; }
 }
 
@@ -123,7 +125,7 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
           <XCircle className="w-4 h-4" aria-hidden /> {ROTULO_ENCERRAR_SEM_CONCLUIR}
         </button>
       )}
-      {perguntando && <ModalEncerrarVisita motivo={p.motivo} onFechar={() => setPerguntando(false)} onEncerrar={(recado) => void encerrar(recado)} />}
+      {perguntando && <ModalEncerrarVisita atividadeId={atividadeId} motivo={p.motivo} onFechar={() => setPerguntando(false)} onEncerrar={(recado) => void encerrar(recado)} />}
     </section>
   );
 }
@@ -132,15 +134,18 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
  * "Encerrar a visita como não concluída?" — item 15 (A26): com o "Recado para a próxima equipe" (opcional, com Ditar).
  * Cancelar não grava nada; o recado vazio não vai.
  */
-function ModalEncerrarVisita({ motivo, onFechar, onEncerrar }: { motivo: string; onFechar: () => void; onEncerrar: (recado: string) => void }) {
+export function ModalEncerrarVisita({ atividadeId, motivo, onFechar: fechar, onEncerrar }: { atividadeId: string; motivo: string; onFechar: () => void; onEncerrar: (recado: string) => void }) {
   const [recado, setRecado] = useState("");
+  const guardado = useRascunhoGuardado({ chave: `encerrar:${atividadeId}`, campos: { recado }, preenchido: !!recado.trim(), restaurar: (c) => setRecado(c.recado) });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
   // g2-35: a pergunta curta; o motivo em texto simples
   return (
     <Modal aberto folha titulo="Encerrar a visita sem concluir?" onFechar={onFechar}>
       <div className="space-y-4" data-modal-encerrar-visita>
         <p className="text-sm text-ink" data-motivo-encerrar>{motivo.trim().replace(/\.+$/, "")}. O escritório reagenda.</p>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setRecado(""); guardado.dispensar(); }} />
         <CampoRecado valor={recado} onChange={setRecado} />
-        <button type="button" onClick={() => onEncerrar(recado)} data-confirmar-encerrar
+        <button type="button" onClick={() => { guardado.esquecer(); onEncerrar(recado); }} data-confirmar-encerrar
           className="w-full rounded-card bg-atrasado text-white py-4 text-base font-bold touch-target">Encerrar visita</button>
         <button type="button" onClick={onFechar} data-cancelar-encerrar className="w-full rounded-card border border-surface-border bg-white py-3 font-semibold text-ink touch-target">Cancelar</button>
       </div>
@@ -173,7 +178,7 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
  * O modal do motivo da pausa. Também serve à pergunta das OS simultâneas ("Pausar e iniciar esta?"): aí pausa a OUTRA
  * OS (só o id dela e os motivos da empresa) e `aoPausar` segue com o toque que esperava.
  */
-export function ModalPausar({ r, x, os, registrar, onFechar, aoPausar, textoSugerido }: {
+export function ModalPausar({ r, x, os, registrar, onFechar: fechar, aoPausar, textoSugerido }: {
   /** OS simultâneas: a OS que para, quando não é a da tela (o número vai no título) */ os?: string;
   r: Pick<RetratoAtividade, "motivosPausa" | "presentes">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
   aoPausar?: () => void;
@@ -186,6 +191,12 @@ export function ModalPausar({ r, x, os, registrar, onFechar, aoPausar, textoSuge
   const [foto, setFoto] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const problema = problemaDaPausa(escolhido, observacao);
+  // 24/12: o app fechado pelo sistema com a câmera da pausa aberta: o motivo, o texto e a foto voltam
+  const guardado = useRascunhoGuardado({
+    chave: `pausar:${x.atividade.id}`, campos: { motivoId: escolhido?.id ?? null, observacao, foto }, preenchido: !!foto || (!!observacao.trim() && observacao.trim() !== textoSugerido),
+    restaurar: (c) => { setEscolhido(motivos.find((m) => m.id === c.motivoId) ?? null); setObservacao(c.observacao); setFoto(c.foto); },
+  });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
   async function pausar() {
     if (problema || !escolhido) return;
     setGravando(true);
@@ -210,6 +221,7 @@ export function ModalPausar({ r, x, os, registrar, onFechar, aoPausar, textoSuge
     // g2-29: a folha de baixo, como o Concluir, o extra e o "Faltam N"
     <Modal aberto folha titulo={os ? `Pausar ${rotuloDaOs(os)}` : "Pausar atividade"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-pausar>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setEscolhido(null); setObservacao(""); setFoto(null); guardado.dispensar(); }} />
         <fieldset className="space-y-2">
           {/* 23/12: a atividade é uma só para a dupla; quem pausa precisa saber que o colega também para */}
           {juntos.length > 0 && <p className="text-base text-ink" data-pausa-da-equipe>A pausa vale também para {new Intl.ListFormat("pt-BR").format(juntos)}.</p>}

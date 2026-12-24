@@ -6,7 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/periodo";
-import { custosMedios } from "@/lib/estoque/custo";
+import { custoDoVendido } from "@/lib/estoque/custo-vendido-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { notasDeCompra } from "@/lib/financeiro/compras-relatorio-server";
 import { hrefDaCompra, itensDaNota } from "@/lib/financeiro/compras-detalhe";
@@ -90,8 +90,7 @@ async function fonteItensVenda(p: PedidoFonte): Promise<RegistrosDaFonte> {
   const periodo = lerPeriodoDaFonte(p);
   const { vendas, detalhes } = await vendasComDetalhe(p.empresaId, periodo, p.agora);
   const itens = await itensDasVendas(p.empresaId, vendas);
-  const produtos = [...new Set([...itens.values()].flat().map((i) => i.produtoId).filter((x): x is string => !!x))];
-  const custos = usuarioVeCustoDeCompra(p.quem) ? await custosMedios(p.empresaId, produtos) : new Map<string, number>();
+  const custo = usuarioVeCustoDeCompra(p.quem) ? await custoDoVendido(p.empresaId, [...itens.values()].flat()) : () => null;
   const registros: Registro[] = [];
   let semItens = 0, semItensValor = 0;
   const semCusto = new Set<string>();
@@ -101,14 +100,14 @@ async function fonteItensVenda(p: PedidoFonte): Promise<RegistrosDaFonte> {
     const d = detalhes.get(v.contaId), b = camposDaVenda(v, d);
     const descontos = descontosDaVenda(d?.desconto ?? 0, doDocumento);
     itensDaVenda(v, doDocumento).forEach((i, k) => {
-      const custoMedio = i.produtoId ? custos.get(i.produtoId) : undefined;
-      if (i.tipo === "produto" && custoMedio === undefined) semCusto.add(i.chave);
+      const custoMedio = custo(i, v.dia);
+      if (i.tipo === "produto" && custoMedio === null) semCusto.add(i.chave);
       registros.push({
         chave: `${v.contaId}|${k}`, href: b.href, ids: { ...b.ids, item: i.chave },
         v: {
           ...b.v, tipo: i.tipo === "produto" ? "Produto" : "Serviço", item: i.nome, quantidade: i.quantidade,
           liquido: i.valor, desconto: descontos[k] / 100, bruto: (cent(i.valor) + descontos[k]) / 100, ...valoresDaSituacao({ ...i.situacao }),
-          ...(custoMedio !== undefined && { custo: totalDaConta(i.quantidade, custoMedio), comCusto: i.quantidade }),
+          ...(custoMedio !== null && { custo: totalDaConta(i.quantidade, custoMedio), comCusto: i.quantidade }),
         },
       });
     });

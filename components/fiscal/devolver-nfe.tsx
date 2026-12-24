@@ -5,8 +5,8 @@
  * a pessoa diminui o que não voltou e informa o CFOP de entrada de cada item (o usual aparece ao lado). É nota de entrada, com número próprio. A venda, a cobrança e o estoque não mudam.
  * Só homologação (sandbox do PlugNotas).
  */
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import type { PropostaDevolucao } from "@/lib/nfe/devolucao-nfe-server";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { totalDaConta } from "@/lib/arredondar";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 const lerQtd = (t: string) => (t.trim() === "" ? 0 : numeroDigitado(t) ?? NaN);
@@ -87,7 +88,7 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
           <>
             {dados.pendencias.length > 0 && (
               <ul className="rounded-lg bg-atencao-claro text-atencao-texto text-sm px-3 py-2 space-y-1" data-pendencias-devolucao>
-                {dados.pendencias.map((p, i) => <li key={i}>{p.texto}{p.link && <> <Link href={p.link} className="font-semibold underline">{p.rotuloLink ?? "Abrir"}</Link></>}</li>)}
+                {dados.pendencias.map((p, i) => <li key={i}>{p.texto}{p.link && <> <LinkSePode semAcesso={null} href={p.link} className="font-semibold underline">{p.rotuloLink ?? "Abrir"}</LinkSePode></>}</li>)}
               </ul>
             )}
             <p className="text-sm text-ink">{dados.nota.cliente}</p>
@@ -124,7 +125,7 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
             <p className="text-xs text-ink-muted">A venda, a cobrança e o estoque não mudam.</p>
           </>
         )}
-        {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-devolucao>{erro}</div>}
+        {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-devolucao>{erro}</div>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onFechar} disabled={enviando}>Voltar</Button>
           <Button onClick={emitir} loading={enviando} disabled={!pronto} data-acao="emitir-devolucao">Emitir devolução</Button>

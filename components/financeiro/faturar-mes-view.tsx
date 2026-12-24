@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -58,7 +59,7 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
       <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
       <td className="py-2.5 pr-3">
         <span className="md:hidden block text-[11px] text-ink-muted" data-tipo-celular>{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</span>
-        <Link href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</Link>
+        <LinkSePode href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</LinkSePode>
         {linha.detalhe && <span className="text-ink-muted"> · {linha.detalhe}</span>}
         {linha.bloqueio && (
           <span className="md:ml-2 inline-flex align-middle" data-bloqueio>

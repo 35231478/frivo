@@ -1,5 +1,6 @@
 "use client";
 
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, CloudOff, Loader2, Plus, ScanLine, Search } from "lucide-react";
@@ -16,7 +17,7 @@ import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
 import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface Dados { nome?: string; numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; comAprovacao?: boolean; itens: ItemParaContar[] }
-export interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
+export interface ProdutoBusca { id: string; nome: string; codigo: CodigoVisto; gtin: string | null; unidade: string }
 
 const ler = <T,>(k: string, padrao: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : padrao; } catch { return padrao; } };
 const gravar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço: segue só na memória */ } };

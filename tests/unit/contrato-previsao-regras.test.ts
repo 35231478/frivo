@@ -82,6 +82,9 @@ describe("o que mudou na cobrança", () => {
     }
     expect(mudancasDaCobranca(base, { ...base, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 20 }).vencimento).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, ajusteFinsDeSemana: "ADIANTAR" }).vencimento).toBe(true);
+    // sem ajuste gravado é o mesmo que manter o dia: gravar "Manter" não mexe nos vencimentos
+    expect(mudancasDaCobranca({ ...base, ajusteFinsDeSemana: null }, { ...base, ajusteFinsDeSemana: "MANTER" }).vencimento).toBe(false);
+    expect(mudancasDaCobranca({ ...base, ajusteFinsDeSemana: null }, { ...base, ajusteFinsDeSemana: "ADIANTAR" }).vencimento).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataFim: null }).vigencia).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataInicio: d("2026-10-01") }).vigencia).toBe(true);
     expect(mudancasDaCobranca(base, { ...base, dataFim: d("2027-04-30") }).vigencia).toBe(false);

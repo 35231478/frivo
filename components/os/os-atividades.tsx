@@ -748,13 +748,14 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
   return (
     <div className={cn("bg-white border border-surface-border rounded-card overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        {/* 24/12: "Pausada" traz o motivo e o tempo e não cabe ao lado dos ícones: eles descem para a linha de baixo */}
+        <div className="flex flex-wrap items-center justify-between gap-2" data-topo-cartao-atividade>
+          <div className="flex items-center gap-2 max-w-full flex-wrap">
             {pausa
-              ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
+              ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" className="whitespace-normal" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
               : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{(ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[estado] ?? STATUS_LABELS[a.status]}</StatusPill>}
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
             {onCompartilhar && (
               <button type="button" onClick={() => onCompartilhar(a)} title="Compartilhar" aria-label="Compartilhar" data-compartilhar-atividade={a.id}
                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
