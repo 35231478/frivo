@@ -69,6 +69,7 @@ import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/p
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
+import { FaixaEsperandoSinal, useSalvarComSinal } from "@/components/orcamento/salvar-com-sinal";
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -698,8 +699,19 @@ function Formulario({
   };
 
   // Serviço do catálogo com composição (E3.2): materializa os materiais/peças com os preços deste cliente
+  // Sem sinal (24/12): os materiais do kit entram quando ele volta, e o salvar espera por eles (os metros a mais têm preço)
+  const semMateriais = useRef(new Map<string, [ItemTabela, CatalogoItem]>());
+  const materiaisACaminho = useRef<Promise<void> | null>(null);
+  function trazerMateriais() {
+    const faltam = [...semMateriais.current.values()].filter(([i]) => servicos.some((s) => s.id === i.id));
+    semMateriais.current.clear();
+    if (faltam.length) materiaisACaminho.current = Promise.all(faltam.map(([i, c]) => materializarServico(i, c))).then(() => { materiaisACaminho.current = null; });
+    return materiaisACaminho.current;
+  }
+  useEffect(() => { window.addEventListener("online", trazerMateriais); return () => window.removeEventListener("online", trazerMateriais); });
   async function materializarServico(item: ItemTabela, c: CatalogoItem) {
     if (!c.temMateriais) return;
+    if (navigator.onLine === false) { semMateriais.current.set(item.id, [item, c]); toast("Sem conexão: os materiais do serviço entram quando o sinal voltar.", "info"); return; }
     try {
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
@@ -711,7 +723,7 @@ function Formulario({
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
       const metros = d.metros ? { metrosLinha: medidos ?? d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
-    } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
+    } catch { semMateriais.current.set(item.id, [item, c]); toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
   const materializouSugeridos = useRef(!!r);
@@ -796,6 +808,14 @@ function Formulario({
 
   // O que vem depois de salvar: abrir o registro (padrão), a emissão da nota, a impressão ou outra venda em branco
   const depois = useRef<DepoisDeSalvar>(null);
+  // Sem sinal: o salvar espera e sai quando ele volta
+  const esperaSinal = useSalvarComSinal(idForm, depois);
+  const [salvarDepois, setSalvarDepois] = useState<{ seguinte: typeof depois.current } | null>(null);
+  useEffect(() => {
+    if (!salvarDepois || !idForm) return;
+    depois.current = salvarDepois.seguinte;
+    (document.getElementById(idForm) as HTMLFormElement | null)?.requestSubmit();
+  }, [salvarDepois, idForm]);
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const { current: seguinte } = depois;
@@ -931,6 +951,9 @@ function Formulario({
       });
     }
 
+    if (esperaSinal.esperar(seguinte)) return;
+    const materiais = trazerMateriais();
+    if (materiais) { await materiais; if (!semMateriais.current.size) setSalvarDepois({ seguinte }); return; }
     if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
@@ -1394,13 +1417,15 @@ function Formulario({
       <BlocoRecolhido titulo="Ordens de serviço vinculadas" aberto={ordensIds.length > 0} dado="os-vinculadas">{blocoOs}</BlocoRecolhido>
 
       {/* Como no Conta Azul: o Cancelar à esquerda, longe do Salvar */}
-      <RodapeTelaCheia fora={
+      <RodapeTelaCheia fora={<>
+        {esperaSinal.esperando && <FaixaEsperandoSinal />}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-4">
           <Button type="button" variant="secondary" onClick={() => (embutido ? embutido.onCancelar() : router.back())}>Cancelar</Button>
           {enviarPorEmail}
           {botoesSalvar}
         </div>
-      }>
+      </>}>
+        {esperaSinal.esperando && <FaixaEsperandoSinal />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-rodape-orcamento="tela-cheia">
           <div className="order-2 sm:order-1"><CancelarDaTela /></div>
           <div className="order-1 w-full sm:order-2 sm:ml-auto sm:w-auto">{enviarPorEmail}</div>

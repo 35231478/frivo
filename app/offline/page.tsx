@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { FrivoMark } from "@/components/layout/frivo-logo";
 import { WifiOff, RotateCw, Wrench } from "lucide-react";
+import { temRascunhoGuardado } from "@/lib/orcamentos/rascunho-aparelho";
 
 /** O app do técnico já foi guardado neste aparelho? (cópia da página no cache do service worker) */
 async function temAppTecnico(): Promise<boolean> {
@@ -16,6 +17,16 @@ async function temAppTecnico(): Promise<boolean> {
 
 export default function OfflinePage() {
   const [appTecnico, setAppTecnico] = useState(false);
+  const [orcamentoGuardado, setOrcamentoGuardado] = useState(false);
+  // O sinal voltou, ou a pessoa voltou para a tela com sinal: a página pedida abre sozinha
+  useEffect(() => {
+    setOrcamentoGuardado(temRascunhoGuardado());
+    const abrir = () => window.location.reload();
+    const naVista = () => { if (document.visibilityState === "visible" && navigator.onLine) abrir(); };
+    window.addEventListener("online", abrir);
+    document.addEventListener("visibilitychange", naVista);
+    return () => { window.removeEventListener("online", abrir); document.removeEventListener("visibilitychange", naVista); };
+  }, []);
   // O atalho do app instalado abre o sistema; sem sinal, quem usa o app do técnico vai direto para ele
   // (Meu dia e as OS do dia ficam no aparelho e funcionam sem internet)
   useEffect(() => {
@@ -32,8 +43,9 @@ export default function OfflinePage() {
         <WifiOff className="w-5 h-5 mx-auto text-ink-muted" aria-hidden />
         <h1 className="text-2xl font-bold text-ink">Sem conexão</h1>
         <p className="text-sm text-ink-muted max-w-sm">
-          As telas já abertas continuam com os últimos dados.
+          As telas já abertas continuam com os últimos dados. Esta abre quando o sinal voltar.
         </p>
+        {orcamentoGuardado && <p className="text-sm text-ink max-w-sm" data-orcamento-guardado>O orçamento em edição está guardado neste aparelho.</p>}
       </div>
       <div className="flex flex-col sm:flex-row gap-3">
         {appTecnico && (
