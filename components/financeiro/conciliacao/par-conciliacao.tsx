@@ -86,7 +86,8 @@ export interface ParConciliacaoProps {
  * rodapé) ou o Novo lançamento / Nova transferência (Completar informações no rodapé: o formulário inteiro).
  */
 export const ParConciliacao = memo(function ParConciliacao({
-  conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado, outroLado,
+  outroLado,
+  conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
   onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar,
 }: ParConciliacaoProps) {
   const entrada = tipoDaLinha(linha) === "ENTRADA";
