@@ -145,6 +145,8 @@ function LinhaSituacao({ rotulo, situacao, texto, dica, ...dados }: {
 /** Conferir os dados do cadastro (ou os de pagamento): só leitura, "Está tudo certo" ou "Avisar o escritório" */
 function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; situacao: SituacaoItem; aoFalhar?: () => void }) {
   const pa = usePrimeiroAcesso();
+  // Quem cadastra os colaboradores corrige a própria ficha, sem avisar ninguém
+  const ficha = useTecnico().usuario.escritorio?.ficha;
   const [linhas, setLinhas] = useState<{ rotulo: string; valor: string }[] | null>(null);
   const [temDados, setTemDados] = useState<boolean | null | undefined>(undefined);
   const [erro, setErro] = useState(false);
@@ -175,7 +177,8 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
     setGravando(false);
     if (e) { setMsg(e); return; }
     setAvisando(false); setTexto("");
-    toast(resultado === "AVISOU" ? "Aviso enviado ao escritório pelo chat." : "Conferido.");
+    // Conferido: a tela seguinte já responde (o aviso cobria o título dela)
+    if (resultado === "AVISOU") toast("Aviso enviado ao escritório pelo chat.");
   }
 
   const carregado = item === "DADOS" ? !!linhas : temDados !== undefined;
@@ -202,11 +205,13 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
             <button type="button" onClick={() => void gravar("CONFERIDO")} disabled={gravando} className={BOTAO_PRINCIPAL} data-esta-certo>Está tudo certo</button>
           )}
           {/* Varredura g1-33: sem dados de Pix, o recado já é sabido: envia na hora, sem o campo para digitar */}
-          <button type="button" onClick={() => (semDadosPix ? void gravar("AVISOU", MSG_SEM_PIX) : setAvisando(true))} disabled={gravando}
+          {ficha && item === "DADOS" ? (
+            <a href={ficha} className={BOTAO_SECUNDARIO} data-corrigir-na-ficha>Editar na ficha</a>
+          ) : <button type="button" onClick={() => (semDadosPix ? void gravar("AVISOU", MSG_SEM_PIX) : setAvisando(true))} disabled={gravando}
             className={semDadosPix ? BOTAO_PRINCIPAL : BOTAO_SECUNDARIO} data-avisar-escritorio>
             {semDadosPix && gravando && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
             Avisar o escritório
-          </button>
+          </button>}
         </div>
       )}
       {avisando && (

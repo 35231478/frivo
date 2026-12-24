@@ -11,8 +11,8 @@ import type { LinhaEstoque } from "@/lib/estoque/servidor";
 import { PADRAO_MATERIAIS_CAMPO } from "@/lib/config/padroes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const rota = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ ...rota, back: () => {}, prefetch: () => {} }), usePathname: () => "/estoque", useSearchParams: () => new URLSearchParams() }));
+const rota = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), busca: "" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ ...rota, back: () => {}, prefetch: () => {} }), usePathname: () => "/estoque", useSearchParams: () => new URLSearchParams(rota.busca) }));
 const avisos = vi.hoisted(() => [] as string[]);
 vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<typeof import("@/components/ui/avisos")>()), toast: (m: string) => { avisos.push(m); } }));
 vi.mock("@/components/providers/permissoes-provider", () => ({ usePermissoes: () => ({ pode: () => true, somenteLeitura: false }) }));
@@ -47,9 +47,11 @@ async function abrir(extra: Partial<ListaEstoqueProps> = {}) {
   await esperar();
 }
 beforeEach(() => {
-  avisos.length = 0; enviados.length = 0; Object.values(rota).forEach((f) => f.mockClear()); resposta = { status: 200, corpo: { produtos: 1 } };
+  avisos.length = 0; enviados.length = 0; rota.busca = ""; [rota.push, rota.refresh, rota.replace].forEach((f) => f.mockClear()); resposta = { status: 200, corpo: { produtos: 1 } };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     if (init.method === "POST") { enviados.push({ url, corpo: JSON.parse(String(init.body)) }); return new Response(JSON.stringify(resposta.corpo), { status: resposta.status }); }
+    if (url.endsWith("/personalizados/p1") && !init.method) return new Response(JSON.stringify({ personalizado: { id: "p1", nome: "Estoque do depósito", periodoAtual: false, podeAlterar: true } }));
+    if (init.method) enviados.push({ url, metodo: init.method, corpo: init.body ? JSON.parse(String(init.body)) : null });
     return new Response("{}", { status: 200 });
   }));
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
@@ -131,4 +133,30 @@ describe("Situação de estoque", () => {
 
 it("Bloquear saída sem estoque é gravada com as outras opções da tela", () => {
   expect(PADRAO_MATERIAIS_CAMPO).toHaveProperty("bloquearEstoqueNegativo", false);
+});
+
+describe("Posição de estoque, o relatório", () => {
+  it("Posição de estoque: Editar ao lado do título, com Salvar, Excluir e Fechar edição; a Situação de estoque não tem", async () => {
+    await abrir();
+    expect($("[data-editar-relatorio]")).toBeNull();
+    rota.busca = "voltar=relatorios&aba=todos";
+    await abrir({ deRelatorios: true });
+    expect($("h1")!.textContent).toContain("Posição de estoque");
+    await clicar($("[data-editar-relatorio]"));
+    expect([...document.querySelectorAll("[data-barra-edicao] button")].map((b) => b.textContent!.trim())).toEqual(["Fechar edição", "Salvar"]);
+    // Os filtros continuam à mão durante a edição
+    expect($("[data-abas-estoque]")!.closest("[inert]")).toBeNull();
+    await clicar($("[data-fechar-edicao]"));
+    expect([$("[data-barra-edicao]"), !!$("[data-editar-relatorio]")]).toEqual([null, true]);
+  });
+
+  it("Posição de estoque aberta por um personalizado: mostra o nome, e Salvar grava os filtros de agora nele", async () => {
+    rota.busca = "voltar=relatorios&personalizado=p1&editar=1";
+    window.history.replaceState(null, "", "/estoque?voltar=relatorios&personalizado=p1&editar=1&situacao=abaixo");
+    await abrir({ deRelatorios: true });
+    expect($("[data-personalizado-aberto]")!.textContent).toBe("Personalizado: Estoque do depósito");
+    await clicar($("[data-salvar-aberto]"));
+    expect(enviados).toEqual([{ url: "/api/financeiro/relatorios/personalizados/p1", metodo: "PATCH", corpo: { url: "/estoque?voltar=relatorios&situacao=abaixo", periodoAtual: false } }]);
+    expect($("[data-barra-edicao]")).toBeNull();
+  });
 });

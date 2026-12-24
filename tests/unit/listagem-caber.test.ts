@@ -3,7 +3,7 @@
  * da largura disponível.
  */
 import { describe, expect, it } from "vitest";
-import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna } from "@/lib/listagem/caber";
+import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna, folgaParaQuemCorta, pisoMedidoDoTitulo, sobraParaQuemCorta } from "@/lib/listagem/caber";
 
 const COLUNAS = [
   { id: "numero", largura: 176 },
@@ -130,5 +130,86 @@ describe("ordemDeSaida: o corte automático vale para todas as listas (pedido do
 
   it("fixa, obrigatória e sem título nunca saem", () => {
     expect(ordem([{ id: "a" }, { id: "b", fixa: true }, { id: "c", obrigatoria: true, sai: 1 }, { id: "d", semTitulo: true }])).toEqual([]);
+  });
+});
+
+describe("folgaParaQuemCorta: a coluna com folga cede para a que corta (24/12)", () => {
+  const soma = (cs: { id: string; largura: number }[], n: Map<string, number>) => cs.reduce((s, c) => s + (n.get(c.id) ?? c.largura), 0);
+  // Contas a receber em 1366: o Resumo corta com a Situação e a Forma sobrando
+  const receber = [
+    { id: "vencimento", largura: 110, natural: 86, piso: 110 },
+    { id: "resumo", largura: 220, natural: 420, piso: 160 },
+    { id: "situacao", largura: 136, natural: 78, piso: 96 },
+    { id: "forma", largura: 184, natural: 60, piso: 104 },
+  ];
+  it("a folga vai inteira para a que corta, e a soma não muda", () => {
+    const n = folgaParaQuemCorta(receber);
+    expect(n.get("situacao")).toBe(96); expect(n.get("forma")).toBe(104);
+    expect(n.get("resumo")).toBe(220 + 40 + 80);
+    expect(n.has("vencimento")).toBe(false);
+    expect(soma(receber, n)).toBe(soma(receber, new Map()));
+  });
+  it("sobra mais do que falta: ninguém recebe além do que pede, e cada uma cede na proporção da folga", () => {
+    const cs = receber.map((c) => (c.id === "resumo" ? { ...c, natural: 250 } : c));
+    const n = folgaParaQuemCorta(cs);
+    expect(n.get("resumo")).toBe(250); expect(n.get("situacao")).toBe(126); expect(n.get("forma")).toBe(164);
+    expect(soma(cs, n)).toBe(soma(cs, new Map()));
+  });
+  it("a coluna mais estreita que o próprio título recebe antes da que só corta o conteúdo", () => {
+    // Contas a receber em 1280, com a ⓘ no título: Recebimento pede 140 e o Resumo ficava com quase toda a folga
+    const cs = [...receber, { id: "recebimento", largura: 118, natural: 140, piso: 140 }];
+    const n = folgaParaQuemCorta(cs);
+    expect(n.get("recebimento")).toBe(140); expect(n.get("resumo")).toBe(220 + 40 + 80 - 22);
+    expect(soma(cs, n)).toBe(soma(cs, new Map()));
+  });
+  it("a que a pessoa ajustou não cede nem recebe", () => {
+    const n = folgaParaQuemCorta(receber.map((c) => (c.id === "forma" ? { ...c, parada: true } : c)));
+    expect(n.has("forma")).toBe(false); expect(n.get("resumo")).toBe(260);
+    expect(folgaParaQuemCorta(receber.map((c) => (c.id === "resumo" ? { ...c, parada: true } : c))).size).toBe(0);
+  });
+  it("nada cortado, ou sem folga: nada muda", () => {
+    expect(folgaParaQuemCorta(receber.map((c) => ({ ...c, natural: 50 }))).size).toBe(0);
+    expect(folgaParaQuemCorta(receber.map((c) => ({ ...c, natural: 900 }))).size).toBe(0);
+  });
+  it("a soma fecha com qualquer arredondamento", () => {
+    for (let k = 1; k < 60; k++) {
+      const cs = [7, 13, 29, 41, 3].map((x, i) => ({ id: `c${i}`, largura: 90 + ((x * k) % 57), natural: 80 + ((x * k * 5) % 91), piso: 60 }));
+      const n = folgaParaQuemCorta(cs);
+      expect(soma(cs, n)).toBe(soma(cs, new Map()));
+      for (const c of cs) { const l = n.get(c.id) ?? c.largura; expect(l).toBeGreaterThanOrEqual(Math.min(c.largura, Math.max(c.natural, c.piso))); expect(l).toBeLessThanOrEqual(Math.max(c.largura, c.natural)); }
+    }
+  });
+});
+
+describe("o piso do título medido na tela (24/12)", () => {
+  // A célula com 40 px de seta e respiro e 10 px por letra
+  const medir = (t: string) => ({ linha: 40 + t.length * 10, palavra: 40 + Math.max(...t.split(" ").map((p) => p.length)) * 10 });
+  it("uma ou duas palavras: a mais longa, inteira", () => {
+    for (const t of ["Recebimento", "Total (R$)"]) { const m = medir(t); expect(pisoMedidoDoTitulo(t, m.linha, m.palavra)).toBe(m.palavra); }
+  });
+  it("três ou mais: a melhor quebra em duas linhas, nunca abaixo da palavra mais longa", () => {
+    const m = medir("Forma de recebimento");
+    expect(pisoMedidoDoTitulo("Forma de recebimento", m.linha, m.palavra)).toBe(m.palavra + 4); // "Forma de" / "recebimento"
+    const c = medir("Data de pagto em dia");
+    expect(pisoMedidoDoTitulo("Data de pagto em dia", c.linha, c.palavra)).toBe(40 + 12 * 10 + 4); // "Data de" / "pagto em dia"
+  });
+});
+
+describe("largura real: a sobra vai antes para quem corta (24/12)", () => {
+  const os = [{ id: "sel", largura: 56, natural: 90, parada: true }, { id: "cliente", largura: 260, natural: 210 }, { id: "equipe", largura: 170, natural: 230 }, { id: "status", largura: 150, natural: 170 }];
+  const total = os.reduce((s, c) => s + c.largura, 0);
+  it("cada uma recebe o que falta, o resto fica com a que cresce e ninguém encolhe", () => {
+    expect([...sobraParaQuemCorta(os, "cliente", total + 100)]).toEqual([["equipe", 230], ["status", 170], ["cliente", 280]]);
+  });
+  it("sobra menor do que o que falta: na proporção, e a soma fecha", () => {
+    const n = sobraParaQuemCorta(os, "cliente", total + 41);
+    expect(n.has("sel")).toBe(false);
+    for (const c of os) expect(n.get(c.id) ?? c.largura).toBeGreaterThanOrEqual(c.largura);
+    expect(os.reduce((s, c) => s + (n.get(c.id) ?? c.largura), 0)).toBe(total + 41);
+  });
+  it("sem sobra, sem nada cortado ou sem medida: vazio", () => {
+    expect(sobraParaQuemCorta(os, "cliente", total).size).toBe(0);
+    expect(sobraParaQuemCorta(os.map((c) => ({ ...c, natural: 10 })), "cliente", 2000).size).toBe(0);
+    expect(sobraParaQuemCorta(os, "cliente", 0).size).toBe(0);
   });
 });

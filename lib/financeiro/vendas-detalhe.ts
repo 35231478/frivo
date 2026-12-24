@@ -154,6 +154,9 @@ export interface ItemBruto {
   quantidade: number;
   /** O valor do item no documento (só para a proporção) */
   valorTotal: number;
+  /** O desconto do item e o que o cliente paga por ele (desconto-itens.ts); sem eles, o desconto é na proporção de todos */
+  desconto?: number;
+  liquido?: number;
   /** O produto do cadastro (o custo médio) */
   produtoId?: string;
 }
@@ -182,10 +185,20 @@ export function repartir(total: number, pesos: readonly number[]): number[] {
   return base;
 }
 
+/**
+ * A quantidade de um item na fatura cobrada em mais de uma conta (vários contratos juntos): cada conta leva a parte
+ * dela, pelo valor, e a soma das contas é a quantidade da fatura, sem sobra de centésimo.
+ */
+export function quantidadeDaConta(quantidade: number, contas: readonly { id: string; valor: number }[], contaId: string): number {
+  const k = contas.findIndex((c) => c.id === contaId);
+  return k < 0 ? quantidade : repartir(cent(quantidade), contas.map((c) => cent(c.valor)))[k] / 100;
+}
+
 /** Os itens de uma venda com a parte do valor e da situação de cada um (a soma é a venda) */
 export function itensDaVenda(v: Venda, itens: readonly ItemBruto[]): ItemVendido[] {
   if (!itens.length) return [];
-  const pesos = itens.map((i) => cent(i.valorTotal));
+  // Pelo líquido de cada um: o desconto só dos produtos não tira valor dos serviços
+  const pesos = itens.map((i) => cent(i.liquido ?? i.valorTotal));
   const s = sit(v);
   const valores = repartir(cent(v.valor), pesos);
   const rec = repartir(cent(s.recebido), pesos), abe = repartir(cent(s.aberto), pesos);
@@ -194,6 +207,12 @@ export function itensDaVenda(v: Venda, itens: readonly ItemBruto[]): ItemVendido
     ...i, contaId: v.contaId, clienteId: v.clienteId, valor: valores[k] / 100,
     situacao: { recebido: rec[k] / 100, aberto: abe[k] / 100, vencido: ven[k] / 100, perda: per[k] / 100 },
   }));
+}
+
+/** O desconto da venda, em centavos, nos itens a que ele pertence; sem o desconto por item, na proporção do valor */
+export function descontosDaVenda(desconto: number, itens: readonly ItemBruto[]): number[] {
+  const deles = itens.map((i) => cent(i.desconto ?? 0));
+  return repartir(cent(desconto), deles.some((d) => d > 0) ? deles : itens.map((i) => cent(i.valorTotal)));
 }
 
 export interface LinhaItemVendido {

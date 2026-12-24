@@ -182,12 +182,28 @@ describe("diálogo Renovar", () => {
     await clicar($("[data-chave-reajustar] [role='switch']"));
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toHaveLength(0); // falta o percentual
-    expect(txt($("[data-chave-reajustar]"))).toContain("Informe um percentual maior que zero");
+    expect(txt($("[data-chave-reajustar]"))).toContain("Informe um percentual entre -99,99 e 99,99");
     await digitar($("[data-renovar-percentual]"), "7,5");
     expect(txt($("[data-valor-reajustado]"))).toBe("Valor: R$ 1.000,00 → R$ 1.075,00");
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: { indice: "PERCENTUAL_FIXO", percentual: 7.5, valorEsperado: 1000 } } }]);
     expect(ctx.toasts.map((t) => t[0])).toContain("Reajuste de 7,5% aplicado: R$ 1.000,00 → R$ 1.075,00.");
+  });
+
+  it("contrato por índice, sem percentual combinado: a gaveta abre no índice dele, diz o aniversário que espera e traz o acumulado", async () => {
+    stubFetch((c) => c.url.includes("/indice?") ? [200, { percentual: 4.5, de: { ano: 2026, mes: 5 }, ate: { ano: 2027, mes: 4 } }] : [200, { ok: true, reajuste: null }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ indice: "IPCA", aniversarioPendente: "mai/2027", valor: { mensal: 1500, itens: [], desconto: { tipo: null, valor: null } } }) as any }));
+    await clicar($("[data-renovar-contrato]"));
+    const chave = $("[data-chave-reajustar] [role='switch']")!;
+    expect(chave.getAttribute("aria-checked")).toBe("false");
+    expect(txt($("[data-chave-reajustar]"))).toContain("Pendente: aniversário de mai/2027, sem percentual");
+    await clicar(chave);
+    expect(($("[data-renovar-indice]") as HTMLSelectElement).value).toBe("IPCA");
+    expect(($("[data-renovar-percentual]") as HTMLInputElement).value).toBe("4,5");
+    expect(txt($("[data-valor-reajustado]"))).toBe("Valor: R$ 1.500,00 → R$ 1.567,50");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas.at(-1)!.corpo.reajuste).toEqual({ indice: "IPCA", percentual: 4.5, valorEsperado: 1500 });
   });
 
   it("cada chave vale sozinha: só Reajustar vai para o reajuste (o previsto trocado vira o percentual digitado); as duas desligadas, nada", async () => {

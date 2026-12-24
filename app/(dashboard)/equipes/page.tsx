@@ -35,8 +35,9 @@ export default async function EquipesPage({ searchParams }: { searchParams: Prom
       },
     }),
     prisma.equipe.count({ where }),
-    prisma.equipe.count({ where: { empresaId, status: "ATIVA" } }),
-    prisma.equipe.count({ where: { empresaId, status: { not: "ATIVA" } } }),
+    // Os números da faixa: a mesma pesquisa da lista, em cada situação
+    prisma.equipe.count({ where: whereEquipes(empresaId, { ...f, status: "ativa" }) }),
+    prisma.equipe.count({ where: whereEquipes(empresaId, { ...f, status: "inativa" }) }),
   ]);
   const fotos = await fotosDasEquipes(equipes.map((e) => e.id));
   const itens: EquipeLinha[] = equipes.map((e) => ({

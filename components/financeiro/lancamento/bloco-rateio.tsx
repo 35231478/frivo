@@ -13,8 +13,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import type { TipoCategoria } from "@/lib/financeiro/plano-categorias";
 import {
-  MIN_LINHAS_RATEIO, ajustarCentros, centroUnico, comCentroUnico, linhaVazia, motivoCentrosInvalidos, percentualDoValor, rotuloCentros,
-  somaValores, valorDoPercentual, type CentroRateio, type LinhaRateio,
+  MIN_LINHAS_RATEIO, ajustarCentros, centroUnico, comCentroUnico, comPercentual, linhaVazia, motivoCentrosInvalidos, percentualDoValor, rotuloCentros,
+  somaValores, type CentroRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
 
 const AJUDA_RATEIO = "Divida o valor entre categorias; a soma precisa dar o valor da conta. Os centavos que sobram vão para a primeira linha.";
@@ -83,7 +83,8 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
   const [centrosDe, setCentrosDe] = useState<number | null>(null);
   const mudar = (i: number, l: LinhaRateio) => onChange(linhas.map((x, k) => (k === i ? l : x)));
   const mudarValor = (i: number, v: number) => mudar(i, ajustarCentros({ ...linhas[i], valor: v, percentual: percentualDoValor(v, total) }));
-  const mudarPct = (i: number, p: number) => { const v = valorDoPercentual(p, total); mudar(i, ajustarCentros({ ...linhas[i], valor: v, percentual: p })); };
+  // O centavo que sobra pode mudar a primeira linha também: os centros das que mudaram de valor acompanham
+  const mudarPct = (i: number, p: number) => onChange(comPercentual(linhas, i, p, total).map((l, k) => (k === i || l.valor !== linhas[k].valor ? ajustarCentros(l) : l)));
   const remover = (i: number) => {
     const resto = linhas.filter((_, k) => k !== i);
     if (resto.length < MIN_LINHAS_RATEIO && onDesligar) onDesligar(resto[0] ?? linhaVazia());
@@ -105,7 +106,7 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
           return (
             <div key={i} className={cn("grid grid-cols-2 gap-2 items-center rounded-lg border border-surface-border p-2", !compacto && "lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto] lg:border-0 lg:p-0")} data-linha-rateio={i}>
               <div className={cn("col-span-2", !compacto && "lg:col-span-1")}>
-                <SeletorCategoria tipo={tipoCategoria} itens={itensDaLinha(i)} valor={l.categoriaId} placeholder="Selecione…"
+                <SeletorCategoria tipo={tipoCategoria} itens={itensDaLinha(i)} valor={l.categoriaId} placeholder=""
                   onChange={(v) => mudar(i, { ...l, categoriaId: v })} />
               </div>
               <InputDinheiro valor={l.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor da linha ${i + 1}`} data-valor-rateio={i} />
@@ -115,7 +116,7 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
                   ? <button type="button" onClick={() => setCentrosDe(i)} className="w-full text-left text-sm px-3 py-2 rounded-lg border border-surface-border bg-surface-alt/40 text-ink hover:border-primary-300" data-centros-linha={i}>
                       {rotuloCentros(l.centros.length)}
                     </button>
-                  : <SeletorCadastro entidade="centros-custo" valor={unico ?? ""} vazio="Opcional" onChange={(v) => mudar(i, comCentroUnico(l, v || null))} />}
+                  : <SeletorCadastro entidade="centros-custo" valor={unico ?? ""} vazio="" onChange={(v) => mudar(i, comCentroUnico(l, v || null))} />}
               </div>
               <div className={cn("col-span-2 flex items-center justify-end gap-1", !compacto && "lg:col-span-1")}>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setCentrosDe(i)} disabled={!(l.valor > 0)}
@@ -158,7 +159,7 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
   const [erro, setErro] = useState("");
   const mudar = (i: number, c: CentroRateio) => { setErro(""); setCentros((xs) => xs.map((x, k) => (k === i ? c : x))); };
   const mudarValor = (i: number, v: number) => mudar(i, { ...centros[i], valor: v, percentual: percentualDoValor(v, linha.valor) });
-  const mudarPct = (i: number, p: number) => mudar(i, { ...centros[i], valor: valorDoPercentual(p, linha.valor), percentual: p });
+  const mudarPct = (i: number, p: number) => { setErro(""); setCentros((xs) => comPercentual(xs, i, p, linha.valor)); };
   function aplicar() {
     // Linha em branco (sem centro e sem valor) não conta
     const validos = centros.filter((c) => c.centroCustoId || c.valor > 0);
@@ -175,7 +176,7 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_130px_100px_auto] gap-2 items-center" data-centro-rateio={i}>
                 {/* No celular o centro vai sozinho na linha (com 130px + 100px ao lado ele sumia); valor, % e o [x] embaixo */}
                 <div className="col-span-3 sm:col-span-1 min-w-0">
-                  <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="Selecione…" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
+                  <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
                 </div>
                 <InputDinheiro valor={c.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor do centro ${i + 1}`} data-valor-centro={i} />
                 <InputPercentual valor={percentualDoValor(c.valor, linha.valor)} onChange={(p) => mudarPct(i, p)} rotulo={`Percentual do centro ${i + 1}`} data-pct-centro={String(i)} />

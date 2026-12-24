@@ -14,12 +14,13 @@ import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
+import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
 import { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque } from "@/lib/estoque/abas";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
 import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
 import { localPadrao, quantidadeRegistrada, temMaisDeUmLocal, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
+import { dadosDasTransferencias, ehTransferencia, paginaComTransferencias, transferenciasDoEstoque } from "@/lib/estoque/transferencias-server";
 
 export { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque };
 
@@ -323,6 +324,9 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
     reservado: contaReserva ? reservados.get(p.id) ?? 0 : 0,
   }));
   if (local) linhas = linhas.filter((p) => p.saldo !== 0 || p.reservado > 0);
+  // A faixa de cima conta o que a pesquisa e os filtros trazem: o número é o que a lista mostra ao clicar nele
+  const naSituacao = (s: Situacao) => linhas.filter((p) => situacaoEstoque(p.saldoEmpresa, p.minimo) === s).length;
+  const contagemSituacao = { semEstoque: naSituacao("zerado"), abaixo: naSituacao("abaixo"), negativo: naSituacao("negativo") };
   if (situacao) linhas = linhas.filter((p) => situacaoEstoque(p.saldoEmpresa, p.minimo) === situacao);
   const contagemAbas = Object.fromEntries(ABAS_ESTOQUE.map((a) => [a.id, linhas.filter((p) => abaDoProduto(a.id, p.saldo, p.reservado)).length])) as Record<AbaEstoque, number>;
   linhas = linhas.filter((p) => abaDoProduto(aba, p.saldo, p.reservado));
@@ -349,7 +353,7 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
     }] : [];
   });
   return {
-    itens, total, pagina, porPagina, busca, situacao, aba, abaPadrao, contagemAbas, inativos: inativos === "1", locais, local,
+    itens, total, pagina, porPagina, busca, situacao, aba, abaPadrao, contagemAbas, contagemSituacao, inativos: inativos === "1", locais, local,
     /** A soma dos produtos filtrados (todas as páginas) */
     totais: { disponivel: arred(contas.reduce((t, l) => t + l.saldo, 0)), custo: opcoes.comCusto ? Math.round(contas.reduce((t, l) => t + (l.custoTotal ?? 0), 0) * 100) / 100 : null },
   };
@@ -368,32 +372,15 @@ function ordenarPelaConta<T extends { saldo: number; reservado: number; medio: n
   linhas.sort((a, b) => { const x = de(a), y = de(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * sinal; });
 }
 
-/**
- * Produtos ativos (que controlam estoque) por situação, para o aviso no topo — cada um conta numa só:
- * sem estoque (saldo 0), abaixo do mínimo e com saldo negativo (a regra em lib/estoque/regras › situacaoEstoque).
- */
-export async function contarAlertas(empresaId: string) {
-  const ps = await prisma.produto.findMany({
-    where: { empresaId, ativo: true, controlaEstoque: true, OR: [{ estoqueMinimo: { not: null } }, { saldo: { lte: 0 } }] },
-    select: { saldo: true, estoqueMinimo: true },
-  });
-  let semEstoque = 0, abaixo = 0, negativo = 0;
-  for (const p of ps) {
-    const s = situacaoEstoque(Number(p.saldo), p.estoqueMinimo);
-    if (s === "zerado") semEstoque++;
-    else if (s === "abaixo") abaixo++;
-    else if (s === "negativo") negativo++;
-  }
-  return { semEstoque, abaixo, negativo };
-}
-
 /* ───────── Extrato ───────── */
 export interface LinhaExtrato {
-  id: string; data: Date; tipo: TipoMov; origem: OrigemExtrato; quantidade: number; saldoApos: number;
+  id: string; data: Date; tipo: TipoExtrato; origem: OrigemExtrato | null; quantidade: number; saldoApos: number;
+  /** Só na transferência: "Almoxarifado → Filial" (a quantidade vem sem sinal) */
+  locais: string | null;
   custoUnitario: number | null; observacao: string | null; refId: string | null; usuario: string | null;
 }
 
-const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
+const TIPOS: readonly TipoExtrato[] = ["ENTRADA", "SAIDA", "TRANSFERENCIA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
 const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
 /** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
 export const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
@@ -412,27 +399,36 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   const produto = await prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: SELECT_LINHA });
   if (!produto) return null;
   const periodo = periodoExtrato(sp, agora);
-  const tipo = TIPOS.includes(um(sp.tipo) as TipoMov) ? (um(sp.tipo) as TipoMov) : "";
+  const tipo = TIPOS.includes(um(sp.tipo) as TipoExtrato) ? (um(sp.tipo) as TipoExtrato) : "";
   const origem = ORIGENS.includes(um(sp.origem) as OrigemExtrato) ? (um(sp.origem) as OrigemExtrato) : "";
   const busca = um(sp.busca).trim().slice(0, 100);
   const where = await ignorarAcento<Prisma.MovimentacaoEstoqueWhereInput>("MovimentacaoEstoque", empresaId, {
-    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && condOrigem(origem)),
+    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && tipo !== "TRANSFERENCIA" && { tipo }), ...(origem && condOrigem(origem)),
     ...(busca && { observacao: { contains: busca, mode: "insensitive" } }),
   });
-  const total = await prisma.movimentacaoEstoque.count({ where });
+  // A transferência não tem origem: com o filtro de origem, ela sai
+  const [totalMovs, transferencias] = await Promise.all([
+    tipo === "TRANSFERENCIA" ? 0 : prisma.movimentacaoEstoque.count({ where }),
+    (tipo && tipo !== "TRANSFERENCIA") || origem ? [] : transferenciasDoEstoque(empresaId, { produtoId, gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined, busca }),
+  ]);
+  const total = totalMovs + transferencias.length;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, total);
-  const movs = total ? await prisma.movimentacaoEstoque.findMany({
-    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], ...janela(pagina, porPagina),
-    select: { id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, custoUnitario: true, observacao: true, refId: true, usuario: { select: { nome: true } } },
-  }) : [];
+  const linhas = await paginaComTransferencias({ totalMovs, transferencias, ...janela(pagina, porPagina), lerMovs: (skip, take) => prisma.movimentacaoEstoque.findMany({
+    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip, take,
+    select: { id: true, data: true, criadoEm: true, tipo: true, origem: true, quantidade: true, saldoApos: true, custoUnitario: true, observacao: true, refId: true, usuario: { select: { nome: true } } },
+  }) });
+  const { saldo, pessoa } = await dadosDasTransferencias(empresaId, linhas.filter(ehTransferencia));
   // A conferência é sobre o razão INTEIRO (não só o período da tela)
   const soma = await prisma.movimentacaoEstoque.aggregate({ where: { empresaId, produtoId }, _sum: { quantidade: true } });
   const p = linha(produto);
   return {
     produto: p, periodo, tipo, origem, busca,
-    movimentacoes: movs.map((m): LinhaExtrato => ({
-      id: m.id, data: m.data, tipo: m.tipo, origem: origemNoExtrato(m), quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
+    movimentacoes: linhas.map((m): LinhaExtrato => (ehTransferencia(m) ? {
+      id: m.id, data: m.data, tipo: "TRANSFERENCIA", origem: null, quantidade: m.quantidade, saldoApos: saldo.get(m.id) ?? 0, locais: m.locais,
+      custoUnitario: null, observacao: m.observacao, refId: null, usuario: m.criadoPorId ? pessoa.get(m.criadoPorId) ?? null : null,
+    } : {
+      id: m.id, locais: null, data: m.data, tipo: m.tipo, origem: origemNoExtrato(m), quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
       custoUnitario: m.custoUnitario == null ? null : Number(m.custoUnitario), observacao: m.observacao, refId: m.refId, usuario: m.usuario?.nome ?? null,
     })),
     total, pagina, porPagina,

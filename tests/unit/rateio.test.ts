@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ajustarCentros, centroUnico, comCentroUnico, distribuirRateio, motivoRateioInvalido, normalizarRateio, percentualDoValor,
-  principalDoRateio, rateioInicial, rotuloCategorias, somaValores, temRateio, valorDoPercentual, type LinhaRateio,
+  principalDoRateio, rateioInicial, rotuloCategorias, somaValores, temRateio, valorDoPercentual, comPercentual, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
 
 const L = (categoriaId: string, valor: number, centros: [string, number][] = []): LinhaRateio => ({
@@ -27,6 +27,32 @@ describe("valor e % andam juntos", () => {
     expect(valorDoPercentual(64.8649, 1850)).toBe(1200);
     expect(valorDoPercentual(33.3333, 100)).toBe(33.33);
     expect(valorDoPercentual(50, 0.01)).toBe(0.01); // meio centavo arredonda para cima
+  });
+});
+
+describe("comPercentual: os percentuais que somam 100 % fecham com o valor", () => {
+  const digitar = (total: number, pcts: number[]) =>
+    pcts.reduce((ls, p, i) => comPercentual(ls, i, p, total), pcts.map(() => ({ valor: 0, percentual: 0 })));
+  it("50 % e 50 % de valor ímpar: o centavo sai da primeira linha", () => {
+    expect(digitar(300.01, [50, 50]).map((l) => l.valor)).toEqual([150, 150.01]);
+  });
+  it("três partes: o centavo que falta entra na primeira", () => {
+    expect(digitar(100, [33.3333, 33.3333, 33.3334]).map((l) => l.valor)).toEqual([33.34, 33.33, 33.33]);
+    expect(digitar(0.05, [50, 50]).map((l) => l.valor)).toEqual([0.02, 0.03]);
+  });
+  it("todo valor de 4 a 500 centavos fecha em 50/50, 60/40 e 25/25/50", () => {
+    for (let c = 4; c <= 500; c++) for (const ps of [[50, 50], [60, 40], [25, 25, 50]]) {
+      const ls = digitar(c / 100, ps);
+      expect(somaValores(ls), `${c} centavos em ${ps.join("/")}`).toBe(c / 100);
+    }
+  });
+  it("sem fechar 100 %, nada é ajustado: a diferença fica à vista", () => {
+    expect(digitar(300.01, [50, 40]).map((l) => l.valor)).toEqual([150.01, 120]);
+    expect(digitar(100, [33.33, 33.33, 33.33]).map((l) => l.valor)).toEqual([33.33, 33.33, 33.33]);
+  });
+  it("mudar o % de uma linha não mexe nas outras antes de fechar", () => {
+    const l = digitar(300.01, [50, 50]);
+    expect(comPercentual(l, 1, 40, 300.01).map((x) => x.valor)).toEqual([150, 120]);
   });
 });
 
@@ -77,8 +103,8 @@ describe("distribuirRateio: proporcional, centavos na primeira linha", () => {
     expect(valores(distribuirRateio([L("a", 1), L("b", 1), L("c", 1)], 100))).toEqual([33.34, 33.33, 33.33]);
   });
 
-  it("os centavos que sobram vão para a PRIMEIRA linha, mesmo que não seja a maior", () => {
-    expect(valores(distribuirRateio([L("a", 0.01), L("b", 0.01), L("c", 0.01)], 0.05))).toEqual([0.03, 0.01, 0.01]);
+  it("o centavo que sobra vai para a PRIMEIRA linha, mesmo que não seja a maior; com mais de um, cada linha recebe até um", () => {
+    expect(valores(distribuirRateio([L("a", 0.01), L("b", 0.01), L("c", 0.01)], 0.05))).toEqual([0.02, 0.02, 0.01]);
     expect(valores(distribuirRateio([L("a", 100), L("b", 200)], 0.02))).toEqual([0.01, 0.01]);
   });
 

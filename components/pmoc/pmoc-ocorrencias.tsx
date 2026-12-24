@@ -27,6 +27,7 @@ import {
   type FiltroOcorrencias, type FiltroSituacao, type GravidadeOcorrencia, type OcorrenciaPmoc, type OrdemDaOcorrencia, type SituacaoOcorrencia,
 } from "@/lib/pmoc-ocorrencias";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const TOM_GRAVIDADE: Record<GravidadeOcorrencia, TomStatus> = { BAIXA: "previsto", MEDIA: "atencao", ALTA: "atrasado", CRITICA: "atrasado-solido" };
 const TOM_SITUACAO: Record<SituacaoOcorrencia, TomStatus> = { ABERTA: "atencao", EM_ANDAMENTO: "acento", RESOLVIDA: "ok" };
@@ -268,15 +269,17 @@ const ResumoOcorrencia = ({ o }: { o: OcorrenciaPmoc }) => (
 function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocorrencia: OcorrenciaPmoc; aoFechar: () => void }) {
   const router = useRouter();
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   async function gerar() {
-    setErro(""); setSalvando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/orcamento`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento. Tente de novo."); return; }
-      router.push(`/orcamentos/${d.id}`);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+      vaiSair();
+      router.push(`/orcamentos/${d.id}`); router.refresh();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar orçamento" tamanho="sm">
@@ -308,20 +311,22 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const opcoes = useOpcoesExecucao(true);
   async function gerar() {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
     if (horaRuim) { setErro(horaRuim); return; }
-    setErro(""); setSalvando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/os`, {
         method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
-      router.push(`/ordens/${d.id}`);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+      vaiSair();
+      router.push(`/ordens/${d.id}`); router.refresh();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar OS corretiva">

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { carregarTermo } from "@/lib/projetos/entrega-server";
 import { gerarPdfTermo } from "@/lib/projetos/termo-pdf";
-import { termoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { termoVencidoNoLink } from "@/lib/publico/validade-server";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 
 /** GET ?baixar=1 — o termo de entrega em PDF, pelo link público (só o token atual, da obra ativa). Nunca custos. */
@@ -9,6 +11,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const { token } = await params;
   const t = await carregarTermo({ token });
   if (!t) return NextResponse.json({ erro: "Termo não encontrado." }, { status: 404 });
-  if (await termoVencidoNoLink(token)) return respostaLinkVencido();
+  if (await termoVencidoNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("termo", token));
   return respostaPdfArquivo(await gerarPdfTermo(t), !new URL(req.url).searchParams.get("baixar"));
 }
