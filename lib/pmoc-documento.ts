@@ -403,12 +403,8 @@ const aplicaSe = (item: ItemCronograma, nomes: ItemDoDocumento | undefined) =>
 
 /** "Unidade Norte, 1 dos 5 locais do plano" (vazio = o plano inteiro) */
 export const campoDoRecorte = (d: Pick<DadosDocumento, "recorte">): CampoDoc[] => (d.recorte ? [{ rotulo: "Abrangência", valor: `${d.recorte.local}, ${d.recorte.n} dos ${d.recorte.total} locais do plano` }] : []);
-/** O responsável pelo local (cadastro do local), no documento de um local só: na identificação e na linha de assinatura */
-export function responsavelDoLocal(d: Pick<DadosDocumento, "recorte" | "unidade">): string {
-  const c = d.recorte?.n === 1 ? d.unidade.contatoResponsavel : null;
-  return c?.ativo ? [txt(c.nome), txt(c.cargo)].filter(Boolean).join(" · ") : "";
-}
-const campoDoResponsavel = (d: Pick<DadosDocumento, "recorte" | "unidade">): CampoDoc[] => { const valor = responsavelDoLocal(d); return valor ? [{ rotulo: "Responsável pelo local", valor }] : []; };
+/** O contato responsável no documento de um local só: vai na linha de assinatura (na identificação, em camposDoLocal) */
+export const responsavelDoRecorte = (d: Pick<DadosDocumento, "recorte" | "unidade">): string => (d.recorte?.n === 1 && responsavelDoLocal(d.unidade.contatoResponsavel)) || "";
 /** O nome do plano no arquivo, com o local quando é o documento dele */
 export const nomeComLocal = (d: Pick<DadosDocumento, "pmoc" | "recorte">) => (d.recorte ? `${d.pmoc.nome} - ${d.recorte.local}` : d.pmoc.nome);
 
@@ -674,7 +670,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
         ...camposDoCliente(d),
-        ...camposDoLocal(d), ...campoDoResponsavel(d),
+        ...camposDoLocal(d),
         ...telefoneDosLocais(d),
       ] },
       { grupo: "Plano", campos: [
@@ -704,7 +700,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
     ...(d.assinaturaCliente ? { assinaturaCliente: assinaturaNoDocumento(d.assinaturaCliente) } : {}),
-    ...(responsavelDoLocal(d) ? { responsavelLocal: responsavelDoLocal(d) } : {}),
+    ...(responsavelDoRecorte(d) ? { responsavelLocal: responsavelDoRecorte(d) } : {}),
     laudos: linhasDosLaudos(d),
     ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),
