@@ -225,7 +225,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         ) : (
           <>
             <p className="text-sm print:text-xs text-ink-muted">De acordo com as condições desta proposta.</p>
-            <div className="mt-10 grid grid-cols-[2fr_1fr_1fr] gap-6 text-xs text-ink-muted">
+            <div className="mt-10 print:mt-10 grid grid-cols-[2fr_1fr_1fr] gap-6 text-xs text-ink-muted">
               {["Nome e assinatura do responsável", "CPF", "Data"].map((r) => <p key={r} className="border-t border-ink-subtle pt-1">{r}</p>)}
             </div>
           </>

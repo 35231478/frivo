@@ -6,6 +6,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import { respostaArquivo } from "@/lib/pdf/resposta";
@@ -54,12 +55,12 @@ export function blocosPorLargura(larguras: readonly number[], util: number, larg
 
 export interface ModeloTabelaPdf { relatorio: RelatorioTabela; empresa: EmpresaDoTimbre; geradoEm: string }
 
-export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Array; folhas: number }> {
+async function folhasDaTabela(m: ModeloTabelaPdf, ajustes: AjustesFolhas) {
   const r = m.relatorio;
   const pdf = await PDFDocument.create();
   pdf.setTitle(r.titulo);
   pdf.setCreator("Frivo");
-  const doc = await documentoPadrao(pdf, m.empresa, r.titulo, m.geradoEm), { d } = doc;
+  const doc = await documentoPadrao(pdf, m.empresa, r.titulo, m.geradoEm, ajustes), { d } = doc;
   d.novaPagina(true);
   timbre(doc, r.titulo);
   filtrosDoRelatorio(d, r.filtros);
@@ -85,7 +86,7 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
         s.linhas.map((l) => indices.map((c) => (c ? textoDaCelula(l.celulas[c], s.colunas[c].tipo) : textoDaCelula(l.celulas[0])))),
         {
           folga: 5,
-          ...(seguinte && b === blocos.length - 1 ? { fecho: { altura: 60, desenhar: () => { d.y += 10; semLinhas(seguinte); } } } : {}),
+          ...(seguinte && b === blocos.length - 1 ? { fecho: { altura: 60, desenhar: () => { d.espaco(10); semLinhas(seguinte); } } } : {}),
           estilo: (i) => {
             const l = s.linhas[i];
             return {
@@ -101,12 +102,16 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
           junto: (i) => s.linhas[i].estilo === "secao" || s.linhas[i + 1]?.estilo === "total",
         },
       );
-      d.y += 6;
+      d.espaco(6);
     });
   });
 
   d.rodapes(d.paginas.length);
-  return { pdf: await pdf.save(), folhas: d.paginas.length };
+  return { d, salvar: async () => ({ pdf: await pdf.save(), folhas: d.paginas.length }) };
+}
+
+export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Array; folhas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDaTabela(m, ajustes));
 }
 
 /** Os filtros do relatório, embaixo do título: o que está na tabela e o que ficou de fora */
@@ -114,7 +119,7 @@ export function filtrosDoRelatorio(d: Desenho, filtros: readonly string[]) {
   if (!filtros.length) return;
   // Cada filtro inteiro na linha; o comprido demais quebra como texto
   d.linhasDePartes(filtros.join(" · "), d.util, 8.25).forEach((l) => d.paragrafo(l, { tamanho: 8.25, cor: C.apoio }));
-  d.y += 8;
+  d.espaco(8);
 }
 
 /** A planilha: uma aba por seção e a aba Filtros no fim */

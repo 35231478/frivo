@@ -22,7 +22,8 @@ import { subirServidor } from "./servidor.mjs";
 import { descobrirRotas, resolverDinamicas, caminhoComTokenInexistente, regexDoPadrao } from "./rotas.mjs";
 import { contarGiros, lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
 import { aplicarRedeLenta, novoContexto, entrar, REDE_LENTA } from "./navegador.mjs";
-import { explorarTela, esperarHidratacao } from "./explorar.mjs";
+import { afastarMouse, explorarTela, esperarEstilos, esperarHidratacao } from "./explorar.mjs";
+import { caminhosDoBanco } from "./registros.mjs";
 import { exercitarCadastro } from "./formularios.mjs";
 import { PERFIS, SENHA_DEMO } from "./perfis.mjs";
 import { montarRelatorio } from "./relatorio.mjs";
@@ -130,6 +131,8 @@ async function main() {
   const cadastros = [];
   const visitadas = new Set();
   const hrefsVistos = new Set();
+  // as telas de detalhe a que nenhum link leva: um registro de cada tipo, do banco (só na empresa de demonstração)
+  const doBanco = o.modo === "completo" && !o.rotas && !cen.empresa ? await caminhosDoBanco() : [];
   const foraNavegador = new Set();
   let telasAbertas = 0, cliques = 0, nPrints = 0, escritasBloqueadas = 0, foraPorRegra = 0;
   const resumoPerfis = [];
@@ -232,7 +235,7 @@ async function main() {
           }
           telasAbertas++;
           resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
-          if (!resp?.erro) await esperarHidratacao(page);
+          if (!resp?.erro) { await esperarHidratacao(page); await esperarEstilos(page); await afastarMouse(page); }
           await page.waitForTimeout(700);
           const registrar = async (lista, comPrint = true) => {
             if (!lista.length) return;
@@ -327,7 +330,7 @@ async function main() {
           }
           // rotas com registro: assim que um link leva a uma, ela entra na fila desta trilha (no modo completo)
           if (o.modo === "completo" && !percorrer.length) {
-            for (const [, c] of resolverDinamicas(doPerfil, hrefsVistos)) if (!feitas.has(c) && !percorrer.includes(c)) percorrer.push(c);
+            for (const [, c] of resolverDinamicas(doPerfil, [...hrefsVistos, ...doBanco])) if (!feitas.has(c) && !percorrer.includes(c)) percorrer.push(c);
           }
           console.log(`[robô] ${t.nome} ${caminho} (${((Date.now() - tRota) / 1000).toFixed(1)} s; ${achados.length} achados até agora)`);
         }

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  ATALHOS, diaMais, ehAtual, faixaDiaCivil, hojeBR, inicioSemana, lerPeriodo, mesMais, nomeAtalho, urlDoAtalho, urlVizinho,
+  ATALHOS, diaMais, ehAtual, faixaDiaCivil, hojeBR, inicioSemana, lerPeriodo, mesMais, nomeAtalho, periodoTela, urlDoAtalho, urlVizinho,
 } from "@/lib/periodo";
 
 const AGORA = new Date("2026-11-04T01:30:00.000Z"); // terça 03/11/2026 22:30 em Brasília
@@ -107,5 +107,15 @@ describe("setas ‹ › e o menu", () => {
     expect(ehAtual(lerPeriodo({ periodo: "hoje" }, AGORA), AGORA)).toBe(true);
     expect(ehAtual(lerPeriodo({ periodo: "hoje", ref: "2026-11-01" }, AGORA), AGORA)).toBe(false);
     expect(ehAtual(lerPeriodo({ de: "2026-11-01" }, AGORA), AGORA)).toBe(false);
+  });
+});
+
+describe("o período que a página manda para a tela", () => {
+  // Notas fiscais montava o objeto à mão, sem os dias: "Hoje", "Este ano"... derrubavam a tela (23/12, achado do robô)
+  it.each(["hoje", "semana", "ano", "7d", "30d", "12m"])("%s: as setas funcionam com o que chega à tela", (periodo) => {
+    const p = lerPeriodo({ periodo }, AGORA, { permitirTodos: true });
+    const naTela = JSON.parse(JSON.stringify(periodoTela(p)));
+    expect(urlVizinho(naTela, -1, AGORA)).toEqual(urlVizinho(p, -1, AGORA));
+    expect(urlVizinho(naTela, 1, AGORA)).toEqual(urlVizinho(p, 1, AGORA));
   });
 });

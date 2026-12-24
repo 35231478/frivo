@@ -48,6 +48,7 @@ import {
   automacaoDoDocumento, contraparteDaLeitura, lerArquivoDaFila, leituraReceitaDe, motivoNaoGravarSozinha, tipoSugerido,
   type FiltroTipo, type TipoLancamentoFila,
 } from "@/lib/importacoes/lancamentos";
+import { observacaoDaConta } from "@/lib/importacoes/pagina-lancamento";
 import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
 import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -473,6 +474,12 @@ async function fornecedorDoDocumento(empresaId: string, l: LeituraDocumento | nu
   }
 }
 
+/** O arquivo da linha trouxe mais de um lançamento? */
+async function temVariosLancamentos(empresaId: string, id: string): Promise<boolean> {
+  const d = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { documentoOrigemId: true, _count: { select: { partes: true } } } });
+  return !!d && (!!d.documentoOrigemId || d._count.partes > 0);
+}
+
 /** `parecido`: ficou na fila porque já existe uma conta parecida; criar mesmo assim pede a confirmação da pessoa */
 export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; numero?: string; erro?: string; parecido?: boolean }
 
@@ -540,7 +547,8 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   if (!receita && o.semFolha && categoriaId && (await categoriasDeFolha(empresaId)).includes(categoriaId)) throw new ErroFila(MSG_FOLHA, 403);
   const cliente = receita ? await prisma.cliente.findFirst({ where: { id: det.cliente?.id ?? regra?.contraparteId ?? "", empresaId }, select: { id: true, cpfCnpj: true } }) : null;
   if (receita && !cliente) throw new ErroFila(MSG_SEM_CLIENTE, 409);
-  const nomeArquivo = det.nome, competencia = det.leitura?.dataEmissao ?? dados.vencimento;
+  const varios = det.leitura?.pagina ? await temVariosLancamentos(empresaId, id) : false;
+  const observacao = observacaoDaConta(det.nome, det.leitura?.pagina, varios), competencia = det.leitura?.dataEmissao ?? dados.vencimento;
   return prisma.$transaction(async (tx) => {
     const pegou = await tx.documentoImportado.updateMany({
       where: { id, empresaId, situacao: "PENDENTE", tipoLancamento: det.tipoLancamento },
@@ -553,14 +561,14 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
       entrada: {
         clienteId: cliente!.id, clienteCnpj: cliente!.cpfCnpj, descricao: dados.descricao, categoriaId, categoria: categoria.nome ?? null, valor: dados.valor!,
         dataVencimento: new Date(dados.vencimento!), dataCompetencia: competencia ? new Date(competencia) : null, contaBancariaId, centroCustoId, banco: null, formaPagamento: null, nsu: null,
-        codigoReferencia: det.leitura?.numeroDocumento ?? null, observacao: `Importado de ${nomeArquivo}.`,
+        codigoReferencia: det.leitura?.numeroDocumento ?? null, observacao,
       },
     }) : await criarDespesa(tx, {
       empresaId,
       entrada: {
         fornecedorId: f?.id ?? null, favorecido: f?.nome ?? det.leitura?.fornecedorNome?.trim() ?? "", fornecedorCnpj: f?.documento ?? det.leitura?.fornecedorDocumento ?? null,
         descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: competencia,
-        contaBancariaId, categoriaId, centroCustoId, observacao: `Importado de ${nomeArquivo}.`, criadoPorId: usuarioId,
+        contaBancariaId, categoriaId, centroCustoId, observacao, criadoPorId: usuarioId,
       },
     });
     await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: conta.id, tipo: det.tipoLancamento } });
