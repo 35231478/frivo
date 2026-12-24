@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
+import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Trash2, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import {
@@ -130,13 +130,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
+    <ResumoLancamento repete={l.repeticao} descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
       extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
       {l.condicao}
-      {l.repeticao && <Repeat className="w-3.5 h-3.5" aria-label="Repetição" data-repeticao />}
     </span>
   );
 
@@ -201,7 +200,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
       </div>
 
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
+        periodo={<BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
         filtros={[
@@ -245,7 +244,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
               { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem", saiSemEspaco: 1 },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
-              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
+              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 96, alinhar: "direita" },
             ]}

@@ -102,7 +102,9 @@ describe("F8: a tela da competência", () => {
     expect(r.querySelector("[data-origem-frivo]")?.getAttribute("href")).toBe("/orcamentos/o7");
     const p = $('[data-linha-competencia="cp-p1"]')!;
     expect(txt(p.querySelector("[data-origem]"))).toBe("Lançamento financeiro");
-    expect(p.querySelector("[data-repeticao]")).toBeTruthy();
+    // O ícone da repetição vem antes da descrição, como no Conta Azul (auditoria, linha 692)
+    expect(p.querySelector("[data-resumo-lancamento] p > [data-repeticao]:first-child")).toBeTruthy();
+    expect(p.querySelector("[data-condicao] [data-repeticao]")).toBeNull();
     expect(txt(p.querySelector("[data-valor]"))).toBe("-250,00");
     expect(txt($("[data-total-periodo]"))).toBe("R$ 650,00");
   });
