@@ -150,7 +150,7 @@ const SELECT_OS_PEDIDO = {
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
   empresa: { select: { nome: true, nomeFantasia: true } },
   // G5: o serviço e o local na mensagem do WhatsApp
-  unidade: { select: { nome: true } },
+  unidade: { select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, ativo: true } } } },
   // G6: "dos aparelhos" só quando a OS teve equipamento
   atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } }, _count: { select: { equipamentos: true } } }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.OrdemServicoSelect;

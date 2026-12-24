@@ -359,6 +359,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
             <Select value={form.contatoResponsavelId} onChange={(e) => updateField("contatoResponsavelId", e.target.value)}
               aria-label="Contato responsável pelo local" data-local-contato>
               <option value="">Nenhum</option>
+              {form.contatoResponsavelId && !contatos.some((c) => c.id === form.contatoResponsavelId) && <option value={form.contatoResponsavelId}>Contato inativo</option>}
               {contatos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </Select>
           </FormField>
@@ -466,10 +467,11 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                     {dist && <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-muted"><Navigation className="w-3 h-3" aria-hidden /> {dist}</span>}
                   </p>
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
-                  {(local.cnpj || responsavel) && (
+                  {(local.cnpj || responsavel || (local.contatoResponsavelId && contatos.length > 0)) && (
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5 sm:pl-6" data-local-detalhe>
                       {local.cnpj && <span data-local-cnpj-linha>CNPJ {local.cnpj}{local.razaoSocial ? ` · ${local.razaoSocial}` : ""}</span>}
                       {responsavel && <span className="inline-flex items-center gap-1" data-local-responsavel><UserRound className="w-3 h-3" aria-hidden /> {responsavel.nome}</span>}
+                      {!responsavel && local.contatoResponsavelId && contatos.length > 0 && <span className="text-atencao-texto" data-responsavel-inativo>Contato responsável inativo</span>}
                     </p>
                   )}
                   {linha && (

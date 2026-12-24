@@ -14,7 +14,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
-import { cn, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarDataHora, formatarTelefone } from "@/lib/utils";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
@@ -85,6 +85,9 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
   const nome = nomeExibido(cli);
   const endCliente = enderecoPorExtenso(cli);
   const un = os.unidade;
+  const resp = un?.contatoResponsavel;
+  // Uma linha: nome, cargo e o número (o WhatsApp só quando não há telefone)
+  const responsavelDoLocal = resp ? [resp.nome, resp.cargo, (resp.telefone || resp.whatsapp) && formatarTelefone(resp.telefone || resp.whatsapp), !resp.ativo && "inativo"].filter(Boolean).join(" · ") : null;
   const endOs = enderecoPorExtenso(un);
   const mapa = un ? linkDoMapa(un) : null;
   // Lote 7 (auditoria Field): do endereço da OS ao Mapa com os técnicos do mais perto ao mais longe (quem vê o Mapa)
@@ -155,6 +158,11 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink-muted">Endereço da ordem de serviço</p>
               <p className="text-sm font-semibold text-ink truncate" title={endOs ?? undefined}>{endOs ?? [un.cidade, un.estado].filter(Boolean).join(" - ") ?? "—"}</p>
+              {responsavelDoLocal && (
+                <p className="mt-1 text-sm text-ink break-words" data-responsavel-local-os>
+                  <span className="text-ink-muted">Contato responsável: </span>{responsavelDoLocal}
+                </p>
+              )}
             </div>
             {verMapa && os.id && <BotaoQuadrado titulo="Técnicos mais perto" href={linkTecnicosMaisPerto(os.id)} dados={{ "data-tecnicos-mais-perto": "" }}><Users className="w-4 h-4" aria-hidden /></BotaoQuadrado>}
             {mapa && <BotaoQuadrado titulo="Abrir no mapa" href={mapa} dados={{ "data-abrir-mapa": "" }}><MapaIcone className="w-4 h-4" aria-hidden /></BotaoQuadrado>}
