@@ -148,8 +148,6 @@ type AbaPadrao = "ativos" | "inativos" | "todos";
 /** "ativos", "inativos", "todos" ou o id de uma faixa própria do cadastro (`faixas` no registro) */
 type Aba = string;
 const ABAS: { id: AbaPadrao; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }, { id: "todos", label: "Todos" }];
-/** O cadastro feminino (marca, tabela, unidade) concorda: Ativas / Inativas / Todas */
-const ABAS_FEMININAS: typeof ABAS = [{ id: "ativos", label: "Ativas" }, { id: "inativos", label: "Inativas" }, { id: "todos", label: "Todas" }];
 
 export function CadastroPadrao(props: CadastroPadraoProps) {
   // useSearchParams exige Suspense nas páginas client
@@ -203,7 +201,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const pathname = usePathname();
   const sp = useSearchParams();
   // As faixas próprias (Todas, Ativas, Agendadas…) ou Ativos / Inativos / Todos; a primeira é a padrão e fica fora da URL
-  const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : def.feminino ? ABAS_FEMININAS : ABAS;
+  const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : ABAS;
   const aba: Aba = abas.find((x) => x.id === sp.get("aba"))?.id ?? abas[0].id;
   const abaPadrao = abas[0].id;
   const qUrl = sp.get("q") ?? "";
@@ -593,7 +591,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         <div>
         {padraoCa && (
           <AbasEmBloco rotulo={`Situação: ${def.plural}`} valor={aba} onChange={(id) => mudarUrl({ aba: id === "ativos" ? null : id })}
-            abas={(def.feminino ? ABAS_FEMININAS : ABAS).map((a) => ({ ...a, numero: contagem ? contagem[a.id] : null, tom: a.id === "ativos" ? "verde" as const : a.id === "inativos" ? "vermelho" as const : "azul" as const }))} />
+            abas={ABAS.map((a) => ({ ...a, numero: contagem ? contagem[a.id] : null, tom: a.id === "ativos" ? "verde" as const : a.id === "inativos" ? "vermelho" as const : "azul" as const }))} />
         )}
         {erroLista ? (
           <ErroAoCarregar oque={def.plural.toLowerCase()} motivo={erroLista} onTentar={() => void carregar()} />
@@ -605,7 +603,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               ? <SemResultado busca={qUrl.trim()} onLimpar={() => setBusca("")} />
               : <PrimeiraVez frase={vazio} acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <AcaoVazio rotulo={`Criar primeir${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
+                  <AcaoVazio rotulo={`Criar primeiro ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
                 </div>
               ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}

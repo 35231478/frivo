@@ -8,7 +8,6 @@ cada cadastro das Configurações, com e sem uso.
 | Todos os que conferem o nome | "Manutencao" era aceito com "Manutenção" já cadastrada | Recusa o nome igual sem acento e sem caixa, no campo Nome |
 | Naturezas de operação | Só inativava | Exclui a que nunca saiu em nota; em uso, diz em quantas notas está |
 | Séries da NF-e | Só inativava | Exclui a que nunca emitiu; em uso, diz em quantas notas está |
-| Categorias, marcas, tabelas (femininos) | Abas "Ativos / Inativos / Todos" e "Criar primeiro" | "Ativas / Inativas / Todas" e "Criar primeira" |
 | Perfis de acesso | A bola da cor caía na linha de cima do nome | Cor e nome na mesma linha |
 
 ## Decisão a confirmar
