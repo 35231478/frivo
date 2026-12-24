@@ -137,6 +137,8 @@ interface ClienteFormProps {
   conversasWhatsapp?: ConversaDoCliente[];
   /** A visita em andamento, a atrasada e a próxima, para o cabeçalho da ficha (vazio para quem não vê as OS) */
   visitas?: VisitaDoCliente[];
+  /** Pendências técnicas ligadas na empresa: o "Novo ▾" oferece registrar a reclamação */
+  ocorrenciasLigadas?: boolean;
 }
 
 /** As abas da ficha em consulta */
@@ -177,7 +179,7 @@ const validarCadastro: Resolver<ClienteInput> = async (valores, contexto, opcoes
   return { values: {}, errors: { ...outros, nomeFantasia: valores.nomeFantasia?.trim() ? { type: "custom", message: nome?.message } : { type: "required", message: "Informe o nome fantasia." } } };
 };
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], visitas, fornecedorAvulso, perfilInicial }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], visitas, ocorrenciasLigadas = false, fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -627,7 +629,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   }) : [];
   // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
   const podeNoModuloLigado = (m: string, a: Acao) => pode(m, a) && !permissaoDeModuloDesligado(new Set(desligados), m, a);
-  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado) : [];
+  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado, ocorrenciasLigadas) : [];
   const editarHref = consulta && podeSalvar ? (aba === "geral" ? `${fichaHref}/editar` : `${fichaHref}/editar?aba=${aba}`) : null;
   const voltar = consulta || !isEditing
     ? { href: avulso || perfilInicial === "fornecedor" ? "/clientes?perfil=fornecedores" : "/clientes", rotulo: "Voltar para a lista" }

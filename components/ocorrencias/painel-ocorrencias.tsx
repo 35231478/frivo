@@ -56,6 +56,8 @@ export interface PropsPainel {
   aviso: string | null;
   podeOrcar: boolean;
   podeCriarOs: boolean;
+  /** O cliente da reclamação que se veio registrar (ficha do cliente › Novo ▾): o registro já abre com ele */
+  registrarDe?: string | null;
 }
 
 /**
@@ -65,7 +67,7 @@ export interface PropsPainel {
  */
 const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
 
-export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
+export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs, registrarDe = null }: PropsPainel) {
   const router = useRouter();
   const caminho = usePathname();
   const { sp, mudar } = useEnderecoNaHora(caminho);
@@ -80,7 +82,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
   const [erro, setErro] = useState<string | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [aberta, setAberta] = useState<string | null>(idInicial);
-  const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar" | "editar">(null);
+  const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar" | "editar">(registrarDe ? "registrar" : null);
 
   // Só a resposta do último pedido vale: trocar de aba logo depois de registrar dispara dois pedidos, e o da aba
   // antiga não pode chegar por último e cobrir a lista certa.
@@ -103,6 +105,9 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
     return () => clearTimeout(t);
   }, [carregar, busca]);
   useEffect(() => { setMarcadas(new Set()); }, [aba, situacao, etapa, busca, minhas]);
+
+  // O endereço perde o pedido de registro: atualizar a página não abre o formulário de novo
+  useEffect(() => { if (registrarDe) window.history.replaceState(null, "", caminho); }, [registrarDe, caminho]);
 
   const lista = linhas ?? [];
   const escolhidas = lista.filter((l) => marcadas.has(l.id));
@@ -257,7 +262,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
-      {modal === "registrar" && <ModalRegistrar tipos={tipos} aoFechar={() => setModal(null)} aoMudar={aoMudar}
+      {modal === "registrar" && <ModalRegistrar tipos={tipos} clienteInicial={registrarDe} aoFechar={() => setModal(null)} aoMudar={aoMudar}
         aoRegistrar={(t) => { const a = abaDoTipo(t); if (a && abas.some((x) => x.id === a.id)) setAba(a.id); return a?.rotulo ?? null; }} />}
     </div>
   );
@@ -539,13 +544,13 @@ function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; a
 interface EquipamentoOpcao { id: string; nome: string | null; marca: string | null; modelo: string | null; patrimonio: string | null; unidadeId: string; unidade: { nome: string } | null }
 const rotuloEquipamentoOpcao = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
 
-function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
-  tipos: TipoOcorrencia[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>;
+function ModalRegistrar({ tipos, clienteInicial, aoFechar, aoMudar, aoRegistrar }: {
+  tipos: TipoOcorrencia[]; clienteInicial?: string | null; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>;
   /** Leva o painel para a aba do tipo registrado (devolve o nome da aba, para o aviso) */
   aoRegistrar?: (tipo: TipoOcorrencia) => string | null;
 }) {
   const [tipo, setTipo] = useState<TipoOcorrencia>(tipos.includes("RECLAMACAO") ? "RECLAMACAO" : tipos[0]);
-  const [clienteId, setClienteId] = useState("");
+  const [clienteId, setClienteId] = useState(clienteInicial ?? "");
   const [equipamentoId, setEquipamentoId] = useState("");
   const [equipamentos, setEquipamentos] = useState<EquipamentoOpcao[]>([]);
   const [descricao, setDescricao] = useState("");
