@@ -155,8 +155,51 @@ export const renovacaoSchema = z.object({
   nome: z.string({ required_error: MSG_NOME, invalid_type_error: MSG_NOME }).trim().min(3, MSG_NOME).max(NOME_MAX, `O nome vai até ${NOME_MAX} caracteres.`),
   dataInicio: data("Informe a data de início."),
   dataExpiracao: data("Informe a data de expiração."),
+  /** Os equipamentos do local que entraram depois e a pessoa marcou para o plano novo */
+  equipamentosNovos: z.array(z.string().min(1).max(64)).max(500, "No máximo 500 equipamentos por vez.").optional(),
 }).refine((d) => d.dataExpiracao > d.dataInicio, { message: "A data de expiração deve ser depois da data de início.", path: ["dataExpiracao"] });
 export type RenovacaoInput = z.infer<typeof renovacaoSchema>;
+
+/* ───────── prorrogação: o MESMO plano, com a expiração mais à frente ───────── */
+
+export const prorrogacaoSchema = z.object({ dataExpiracao: data("Informe a nova data de expiração.") });
+/** Por que o plano não se prorroga até `nova` (null = pode) */
+export function erroDaProrrogacao(p: { ativo: boolean; status: string } & Pick<Vigencia, "dataExpiracao">, nova: string): string | null {
+  if (!p.ativo) return "PMOC inativo: reative antes de prorrogar.";
+  if (p.status !== "PUBLICADO") return "O plano está em rascunho: mude a expiração na Identificação.";
+  return nova > p.dataExpiracao ? null : `A nova expiração deve ser depois de ${dataBR(p.dataExpiracao)}.`;
+}
+
+/* ───────── renovar ou publicar vários de uma vez (a lista de PMOC) ───────── */
+
+export const MAX_LOTE_PMOC = 100;
+export type SituacaoRenovacao = "RASCUNHO" | "PUBLICADO";
+/** Um plano marcado na lista, como a janela do lote mostra */
+export interface LinhaDoLote {
+  id: string; nome: string; cliente: string; ativo: boolean; status: string; contratoEncerrado: boolean;
+  vigencia: Vigencia; proposta: { nome: string } & Vigencia;
+  equipamentos: number; inativos: number;
+  /** Equipamentos ativos dos locais do plano que não estão em nenhum plano */
+  novos: number;
+  renovacao: { id: string; nome: string; status: SituacaoRenovacao } | null;
+  /** O contrato ligado, quando acaba antes da nova vigência */
+  contratoAte: { numero: string; fim: string } | null;
+  /** O que falta para publicar (só no rascunho) */
+  faltam: string[];
+}
+/** Por que o plano marcado não se renova no lote (null = renova) */
+export function foraDaRenovacao(l: Pick<LinhaDoLote, "ativo" | "status" | "contratoEncerrado" | "renovacao">): string | null {
+  if (!l.ativo) return "PMOC inativo.";
+  if (l.status !== "PUBLICADO") return "Ainda em rascunho.";
+  if (l.contratoEncerrado) return "Contrato encerrado.";
+  return l.renovacao ? `Já renovado: ${l.renovacao.nome}.` : null;
+}
+/** Por que o plano marcado não se publica no lote (null = publica) */
+export function foraDaPublicacao(l: Pick<LinhaDoLote, "ativo" | "status" | "faltam">): string | null {
+  if (!l.ativo) return "PMOC inativo.";
+  if (l.status === "PUBLICADO") return "Já publicado.";
+  return l.faltam.length ? `Falta: ${l.faltam.join(", ")}.` : null;
+}
 
 /* ───────── histórico: a ligação entre os dois planos ───────── */
 
