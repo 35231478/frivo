@@ -14,7 +14,9 @@ import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo } from "@/lib/fina
 import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
 import { bancosSemResposta, conferirAntesDeCobrar, type AntesDeCobrar } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
+import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
+import { MSG_PAROU_VENCIMENTO, semQuemParou } from "@/lib/mensagens/parar";
+import { todosQuePararam } from "@/lib/mensagens/parar-server";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
   chaveLembrete, decidirEmDiaUtil, detalheDoLembrete, etapaDoTexto, lembreteDoVencimento, faixaDeVencimentos, FOLGA_FERIADO_DIAS, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
@@ -82,7 +84,7 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailsCopia: true, emailReceberLembretes: true, whatsappFaturamento: true } },
       lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
       formaPagamento: true, boletoStatus: true, boletoBanco: true,
     },
@@ -99,6 +101,22 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
       const enviadas = c.lembretesCobranca.filter((l) => l.status === "ENVIADO" && lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
       return { conta: c, vencida: passouDoPrazo(vencAtual, chaveDiaBR(agora), cobradaPorBoleto(c), feriados), decisao: decidirEmDiaUtil({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, enviadas, hoje: chaveDiaBR(agora), vencimento: vencAtual, boleto: cobradaPorBoleto(c), feriados }) };
     });
+}
+
+/**
+ * O cliente que usou "Parar de receber" em todos os e-mails de cobrança não recebe a que ainda vai vencer por canal
+ * nenhum. A cobrança em atraso sai sempre. Uma consulta por empresa; os contatos, só quando alguém parou.
+ */
+async function quemParouDaRegua(empresaId: string) {
+  const parados = await todosQuePararam(empresaId, "VENCIMENTO"), vistos = new Map<string, boolean>();
+  return async (etapa: number, cliente: { id: string; email: string | null; emailsFaturamento: string[]; emailsCopia: string[] }): Promise<boolean> => {
+    if (etapa > 0 || !parados.size) return false;
+    if (!vistos.has(cliente.id)) {
+      const dest = montarDestinatarios(await getEmailsCobranca(cliente), cliente);
+      vistos.set(cliente.id, !!dest && !semQuemParou([dest.para], dest.cc, parados));
+    }
+    return vistos.get(cliente.id)!;
+  };
 }
 
 export interface ItemPrevia {
@@ -131,6 +149,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
   const cfg = await configRegua(empresaId), semResposta = await bancosSemResposta(empresaId);
   const esperaBanco = (c: { boletoStatus: string | null; boletoBanco: string | null }) => (c.boletoStatus === "EMITIDO" && semResposta(c.boletoBanco) ? MSG_ESPERA_BANCO : null);
   const itens: ItemPrevia[] = [];
+  const parou = await quemParouDaRegua(empresaId);
   const base = (c: Awaited<ReturnType<typeof candidatas>>[number]["conta"], etapa: number, canal: CanalRegua) => ({
     contaId: c.id, numero: c.numero, descricao: c.descricao, cliente: c.cliente.nomeFantasia || c.cliente.nome,
     vencimento: c.dataVencimento!.toISOString().slice(0, 10), saldo: saldoDaConta(c), etapa, canal,
@@ -139,6 +158,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
     const etapa = etapaNaPrevia(decisao);
     if (etapa === null) continue;
     const para = c.cliente.emailReceberLembretes ? await getEmailsCobranca(c.cliente) : [];
+    if (cfg.ativa && !jaEnviado(decisao) && await parou(etapa, c.cliente)) { itens.push({ ...base(c, etapa, "EMAIL"), para, motivo: MSG_PAROU_VENCIMENTO }); continue; }
     itens.push({
       ...base(c, etapa, "EMAIL"), para,
       // A prévia mostra o que sairia; com o e-mail da régua desligado, diz por que não sai (o WhatsApp liga à parte)
@@ -154,6 +174,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
       if (etapa === null) continue;
       const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(etapa, vencida)) : canal.motivo;
       const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
+      if (!jaEnviado(decisao) && await parou(etapa, c.cliente)) { itens.push({ ...base(c, etapa, "WHATSAPP"), para, motivo: MSG_PAROU_VENCIMENTO }); continue; }
       itens.push({
         ...base(c, etapa, "WHATSAPP"), para,
         motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao) : typeof modelo === "string" ? modelo : para.length ? esperaBanco(c) : MSG_SEM_WHATSAPP,
@@ -370,12 +391,21 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     await juntos(enquantoDerTempo(hoje.filter(({ conta }) => !seguras.has(conta.id))), ENVIOS_JUNTOS, ({ conta, etapa }) => mandarEmail(resumo, empresaId, conta, etapa, 2));
   }
 
+  /** Quem parou de receber: a etapa fica registrada com o motivo e não volta no dia seguinte como cobrança em atraso */
+  async function naoMandar(resumo: ResumoRegua, empresaId: string, conta: { id: string; dataVencimento: Date | null }, canal: CanalRegua, etapa: number) {
+    if (!(await reservar(empresaId, conta.id, canal, etapa, venc(conta)))) return;
+    await concluir(empresaId, conta.id, canal, etapa, venc(conta), { ok: false, erro: MSG_PAROU_VENCIMENTO, semDestinatario: true });
+    (canal === "EMAIL" ? resumo : resumo.whatsapp).semDestinatario++;
+  }
+
   async function reguaDaEmpresa(empresaId: string, resumo: ResumoRegua) {
+    const parou = await quemParouDaRegua(empresaId);
     const cfg = await configRegua(empresaId);
 
     if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
-      await juntos(enquantoDerTempo(deHoje(await candidatas(empresaId, cfg, agora, "EMAIL"))), ENVIOS_JUNTOS, ({ conta, etapa }) => mandarEmail(resumo, empresaId, conta, etapa));
+      await juntos(enquantoDerTempo(deHoje(await candidatas(empresaId, cfg, agora, "EMAIL"))), ENVIOS_JUNTOS, async ({ conta, etapa }) =>
+        (await parou(etapa, conta.cliente)) ? naoMandar(resumo, empresaId, conta, "EMAIL", etapa) : mandarEmail(resumo, empresaId, conta, etapa));
     }
 
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
@@ -384,6 +414,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     await juntos(enquantoDerTempo(deHoje(await candidatas(empresaId, cfg, agora, "WHATSAPP"))), ENVIOS_JUNTOS, async ({ conta, etapa, vencida }) => {
       const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(etapa, vencida));
       if (typeof modelo === "string") return; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
+      if (await parou(etapa, conta.cliente)) return naoMandar(resumo, empresaId, conta, "WHATSAPP", etapa);
       try {
         if (!(await podeCobrar(resumo, empresaId, conta, "WHATSAPP", etapa))) return;
         if (!(await reservar(empresaId, conta.id, "WHATSAPP", etapa, venc(conta)))) return;
