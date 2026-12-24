@@ -216,7 +216,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Financeiro",
         itens: [
           { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Planos de receita e de despesa, com grupos numerados", termos: ["plano de contas", "classificação", "categorias padrão"] },
-          { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
+          { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Receitas e despesas por obra, área ou frota", termos: ["custo"] },
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
           // Cobrança C1: a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, com o aviso dos limites legais

@@ -29,6 +29,7 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
+import { anoDoEndereco, inteiroEntre, mesDoEndereco } from "@/lib/listagem/valor-do-endereco";
 
 // Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
 export const metadata: Metadata = { title: "Agenda" };
@@ -59,12 +60,12 @@ export default async function CalendarioPage({
   // a hora e o dia de cada card — o mesmo que o app do técnico mostra
   const hoje = new Date();
   const hojeBR = partesBR(hoje);
-  const mes = Number(sp.mes) || hojeBR.mes + 1;
-  const ano = Number(sp.ano) || hojeBR.ano;
+  const mes = mesDoEndereco(sp.mes, hojeBR.mes + 1);
+  const ano = anoDoEndereco(sp.ano, hojeBR.ano);
   const view = sp.view === "semanal" ? "semanal" : "mensal";
 
   // Grid e limites no relógio de Brasília (lib/calendario/grid.ts)
-  const diaRef = Number(sp.dia) || (hojeBR.mes + 1 === mes && hojeBR.ano === ano ? hojeBR.dia : 1);
+  const diaRef = inteiroEntre(sp.dia, 1, 31) ?? (hojeBR.mes + 1 === mes && hojeBR.ano === ano ? hojeBR.dia : 1);
   const { dias, chaves: chavesGrid, periodo, periodoDia } = gridCalendario({ ano, mes, view, dia: diaRef });
 
   // A visita em curso que atravessou a meia-noite também aparece em hoje, até concluir ou pausar (lib/os/em-curso-server)

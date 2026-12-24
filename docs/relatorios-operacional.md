@@ -71,7 +71,7 @@ Cada atividade está em um cartão só, pela regra da Linha do tempo (`situacaoD
 - **Uso** é um dia de um veículo: atividade iniciada com ele, "A caminho", "Cheguei" ou o checklist diário. Cada dia conta uma vez.
 - **Em uso, Sem uso e Em manutenção** somam o total. O veículo inativo só entra se foi usado no período.
 - **Tempo percorrido:** do "A caminho" ao "Cheguei" do mesmo dia. Dois deslocamentos ao mesmo tempo no mesmo veículo contam uma vez.
-- **Quilômetros:** o Frivo não registra o hodômetro de cada uso, então o número do Field não aparece (decisão D-33).
+- **Quilômetros rodados:** pela quilometragem do checklist diário do veículo (`lib/veiculos/hodometro`), da última leitura antes do período até a última dentro dele. Com uma leitura só, ou com a última menor que a primeira, aparece o traço. O checklist inativado não conta.
 
 ## Despesas
 

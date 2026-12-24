@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS, visitasPorCliente } from "@/lib/clientes/visitas";
+import { ehOrdemDeVisita, ordenarPorAvaliacao, ordenarPorVisita, SEM_VISITAS, visitasPorCliente } from "@/lib/clientes/visitas";
 import { pontosDoMapaDeClientes } from "@/lib/clientes/mapa";
 import { lerOrdem } from "@/lib/listagem";
 import { ORDEM_CLIENTES } from "@/lib/listas/ordenacao";
@@ -37,6 +37,13 @@ describe("visitas do cliente (Primeira visita, Última visita, Total de visitas)
     expect(ordenarPorVisita(ids, m, "ultimaVisita", "desc")).toEqual(["b", "a", "sem"]);
     // empate: a ordem que veio (a do nome)
     expect(ordenarPorVisita(["x", "y"], new Map(), "ultimaVisita", "asc")).toEqual(["x", "y"]);
+  });
+
+  it("ordena pela média de avaliação; quem não tem nota fica no fim nas duas direções (linha 111)", () => {
+    const m = new Map([["a", { media: 4.5 }], ["b", { media: 5 }], ["semNota", { media: null }]]);
+    expect(ordenarPorAvaliacao(["semNota", "a", "sem", "b"], m, "desc")).toEqual(["b", "a", "semNota", "sem"]);
+    expect(ordenarPorAvaliacao(["semNota", "a", "sem", "b"], m, "asc")).toEqual(["a", "b", "semNota", "sem"]);
+    expect(lerOrdem({ ordem: "satisfacao", dir: "desc" }, ORDEM_CLIENTES)).toEqual({ campo: "satisfacao", dir: "desc" });
   });
 
   it("o endereço aceita as colunas de visita para ordenar", () => {
@@ -85,10 +92,20 @@ describe("alto e colunas da lista de clientes como no Field", () => {
     const pos = ordem.map((t) => pagina.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
-    expect(pagina).toMatch(/titulo: "Média de avaliação", largura: 150, oculta: true \}/);
+    expect(pagina).toMatch(/titulo: "Média de avaliação", largura: 150, ordenar: "satisfacao", oculta: true \}/);
     for (const id of ["primeiraVisita", "ultimaVisita", "visitas"]) expect(pagina).toMatch(new RegExp(`id: "${id}"[^\\n]*oculta: true`));
     for (const id of ["email", "telefone", "situacao"]) expect(pagina).not.toMatch(new RegExp(`id: "${id}"[^\\n]*oculta: true`));
     // Colunas fica na barra da própria tabela (não no alto da tela)
     expect(pagina).not.toContain("slotColunas");
+  });
+  it("25 por página, com o rodapé das listas do operacional (linha 108)", () => {
+    expect(pagina).toContain("lerPaginacao(sp, TAMANHO_OPERACIONAL)");
+    expect(pagina).toMatch(/<PaginacaoUrl [^>]*estilo="field" padrao=\{TAMANHO_OPERACIONAL\}/);
+  });
+  it("a logo ou as iniciais ao lado do nome, sem ler a imagem na lista; o aviso de inadimplente não corta o nome (linha 110)", () => {
+    expect(pagina.match(/<AvatarCliente /g)).toHaveLength(4);
+    expect(pagina).toContain("omit: SEM_LOGO");
+    expect(pagina).toContain("/api/clientes/${c.id}/logo?v=");
+    expect(pagina).toContain("<SeloInadimplente curto />");
   });
 });

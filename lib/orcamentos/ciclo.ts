@@ -30,6 +30,11 @@ export const LABELS_ETAPA: Record<EtapaCiclo, string> = {
   CONVERTIDO: "Convertido",
 };
 
+/** O nome da etapa na tela: a venda concorda no feminino ("Aprovada") */
+export function rotuloEtapa(etapa: EtapaCiclo, venda = false): string {
+  return venda ? LABELS_ETAPA[etapa].replace(/o$/, etapa === "RASCUNHO" ? "o" : "a") : LABELS_ETAPA[etapa];
+}
+
 /** Pílula de cada etapa (tokens da identidade: neutro, acento, OK, atenção, atrasado) */
 export const CLASSE_ETAPA: Record<EtapaCiclo, string> = {
   RASCUNHO: "badge-orc-rascunho",

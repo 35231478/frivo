@@ -19,6 +19,7 @@ export const ORDEM_CLIENTES: MapaOrdem = {
   primeiraVisita: () => ({ nome: "asc" }),
   ultimaVisita: () => ({ nome: "asc" }),
   visitas: () => ({ nome: "asc" }),
+  satisfacao: () => ({ nome: "asc" }),
 };
 export const ORDEM_PADRAO_CLIENTES = [{ nome: "asc" }];
 

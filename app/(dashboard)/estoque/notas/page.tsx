@@ -70,7 +70,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
           linhas={lista.linhas} tipo={lista.tipo} porTipo={lista.porTipo} comRecebidas={comRecebidas} poderes={poderes}
           periodo={lista.periodo} pendentesAntes={lista.pendentesAntes} doFinanceiro={doFinanceiro}
           vazio={filtrando
-            ? <SemResultado busca={busca} periodo={lista.periodo.tipo !== "todos"} />
+            ? <SemResultado filtros={["data"]} busca={busca} periodo={lista.periodo.tipo !== "todos"} />
             : lista.periodo.tipo !== "todos"
               ? <SemResultado periodo frase={`Nenhuma ${nome} em ${lista.periodo.rotulo.toLowerCase()}.`} />
               : <PrimeiraVez frase={`Nenhuma ${nome} importada.`} texto="A nota entra pelo XML da NF-e." acao={podeImportar && <AcaoVazio rotulo="Importar NF de compra" href="/estoque/notas?importar=1" />} />}

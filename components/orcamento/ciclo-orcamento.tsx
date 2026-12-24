@@ -2,7 +2,7 @@ import { CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, C
 import { cn, formatarData } from "@/lib/utils";
 import { motivoDoEvento, mudancasDoEvento } from "@/lib/orcamentos/historico-campos";
 import {
-  CLASSE_ETAPA, LABELS_ETAPA, ROTULO_EVENTO, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
+  CLASSE_ETAPA, ROTULO_EVENTO, rotuloEtapa, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
 } from "@/lib/orcamentos/ciclo";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -26,16 +26,18 @@ const ICONE_EVENTO: Record<string, typeof Circle> = {
 };
 
 /** Pílula da etapa do ciclo (lista e tela) */
-export function PilulaEtapa({ etapa, desde, compacta }: {
+export function PilulaEtapa({ etapa, desde, compacta, venda }: {
   etapa: EtapaCiclo; desde?: Date | string | null;
+  /** A venda é "Aprovada"; o orçamento, "Aprovado" */
+  venda?: boolean;
   /** Tabela densa (planilha): uma linha só — o "desde" vai para o hover */
   compacta?: boolean;
 }) {
   const quando = desde ? `desde ${formatarData(desde, etapa === "EXPIRADO" ? "dd/MM" : "dd/MM HH:mm")}` : null;
-  if (compacta) return <span className={CLASSE_ETAPA[etapa]} title={quando ?? undefined} data-etapa={etapa}>{LABELS_ETAPA[etapa]}</span>;
+  if (compacta) return <span className={CLASSE_ETAPA[etapa]} title={quando ?? undefined} data-etapa={etapa}>{rotuloEtapa(etapa, venda)}</span>;
   return (
     <span className="inline-flex flex-col items-start gap-0.5" data-etapa={etapa}>
-      <span className={CLASSE_ETAPA[etapa]}>{LABELS_ETAPA[etapa]}</span>
+      <span className={CLASSE_ETAPA[etapa]}>{rotuloEtapa(etapa, venda)}</span>
       {quando && <span className="text-[11px] text-ink-subtle tabular-nums whitespace-nowrap">{quando}</span>}
     </span>
   );
@@ -46,7 +48,8 @@ export function PilulaEtapa({ etapa, desde, compacta }: {
  * fim que aconteceu: Recusado/Vencido/Cancelado) com a data de cada marco, e o histórico em linhas:
  * quem mudou cada campo, com o antes e o depois, junto dos envios e respostas (canal, IP do cliente).
  */
-export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orcamento: OrcamentoCiclo; eventos: EventoLinha[]; agora?: Date }) {
+export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orcamento: OrcamentoCiclo & { dataVenda?: Date | string | null }; eventos: EventoLinha[]; agora?: Date }) {
+  const venda = !!orcamento.dataVenda;
   const etapa = etapaCiclo(orcamento, agora);
   const marcos = marcosCiclo(orcamento, agora);
   const dataDe = (e: EtapaCiclo | "CRIADO") => marcos.find((m) => m.etapa === e);
@@ -57,8 +60,8 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
   return (
     <section className="space-y-5" data-ciclo-orcamento aria-labelledby="titulo-ciclo">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="titulo-ciclo" className="card-title flex items-center gap-2"><Clock className="w-4 h-4 text-primary-600" aria-hidden /> Andamento do orçamento</h2>
-        <PilulaEtapa etapa={etapa} />
+        <h2 id="titulo-ciclo" className="card-title flex items-center gap-2"><Clock className="w-4 h-4 text-primary-600" aria-hidden /> {venda ? "Andamento da venda" : "Andamento do orçamento"}</h2>
+        <PilulaEtapa etapa={etapa} venda={venda} />
       </div>
 
       <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Etapas">
@@ -80,7 +83,7 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
             >
               <p className={cn("flex items-center gap-1.5 text-xs font-semibold", feito || atual ? "text-ink" : "text-ink-subtle")}>
                 {feito ? <CheckCircle2 className={cn("w-3.5 h-3.5", ruim ? "text-atrasado" : "text-ok")} aria-hidden /> : <Circle className="w-3.5 h-3.5" aria-hidden />}
-                {e === "RASCUNHO" ? "Criado" : LABELS_ETAPA[e]}
+                {e === "RASCUNHO" ? (venda ? "Criada" : "Criado") : rotuloEtapa(e, venda)}
               </p>
               <p className="text-[11px] text-ink-muted tabular-nums mt-0.5">{m ? formatarData(m.em, e === "EXPIRADO" ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm") : "—"}</p>
               {m?.detalhe && <p className="text-[11px] text-ink-muted [overflow-wrap:anywhere]" data-marco-detalhe>{m.detalhe}</p>}

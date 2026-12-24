@@ -319,7 +319,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
       )}
       {!blocoAssinaturas && <ExecutadoPor executores={executores} />}
 
-      <RodapeDocumento empresa={d.empresa}>{t.documentoEletronico} · Frivo</RodapeDocumento>
+      <RodapeDocumento empresa={d.empresa}>{t.documentoEletronico}</RodapeDocumento>
     </article>
   );
 }

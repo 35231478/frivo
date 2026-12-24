@@ -44,7 +44,7 @@ Módulos sem a ação "visualizar" hoje: **Admissão digital** (`gerenciar`) e *
 
 | Arquivo | Quando aparece |
 | --- | --- |
-| `app/not-found.tsx` | endereço que não existe (fora do painel). Logado: "Ir para o painel"; sem sessão: "Ir para o início" |
+| `app/not-found.tsx` | endereço que não existe (fora do painel). Com ou sem sessão: "Ir para o Início" |
 | `app/(dashboard)/not-found.tsx` | registro que não existe dentro do painel (OS, cliente…), com o menu |
 | `app/(dashboard)/error.tsx` | erro inesperado numa tela do painel, com o menu |
 | `app/error.tsx` | erro inesperado fora do painel (áreas públicas, portal, app do técnico) |

@@ -30,6 +30,8 @@ const UM: Record<string, string> = {
   "Equipamentos com foto": "equipamento com foto", "Produtos que controlam estoque": "produto que controla estoque", "Colaboradores ativos": "colaborador ativo",
   "Veículos": "veículo", Contratos: "contrato", "Planos PMOC": "plano PMOC", "Serviços": "serviço", "Contas financeiras": "conta financeira",
   "Ordens de serviço": "ordem de serviço", "Tipos de OS": "tipo de OS",
+  "Contas com saldo inicial": "conta com saldo inicial", Categorias: "categoria", "Centros de custo": "centro de custo", Fornecedores: "fornecedor",
+  "Contas a receber": "conta a receber", "Contas a pagar": "conta a pagar", "Com saldo lançado": "com saldo lançado", "Com acesso ao app": "com acesso ao app",
 };
 
 /** A situação da etapa numa linha: o que falta (se falta) ou as contagens. */

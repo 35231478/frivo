@@ -25,8 +25,8 @@ export function ResumoFaturamento({ f }: { f: FaturamentoOrigem }) {
       <p className="text-sm text-ink flex items-center gap-1" data-resumo-faturamento>
         {/* QA-18: a pílula já diz a situação; o texto ao lado traz só os valores ("Faturado | Faturado" saía repetido) */}
         {status === "PARCIAL"
-          ? <><strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de {formatarMoeda(f.total)} · a faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>
-          : <>Total <strong className="tabular-nums">{formatarMoeda(Math.max(f.total, f.faturado))}</strong></>}
+          ? <span><strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de <span className="tabular-nums whitespace-nowrap">{formatarMoeda(f.total)}</span> · a faturar <strong className="tabular-nums whitespace-nowrap">{formatarMoeda(f.saldo)}</strong></span>
+          : <span>Total <strong className="tabular-nums">{formatarMoeda(Math.max(f.total, f.faturado))}</strong></span>}
         <Dica rotulo="Faturamento" lado="direita"
           texto="Cada fatura tem número, nota e conta a receber próprios, com retenções proporcionais. Cancelar uma fatura devolve o valor dela ao saldo." />
       </p>
@@ -57,7 +57,7 @@ export function HistoricoFaturas({ f, podeVer = true, atualId }: { f: Faturament
             {x.nfNumero && <span className="text-xs text-ink-muted" data-nf>NF {x.nfNumero}</span>}
             <span className="ml-auto tabular-nums font-medium text-ink" data-valor-fatura>{formatarMoeda(x.valor)}</span>
             {podeVer && !atual && (
-              <Link href={`/financeiro/faturas/${x.id}`} className="inline-flex items-center gap-1 text-xs text-acento hover:underline" data-abrir-fatura={x.id}>
+              <Link href={`/financeiro/faturas/${x.id}`} className="inline-flex items-center gap-1 text-xs text-acento hover:underline max-md:min-h-11 max-md:px-2 max-md:-mr-2" data-abrir-fatura={x.id}>
                 Abrir <ExternalLink className="w-3 h-3" aria-hidden />
               </Link>
             )}
