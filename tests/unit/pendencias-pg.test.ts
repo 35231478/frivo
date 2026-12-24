@@ -332,4 +332,34 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     expect(h).toContain("data-pendencias-vazio");
     expect(h).toContain("Nenhuma pendência hoje.");
   });
+
+  it("sino (24/12): ressalva, avaliação baixa, confirmação e orçamento a fazer abrem a lista com as mesmas OS do número", async () => {
+    const { rotuloDoAvisoOs, urlDoAvisoOs } = await import("@/lib/listas/avisos-os");
+    const cliente = await prisma.cliente.findFirst({ where: { empresaId: "e1" }, select: { id: true } });
+    const os = async (id: string, extra = {}) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `AV-${id}`, clienteId: cliente.id, criadoPorId: "uA", descricao: "x", status: "CONCLUIDA", ...extra } });
+    const aceite = (ordemServicoId: string, extra = {}) => prisma.osAceite.create({ data: { empresaId: "e1", ordemServicoId, token: `tk-${ordemServicoId}`, situacao: "CONFIRMADO", confirmadoEm: MEIO_DIA, ...extra } });
+    for (const id of ["r1", "r2", "b1", "b2", "c1", "c2", "c3", "visto", "pend"]) await os(id);
+    await os("canc", { status: "CANCELADA" });
+    await aceite("r1", { ressalva: "Faltou limpar" }); await aceite("r2", { ressalva: "Ruído", avaliacao: 1 }); await aceite("b1", { avaliacao: 1 }); await aceite("b2", { avaliacao: 2 });
+    await aceite("c1"); await aceite("c2", { avaliacao: 5 }); await aceite("c3", { avaliacao: 3 });
+    await aceite("visto", { ressalva: "Já vista", vistoEm: MEIO_DIA }); await aceite("pend", { situacao: "PENDENTE", confirmadoEm: null }); await aceite("canc", { ressalva: "OS cancelada" });
+    const orc = (ordemServicoId: string, dias: number) => prisma.osPendenciaOrcamento.create({ data: { empresaId: "e1", ordemServicoId, origem: "TECNICO", prazoEm: new Date(MEIO_DIA.getTime() + dias * 86_400_000) } });
+    await orc("r1", -1); await orc("r2", -2); await orc("c1", 1); await orc("c2", 2); await orc("c3", 3);
+    const n = await contar();
+    const lista = async (aviso: string) => {
+      expect(rotuloDoAvisoOs(aviso)).toBeTruthy();
+      const w = filtros.whereOrdens("e1", spDaUrl(urlDoAvisoOs(aviso as any)), MEIO_DIA);
+      return (await prisma.ordemServico.findMany({ where: w, select: { id: true }, orderBy: { id: "asc" } })).map((o: any) => o.id);
+    };
+    expect(await lista("ressalva")).toEqual(["r1", "r2"]);
+    expect(await lista("nota-baixa")).toEqual(["b1", "b2"]);
+    expect(await lista("confirmado")).toHaveLength(n.aceitesConfirmados ?? -1);
+    expect([n.aceitesRessalva, n.avaliacoesBaixas]).toEqual([2, 2]);
+    expect(await lista("orcamento-vencido")).toHaveLength(n.orcamentosAFazerVencidos ?? -1);
+    expect(await lista("orcamento-no-prazo")).toHaveLength(n.orcamentosAFazer ?? -1);
+    expect(n.orcamentosAFazerVencidos).toBeGreaterThanOrEqual(2);
+    // valor que não existe: a lista abre sem o filtro, não vazia
+    expect(rotuloDoAvisoOs("inventado")).toBeNull();
+    expect(JSON.stringify(filtros.whereOrdens("e1", { aviso: "constructor", periodo: "todos" }, MEIO_DIA))).toBe(JSON.stringify(filtros.whereOrdens("e1", { periodo: "todos" }, MEIO_DIA)));
+  });
 });

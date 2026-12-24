@@ -17,7 +17,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
-import { FILTRO_AVISO_CHEGADA, ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { rotuloDoAvisoOs } from "@/lib/listas/avisos-os";
 import { DICA_MATERIAIS_A_CONFERIR, FILTRO_MATERIAIS_A_CONFERIR, ROTULO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { DICA_OS_A_FATURAR, FILTRO_A_FATURAR, ROTULO_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { cn, formatarData, formatarMoeda, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
@@ -406,8 +406,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <option value={FILTRO_SEM_TECNICO}>Sem técnico</option>
             </select>
           ) },
-          // Só pelo link das Pendências: aparece para dar para tirar
-          ...(get("aviso") === FILTRO_AVISO_CHEGADA ? [{ id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => ROTULO_PENDENCIA_AVISO_CHEGADA, render: () => <span className="text-sm text-ink-muted">{ROTULO_PENDENCIA_AVISO_CHEGADA}</span> }] : []),
+          // Só pelo link do sino ou das Pendências: aparece para dar para tirar
+          ...(rotuloDoAvisoOs(get("aviso")) ? [{ id: "aviso", label: "Aviso", params: ["aviso"], etiqueta: () => rotuloDoAvisoOs(get("aviso")) ?? "", render: () => <span className="text-sm text-ink-muted">{rotuloDoAvisoOs(get("aviso"))}</span> }] : []),
           { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDasOrigens(get("origem"))}`, render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
