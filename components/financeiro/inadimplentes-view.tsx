@@ -56,7 +56,7 @@ const COR_DA_ABA: Record<AbaInadimplentes, string> = {
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
- * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
+ * Inadimplentes (docs/financeiro/relatorios.md): o resumo (total vencido, clientes, contas e o atraso médio),
  * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
  * Exportar leva o que está na tela em PDF, planilha ou CSV.
  *

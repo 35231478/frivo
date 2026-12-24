@@ -144,7 +144,7 @@ describe("topo e faixa", () => {
     expect($("[data-botoes-topo] [data-importar]")).not.toBeNull();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
   });
 

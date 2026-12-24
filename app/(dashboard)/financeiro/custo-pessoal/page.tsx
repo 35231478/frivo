@@ -169,7 +169,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
       {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular; busca no padrão das listas */}
       <ListaUrl chave="custo-pessoal" paramBusca="q" qAtual={busca}>
       <div className="space-y-3">
-      <BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" />
+      <div className="sm:max-w-sm" data-busca-custo-pessoal><BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" /></div>
       <ConteudoUrl>
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-colaboradores">
         <h2 id="titulo-colaboradores" className="sr-only">Por colaborador</h2>

@@ -146,7 +146,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "analise-financeira", nome: "Análise financeira", relatorios: [
-        { id: "inadimplentes", nome: "Análise de inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
+        { id: "inadimplentes", nome: "Inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
           descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
         // 21/12, Relatórios item 4: as baixas pela data, com a conta, os juros, a multa, o desconto e a tarifa
         { id: "baixas", nome: TITULO_LADO_BAIXAS.receber, href: `${URL_BAIXAS}?lado=receber`, modo: "pagina", exige: CONTAS, lista: RECEBER,

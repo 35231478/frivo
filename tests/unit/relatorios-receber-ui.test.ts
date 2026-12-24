@@ -91,7 +91,7 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     const itens = $$("[data-menu-acoes] [data-item]");
     // Na ordem do Conta Azul: a Análise de inadimplentes, a relação e a página dos relatórios (docs/financeiro/relatorios.md)
     expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"],
+      ["inadimplentes", "Inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"],
     ]);
     expect(itens[0].getAttribute("href")).toBe("/financeiro/relatorios/inadimplentes");
     expect(itens[2].getAttribute("href")).toBe("/financeiro/relatorios");
@@ -167,7 +167,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=receber");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));

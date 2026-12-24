@@ -197,7 +197,7 @@ export function tabelaInadimplentes(clientes: ClienteInadimplente[], filtros: st
     }
   }
   return {
-    titulo: "Análise de inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
+    titulo: "Inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
     secoes: [{
       titulo: "Contas vencidas", linhas, vazio: "Nenhuma conta a receber vencida em aberto.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
@@ -303,7 +303,7 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
 export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoje: string): RelatorioTabela {
   const total = lista.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100;
   return {
-    titulo: "Análise de inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
+    titulo: "Inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
     secoes: [{
       titulo: "Contas resolvidas", vazio: "Nenhuma conta resolvida.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
