@@ -71,6 +71,20 @@ describe.skipIf(!URL_PG)("conferência da mudança (PostgreSQL real)", () => {
     expect(await banco.prisma.conferenciaMudanca.count({ where: { empresaId: daEmpresa("b", "Empresa") } })).toBeGreaterThan(0);
   });
 
+  it("locais: o Principal que nasce com o cliente fica fora da conta; com o nome do outro sistema, entra", async () => {
+    const p = banco.prisma, clienteId = daEmpresa("a", "Cliente");
+    const antes = await linha("locais");
+    const auto = await p.unidade.create({ data: { empresaId, clienteId, nome: "Principal", principal: true }, select: { id: true } });
+    const filial = await p.unidade.create({ data: { empresaId, clienteId, nome: "Filial Norte" }, select: { id: true } });
+    const depois = await linha("locais");
+    const foraDe = (l: typeof antes) => l.fora.find((f) => f.rotulo.startsWith("Principal"))?.quantidade ?? 0;
+    expect([depois.frivo! - antes.frivo!, foraDe(depois) - foraDe(antes)]).toEqual([1, 1]);
+    // A planilha de locais preencheu o Principal com o nome do outro sistema: é um local de lá e passa a contar
+    await p.unidade.update({ where: { id: auto.id }, data: { nome: "Matriz" } });
+    expect((await linha("locais")).frivo).toBe(depois.frivo! + 1);
+    await p.unidade.deleteMany({ where: { id: { in: [auto.id, filial.id] } } });
+  });
+
   it("cadastro: conta os ativos e diz quantos ficaram de fora", async () => {
     const p = banco.prisma;
     const ativos = await p.cliente.count({ where: { empresaId, ativo: true } });

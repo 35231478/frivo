@@ -64,7 +64,7 @@ export async function carregarConferencia(
       // Sem a tabela (SQL ainda não aplicado) os totais do Frivo aparecem do mesmo jeito, só sem guardar os do outro sistema
       .catch((e) => { console.error("[conferência da mudança]", e); guarda = false; return []; }),
     prisma.cliente.count({ where: ativos }), prisma.cliente.count({ where: inativos }),
-    prisma.unidade.count({ where: ativos }), prisma.unidade.count({ where: inativos }), prisma.unidade.count({ where: { ...ativos, principal: true } }),
+    prisma.unidade.count({ where: ativos }), prisma.unidade.count({ where: inativos }), prisma.unidade.count({ where: { ...ativos, principal: true, nome: { equals: "Principal", mode: "insensitive" } } }),
     prisma.equipamento.count({ where: ativos }), prisma.equipamento.count({ where: inativos }),
     prisma.fornecedor.count({ where: ativos }), prisma.fornecedor.count({ where: inativos }),
     prisma.produto.count({ where: ativos }), prisma.produto.count({ where: inativos }),
@@ -94,9 +94,10 @@ export async function carregarConferencia(
 
   const linhas: LinhaConferencia[] = [
     fixa("clientes", clientes, { href: "/clientes", fora: fora("Inativos", clientesFora, "/clientes?inativos=1") }),
-    fixa("locais", locais, {
+    // O Principal que nasce sozinho com o cliente não existe no outro sistema: fica fora da conta e à vista em Onde procurar
+    fixa("locais", locais - principais, {
       href: "/localizacoes",
-      fora: [...fora("Inativos", locaisFora), ...fora("Principal, criado com o cliente (já está na conta)", principais)],
+      fora: [...fora("Inativos", locaisFora), ...fora("Principal, criado com o cliente", principais)],
     }),
     ...(ve.temModulo("equipamentos") ? [fixa("equipamentos", equipamentos, { href: "/equipamentos", fora: fora("Inativos", equipamentosFora) })] : []),
     fixa("fornecedores", fornecedores, { href: "/clientes?perfil=fornecedores", fora: fora("Inativos", fornecedoresFora, "/clientes?perfil=fornecedores&inativos=1") }),
