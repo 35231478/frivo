@@ -30,7 +30,7 @@ import { cpfMascarado } from "@/lib/pmoc-assinatura";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { recortarPorLocal } from "@/lib/pmoc-local";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
-import { atendimentosDasOs, conteudoDosMeses, mudouDepoisDaAprovacao } from "@/lib/pmoc-aprovacao-server";
+import { atendimentosDasOs, conteudoDosMeses, mudouDepoisDaAprovacao, type LocaisDaComparacao } from "@/lib/pmoc-aprovacao-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -272,7 +272,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Quem executou cada OS do plano e os meses que o RT aprovou (e se o registro mudou depois): Portaria 3.523, Anexo I, item 5 */
-async function registroDoPlano(c: DocumentoCarregado): Promise<Pick<DadosDocumento, "atendimentos" | "aprovacoes">> {
+async function registroDoPlano(c: DocumentoCarregado, locais: LocaisDaComparacao | null): Promise<Pick<DadosDocumento, "atendimentos" | "aprovacoes">> {
   const [atendimentos, aprovados] = await Promise.all([
     atendimentosDasOs([...new Set(c.dados.estado.execucoes.flatMap((x) => (x.os ? [x.os.id] : [])))]),
     prisma.pmocAprovacaoMes.findMany({ where: { pmocId: c.pmocId, empresaId: c.empresaId, ativo: true }, select: { mes: true, rtNome: true, aprovadoEm: true, conteudo: true } }),
@@ -280,7 +280,7 @@ async function registroDoPlano(c: DocumentoCarregado): Promise<Pick<DadosDocumen
   const agora = await conteudoDosMeses(c, aprovados.map((a) => a.mes), atendimentos);
   return {
     atendimentos: atendimentos.map(({ osId, equipamentoId, feitoEm, tecnico }) => ({ osId, equipamentoId, feitoEm, tecnico })),
-    aprovacoes: aprovados.map((a) => ({ mes: a.mes, rtNome: a.rtNome, em: chaveDiaBR(a.aprovadoEm), alterada: mudouDepoisDaAprovacao(a.conteudo, agora.get(a.mes)) })),
+    aprovacoes: await Promise.all(aprovados.map(async (a) => ({ mes: a.mes, rtNome: a.rtNome, em: chaveDiaBR(a.aprovadoEm), alterada: await mudouDepoisDaAprovacao(a.conteudo, agora.get(a.mes), locais) }))),
   };
 }
 
@@ -296,7 +296,7 @@ export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new D
   if (!c) return null;
   const dados = local ? recortarPorLocal(c.dados, local) : c.dados;
   if (!dados) return null;
-  const modelo = montarDocumento({ ...dados, ...(await registroDoPlano(c)) });
+  const modelo = montarDocumento({ ...dados, ...(await registroDoPlano(c, dados.recorte && local ? { empresaId: c.empresaId, unidadeIds: typeof local === "string" ? [local] : [...local] } : null)) });
   const versao = versaoDoConteudo(GERADOR_DOCUMENTO, { modelo, art: c.art?.nome ?? null }, [c.art?.bytes]);
   return { ...(await pdfPeloConteudo(versao, () => gerarPdfDocumento(modelo, c.art))), versao, carregado: c };
 }
