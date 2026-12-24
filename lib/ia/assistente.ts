@@ -8,6 +8,8 @@ import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/propo
 import { duvidaDoPeriodo, opcoesDeNomes, opcoesDosResultados, type OpcaoIA } from "@/lib/ia/duvida";
 import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
 import { numerosSemFonte } from "@/lib/ia/conferir";
+import { PRAZO_ROTA_MS, tempoDaChamada } from "@/lib/ia/limite";
+import { avisarLimiteIa } from "@/lib/ia/limite-server";
 import {
   AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
   respostaCortada, tipoDaFalha, type TipoFalha,
@@ -24,7 +26,6 @@ import {
 
 export const MODELO_IA = "claude-opus-5-5";
 const MAX_RODADAS = 6; // pergunta → ferramentas → … → resposta
-const TIMEOUT_MS = 30_000; // por chamada à API
 const PRAZO_TOTAL_MS = 45_000; // a rota tem 60s na Vercel: não começa rodada nova depois disso
 export const LIMITE_POR_HORA = Number(process.env.IA_LIMITE_HORA) || 40;
 
@@ -34,11 +35,14 @@ const PRECOS: Record<string, { entrada: number; saida: number; cacheLeitura: num
 };
 const PRECO_PADRAO = PRECOS["claude-opus-5-5"];
 
-export class ErroIA extends Error {
-  constructor(message: string, public status = 502) { super(message); }
-}
-
 export interface Uso { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }
+/** O que um pedido gastou */
+export interface GastoIA { uso: Uso; modelo: string; custoUsd: number }
+
+export class ErroIA extends Error {
+  /** `gasto`: o que o modelo já tinha cobrado quando deu errado (a consulta que caiu na segunda rodada também é gasto) */
+  constructor(message: string, public status = 502, public gasto?: GastoIA) { super(message); }
+}
 
 export function custoUsd(uso: Uso, modelo: string) {
   const p = PRECOS[modelo] ?? PRECO_PADRAO;
@@ -137,9 +141,10 @@ export async function responderPergunta(opts: {
     throw new ErroIA(MSG_FALHA.sem_chave, 503);
   }
   const prazo = opts.prazoMs ?? PRAZO_TOTAL_MS;
+  const inicio = Date.now();
   // O que a PESSOA digitou: a pergunta e os últimos turnos dela. Só isto libera um preparar_* (nunca o texto do banco)
   const falas = [pergunta, ...(opts.historico ?? []).filter((h) => h.papel === "usuario").slice(-3).map((h) => h.texto)];
-  const client = opts.cliente ?? new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
+  const client = opts.cliente ?? new Anthropic();
   const agora = ctx.agora ?? new Date();
 
   // Consulta não leva as ferramentas de ação: a definição delas é mais da metade do pedido. São sempre os mesmos dois
@@ -176,7 +181,6 @@ export async function responderPergunta(opts: {
     content: `[Agora: ${dataHoje(agora)}. Ferramentas liberadas para este usuário: ${disponiveis.map((f) => f.nome).join(", ") || "nenhuma"}.${semAcao ? AVISO_SEM_ACAO : ""}]${linhaPistas ? `\n${linhaPistas}` : ""}\n\n${pergunta}`,
   });
 
-  const inicio = Date.now();
   const uso: Uso = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   const usadas: string[] = [];
   /** O que as ferramentas devolveram com sucesso, na ordem: daqui saem as listas com link (não do texto da IA) */
@@ -194,6 +198,8 @@ export async function responderPergunta(opts: {
     ...(textoSuspeito && { avisos: [textoSuspeito] }),
     ...(acoesRecusadas.length && { acoesRecusadas }),
   });
+  /** O que já foi cobrado, para o registro quando a pergunta termina em erro */
+  const gasto = (): GastoIA => ({ uso, modelo, custoUsd: custoUsd(uso, modelo) });
   /** O que as ferramentas já acharam, quando o modelo falha no meio: a lista com os links segue, sem a frase do modelo */
   const parcial = (): (RespostaIA & { listas: ListaIA[] }) | null => {
     const listas = listasDosResultados(dados);
@@ -204,9 +210,12 @@ export async function responderPergunta(opts: {
     if (rodada > 0 && Date.now() - inicio > prazo) {
       const p = parcial();
       if (p) return p;
-      throw new ErroIA(MSG_FALHA.lento, 504);
+      throw new ErroIA(MSG_FALHA.lento, 504, gasto());
     }
     let resp: Anthropic.Beta.BetaMessage;
+    // O prazo da chamada sai do que sobra do minuto da rota. O sinal corta também a espera entre tentativas (Retry-After)
+    const decorrido = Date.now() - inicio;
+    const tempo = { ...tempoDaChamada(decorrido), signal: AbortSignal.timeout(Math.max(1_000, PRAZO_ROTA_MS - decorrido)) };
     try {
       resp = await client.beta.messages.create({
         model: MODELO_IA,
@@ -219,12 +228,12 @@ export async function responderPergunta(opts: {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         messages: mensagens,
-      });
+      }, tempo);
     } catch (e) {
       // O pedido recusado (400) é defeito nosso: o motivo da API fica no log, sem a pergunta
       if (e instanceof Anthropic.APIError) console.error("[frivo-ia] a API recusou o pedido:", e.status, e.message);
       // Fora do ar, lento, limite, chave: mensagem curta. Se as ferramentas já acharam algo, a lista segue.
-      const tipo = e instanceof Anthropic.APIConnectionTimeoutError ? "lento"
+      const tipo = e instanceof Anthropic.APIConnectionTimeoutError || e instanceof Anthropic.APIUserAbortError ? "lento"
         : e instanceof Anthropic.APIConnectionError ? "fora_do_ar"
           : e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? "sem_chave"
             : e instanceof Anthropic.RateLimitError ? "limite"
@@ -234,7 +243,7 @@ export async function responderPergunta(opts: {
         const p = parcial();
         if (p) return p;
       }
-      throw new ErroIA(MSG_FALHA[tipo], STATUS_FALHA[tipo] ?? 502);
+      throw new ErroIA(MSG_FALHA[tipo], STATUS_FALHA[tipo] ?? 502, gasto());
     }
 
     modelo = resp.model || modelo;
@@ -322,24 +331,27 @@ export async function responderPergunta(opts: {
 /** Grava o uso. Nunca lança: sem a tabela (SQL não rodado) o chat segue funcionando. */
 export async function registrarUso(dados: {
   ctx: ContextoIA; pergunta: string; resultado?: RespostaIA; erro?: string; duracaoMs: number;
+  /** O que o pedido gastou antes de dar errado (ErroIA.gasto) */
+  gasto?: GastoIA;
   /** De onde veio o pedido (ia_uso.origem); ausente = "chat", o padrão da coluna */
   origem?: string;
 }) {
   const { ctx, resultado } = dados;
-  const uso = resultado?.uso ?? { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
+  const cobrado = resultado ?? dados.gasto;
+  const uso = cobrado?.uso ?? { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   try {
     await prisma.iaUso.create({
       data: {
         empresaId: ctx.empresaId,
         usuarioId: ctx.usuarioId,
-        modelo: resultado?.modelo ?? MODELO_IA,
+        modelo: cobrado?.modelo ?? MODELO_IA,
         pergunta: dados.pergunta.slice(0, 300),
         ferramentas: resultado?.ferramentas ?? [],
         tokensEntrada: uso.entrada,
         tokensSaida: uso.saida,
         tokensCacheLeitura: uso.cacheLeitura,
         tokensCacheEscrita: uso.cacheEscrita,
-        custoUsd: resultado?.custoUsd ?? 0,
+        custoUsd: cobrado?.custoUsd ?? 0,
         sucesso: !dados.erro,
         erro: dados.erro?.slice(0, 300) ?? null,
         duracaoMs: dados.duracaoMs,
@@ -348,7 +360,9 @@ export async function registrarUso(dados: {
     });
   } catch (e) {
     console.error("[frivo-ia] não foi possível registrar o uso:", e instanceof Error ? e.message : e);
+    return;
   }
+  if (cobrado?.custoUsd) await avisarLimiteIa(ctx.empresaId);
 }
 
 /** Perguntas do usuário na última hora (limite anti-abuso/custo). Falha → não limita. */

@@ -23,6 +23,12 @@ export function podeVerCusto(user: { permissoes?: unknown; role?: string | null 
   return !!user && pode(user.permissoes as Permissoes, "orcamentos", "verCusto", user.role ?? undefined);
 }
 
+/**
+ * A lista da Frivo IA no orçamento mostra custo, preço pelo custo e margem: pede a mesma permissão do editor. "Estoque ›
+ * Visualizar" não basta (o custo de compra do estoque é outra tela), e o papel técnico nunca vê.
+ */
+export const veCustoNaListaDaIa = (user: { permissoes?: unknown; role?: string | null } | null | undefined): boolean => user?.role !== "TECNICO" && podeVerCusto(user);
+
 export interface RespostaSituacao {
   /** O módulo Estoque está ligado para a empresa? Desligado: nenhum `disponivel` vem */
   estoque: boolean;

@@ -104,10 +104,14 @@ describe("nova tela inicial: textos", () => {
     expect(textoPausada("")).toBe("Pausada");
     // 23/12: "Pausada por outro" se lia como outra pessoa
     expect(textoPausada("Outro")).toBe("Pausada por outro motivo");
+    // 24/12 (limpeza na oficina): o motivo "Outro" mostra o que o técnico escreveu; os da lista seguem pelo nome
+    expect(textoPausada("Outro", "Aparelho retirado para limpeza na oficina.")).toBe("Pausada: aparelho retirado para limpeza na oficina");
+    expect(textoPausada("Chuva", "telhado molhado")).toBe("Pausada por chuva");
   });
 
   it("a linha do cartão em Parado: sem prazo nem Atrasada", () => {
     expect(linhaParado({ pausa: { motivo: "Chuva", inicio: "2026-12-06T15:00:00Z" } }, true, AGORA)).toEqual({ texto: "Pausada por chuva · desde 06/12", pausada: true });
+    expect(linhaParado({ pausa: { motivo: "Outro", inicio: "2026-12-06T15:00:00Z", observacao: "Aparelho na oficina" } }, true, AGORA).texto).toBe("Pausada: aparelho na oficina · desde 06/12");
     expect(linhaParado({ iniciadaEm: "2026-12-06T11:00:00Z" }, false, AGORA)).toEqual({ texto: "Em andamento · desde 06/12", pausada: false });
     expect(linhaParado({ dia: "2026-12-06" }, false, AGORA)).toEqual({ texto: "Começou em 06/12", pausada: false });
     expect(linhaParado({}, false, AGORA).texto).not.toMatch(/Atrasad/);

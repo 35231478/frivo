@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Pencil } from "lucide-react";
-import { TabelaGrupo, type GrupoDoc, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { temGrupos } from "@/lib/orcamentos/grupos";
+import { TabelaGrupo, juntarPorPavimento, type GrupoDoc, type ItemDoc } from "@/components/orcamento/orcamento-documento";
 import { AdicionarDespesaOrcamento, EditarDespesaOrcamento } from "@/components/orcamento/despesas-orcamento";
 import { calcularOrcamento, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { opcoesDoDocumento } from "@/lib/orcamentos/documento-opcoes";
@@ -19,6 +20,7 @@ export interface OrcamentoDosItens {
   tipoDescontoServicos?: string | null;
   descontoProdutos?: unknown;
   tipoDescontoProdutos?: string | null;
+  descontosPavimento?: unknown;
   issAliquota?: unknown;
   mostrarMateriais?: boolean | null;
   cobrancaMateriais?: string | null;
@@ -42,6 +44,8 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
   travado: string | null;
 }) {
   const o = orcamento;
+  // Com pavimento, uma tabela só, na ordem deles
+  const agrupado = temGrupos([...o.servicos, ...o.produtos]);
   const t = calcularOrcamento({
     servicos: o.servicos, produtos: o.produtos, despesas: o.despesas, issAliquota: o.issAliquota,
     descontoServicos: o.descontoServicos, tipoDescontoServicos: (o.tipoDescontoServicos ?? "VALOR") as TipoDesconto,
@@ -72,6 +76,14 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
 
   return (
     <div className="space-y-2" data-itens-orcamento>
+      {agrupado && (
+        <div className="border-b border-surface-border pb-2 [&>section:first-child]:pt-0" data-grupo-itens="pavimentos">
+          <TabelaGrupo titulo="Itens" rotulo="itens" tipoCatalogo="produto" {...juntarPorPavimento(o.servicos, o.produtos, grupos.servicos, grupos.produtos, o.descontosPavimento)}
+            opcoes={opcoesDoDocumento(o)} regraMateriais={o.cobrancaMateriais}
+            cabecalho={cabecalho("Itens", o.servicos.length + o.produtos.length, linkFormulario("Editar itens", "pavimentos"))} />
+        </div>
+      )}
+      {!agrupado && <>
       {/* O cartão já tem a margem: o primeiro grupo começa no alto */}
       <div className="border-b border-surface-border pb-2 [&>section:first-child]:pt-0" data-grupo-itens="produtos">
         {o.produtos.length ? (
@@ -86,6 +98,7 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
             cabecalho={cabecalho("Serviços", o.servicos.length, linkFormulario("Editar serviços", "servico"))} />
         ) : <section className="py-4">{cabecalho("Serviços", 0, linkFormulario("Incluir serviço", "servico"))}{vazio("Nenhum serviço.", "servicos")}</section>}
       </div>
+      </>}
       <div className="border-b border-surface-border pb-2" data-grupo-itens="despesas">
         {o.despesas.length ? (
           <TabelaGrupo titulo="Despesas" rotulo="despesas" tipoCatalogo="despesa" itens={o.despesas} grupo={grupos.despesas}

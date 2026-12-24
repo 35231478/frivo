@@ -29,11 +29,11 @@ const escrever = (n: string, v: string) => act(async () => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true }));
 });
 const clicar = async (s: string) => { await act(async () => { document.querySelector<HTMLElement>(s)!.click(); }); await esperar(); };
-async function montar(acoes: ("visualizar" | "criar" | "excluir")[] = ["visualizar", "criar", "excluir"]) {
+async function montar(acoes: ("visualizar" | "criar" | "excluir")[] = ["visualizar", "criar", "excluir"], dele: object = {}) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { TrocarEquipamento } = await import("@/components/equipamentos/trocar-equipamento");
   const caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ equipamentos: acoes }), children: createElement(TrocarEquipamento, { equipamento: { id: "a", marca: "LG", modelo: "S4", patrimonio: "T-1", capacidade: "12.000 BTU/h" } }) })); });
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ equipamentos: acoes }), children: createElement(TrocarEquipamento, { equipamento: { id: "a", marca: "LG", modelo: "S4", patrimonio: "T-1", capacidade: "12.000 BTU/h", ...dele } }) })); });
 }
 
 describe("trocar por outro (tela)", () => {
@@ -48,6 +48,15 @@ describe("trocar por outro (tela)", () => {
     await clicar("[data-confirmar-troca]");
     expect(corpos[0]).toMatchObject({ marca: "Daikin", modelo: "FTX", patrimonio: "T-1", capacidade: "12.000 BTU/h" });
     expect(abriu).toEqual(["/equipamentos/novo1"]);
+  });
+  it("quem sai sem marca nem modelo (esperam a visita) aparece pelo nome ou pelo tipo", async () => {
+    await montar(undefined, { marca: "", modelo: "", nome: "Split da recepção" });
+    await clicar("[data-trocar-equipamento]");
+    expect(tela()).toContain("Sai: Split da recepção · Sul");
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar(undefined, { marca: "", modelo: "", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamento: { nome: "Split Hi-Wall" } });
+    await clicar("[data-trocar-equipamento]");
+    expect(tela()).toContain("Sai: Split Hi-Wall — 12.000 BTU/h · Sul");
   });
   it("recusa do servidor fica na janela, com o que foi digitado", async () => {
     resposta = { status: 409, corpo: { erro: "Equipamento inativo. Reative para trocar." } };

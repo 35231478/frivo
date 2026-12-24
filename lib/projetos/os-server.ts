@@ -360,12 +360,21 @@ export async function osDaObra(empresaId: string, projetoId: string, escopo: Pri
       ordemServico: {
         select: {
           id: true, numero: true, status: true, previsaoConclusao: true, prazoExecucao: true,
+          _count: { select: { atividades: { where: { formulariosDaAtividade: { some: { finalidade: "TESTE" } } } } } },
           atividades: { orderBy: { criadoEm: "asc" }, take: 1, select: { dataAgendada: true, status: true, tecnico: { select: { nome: true } }, equipe: { select: { nome: true } } } },
         },
       },
     },
   });
   const atrasadas = new Set((await prisma.ordemServico.findMany({ where: { id: { in: linhas.map((l) => l.ordemServico!.id) }, ...whereOsAtrasada(agora) }, select: { id: true } })).map((o) => o.id));
+  // D-62: quantos equipamentos estão no teste de pressão e vácuo de cada OS (só as que têm teste)
+  const comTeste = linhas.filter((l) => l.ordemServico!._count.atividades).map((l) => l.ordemServico!.id);
+  const teste = new Map<string, number>();
+  if (comTeste.length) {
+    for (const x of await prisma.atividadeOs.findMany({
+      where: { empresaId, ordemServicoId: { in: comTeste }, formulariosDaAtividade: { some: { finalidade: "TESTE" } } }, select: { ordemServicoId: true, _count: { select: { equipamentos: true } } },
+    })) teste.set(x.ordemServicoId!, (teste.get(x.ordemServicoId!) ?? 0) + x._count.equipamentos);
+  }
   return linhas.map((l) => {
     const os = l.ordemServico!; const a = os.atividades[0];
     const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : os.previsaoConclusao ? chaveDiaBR(os.previsaoConclusao) : null;
@@ -374,6 +383,7 @@ export async function osDaObra(empresaId: string, projetoId: string, escopo: Pri
       etapaId: l.etapaId, etapa: l.etapa?.nome ?? null, quantidadePrevista: l.etapa?.quantidadePrevista === null || l.etapa?.quantidadePrevista === undefined ? null : Number(l.etapa.quantidadePrevista),
       unidadeQuantidade: l.etapa?.unidadeQuantidade ?? null, quantidadeExecutada: l.quantidadeExecutada === null ? null : Number(l.quantidadeExecutada),
       executor: a?.tecnico?.nome ?? (a?.equipe ? rotuloEquipe(a.equipe.nome) : null), atrasada: atrasadas.has(os.id), futura: !!dia && dia >= hoje,
+      teste: teste.get(os.id) ?? 0,
     };
   }).sort((x, y) => (x.dia ?? "9999").localeCompare(y.dia ?? "9999") || x.numero.localeCompare(y.numero));
 }

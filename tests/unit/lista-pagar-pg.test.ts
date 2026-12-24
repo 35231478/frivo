@@ -13,7 +13,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais } from "@/lib/permissoes";
+import { Prisma } from "@prisma/client";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_lista_pagar_${process.pid}`;
@@ -187,6 +188,30 @@ describe.skipIf(!URL_PG)("Contas a pagar, a lista do P6 (PostgreSQL real)", () =
     // REE, 01/10, vem antes); REP previsto 01/12; VEI vence 01/12, depois
     expect(await numeros({ ordem: "pagamento" })).toEqual(["M-BR", "M-B", "REE", "M-A", "REP", "VEI"]);
     await prisma.contaPagar.updateMany({ where: { id: { in: ["REP", "REE"] } }, data: { previsaoPagamento: null } });
+  });
+
+  it("a pagar por conta: só com Vencidos, Vencem hoje ou A vencer; o que falta, sem as pagas; a Conta escolhida não some com as outras", async () => {
+    const porConta = async (sp: Record<string, string>) => ((await tela(sp)) as any).porConta;
+    expect(await porConta({})).toEqual([]);
+    expect(await porConta({ card: "PAGO" })).toEqual([]);
+    expect(await porConta({ card: "VENCIDO" })).toEqual([{ id: null, nome: "Sem conta", quantidade: 2, aberto: 130 }]);
+    const aVencer = [{ id: "cbA", nome: "Inter PJ", quantidade: 1, aberto: 300 }, { id: null, nome: "Sem conta", quantidade: 1, aberto: 900 }];
+    expect(await porConta({ card: "A_VENCER" })).toEqual(aVencer);
+    expect(await porConta({ card: "A_VENCER", contas: "cbA" })).toEqual(aVencer);
+  });
+
+  it("para copiar na lista: a linha digitável e o Pix da conta em aberto; quem não vê os dados de pagamento não recebe o Pix", async () => {
+    const destino = { forma: "PIX", pix: { tipo: "EMAIL", chave: "ana@pix.exemplo" }, titular: { nome: "Ana", documento: null } };
+    await prisma.contaPagar.updateMany({ where: { id: { in: ["REE", "M-B"] } }, data: { pagamentoDestino: destino } });
+    const linha = async (id: string) => (await tela()).contas.find((c) => c.id === id) as any;
+    expect((await linha("M-BR")).linhaDigitavel).toBe("23793381286000000000000000000000000000000000000");
+    expect((await linha("REE")).pix).toBe("ana@pix.exemplo");
+    expect((await linha("M-B")).pix).toBeUndefined();
+    const u = sessao.atual.user;
+    sessao.atual = { user: { ...u, permissoes: montarPermissoes({ financeiro: ["visualizar"] }) } };
+    expect((await linha("REE")).pix).toBeNull();
+    sessao.atual = { user: u };
+    await prisma.contaPagar.updateMany({ where: { id: { in: ["REE", "M-B"] } }, data: { pagamentoDestino: Prisma.DbNull } });
   });
 
   it("a página vem depois de ordenar, nos dois caminhos (banco e regra)", async () => {

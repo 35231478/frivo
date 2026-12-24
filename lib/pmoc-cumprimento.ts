@@ -15,7 +15,7 @@
  * Pendências = atrasadas + não realizadas. O documento, a lista de PMOC e o Painel de Pendências usam esta regra.
  */
 import { chaveDiaBR } from "@/lib/fuso";
-import type { ExecucaoExistente } from "@/lib/pmoc-cronograma";
+import type { ExecucaoExistente, OsDaExecucao } from "@/lib/pmoc-cronograma";
 
 export type SituacaoExecucao = "REALIZADA" | "ATRASADA" | "NAO_REALIZADA" | "CANCELADA" | "PREVISTA";
 
@@ -87,6 +87,8 @@ export interface ExecucaoClassificada {
   osId: string | null; osNumero: string | null; osStatus: string | null;
   /** O que o técnico escreveu ao marcar o equipamento como não atendido */
   naoAtendido?: string;
+  /** Por que não foi feita, dito pelo escritório (lib/pmoc-mes) */
+  justificativa?: NonNullable<OsDaExecucao["justificativa"]>;
 }
 
 export interface CumprimentoDoPlano {
@@ -119,6 +121,7 @@ export function cumprimentoDoPlano(execucoes: ExecucaoExistente[], vigencia: { d
       execucaoId: x.id, cronogramaId: x.cronogramaId, equipamentoId: x.equipamentoId, periodo: x.periodo,
       dia: diaDaExecucao(x), situacao, osId: x.os?.id ?? null, osNumero: x.os?.numero ?? null, osStatus: x.os?.status ?? null,
       ...(motivo ? { naoAtendido: motivo } : {}),
+      ...(x.os?.justificativa && situacao !== "REALIZADA" && situacao !== "PREVISTA" ? { justificativa: x.os.justificativa } : {}),
     };
     classificadas.push(c);
     somar(total, situacao);
@@ -135,11 +138,17 @@ export function cumprimentoDoPlano(execucoes: ExecucaoExistente[], vigencia: { d
   };
 }
 
-/** Por que não foi realizada: "equipamento não atendido", "OS cancelada", "OS concluída sem este equipamento" ou "OS excluída" */
-export function motivoNaoRealizada(x: Pick<ExecucaoClassificada, "osId" | "osStatus" | "naoAtendido">): string {
+/** Por que não foi realizada: a justificativa do escritório ("cliente fechado"); sem ela, "equipamento não atendido", "OS cancelada", "OS concluída sem este equipamento" ou "OS excluída" */
+export function motivoNaoRealizada(x: Pick<ExecucaoClassificada, "osId" | "osStatus" | "naoAtendido" | "justificativa">): string {
+  if (x.justificativa) return x.justificativa.motivo.charAt(0).toLowerCase() + x.justificativa.motivo.slice(1);
   if (!x.osId) return "OS excluída";
   if (x.osStatus === "CONCLUIDA" && x.naoAtendido) return "equipamento não atendido";
   return x.osStatus === "CONCLUIDA" ? "OS concluída sem este equipamento" : "OS cancelada";
+}
+
+/** A situação por extenso nos documentos: "Realizada", "Não realizada: cliente fechado", "Atrasada: sem acesso" */
+export function textoDaExecucao(x: Pick<ExecucaoClassificada, "situacao" | "osId" | "osStatus" | "naoAtendido" | "justificativa">): string {
+  return x.situacao === "NAO_REALIZADA" || (x.situacao === "ATRASADA" && x.justificativa) ? `${ROTULO_SITUACAO[x.situacao]}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao];
 }
 
 /** "87%" | "—" (nada venceu ainda) */

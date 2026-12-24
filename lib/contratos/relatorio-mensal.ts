@@ -8,6 +8,9 @@
  *  - os chamados do contrato abertos ou concluídos no mês (sem as OS do cronograma) e o cumprimento dos prazos deles
  *    (a mesma conta do Relatório de cumprimento de prazos, lib/prazos/cumprimento).
  *
+ * Contrato de vários locais (uma rede de lojas): o relatório do contrato inteiro abre com o RESUMO POR LOCAL, uma linha
+ * por loja, para a matriz; e o de um local só traz as preventivas e os chamados dele, com o CNPJ do local.
+ *
  * Os textos seguem o padrão visual: rótulos e números, sem frase com verbo, sem travessão, sem o vermelho de atrasada.
  */
 import { dataBR } from "@/lib/pmoc";
@@ -60,6 +63,7 @@ export const mesPadraoDoRelatorio = (meses: string[], hoje: string): string | un
 export interface PreventivaDoRelatorio extends PreventivaParaConformidade {
   equipamentoId: string;
   equipamento: string;
+  localId?: string;
   local: string;
   servico: string;
   osNumero: string | null;
@@ -72,6 +76,8 @@ export interface ChamadoDoRelatorio {
   servico: string;
   situacao: string;
   conclusao: string | null;
+  localId?: string | null;
+  local?: string;
 }
 
 /** A ART do cadastro único que cobre o contrato (a do contrato; sem ela, a de um plano ligado) */
@@ -103,11 +109,18 @@ export interface DadosRelatorioMensal {
   prazos: { percentual: string; medidos: string } | null;
   /** null: nenhuma ART ligada; os campos do RT e da ART não aparecem */
   art?: ArtDoRelatorio | null;
+  /** O relatório de um local só (o CNPJ é o do local, quando ele tem); null/ausente: o contrato inteiro */
+  local?: { nome: string; documento: string } | null;
+  /** Os locais do contrato, para o resumo da matriz (só com mais de um, e no relatório do contrato inteiro) */
+  locais?: { id: string; nome: string }[];
 }
 
 /* ───────── o que sai ───────── */
 
 export interface LinhaPreventiva { equipamento: string; local: string; servico: string; os: string; situacao: string }
+
+/** Uma linha do resumo da matriz: como está cada local no mês */
+export interface LinhaLocal { local: string; pmocEmDia: string; preventivasFeitas: string; chamados: string; proximaPreventiva: string }
 
 export interface RelatorioMensal {
   titulo: string;
@@ -125,6 +138,8 @@ export interface RelatorioMensal {
   };
   identificacao: { rotulo: string; valor: string }[];
   semPmoc: boolean;
+  /** Vazio: contrato de um local ou relatório de um local só */
+  resumoPorLocal: LinhaLocal[];
   preventivasDoMes: LinhaPreventiva[];
   pendentesAnteriores: LinhaPreventiva[];
   chamados: ChamadoDoRelatorio[];
@@ -159,27 +174,62 @@ const linha = (p: PreventivaDoRelatorio, hoje: string, tolerancia: number): Linh
 const ordem = (a: PreventivaDoRelatorio, b: PreventivaDoRelatorio) =>
   a.periodo.localeCompare(b.periodo) || a.local.localeCompare(b.local, "pt-BR") || a.equipamento.localeCompare(b.equipamento, "pt-BR", { numeric: true }) || a.servico.localeCompare(b.servico, "pt-BR");
 
-export function nomeArquivoRelatorioMensal(contrato: string, mes: string): string {
-  const limpo = contrato.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "contrato";
-  return `Contrato ${limpo} - relatorio ${mes}.pdf`;
+export function nomeArquivoRelatorioMensal(contrato: string, mes: string, local?: string | null): string {
+  const limpar = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const doLocal = local ? limpar(local) : "";
+  return `Contrato ${limpar(contrato) || "contrato"}${doLocal ? ` - ${doLocal}` : ""} - relatorio ${mes}.pdf`;
+}
+
+/** Os planos ligados, um por linha; a rede com um plano por loja diz só quantos são */
+const PLANOS_NA_LISTA = 5;
+const textoDosPlanos = (planos: string[]) => (planos.length > PLANOS_NA_LISTA ? `${planos.length} planos` : planos.join("\n"));
+
+/** Os números das preventivas: do contrato inteiro ou de um local dele */
+function numerosDasPreventivas(preventivas: PreventivaDoRelatorio[], mes: string, hoje: string, tol: number) {
+  const ate = preventivas.filter((p) => p.periodo <= mes);
+  // A conformidade de cada equipamento com o que vence até o mês do relatório, na situação de hoje
+  const porEquip = new Map<string, PreventivaDoRelatorio[]>();
+  for (const p of ate) { const l = porEquip.get(p.equipamentoId); if (l) l.push(p); else porEquip.set(p.equipamentoId, [p]); }
+  const emDia = [...porEquip.values()].filter((lista) => conformidadeDoEquipamento(lista, hoje, tol).estado === "EM_DIA").length;
+  // A próxima preventiva: a mais cedo de hoje em diante, entre TODAS as competências dos planos (não só até o mês)
+  const proximas = preventivas
+    .map((p) => ({ p, s: situacaoDaPreventiva(p, hoje, tol) }))
+    .filter((x) => (x.s === "PREVISTA" || x.s === "REAGENDADA") && x.p.dia >= hoje).map((x) => x.p.dia).sort();
+  const doMes = ate.filter((p) => p.periodo === mes).sort(ordem);
+  const contam = doMes.filter((p) => situacaoDaPreventiva(p, hoje, tol) !== "CANCELADA").length;
+  return {
+    ate, doMes,
+    pmocEmDia: porEquip.size ? `${emDia} de ${porEquip.size}` : "Sem preventiva",
+    preventivasFeitas: contam ? `${doMes.filter((p) => p.feita).length} de ${contam}` : "Nenhuma",
+    proximaPreventiva: proximas[0] ? dataBR(proximas[0]) : "A agendar",
+  };
+}
+
+/** O resumo da matriz: uma linha por local do contrato, também o que não teve nada no mês */
+function resumoDosLocais(d: DadosRelatorioMensal): LinhaLocal[] {
+  if (d.local || (d.locais?.length ?? 0) < 2) return [];
+  const linha = (nome: string, preventivas: PreventivaDoRelatorio[], chamados: ChamadoDoRelatorio[]): LinhaLocal => {
+    const n = numerosDasPreventivas(preventivas, d.mes, d.hoje, d.toleranciaDias), feitos = chamados.filter((c) => c.conclusao).length;
+    return {
+      local: nome,
+      pmocEmDia: preventivas.length ? n.pmocEmDia : "Sem PMOC", preventivasFeitas: n.preventivasFeitas,
+      chamados: chamados.length ? `${feitos} de ${chamados.length} concluídos` : "Nenhum",
+      proximaPreventiva: preventivas.length ? n.proximaPreventiva : "Sem PMOC",
+    };
+  };
+  const locais = [...d.locais!].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+  // o que ficou fora dos locais do contrato (o equipamento mudou de lugar, o chamado sem local): sem essa linha a soma não fecha
+  const fora = (id: string | null | undefined) => !locais.some((l) => l.id === id);
+  const outras = d.preventivas.filter((p) => p.periodo <= d.mes && fora(p.localId)), outros = d.chamados.filter((c) => fora(c.localId));
+  return [
+    ...locais.map((l) => linha(l.nome, d.preventivas.filter((p) => p.localId === l.id), d.chamados.filter((c) => c.localId === l.id))),
+    ...(outras.length || outros.length ? [linha("Outros locais", outras, outros)] : []),
+  ];
 }
 
 export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal {
   const tol = d.toleranciaDias;
-  const ate = d.preventivas.filter((p) => p.periodo <= d.mes);
-  // A conformidade de cada equipamento com o que vence até o mês do relatório, na situação de hoje
-  const porEquip = new Map<string, PreventivaDoRelatorio[]>();
-  for (const p of ate) porEquip.set(p.equipamentoId, [...(porEquip.get(p.equipamentoId) ?? []), p]);
-  const conformidades = [...porEquip.values()].map((lista) => conformidadeDoEquipamento(lista, d.hoje, tol));
-  const emDia = conformidades.filter((c) => c.estado === "EM_DIA").length;
-  // A próxima preventiva: a mais cedo de hoje em diante, entre TODAS as competências dos planos (não só até o mês)
-  const proximas = d.preventivas
-    .map((p) => ({ p, s: situacaoDaPreventiva(p, d.hoje, tol) }))
-    .filter((x) => (x.s === "PREVISTA" || x.s === "REAGENDADA") && x.p.dia >= d.hoje).map((x) => x.p.dia).sort();
-
-  const doMes = ate.filter((p) => p.periodo === d.mes).sort(ordem);
-  const feitasDoMes = doMes.filter((p) => p.feita).length;
-  const contamDoMes = doMes.filter((p) => situacaoDaPreventiva(p, d.hoje, tol) !== "CANCELADA").length;
+  const { ate, doMes, ...numeros } = numerosDasPreventivas(d.preventivas, d.mes, d.hoje, tol);
 
   // De meses anteriores: as que seguem fora do prazo e ainda pesam (nenhuma preventiva feita depois no equipamento)
   const ultimaFeita = new Map<string, string>();
@@ -197,17 +247,18 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
     titulo: "Relatório mensal do contrato",
     mesTitulo,
     numeros: {
-      pmocEmDia: semPmoc ? "Sem PMOC" : porEquip.size ? `${emDia} de ${porEquip.size}` : "Sem preventiva",
-      preventivasFeitas: contamDoMes ? `${feitasDoMes} de ${contamDoMes}` : "Nenhuma",
+      pmocEmDia: semPmoc ? "Sem PMOC" : numeros.pmocEmDia,
+      preventivasFeitas: numeros.preventivasFeitas,
       // o percentual do cumprimento é "—" quando nada foi medido: aqui vira rótulo ("medição" lembrava a fatura)
       chamadosNoPrazo: d.prazos && /\d/.test(d.prazos.percentual) ? d.prazos.percentual : d.chamados.length ? "Sem prazo definido" : "Sem chamados",
-      proximaPreventiva: semPmoc ? "Sem PMOC" : proximas[0] ? dataBR(proximas[0]) : "A agendar",
+      proximaPreventiva: semPmoc ? "Sem PMOC" : numeros.proximaPreventiva,
     },
     identificacao: [
       { rotulo: "Cliente", valor: [d.cliente.nome, d.cliente.documento].filter(Boolean).join("\n") },
+      ...(d.local ? [{ rotulo: "Local", valor: [d.local.nome, d.local.documento].filter(Boolean).join("\n") }] : []),
       { rotulo: "Contrato", valor: d.contrato.numero },
       { rotulo: "Vigência", valor: `${dataBR(d.contrato.inicio)} a ${d.contrato.fim ? dataBR(d.contrato.fim) : "indeterminado"}` },
-      { rotulo: "Plano de manutenção (PMOC)", valor: semPmoc ? "Nenhum plano ligado ao contrato" : d.planos.join("\n") },
+      { rotulo: "Plano de manutenção (PMOC)", valor: semPmoc ? (d.local ? "Nenhum plano neste local" : "Nenhum plano ligado ao contrato") : textoDosPlanos(d.planos) },
       // o fiscal pede o responsável técnico: só com ART ligada (sem ART, os campos não aparecem)
       ...(d.art?.rtNome ? [{ rotulo: "Responsável técnico", valor: [d.art.rtNome, d.art.rtRegistro].filter(Boolean).join("\n") }] : []),
       ...(d.art ? [{ rotulo: "ART", valor: [d.art.numero, d.art.termino ? `Validade ${dataBR(d.art.termino)}` : null].filter(Boolean).join("\n") }] : []),
@@ -215,9 +266,11 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
       { rotulo: "Situação em", valor: dataBR(d.hoje) },
     ],
     semPmoc,
+    resumoPorLocal: resumoDosLocais(d),
     preventivasDoMes: doMes.map((p) => linha(p, d.hoje, tol)),
     pendentesAnteriores: pendentes.map((p) => ({ ...linha(p, d.hoje, tol), servico: `${p.servico}\n${tituloDoMes(p.periodo)}` })),
-    chamados: d.chamados,
+    // com vários locais, o chamado diz de qual é
+    chamados: !d.local && (d.locais?.length ?? 0) > 1 ? d.chamados.map((c) => (c.local ? { ...c, servico: `${c.servico}\n${c.local}` } : c)) : d.chamados,
     prazosMedidos: d.prazos?.medidos ?? null,
     legenda: [
       { rotulo: "Em dia", valor: `Preventiva feita até o prazo: ${tolTexto} (${dataBR(prazoDaCompetencia(d.mes, tol))} para ${mesTitulo.toLowerCase()})` },
@@ -228,6 +281,6 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
     ],
     geradoEm: d.geradoEm,
     empresa: d.empresa.nome,
-    nomeArquivo: nomeArquivoRelatorioMensal(d.contrato.numero, d.mes),
+    nomeArquivo: nomeArquivoRelatorioMensal(d.contrato.numero, d.mes, d.local?.nome),
   };
 }

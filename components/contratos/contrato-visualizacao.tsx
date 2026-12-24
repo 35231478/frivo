@@ -46,6 +46,7 @@ import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendime
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
+import { mesesDoContrato } from "@/lib/contratos/relatorio-mensal";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
@@ -248,7 +249,8 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           <span className="hidden sm:block"><SairDaTela rotulo="Voltar" /></span>
           <div className="ml-auto flex items-center justify-end gap-2">
             <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
-              podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} fimParaRenovar={p.renovacao?.fimAtual ?? null} />
+              podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} fimParaRenovar={p.renovacao?.fimAtual ?? null}
+              relatorio={{ meses: mesesDoContrato({ inicio: chaveDiaCivil(c.dataInicio), fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null }, chaveDiaCivil(hojeDiaCivil())), locais: p.locais.map(({ id, nome }) => ({ id, nome })) }} />
             {p.podeEditar && (
               <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} repeticao={c} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
             )}

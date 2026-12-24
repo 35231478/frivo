@@ -93,12 +93,12 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
   // O campo de data da casa (InputData: dd/mm/aaaa em qualquer navegador), como o resto do sistema
   const barraPeriodo = (
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Período" data-periodo-historico>
-      <div className="flex flex-col gap-1 w-40" data-periodo-de>
+      <div className="self-start flex flex-col gap-1 w-40" data-periodo-de>
         <label htmlFor="historico-periodo-de" className="text-xs font-medium text-ink-muted">De</label>
         <InputData id="historico-periodo-de" value={periodo.de} aria-label="Período: de"
           onChange={(iso) => { if (iso !== periodo.de) trocarPeriodo({ ...periodo, de: iso }); }} />
       </div>
-      <div className="flex flex-col gap-1 w-40" data-periodo-ate>
+      <div className="self-start flex flex-col gap-1 w-40" data-periodo-ate>
         <label htmlFor="historico-periodo-ate" className="text-xs font-medium text-ink-muted">Até</label>
         <InputData id="historico-periodo-ate" value={periodo.ate} aria-label="Período: até"
           onChange={(iso) => { if (iso !== periodo.ate) trocarPeriodo({ ...periodo, ate: iso }); }} />

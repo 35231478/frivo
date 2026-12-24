@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, FileText, Package, Tag } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { cn, formatarData } from "@/lib/utils";
@@ -22,7 +21,11 @@ import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { PrecoVenda } from "@/components/estoque/preco-venda";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
+import { Bloco, Campo } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Dica } from "@/components/ui/dica";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia, TelaCheia } from "@/components/ui/tela-cheia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Histórico de movimentações" };
@@ -67,70 +70,9 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
 
   return (
     <ListaUrl chave={`estoque-extrato-${produtoId}`} paramBusca="busca" qAtual={busca}>
-      <div className="space-y-6">
-        <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
-            <div className="min-w-0">
-              <h1 className="page-title flex items-center gap-1.5 min-w-0">
-                <span className="min-w-0 break-words sm:truncate" title={p.nome}>{p.nome}</span>
-                <Dica texto={AJUDA} rotulo="Histórico de movimentações" lado="direita" />
-              </h1>
-              <p className="text-xs text-ink-muted">Histórico de movimentações{!p.ativo && " · produto inativo"}{!p.controlaEstoque && " · não controla estoque"}</p>
-            </div>
-          </div>
-          {podeLancar && p.controlaEstoque && <NovaMovimentacao produtoId={p.id} veCusto={veCusto} />}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="card p-4">
-            <p className="text-xs text-ink-muted">Disponível</p>
-            <SaldoQtd saldo={p.saldo} unidade={p.unidade} situacao={p.situacao} className="text-xl" />
-          </div>
-          <div className="card p-4" data-card-reservado>
-            <p className="text-xs text-ink-muted">Reservado</p>
-            <p className="text-xl font-semibold text-ink tabular-nums" data-reservado={reservado}>{formatarQtd(reservado)} <span className="text-xs font-normal text-ink-muted">{p.unidade}</span></p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-ink-muted">Estoque mínimo</p>
-            <p className="text-xl font-semibold text-ink tabular-nums">{p.estoqueMinimo != null ? `${formatarQtd(p.estoqueMinimo)} ${p.unidade}` : "—"}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-ink-muted">Situação</p>
-            <div className="mt-1.5"><SeloSituacao situacao={p.situacao} /></div>
-          </div>
-        </div>
-
-        <SaldoPorLocal locais={locais} saldos={porLocal.get(p.id) ?? []} unidade={p.unidade} />
-
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-          <div className="card p-4 xl:col-span-2" data-card-preco>
-            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-3"><Tag className="w-4 h-4 text-primary-600" /> Preço de venda</p>
-            <PrecoVenda
-              produtoId={p.id} unidade={p.unidade} custo={custos.get(p.id) ?? null}
-              preco={extra?.valorPadrao == null ? null : Number(extra.valorPadrao)}
-              margemVenda={extra?.margemVenda == null ? null : Number(extra.margemVenda)}
-              podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
-            />
-            {/* A mesma permissão da ficha do produto; remonta quando o preço muda, para já trazer a mudança */}
-            {pode(u.permissoes, "configuracoes", "visualizar", u.role) && (
-              <details className="mt-3 border-t border-surface-border pt-3">
-                <summary className="cursor-pointer text-sm font-medium text-primary-700">Histórico de preço</summary>
-                <HistoricoPreco key={String(extra?.valorPadrao)} entidade="produtos" id={p.id} semTitulo />
-              </details>
-            )}
-          </div>
-          <div className="card p-4" data-dados-fiscais>
-            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais <Dica texto="Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela." rotulo="Dados fiscais" /></p>
-            <dl className="text-sm space-y-1">
-              {fiscais.map(([rotulo, valor]) => (
-                <div key={rotulo} className="flex justify-between gap-3"><dt className="text-ink-muted">{rotulo}</dt><dd className="text-ink text-right font-medium">{valor || "—"}</dd></div>
-              ))}
-            </dl>
-          </div>
-        </div>
-
+      <TelaCheia titulo={p.nome} lista="/estoque" dica={AJUDA} dados={{ "data-tela-produto": p.id }}
+        aoLadoDoTitulo={(!p.ativo || !p.controlaEstoque) && <span>{[!p.ativo && "Produto inativo", !p.controlaEstoque && "Não controla estoque"].filter(Boolean).join(" · ")}</span>}>
+      <div className="space-y-4">
         {p.situacao === "negativo" && (
           <p role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> Saldo negativo: saiu mais do que entrou. Confira as entradas ou lance um ajuste.
@@ -144,6 +86,43 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
           </div>
         )}
 
+        <Bloco titulo="Informações do produto">
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+            <Campo rotulo="Disponível"><SaldoQtd saldo={p.saldo} unidade={p.unidade} situacao={p.situacao} className="text-lg" /></Campo>
+            <Campo rotulo="Reservado" dados={{ "data-card-reservado": "" }}>
+              <span className="text-lg font-semibold text-ink tabular-nums" data-reservado={reservado}>{formatarQtd(reservado)} <span className="text-xs font-normal text-ink-muted">{p.unidade}</span></span>
+            </Campo>
+            <Campo rotulo="Estoque mínimo"><span className="text-lg font-semibold text-ink tabular-nums">{p.estoqueMinimo != null ? `${formatarQtd(p.estoqueMinimo)} ${p.unidade}` : "—"}</span></Campo>
+            <Campo rotulo="Situação"><SeloSituacao situacao={p.situacao} /></Campo>
+          </dl>
+        </Bloco>
+
+        <SaldoPorLocal locais={locais} saldos={porLocal.get(p.id) ?? []} unidade={p.unidade} />
+
+        <Bloco titulo="Preço de venda" dados={{ "data-card-preco": "" }}>
+            <PrecoVenda
+              produtoId={p.id} unidade={p.unidade} custo={custos.get(p.id) ?? null}
+              preco={extra?.valorPadrao == null ? null : Number(extra.valorPadrao)}
+              margemVenda={extra?.margemVenda == null ? null : Number(extra.margemVenda)}
+              podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
+            />
+            {/* A mesma permissão da ficha do produto; remonta quando o preço muda, para já trazer a mudança */}
+            {pode(u.permissoes, "configuracoes", "visualizar", u.role) && (
+              <details className="mt-3 border-t border-surface-border pt-3">
+                <summary className="cursor-pointer text-sm font-medium text-primary-700">Histórico de preço</summary>
+                <HistoricoPreco key={String(extra?.valorPadrao)} entidade="produtos" id={p.id} semTitulo />
+              </details>
+            )}
+        </Bloco>
+
+        <Bloco titulo="Dados fiscais" acao={<Dica rotulo="Dados fiscais" texto="Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela." />} dados={{ "data-dados-fiscais": "" }}>
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+            {fiscais.map(([rotulo, valor]) => <Campo key={rotulo} rotulo={rotulo}>{valor || "—"}</Campo>)}
+          </dl>
+        </Bloco>
+
+        <h2 className="font-display text-base font-semibold text-ink">Movimentações</h2>
+        <PainelDaLista>
         {/* Período (pela data da movimentação) + busca na observação + tipo/origem — padrão da casa */}
         <BarraExtrato
           periodo={periodoTela(periodo)}
@@ -208,7 +187,12 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="movimentações" />
           </div>
         </div>
+        </PainelDaLista>
       </div>
+      <RodapeTelaCheia>
+        <RodapeAcoes>{podeLancar && p.controlaEstoque && <NovaMovimentacao produtoId={p.id} veCusto={veCusto} />}</RodapeAcoes>
+      </RodapeTelaCheia>
+      </TelaCheia>
     </ListaUrl>
   );
 }

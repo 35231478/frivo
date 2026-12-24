@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRightLeft, Check, Lightbulb, Link2, Loader2, PackagePlus, Save, Search, Sparkles, X } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Input } from "@/components/ui/input";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -93,7 +95,9 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
  */
-export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes: sugestoesDoServidor = [], automaticoId: automaticoDoServidor = null }: {
+export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes: sugestoesDoServidor = [], automaticoId: automaticoDoServidor = null, outrasAcoes }: {
+  /** As ações da nota (Descartar), antes do Salvar rascunho, no rodapé */
+  outrasAcoes?: ReactNode;
   notaId: string; itens: ItemConciliacao[];
   /** De quem é a nota: a conversão do cadastro pode ser só deste fornecedor */
   fornecedorId?: string | null;
@@ -244,15 +248,18 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
       )}
 
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-success-700" : "text-atrasado")}>{msg.texto}</p>}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2">
-        {!podeLancar && motivoSemLancar && <p className="text-xs text-ink-muted sm:mr-auto" data-sem-lancar>{motivoSemLancar}</p>}
-        <Button type="button" variant="secondary" onClick={() => enviar("salvar")} loading={enviando === "salvar"} disabled={!!enviando} data-salvar-rascunho>
-          <Save className="w-4 h-4" /> Salvar rascunho
-        </Button>
-        <Button type="button" onClick={() => enviar("lancar")} loading={enviando === "lancar"} disabled={!!enviando || !podeLancar || vinculados < itens.length} data-lancar-nota>
-          <Check className="w-4 h-4" /> Confirmar e lançar
-        </Button>
-      </div>
+      {!podeLancar && motivoSemLancar && <p className="text-xs text-ink-muted" data-sem-lancar>{motivoSemLancar}</p>}
+      <RodapeTelaCheia>
+        <RodapeAcoes>
+          {outrasAcoes}
+          <Button type="button" variant="secondary" onClick={() => enviar("salvar")} loading={enviando === "salvar"} disabled={!!enviando} data-salvar-rascunho>
+            <Save className="w-4 h-4" /> Salvar rascunho
+          </Button>
+          <Button type="button" onClick={() => enviar("lancar")} loading={enviando === "lancar"} disabled={!!enviando || !podeLancar || vinculados < itens.length} data-lancar-nota>
+            <Check className="w-4 h-4" /> Confirmar e lançar
+          </Button>
+        </RodapeAcoes>
+      </RodapeTelaCheia>
     </div>
   );
 }

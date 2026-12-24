@@ -223,6 +223,12 @@ export function locaisDoPlano(p: { clienteId: string; unidadeId: string; unidade
   for (const { equipamento: e } of p.equipamentos) if (e.unidade && e.unidadeId !== p.unidadeId && cobertoPeloPlano({ ativo: e.ativo, unidade: e.unidade }, p.clienteId)) outros.set(e.unidadeId, e.unidade.nome);
   return [p.unidade.nome, ...[...outros.values()].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }))];
 }
+/** Os locais com equipamento coberto, para o documento de cada um (lib/pmoc-local): o do plano primeiro e os outros em ordem */
+export function locaisComEquipamento(p: Parameters<typeof locaisDoPlano>[0]): { id: string; nome: string }[] {
+  const locais = new Map<string, string>();
+  for (const { equipamento: e } of p.equipamentos) if (e.unidade && cobertoPeloPlano({ ativo: e.ativo, unidade: e.unidade }, p.clienteId)) locais.set(e.unidadeId, e.unidade.nome);
+  return [...locais].map(([id, nome]) => ({ id, nome })).sort((a, b) => Number(b.id === p.unidadeId) - Number(a.id === p.unidadeId) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+}
 /** "Unidade Centro", "Unidade Centro e Ginásio", "Unidade Centro e mais 11 locais" */
 export const resumoDosLocais = (nomes: string[]) =>
   nomes.length <= 3 ? (nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0] ?? "") : `${nomes[0]} e mais ${nomes.length - 1} locais`;

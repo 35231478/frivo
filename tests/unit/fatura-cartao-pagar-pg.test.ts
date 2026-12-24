@@ -86,7 +86,7 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     // Fatura de jan/2027 (fechou 05/01, venceu 12/01): 300,30. Fatura de fev/2027 (aberta): 50,00
     await compra("cp1", 100.1, "2026-12-20");
     await compra("cp2", 200.2, "2027-01-04");
-    await compra("cp3", 50, "2027-01-05");
+    await compra("cp3", 50, "2027-01-06");
     // "Hoje" é 20/01/2027 (só a data; o banco e as promessas seguem normais)
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(AGORA);
