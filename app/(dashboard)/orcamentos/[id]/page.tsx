@@ -127,7 +127,8 @@ export default async function OrcamentoDetalhePage({
   const pedidos = await pedidoDosOrcamentos(empresaId, [orcamento.id]);
   const u = session.user;
   // Conta a receber do orçamento aprovado (o outro lado do vínculo): só para quem vê o financeiro
-  const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
+  const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
+  const contasReceber = veFinanceiro ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
   // A OS do orçamento: a que ele gerou ou, se não gerou, a 1ª vinculada (o "Gerar OS" nunca cria outra)
   // A cancelada não conta: com o orçamento aprovado, "Gerar OS" volta e diz qual foi cancelada
   const primeiraVinculada = orcamento.ordensServico.filter((v) => orcamento.status !== "APROVADO" || v.ordemServico.status !== "CANCELADA").sort((a, b) => a.ordemServico.criadoEm.getTime() - b.ordemServico.criadoEm.getTime())[0]?.ordemServico;
@@ -432,7 +433,7 @@ export default async function OrcamentoDetalhePage({
           </p>
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
-        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}
+        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar, veFinanceiro })}
           acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
@@ -444,7 +445,7 @@ export default async function OrcamentoDetalhePage({
       <AvisoDepoisDeSalvar orcamentoId={orcamento.id} />
       <PainelOrcamento
         aba={aba}
-        abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
+        abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
           contatos,

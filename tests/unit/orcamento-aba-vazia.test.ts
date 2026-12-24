@@ -18,6 +18,8 @@ describe("aba Cobrança do orçamento, vazia", () => {
       expect(semCobranca(comum(s), ligado)).toEqual({ frase, texto: "A conta a receber nasce na aprovação do orçamento." });
       expect(semCobranca(comum(s), { ...ligado, geraCobranca: false })).toEqual({ frase, texto: "Depois da aprovação, fature o orçamento para criar a conta a receber." });
     }
+    // Quem não vê o Financeiro não lê "nenhuma cobrança" numa venda que pode ter
+    expect(semCobranca(comum("APROVADO"), { ...ligado, podeFaturar: false, veFinanceiro: false }).frase).toMatch(/só no Financeiro/);
     expect(semCobranca(comum("APROVADO"), ligado)).toEqual({ frase, texto: "Fature o orçamento para criar a conta a receber." });
     expect(semCobranca(comum("APROVADO"), { ...ligado, podeFaturar: false })).toEqual({ frase, texto: "A conta a receber é criada quando o orçamento é faturado." });
   });

@@ -183,7 +183,7 @@ describe("salvar a venda", () => {
     expect($<HTMLInputElement>("[data-tipo-venda-opcao=AVULSA]")!.disabled).toBe(true);
   });
 
-  it("parcelas: editar o valor de uma vai como está; a soma errada trava com o motivo", async () => {
+  it("parcelas: a entrada digitada redivide o resto; a última vai como está e a soma errada trava", async () => {
     await avulsa();
     await adicionarServico();
     await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "2");
@@ -192,12 +192,26 @@ describe("salvar a venda", () => {
     const valores = () => $$<HTMLInputElement>("[data-parcelas-da-venda] input").filter((i) => /valor/i.test(i.getAttribute("aria-label") ?? ""));
     expect(valores()).toHaveLength(2);
     await digitar(valores()[0], "300");
+    expect(Number(valores()[1].value.replace(",", "."))).toBe(200);
+    await digitar(valores()[1], "150");
     await salvar();
     expect(postOrcamento()).toBeUndefined();
     await digitar(valores()[1], "200");
     await salvar();
     expect(postOrcamento().parcelasPlano.map((p: any) => p.valor)).toEqual([300, 200]);
     expect(postOrcamento().parcelas).toBe(2);
+  });
+
+  it("conta de recebimento: só para quem vê o Financeiro", async () => {
+    const semFinanceiro = { ...permissoesTotais(), financeiro: {}, configuracoes: {} } as any;
+    await montar({ venda: VENDA }, semFinanceiro);
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($("[data-pagamento-venda]")).not.toBeNull();
+    expect($("[data-campo-nome=contaBancariaId]")).toBeNull();
+    expect(chamadas.some((c) => c.url.includes("contas-bancarias"))).toBe(false);
+    act(() => root.unmount()); caixa.remove();
+    await avulsa();
+    expect($("[data-campo-nome=contaBancariaId]")).not.toBeNull();
   });
 
   it("vendedor: outro vai no corpo; sem a permissão, o campo fica travado", async () => {

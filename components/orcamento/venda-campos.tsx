@@ -9,12 +9,13 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import {
-  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
+  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoComValor, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
   type ModoVenda, type SituacaoVenda,
   LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
@@ -107,7 +108,7 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
       setVencimentoEscolhido(v || (modo === "ORCAMENTO" ? null : v));
       setEdicao(v && plano.some((p) => p.forma) ? { plano: planoDaVenda(total, parcelas, v).map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
     },
-    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: mudarParcela(plano, i, campo, v), total }),
+    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: campo === "valor" ? planoComValor(plano, i, Number(v), total) : mudarParcela(plano, i, campo, v), total }),
     /** A quantidade mudou: as parcelas voltam a ser iguais */
     refazerParcelas: () => setEdicao(null),
   };
@@ -253,6 +254,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
 }) {
   const [aberto, setAberto] = useState(false);
   const formas = Object.values(LABELS_FORMA_PAGAMENTO);
+  const { pode } = usePermissoes(); // a conta é do Financeiro: quem só vende não a escolhe
   const n = v.plano.length;
   return (
     <div className="card-padded" data-pagamento-venda>
@@ -267,7 +269,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
               </Select>
             )}
           </FormField>
-          {comConta && (
+          {comConta && (pode("financeiro", "visualizar") || pode("configuracoes", "visualizar")) && (
             <FormField label="Conta de recebimento" name="contaBancariaId" valor={v.contaBancariaId}>
               <SeletorCadastro entidade="contas-bancarias" valor={v.contaBancariaId} vazio="Não definida" onChange={(id) => v.setContaBancariaId(id)} nome="contaBancariaId" />
             </FormField>
