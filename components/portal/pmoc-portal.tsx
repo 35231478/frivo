@@ -1,11 +1,14 @@
 import { numeroArt } from "@/lib/arts/rotulo";
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Download, FileText, ScrollText } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Download, FileText, Headset, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import { mesPadraoDoRelatorio, tituloDoMes } from "@/lib/contratos/relatorio-mensal";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
+import type { LaudoTela } from "@/lib/pmoc-laudos-server";
+import { ASSUNTO_COLETA } from "@/lib/portal/assunto-chamado";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -16,7 +19,11 @@ const botao = "btn-secondary touch-target";
  * PMOC PR C (C1) — os planos PMOC do cliente no portal (Documentos): um cartão por plano publicado, com a vigência, o
  * responsável técnico, a ART, o documento, as OS do plano (com "Ver OS") e o laudo da qualidade do ar do local.
  */
-export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPortal[]; locaisSemPlano?: LocalComLaudos[] }) {
+export function PmocDoPortal({ planos, locaisSemPlano = [], podePedir = false }: {
+  planos: PlanoPortal[]; locaisSemPlano?: LocalComLaudos[];
+  /** O contato abre chamados: o aviso do laudo vencido (ou que falta) leva ao pedido da coleta */
+  podePedir?: boolean;
+}) {
   return (
     <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" data-pmoc-portal>
       {/* O mesmo cabeçalho de seção das telas do portal (components/portal/portal-ui › PortalSecao) */}
@@ -26,7 +33,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
       {planos.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum plano de manutenção (PMOC) publicado para os seus locais." data-pmoc-vazio />
       ) : (
-        <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} /> : <CartaoPlano key={p.id} p={p} />))}</div>
+        <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} podePedir={podePedir} /> : <CartaoPlano key={p.id} p={p} podePedir={podePedir} />))}</div>
       )}
       {/* Decisão 4: o laudo do local aparece mesmo sem plano */}
       {locaisSemPlano.map((l) => (
@@ -35,9 +42,30 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
           <ul className="divide-y divide-surface-border">
             {l.laudos.map((x) => <LinhaLaudo key={x.id} l={x} urlArquivo={`/api/portal/laudos/${encodeURIComponent(x.id)}/arquivo?inline=1`} />)}
           </ul>
+          {atualVencido(l.laudos) && <LaudoVencido unidadeId={l.unidadeId} podePedir={podePedir} />}
         </div>
       ))}
     </section>
+  );
+}
+
+const atualVencido = (laudos: LaudoTela[]) => laudos.find((l) => l.atual)?.situacao === "VENCIDO";
+
+/** "Pedir coleta": o chamado já abre com o local e a descrição da coleta do laudo */
+function PedirColeta({ unidadeId }: { unidadeId: string }) {
+  return (
+    <Link href={`/portal/chamados/novo?local=${encodeURIComponent(unidadeId)}&assunto=${ASSUNTO_COLETA}`} className={`${botao} mt-2`} data-pedir-coleta={unidadeId}>
+      <Headset className="w-4 h-4" aria-hidden /> Pedir coleta
+    </Link>
+  );
+}
+
+function LaudoVencido({ unidadeId, podePedir }: { unidadeId: string; podePedir: boolean }) {
+  return (
+    <div className="mt-1">
+      <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu.{!podePedir && " Peça nova coleta à empresa responsável."}</p>
+      {podePedir && <div><PedirColeta unidadeId={unidadeId} /></div>}
+    </div>
   );
 }
 
@@ -58,7 +86,7 @@ function avisosDoPlano(p: PlanoPortal): string[] {
   return avisos;
 }
 
-function PlanoRecolhido({ p }: { p: PlanoPortal }) {
+function PlanoRecolhido({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
   const avisos = avisosDoPlano(p);
   const proxima = p.proximas?.find((o) => !o.aReagendar)?.data;
   return (
@@ -78,19 +106,19 @@ function PlanoRecolhido({ p }: { p: PlanoPortal }) {
         </span>
         <ChevronDown className="w-4 h-4 text-ink-subtle shrink-0 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <CartaoPlano p={p} />
+      <CartaoPlano p={p} podePedir={podePedir} />
     </details>
   );
 }
 
-function CartaoPlano({ p }: { p: PlanoPortal }) {
+function CartaoPlano({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
   const registro = registroCompletoRt({ crea: p.rtCrea, registroUf: p.rtRegistroUf, rnp: p.rtRnp });
   return (
     <article className="px-5 py-5 space-y-4" data-plano-portal={p.id}>
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink break-words">{p.nome}</h2>
+            <h2 className="min-w-0 text-base font-semibold text-ink break-words">{p.nome}</h2>
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
           <p className="text-sm text-ink-muted" data-locais-plano>{nomesDosLocais(p)} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
@@ -181,15 +209,16 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {l.unidadeNome}</h3>
             {/* Fiscalização: a falta do laudo e o laudo vencido ficam visíveis, com a ação */}
             {l.laudos.length === 0 ? (
-              <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.</p>
+              <>
+                <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local.{!podePedir && " Peça a coleta à empresa responsável."}</p>
+                {podePedir && <div><PedirColeta unidadeId={l.unidadeId} /></div>}
+              </>
             ) : (
               <ul className="divide-y divide-surface-border">
                 {l.laudos.map((x) => <LinhaLaudo key={x.id} l={x} urlArquivo={`/api/portal/laudos/${encodeURIComponent(x.id)}/arquivo?inline=1`} />)}
               </ul>
             )}
-            {l.laudos.find((x) => x.atual)?.situacao === "VENCIDO" && (
-              <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Peça nova coleta à empresa responsável.</p>
-            )}
+            {atualVencido(l.laudos) && <LaudoVencido unidadeId={l.unidadeId} podePedir={podePedir} />}
           </div>
         ))}
       </div>

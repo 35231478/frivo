@@ -91,7 +91,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   const email = await enviarComentarioAoCliente(empresaId, {
     osId: id, numeroOs: os.numero, clienteNome: os.cliente?.nomeFantasia || os.cliente?.nome || "", autor, texto, para,
     anexos: guardados.map(({ a, bytes }) => ({ nome: a.nome, conteudo: bytes })),
-  }).catch((e) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
+  }).catch((e) => {
+    // O detalhe do provedor fica no registro do servidor; a tela recebe a frase pronta
+    console.error("[comentário externo] e-mail não enviado:", e);
+    return { ok: false, erro: "O e-mail não foi enviado. Tente de novo." };
+  });
 
   const [comentario] = (await comentariosExternosDaOs(empresaId, id, usuarioId)).filter((c) => c.id === criado.id);
   return NextResponse.json({ comentario, email: { enviado: email.ok, para, erro: email.ok ? null : email.erro ?? null } }, { status: 201 });

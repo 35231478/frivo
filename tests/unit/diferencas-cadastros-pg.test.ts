@@ -48,7 +48,7 @@ describe.skipIf(!URL_PG)("Diferenças dos cadastros (PostgreSQL real)", () => {
   beforeEach(async () => { logar(); for (const m of ["centroCusto", "produto", "tabelaPreco", "notaFiscal"]) await prisma[m].deleteMany(); });
 
   it("o SQL é aditivo e roda duas vezes sem erro sobre o banco já pronto", async () => {
-    const sql = readFileSync(path.join(RAIZ, "prisma/sql/2027-07-05_diferencas_cadastros.sql"), "utf8").replace(/^--.*$/gm, "");
+    const sql = ["2027-07-05_diferencas_cadastros.sql", "2027-07-13_empresa_vende.sql"].map((a) => readFileSync(path.join(RAIZ, "prisma/sql", a), "utf8")).join("\n").replace(/^--.*$/gm, "");
     expect(sql).not.toMatch(/\b(DROP|RENAME|DELETE|TRUNCATE|UPDATE|ALTER COLUMN)\b/i);
     for (let i = 0; i < 2; i++) for (const c of sql.split(";").map((x) => x.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(c);
   });
@@ -113,6 +113,9 @@ describe.skipIf(!URL_PG)("Diferenças dos cadastros (PostgreSQL real)", () => {
     const put = (corpo: unknown) => chamar("empresa", "PUT", {}, corpo);
     expect((await put({ dataFundacao: "2010-05-20" })).status).toBe(200);
     expect((await prisma.empresa.findUnique({ where: { id: "e1" } })).dataFundacao.toISOString().slice(0, 10)).toBe("2010-05-20");
+    expect((await put({ vendeProduto: false, vendeServico: false })).status).toBe(400);
+    expect((await put({ vendeProduto: false, vendeServico: true })).status).toBe(200);
+    expect(await prisma.empresa.findUnique({ where: { id: "e1" }, select: { vendeProduto: true, vendeServico: true } })).toEqual({ vendeProduto: false, vendeServico: true });
     for (const ruim of ["2999-01-01", "2010-02-30"]) expect((await put({ dataFundacao: ruim })).status).toBe(400);
     const nota = (ambiente: string, status: string) => prisma.notaFiscal.create({ data: { empresaId: "e1", ambiente, status, ...NOTA } });
     await nota("HOMOLOGACAO", "CONCLUIDO"); await nota("PRODUCAO", "REJEITADO");

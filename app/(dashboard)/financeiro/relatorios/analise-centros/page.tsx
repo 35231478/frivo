@@ -27,6 +27,6 @@ export default async function CentrosAnalisePage({ searchParams }: { searchParam
     const l = await lancamentosCentrosDaEmpresa(u.empresaId, sp, { semFolha: semFolhaPara(u) });
     return <CentrosLancamentosView {...l} />;
   }
-  const a = await analiseCentrosDaEmpresa(u.empresaId, sp);
-  return <CentrosAnaliseView periodo={a.periodo} linhas={a.linhas} total={a.total} meses={a.meses} centro={a.centro} opcoes={a.opcoes} comRateio={a.comRateio} />;
+  const a = await analiseCentrosDaEmpresa(u.empresaId, sp, undefined, undefined, semFolhaPara(u));
+  return <CentrosAnaliseView {...a} />;
 }

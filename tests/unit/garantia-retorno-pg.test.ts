@@ -202,6 +202,10 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     const marcar = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true });
     expect(marcar.status, JSON.stringify(marcar.json)).toBe(200);
     expect(marcar.json).toEqual({ emGarantia: true, garantiaDeOsId: "osA" });
+    // 34ª volta: marcar de novo (outra aba aberta) responde igual e não repete a linha do Histórico
+    const deNovo = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true });
+    expect(deNovo).toEqual({ status: 200, json: { emGarantia: true, garantiaDeOsId: "osA" } });
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: id, acao: "Marcada como garantia" } })).toBe(1);
     const cobrar = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: false });
     expect(cobrar.json.emGarantia).toBe(false);
     const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: id }, select: { acao: true }, orderBy: { criadoEm: "asc" } });

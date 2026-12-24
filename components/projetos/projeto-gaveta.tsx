@@ -14,6 +14,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { MSG_CLIENTE, MSG_FIM_ANTES, MSG_TITULO, MSG_VALOR } from "@/lib/projetos/regras";
 
@@ -28,6 +29,10 @@ const VAZIO: ProjetoFormDados = {
   titulo: "", descricao: null, clienteId: "", unidadeId: null, responsavelId: null, dataInicio: null, dataFim: null,
   valorFechado: null,
 };
+const oQueAbriu = (p: ProjetoFormDados | null | undefined) => (p ? {
+  titulo: p.titulo, descricao: p.descricao, clienteId: p.clienteId, unidadeId: p.unidadeId, responsavelId: p.responsavelId,
+  dataInicio: p.dataInicio, dataFim: p.dataFim, valorFechado: p.valorFechado,
+} : null);
 const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /**
@@ -45,11 +50,13 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   const [unidades, setUnidades] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
+  // A obra como esta gaveta a abriu (lib/ao-mesmo-tempo/cadastro): a tela por trás pode recarregar com ela aberta
+  const [aoAbrir, setAoAbrir] = useState(() => oQueAbriu(inicial));
   const erros = useErrosDoFormulario();
 
   useEffect(() => {
     if (!aberto) return;
-    setF(inicial ?? VAZIO); setValorTexto(valorParaTexto(inicial?.valorFechado ?? null)); setAlterado(false); erros.limparTudo();
+    setF(inicial ?? VAZIO); setAoAbrir(oQueAbriu(inicial)); setValorTexto(valorParaTexto(inicial?.valorFechado ?? null)); setAlterado(false); erros.limparTudo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
@@ -74,10 +81,9 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
         titulo: f.titulo, descricao: f.descricao || null, clienteId: f.clienteId, unidadeId: f.unidadeId, responsavelId: f.responsavelId,
         dataInicio: f.dataInicio, dataFim: f.dataFim, valorFechado: valor,
         ...(!editando && f.orcamentoId ? { orcamentoId: f.orcamentoId } : {}),
+        ...(editando && { antes: aoAbrir }),
       };
-      const res = await fetch(editando ? `/api/projetos/${inicial!.id}` : "/api/projetos", {
-        method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const res = await gravarConferindoMudanca(editando ? `/api/projetos/${inicial!.id}` : "/api/projetos", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra. Tente de novo."); return; }
       onFechar();
