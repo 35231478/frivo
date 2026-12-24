@@ -114,7 +114,7 @@ function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }
             { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "modelo", titulo: "Modelo", classe: "truncate" },
             ...GRUPOS_CUSTO_VEICULO.map((g) => ({ id: g, titulo: g === "pedagio" ? "Pedágio e estac." : ROTULO_CUSTO_VEICULO[g], largura: g === "documentos" ? 180 : 150, alinhar: "direita" as const })),
             { id: "total", titulo: "Total", largura: 130, obrigatoria: true, alinhar: "direita" }, { id: "porKm", titulo: "R$ por km", largura: 110, alinhar: "direita" },
-            { id: "kmPorLitro", titulo: "Km por litro", largura: 130, alinhar: "direita", dicaVisivel: true, dica: "Só entre dois abastecimentos seguidos com litros e hodômetro do dia. Sem isso, um traço." },
+            { id: "kmPorLitro", titulo: "Km por litro", largura: 130, alinhar: "direita", dicaVisivel: true, dica: "Só entre dois abastecimentos aprovados seguidos, com litros e hodômetro do dia. Sem isso, um traço." },
           ]}
           linhas={[
             ...custos.veiculos.map((v) => ({
