@@ -140,7 +140,7 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
         </div>
       )}
       <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`} folha>
-        {editando && <EditarEmLote tipo={lista.tipo} contas={lista.contas} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
+        {editando && <EditarEmLote partes={[{ tipo: lista.tipo, contas: lista.contas }]} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
       </Modal>
       {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
           botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}
