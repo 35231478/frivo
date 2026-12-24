@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioDiaBR, partesBR } from "@/lib/fuso";
+import { expedienteDoDia } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { sugerirHorario, type SugestaoDeHorario } from "@/lib/calendario/sugestao-horario";
 import { AMOSTRAS_MAX, mediaDeExecucao, somarDiasIso, sugerirPrazo, type SugestaoDePrazo } from "@/lib/os/sugestao-prazo";
@@ -52,7 +53,7 @@ export async function sugestaoDeHorario(db: Db, empresaId: string, osId: string,
   const [ano, mes, d] = dia.split("-").map(Number);
   const inicio = inicioDiaBR(ano, mes - 1, d), fim = inicioDiaBR(ano, mes - 1, d + 1);
   const jornada = await jornadaDaEmpresa(db, empresaId);
-  const expediente = jornada[new Date(Date.UTC(ano, mes - 1, d)).getUTCDay()] ?? null;
+  const expediente = expedienteDoDia(jornada, dia);
 
   const tecnicos = [...new Set([atividade.tecnicoId, ...atividade.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
   // As outras visitas do(s) técnico(s) no dia, com hora marcada (a "sem horário" não ocupa hora nenhuma)

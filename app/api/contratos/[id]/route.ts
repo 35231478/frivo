@@ -22,7 +22,7 @@ import { campoTravadoMudou } from "@/lib/contratos/edicao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import { diferencas } from "@/lib/auditoria/trilha";
-import { LABELS_PERIODICIDADE } from "@/lib/utils";
+import { repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 type Params = { params: Promise<{ id: string }> };
@@ -93,6 +93,7 @@ async function editar(req: NextRequest, { params }: Params) {
   // Como no Conta Azul: o cliente e a data de início não mudam depois de criado
   const travado = campoTravadoMudou({ clienteId: existente.clienteId, dataInicio: chaveDiaCivil(existente.dataInicio)! }, { clienteId: resto.clienteId, dataInicio });
   if (travado) return erroNoCampo(travado.campo, travado.erro, 400);
+  const repeticao = repeticaoParaGravar(resto, existente);
   // Os itens: os da tela. Sem eles (tela aberta antes dos itens, que manda só o valor): no contrato de item único e sem
   // desconto, o valor e o serviço mandados trocam o item único (a tela antiga continua funcionando); com vários itens
   // ou desconto, os gravados ficam como estão (o valor digitado não desmancha os itens)
@@ -103,7 +104,7 @@ async function editar(req: NextRequest, { params }: Params) {
     ? { itens: itensDaTela, descontoTipo, desconto }
     : itemUnico
       ? {
-          itens: itensDaCobranca({ numero: resto.numero, periodicidade: resto.periodicidade, valorMensal: _valorDigitado, servicoId: _servicoDigitado === undefined ? existente.servicoId : _servicoDigitado })
+          itens: itensDaCobranca({ numero: resto.numero, ...repeticao, valorMensal: _valorDigitado, servicoId: _servicoDigitado === undefined ? existente.servicoId : _servicoDigitado })
             .map((it) => ({ ...it, descricao: linhasGravadas[0]?.descricao ?? it.descricao })),
         }
       : { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: Number(existente.desconto) };
@@ -143,7 +144,7 @@ async function editar(req: NextRequest, { params }: Params) {
     );
   }
   const motivoValor = mudouValor
-    ? motivoDoValor({ antes: valorAntes, depois: valorNovo, aplicar: aplicarValor, proxima, periodicidade: existente.periodicidade, referencia: existente.nfseReferencia })
+    ? motivoDoValor({ antes: valorAntes, depois: valorNovo, aplicar: aplicarValor, proxima, repeticao: existente, referencia: existente.nfseReferencia })
     : null;
 
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
@@ -165,13 +166,14 @@ async function editar(req: NextRequest, { params }: Params) {
       data: {
         // CT-08: renovação automática e alertas por contrato não existem; o gravado nessas colunas fica como está
         ...semCamposSemRotina(resto),
+        ...repeticao,
         dataInicio: new Date(dataInicio),
         dataFim: dataFim ? new Date(dataFim) : null,
         // Derivados dos itens: valor da cobrança, desconto, serviço da nota e o total da vigência
         ...itensGravar.contrato,
         // PR2: classificação e informações de pagamento das cobranças
         ...faturamentoGravar,
-        valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
+        valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, repeticao),
         responsavelTecnicoId: responsavelTecnicoId || null,
         tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
         tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
@@ -193,10 +195,11 @@ async function editar(req: NextRequest, { params }: Params) {
       });
     }
     // Vigência, cliente e periodicidade: o antes e o depois, na mesma linha do tempo
+    const comRotulo = <T extends Repeticao>(x: T) => ({ ...x, periodicidade: rotuloPeriodicidade(x) });
     const alteracoes = diferencas([
       { key: "dataInicio", label: "Data de início", formato: "data" }, { key: "dataFim", label: "Data de término", formato: "data" },
       { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" },
-    ], existente, c).map((m) => m.replace(/[A-Z_]{5,}/g, (v) => LABELS_PERIODICIDADE[v] ?? v));
+    ], comRotulo(existente), comRotulo(c));
     if (existente.clienteId !== c.clienteId) {
       const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
       alteracoes.push(`Cliente: ${nomes.get(existente.clienteId) ?? "—"} → ${nomes.get(c.clienteId) ?? "—"}`);

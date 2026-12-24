@@ -217,6 +217,15 @@ export function situacaoNoPlano(e: { ativo: boolean; unidade: { clienteId?: stri
 }
 export const cobertoPeloPlano = (e: { ativo: boolean; unidade: { clienteId?: string | null } | null }, clienteId: string) =>
   situacaoNoPlano(e, clienteId) === "COBERTO";
+/** Os locais que o plano cobre, o do plano primeiro e os outros em ordem (o plano de vários locais é gravado num só) */
+export function locaisDoPlano(p: { clienteId: string; unidadeId: string; unidade: { nome: string }; equipamentos: { equipamento: { ativo: boolean; unidadeId: string; unidade?: { nome: string; clienteId?: string | null } | null } }[] }): string[] {
+  const outros = new Map<string, string>();
+  for (const { equipamento: e } of p.equipamentos) if (e.unidade && e.unidadeId !== p.unidadeId && cobertoPeloPlano({ ativo: e.ativo, unidade: e.unidade }, p.clienteId)) outros.set(e.unidadeId, e.unidade.nome);
+  return [p.unidade.nome, ...[...outros.values()].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }))];
+}
+/** "Unidade Centro", "Unidade Centro e Ginásio", "Unidade Centro e mais 11 locais" */
+export const resumoDosLocais = (nomes: string[]) =>
+  nomes.length <= 3 ? (nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0] ?? "") : `${nomes[0]} e mais ${nomes.length - 1} locais`;
 export const contarCobertos = (lista: { ativo: boolean; unidade: { clienteId?: string | null } | null }[], clienteId: string) =>
   lista.filter((e) => cobertoPeloPlano(e, clienteId)).length;
 

@@ -13,7 +13,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { chaveHojeBR } from "@/lib/fuso";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
-import { blocoDe, escolherFrequencia, frequenciaNaTela, quantidadesNaTela } from "../util/contrato-form";
+import { blocoDe, escolherFrequencia, escolherIntervalo, passoNaTela } from "../util/contrato-form";
 import { abrirBusca, escolherNaBusca, limparBusca, opcoesDaBusca, valorDaBusca } from "../util/busca-select";
 
 const nav = vi.hoisted(() => ({ sp: new URLSearchParams(), push: [] as string[] }));
@@ -167,7 +167,7 @@ describe("uma página só, na ordem da venda", () => {
     expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe(String(Number(hoje.slice(8))));
     expect($("[data-primeira-venda]")!.textContent).toBe(br(hoje));
     expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
-    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
+    expect(passoNaTela(caixa)).toBe(1);
     expect($<HTMLSelectElement>("[data-vencer-no]")!.value).toBe("DIAS");
     const datas = $("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",");
     expect(datas).toHaveLength(4);
@@ -213,8 +213,7 @@ describe("uma página só, na ordem da venda", () => {
 
   it("cobrança: 1, 2, 3 ou 6 meses e 1 ano", async () => {
     await montar();
-    expect(quantidadesNaTela(caixa)).toEqual(["1", "2", "3", "6"]);
-    for (const f of ["BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "MENSAL"]) { await escolherFrequencia(caixa, f); expect(frequenciaNaTela(caixa)).toBe(f); }
+    for (const n of [2, 3, 4, 6, 12, 18, 24, 60, 1]) { await escolherIntervalo(caixa, n); expect(passoNaTela(caixa)).toBe(n); }
   });
 
   it("os blocos recolhidos trazem o que saiu da frente: fiscal, atendimento, reajuste e opções avançadas", async () => {
@@ -351,7 +350,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     expect($("[data-local-pendente]")).toBeNull();
     expect($$("[data-local]").map((e) => e.getAttribute("data-local"))).toEqual(["u-filial"]);
     // Tipo e periodicidade do contrato existente são mantidos
-    expect(frequenciaNaTela(caixa)).toBe("TRIMESTRAL");
+    expect(passoNaTela(caixa)).toBe(3);
     expect($<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("LOCACAO");
   });
 
@@ -504,7 +503,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
   it("contrato antigo semanal/quinzenal abre como mensal (o seletor não oferece os dois)", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt({ periodicidade: "QUINZENAL" }));
-    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
+    expect(passoNaTela(caixa)).toBe(1);
   });
 
   it("sem Financeiro › Medições: as chaves aparecem travadas, com o porquê; o salvar não mexe nelas", async () => {

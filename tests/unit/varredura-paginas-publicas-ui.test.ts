@@ -43,6 +43,17 @@ describe("DOC-01: o link da mensagem com o domínio, sem erro de hidratação", 
     expect(div.textContent).toContain("Imprimir / PDF");
   });
 
+  it("no celular, o nome curto aparece e o inteiro fica para o leitor de tela; sem envio, só o nome inteiro (Field, linha 167)", async () => {
+    const { RelatorioEnvio } = await import("@/components/relatorio/relatorio-envio");
+    const dados = { token: "tk", numero: "REL-1", empresaNome: "Clima Exemplo", publicPath: "/relatorio/os/tk" };
+    const div = document.createElement("div");
+    div.innerHTML = renderToString(createElement(RelatorioEnvio, dados));
+    expect([...div.querySelectorAll(".sm\\:hidden")].map((e) => [e.textContent, e.getAttribute("aria-hidden")])).toEqual([["PDF", "true"], ["E-mail", "true"]]);
+    expect([...div.querySelectorAll(".max-sm\\:sr-only")].map((e) => e.textContent)).toEqual(["Imprimir / PDF", "Enviar por E-mail"]);
+    div.innerHTML = renderToString(createElement(RelatorioEnvio, { ...dados, comEnvio: false }));
+    expect(div.textContent!.trim()).toBe("Imprimir / PDF");
+  });
+
   it("a medição: o mesmo, e o botão de impressão com o mesmo nome", async () => {
     const { MedicaoEnvio } = await import("@/components/medicao/medicao-envio");
     const div = document.createElement("div"); document.body.appendChild(div);

@@ -113,7 +113,7 @@ export function corpoTecnicos(v: ValorTecnicos) {
  * colaborador o adiciona. O cadastro rápido (#9/#10) fica no rodapé da lista.
  * Respeita a competência: com tipo de OS, só entra quem tem competência nele.
  */
-export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false, jaTrocando = false }: {
+export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false, jaTrocando = false, enxuto = false }: {
   tecnicos: TecnicoOpcao[];
   equipes: EquipeOpcao[];
   tipoOsId: string;
@@ -129,6 +129,8 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   cartoes?: boolean;
   /** Com `cartoes`: a lista do responsável já nasce aberta (a pessoa acabou de tocar em "Trocar técnico") */
   jaTrocando?: boolean;
+  /** Nova OS, como no Field: uma linha curta e o atalho de habilitar só ao pedir */
+  enxuto?: boolean;
 }) {
   const podeGerenciar = usePodeCriar(TECNICO.permissao);
   const [habilitando, setHabilitando] = useState(false);
@@ -214,9 +216,20 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     setTrocando(false);
   }
 
+  // Quem trava a atividade (escolhido sem a competência) abre o atalho sozinho: é a saída do erro
+  const mostrarAtalho = !enxuto || verCompetencias || semCompetencia.length > 0;
   const habilitar = opcoesHabilitar.length > 0 && (
     <div data-ocultos-competencia className="text-[11px] text-ink-muted space-y-1.5">
-      {ocultosCompetencia > 0 && (
+      {ocultosCompetencia > 0 && enxuto && (
+        <p className="flex items-center gap-1 flex-wrap">
+          {ocultosCompetencia} {ocultosCompetencia > 1 ? "colaboradores" : "colaborador"} sem competência neste tipo de OS
+          <Dica rotulo="Competência" texto="Quem não tem a competência não aparece na lista. Ela também se habilita em Colaboradores › Competências." />
+          {podeGerenciar && onCompetencia && !mostrarAtalho && (
+            <button type="button" onClick={() => setVerCompetencias(true)} className="font-semibold text-acento hover:underline" data-abrir-habilitar>Habilitar</button>
+          )}
+        </p>
+      )}
+      {ocultosCompetencia > 0 && !enxuto && (
         <p>
           {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} sem competência neste tipo de OS não aparece{ocultosCompetencia > 1 ? "m" : ""} na lista.
           Habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou troque o tipo de OS.
@@ -224,7 +237,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
       {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores).
           Fora do contexto do campo: o erro de "quem executa" não pinta este atalho de vermelho */}
-      {podeGerenciar && onCompetencia && (
+      {mostrarAtalho && podeGerenciar && onCompetencia && (
         <CampoCtx.Provider value={null}>
           <BuscaSelect
             rotulo="Habilitar competência neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
@@ -375,7 +388,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
 
       {/* QA-44: nada de "Obrigatório" antes de tentar salvar (o asterisco do rótulo diz isso; a falta acusa no campo ao salvar) */}
-      {(valor.tecnicoIds.length > 1 || tipoOsId) && (
+      {(valor.tecnicoIds.length > 1 || (tipoOsId && !enxuto)) && (
         <p className="text-[11px] text-ink-subtle" data-dica-quem-executa>
           {valor.tecnicoIds.length > 1
             ? "Todos podem executar e concluir a atividade; o responsável responde por ela."

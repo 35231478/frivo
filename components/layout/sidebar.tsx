@@ -44,7 +44,7 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
-  /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
+  /** Some para quem TEM esta permissão (a tela já está em outro lugar do menu para essa pessoa) */
   exceto?: [string, Acao];
   /** Atalho para uma tela da OUTRA vista: não leva a rota para esta (quem vê as duas continua no menu dela) */
   daOutraVista?: boolean;
@@ -148,8 +148,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
           { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+          // A mesma lista, com o mesmo nome, está no Financeiro (linha 660): as NF-e e as NFS-e dos fornecedores
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compras", modulo: "estoque", abas: [
             { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
           ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
@@ -236,12 +236,12 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
-      // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
-      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
-      // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
-      // acima é a busca automática das NFS-e)
-      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", exceto: ["estoque", "visualizar"] },
+      // Notas de compras (linha 660): um nome só nos dois menus e um item só. Quem vê o estoque ou tem o fiscal (o
+      // contador) abre a lista única; os outros, ou a empresa sem o módulo Estoque, a das notas que chegam sozinhas
+      { href: "/estoque/notas", icone: FileInput, label: "Notas de compras", modulo: "financeiro", juntoCom: ["estoque", "visualizar"], abas: [
+        { href: "/estoque/notas", modulo: "financeiro", acao: "fiscal" },
+        { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+      ] },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },

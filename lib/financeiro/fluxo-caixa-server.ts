@@ -22,7 +22,7 @@ import { CONTA_EM_BRANCO, ehCompraPrevista, foraDosTotais } from "@/lib/financei
 import { lerLado, montarAnalise, type AnaliseCategorias, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { anoDoFluxo, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
+import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO, anoDoFluxo, filtrosDasCategorias, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
 
 export interface FluxoDiarioDaEmpresa extends FluxoDiario {
   /** Quanto do previsto do mês vem de Pedidos de compra em aberto */
@@ -53,10 +53,6 @@ export async function fluxoDiarioDaEmpresa(empresaId: string, sp: ParamsUrl, ago
 /** A visão da URL: `visao=mensal` abre o mensal; sem ela, o diário */
 export const visaoDoFluxo = (sp: ParamsUrl): "diario" | "mensal" => (um(sp.visao) === "mensal" ? "mensal" : "diario");
 
-/** O previsto do mensal: a receita e a despesa que valem como conta (a cancelada, a perda, a renegociada e o lançamento parcelado ficam fora) */
-export const RECEBER_NO_PREVISTO = ["PREVISTO", "A_RECEBER", "ATRASADO", "RECEBIDO"] as const;
-export const PAGAR_NO_PREVISTO = ["PENDENTE", "PAGO_PARCIAL", "PAGO_TOTAL", "VENCIDO"] as const;
-
 export interface FluxoMensalDaEmpresa extends FluxoMensal {
   ver: VerMensal;
   contas: ContaDoExtrato[];
@@ -67,6 +63,8 @@ export interface FluxoMensalDaEmpresa extends FluxoMensal {
   /** Os centros de custo do filtro (null = todos): com ele, não há linhas de saldo */
   centros: string[] | null;
   opcoesCentro: OpcaoChip[];
+  /** O nome da categoria na tabela e o valor dela no filtro das listas (o link de cada valor) */
+  filtroDaCategoria: Record<string, string>;
 }
 
 /** Um valor do mensal, já dividido pelo rateio da conta, com o centro de custo e a conta de onde veio */
@@ -123,7 +121,7 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     previstos: dosCentros(previstos, centros),
   });
   return {
-    ...fluxo, ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual, centros,
+    ...fluxo, filtroDaCategoria: filtrosDasCategorias([...realizados, ...previstos], categorias), ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual, centros,
     opcoesCentro: [
       ...centrosDb.filter((c) => c.ativo || centros?.includes(c.id)).map((c) => ({ valor: c.id, rotulo: c.nome })),
       { valor: SEM_VALOR, rotulo: "(Sem centro de custo)" },

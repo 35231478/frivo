@@ -73,7 +73,7 @@ describe("o ⓘ e o vocabulário", () => {
       if (arq === PEDIDO) {
         expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
         expect(ajuda, arq).toMatch(/\$\{CICLO\}/);
-        expect(ajuda, arq).toMatch(/Notas de compra/);
+        expect(ajuda, arq).toMatch(/Notas de compras/);
       } else {
         // O da lista conta o que está nela e o que a Compra faz
         expect(ajuda, arq).toMatch(/Cotações, pedidos e compras/);
