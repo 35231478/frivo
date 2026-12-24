@@ -485,7 +485,7 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
         { id: "i2", servicoId: null, descricao: "Relatório mensal", quantidade: 1, valorUnitario: 500 },
       ],
     }));
-    expect(linhas().map((l) => l.querySelector<HTMLInputElement>('input[aria-label="Descrição do item"]')!.value)).toEqual(["Consultoria", "Relatório mensal"]);
+    expect(linhas().map((l) => l.querySelector<HTMLInputElement>('[aria-label="Descrição do item"]')!.value)).toEqual(["Consultoria", "Relatório mensal"]);
     expect(sp($("[data-total-liquido]")!.textContent!)).toBe("R$ 900,00");
     await digitar(celula(linhas()[0], "quantidade"), "0");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);

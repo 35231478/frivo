@@ -146,7 +146,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await adicionarServico();
     await tipo("RECORRENTE");
     expect(titulo()).toContain("Novo contrato");
-    expect($$<HTMLInputElement>("[data-itens-do-contrato] input").map((i) => i.value)).toContain("Limpeza de split");
+    expect($$<HTMLInputElement>("[data-itens-do-contrato] input, [data-itens-do-contrato] textarea").map((i) => i.value)).toContain("Limpeza de split");
     await tipo("AVULSA");
     expect(titulo()).toContain("Nova venda");
     expect(document.body.innerHTML).toContain("Limpeza de split");
