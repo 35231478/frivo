@@ -197,9 +197,9 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     const { mudarStatusContrato } = await import("@/lib/acoes-massa/regras");
     const { gerarPrevisaoContratoContasReceber } = await import("@/lib/financeiro-server");
     const ctx = { empresaId: "e1", usuarioId: "uA", usuarioNome: "Ana" } as any;
-    const hoje = new Date();
+    const { inicioMesDiaCivil } = await import("@/lib/fuso");
     const novo = async (numero: string) => {
-      const ct = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth(), 1)), valorMensal: 1200, diaVencimento: 28 } });
+      const ct = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: inicioMesDiaCivil() /* o mês de Brasília: das 21h à meia-noite o do UTC já é o seguinte */, valorMensal: 1200, diaVencimento: 28 } });
       await gerarPrevisaoContratoContasReceber(ct.id, "uA");
       const c = await prisma.contaReceber.findFirst({ where: { contratoId: ct.id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
       const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", contratoId: ct.id, numero: `MED-2026-${seq()}`, tipo: "MENSAL_FIXO", status: "NF_EMITIDA", mes: c.refMes, ano: c.refAno, valorTotal: 1200, valorLiquido: 1200, tokenPublico: `tc-${n}` } });

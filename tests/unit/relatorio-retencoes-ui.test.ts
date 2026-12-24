@@ -51,9 +51,9 @@ describe("Relatório de retenções (tela)", () => {
       { ...item("m1", "2026-03-10", "A", 1000, { ir: 1.5, pis: 0.65, cofins: 3, csll: 1 }), bruto: 1100, desconto: 100, notas: [{ numero: "28732", status: "CONCLUIDO" }] },
       item("m2", "2026-03-20", "B", 3000, { iss: 5 }),
     ]));
-    const card = (id: string) => txt($(`[data-card="${id}"] [data-card-valor]`));
+    const card = (id: string) => txt($(`[data-card="${id}"] p:nth-of-type(2)`));
     expect(["bruto", "desconto", "retido", "liquido"].map(card)).toEqual(["R$ 4.100,00", "R$ 100,00", "R$ 211,50", "R$ 3.788,50"]);
-    expect(txt($('[data-card="bruto"] [data-card-qtd]'))).toBe("2 notas em 2026");
+    expect(txt($('[data-card="bruto"]'))).toContain("2 notas em 2026");
     expect($$("[data-tabela-impostos] thead th").map(txt)).toEqual([
       "Data", "Nota fiscal", "Venda", "Cliente", "Valor bruto", "Desconto", "COFINS", "CSLL", "INSS", "IRRF", "ISS retido", "PIS", "Total de impostos", "Valor líquido",
     ]);
@@ -76,7 +76,7 @@ describe("Relatório de retenções (tela)", () => {
       item("m1", "2026-03-10", "A", 1000, { ir: 1.5 }),
       { ...item("x", "2026-04-02", "C", 2000, { iss: 5 }), contaId: "crAv", medicaoId: null, numero: "CR-0042" },
     ]));
-    expect(txt($('[data-card="bruto"] [data-card-qtd]'))).toBe("2 notas em 2026");
+    expect(txt($('[data-card="bruto"]'))).toContain("2 notas em 2026");
     expect(($$("[data-abrir-fatura]") as HTMLAnchorElement[]).map((a) => a.getAttribute("href"))).toEqual(["/financeiro/faturas/m1"]);
     const conta = $<HTMLAnchorElement>('[data-linha-fatura="crAv"] [data-abrir-conta]')!;
     expect([txt(conta), conta.getAttribute("href")]).toEqual(["CR-0042", "/financeiro/contas-receber?q=CR-0042&periodo=todos"]);

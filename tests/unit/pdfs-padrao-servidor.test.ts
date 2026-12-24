@@ -32,6 +32,21 @@ const carta = (n: number, numero = "CTR-0012"): CartaReajuste => ({
   itens: Array.from({ length: n }, (_, i) => ({ descricao: `Serviço ${i + 1}`, de: 10, para: 10.46 })),
 });
 
+describe("título de seção em cima da tabela", () => {
+  it("em qualquer altura da folha, o título, o cabeçalho e a primeira linha saem juntos, também com a linha alta", async () => {
+    const { documentoPadrao } = await import("@/lib/pdf/timbre");
+    const primeira = Array.from({ length: 9 }, (_, i) => `AC-00${i}`).join("\n");
+    for (let y = 500; y <= 800; y += 6) {
+      const doc = await PDFDocument.create(), { d } = await documentoPadrao(doc, EMPRESA, "Teste", "24/12/2026");
+      d.novaPagina(); d.y = y;
+      d.tabela([{ titulo: "Equipamento", largura: 176 }, { titulo: "Serviço", largura: d.util - 176 }], [[primeira, "Limpeza"], ["AC-100", "Outra"]], { secao: "Pendências" });
+      const f = await folhas(await doc.save()), com = f.filter((t) => t.includes("Pendências"));
+      expect(com, `y ${y}`).toHaveLength(1);
+      expect([com[0].includes("Serviço"), com[0].includes("AC-008")], `y ${y}`).toEqual([true, true]);
+    }
+  });
+});
+
 describe("carta de reajuste", () => {
   it("de 2 a 45 serviços: o total com o último serviço, a despedida com o nome da empresa e a página em todas", async () => {
     for (let n = 2; n <= 45; n++) {
@@ -102,7 +117,7 @@ describe("documentos da obra", () => {
   it("termo: a assinatura nunca fica sozinha na última folha", async () => {
     for (let n = 1; n <= 30; n++) {
       const equipamentos = Array.from({ length: n }, (_, i) => ({ nome: `Split ${i + 1}`, fabricante: "Marca Exemplo", capacidade: null, numeroSerie: `SN${i}`, tag: null, ambiente: null, garantiaAte: null, startup: "Não se aplica" }));
-      const f = await folhas((await gerarPdfTermo({ ...comum(), obra: { ...obra, dataEntrega: "2026-12-22" }, situacao: "ASSINADO", garantia: { meses: 12, ate: "2027-12-22", prevista: false }, equipamentos, pendenciasJustificadas: [], assinatura: { ...aprovacao, assinadoEm: aprovacao.em } } as never)).bytes);
+      const f = await folhas((await gerarPdfTermo({ ...comum(), obra: { ...obra, dataEntrega: "2026-12-22" }, situacao: "ASSINADO", garantia: { meses: 12, ate: "2027-12-22", prevista: false }, equipamentos, testes: [], pendenciasJustificadas: [], assinatura: { ...aprovacao, assinadoEm: aprovacao.em } } as never)).bytes);
       expect(f.find((t) => t.includes("Assinado por Marina Teste")), `${n} equipamentos`).toContain("Garantia da obra");
     }
   });

@@ -75,7 +75,8 @@ async function escolher(rotulo: string, valor: string) {
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("@/components/listagem/usar-filtros-do-dia")).esquecerFiltrosDoDia();
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA); refresh.mockClear();
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(resposta([])), { status: 200 })));
 });
@@ -113,7 +114,7 @@ describe("Mapa no padrão do Field", () => {
     expect(texto($("[data-dia-extenso]"))).toBe("15 de dezembro de 2026");
     expect($("[data-dia-anterior]")!.getAttribute("href")).toBe("?dia=2026-12-14");
     expect($("[data-dia-seguinte]")!.getAttribute("href")).toBe("?dia=2026-12-16");
-    expect($("[data-hoje]")!.getAttribute("href")).toBe(`?dia=${DIA}`);
+    expect($("[data-hoje]")!.getAttribute("href")).toBe("?");
     const legenda = $("[data-legenda-situacoes]")!;
     expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Pausada", "Impedida", "Concluída", "Cancelada"]);
     const bolinhas = [...legenda.querySelectorAll("span[style]")].map((e) => e.getAttribute("style") ?? "");

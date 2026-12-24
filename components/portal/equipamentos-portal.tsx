@@ -13,6 +13,7 @@ import { diaBR } from "@/components/portal/portal-ui";
 import { hojeISO } from "@/lib/pmoc";
 import { VerMaisLote } from "@/components/ui/em-lotes";
 import { cortarGrupos, LOTE, quantosMostrar } from "@/lib/listagem/em-lotes";
+import { SeletorDeLocal } from "@/components/portal/seletor-de-local";
 import { useFiltroPortal } from "@/components/portal/use-filtro-portal";
 import { resumoDoPmoc, textoDaConformidade } from "@/lib/portal/conformidade";
 import {
@@ -254,7 +255,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
             <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar por nome, marca, série, local…" rotulo="Pesquisar equipamento" />
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {opcoes.locais.length > 1 && <SelectFiltro valor={local} onChange={setLocal} vazio="Todos os locais" rotulo="Local" opcoes={opcoes.locais} className="max-w-[180px]" />}
+            {opcoes.locais.length > 1 && <SeletorDeLocal valor={local} onChange={setLocal} locais={opcoes.locais} className="max-w-[180px]" />}
             {opcoes.tipos.length > 1 && <SelectFiltro valor={tipo} onChange={setTipo} vazio="Todos os tipos" rotulo="Tipo" opcoes={opcoes.tipos} className="max-w-[180px]" />}
             {opcoes.locais.length > 1 && (
               <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer select-none px-1" data-agrupar-local>

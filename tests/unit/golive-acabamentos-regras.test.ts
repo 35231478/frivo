@@ -147,7 +147,7 @@ describe("c) sino: cada um recebe o que é dele", () => {
     const rota = fonte("app/api/alertas/route.ts");
     // a contagem mora em lib/alertas/sino-server (a mesma do painel de pendências); a rota só monta o escopo
     const contagem = fonte("lib/alertas/sino-server.ts");
-    expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito });");
+    expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito, somenteLeitura: emSomenteLeitura(session.user) });");
     expect(rota).toContain("contarSino({ empresaId, usuarioId, escopo: e,");
     expect(rota + contagem).not.toMatch(/\bpode\(/);
     expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa, escopo: eo }");

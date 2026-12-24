@@ -90,7 +90,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="fluxo-diario" titulo="Fluxo de caixa diário"
+      <CabecalhoRelatorio id="fluxo-diario" cartaoUnico={false} titulo="Fluxo de caixa diário"
         acoes={(
           <>
         <MenuAcoes rotulo="Acessar relatório avançado" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}

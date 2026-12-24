@@ -11,7 +11,7 @@ import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 import { confirmar } from "@/components/ui/avisos";
 import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
 import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, CLASSE_GAVETA, CLASSE_TELA_CHEIA, tamanhoDaLargura, type TamanhoJanela } from "@/lib/ui/janela";
-import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
+import { focarPrimeiroCampo, teclaDeConfirmar, useFocoQueSumiu, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 type Icone = React.ComponentType<{ className?: string }>;
 
@@ -146,6 +146,7 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, t
   }, [aberto, montado]);
 
   // O rodapé no padrão: o da prop `rodape` ou, sem ela, a fileira de botões no fim do conteúdo
+  useFocoQueSumiu(painelRef, aberto && montado);
   usePadraoRodape(aberto && montado, rodape ? rodapeRef : corpoRef, { oProprio: !!rodape });
 
   if (!montado || typeof document === "undefined") return null;

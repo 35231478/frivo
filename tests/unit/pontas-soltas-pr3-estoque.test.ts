@@ -133,7 +133,7 @@ describe("E10: a ajuda do pedido com o ciclo atual", () => {
     como(montarPermissoes({ compras: ["visualizar", "gerenciar"] }));
     est.pedido = { id: "pc1", numero: "PCI-2026-0001", status: "SOLICITADO", solicitante: { nome: "Ana Lima" }, compradorId: null, solicitanteId: "u1" };
     const { default: Pagina } = await import("@/app/(dashboard)/compras/pedidos/[id]/page");
-    const [header] = achar(await Pagina({ params: Promise.resolve({ id: "pc1" }) }), "PageHeader");
+    const [header] = achar(await Pagina({ params: Promise.resolve({ id: "pc1" }) }), "TelaCheia");
     const dica: string = header.dica;
     expect(dica).toContain("O ciclo do pedido: Solicitado, Em cotação, Parcial e Concluído, ou Cancelado.");
     for (const s of CICLO_PEDIDO) expect(dica).toContain(LABEL_STATUS_PEDIDO[s]);

@@ -3,6 +3,7 @@
  * (GET /api/tecnico/atividades/:id) e fica guardado no IndexedDB; cada gravação do técnico vira uma
  * OPERAÇÃO na fila (com id próprio). A tela mostra: retrato + operações ainda não confirmadas.
  */
+import type { LadoUnidade } from "@/lib/checklist/lado-unidade";
 import type { RetratoPresentes } from "@/lib/equipes/presentes";
 import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
@@ -47,7 +48,7 @@ export interface CartaoTela {
   variasUnidades?: boolean;
   equipamentos: number; atendidos: number; adicionais: number;
   /** D1: a pausa aberta (null = em execução); ausente em listas antigas */
-  pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean } | null;
+  pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean; /** O que o técnico escreveu ao pausar */ observacao?: string | null } | null;
   /** A OS veio de um chamado do cliente: a descrição é o que ele pediu. Ausente em listas antigas */
   chamado?: boolean;
   /** O cliente exige o pedido dele antes da execução e ele não veio (lib/pedido-cliente). Ausente em listas antigas */
@@ -101,6 +102,8 @@ export interface EquipamentoInfo {
   /** T3 (17): a unidade externa no mesmo cadastro (split 1 para 1) e a condensadora a que ele está ligado */
   externa?: UnidadeExterna | null;
   ligadaAId?: string | null;
+  /** Só a unidade interna ou só a externa de um multi-split/VRF: responde os itens dela (lib/checklist/lado-unidade). Ausente = tudo */
+  lado?: LadoUnidade;
   /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
   fotoCadastroLocal?: string | null;
   /** A24: a correção do cadastro feita NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = nenhuma */
@@ -116,6 +119,8 @@ export interface EquipamentoInfo {
    * escritório — o cadastro não mudou. Vazio (null) = sugeriu apagar. Ausente = nenhuma sugestão (ou retrato antigo)
    */
   externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
+  /** A etiqueta dada como ilegível NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = não */
+  etiquetaIlegivel?: boolean;
 }
 /** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
 export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }

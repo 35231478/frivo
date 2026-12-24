@@ -338,7 +338,7 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
     // o contador das seções da OS não muda com as seções da atividade (parte 15: + "Valores", a linha de totais da OS)
     expect($("[data-conta-secoes]")!.textContent).toBe("11");
     const sel = $("[data-tipo-os='t1'] select") as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.textContent)).toEqual(["Padrão", "Vistoria", "Higienização"]);
+    expect([...sel.options].map((o) => o.textContent)).toEqual(["Padrão", "Vistoria", "Higienização", "Desinstalação"]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "VISTORIA"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
     await act(async () => { $("[data-secao-atividade='acompanhante'] [role='switch'], [data-secao-atividade='acompanhante'] input")!.click(); });
     const prod = $("[data-higienizacao-padrao] input") as HTMLInputElement;

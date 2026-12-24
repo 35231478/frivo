@@ -15,6 +15,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { ehTecnico, escopoOs, podeCtx, verFinanceiro, type ContextoIA } from "@/lib/ia/base";
@@ -223,7 +224,7 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
     where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { id: true, usuarioId: true, situacao: true, canal: true, criadoEm: true, linhas: true },
   })).map((e) => [e.usuarioId, e]));
   const limite = new Date(agora.getTime() - TENTA_DE_NOVO_MS);
-  for (const c of ligados) {
+  for (const c of enquantoDerTempo(ligados)) {
     const antes = doDia.get(c.usuarioId);
     // O WhatsApp que ficou em ENVIANDO pode ter saído: não se repete
     const deNovo = !!antes && antes.criadoEm < limite && (antes.situacao === "FALHOU" || (antes.situacao === "ENVIANDO" && antes.canal === "email" && c.canal === "email"));

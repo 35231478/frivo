@@ -11,6 +11,8 @@
  * Nada disso envia o orçamento ao cliente: ele continua em rascunho até a pessoa enviar pelo caminho de sempre.
  * Empresa, usuário e orçamento vêm da rota (portaIaOrcamento); toda leitura e escrita é filtrada pela empresa.
  */
+import { lerDescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
+import { temGrupos } from "@/lib/orcamentos/grupos";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -64,13 +66,16 @@ const INCLUDE_ORCAMENTO = {
 
 type OrcamentoLido = Prisma.OrcamentoGetPayload<{ include: typeof INCLUDE_ORCAMENTO }>;
 
-async function lerOrcamento(empresaId: string, orcamentoId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<OrcamentoLido | null> {
+export async function lerOrcamento(empresaId: string, orcamentoId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<OrcamentoLido | null> {
   return db.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, include: INCLUDE_ORCAMENTO });
 }
 
 /** As linhas gravadas como o formulário as mandaria (o mesmo do "Editar este item": lib/orcamentos/editar-linha-server) */
 export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
+  const agrupado = temGrupos([...o.servicos, ...o.produtos]), descontosPavimento = lerDescontosPorPavimento(o.descontosPavimento);
+  const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number }) => (agrupado ? { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem } : {});
   return {
+    ...(descontosPavimento && { descontosPavimento }),
     servicos: o.servicos.map((s) => {
       const comMateriais = s.materiais.length > 0;
       return {
@@ -78,7 +83,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
         // Com materiais, o unitário é o BASE (antes do ajuste dos inclusos): a conta refaz o ajuste
         valorUnitario: comMateriais && s.valorBase != null ? round2(n(s.valorBase) / (n(s.quantidade) || 1)) : n(s.valorUnitario),
         ...(s.valorManual ? { valorTotal: n(s.valorTotal) } : {}),
-        observacao: s.observacao, valorManual: s.valorManual,
+        observacao: s.observacao, valorManual: s.valorManual, ...grupo(s),
         metrosLinha: nOuNulo(s.metrosLinha), metrosPadrao: nOuNulo(s.metrosPadrao), valorMetroAdicional: nOuNulo(s.valorMetroAdicional),
         ...(comMateriais ? {
           materiais: s.materiais.map((x): MaterialRetrato => ({
@@ -91,7 +96,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
       };
     }),
     produtos: o.produtos.filter((p) => !p.materialId).map((p) => ({
-      catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), observacao: p.observacao,
+      catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), observacao: p.observacao, ...grupo(p),
     })),
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos,
     descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
@@ -100,7 +105,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
 }
 
 /** A conta do salvar (lib/orcamento-helpers) sobre um retrato, com o ISS e a regra dos materiais congelados no orçamento */
-function valoresDe(r: RetratoOrcamento, o: OrcamentoLido) {
+export function valoresDe(r: RetratoOrcamento, o: OrcamentoLido) {
   return montarValoresOrcamento({
     ...r, desconto: 0, tipoDesconto: "VALOR",
     servicos: r.servicos.map((s) => ({ ...s, valorManual: !!s.valorManual })),
@@ -347,7 +352,7 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
   }, { timeout: 30_000 });
 }
 
-async function criarVersao(tx: Prisma.TransactionClient, o: OrcamentoLido, r: RetratoOrcamento, nome: string, origem: string, usuarioId: string | null) {
+export async function criarVersao(tx: Prisma.TransactionClient, o: OrcamentoLido, r: RetratoOrcamento, nome: string, origem: string, usuarioId: string | null) {
   const ultima = await tx.orcamentoVersao.findFirst({ where: { orcamentoId: o.id }, orderBy: { numero: "desc" }, select: { numero: true } });
   return tx.orcamentoVersao.create({
     data: {

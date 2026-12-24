@@ -18,12 +18,13 @@
  * já gravou (rodou de novo, ou duas ao mesmo tempo), nada sai. Se o envio falha, as chaves gravadas são apagadas
  * e a próxima rodada tenta de novo.
  */
-import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
+import { acertoNaRotina, falhaNaRotina, soEmUso } from "@/lib/rotinas/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { enviarEmail } from "@/lib/email";
 import { autorDoSistema, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import {
@@ -118,7 +119,7 @@ async function temPortal(empresaId: string, clienteId: string, comprasEmail: str
 
 /** A rotina: todas as empresas (ou uma), cliente a cliente; a falha de um não para os outros */
 export async function processarLembretesPedido(agora: Date = new Date(), op: { empresaId?: string; enviar?: Enviar } = {}): Promise<ResumoLembretes> {
-  const clientes = await prisma.cliente.findMany({
+  const todos = await prisma.cliente.findMany({
     where: {
       ...(op.empresaId ? { empresaId: op.empresaId } : {}),
       ativo: true, pedidoLembretesAtivo: true, comprasEmail: { not: null },
@@ -129,8 +130,10 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
     select: { id: true, empresaId: true, nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, pedidoLembretesAtivo: true, empresa: { select: { configuracao: { select: { pedidoLembretesAtivo: true, pedidoLembretesDias: true } } } } },
     orderBy: { criadoEm: "asc" },
   });
+  const emUso = new Set(await soEmUso(todos.map((c) => c.empresaId), agora));
+  const clientes = todos.filter((c) => emUso.has(c.empresaId));
   const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0 };
-  for (const c of clientes) {
+  for (const c of enquantoDerTempo(clientes)) {
     const cfg = c.empresa.configuracao;
     try {
       const r = await lembrarCliente(

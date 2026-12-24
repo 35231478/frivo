@@ -15,12 +15,17 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
+import { aPagarPorConta, comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { rateioNoValor } from "@/lib/financeiro/rateio";
 import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
 import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { podeVerDadosPagamento, type DestinoPagamento } from "@/lib/reembolso/pagamento";
+import { modulosDesligados } from "@/lib/modulos/servidor";
+
+/** Os quadros do que falta pagar: com um deles escolhido, a tela mostra a soma por conta bancária */
+const CARDS_EM_ABERTO = ["VENCIDO", "VENCE_HOJE", "A_VENCER"];
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -80,7 +85,12 @@ export default async function ContasPagarPage({
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
-  const [folha, compras] = await Promise.all([resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp)]);
+  const [folha, compras, porConta, desligados] = await Promise.all([
+    resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp),
+    CARDS_EM_ABERTO.includes(sp.card ?? "") ? aPagarPorConta(empresaId, sp, agora, semFolhaPara(u)) : [],
+    modulosDesligados(empresaId),
+  ]);
+  const vePagamento = podeVerDadosPagamento(u.permissoes, u.role, desligados);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
   const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
@@ -129,6 +139,8 @@ export default async function ContasPagarPage({
         centroCusto: c.centroCusto ?? null,
         fornecedor: fornecedorDaConta(c),
         temBoleto: !!c.linhaDigitavel,
+        // O que copiar para pagar, só enquanto falta pagar
+        ...(Number(c.saldoRestante) > 0 && c.status !== "CANCELADO" && { linhaDigitavel: c.linhaDigitavel, pix: vePagamento ? (c.pagamentoDestino as DestinoPagamento | null)?.pix?.chave ?? null : null }),
         notaCompra: c.notaCompra ?? null, pedidoCompra: c.pedidoCompra ?? null,
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
@@ -169,7 +181,7 @@ export default async function ContasPagarPage({
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
-      folha={folha} compras={compras}
+      folha={folha} compras={compras} porConta={porConta}
       totalFiltrado={(Math.round(somaFiltrada.total * 100) + Math.round((folha?.total ?? 0) * 100) + Math.round((compras?.total ?? 0) * 100)) / 100}
       totalAberto={(Math.round(somaFiltrada.aberto * 100) + Math.round((folha?.aberto ?? 0) * 100) + Math.round((compras?.total ?? 0) * 100)) / 100}
       podeImportarNf={podeImportarNf}
