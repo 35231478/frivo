@@ -9,8 +9,9 @@ import { textoHorasMin } from "@/lib/relatorios-operacional/abas";
 import type { SituacaoPmoc } from "@/lib/relatorios-operacional/climatizacao";
 import type { LinhaPmocRelatorio, LinhaRetornoRelatorio } from "@/lib/relatorios-operacional/climatizacao-server";
 import type { LinhaDespesaRelatorio } from "@/lib/relatorios-operacional/despesas-server";
+import { textoLitros } from "@/lib/execucao/veiculo-despesa";
 import { textoKm } from "@/lib/veiculos/hodometro";
-import { ROTULO_DESPESA, situacaoVeiculo, textoDias, textoPonto } from "@/lib/relatorios-operacional/tabelas";
+import { comLitros, ROTULO_DESPESA, situacaoVeiculo, textoDias, textoPonto } from "@/lib/relatorios-operacional/tabelas";
 import { ROTULO_CUSTO_VEICULO } from "@/lib/relatorios-operacional/custo-veiculo";
 import type { LinhaCustoRelatorio } from "@/lib/relatorios-operacional/veiculos-custo-server";
 import type { LinhaUsoRelatorio, LinhaVeiculoRelatorio } from "@/lib/relatorios-operacional/veiculos-server";
@@ -86,6 +87,8 @@ export function TabelaUsos({ linhas }: { linhas: LinhaUsoRelatorio[] }) {
 
 /** As contas a pagar que formaram o custo do veículo: cada linha abre a conta */
 export function TabelaCustos({ linhas }: { linhas: LinhaCustoRelatorio[] }) {
+  const abastecimentos = comLitros(linhas);
+  const litros = (l: LinhaCustoRelatorio) => <span className={cn("tabular-nums", l.litros == null && PLANILHA.apagado)}>{l.litros == null ? "—" : textoLitros(l.litros)}</span>;
   const href = (l: LinhaCustoRelatorio) => `/financeiro/contas-pagar/${l.contaId}`;
   const valor = (l: LinhaCustoRelatorio) => <span className="tabular-nums whitespace-nowrap font-semibold text-ink">{formatarMoeda(l.valor)}</span>;
   return (
@@ -93,13 +96,14 @@ export function TabelaCustos({ linhas }: { linhas: LinhaCustoRelatorio[] }) {
       tela="relatorio-lista-custos"
       colunas={[
         { id: "data", titulo: "Data", largura: 110, obrigatoria: true }, { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "tipo", titulo: "Tipo", largura: 200, classe: "truncate" },
-        { id: "descricao", titulo: "Descrição", classe: "truncate" }, { id: "colaborador", titulo: "Colaborador", largura: 180, classe: "truncate" }, { id: "conta", titulo: "Conta a pagar", largura: 150 }, { id: "valor", titulo: "Valor", largura: 120, alinhar: "direita" },
+        { id: "descricao", titulo: "Descrição", classe: "truncate" }, { id: "colaborador", titulo: "Colaborador", largura: 180, classe: "truncate" }, { id: "conta", titulo: "Conta a pagar", largura: 150 },
+        ...(abastecimentos ? [{ id: "litros", titulo: "Litros", largura: 100, alinhar: "direita" as const }, { id: "hodometro", titulo: "Hodômetro", largura: 130, alinhar: "direita" as const }] : []), { id: "valor", titulo: "Valor", largura: 120, alinhar: "direita" },
       ]}
       linhas={linhas.map((l) => ({
         id: l.id, href: href(l), atributos: { "data-custo": l.id }, titulos: { descricao: l.descricao, colaborador: l.colaborador ?? undefined },
         celulas: {
           data: <span className={PLANILHA.data}>{textoPonto(l.dia)}</span>, placa: codigo(l.placa, false), tipo: apagado(ROTULO_CUSTO_VEICULO[l.grupo]), descricao: <span className={PLANILHA.nome}>{l.descricao}</span>,
-          colaborador: apagado(l.colaborador), conta: codigo(l.conta, true), valor: valor(l),
+          colaborador: apagado(l.colaborador), conta: codigo(l.conta, true), litros: litros(l), hodometro: numeroKm(l.hodometro), valor: valor(l),
         },
       }))}
       cartoes={
@@ -109,6 +113,7 @@ export function TabelaCustos({ linhas }: { linhas: LinhaCustoRelatorio[] }) {
               <span className="flex items-center justify-between gap-2"><span className={CODIGO_CARTAO}>{l.placa}</span>{valor(l)}</span>
               <span className="block text-sm text-ink truncate mt-0.5">{l.descricao}</span>
               <span className="flex justify-between gap-2 text-xs text-ink-muted mt-1"><span className="truncate">{l.colaborador ?? ROTULO_CUSTO_VEICULO[l.grupo]}</span><span className="tabular-nums whitespace-nowrap">{l.conta} · {textoPonto(l.dia)}</span></span>
+              {abastecimentos && <span className="flex justify-between gap-2 text-xs text-ink-muted mt-0.5"><span>Litros {litros(l)}</span><span>Hodômetro {numeroKm(l.hodometro)}</span></span>}
             </Cartao>
           ))}
         </div>

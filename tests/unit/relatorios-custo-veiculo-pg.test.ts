@@ -122,9 +122,42 @@ describe.skipIf(!URL_PG)("Relatórios › Veículos: o custo por veículo (Postg
     expect([paginada.linhas.length, paginada.total, paginada.valor]).toEqual([2, todos.total, p.total]);
   });
 
+  it("o veículo gravado na despesa vale mais que o da atividade; por aprovar, aparece no filtro do veículo", async () => {
+    await prisma.despesaCampo.update({ where: { id: "g3" }, data: { veiculoId: "v3" } }); await prisma.despesaCampo.update({ where: { id: "g8" }, data: { veiculoId: "v3" } });
+    const p = (await custo.painelCustos(ctx({ ...DEZEMBRO, veiculoId: "v3" }), null))!;
+    expect([p.grupos.combustivel, p.aprovar, p.veiculos[0].consumo]).toEqual([200.33, { quantas: 1, valor: 71.4 }, null]);
+    expect((await custo.painelCustos(ctx({ ...DEZEMBRO, veiculoId: "v2" }), null))!.aprovar.quantas).toBe(0);
+    await prisma.despesaCampo.updateMany({ where: { id: { in: ["g3", "g8"] } }, data: { veiculoId: null } });
+  });
+
+  it("km por litro: só entre dois abastecimentos com litros e hodômetro, na tela, na lista e na planilha", async () => {
+    await prisma.veiculo.createMany({ data: ["v4", "v5"].map((id, i) => ({ id, empresaId: "e1", placa: `FIC2B0${i}`, modelo: "Strada" })) });
+    const ler = async (v: string, d: string, km: number, mes = "12") => { const criadoEm = new Date(`2026-${mes}-${d}T07:00:00-03:00`), id = `h-${v}-${mes}${d}`;
+      await prisma.checklistPreenchido.create({ data: { id, empresaId: "e1", templateId: "ck1", colaboradorId: "tC", veiculoId: v, criadoEm } });
+      await prisma.veiculoHodometro.create({ data: { empresaId: "e1", veiculoId: v, checklistId: id, dia: civil(d, mes), quilometragem: km, lidoEm: criadoEm } }); };
+    const abastecer = async (v: string, d: string, litros: number | null, extra: Record<string, unknown> = {}, mes = "12") => { const id = `ab-${v}-${mes}${d}-${litros}`;
+      await prisma.contaPagar.create({ data: { id, empresaId: "e1", numero: id, fornecedor: "Posto", descricao: "Combustível", valorTotal: 100, saldoRestante: 100, dataVencimento: civil(d, mes), dataCompetencia: civil(d, mes), status: "PENDENTE" } });
+      await prisma.despesaCampo.create({ data: { id, empresaId: "e1", tecnicoId: "tC", usuarioId: "uA", categoria: "COMBUSTIVEL", valor: 100, data: civil(d, mes), pagamento: "EMPRESA", status: "APROVADA", clientId: id, veiculoId: v, litros, contaPagarId: id, ...extra } }); };
+    // v4: o de novembro abre o primeiro trecho. 1.000 → 1.400 km com 40 L (um deles por aprovar) e 1.400 → 1.700 com 25 L. O recusado não conta
+    await ler("v4", "28", 1000, "11"); await ler("v4", "05", 1400); await ler("v4", "10", 1700); await ler("v4", "12", 1750);
+    await abastecer("v4", "28", 30, {}, "11"); await abastecer("v4", "05", 15); await abastecer("v4", "05", 25, { status: "PENDENTE", contaPagarId: null }); await abastecer("v4", "10", 25); await abastecer("v4", "11", 9, { status: "RECUSADA" });
+    // v5: um só com tudo, um sem litros, um sem hodômetro
+    await ler("v5", "02", 500); await ler("v5", "05", 800); await abastecer("v5", "02", 20); await abastecer("v5", "05", null); await abastecer("v5", "09", 30);
+    const p = (await custo.painelCustos(ctx(), null))!, de = (id: string) => p.veiculos.find((v) => v.id === id)!.consumo;
+    expect(de("v4")).toEqual({ kmPorLitro: 10.8, km: 700, litros: 65, trechos: 2 });
+    expect(de("v5")).toBeNull();
+    const l = await lista({ veiculo: "v5", cat: "combustivel" });
+    expect(l.linhas.map((x: any) => [x.dia, x.litros, x.hodometro])).toEqual([["2026-12-09", 30, null], ["2026-12-05", null, 800], ["2026-12-02", 20, 500]]);
+    expect((await lista({ veiculo: "v5" })).linhas[0]).not.toHaveProperty("litros");
+    const { secoesVeiculos } = await import("@/lib/relatorios-operacional/tabelas");
+    const s = secoesVeiculos(await vei.painelVeiculosDaTela(ctx(), true)).find((x) => x.titulo === "Custo por veículo")!;
+    expect([s.colunas.at(-1)!.titulo, s.linhas.find((x) => x.celulas[0] === "FIC2B00")!.celulas.at(-1), s.linhas.find((x) => x.celulas[0] === "FIC2B01")!.celulas.at(-1)]).toEqual(["Km por litro", 10.8, ""]);
+    expect(s.linhas.every((x) => x.celulas.length === s.colunas.length)).toBe(true);
+  });
+
   it("os filtros: o veículo, o mês e o colaborador; a outra empresa só vê o que é dela", async () => {
     expect((await custo.painelCustos(ctx({ ...DEZEMBRO, veiculoId: "v3" }), null))!.veiculos.map((v) => [v.placa, v.total])).toEqual([["FIC1A03", 460.7]]);
-    expect((await custo.painelCustos(ctx({ mes: "2026-11" }), null))!.total).toBe(999);
+    expect((await custo.painelCustos(ctx({ mes: "2026-11", veiculoId: "v1" }), null))!.total).toBe(999);
     expect(await custo.painelCustos(ctx({ ...DEZEMBRO, tecnicoId: "tC" }), null)).toBeNull();
     const outra = (await custo.painelCustos(ctx(DEZEMBRO, usuario({ empresaId: "e2" })), null))!;
     expect(outra.veiculos.map((v) => [v.id, v.total])).toEqual([["vZ", 1000]]);
