@@ -130,6 +130,7 @@ describe("uma página só, na ordem da venda", () => {
 
   it("salvou: o Salvar fica travado até a tela trocar (outro clique não cria um segundo contrato); com erro, volta a valer", async () => {
     await montar();
+    await umItem();
     rotas["POST /api/contratos"] = undefined; // a API recusa
     const salvar = () => $<HTMLButtonElement>("[data-salvar-contrato]")!;
     await clicar(salvar());
