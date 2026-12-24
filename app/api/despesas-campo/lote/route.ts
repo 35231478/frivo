@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { PERMISSOES_APROVAR_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { aprovarDespesa, recusarDespesa, soEscritorio } from "@/lib/execucao/despesas";
 import { decidirEmMassa } from "@/lib/reembolso/lote-server";
 
@@ -13,10 +14,10 @@ const schema = z.object({
 /**
  * POST { ids, acao: "aprovar" | "recusar", motivo? } — aprovar ou recusar várias de uma vez, SÓ as sem sinal de
  * atenção (o servidor recalcula os sinais: a que tem sinal fica de fora, com o porquê). A aprovação de cada uma é a
- * mesma da tela (o reembolso vai para o grupo do colaborador). Quem lança contas a pagar (Financeiro › Fluxo de caixa).
+ * mesma da tela (o reembolso vai para o grupo do colaborador). Quem lança contas a pagar (Financeiro › Fluxo de caixa) ou quem tem "Aprovar despesas de campo".
  */
 export async function POST(req: NextRequest) {
-  const guard = await exigirPermissao("financeiro", "fluxoCaixa");
+  const guard = await exigirAlgumaPermissao(PERMISSOES_APROVAR_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

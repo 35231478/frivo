@@ -120,12 +120,40 @@ const D = (x: Record<string, unknown> = {}) => ({
 const REEMB = (x: Record<string, unknown> = {}) => ({ id: "cp9", numero: "CP-9", status: "PENDENTE", tipo: "AGRUPADO", dia: "2026-12-07", dadosPendentes: false, ...x });
 const APROVADA = (x: Record<string, unknown> = {}) => D({ id: "d3", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", reembolso: REEMB(), ...x });
 
-async function abrirDespesas(props: { podeDecidir?: boolean; podeAnteciparReembolso?: boolean } = {}) {
+async function abrirDespesas(props: { podeDecidir?: boolean; podeAnteciparReembolso?: boolean; podeGerir?: boolean; verFinanceiro?: boolean } = {}) {
   const { DespesasCampoView } = await import("@/components/financeiro/despesas-campo-view");
-  await montar(createElement(DespesasCampoView, { podeDecidir: props.podeDecidir ?? true, podeAnteciparReembolso: props.podeAnteciparReembolso }));
+  await montar(createElement(DespesasCampoView, { ...props, podeDecidir: props.podeDecidir ?? true }));
 }
 
 /* ───────── Financeiro › Despesas de campo ───────── */
+
+describe("Despesas de campo para quem só aprova (24/12: o Supervisor, sem o financeiro)", () => {
+  const SO_APROVA = { podeDecidir: true, podeGerir: false, verFinanceiro: false };
+  const GESTAO = "[data-menu-despesas],[data-reabrir-despesa],[data-desaprovar],[data-gaveta-excluir],[data-gaveta-corrigir],[data-gaveta-reabrir],[data-gaveta-desaprovar],a[href^='/financeiro/'],a[href^='/configuracoes']";
+  it("Aprovar e Recusar à vista; nada que o servidor recusaria (menu, excluir, corrigir, reabrir, link do financeiro)", async () => {
+    lista = [D({ podeCorrigir: true }), D({ id: "d2", status: "RECUSADA", motivoRecusa: "Sem nota" }), APROVADA()];
+    await abrirDespesas(SO_APROVA);
+    expect([$$("[data-aprovar]").length, $$("[data-recusar]").length]).toEqual([1, 1]);
+    expect($$(GESTAO).map((e) => e.outerHTML.slice(0, 90))).toEqual([]);
+    expect(texto($("[data-conta-reembolso]"))).toContain("CP-9");
+    // As categorias são do financeiro: nem o pedido sai (voltaria 403)
+    expect(pedidos.some((p) => p.url.includes("/categorias"))).toBe(false);
+    for (const id of ["d1", "d2", "d3"]) {
+      await clicar(`[data-despesa-campo=${id}] [data-ver-detalhes]`);
+      expect($$(GESTAO).map((e) => e.outerHTML.slice(0, 90))).toEqual([]);
+      await clicar($("[role=dialog] [aria-label='Fechar']"));
+    }
+  });
+  it("aprovar pela tela: a prévia sem a escolha de categoria, e a aprovação sai", async () => {
+    lista = [D()];
+    responder("GET /api/despesas-campo/d1/previa", { quando: "SEMANAL", dia: "2026-12-28", agrupa: false, destino: "Dados de pagamento do cadastro", semDadosPagamento: false, grupo: null });
+    await abrirDespesas(SO_APROVA);
+    await clicar("[data-aprovar]");
+    expect($("[data-categoria-financeira]")).toBeNull();
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar").map((p) => p.url)).toEqual(["/api/despesas-campo/d1/aprovar"]);
+  });
+});
 
 describe("Despesas de campo: filtros, contexto e sinais", () => {
   it("cada filtro vai para a consulta (colaborador, OS, período, categoria, sinal) e 'Limpar filtros' volta ao padrão", async () => {

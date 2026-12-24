@@ -10,6 +10,7 @@
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { ehNotaBaixa } from "@/lib/alertas/sino";
 import { ligadoComRegra, regraPara, type RegrasApp } from "@/lib/push/regras-app";
@@ -58,7 +59,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Aceite com ressalva e relatório aprovado", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas, ou aprovou o relatório. O técnico recebe só o aceite da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
-  { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
+  { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || podeAprovarDespesasCampo(q.permissoes, q.role ?? undefined) },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },

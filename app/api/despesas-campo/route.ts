@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { PERMISSOES_VER_DESPESAS, destinoVisivel } from "@/lib/despesas-campo/acesso";
 import { contarExcluidas, despesasExcluidas, paginaDespesas, soEscritorio } from "@/lib/execucao/despesas";
 import { filtrosDespesasDaUrl } from "@/lib/execucao/despesas-filtros";
+import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
 import { lerPaginacao, paramsDe } from "@/lib/listagem";
 
 const SEM_CACHE = { headers: { "Cache-Control": "private, no-store" } };
@@ -12,7 +14,7 @@ const SEM_CACHE = { headers: { "Cache-Control": "private, no-store" } };
  * Sem foto (a foto vem por rota própria).
  */
 export async function GET(req: NextRequest) {
-  const guard = await exigirPermissao("financeiro", "visualizar");
+  const guard = await exigirAlgumaPermissao(PERMISSOES_VER_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;
@@ -29,5 +31,9 @@ export async function GET(req: NextRequest) {
     paginaDespesas(empresaId, filtrosDespesasDaUrl(sp), pagina, porPagina),
     contarExcluidas(empresaId),
   ]);
-  return NextResponse.json({ ...r, qtdExcluidas, pagina, porPagina }, SEM_CACHE);
+  // O PIX e a conta do colaborador só para quem vê os dados de pagamento (o encarregado aprova sem eles)
+  const u = guard.session.user;
+  const vePagamento = podeVerDadosPagamento(u.permissoes, u.role);
+  const despesas = r.despesas.map((d) => (d.contexto ? { ...d, contexto: destinoVisivel(d.contexto, vePagamento) } : d));
+  return NextResponse.json({ ...r, despesas, qtdExcluidas, pagina, porPagina }, SEM_CACHE);
 }

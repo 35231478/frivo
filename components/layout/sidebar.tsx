@@ -25,7 +25,7 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   Target, Star,
   BarChart3, MapPin, CalendarCheck, Route,
   Shapes, BadgeCheck,
-  Ruler, Warehouse
+  Ruler, Warehouse ReceiptText,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -184,6 +184,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
+          // Quem aprova as despesas de campo sem ver o financeiro; os demais as abrem em Contas a pagar
+          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", qualquer: [["equipes", "aprovarDespesas"]], exceto: ["financeiro", "visualizar"] },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
           // D12: o App do colaborador saiu daqui; fica em Configurações › Pessoas e acesso (o link antigo abre a gaveta)
         ],

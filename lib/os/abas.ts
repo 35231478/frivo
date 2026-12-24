@@ -7,7 +7,7 @@
  *
  *  - Geral: a ficha à esquerda (com "Prazos e etapas") e o atendimento à direita;
  *  - Produtos e serviços: os itens da OS e o previsto × executado (a parte 5 separa Produtos de Serviços);
- *  - Despesas: as despesas de campo (quem vê o financeiro);
+ *  - Despesas: as despesas de campo (quem vê o financeiro ou aprova as despesas);
  *  - Movimentações: a conferência, a separação, o material de campo e as compras;
  *  - Anexos: os relatórios, as fotos e os documentos;
  *  - Orçamentos: os orçamentos ligados;
@@ -92,13 +92,15 @@ export function destinoDoLink(id: string | null | undefined): DestinoDoLink {
 export interface AcessoAbas {
   /** Quem olha vê o financeiro (financeiro.visualizar) */
   verFinanceiro: boolean;
+  /** Vê as despesas de campo (lib/despesas-campo/acesso); sem dizer, segue quem vê o financeiro */
+  verDespesas?: boolean;
   /** A empresa usa o módulo Financeiro */
   temFinanceiro: boolean;
 }
 
-/** As abas que quem olha vê, na ordem do Field. A Cobrança e as Despesas, só quem vê o financeiro (como antes). */
+/** As abas que quem olha vê, na ordem do Field. A Cobrança, só quem vê o financeiro; as Despesas, também quem as aprova. */
 export function abasVisiveis(a: AcessoAbas): AbaOs[] {
-  return ABAS_OS.filter((x) => (x === "cobranca" ? a.verFinanceiro : x === "despesas" ? a.verFinanceiro && a.temFinanceiro : true));
+  return ABAS_OS.filter((x) => (x === "cobranca" ? a.verFinanceiro : x === "despesas" ? (a.verDespesas ?? a.verFinanceiro) && a.temFinanceiro : true));
 }
 
 /** O destino do link, com a permissão: a aba que quem olha não vê vira a Geral */
