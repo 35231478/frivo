@@ -29,6 +29,7 @@ const PODE_TER_SAIDO = "Antes de emitir de novo, confira no Itaú se saiu o bole
 export const textoPodeTerSaido = (nossoNumero: string) => `${PODE_TER_SAIDO} ${nossoNumero}.`;
 /** O erro pede essa conferência: nenhuma rotina emite de novo sozinha */
 export const boletoItauPodeTerSaido = (erro: string | null | undefined) => !!erro?.includes(PODE_TER_SAIDO);
+export const TEXTO_SEM_CODIGOS_ITAU = "O Itaú ainda não informou o código de barras deste boleto: tente de novo em alguns minutos.";
 export const TEXTO_ITAU_DESLIGADO = "Integração com o Itaú não está configurada/ativa.";
 
 async function configLigada(empresaId: string) {
@@ -176,6 +177,12 @@ export const adaptadorItau: AdaptadorBanco = {
       prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { agencia: true, conta: true } }),
     ]);
     if (!conta || !empresa) throw new Error("Boleto não encontrado.");
+    // Sem os códigos (vencimento mudado com o banco fora do ar, por exemplo), o PDF sairia sem barras e sem valor
+    if (!conta.boletoCodigoBarras) {
+      const c = await consultarItau(empresaId, boletoId).then(codigosDaRespostaItau, () => null);
+      if (!c?.codigoBarras) throw new Error(TEXTO_SEM_CODIGOS_ITAU);
+      Object.assign(conta, { boletoCodigoBarras: c.codigoBarras, boletoLinhaDigitavel: c.linhaDigitavel ?? conta.boletoLinhaDigitavel });
+    }
     const barras = conta.boletoCodigoBarras;
     const valor = barras && /^\d{44}$/.test(barras) ? Number(barras.slice(9, 19)) / 100 : 0;
     const cli = conta.cliente;

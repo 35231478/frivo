@@ -29,6 +29,7 @@ const itau = vi.hoisted(() => ({
   avisos: [] as any[],
   hosts: new Set<string>(),
   recusarToken: false,
+  consultaFora: false,
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("https", async () => {
@@ -53,6 +54,7 @@ vi.mock("https", async () => {
       return [204, null];
     }
     if (host === "secure.api.cloud.itau.com.br" && caminho.startsWith("/boletoscash/v2/boletos?")) {
+      if (itau.consultaFora) return [503, { mensagem: "Serviço indisponível" }];
       const q = new URLSearchParams(caminho.split("?")[1]);
       const nn = q.get("nosso_numero")!;
       if (!(nn in itau.situacao)) return [404, { mensagem: "Boleto não encontrado" }];
@@ -281,6 +283,27 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(chamadasA(`/boletos/${boletoId}/data_vencimento`, "PATCH")[0].corpo).toEqual({ data_vencimento: "2027-01-05" });
     expect((await chamar("contas-receber/[id]/boleto", "DELETE", { id })).json).toEqual({ ok: true, boletoStatus: "CANCELADO" });
     expect(chamadasA(`/boletos/${boletoId}/baixa`, "PATCH")[0].corpo).toEqual({});
+  });
+
+  it("vencimento novo com a consulta fora do ar: os códigos do vencimento antigo saem, e a conferência traz os certos", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2026-12-28" });
+    const codigo = (await conta(id)).boletoCodigoBarras;
+    expect(codigo).toBeTruthy();
+    itau.consultaFora = true;
+    expect((await chamar("contas-receber/[id]/boleto", "PATCH", { id }, { vencimento: "2027-01-05" })).status).toBe(200);
+    itau.consultaFora = false;
+    let c = await conta(id);
+    expect([c.boletoLinhaDigitavel, c.boletoCodigoBarras, c.boletoStatus]).toEqual([null, null, "EMITIDO"]);
+    // O PDF busca os códigos na hora; sem eles, diz por quê em vez de sair sem barras e sem valor
+    expect((await chamar("contas-receber/[id]/boleto/pdf", "GET", { id })).status).toBe(200);
+    itau.consultaFora = true;
+    const semCodigo = await chamar("contas-receber/[id]/boleto/pdf", "GET", { id });
+    expect([semCodigo.status >= 400, semCodigo.json.erro]).toEqual([true, expect.stringMatching(/ainda não informou o código de barras/)]);
+    itau.consultaFora = false;
+    await (await import("@/lib/financeiro/boleto-conferir-server")).conferirBoletoDaConta("e1", id);
+    c = await conta(id);
+    expect([!!c.boletoLinhaDigitavel, c.boletoCodigoBarras]).toEqual([true, codigo]);
   });
 
   it("aviso do Itaú: OAuth2 com Basic; o aviso só dispara a consulta; pago no banco = recebido, com juros, no caixa do Itaú", async () => {

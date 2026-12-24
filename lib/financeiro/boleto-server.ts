@@ -245,6 +245,9 @@ export async function alterarVencimentoDoBoleto(empresaId: string, contaId: stri
     let codigos: CodigosBoleto | null = null;
     const bancoDoBoleto = adaptadorDoBoleto(conta.boletoBanco);
     try { codigos = bancoDoBoleto.ler(await bancoDoBoleto.consultar(empresaId, conta.boletoId!)).codigos; } catch { /* segue */ }
+    // Itaú: sem os códigos novos, os antigos (do outro vencimento) saem, e a conferência preenche os certos. O PDF do
+    // Itaú é montado com eles; o do Inter vem pronto do banco
+    const apagarAntigos = bancoDoBoleto.id === "ITAU" && !codigos?.linhaDigitavel;
 
     const nova = new Date(`${vencimento}T00:00:00.000Z`);
     const antes = conta.boletoVencimento ?? conta.dataVencimento;
@@ -255,6 +258,7 @@ export async function alterarVencimentoDoBoleto(empresaId: string, contaId: stri
         dataVencimento: nova,
         ...vencimentoOriginalAoTrocar(conta, nova),
         status: statusReceberPeloVencimento(conta.status, nova),
+        ...(apagarAntigos ? { boletoLinhaDigitavel: null, boletoCodigoBarras: null } : {}),
         ...(codigos?.linhaDigitavel ? { boletoLinhaDigitavel: codigos.linhaDigitavel } : {}),
         ...(codigos?.codigoBarras ? { boletoCodigoBarras: codigos.codigoBarras } : {}),
         ...(codigos?.pixCopiaECola ? { boletoPixCopiaECola: codigos.pixCopiaECola } : {}),
