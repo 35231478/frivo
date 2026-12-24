@@ -61,7 +61,8 @@ export const CORTE_B = 95;
 export interface ProdutoGiro {
   id: string;
   nome: string;
-  codigo: number | null;
+  /** O Código (SKU) do cadastro ou, sem ele, o número do sistema */
+  codigo: string | number | null;
   unidade: string;
   categoria: string | null;
   /** O custo médio de hoje (lib/estoque/custo › custosMedios); null = sem entrada com custo */
@@ -86,7 +87,8 @@ export interface MovGiro {
 export interface LinhaGiro {
   produtoId: string;
   nome: string;
-  codigo: number | null;
+  /** O Código (SKU) do cadastro ou, sem ele, o número do sistema */
+  codigo: string | number | null;
   unidade: string;
   categoria: string | null;
   saldoInicial: number;
@@ -266,7 +268,7 @@ export const quantidadeUn = (q: number, un: string) => `${q.toLocaleString("pt-B
 export const dataHoraBr = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 /** "12 · Gás R-410A" (o código do produto na frente, quando tem) */
-export const nomeProduto = (l: { nome: string; codigo: number | null }) => (l.codigo != null ? `${l.codigo} · ${l.nome}` : l.nome);
+export const nomeProduto = (l: { nome: string; codigo: string | number | null }) => (l.codigo != null ? `${l.codigo} · ${l.nome}` : l.nome);
 
 /* ── O Exportar ── */
 

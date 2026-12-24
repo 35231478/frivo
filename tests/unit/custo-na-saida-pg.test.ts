@@ -26,7 +26,7 @@ describe.skipIf(!URL_PG)("Custo do material na saída (PostgreSQL real)", () => 
     await prisma.empresa.create({ data: { id: "e1", nome: "Refrigeração Teste (fictícia)", cnpj: "45.723.174/0001-10", email: "e1@ficticio.test" } });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "ana@ficticio.test", senha: "x", role: "ADMIN" } });
     await prisma.produto.createMany({ data: [
-      { id: "pFiltro", empresaId: "e1", codigo: 1, nome: "Filtro (fictício)", unidade: "un", controlaEstoque: true, estoqueMinimo: 50 },
+      { id: "pFiltro", empresaId: "e1", codigo: 1, sku: "FLT-14", nome: "Filtro (fictício)", unidade: "un", controlaEstoque: true, estoqueMinimo: 50 },
       { id: "pFita", empresaId: "e1", codigo: 2, nome: "Fita (fictícia)", unidade: "rl", controlaEstoque: true },
       { id: "pKit", empresaId: "e1", codigo: 3, nome: "Kit (fictício)", unidade: "un", controlaEstoque: false },
     ] });
@@ -58,6 +58,9 @@ describe.skipIf(!URL_PG)("Custo do material na saída (PostgreSQL real)", () => 
     const giro = await giroDaEmpresa("e1", {});
     expect(giro.total.valorConsumo).toBe(venda + os);
     const mov = await movimentacoesDaEmpresa("e1", {}, { comCusto: true });
+    // O Código (SKU) do cadastro; sem ele, o número do sistema
+    expect(giro.linhas.map((l: any) => l.codigo).sort()).toEqual(["FLT-14", 2].sort());
+    expect([...new Set(mov.linhas.map((l: any) => l.produto))].sort()).toEqual(["2 · Fita (fictícia)", "FLT-14 · Filtro (fictício)"]);
     const valor = (t: string) => mov.resumo.find((r) => r.tipo === t)!.valor;
     expect([valor("ENTRADA"), valor("SAIDA")]).toEqual([280, venda + os]);
     // O que entrou menos o que saiu é o que está no estoque

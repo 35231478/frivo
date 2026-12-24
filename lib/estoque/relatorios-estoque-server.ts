@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { custosMedios } from "@/lib/estoque/custo";
 import { custearRazao } from "@/lib/estoque/custo-na-data";
 import { lancamento, ORDEM_DO_RAZAO, SELECT_LANCAMENTO } from "@/lib/estoque/custo-na-data-server";
@@ -34,7 +35,7 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
   const [produtos, movs] = await Promise.all([
     prisma.produto.findMany({
       where: { empresaId, controlaEstoque: true },
-      select: { id: true, nome: true, codigo: true, unidade: true, categoriaProduto: { select: { nome: true } } },
+      select: { id: true, nome: true, codigo: true, sku: true, unidade: true, categoriaProduto: { select: { nome: true } } },
     }),
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, ...(periodo.lt && { data: { lt: periodo.lt } }) },
@@ -45,7 +46,7 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
   const valores = custearRazao(movs.map(lancamento));
   const razao: MovGiro[] = movs.map((m) => ({ valor: valores.get(m.id)?.valor ?? null, produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
   const cadastro: ProdutoGiro[] = produtos.map((p) => ({
-    id: p.id, nome: p.nome, codigo: p.codigo, unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null,
+    id: p.id, nome: p.nome, codigo: codigoDoProduto(p), unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null,
   }));
   const dias = { de: periodo.dias?.de ?? razao[0]?.dia ?? hoje, ate: periodo.dias?.ate ?? hoje };
   return { periodo: periodoTela(periodo), classe: classeDaUrl(sp.classe), ...giroEAbc(cadastro, razao, dias, hoje) };
@@ -72,13 +73,13 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)),
     select: {
       id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, observacao: true, refId: true,
-      produto: { select: { id: true, nome: true, codigo: true, unidade: true } }, usuario: { select: { nome: true } },
+      produto: { select: { id: true, nome: true, codigo: true, sku: true, unidade: true } }, usuario: { select: { nome: true } },
     },
   }) : [];
   const linhas: LinhaMovimentacao[] = movs.map((m) => {
     const q = Number(m.quantidade), custo = valores?.get(m.id);
     return {
-      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto(m.produto), unidade: m.produto.unidade,
+      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto({ nome: m.produto.nome, codigo: codigoDoProduto(m.produto) }), unidade: m.produto.unidade,
       tipo: m.tipo, origem: origemNoExtrato(m), quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
