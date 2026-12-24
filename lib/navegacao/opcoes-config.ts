@@ -22,7 +22,7 @@ export const OPCOES_CONFIG: Record<string, readonly string[]> = {
     "Validade padrão (dias)", "Garantia dos serviços", "Garantia das peças", "Alíquota de ISS sobre serviços (%)", "Gerar a OS sozinho", "Gerar a cobrança sozinho", "Não incluso",
     "Como os materiais entram na cobrança", "Mostrar a lista de materiais ao cliente", "Pedido do cliente", "Lembrar o contato de compras por e-mail", "Orçamento a fazer", "Normas atendidas",
   ],
-  comissoes: ["Pagamento das comissões", "Teto mensal"],
+  comissoes: ["Pagamento das comissões", "Teto mensal", "Prazo do retorno (dias)"],
   "faturar-mes": ["Dia de corte", "Gerar as faturas sozinho"],
   cobrancas: ["Multa por atraso", "Juros ao mês"],
   "regua-cobranca": ["Mandar os lembretes automáticos por e-mail", "Quando mandar", "Clientes fora da régua"],

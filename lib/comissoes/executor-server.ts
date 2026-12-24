@@ -13,7 +13,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { relatoriosDasAtividades } from "@/lib/desempenho/medicao-server";
-import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, movimentoNecessario, round2, type QuandoExecutor } from "./regras";
+import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, mesmaCategoria, movimentoNecessario, regraVencedora, round2, type QuandoExecutor, type RegraComissao } from "./regras";
 import {
   MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs, MOTIVO_GARANTIA_ORIGINAL,
   type Atendido, type LinhaOs, type Participante,
@@ -24,6 +24,7 @@ import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
+import { ocorrenciaDoTecnico } from "@/lib/desempenho/retornos-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, valorDaTrilha } from "@/lib/auditoria/trilha";
 
@@ -178,6 +179,8 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   // PJ4: a trava de qualidade é da UNIDADE (serviço feito + relatório completo) e da pessoa ainda estar na atividade.
   // Não depende de a regra continuar ativa, do login continuar ativo nem do cargo: a comissão já nascida é congelada.
   const naAtividade = new Set<string>();
+  // A regra que deu esta comissão foi inativada, ou mudou e não vale mais para a pessoa neste item
+  let regraSaiu: (e: { atividadeId: string | null; equipamentoId: string | null; itemId: string | null; regraId: string | null }, pessoa: string) => boolean = () => false;
   if (viva) {
     const linhas: LinhaOs[] = os.itensOrcamento.map((l) => {
       const inclusos = l.materiais.filter((m) => m.comportamento === "INCLUSO_NO_SERVICO");
@@ -263,27 +266,43 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
         });
       }
     }
+    regraSaiu = (e, pessoa) => {
+      const daUnidade = chaveDaUnidade({ atividadeId: e.atividadeId, equipamentoId: e.equipamentoId, linhaId: e.itemId ?? "" });
+      if (!naAtividade.has(`${daUnidade}|${pessoa}`)) return false;
+      if (!c.regras.some((rg) => rg.id === e.regraId)) return true;
+      const u = unidades.find((x) => chaveDaUnidade(x) === daUnidade);
+      const p = u && participantesDe(u.atividadeId).find((x) => x.usuarioId === pessoa);
+      return !!u && !!p && regraVencedora(c.regras, p, u.item, "EXECUTOR")?.id !== e.regraId;
+    };
   }
 
-  /* 2. o que existe: cria o que falta, tira o que deixou de valer sem nada liberado */
+  /* 2. o que existe: cria o que falta, tira o que deixou de valer sem nada liberado (menos quando só a regra saiu) */
   const existentes = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
     select: {
-      id: true, chave: true, usuarioId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, regraId: true, base: true, taxa: true, baseValor: true, parte: true, divisao: true, quantidade: true,
+      id: true, chave: true, usuarioId: true, tecnicoId: true, itemId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, regraId: true, base: true, taxa: true, baseValor: true, parte: true, divisao: true, quantidade: true,
       lancamentos: { select: { valor: true } }, revisoes: { select: { situacao: true } },
     },
   });
   const novas = [...desejadas.entries()].filter(([k]) => !existentes.some((e) => e.chave === k)).map(([, v]) => v);
   if (novas.length) r.criadas = (await tx.comissao.createMany({ data: novas, skipDuplicates: true })).count;
   const semValer = existentes.filter((e) => !e.chave || !desejadas.has(e.chave));
-  const apagar = semValer.filter((e) => !e.lancamentos.length).map((e) => e.id);
+  // Inativar ou mudar a regra não apaga a prevista de quem continua no serviço ("As comissões já geradas ficam"). Só sai
+  // quando a regra de hoje dá a mesma unidade a outra pessoa: o serviço passa para ela, e a soma não passa de 100%.
+  const unidadeDe = (e: { atividadeId?: string | null; equipamentoId?: string | null; itemId?: string | null }) =>
+    chaveDaUnidade({ atividadeId: e.atividadeId ?? null, equipamentoId: e.equipamentoId ?? null, linhaId: e.itemId ?? "" });
+  const paraOutraPessoa = new Set(novas.map(unidadeDe));
+  const ficam = semValer.filter((e) => !paraOutraPessoa.has(unidadeDe(e)) && regraSaiu(e, pessoaDaComissao(e))
+    && !fezOOriginal(e.equipamentoId, { tecnicoId: e.tecnicoId, pessoa: pessoaDaComissao(e) }));
+  const unidadesQueFicam = new Set(ficam.map(unidadeDe));
+  const apagar = semValer.filter((e) => !e.lancamentos.length && !ficam.includes(e)).map((e) => e.id);
   if (apagar.length) r.removidas = (await tx.comissao.deleteMany({ where: { id: { in: apagar } } })).count;
   // PJ4.2b (decisão 4): a que ainda é só PREVISTA (nada liberado) é refeita com a conta de hoje da OS — o equipamento
   // vinculado depois muda a parte de cada unidade, e a soma não pode passar de 100% da linha. A regra congelada
   // (a mesma regra, base e taxa) continua; a já liberada ou paga fica como está.
   for (const e of existentes) {
     const d = e.chave && !e.lancamentos.length ? desejadas.get(e.chave) : undefined;
-    if (!d || !refazerPrevista(e, d)) continue;
+    if (!d || unidadesQueFicam.has(unidadeDe(e)) || !refazerPrevista(e, d)) continue;
     await tx.comissao.update({ where: { id: e.id }, data: { valor: d.valor, baseValor: d.baseValor, parte: d.parte, divisao: d.divisao, quantidade: d.quantidade, descricao: d.descricao } });
   }
 
@@ -339,7 +358,10 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
 /**
  * Retorno: outra OS no MESMO equipamento, aberta até N dias depois do serviço, que "volta" deste serviço (o último
  * antes dela). Fica de fora o que é serviço previsto (OS de orçamento ou de ocorrência do PMOC), e o técnico que
- * REGISTROU o problema no serviço (Atenção no checklist, ocorrência ou serviço adicional) — como no Desempenho.
+ * REGISTROU o problema no serviço (Atenção no checklist, ocorrência ou serviço adicional). A definição é a do
+ * Desempenho (lib/desempenho/retornos-server): o equipamento da atividade de retorno e a ocorrência que o técnico
+ * registrou (nem a automática da OS nem a reclamação do cliente). Só aqui o serviço feito conta antes de a atividade
+ * concluir: a comissão já nasceu, e a revisão a segura antes de liberar.
  * Só contam as OS dos TIPOS DE RETORNO (a mesma lista do Desempenho, editável também em Configurações › Comissões):
  * sem nenhum tipo marcado, a revisão de retorno fica desligada. Uma revisão por comissão × OS do retorno.
  */
@@ -364,15 +386,15 @@ async function abrirRevisoes(
     where: {
       empresaId: c.empresaId, id: { not: os.id }, status: { not: "CANCELADA" }, orcamentoOrigemId: null, pmocOcorrenciasCorretivas: { none: {} },
       criadoEm: { gt: new Date(primeiro), lte: new Date(c.agora.getTime()) },
-      OR: [{ equipamentoId: { in: equipIds } }, { atividades: { some: { status: { not: "CANCELADA" }, equipamentos: { some: { equipamentoId: { in: equipIds } } } } } }],
+      OR: [{ equipamentoId: { in: equipIds } }, { atividades: { some: { tipoOsId: { in: tiposRetorno }, status: { not: "CANCELADA" }, equipamentos: { some: { equipamentoId: { in: equipIds } } } } } }],
       atividades: { some: { tipoOsId: { in: tiposRetorno }, status: { not: "CANCELADA" } } },
     },
-    select: { id: true, numero: true, criadoEm: true, equipamentoId: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } } },
+    select: { id: true, numero: true, criadoEm: true, equipamentoId: true, atividades: { where: { tipoOsId: { in: tiposRetorno }, status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } } },
   });
   if (!candidatas.length) return 0;
   const [atencoes, ocorrencias, adicionais] = await Promise.all([
     tx.checklistResposta.findMany({ where: { atividadeId: { in: atividadeIds }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } }),
-    tx.pmocOcorrencia.findMany({ where: { empresaId: c.empresaId, ativo: true, OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: os.id }] }, select: { atividadeId: true, ordemServicoId: true, equipamentoId: true } }),
+    tx.pmocOcorrencia.findMany({ where: { ...ocorrenciaDoTecnico(c.empresaId), OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: os.id }] }, select: { atividadeId: true, ordemServicoId: true, equipamentoId: true } }),
     tx.servicoAdicional.findMany({ where: { empresaId: c.empresaId, atividadeId: { in: atividadeIds } }, select: { atividadeId: true, equipamentoId: true } }),
   ]);
   const registrou = (atividadeId: string, equipamentoId: string) => {
@@ -414,6 +436,39 @@ export function refazerPrevista(
   if (!e.regraId || e.regraId !== d.regraId || e.base !== d.base || Math.abs(num(e.taxa) - num(d.taxa)) > 1e-9) return false;
   const dif = (a: unknown, b: unknown, eps: number) => Math.abs(num(a) - num(b)) > eps;
   return dif(e.valor, d.valor, 0.004) || dif(e.baseValor, d.baseValor, 0.004) || dif(e.parte, d.parte ?? 1, 0.00004) || (e.divisao ?? null) !== (d.divisao ?? null) || dif(e.quantidade, d.quantidade, 0.0004);
+}
+
+/* ───────── o que a regra pega do passado (Configurações › Comissões) ───────── */
+
+/**
+ * Quantas OS já atendidas a regra do técnico alcança ao ser salva: as mesmas da conta (alteradas na janela), com
+ * serviço feito, linha do tipo da regra e a pessoa ou o cargo dela na atividade. É um teto ("até N"): o relatório
+ * completo, a divisão e a regra mais específica só a conta de cada OS resolve. Regra de vendedor ou contrato = 0.
+ */
+export async function osJaFeitasDaRegra(
+  empresaId: string, r: Pick<RegraComissao, "papel" | "quemTipo" | "usuarioId" | "cargoId" | "sobreTipo" | "servicoId" | "categoria">, agora: Date = new Date(),
+): Promise<number> {
+  if (r.papel !== "EXECUTOR" || r.sobreTipo === "CONTRATOS") return 0;
+  let tecnico: Prisma.TecnicoWhereInput | null = null;
+  if (r.quemTipo === "PESSOA") {
+    const u = r.usuarioId ? await prisma.usuario.findFirst({ where: { id: r.usuarioId, empresaId }, select: { email: true } }) : null;
+    if (!u) return 0;
+    tecnico = { email: { equals: u.email.trim(), mode: "insensitive" } };
+  } else if (r.quemTipo === "CARGO") tecnico = { cargoId: r.cargoId ?? "" };
+  const linha: Prisma.OsItemOrcamentoWhereInput = r.sobreTipo === "PECAS" ? { tipo: "PRODUTO" } : { tipo: { not: "PRODUTO" } };
+  if (r.sobreTipo === "SERVICO") linha.servicoId = r.servicoId ?? "";
+  if (r.sobreTipo === "CATEGORIA") {
+    const servicos = await prisma.servico.findMany({ where: { empresaId, categoria: { not: null } }, select: { id: true, categoria: true } });
+    linha.servicoId = { in: servicos.filter((s) => mesmaCategoria(s.categoria, r.categoria)).map((s) => s.id) };
+  }
+  const daPessoa: Prisma.AtividadeOsWhereInput = tecnico ? { OR: [{ tecnico }, { tecnicosEquipe: { some: { tecnico } } }] } : {};
+  return prisma.ordemServico.count({
+    where: {
+      empresaId, status: { not: "CANCELADA" }, atualizadoEm: { gte: new Date(agora.getTime() - JANELA_GERACAO_DIAS * DIA_MS) },
+      itensOrcamento: { some: linha }, atividades: { some: { status: { not: "CANCELADA" }, ...daPessoa } },
+      OR: [{ status: "CONCLUIDA" }, { atividades: { some: { status: { not: "CANCELADA" }, equipamentos: { some: { feito: true } } } } }],
+    },
+  });
 }
 
 /* ───────── o teto (Configurações › Comissões) ───────── */

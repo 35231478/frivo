@@ -41,7 +41,7 @@ import { categoriaDoPedido } from "@/lib/colaborador/documentos";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import { plural } from "@/lib/texto/plural";
 import {
-  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_CANCELADA, MSG_CPF_CONVITE, rotulosDosDocs,
+  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_CANCELADA, MSG_EXPERIENCIA, MSG_CPF_CONVITE, rotulosDosDocs,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
   podeConfirmarSemEmail, semEmailAguardandoRh,
   MSG_JA_ASSINADO, MSG_LINK_INVALIDO, MSG_MOTIVO, MSG_SEM_CONSENTIMENTO, MSG_VALIDADE,
@@ -118,8 +118,12 @@ export interface ConfigEntrada {
   experienciaProrrogacaoDias?: number;
 }
 
-const diasExperiencia = (v: number | undefined, atual: number) =>
-  v === undefined ? atual : Math.min(EXPERIENCIA_MAX, Math.max(0, Math.floor(v)));
+/** Fora de 0 a 90 (ou quebrado): recusa, como a tela. Antes o prazo era ajustado sem avisar. */
+function diasExperiencia(v: number | undefined, atual: number): number {
+  if (v === undefined) return atual;
+  if (!Number.isInteger(v) || v < 0 || v > EXPERIENCIA_MAX) throw new ErroAdmissao(`Período de experiência: ${MSG_EXPERIENCIA.charAt(0).toLowerCase()}${MSG_EXPERIENCIA.slice(1)}`, 400);
+  return v;
+}
 
 /** Salva a configuração da empresa (uma linha por empresa; nasce na primeira gravação). */
 export async function salvarConfig(empresaId: string, dados: ConfigEntrada): Promise<ConfigAdmissao> {
