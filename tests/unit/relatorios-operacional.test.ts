@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(est.qs),
 }));
 vi.mock("@/lib/relatorios-operacional/opcoes-server", () => ({
-  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], locais: [{ value: "un1", label: "Matriz" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
+  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], locais: [{ value: "un1", label: "Matriz" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }], situacoes: [{ value: "convertido", label: "Convertido" }] })),
   nomesDoRelatorio: vi.fn(async () => ({ cliente: null, colaborador: null, tipo: null, listaColab: "Marta Fictícia", listaTipo: null })),
 }));
 
@@ -318,6 +318,11 @@ describe("Relatórios: Orçamentos, Ordens de serviço e Prazos", () => {
     const t = texto(html);
     expect(t).toContain("Vendedor: Vera Fictícia");
     expect(html).not.toContain('data-filtro-a-vista="tecnicoId"');
+    // Situação e Localização, como no Field, e o número aberto leva os dois
+    expect([...html.matchAll(/data-filtro-a-vista="(\w+)"/g)].map((m) => m[1])).toEqual(["clienteId", "situacao", "unidadeId", "vendedorId"]);
+    const filtrado = await pagina("aba=orcamentos&situacao=convertido&unidadeId=un1");
+    expect(texto(filtrado)).toContain("Situação: Convertido");
+    expect(q(links(pedaco(filtrado, 'data-cartao="aprovados"'))[0])).toEqual({ aba: "orcamentos", unidadeId: "un1", situacao: "convertido", lista: "orc-aprovados" });
   });
 
   it("sem Orçamentos › Visualizar, ou com o módulo desligado, a aba some, e nem ela nem a lista abrem pelo endereço", async () => {

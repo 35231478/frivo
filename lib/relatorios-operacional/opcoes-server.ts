@@ -3,14 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrcamentos, filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
-import { COM_LOCAL, filtrosDaAba, SEM_LOCAL, SEM_TIPO, VARIOS_TIPOS, type AbaRelatorio, type ParamFiltro, type RecorteLista } from "./abas";
+import { COM_LOCAL, filtrosDaAba, SEM_LOCAL, SEM_TIPO, SITUACOES_ORCAMENTO, VARIOS_TIPOS, type AbaRelatorio, type ParamFiltro, type RecorteLista } from "./abas";
 import { whereOsDosColaboradores, type ContextoRelatorio } from "./contexto";
 import { TIPOS_DE_DESPESA } from "./despesas-server";
 import { nomesDaLista } from "./formularios-server";
 
 type Opcao = { value: string; label: string };
-/** Vendedores, contratos, veículos e tipos de despesa vão só para a aba que os usa */
-export interface OpcoesRelatorio { clientes: Opcao[]; locais: Opcao[]; colaboradores: Opcao[]; tipos: Opcao[]; vendedores: Opcao[]; contratos: Opcao[]; veiculos: Opcao[]; categorias: Opcao[] }
+/** Vendedores, contratos, veículos, tipos de despesa e situações vão só para a aba que os usa */
+export interface OpcoesRelatorio { clientes: Opcao[]; locais: Opcao[]; colaboradores: Opcao[]; tipos: Opcao[]; vendedores: Opcao[]; contratos: Opcao[]; veiculos: Opcao[]; categorias: Opcao[]; situacoes: Opcao[] }
 
 /**
  * Os clientes, colaboradores e tipos do filtro. O técnico, e quem só vê os próprios, escolhe entre os clientes das OS
@@ -40,6 +40,10 @@ export async function opcoesDoRelatorio(ctx: ContextoRelatorio, aba?: AbaRelator
     aba === "prazos" ? prisma.unidade.findMany({
       where: { empresaId, ...(ctx.filtros.clienteId && { clienteId: ctx.filtros.clienteId }), ...(limitado && { ordensServico: { some: { AND: [escopo, whereOsDosColaboradores(soTecnicoId ? [soTecnicoId] : [])] } } }) },
       select: { id: true, nome: true, cliente: { select: { nome: true, nomeFantasia: true } } }, orderBy: [{ cliente: { nome: "asc" } }, { nome: "asc" }],
+    }) : orcamentos ? prisma.unidade.findMany({
+      // As que têm orçamento que a pessoa vê
+      where: { empresaId, ...(ctx.filtros.clienteId && { clienteId: ctx.filtros.clienteId }), orcamentos: { some: { AND: [filtroOrcamentos(ctx.quem), soTecnicoId ? { vendedorId: ctx.quem.id ?? "" } : {}] } } },
+      select: { id: true, nome: true, cliente: { select: { nome: true, nomeFantasia: true } } }, orderBy: [{ cliente: { nome: "asc" } }, { nome: "asc" }],
     }) : [],
   ]);
   return {
@@ -51,10 +55,11 @@ export async function opcoesDoRelatorio(ctx: ContextoRelatorio, aba?: AbaRelator
     contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
     veiculos: veiculos.map((v) => ({ value: v.id, label: [v.placa, v.modelo].filter(Boolean).join(" · ") })),
     categorias: aba === "despesas" ? TIPOS_DE_DESPESA : [],
+    situacoes: orcamentos ? [...SITUACOES_ORCAMENTO] : [],
   };
 }
 
-export interface NomesRelatorio { cliente: string | null; localizacao: string | null; colaborador: string | null; tipo: string | null; listaColab: string | null; listaTipo: string | null; form: string | null; pergunta: string | null; local: string | null; vendedor: string | null; contrato: string | null; veiculo: string | null; categoria: string | null; listaVeiculo: string | null; listaCategoria: string | null; listaEquipamento: string | null }
+export interface NomesRelatorio { cliente: string | null; localizacao: string | null; colaborador: string | null; tipo: string | null; listaColab: string | null; listaTipo: string | null; form: string | null; pergunta: string | null; local: string | null; vendedor: string | null; contrato: string | null; veiculo: string | null; categoria: string | null; situacao: string | null; listaVeiculo: string | null; listaCategoria: string | null; listaEquipamento: string | null }
 
 /** Os nomes dos filtros ligados (só da empresa) */
 export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista | null): Promise<NomesRelatorio> {
@@ -84,7 +89,7 @@ export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista |
     cliente: cliente ? cliente.nomeFantasia || cliente.nome : null, localizacao: localizacao?.nome ?? null, colaborador: juntos(f.tecnicoIds, tecnico), tipo: juntos(f.tipoOsIds, tipo), listaColab: tecnico(r?.colab), listaTipo: tipo(r?.tipo), ...daLista,
     local: r?.local === COM_LOCAL ? "No mapa" : r?.local === SEM_LOCAL ? "Sem endereço no mapa" : unidade ? `${unidade.cliente.nomeFantasia || unidade.cliente.nome} (${unidade.nome})` : null,
     vendedor: vendedor?.nome ?? null, contrato: contrato?.numero ?? null,
-    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), listaVeiculo: placa(r?.veiculo), listaCategoria: categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
+    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), situacao: SITUACOES_ORCAMENTO.find((s) => s.value === f.situacao)?.label ?? null, listaVeiculo: placa(r?.veiculo), listaCategoria: categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
   };
 }
 
@@ -93,7 +98,7 @@ export function filtrosPorExtenso(aba: AbaRelatorio, periodo: string, n: NomesRe
   const texto: Record<ParamFiltro, string | null> = {
     clienteId: n.cliente && `Cliente: ${n.cliente}`, unidadeId: n.localizacao && `Localização: ${n.localizacao}`, tecnicoId: n.colaborador && `Colaboradores: ${n.colaborador}`, tipoOsId: n.tipo && `Tipos de OS: ${n.tipo}`,
     vendedorId: n.vendedor && `Vendedor: ${n.vendedor}`, contratoId: n.contrato && `Contrato: ${n.contrato}`,
-    veiculoId: n.veiculo && `Veículo: ${n.veiculo}`, categoria: n.categoria && `Tipo de despesa: ${n.categoria}`,
+    veiculoId: n.veiculo && `Veículo: ${n.veiculo}`, categoria: n.categoria && `Tipo de despesa: ${n.categoria}`, situacao: n.situacao && `Situação: ${n.situacao}`,
   };
   return [`Período: ${periodo}`, ...filtrosDaAba(aba).flatMap((k) => texto[k] ?? [])];
 }

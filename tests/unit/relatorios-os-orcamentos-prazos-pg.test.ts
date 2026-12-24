@@ -82,7 +82,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
       id, empresaId: "e1", codigo: `ORC-${String(++n).padStart(4, "0")}`, nome: `Proposta ${id}`, clienteId: "c1", criadoPorId: "uA", status, criadoEm: dia("01"), tokenPublico: `tk-${id}`,
       totalServicos: servicos, totalProdutos: produtos, totalGeral: servicos + produtos, ...extra,
     } });
-    await o("ap1", "APROVADO", 100.1, 200.2, { assinadoEm: dia("18"), vendedorId: "uV" });
+    await o("ap1", "APROVADO", 100.1, 200.2, { assinadoEm: dia("18"), vendedorId: "uV", unidadeId: "l1" });
     await o("ap2", "CONVERTIDA", 1000, 0, { assinadoEm: dia("23", "09:00"), clienteId: "c2" });
     await o("ap3", "APROVADO", 0, 33.33, { assinadoEm: dia("18", "23:30"), vendedorId: "uJ" }); // 19/12 em UTC
     await o("apAntigo", "CONVERTIDA", 10, 0, { criadoEm: dia("20") }); // sem a data da resposta: o dia em que foi criado
@@ -90,7 +90,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     // Vendas diretas: contam na data da venda, não no dia em que foram digitadas (que grava a resposta também)
     await o("vd1", "APROVADO", 500, 0, { dataVenda: civil("19"), assinadoEm: dia("23"), clienteId: "c2" });
     await o("vdFora", "APROVADO", 7000, 0, { dataVenda: civil("10"), assinadoEm: dia("22") });
-    await o("rec1", "REPROVADO", 70, 7.77, { recusadoEm: dia("22"), vendedorId: "uV" });
+    await o("rec1", "REPROVADO", 70, 7.77, { recusadoEm: dia("22"), vendedorId: "uV", unidadeId: "l1" });
     await o("env", "ENVIADO", 999, 0, { criadoEm: dia("20") }); await o("canc", "RASCUNHO", 999, 0, { criadoEm: dia("20") });
     await prisma.orcamento.create({ data: { id: "orZ", empresaId: "e2", codigo: "ORC-0001", nome: "x", clienteId: "cZ", criadoPorId: "uZ", tokenPublico: "tk-z", status: "APROVADO", assinadoEm: dia("20"), totalServicos: 1, totalGeral: 1 } });
 
@@ -160,9 +160,28 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     expect(p.resumo).toEqual((await relatorioCumprimento("e1", { gte: periodo.gte!, lt: periodo.lt! }, AGORA, c.quem)).resumo);
   });
 
+  it("Orçamentos por Situação e Localização: o convertido separado do aprovado, só os do local, e a aba Despesas sem os dois", async () => {
+    const { opcoesDoRelatorio, nomesDoRelatorio, filtrosPorExtenso } = await import("@/lib/relatorios-operacional/opcoes-server");
+    const ids = async (sp: Record<string, string>, l: "orc-aprovados" | "orc-recusados" = "orc-aprovados") => (await lista(ctx(sp), r(l))).linhas.map((x: any) => x.id).sort();
+    const todos = await ids({});
+    expect([...await ids({ situacao: "aprovado" }), ...await ids({ situacao: "convertido" })].sort()).toEqual(todos);
+    expect(await ids({ situacao: "convertido" })).toEqual(["ap2", "apAntigo"]);
+    expect([await ids({ situacao: "recusado" }), await ids({ situacao: "recusado" }, "orc-recusados"), await ids({ situacao: "aprovado" }, "orc-recusados")]).toEqual([[], ["rec1"], []]);
+    expect([await ids({ unidadeId: "l1" }), await ids({ unidadeId: "l1" }, "orc-recusados"), await ids({ unidadeId: "lZ" })]).toEqual([["ap1"], ["rec1"], []]);
+    expect(await ids({ situacao: "qualquer" })).toEqual(todos);
+    // Trocar de aba leva o endereço junto: em Despesas, que não tem os dois filtros, eles não contam
+    expect(await orc.despesasDosOrcamentos(ctx({ situacao: "recusado", unidadeId: "l1" }))).toEqual(await orc.despesasDosOrcamentos(ctx()));
+    // As opções: só o local com orçamento, da empresa e do cliente escolhido
+    const o = await opcoesDoRelatorio(ctx(), "orcamentos");
+    expect([o.locais, o.situacoes.map((s) => s.label)]).toEqual([[{ value: "l1", label: "Hospital Fictício (Bloco A)" }], ["Aprovado", "Convertido", "Recusado"]]);
+    expect((await opcoesDoRelatorio(ctx({ clienteId: "c2" }), "orcamentos")).locais).toEqual([]);
+    const c = ctx({ situacao: "convertido", unidadeId: "l1" });
+    expect(filtrosPorExtenso("orcamentos", "x", await nomesDoRelatorio(c, null))).toEqual(["Período: x", "Situação: Convertido", "Localização: Bloco A"]);
+  });
+
   const FILTROS: Record<string, string>[] = [
     {}, { periodo: "todos" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC", periodo: "todos" }, { tecnicoId: "tJ" }, { tipoOsId: "corr" }, { tipoOsId: "sem" }, { tipoOsId: "corr,sem", tecnicoId: "tC,tJ", periodo: "todos" }, { tipoOsId: "prev", tecnicoId: "tC", periodo: "todos" },
-    { contratoId: "ct1" }, { unidadeId: "l1" }, { vendedorId: "uV" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
+    { contratoId: "ct1" }, { unidadeId: "l1" }, { vendedorId: "uV" }, { situacao: "convertido" }, { situacao: "recusado", unidadeId: "l1" }, { de: "2026-12-18", ate: "2026-12-19" }, { mes: "2026-11" }, { ano: "2026" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);

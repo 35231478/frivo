@@ -93,6 +93,7 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
     contratoId: { label: "Contrato", vazio: "Todos os contratos", opcoes: opcoes.contratos },
     veiculoId: { label: "Veículo", vazio: "Todos os veículos", opcoes: opcoes.veiculos },
     categoria: { label: "Tipo de despesa", vazio: "Todos os tipos", opcoes: opcoes.categorias },
+    situacao: { label: "Situação", vazio: "Todas as situações", opcoes: opcoes.situacoes },
   };
   // Quem só vê o que é dele não escolhe colaborador nem vendedor
   const escolhe: Partial<Record<ParamFiltro, boolean>> = { tecnicoId: !soDele, vendedorId: opcoes.vendedores.length > 0, veiculoId: !soDele };

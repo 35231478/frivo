@@ -8,12 +8,12 @@
  *
  * Só para quem vê orçamentos (./acesso). "Ver só os próprios" e o técnico: só os orçamentos de que a pessoa é vendedora.
  */
-import type { Prisma } from "@prisma/client";
+import type { Prisma, StatusOrcamento } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { filtroOrcamentos } from "@/lib/escopo/proprios";
-import type { ListaOrcamento, RecorteLista } from "./abas";
+import type { ListaOrcamento, RecorteLista, SituacaoOrcamento } from "./abas";
 import { faixaCortada, type Faixa } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { seriesDoPeriodo, type SerieGrafico } from "./grafico";
@@ -43,18 +43,21 @@ const respondidoEm = (campo: "assinadoEm" | "recusadoEm", faixa: Faixa): Prisma.
 /** O dia do orçamento aprovado: o da venda (à meia-noite de Brasília) ou o da resposta */
 const vendidoEm = (o: { dataVenda: Date | null; assinadoEm: Date | null }) => (o.dataVenda ? inicioDiaBR(o.dataVenda.getUTCFullYear(), o.dataVenda.getUTCMonth(), o.dataVenda.getUTCDate()) : o.assinadoEm);
 
+const STATUS_DE = { aprovado: "APROVADO", convertido: "CONVERTIDA", recusado: "REPROVADO" } as const satisfies Record<SituacaoOrcamento, StatusOrcamento>;
+
 async function lerOrcamentos(ctx: ContextoRelatorio, lista: ListaOrcamento, em: string | null): Promise<OrcamentoLido[]> {
   const { clienteId, periodo } = ctx.filtros;
-  // As despesas aparecem na aba Despesas, que não tem o filtro Vendedor
-  const vendedorId = lista === "orc-despesas" ? null : ctx.filtros.vendedorId;
+  // As despesas aparecem na aba Despesas, que não tem os filtros Vendedor, Localização e Situação
+  const { vendedorId, unidadeId, situacao } = lista === "orc-despesas" ? { vendedorId: null, unidadeId: null, situacao: null } : ctx.filtros;
   const faixa = faixaCortada(em, faixaDoPeriodo(periodo));
   const recusados = lista === "orc-recusados";
   const lidos = await lerListaInteira((j) => prisma.orcamento.findMany({
     where: {
       AND: [
-        { empresaId: ctx.empresaId, ...(clienteId && { clienteId }), ...(vendedorId && { vendedorId }) },
+        { empresaId: ctx.empresaId, ...(clienteId && { clienteId }), ...(vendedorId && { vendedorId }), ...(unidadeId && { unidadeId }) },
         filtroOrcamentos(ctx.quem), ctx.soTecnicoId ? { vendedorId: ctx.quem.id ?? "" } : {},
         recusados ? { status: "REPROVADO" } : { status: { in: ["APROVADO", "CONVERTIDA"] } },
+        situacao ? { status: STATUS_DE[situacao] } : {},
         respondidoEm(recusados ? "recusadoEm" : "assinadoEm", faixa),
         lista === "orc-produtos" ? { totalProdutos: { gt: 0 } } : lista === "orc-servicos" ? { totalServicos: { gt: 0 } } : lista === "orc-despesas" ? { totalDespesas: { gt: 0 } } : {},
       ],
