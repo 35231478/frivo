@@ -782,6 +782,17 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         <FormSection title={isEditing ? "Informações do contrato" : "Informações"}>
           {naVenda?.tipo}
           <FormGrid>
+            {/* Número antes do cliente: a ordem do Conta Azul */}
+            <FormField label="Número do contrato" required name="numero" dica="Já vem com o próximo da sequência. Pode ser trocado; se outra pessoa usar o mesmo número antes, o contrato fica com o seguinte.">
+              <div className="flex gap-2">
+                <Input {...register("numero")} placeholder="CT-18" className="flex-1" />
+                {!isEditing && (
+                  <Button type="button" variant="secondary" loading={gerandoNumero} onClick={gerarNumero} className="shrink-0" aria-label="Usar o próximo número da sequência" title="Usar o próximo número da sequência" data-gerar-numero>
+                    <Zap className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+            </FormField>
             {isEditing ? (
               <FormField label="Cliente" name="clienteId" dica={DICA_CLIENTE_TRAVADO}>
                 <div className="flex gap-2">
@@ -816,16 +827,6 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 />
               </FormField>
             )}
-            <FormField label="Número do contrato" required name="numero" dica="Já vem com o próximo da sequência. Pode ser trocado; se outra pessoa usar o mesmo número antes, o contrato fica com o seguinte.">
-              <div className="flex gap-2">
-                <Input {...register("numero")} placeholder="CT-18" className="flex-1" />
-                {!isEditing && (
-                  <Button type="button" variant="secondary" loading={gerandoNumero} onClick={gerarNumero} className="shrink-0" aria-label="Usar o próximo número da sequência" title="Usar o próximo número da sequência" data-gerar-numero>
-                    <Zap className="w-4 h-4" />
-                  </Button>
-                )}
-              </div>
-            </FormField>
             <FormField label="Nome do contrato" name="nome" dica="Para achar o contrato certo quando o cliente tem mais de um. Aparece na lista, na pesquisa e ao abrir uma OS.">
               <Input {...register("nome")} maxLength={MAX_NOME_CONTRATO} placeholder="Ex.: Lojas do centro" data-nome-do-contrato />
             </FormField>
