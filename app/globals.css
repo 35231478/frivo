@@ -730,6 +730,11 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   :root:has([data-escritorio]) [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
   :root:has([data-escritorio]) [data-abrir-calendario] { top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; transform: none; }
   :root:has([data-escritorio]) label.max-md\:p-3.max-md\:-m-3 { padding: 0.875rem; margin: -0.875rem; }
+  :root:has([data-escritorio]) :is(.max-lg\:h-\[46px\], div.h-9.overflow-hidden:has(> :is(button, a, select))) { height: 46px; }
+}
+/* No tablet deitado, os 8 px que as setas do período ganharam saem do meio: a barra de filtros continua numa linha só */
+@media (min-width: 1024px) and (pointer: coarse) {
+  :root:has([data-escritorio]) [data-periodo-menu] { min-width: 12.5rem; }
 }
 
 /*

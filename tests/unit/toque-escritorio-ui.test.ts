@@ -108,6 +108,9 @@ describe("toque de 44 px só no escritório", () => {
     const medias = [...bloco.matchAll(/@media ([^{]+) \{/g)].map((m) => m[1]);
     expect(medias).toContain("(max-width: 1023.98px), (pointer: coarse)");
     for (const m of medias.slice(0, 3)) expect(m).toBe("(max-width: 1023.98px), (pointer: coarse)");
+    // as setas do período crescem 8 px, e o meio cede 8 px: a barra não quebra em duas linhas
+    expect(bloco).toContain("[data-periodo-menu] { min-width: 12.5rem; }");
+    expect(bloco).toContain("div.h-9.overflow-hidden:has(> :is(button, a, select))) { height: 46px; }");
     // o botão pequeno da lista ganha área invisível, e não altura: a linha fica como está
     expect(bloco).toMatch(/:is\(\.h-7, [^{]*::before \{\s+content: "";\s+position: absolute;/);
     expect(bloco).not.toMatch(/^.*\b(tr|td)\b[^{\n]*\{[^}]*height/m);
