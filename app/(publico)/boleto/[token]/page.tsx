@@ -30,7 +30,13 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
       ) : (
         <>
           <header className="bg-white rounded-card border border-surface-border p-5 space-y-3">
-            <p className="text-sm text-ink-muted" data-empresa>{b.empresa}</p>
+            <div className="flex items-center gap-3 min-w-0">
+              {b.logo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.logo} alt="" className="h-9 w-auto max-w-[120px] object-contain shrink-0" data-empresa-logo />
+              )}
+              <p className="min-w-0 text-sm font-semibold text-ink break-words" data-empresa>{b.empresa}</p>
+            </div>
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-xs text-ink-muted">Valor</p>
@@ -46,7 +52,7 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
 
           {b.pix && (
             <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-pix>
-              <h2 className="text-base font-semibold text-ink">Pix</h2>
+              <h2 className="text-base font-semibold text-ink">Pagar com Pix</h2>
               {b.qrPix && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={b.qrPix} alt="QR code do Pix" width={220} height={220} className="mx-auto w-56 h-56" data-qr-pix />
@@ -58,7 +64,7 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
 
           {b.linhaDigitavel && (
             <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-linha>
-              <h2 className="text-base font-semibold text-ink">Boleto</h2>
+              <h2 className="text-base font-semibold text-ink">Pagar com boleto</h2>
               <p className="font-mono text-sm text-ink break-all bg-surface-alt rounded-lg p-3" data-linha-digitavel>{b.linhaDigitavel}</p>
               <BotaoCopiar texto={b.linhaDigitavel.replace(/\D/g, "")} rotulo="Copiar linha digitável" aviso="Linha digitável copiada" />
             </section>
