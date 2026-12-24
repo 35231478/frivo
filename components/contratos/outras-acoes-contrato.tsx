@@ -9,6 +9,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
 import { JanelaStatusContrato } from "@/components/contratos/status-contrato";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
+import { ItemRelatorioDoMes, JanelaRelatorioDoMes, type DadosRelatorioDoMes } from "@/components/contratos/relatorio-do-mes";
 import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contratos";
 
 /**
@@ -16,15 +17,18 @@ import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contr
  * Encerrar contrato, Cancelar contrato e Excluir (sem OS, fatura nem recebimento: CE-01). Duplicar, Enviar documentação
  * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
  */
-export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null }: {
+export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null, relatorio }: {
   contrato: { id: string; numero: string; status: string; cliente: string; clienteId: string };
   podeEditar: boolean; podeCancelar: boolean; duplicarHref: string | null;
   /** O "Encerrar" e o "Atualizar" da linha da lista abrem o contrato já na janela deles (`?acao=`) */
   abrir?: "encerrar" | "atualizar" | null;
+  /** Os meses e os locais do relatório mensal; sem mês (o contrato que ainda não começou), o item não aparece */
+  relatorio?: DadosRelatorioDoMes;
 }) {
   const { pode } = usePermissoes();
   const [status, setStatus] = useState<"ENCERRADO" | "CANCELADO" | null>(null);
   const [atualizando, setAtualizando] = useState(false);
+  const [relatorioAberto, setRelatorioAberto] = useState(false);
   const terminado = contrato.status === "ENCERRADO" || contrato.status === "CANCELADO";
   const motivo = contrato.status === "CANCELADO" ? "O contrato está cancelado." : contrato.status === "ENCERRADO" ? "O contrato está encerrado." : null;
   useEffect(() => {
@@ -59,6 +63,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
                 Enviar documentação da equipe
               </ItemMenu>
             )}
+            {!!relatorio?.meses.length && <ItemRelatorioDoMes onClick={() => { fechar(); setRelatorioAberto(true); }} />}
             <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); window.setTimeout(() => window.print(), 0); }}>Imprimir</ItemMenu>
             <ItemExcluirRegistro tipo="contrato" id={contrato.id} nome={`Contrato ${contrato.numero}`} voltarPara="/contratos" fechar={fechar} />
           </>
@@ -69,6 +74,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
           titulo={`${status === "ENCERRADO" ? "Encerrar" : "Cancelar"} o contrato ${contrato.numero}?`} confirmar={status === "ENCERRADO" ? "Encerrar contrato" : "Cancelar contrato"} />,
         document.body,
       )}
+      {relatorioAberto && relatorio && createPortal(<JanelaRelatorioDoMes contratoId={contrato.id} numero={contrato.numero} dados={relatorio} onFechar={() => setRelatorioAberto(false)} />, document.body)}
       {atualizando && createPortal(<JanelaAtualizarContratos contratos={[{ id: contrato.id, numero: contrato.numero, cliente: contrato.cliente }]} onFechar={() => setAtualizando(false)} />, document.body)}
     </>
   );

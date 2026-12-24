@@ -23,7 +23,8 @@ import type { ArquivoGerado } from "@/lib/pdf/resposta";
 async function contratoDoRelatorio(empresaId: string, contratoId: string, clienteId?: string) {
   return prisma.contrato.findFirst({
     where: { id: contratoId, empresaId, ...(clienteId ? { clienteId } : {}) },
-    select: { id: true, numero: true, clienteId: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } } },
+    select: { id: true, numero: true, clienteId: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
+      unidades: { select: { unidade: { select: { id: true, nome: true, cnpj: true } } } } },
   });
 }
 
@@ -60,13 +61,20 @@ const vigencia = (c: { dataInicio: Date; dataFim: Date | null }) => ({ inicio: d
 /** Os meses que o portal oferece para o contrato (o mais novo primeiro) */
 export const mesesDoRelatorioDoContrato = (c: { dataInicio: Date; dataFim: Date | null }, agora = new Date()) => mesesDoContrato(vigencia(c), hojeISO(agora));
 
+/** `localId`: o relatório de um local só do contrato (a loja da rede); sem ele, o do contrato inteiro */
+export interface RefDoRelatorio { empresaId: string; contratoId: string; clienteId?: string; localId?: string | null }
+export type MotivoSemRelatorio = "CONTRATO" | "MES" | "LOCAL";
+
 export async function dadosDoRelatorioMensal(
-  ref: { empresaId: string; contratoId: string; clienteId?: string }, mes: unknown, agora = new Date(),
-): Promise<{ ok: true; dados: DadosRelatorioMensal } | { ok: false; motivo: "CONTRATO" | "MES" }> {
+  ref: RefDoRelatorio, mes: unknown, agora = new Date(),
+): Promise<{ ok: true; dados: DadosRelatorioMensal } | { ok: false; motivo: MotivoSemRelatorio }> {
   const contrato = await contratoDoRelatorio(ref.empresaId, ref.contratoId, ref.clienteId);
   if (!contrato) return { ok: false, motivo: "CONTRATO" };
   const hoje = hojeISO(agora);
   if (!mesDoContratoValido(mes, vigencia(contrato), hoje)) return { ok: false, motivo: "MES" };
+  const locais = contrato.unidades.map((u) => u.unidade);
+  const local = ref.localId ? locais.find((l) => l.id === ref.localId) : null;
+  if (local === undefined) return { ok: false, motivo: "LOCAL" };
   const c = { empresaId: ref.empresaId, clienteId: contrato.clienteId };
   const [a, m] = mes.split("-").map(Number);
   const inicio = inicioDiaBR(a, m - 1, 1), fim = inicioDiaBR(a, m, 1);
@@ -74,32 +82,34 @@ export async function dadosDoRelatorioMensal(
   const [empresa, planos, tolerancia] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: ref.empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     // O plano ligado ao contrato (a ficha do plano; decisão C.2 do Relatório de manutenções), publicado e ativo
-    prisma.pmoc.findMany({ where: { empresaId: ref.empresaId, clienteId: contrato.clienteId, contratoId: contrato.id, ativo: true, status: "PUBLICADO" }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.pmoc.findMany({ where: { empresaId: ref.empresaId, clienteId: contrato.clienteId, contratoId: contrato.id, ativo: true, status: "PUBLICADO",
+      // o plano que cuida de algum equipamento do local (o de vários locais fica gravado num só), também o já retirado
+      ...(local && { OR: [{ equipamentos: { some: { equipamento: { unidadeId: local.id } } } }, { execucoes: { some: { equipamento: { unidadeId: local.id } } } }] }) }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     toleranciaPreventiva(ref.empresaId),
   ]);
 
   const [execucoes, ordens, cumprimento, art] = await Promise.all([
-    planos.length ? carregarPreventivas({ pmocId: { in: planos.map((p) => p.id) } }, c) : Promise.resolve([]),
+    planos.length ? carregarPreventivas({ pmocId: { in: planos.map((p) => p.id) }, ...(local && { equipamento: { unidadeId: local.id } }) }, c) : Promise.resolve([]),
     // Os chamados do contrato abertos ou concluídos no mês (a OS do cronograma é preventiva: fica na outra seção)
     prisma.ordemServico.findMany({
       where: {
-        empresaId: ref.empresaId, clienteId: contrato.clienteId, contratoId: contrato.id, pmocExecucoes: { none: {} },
+        empresaId: ref.empresaId, clienteId: contrato.clienteId, contratoId: contrato.id, pmocExecucoes: { none: {} }, ...(local && { unidadeId: local.id }),
         OR: [{ criadoEm: { gte: inicio, lt: fim } }, { chamadoAbertoEm: { gte: inicio, lt: fim } }, { dataConclusao: { gte: inicio, lt: fim } }],
       },
       select: {
-        numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, chamadoAbertoEm: true, dataConclusao: true,
+        numero: true, chamadoNumero: true, unidadeId: true, unidade: { select: { nome: true } }, status: true, descricao: true, criadoEm: true, chamadoAbertoEm: true, dataConclusao: true,
         atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, take: 1, select: { tipoOs: { select: { nome: true } } } },
       },
       orderBy: [{ criadoEm: "asc" }],
     }),
-    relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id, semPmoc: true }, agora),
+    relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id, semPmoc: true, ...(local && { extra: { unidadeId: local.id } }) }, agora),
     artDoRelatorio(c, contrato.id, planos.map((p) => p.id)),
   ]);
 
   const equipIds = [...new Set(execucoes.map((x) => x.equipamentoId))];
   const equipamentos = equipIds.length ? await prisma.equipamento.findMany({
     where: { id: { in: equipIds }, empresaId: ref.empresaId },
-    select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, patrimonio: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
+    select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, patrimonio: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { id: true, nome: true } } },
   }) : [];
   const equip = new Map(equipamentos.map((e) => [e.id, e]));
 
@@ -115,7 +125,7 @@ export async function dadosDoRelatorioMensal(
       preventivas: execucoes.map((x) => {
         const e = equip.get(x.equipamentoId);
         const nome = e ? semTravessao(nomeDoEquipamento(e)) : "Equipamento retirado";
-        return { ...x, equipamento: e?.patrimonio?.trim() ? `${nome}\nTAG ${e.patrimonio.trim()}` : nome, local: e?.unidade.nome ?? "", servico: semTravessao(x.servico) };
+        return { ...x, equipamento: e?.patrimonio?.trim() ? `${nome}\nTAG ${e.patrimonio.trim()}` : nome, localId: e?.unidade.id, local: e?.unidade.nome ?? "", servico: semTravessao(x.servico) };
       }),
       chamados: ordens.map((o) => ({
         numero: o.chamadoNumero ?? o.numero,
@@ -123,19 +133,29 @@ export async function dadosDoRelatorioMensal(
         servico: semTravessao(o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120)),
         situacao: LABELS_STATUS_OS[o.status] ?? o.status,
         conclusao: o.status === "CONCLUIDA" && o.dataConclusao ? chaveDiaBR(o.dataConclusao) : null,
+        localId: o.unidadeId, local: o.unidade?.nome,
       })),
       prazos: cumprimento.linhas.length ? { percentual: textoPercentual(cumprimento.resumo.geral), medidos: textoMedidos(cumprimento.resumo.geral) } : null,
       art,
+      local: local ? { nome: local.nome, documento: formatarCpfCnpj(local.cnpj ?? "") } : null,
+      locais: locais.map(({ id, nome }) => ({ id, nome })),
     },
   };
 }
 
 export type ResultadoRelatorioMensal =
   | { ok: true; arquivo: ArquivoGerado; modelo: RelatorioMensal }
-  | { ok: false; motivo: "CONTRATO" | "MES" };
+  | { ok: false; motivo: MotivoSemRelatorio };
+
+/** A resposta da rota (portal e escritório) quando não há relatório */
+export const ERRO_SEM_RELATORIO: Record<MotivoSemRelatorio, { status: number; erro: string }> = {
+  CONTRATO: { status: 404, erro: "Contrato não encontrado. Atualize a página." },
+  LOCAL: { status: 404, erro: "Local fora deste contrato. Atualize a página." },
+  MES: { status: 400, erro: "Mês sem relatório neste contrato." },
+};
 
 /** O relatório do mês `mes` ("AAAA-MM") do contrato, em PDF */
-export async function gerarRelatorioMensalContrato(ref: { empresaId: string; contratoId: string; clienteId?: string }, mes: unknown, agora = new Date()): Promise<ResultadoRelatorioMensal> {
+export async function gerarRelatorioMensalContrato(ref: RefDoRelatorio, mes: unknown, agora = new Date()): Promise<ResultadoRelatorioMensal> {
   const r = await dadosDoRelatorioMensal(ref, mes, agora);
   if (!r.ok) return r;
   const modelo = montarRelatorioMensal(r.dados), empresa = await empresaDoTimbre(ref.empresaId);

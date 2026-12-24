@@ -65,7 +65,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
     !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
       // Decisão 7 do #607: o contrato que cobre outro local fica fora para o Usuário de local
       where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDoContrato(user) },
-      select: { id: true, numero: true, tipo: true, status: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
+      select: { id: true, numero: true, tipo: true, status: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, unidades: { select: { unidade: { select: { id: true, nome: true } } } }, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
@@ -126,7 +126,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       </PortalSecao>
 
       {/* Rodada 3 (PR 3): o relatório mensal do contrato para o fiscal (o contrato encerrado mantém os meses da vigência) */}
-      {modulos.contratos && <RelatorioMensalContratos contratos={contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora) }))} />}
+      {modulos.contratos && <RelatorioMensalContratos contratos={contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora), locais: c.unidades.map((u) => u.unidade) }))} />}
 
       {/* Sem ART, a seção não aparece (seção vazia só polui; o Início faz assim) */}
       {modulos.contratos && <div className={cn("grid gap-6", arts.length > 0 && "lg:grid-cols-2")}>
