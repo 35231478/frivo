@@ -19,6 +19,7 @@ import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-ra
 import { CalendarClock, Link2, Lock, Plus, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
+import { QuemEstaLivre } from "@/components/os/nova/quem-esta-livre";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { AvisoGarantiaNovaOs, useGarantiaDaNovaOs } from "@/components/os/garantia-nova-os";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
@@ -583,6 +584,9 @@ export default function NovaOrdemPage() {
             )}
           </FormField>
             <AvisoConflito quando={agendarPara} tecnicoIds={execucao.tecnicoIds} duracaoMin={detalhes.duracaoMin} />
+            <QuemEstaLivre quando={agendarPara} tipoOsId={tipoDoFiltro} unidadeId={form.unidadeId} duracaoMin={detalhes.duracaoMin} escolhido={temExecutor(execucao)}
+              urgente={form.prioridade === "URGENTE"} onAgora={mudarAgenda}
+              onEscolher={(id) => { const v = aplicarExecutor({ tipo: "tecnico", id }, opcoesExecucao, tipoDoFiltro); if (v) { setExecucao(v); setFaltaExecutor(false); } }} />
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (
