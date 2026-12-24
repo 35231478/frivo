@@ -261,7 +261,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       }
       const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
       const buscar = async (p: Record<string, string>) => {
-        const where = { AND: [await whereOrdensDaLista(ctx.empresaId, p, agora, quem), ...mais] };
+        // No app, só as OS com atividade da pessoa: a lista do escritório não conhece esse limite
+        const where = { AND: [await whereOrdensDaLista(ctx.empresaId, p, agora, quem), escopoOs(ctx), ...mais] };
         const [total, linhas] = await Promise.all([
           prisma.ordemServico.count({ where }),
           prisma.ordemServico.findMany({

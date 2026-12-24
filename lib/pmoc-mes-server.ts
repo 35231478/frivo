@@ -125,6 +125,7 @@ export async function justificarMes(pmocId: string, ator: AtorDoMes, d: Pedido<"
       await travar(tx, v.pmocId);
       if (cancela) {
         // De novo dentro da trava: ninguém começou a visita entre a tela e o toque
+        // sem-empresa: a OS está entre as visitas dos planos lidos com a empresa
         const n = await tx.ordemServico.updateMany({ where: { id: osId, status: { in: ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"] }, atividades: { every: { status: "AGENDADA" } } }, data: { status: "CANCELADA" } });
         if (!n.count) return false;
         await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao: "OS inativada (cancelada)", detalhes: `AGENDADA → CANCELADA — Motivo: ${porque} (visita não feita do plano de manutenção).` } });
@@ -171,6 +172,7 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
     if (!v || ids.some((e) => !v.equipamentos.some((x) => x.id === e))) return recusa(409, SEM_VISITA);
     const cobertos = new Set(c.estado.equipamentos.filter((e) => e.ativo).map((e) => e.id));
     if (ids.some((e) => !cobertos.has(e))) return recusa(409, "Um dos equipamentos está inativo ou saiu do cliente.");
+    // sem-empresa: a OS está entre as visitas do plano lido com a empresa
     const antiga = await tx.ordemServico.findUniqueOrThrow({
       where: { id: d.osId },
       select: { unidadeId: true, tipoOsId: true, contratoId: true, atividades: { orderBy: { criadoEm: "asc" }, take: 1, select: { titulo: true, duracaoMin: true, equipeId: true, tecnico: { select: { id: true, ativo: true } }, tecnicosEquipe: { select: { tecnico: { select: { id: true, ativo: true } } } } } } },

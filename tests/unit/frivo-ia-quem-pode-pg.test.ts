@@ -61,6 +61,13 @@ const ENTRADAS: Record<string, Record<string, unknown>[]> = {
   estoque_peca: [{ peca: "Capacitor 35" }],
   procurar_lancamento: [{ texto: "Mensalidade" }, { texto: "SIGILOSO" }, { valor: 77777 }],
   orcamentos_aguardando: [{}],
+  visitas: ["proximas", "ultimas"].flatMap((quando) => [{ quando }, { quando, cliente: "Hospital Santa Clara" }, { quando, cliente: "Padaria São João" }, { quando, tecnico: "Rafaela" }]),
+  contratos_lista: ["ativos", "vencendo", "vencidos"].map((situacao) => ({ situacao })),
+  preco_servico: [{ servico: "Limpeza" }],
+  baixas_periodo: ["recebido", "pago"].map((lado) => ({ lado })),
+  margem: ["os", "obra", "contrato"].map((visao) => ({ visao })),
+  resultado_obra: [{ obra: "Hospital Santa Clara" }],
+  vendas: ["clientes", "sem_comprar", "vendedores", "servicos", "produtos"].map((visao) => ({ visao })),
   abrir_relatorio: [{ pedido: "contas a pagar por fornecedor deste mês" }, { pedido: "DRE" }],
 };
 

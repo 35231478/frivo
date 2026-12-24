@@ -104,6 +104,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
     prisma.atividadeOs.count({ where: whereAtividades(empresaId, { passouHorario: "1" }, agora, filtroOrdens(quem)) }),
     prisma.atividadeOs.count({ where: paradas }),
     prisma.atividadePausa.groupBy({ by: ["motivo"], where: { empresaId, fim: null, impedimento: true, atividade: paradas }, _count: { _all: true } }),
+    // sem-empresa: whereOrdensDaLista já leva a empresa
     whereOrdensDaLista(empresaId, { prazo: "hoje", periodo: "todos" }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // o alarme do atendimento nunca derruba a seção
     atendimento ? contarAlarmesWhatsapp(empresaId, atendimento, agora).catch((err) => { console.error("[dashboard] conversas sem resposta", err); return null; }) : null,

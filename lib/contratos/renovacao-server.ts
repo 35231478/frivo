@@ -136,6 +136,7 @@ export async function registrarRecusaDaRenovacao(empresaId: string, contratoId: 
   return prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroRenovacao("Contrato não encontrado. Atualize a página.", 404);
+    // sem-empresa: o contrato foi trancado com a empresa acima
     const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: { status: true, dataFim: true } });
     if (!podeRenovar(c)) throw new ErroRenovacao(c.dataFim ? "Só o contrato Ativo ou Em renovação se renova." : "Contrato de prazo indeterminado não tem renovação.");
     const fim = chaveDiaCivil(c.dataFim!);

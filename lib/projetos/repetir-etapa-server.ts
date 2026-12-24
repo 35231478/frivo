@@ -29,6 +29,7 @@ export async function repetirEtapa(empresaId: string, projetoId: string, etapaId
     const ja = nomesRepetidos(copias.map((c) => c.nome), etapas.map((x) => x.nome)).indexOf(true);
     if (ja >= 0) throw new ErroProjeto(null, MSG_ETAPA_JA_EXISTE(copias[ja].nome), 409);
     const pos = etapas.findIndex((x) => x.id === etapaId);
+    // sem-empresa: as etapas são da obra conferida com a empresa acima
     for (const [i, x] of etapas.entries()) await tx.projetoEtapa.update({ where: { id: x.id }, data: { ordem: i + 1 + (i > pos ? copias.length : 0) } });
     await tx.projetoEtapa.createMany({ data: copias.map((c, k) => ({
       empresaId, projetoId, ordem: pos + 2 + k, nome: c.nome, dataInicio: paraData(c.dataInicio), dataFim: paraData(c.dataFim),

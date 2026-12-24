@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { melhores, nomesCitados, normalizarFala, numeroOsDaFala, periodoDaFala, type PeriodoFala } from "@/lib/ia/entender";
 import { clientesVisiveis, ehTecnico, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
+import { comTecnico } from "@/lib/ia/privacidade-app-server";
 
 const MAX_NOMES = 5000;
 
@@ -39,7 +40,9 @@ function agrupar<T>(achados: { item: T; batida: { trecho: string[] } }[], nome: 
   return [...grupos].map(([citado, nomes]) => ({ citado, nomes: [...nomes].map((n) => (t(n, 80) ?? "").replace(/"/g, "")) }));
 }
 
-export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promise<Pistas> {
+export async function pistasDaPergunta(pergunta: string, sessao: ContextoIA): Promise<Pistas> {
+  // No app, os clientes citados são só os das OS da pessoa: o limite precisa do colaborador do login
+  const ctx = await comTecnico(sessao);
   const norm = normalizarFala(pergunta);
   const p = vazias();
   const periodo = periodoDaFala(norm, ctx.agora ?? new Date());

@@ -32,6 +32,7 @@ export async function materiaisDaEtapa(db: Db, empresaId: string, projetoId: str
   const osIds = os.map((o) => o.id);
   const [produtos, separados, campo] = await Promise.all([
     db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } }),
+    // sem-empresa: as OS vêm de osDaObraComEtapa, que leva a empresa
     db.osMaterial.findMany({
       where: { ordemServicoId: { in: osIds }, produtoId: { in: ids } },
       select: { produtoId: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true, estadoSeparacao: true },
