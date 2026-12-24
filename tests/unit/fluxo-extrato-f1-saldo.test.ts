@@ -135,7 +135,7 @@ describe("F1: onde a regra é usada", () => {
     const contas = ler("lib/financeiro/contas-bancarias-server.ts");
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
-    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true \}\)/);
+    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true, marcasDepois: true \}\)/);
     // Parte 6: a lista virou Contas financeiras, com a mesma função de saldo
     expect(ler("lib/financeiro/contas-financeiras-server.ts")).toMatch(/saldosDaEmpresa\(empresaId, agora\)/);
   });
