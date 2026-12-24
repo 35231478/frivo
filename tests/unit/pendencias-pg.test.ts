@@ -23,6 +23,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
 const escritorio = (permissoes: Permissoes = permissoesTotais(), id = "uA") => {
@@ -311,6 +312,55 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     } finally {
       vi.useRealTimers();
       await prisma.preferenciaUsuario.deleteMany({ where: { chave: "sino:lidos" } });
+    }
+  });
+
+  it("dispensar (/api/alertas/dispensados): some de Pendências e do sino, não volta com registro novo nem no outro dia, e é de cada pessoa", async () => {
+    const { GET } = await import("@/app/api/alertas/route");
+    const { POST } = await import("@/app/api/alertas/dispensados/route");
+    const { default: Pagina } = await import("@/app/(dashboard)/pendencias/page");
+    const ler = async () => (await GET()).json();
+    const html = async () => renderToStaticMarkup(await Pagina());
+    const gravar = (corpo: unknown) => POST(new Request("http://x/api/alertas/dispensados", { method: "POST", body: JSON.stringify(corpo) }) as never);
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
+    try {
+      escritorio();
+      const antes = await ler();
+      expect([antes.osSemTecnico, antes.orcamentosRespondidos]).toEqual([4, 1]);
+      let h = await html();
+      expect(h).toContain('data-dispensar-alerta="osSemTecnico"');
+      expect(h).toContain('data-outro-alerta="orcamentosRespondidos"'); // só o sino mostrava
+      expect(h).not.toContain('data-recolhido="dispensados"');
+      // Dois toques ao mesmo tempo: um não apaga o outro
+      expect((await Promise.all([gravar({ id: "osSemTecnico", dispensar: true }), gravar({ id: "orcamentosRespondidos", dispensar: true })])).map((r) => r.status)).toEqual([200, 200]);
+      const depois = await ler();
+      expect([depois.osSemTecnico, depois.orcamentosRespondidos, depois.total, depois.totalGeral]).toEqual([0, 0, antes.total - 5, antes.totalGeral - 5]);
+      h = await html();
+      expect(h).not.toContain('data-pendencia="osSemTecnico"');
+      expect(h).not.toContain('data-outro-alerta="orcamentosRespondidos"');
+      expect(h).toContain('data-alerta-dispensado="osSemTecnico"');
+      // Registro novo e outro dia: continua dispensado
+      await prisma.ordemServico.create({ data: { id: "osNova", empresaId: "e1", numero: "OS-N", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Ar quente", status: "ABERTA" } });
+      vi.setSystemTime(new Date(MEIO_DIA.getTime() + 86_400_000));
+      expect((await ler()).osSemTecnico).toBe(0);
+      vi.setSystemTime(MEIO_DIA);
+      await prisma.ordemServico.delete({ where: { id: "osNova" } });
+      // É de cada pessoa; e quem não vê OS não lê o nome do alerta nos dispensados
+      escritorio(permissoesTotais(), "uT");
+      expect((await ler()).total).toBe(antes.total);
+      escritorio(SO_FINANCEIRO());
+      expect(await html()).not.toContain('data-alerta-dispensado="osSemTecnico"');
+      escritorio();
+      // Mostrar de novo devolve tudo
+      await gravar({ id: "osSemTecnico", dispensar: false }); await gravar({ id: "orcamentosRespondidos", dispensar: false });
+      expect((await ler()).total).toBe(antes.total);
+      // Alerta que não existe: recusado; sem sessão: 401
+      for (const c of [{ id: "naoExiste", dispensar: true }, { id: "toString", dispensar: true }, { id: "osSemTecnico" }]) expect((await gravar(c)).status).toBe(400);
+      sessao.atual = null;
+      expect((await gravar({ id: "osSemTecnico", dispensar: true })).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+      await prisma.preferenciaUsuario.deleteMany({ where: { chave: "sino:dispensados" } });
     }
   });
 

@@ -60,6 +60,7 @@ const SEM_PERMISSAO: Record<string, string> = {
   "/api/recentes": PESSOA,
   "/api/notificacoes": PESSOA,
   "/api/alertas/lidos": PESSOA,
+  "/api/alertas/dispensados": PESSOA,
   "/api/alertas": "o sino: cada aviso confere a permissão em lib/alertas",
   "/api/busca": "a busca: cada grupo confere a permissão em lib/busca",
   "/api/ia/chat": "o chat: cada ferramenta confere a permissão em lib/ia/ferramentas",
