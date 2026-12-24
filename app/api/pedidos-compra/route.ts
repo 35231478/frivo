@@ -136,6 +136,11 @@ export async function POST(req: NextRequest) {
   // `exigirPermissao`: a permissão do usuário é a primeira porta, o módulo da empresa é a
   // segunda — quem não tem a permissão não precisa saber o que a empresa usa. Esta rota confere
   // `pode()` na mão, por aceitar várias portas, então o portão é chamado aqui.
+  // As conferências são só leitura e saem juntas; as recusas seguem na ordem de sempre
+  const comErro = <T,>(p: Promise<T>) => p.then((v) => ({ v }), (e: unknown) => ({ e }));
+  const produtosDoCatalogo = comErro(validarRefsEmpresa("produto", data.itens.map((it) => it.produtoId), empresaId, "Produto", { novoAtivo: true }));
+  const compradorLido = comErro(compradorValido(empresaId, data.compradorId));
+  const modulosLidos = daTelaDaCompra(data) ? comErro(modulosDaCompra(empresaId)) : null;
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
 
@@ -166,17 +171,21 @@ export async function POST(req: NextRequest) {
     if (!nota || nota.status !== "LANCADA" || nota.fornecedorId !== data.fornecedorId) return erroNoCampo("notaCompraId", "Escolha uma nota lançada deste fornecedor.");
     if (nota.vinculosPedido.length) return erroNoCampo("notaCompraId", "Esta nota já está em outra compra.", 409);
   }
-  const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
+  const lidos = await modulosLidos;
+  if (lidos && "e" in lidos) throw lidos.e;
+  const modulos = lidos?.v ?? { financeiro: false, estoque: false };
   if (compra) {
     const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId, ...(notaCompraId && { gerarFinanceiro: false }) }, { modulos, nova: true });
     if (recusa) return recusa;
   }
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
   try {
-    await validarRefsEmpresa("produto", data.itens.map((it) => it.produtoId), empresaId, "Produto", { novoAtivo: true });
-    await validarRefEmpresa("fornecedor", data.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
+    const fornecedor = comErro(validarRefEmpresa("fornecedor", data.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true }));
+    for (const lido of [await produtosDoCatalogo, await fornecedor]) if ("e" in lido) throw lido.e;
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
-  if (!(await compradorValido(empresaId, data.compradorId))) {
+  const comprador = await compradorLido;
+  if ("e" in comprador) throw comprador.e;
+  if (!comprador.v) {
     return NextResponse.json({ erro: "O comprador precisa ser um usuário ativo com acesso a Compras." }, { status: 400 });
   }
 
@@ -229,7 +238,7 @@ export async function POST(req: NextRequest) {
       if (ligada && compra.movimento === "COMPRA" && ligada.status !== "CONCLUIDO") throw new ErroConciliacao(MSG_NOTA_NAO_COBRE, 409);
       // Quem ligou foi a própria pessoa: o sino dela não acende
       if (ligada) await tx.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { nfVistaEm: new Date() } });
-      if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
+      if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos, itens: pedido.itens })).avisos;
     }
     return { ...pedido, avisos };
   }, { timeout: 30_000 });

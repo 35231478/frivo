@@ -711,26 +711,28 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
     ...[...avulsos].map(([i, meses]) => ({ ano: Math.floor(i / 12), mes: (i % 12) + 1, avulsa: meses })),
   ];
   let criadas = 0;
-  for (const { ano, mes, avulsa } of competencias) {
-    const mes0 = mes - 1;
-    // Da competência CORRENTE em diante (o mês atual ainda vai ser faturado pelo gerar-mes;
-    // meses já passados não nascem)
-    if (ano < hojeBR.ano || (ano === hojeBR.ano && mes0 < hojeBR.mes)) continue;
+  // Da competência CORRENTE em diante (o mês atual ainda vai ser faturado pelo gerar-mes; meses já passados não nascem)
+  const aGerar = competencias.filter(({ ano, mes }) => ano > hojeBR.ano || (ano === hojeBR.ano && mes - 1 >= hojeBR.mes));
+  if (!aGerar.length) return 0;
+  const numeroDe = (ano: number, mes: number) => `${contrato.numero}/${ano}${String(mes).padStart(2, "0")}`;
+  // Idempotência: pela competência ligada (C6) e, para dados antigos, pelo numero. Lidas de uma vez, não uma por mês
+  const jaTem = await prisma.contaReceber.findMany({
+    where: {
+      OR: [
+        { contratoId: contrato.id, refAno: { not: null }, refMes: { not: null } },
+        { empresaId: contrato.empresaId, clienteId: contrato.clienteId, numero: { in: aGerar.map((c) => numeroDe(c.ano, c.mes)) } },
+      ],
+    },
+    select: { id: true, status: true, medicaoId: true, canceladaEm: true, excluidaEm: true, observacao: true, contratoId: true, refAno: true, refMes: true, clienteId: true, numero: true },
+  });
+  const novas: Prisma.ContaReceberCreateManyInput[] = [];
+  const agora = Date.now();
+  for (const { ano, mes, avulsa } of aGerar) {
     const venc = vencimentoDaCompetencia(contrato, ano, mes, contrato.cliente?.diaFaturamento);
 
-    const tag = `${ano}${String(mes).padStart(2, "0")}`;
-    const numero = `${contrato.numero}/${tag}`;
-
-    // Idempotência: pela competência ligada (C6) e, para dados antigos, pelo numero
-    const existente = await prisma.contaReceber.findFirst({
-      where: {
-        OR: [
-          { contratoId: contrato.id, refAno: ano, refMes: mes },
-          { empresaId: contrato.empresaId, clienteId: contrato.clienteId, numero },
-        ],
-      },
-      select: { id: true, status: true, medicaoId: true, canceladaEm: true, excluidaEm: true, observacao: true },
-    });
+    const numero = numeroDe(ano, mes);
+    const existente = jaTem.find((c) => c.contratoId === contrato.id && c.refAno === ano && c.refMes === mes)
+      ?? jaTem.find((c) => c.clienteId === contrato.clienteId && c.numero === numero);
     if (existente) {
       // Contrato reativado / de novo na vigência (CO2): a previsão que o CONTRATO cancelou
       // REVIVE — não nasce uma segunda linha (a competência é única por contrato). A que a
@@ -760,31 +762,27 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
       continue;
     }
 
-    // C6: a competência é única por contrato. Duas gerações ao mesmo tempo (o horizonte rolante do cron e
-    // um salvar do contrato) → a 2ª encontra a 1ª e segue
-    const nova = await prisma.contaReceber.create({
-      data: {
-        empresaId: contrato.empresaId,
-        clienteId: contrato.clienteId,
-        contratoId: contrato.id,
-        refAno: ano,
-        refMes: mes,
-        numero,
-        descricao: descricaoDaCobranca(contrato, ano, mes),
-        valor: vigente(contrato.id, ano, mes),
-        status: "PREVISTO",
-        dataVencimento: venc,
-        // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
-        ...camposDaCobranca(contrato, catContrato),
-        clienteCnpj: contrato.cliente?.cpfCnpj ?? null,
-      },
-      select: { id: true },
-    }).catch((e) => {
-      if ((e as { code?: string })?.code === "P2002") return null;
-      throw e;
+    novas.push({
+      empresaId: contrato.empresaId,
+      clienteId: contrato.clienteId,
+      contratoId: contrato.id,
+      refAno: ano,
+      refMes: mes,
+      numero,
+      descricao: descricaoDaCobranca(contrato, ano, mes),
+      valor: vigente(contrato.id, ano, mes),
+      status: "PREVISTO",
+      dataVencimento: venc,
+      // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
+      ...camposDaCobranca(contrato, catContrato),
+      clienteCnpj: contrato.cliente?.cpfCnpj ?? null,
+      // Gravadas juntas, seguem na ordem dos meses
+      criadoEm: new Date(agora + novas.length),
     });
-    if (nova) criadas++;
   }
+  // C6: a competência é única por contrato. Duas gerações ao mesmo tempo (o horizonte rolante do cron e um salvar do
+  // contrato) → a que chega depois pula o mês que a outra já criou
+  if (novas.length) criadas += (await prisma.contaReceber.createMany({ data: novas, skipDuplicates: true })).count;
 
   return criadas;
 }

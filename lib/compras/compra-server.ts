@@ -66,8 +66,9 @@ export function colunasDaCompra(d: CompraEscolhida) {
 }
 
 /** Salvar como Compra: recebe tudo o que falta, com a data, os custos e as parcelas da tela */
-export async function corpoParaReceberTudo(tx: Tx, pedidoId: string, d: CompraEscolhida): Promise<CorpoRecebimento> {
-  const itens = await tx.pedidoCompraItem.findMany({
+export async function corpoParaReceberTudo(tx: Tx, pedidoId: string, d: CompraEscolhida, recemGravados?: readonly ItemRecemGravado[]): Promise<CorpoRecebimento> {
+  // O pedido que nasceu nesta mesma transação já devolveu os itens, e nada dele foi recebido ainda: não lê de novo
+  const itens = recemGravados ? recemGravados.map((i) => ({ ...i, vinculos: [], recebimentos: [] })).sort((x, y) => (x.id < y.id ? -1 : 1)) : await tx.pedidoCompraItem.findMany({
     where: { pedidoId }, orderBy: { id: "asc" },
     select: { id: true, quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } },
   });
@@ -198,9 +199,10 @@ export async function recusarCompraRepetida(tx: Tx, p: { empresaId: string; dado
   const igual = recentes.find((r) => chave(r.itens) === chave(p.itens));
   if (igual) throw new ErroRecebimento(409, msgRepetida(`${LABEL_MOVIMENTO[p.dados.movimento]} ${igual.numero}`, igual.solicitante?.nome, igual.criadoEm), true);
 }
+interface ItemRecemGravado { id: string; quantidade: unknown; valorEstimado: unknown }
 interface ItemDaCompra { produtoId?: string | null; descricao: string; quantidade: unknown; valorEstimado?: unknown }
 
 /** Salvar como Compra, depois do pedido gravado: recebe tudo na mesma transação e devolve os avisos do recebimento */
-export async function lancarCompra(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; dados: CompraEscolhida; modulos: { financeiro: boolean; estoque: boolean } }) {
-  return receberNaTransacao(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, pedidoId: p.pedidoId, modulos: p.modulos, confirmarRepetida: true, corpo: await corpoParaReceberTudo(tx, p.pedidoId, p.dados) });
+export async function lancarCompra(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; dados: CompraEscolhida; modulos: { financeiro: boolean; estoque: boolean }; itens?: readonly ItemRecemGravado[] }) {
+  return receberNaTransacao(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, pedidoId: p.pedidoId, modulos: p.modulos, confirmarRepetida: true, corpo: await corpoParaReceberTudo(tx, p.pedidoId, p.dados, p.itens) });
 }
