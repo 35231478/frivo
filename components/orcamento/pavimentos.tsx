@@ -20,8 +20,6 @@ interface LinhaDaTabela extends DoGrupo { id: string; derivada?: unknown }
 
 interface Pavimentos {
   ativo: boolean;
-  /** Nenhum item ainda: a tabela está escondida, e os títulos aparecem em cima da busca */
-  semItens: boolean;
   /** Os títulos que vêm antes da linha; "" = depois da última */
   antes: Map<string, Faixa[]>;
   destinos: Destino[];
@@ -92,7 +90,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
     const doGrupo = (f: Destino, l: DoGrupo) => mesmoNome(l.pavimento, f.pavimento) && (!f.ambiente || mesmoNome(l.ambiente, f.ambiente));
     const trocar = (mudar: (l: T) => T) => salvar(linhas.map(mudar));
     return {
-      ativo, semItens: !todas.length, antes, destinos, destino, novo,
+      ativo, antes, destinos, destino, novo,
       setDestino: (d) => { setNovo(null); setDestino(d); },
       grupoDe: (id) => { const l = linhas.find((x) => x.id === id); return l ? grupoDaLinha(l) : SEM; },
       mover: (id, d) => trocar((l) => (l.id === id ? { ...l, ...d } : l)),
@@ -137,11 +135,11 @@ export const PavimentosProvider = Ctx.Provider;
 
 const alvo = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded text-xs font-medium sm:h-7 sm:min-w-7";
 
-/** Os títulos que vêm antes da linha (sem `id`: os que ficam depois da última, ainda sem item) */
-export function FaixasAntes({ id = "" }: { id?: string }) {
+/** Os títulos que vêm antes da linha */
+export function FaixasAntes({ id }: { id: string }) {
   const p = useContext(Ctx);
   const faixas = p?.ativo ? p.antes.get(id) : null;
-  if (!p || !faixas?.length || (!id && p.semItens)) return null;
+  if (!p || !faixas?.length) return null;
   return <>{faixas.map((f) => <TituloDoGrupo key={chaveDe(f)} faixa={f} p={p} />)}</>;
 }
 
@@ -211,11 +209,11 @@ function EscolhaDoGrupo({ p, valor, onMudar, rotulo, className }: { p: Pavimento
   );
 }
 
-/** Em cima da busca, só com pavimento: onde o próximo item entra */
+/** Em cima da busca, só com pavimento: os títulos ainda sem item e onde o próximo entra */
 export function DestinoDoItem() {
   const p = useContext(Ctx);
   if (!p?.ativo) return null;
-  const titulos = p.semItens ? p.antes.get("") ?? [] : [];
+  const titulos = p.antes.get("") ?? [];
   return (
     <>
       {titulos.length > 0 && <div className="overflow-hidden rounded-lg border border-surface-border">{titulos.map((f) => <TituloDoGrupo key={chaveDe(f)} faixa={f} p={p} />)}</div>}
