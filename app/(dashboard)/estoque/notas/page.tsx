@@ -63,9 +63,8 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
             : <Link href="/financeiro" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="financeiro"><ArrowLeft className="w-4 h-4" /> Financeiro</Link>}
         <TopoListaNotas total={lista.total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} tipo={lista.tipo} ajuda={<Dica texto={AJUDA} rotulo="Notas de compras" lado="direita" />}
           podeAtualizar={cuidaDoFiscal && !!automatica?.busca.ativa} podeReprocessar={cuidaDoFiscal && !!automatica?.busca.ativa && automatica.nfeLigada}
-          podeContador={grava && comRecebidas && pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
-        {automatica && !doFinanceiro && <PainelBusca busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}
-
+          podeContador={grava && comRecebidas && pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
+          entre={automatica && !doFinanceiro && <PainelBusca key="busca" busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}>
         <NotasLista
           linhas={lista.linhas} tipo={lista.tipo} porTipo={lista.porTipo} comRecebidas={comRecebidas} poderes={poderes}
           periodo={lista.periodo} pendentesAntes={lista.pendentesAntes} doFinanceiro={doFinanceiro}
@@ -76,6 +75,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
               : <PrimeiraVez frase={`Nenhuma ${nome} importada.`} texto="A nota entra pelo XML da NF-e." acao={podeImportar && <AcaoVazio rotulo="Importar NF de compra" href="/estoque/notas?importar=1" />} />}
           paginacao={<PaginacaoUrl total={lista.total} pagina={lista.pagina} porPagina={lista.porPagina} rotulo="notas" />}
         />
+        </TopoListaNotas>
 
         {/* O registro dos descartes: quem descartou, quando e por quê; "Restaurar" reimporta pelo XML guardado */}
         <NotasDescartadas descartes={descartes} podeRestaurar={podeImportar} />

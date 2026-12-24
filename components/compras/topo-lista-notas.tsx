@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { BuscaSimplesUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { Drawer } from "@/components/ui/drawer";
@@ -24,7 +26,7 @@ const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
  * quem gerencia o estoque, o primário Importar NF de compra, que abre a gaveta com o campo do XML. `?importar=1` (o botão
  * de mesmo nome no Estoque) abre a tela com a gaveta aberta; fechar tira o parâmetro. O atalho "Sem obra" vira etiqueta.
  */
-export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo = "NFE", podeAtualizar = false, podeReprocessar = false, podeContador = false }: {
+export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo = "NFE", podeAtualizar = false, podeReprocessar = false, podeContador = false, entre, children }: {
   total: number; ajuda?: ReactNode; podeImportar: boolean; doFinanceiro: boolean;
   /** A aba aberta: cada uma tem as suas situações */
   tipo?: TipoNotaRecebida;
@@ -32,6 +34,10 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
   podeAtualizar?: boolean; podeReprocessar?: boolean;
   /** Configurações › Gerenciar: quem envia o pacote do mês ao contador */
   podeContador?: boolean;
+  /** Entre o título e o painel (a busca automática) */
+  entre?: ReactNode;
+  /** A lista: fica no mesmo painel da pesquisa e dos filtros, como no Conta Azul */
+  children?: ReactNode;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -65,8 +71,6 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
     <>
       <CabecalhoLista
         titulo="Notas de compras" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
-        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeAtualizar || acoes.length > 0 ? (
           <>
             {podeAtualizar && <AtualizarRecebidas secundario />}
@@ -77,7 +81,15 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
           <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }} />
         ) : null}
       />
-      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} />
+      {entre}
+      <PainelDaLista>
+        <div className="p-3 space-y-2 print:hidden">
+          <LinhaPesquisa busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
+            maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
+          <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} />
+        </div>
+        {children}
+      </PainelDaLista>
       {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
       {podeImportar && (
         <Drawer aberto={importando} onFechar={fecharImportacao} titulo="Importar NF de compra">
