@@ -12,6 +12,7 @@ import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/
 import { Plus, Pencil, Trash2, X, Check, MapPin } from "lucide-react";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
 import { enderecoDoCep } from "@/lib/cep";
+import { CampoNumero } from "@/components/ui/campo-numero";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
@@ -169,9 +170,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
-          <FormField label="Número">
-            <Input value={form.numero} onChange={(e) => updateField("numero", e.target.value)} />
-          </FormField>
+          <CampoNumero valor={form.numero} onValor={(v) => updateField("numero", v)} />
           <FormField label="Complemento">
             <Input value={form.complemento} onChange={(e) => updateField("complemento", e.target.value)} caixa="endereco" />
           </FormField>

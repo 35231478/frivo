@@ -18,6 +18,7 @@
  */
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
+import { avisosDeTelefone } from "@/lib/importacao/aviso-telefone";
 import { desprotegerFormula } from "@/lib/exportacao/formula";
 import { avisoDeAcento, consertarTabela } from "@/lib/importacao/acento";
 import { errosDeFormato, type TipoColuna } from "@/lib/importacao/formato-coluna";
@@ -446,9 +447,10 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     const existenteId = chave ? ctx.existentes.get(chave) : undefined;
     if (existenteId && !ctx.podeAtualizar)
       return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e falta a permissão de editar. Retire a linha da planilha.`], valores };
+    const fones = avisosDeTelefone(r.dados);
     return {
       linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
-      ...((r.avisos?.length || acento) && { avisos: [...(r.avisos ?? []), ...(acento ? [acento] : [])] }),
+      ...((r.avisos?.length || acento || fones.length > 0) && { avisos: [...(r.avisos ?? []), ...fones, ...(acento ? [acento] : [])] }),
     };
   });
 

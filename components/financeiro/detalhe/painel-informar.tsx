@@ -170,7 +170,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
           {/* No celular os três cabem numa linha: "Mais ▾" e "Confirmar" (o nome inteiro no aria-label e a partir de sm) */}
           <div className="flex items-center justify-end gap-2 min-w-0">
             {motivoRecibo && (
-              <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes-informar": "" }}
+              <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes-informar": "" }}
                 gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
                 {(f) => (
                   <ItemMenu icone={Receipt} onClick={() => { f(); void confirmar(true); }} desabilitado={!!naoRecibo || !!motivo || !!dataFutura || salvando} motivo={naoRecibo ?? motivo ?? dataFutura} id="confirmar-recibo">

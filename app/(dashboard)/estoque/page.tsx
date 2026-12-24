@@ -42,7 +42,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
       categorias={[...categorias.map((c) => ({ value: c.id, label: c.nome })), ...(categorias.length ? [{ value: SEM_CATEGORIA, label: "Sem categoria" }] : [])]}
       // Com o estoque do veículo ligado, a outra aba é o estoque de cada veículo
-      abasDaTela={locais.some((l) => l.tipo === "VEICULO") ? <AbasDaTela abas={[{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }]} /> : undefined}
+      abasDaTela={locais.some((l) => l.tipo === "VEICULO") ? <AbasDaTela key="abas" abas={[{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }]} /> : undefined}
     />
   );
 }

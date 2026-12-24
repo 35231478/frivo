@@ -598,6 +598,31 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect($("[data-painel-atividades]")!.hasAttribute("data-destacado")).toBe(true);
   });
 
+  it("24/12, celular: Acompanhar abre a visita em andamento e vai até ela, com as concluídas antes dela", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
+    window.matchMedia = globalThis.matchMedia;
+    await montar(fixture({ atividades: [atividade("a0", { status: "CONCLUIDA", iniciadaEm: "2026-10-28T12:00:00Z" }), atividade("a1", { status: "EM_ANDAMENTO", iniciadaEm: "2026-10-29T12:00:00Z" })] }));
+    expect($("[data-atividade='a1'] [data-abrir-atividade]")?.getAttribute("aria-expanded")).not.toBe("true");
+    await clicar($("[data-acao-principal='acompanhar']"));
+    await esperar();
+    expect($("[data-atividade='a1'] [data-abrir-atividade]")?.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-atividade='a0'] [data-abrir-atividade]")?.getAttribute("aria-expanded")).not.toBe("true");
+  });
+
+  it("24/12, celular: Solicitar compra no menu da OS abre as compras; quem não solicita não vê o item", async () => {
+    respostas["GET /api/ordens/os1/materiais-campo"] = { status: 200, corpo: { linhas: [] } };
+    await montar(fixture());
+    await abrirMais();
+    expect(doMenu("[data-mais-solicitar-compra]")!.className).toContain("lg:hidden");
+    await clicar(doMenu("[data-mais-solicitar-compra]"));
+    expect(abaAtiva()).toBe("movimentacoes");
+    act(() => root.unmount()); caixa.remove();
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar(fixture(), undefined, montarPermissoes({ ordens: ["visualizar", "concluir"] }));
+    await abrirMais();
+    expect(doMenu("[data-mais-solicitar-compra]")).toBeNull();
+  });
+
   it("Atividades no painel: chip de atraso no fuso certo e o resumo do técnico marcado no cartão", async () => {
     // a que não começou e passou do dia atrasa; a já iniciada, não (lib/os/comecou)
     await montar(fixture());
@@ -973,6 +998,25 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(document.querySelector("[role='dialog']")?.textContent).toContain("Aceite do cliente");
   });
 
+  it("24/12, cliente ausente: registra com o nome de quem informou, sem assinatura; a confirmação continua pendente e o aviso aparece na OS", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    respostas["POST /api/ordens/os1/aceite/ausente"] = { status: 200, corpo: { ok: true } };
+    await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar", "editar", "concluir"] }));
+    await clicar($("[data-mais-aceite]"));
+    expect(doMenu("[data-mais-cliente-ausente]")!.className).toContain("lg:hidden");
+    await clicar(doMenu("[data-mais-cliente-ausente]"));
+    expect(document.querySelector("[data-cliente-ausente]")!.textContent).toContain("A confirmação do cliente continua pendente.");
+    const a = aguardando.corpo;
+    respostas["GET /api/ordens/os1/aceite"] = { status: 200, corpo: { ...a, aceite: { ...a.aceite, recusa: { motivo: "Cliente ausente", em: "2026-10-30T13:00:00Z", por: "Ana Souza" } } } };
+    await clicar(document.querySelector("[data-registrar-ausente]") as HTMLElement);
+    await esperar();
+    expect(chamadas.find((c) => c.url.endsWith("/aceite/ausente"))).toMatchObject({ metodo: "POST", corpo: { observacao: null } });
+    expect(document.querySelector("[data-cliente-ausente]")).toBeNull();
+    expect($("[data-aceite-recusado]")!.textContent).toContain("Cliente ausente");
+    expect($("[data-aceite-recusado]")!.textContent).toContain("Ana Souza");
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("pedir-aceite");
+  });
+
   it("a janela Compartilhar OS (parte 6): Link da OS e Link de Assinatura, cada um com E-mail, WhatsApp e Copiar; colher e os relatórios no fim", async () => {
     respostas["GET /api/ordens/os1/compartilhar"] = { status: 200, corpo: { link: "https://x/relatorio/os/tkr", tipo: "relatorio", motivo: null, para: { cliente: "Mercado Teste", emails: ["a@b.c", "d@e.f"], motivo: null } } };
     respostas["POST /api/ordens/os1/compartilhar"] = { status: 200, corpo: { emailEnviado: true, emailPara: "a@b.c" } };
@@ -1007,7 +1051,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     const itens = [...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.replace(/(na aba Cobrança|automático: .*|em ajuste manual|pede o motivo)$/, "").trim());
     // Linha 37 (23/12): "Imprimir" no Mais opções, como no Field, além do "Exportar em PDF" do topo. REABRIR OS
     // (19/12): na OS concluída, "Reabrir" (com a permissão "Reabrir OS"), antes do "Ajustar a situação à mão"
-    expect(itens).toEqual(["Faturar", "Arquivar atividades", "Imprimir", "Abrir relatório", "Clonar OS", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
+    expect(itens).toEqual(["Faturar", "Imprimir", "Arquivar atividades", "Abrir relatório", "Clonar OS", "Solicitar compra", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
     expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio"); // relatório único (21/12): sem versão
     await clicar(doMenu("[data-mais-arquivar-atividades]"));
     expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");

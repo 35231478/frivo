@@ -302,8 +302,9 @@ export const equipamentoSchema = z.object({
   /** Tipo personalizado (TipoEquipamentoCustom). Quando enviado, prevalece sobre `tipo`. */
   tipoEquipamentoId: z.string().optional(),
   nome: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
-  marca: z.string().min(1, "Marca é obrigatória").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
-  modelo: z.string().min(1, "Modelo é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+  /** Marca e modelo podem esperar a visita (no app do técnico são obrigatórios): sem a informação, a ficha guarda "" */
+  marca: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
+  modelo: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   numeroSerie: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   patrimonio: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   anoFabricacao: z.string().optional(),
@@ -1331,7 +1332,12 @@ export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, car
 export const unidadeContextoSchema = unidadeSchema
   .pick({ nome: true, cep: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true }).partial().strict();
 export const equipamentoContextoSchema = equipamentoSchema
-  .pick({ nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, localizacao: true }).partial().strict();
+  .pick({ nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, localizacao: true })
+  // No cadastro, a marca e o modelo podem esperar a visita; daqui, não se apagam
+  .extend({
+    marca: z.string().min(1, "Marca é obrigatória").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+    modelo: z.string().min(1, "Modelo é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+  }).partial().strict();
 /** A linha da OS como USO: descrição, quantidade e o preço aplicado naquele documento. Nada do catálogo. */
 export const linhaOsContextoSchema = itemOsSchema.pick({ descricao: true, quantidade: true, valorUnitario: true, motivoPrecoTabela: true }).partial().strict();
 /** A linha do orçamento como USO (a observação já existe na linha do orçamento). */

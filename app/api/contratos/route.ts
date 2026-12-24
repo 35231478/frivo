@@ -4,6 +4,7 @@ import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-serv
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
+import { erroClienteInativo } from "@/lib/clientes/cliente-inativo-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
@@ -86,6 +87,8 @@ export async function POST(req: NextRequest) {
       return e.campo ? erroNoCampo(e.campo, e.message, e.status) : NextResponse.json({ erro: e.message }, { status: e.status });
     }
   }
+  const inativo = await erroClienteInativo(empresaId, resto.clienteId);
+  if (inativo) return erroNoCampo("clienteId", inativo, 400);
   // O vendedor é quem cria (ou o do orçamento); escolher outra pessoa pede Orçamentos › Trocar vendedor
   const vendedorPadrao = doOrcamento?.vendedorId ?? session.user!.id;
   const vendedorId = typeof body?.vendedorId === "string" && body.vendedorId ? body.vendedorId : vendedorPadrao;

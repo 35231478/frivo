@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
 import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { gravarHodometro, hodometroDoChecklist, hodometroLigado } from "@/lib/veiculos/hodometro-server";
+import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { KM_MAXIMO } from "@/lib/veiculos/hodometro";
 import { ITENS_MAX_CHECKLIST, MSG_ITENS_CHECKLIST } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -47,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 const editarSchema = z.object({
   colaboradorId: z.string().nullable().optional(),
   observacaoGeral: z.string().max(5000).nullable().optional(),
-  // A leitura do hodômetro que o app mandou: o escritório corrige o número (a foto fica)
+  // A leitura do hodômetro: o escritório corrige o número (a foto fica) ou informa a que faltou
   quilometragem: z.number().int("Quilometragem inválida.").min(0, "Quilometragem inválida.").max(KM_MAXIMO, "Quilometragem inválida.").optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),
@@ -115,8 +116,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     }),
   ]);
-  if (d.quilometragem !== undefined && atual.hodometro && d.quilometragem !== atual.hodometro.quilometragem && (await hodometroLigado())) {
-    await gravarHodometro(prisma, { empresaId, veiculoId: atual.veiculo.id, checklistId: id, dia: atual.criadoEm, lidoEm: atual.criadoEm, km: d.quilometragem });
+  if (d.quilometragem !== undefined && d.quilometragem !== atual.hodometro?.quilometragem && (await hodometroLigado())) {
+    await gravarHodometro(prisma, { empresaId, veiculoId: atual.veiculo.id, tecnicoId: atual.colaborador?.id, checklistId: id, dia: diaCivilDeChave(chaveDiaBR(atual.criadoEm))!, lidoEm: atual.criadoEm, km: d.quilometragem });
   }
   await espelharVeiculoPreenchido(prisma, empresaId, id);
   return NextResponse.json(await carregar(id, empresaId));

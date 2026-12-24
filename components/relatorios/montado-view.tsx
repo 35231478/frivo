@@ -17,6 +17,7 @@ import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { CABECALHO_PRESO, MolduraRelatorio, PRIMEIRA_PRESA } from "@/components/relatorios/moldura-relatorio";
 import { FiltrarPeriodoPor, PilulasFiltro } from "@/components/relatorios/pilulas-filtro";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
 import {
   dataCurta, filtrosParaUrl, mesCurto, receitaParaUrl, type Campo, type ColunaMontada, type FiltroMontado, type LinhaMontada,
   type QuadroMontado, type Receita,
@@ -24,6 +25,7 @@ import {
 import { API_MONTADO, ROTULO_BASE, URL_MONTADO, type ModeloRelatorio } from "@/lib/relatorios/modelos";
 import { corDoDestaque, numeroFormatado } from "@/lib/relatorios/formato";
 import type { Base } from "@/lib/relatorios/fontes";
+import { hrefDosRegistros, medidaAbreRegistros, SEPARADOR_NIVEL } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MontadoViewProps {
@@ -103,12 +105,24 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
   };
   const ariaOrdem = (id: string) => (receita.ordem?.campo === id ? { "aria-sort": receita.ordem.dir === "asc" ? "ascending" as const : "descending" as const } : {});
 
-  const valores = (l: { celulas: (string | number | null)[]; href?: string | null }, desde: number, total = false) => quadro.colunas.slice(desde).map((c, i) => {
+  /** Os registros de um número: a linha (o caminho dos níveis) e, com os meses em colunas, a coluna. Na lista, não há o que abrir */
+  const medidaPor = receita.colunaPor ? receita.colunas.find((id) => campos.some((c) => c.id === id && c.papel === "medida")) : undefined;
+  const registrosDe = (l: { chave: string; nivel: number } | null, coluna: string, valor: number): string | null => {
+    const medida = receita.colunaPor ? medidaPor : coluna;
+    if (!agrupado || !medida || !medidaAbreRegistros(modelo.fonte, medida) || (l && l.nivel >= receita.linhas.length) || coluna === "por:outros") return null;
+    const niveis = l ? l.chave.split(SEPARADOR_NIVEL).map((k, i) => [receita.linhas[i], k]) : [];
+    const daColuna = coluna.startsWith("por:") ? [[receita.colunaPor!, coluna.slice(4)]] : [];
+    return hrefDosRegistros({ fonte: modelo.fonte, periodo, base, filtros, fixos: modelo.fixos, campos: Object.fromEntries([...niveis, ...daColuna]), medida, valor });
+  };
+
+  const valores = (l: { chave?: string; nivel?: number; celulas: (string | number | null)[]; href?: string | null }, desde: number, total = false) => quadro.colunas.slice(desde).map((c, i) => {
     const v = l.celulas[i + desde], destaque = total ? null : corDoDestaque(v, c.formato);
     return (
       <td key={c.id} className={cn(celula, ehTexto(c) ? "text-left max-w-[18rem] truncate" : "text-right tabular-nums", typeof v === "number" && v < 0 && "text-atrasado", destaque && cn("font-medium", COR_DESTAQUE[destaque]))}
         title={typeof v === "string" && c.tipo === "texto" && v.length > 28 ? v : undefined} data-coluna={c.id} data-destaque={destaque ?? undefined}>
-        {textoDaCelula(v, c.tipo, c.formato)}
+        {typeof v === "number"
+          ? <NumeroRegistros href={registrosDe(total ? null : { chave: l.chave ?? "", nivel: l.nivel ?? 0 }, c.id, v)} valor={v} texto={textoDaCelula(v, c.tipo, c.formato)} />
+          : textoDaCelula(v, c.tipo, c.formato)}
       </td>
     );
   });

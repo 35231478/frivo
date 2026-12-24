@@ -13,14 +13,15 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { Sidebar } from "@/components/layout/sidebar";
-import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, PRESETS, type Permissoes } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
+const rota = vi.hoisted(() => ({ atual: "/dashboard" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/dashboard",
+  usePathname: () => rota.atual,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/ui/avisos", () => ({ confirmar: async () => true, toast: () => {} }));
@@ -29,7 +30,7 @@ let caixa: HTMLDivElement;
 let raiz: Root;
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } })));
-  localStorage.clear();
+  localStorage.clear(); rota.atual = "/dashboard";
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   raiz = createRoot(caixa);
@@ -105,5 +106,23 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Histórico", "Medições", "Notas fiscais", "Custo de pessoal"]) {
       expect(itens, fora).not.toContain(fora);
     }
+  });
+});
+
+describe("24/12: Despesas de campo no menu de quem só as aprova", () => {
+  const montar = (permissoes: Permissoes, role?: string) => { rota.atual = "/financeiro/despesas-campo"; act(() => { raiz.render(createElement(ModulosProvider as any, { desligados: [] }, createElement(Sidebar as any, { session: sessao(permissoes, role), variant: "desktop" }))); }); };
+  it("o administrador continua no menu do Financeiro, com Contas a pagar", () => {
+    montar(permissoesTotais(), "ADMIN");
+    expect(ordem()).toContain("Contas a pagar");
+    expect(ordem()).not.toContain("Agenda");
+  });
+  it("o Supervisor pronto não tem o item: a permissão nasce desligada", () => {
+    montar(PRESETS.SUPERVISOR);
+    expect(ordem()).not.toContain("Despesas de campo");
+  });
+  it("com a permissão ligada pelo dono, o item fica em Equipes, no Operacional", () => {
+    montar({ ...PRESETS.SUPERVISOR, equipes: { ...PRESETS.SUPERVISOR.equipes, aprovarDespesas: true } });
+    expect(ordem()).toContain("Despesas de campo");
+    expect(ordem()).not.toContain("Contas a pagar");
   });
 });

@@ -942,6 +942,20 @@ export async function telaDeComissoes(empresaId: string) {
   };
 }
 
+/** A configuração gravada no formato que a tela manda (para conferir se outra pessoa mudou) */
+export async function configParaGravar(empresaId: string) {
+  const [cfg, tipos, retornoDias] = await Promise.all([
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoQuando: true, comissaoLiquidaImpostos: true, comissaoVencimentoTipo: true, comissaoVencimentoDia: true, comissaoExecutorQuando: true, comissaoRenovacaoGera: true } }),
+    prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } }),
+    retornoDiasDaEmpresa(empresaId),
+  ]);
+  const vencimento = lerVencimento(cfg?.comissaoVencimentoTipo, cfg?.comissaoVencimentoDia);
+  return {
+    quando: cfg?.comissaoQuando ?? "RECEBIMENTO", liquidaImpostos: cfg?.comissaoLiquidaImpostos ?? false, vencimentoTipo: vencimento.tipo, vencimentoDia: vencimento.dia,
+    executorQuando: cfg?.comissaoExecutorQuando ?? "CONCLUSAO_OS", tiposRetorno: tipos.map((t) => t.tipoOsId).sort(), renovacaoGera: cfg?.comissaoRenovacaoGera ?? false, retornoDias,
+  };
+}
+
 /** Grava (cria ou edita) uma regra: as referências precisam ser da empresa e não pode haver outra ativa com a mesma chave. */
 export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; usuarioId?: string | null; manterAtivo?: boolean } = {}):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {

@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const form = await req.formData().catch(() => null);
   const arquivos = (form?.getAll("arquivo") ?? []).filter((a): a is File => a instanceof Blob);
   const arquivo = arquivos[0];
-  if (!form || !arquivo) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx ou .csv)." }, { status: 400 });
+  if (!form || !arquivo) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx, .xls ou .csv)." }, { status: 400 });
   const total = arquivos.reduce((s, a) => s + a.size, 0);
   if (total > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: arquivos.length > 1 ? "Os arquivos passam de 5 MB juntos: envie em partes." : "Arquivo maior que 5 MB." }, { status: 400 });
   const confirmar = form.get("etapa") === "confirmar";
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const marcar = { usuarioId: g.usuarioId, usuarioNome: g.usuarioNome, podeFornecedor: podePerfilFornecedor(g.permitido), podeCliente: g.permitido("clientes", "criar") };
   // comErro e erros: sempre vazios quando grava (o formato da resposta não muda)
   try {
-    const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar });
+    const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar, podeCancelarOs: g.permitido("ordens", "excluir") });
     return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
   } catch (e) {
     if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });

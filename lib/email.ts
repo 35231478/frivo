@@ -1,5 +1,5 @@
 import { modeloAtual } from "@/lib/relatorio-envio/modelo";
-import { Resend } from "resend";
+import { mandarPeloProvedor } from "@/lib/email-provedor";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { serieDaConta } from "@/lib/financeiro/serie";
@@ -139,8 +139,8 @@ export async function enviarEmail(empresaId: string, p: {
   /** Anotações 01/12 (D3): arquivos anexos (ex.: o contrato vigente no e-mail da renovação da ART) */
   anexos?: { nome: string; conteudo: Uint8Array }[];
   /**
-   * Mensagem que não pode sair duas vezes (a régua): o provedor recusa a repetição desta chave por 24 h. Com ela, a queda
-   * da conexão no meio é tentada de novo na hora: se a primeira já tinha sido aceita, o provedor só confirma.
+   * Mensagem que não pode sair duas vezes (a régua): o provedor recusa a repetição desta chave por 24 h, também na
+   * rodada seguinte. Sem ela, a chave vale só para a nova tentativa deste envio (lib/email-provedor).
    */
   chaveUnica?: string;
   /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído), com quem vai receber */
@@ -175,7 +175,6 @@ export async function enviarEmail(empresaId: string, p: {
 
   let ok = true, erro: string | undefined;
   try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
     const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
     // ele, o de quem chama (ex.: o comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do
@@ -188,10 +187,8 @@ export async function enviarEmail(empresaId: string, p: {
     const attachments = anexos.length ? anexos : undefined;
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
     await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
-    const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
-    let res = await mandar();
-    if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
-    if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "E-mail não enviado. Tente de novo."; }
+    const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, mensagem, p.chaveUnica);
+    if (!res.ok) { ok = false; erro = res.erro; }
   } catch (e: any) { ok = false; erro = e?.message ?? "E-mail não enviado. Tente de novo."; }
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
@@ -211,18 +208,13 @@ export async function enviarEmailInterno(
   para: string,
   assunto: string,
   html: string,
+  /** O mesmo aviso, mandado de novo pela rotina: o provedor não entrega duas vezes */
+  chaveUnica?: string,
 ): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
-  try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." };
-  }
+  const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
+  return mandarPeloProvedor(cfg.apiKeyDecrypted!, { from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html }, chaveUnica);
 }
 
 /** Envia um e-mail de teste para um destinatário. */
@@ -232,13 +224,8 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL });
   const dados: DadosEmpresaEmail = empresa ? empresaDoEmail(empresa) : { nome: "Frivo" };
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
-  try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
-    return { ok: true };
-  } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
+  const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
+  return mandarPeloProvedor(cfg.apiKeyDecrypted!, { from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html });
 }
 
 /**
@@ -256,11 +243,10 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail, visual.dados.nome);
   try {
     const anexos = anexoDoLogo(logo);
-    const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({
+    const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, {
       from, to: para, replyTo: fixo ?? cfg.replyTo ?? undefined, subject: `[Teste] ${assunto}`, html, attachments: anexos.length ? anexos : undefined,
-    } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
-    return { ok: true, para };
+    });
+    return res.ok ? { ok: true, para } : res;
   } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
 }
 

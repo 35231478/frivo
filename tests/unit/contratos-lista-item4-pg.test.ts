@@ -2,7 +2,7 @@
  * Contratos item 4 (a lista, como no CA e no Field) com o Prisma real num PostgreSQL real. Dados fictícios.
  *  - os cartões do alto: quantidade e soma (equivalente por mês) de Encerrados, Vencidos, Próximos do término, Ativos
  *    e Todos (sem os cancelados), só da empresa de quem está logado;
- *  - o Próximo vencimento: a cobrança em aberto mais antiga do contrato (recebida e cancelada ficam de fora);
+ *  - o Próximo vencimento: a próxima cobrança em aberto de hoje em diante, com as vencidas à parte, igual na lista e no contrato;
  *  - "hoje" sai do servidor (o Restam e o progresso não dependem do relógio do navegador).
  *
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/contratos-lista-item4-pg
@@ -24,7 +24,7 @@ async function abrirLista(sp: Record<string, string> = {}) {
   const lista = [el.props.children].flat(3).find((f: any) => f?.type === ContratosListaClient);
   if (!lista) throw new Error("A página não entregou a lista de contratos");
   return lista.props as {
-    contratos: { id: string; proximoVencimento: { id: string; data: string; valor: number } | null }[];
+    contratos: { id: string; vencimentos: import("@/lib/contratos/proximo-vencimento").VencimentosDoContrato }[];
     resumo: { cartoes: Record<"encerrados" | "vencidos" | "vencendo" | "ativos" | "todos", Cartao> };
     hoje: string;
   };
@@ -95,14 +95,27 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
     expect(comFiltro.cartoes).toEqual(resumo.cartoes);
   });
 
-  it("próximo vencimento: a cobrança em aberto mais antiga (a atrasada antes da prevista); sem cobrança, nada", async () => {
+  it("próximo vencimento: a próxima de hoje em diante, com as vencidas à parte; a parcela da fatura parcelada conta; igual no contrato aberto", async () => {
     logarComo(sessao);
-    const { contratos } = await abrirLista();
-    const pv = (id: string) => contratos.find((c) => c.id === id)!.proximoVencimento;
-    expect(pv("ct-ativo")).toMatchObject({ id: "cr-atrasada", valor: 1000 });
-    expect(pv("ct-ativo")!.data.slice(0, 10)).toBe(chaveDiaCivil(dia(-5)));
-    expect(pv("ct-trimestral")).toMatchObject({ id: "cr-tri-receber", valor: 900 });
-    expect(pv("ct-vencendo")).toBeNull();
+    const { vencimentosDosContratos } = await import("@/lib/contratos/proximo-vencimento-server");
+    const ler = async () => { const { contratos } = await abrirLista(); return (id: string) => contratos.find((c) => c.id === id)!.vencimentos; };
+    let v = await ler();
+    expect(v("ct-ativo")).toEqual({ proximo: { id: "cr-prevista", data: chaveDiaCivil(dia(25)), valor: 1000 }, vencidas: { quantidade: 1, desde: chaveDiaCivil(dia(-5)), valor: 1000 } });
+    expect(v("ct-trimestral")).toEqual({ proximo: { id: "cr-tri-receber", data: chaveDiaCivil(dia(10)), valor: 900 }, vencidas: null });
+    expect(v("ct-vencendo")).toEqual({ proximo: null, vencidas: null });
+    // A fatura parcelada: quem vence são as parcelas dela (a primeira já venceu); a previsão antiga nunca faturada não é vencida
+    await prisma.contaReceber.createMany({ data: [
+      { id: "cr-mae", empresaId: "e1", clienteId: "c1", contratoId: "ct-vencendo", numero: "MAE", descricao: "Fatura", valor: 400, status: "PARCELADO", dataVencimento: dia(-3) },
+      { id: "cr-velha", empresaId: "e1", clienteId: "c1", contratoId: "ct-vencendo", numero: "VELHA", descricao: "Mensalidade", valor: 400, status: "PREVISTO", dataVencimento: dia(-40) },
+    ] });
+    await prisma.contaReceber.createMany({ data: [-3, 0, 27].map((d, i) => ({
+      id: `cr-p${i + 1}`, empresaId: "e1", clienteId: "c1", lancamentoId: "cr-mae", parcelaNumero: i + 1, parcelaTotal: 3, numero: `MAE-${i + 1}`, descricao: "Fatura", valor: 133.33, status: "A_RECEBER", dataVencimento: dia(d),
+    })) });
+    v = await ler();
+    expect(v("ct-vencendo")).toEqual({ proximo: { id: "cr-p2", data: chaveDiaCivil(dia(0)), valor: 133.33 }, vencidas: { quantidade: 1, desde: chaveDiaCivil(dia(-3)), valor: 133.33 } });
+    for (const id of ["ct-ativo", "ct-trimestral", "ct-vencendo", "ct-vencido"]) expect((await vencimentosDosContratos("e1", [id])).get(id), id).toEqual(v(id));
+    // outra empresa não lê
+    expect((await vencimentosDosContratos("e2", ["ct-ativo"])).size).toBe(0);
   });
 
   it("abre em Ativos; Todos traz as outras; os filtros do Conta Azul acham os contratos certos, só da empresa", async () => {

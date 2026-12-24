@@ -5,6 +5,7 @@
  */
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { calcularOrcamento, repartirNoMaior, round2, totalDoItem, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
+import { descricaoNaOs } from "@/lib/orcamentos/descricao-na-os";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 import { PRAZO_PADRAO_DIAS } from "@/lib/financeiro/contrato-previsao";
@@ -167,7 +168,7 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
 /** O orçamento de origem da OS, como o faturamento da OS lê: os itens (o id do serviço liga ao item da OS) e as condições */
 export interface OrcamentoDaOs extends EntradaCalculo {
   servicos: (ItemCalculo & { id: string; descricao: string; valorTotal: unknown })[];
-  produtos: (ItemCalculo & { descricao: string; valorTotal: unknown; produtoId?: string | null })[];
+  produtos: (ItemCalculo & { descricao: string; observacao?: string | null; valorTotal: unknown; produtoId?: string | null })[];
 }
 
 /**
@@ -186,7 +187,8 @@ export function precosAprovadosNaOs(
   const t = calcularOrcamento(orc);
   const idsServicos = new Set(orc.servicos.map((s) => s.id));
   const chaveProduto = (p: { produtoId?: string | null; descricao: string }) => (p.produtoId ? `p:${p.produtoId}` : `d:${p.descricao.trim().toLowerCase()}`);
-  const produtosDoOrcamento = new Set(orc.produtos.map(chaveProduto));
+  // O produto digitado casa pelo texto: com a observação junto (a OS de hoje) ou só o nome (a de antes)
+  const produtosDoOrcamento = new Set(orc.produtos.flatMap((p) => [chaveProduto(p), chaveProduto({ ...p, descricao: descricaoNaOs(p) })]));
   const grupos = [
     { doGrupo: (i: (typeof itens)[number]) => !!i.orcamentoServicoId && idsServicos.has(i.orcamentoServicoId), bruto: t.subtotalServicos, aprovado: t.totalServicos },
     { doGrupo: (i: (typeof itens)[number]) => i.tipo === "PRODUTO" && !i.orcamentoServicoId && produtosDoOrcamento.has(chaveProduto(i)), bruto: t.subtotalProdutos, aprovado: t.totalProdutos },

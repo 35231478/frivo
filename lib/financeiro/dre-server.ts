@@ -34,7 +34,11 @@ export function lerAnoDre(v: string | undefined, anoAtual: number): number {
  * a conta com rateio entra em cada categoria e centro na proporção gravada, e o filtro de centro pega a parte dele.
  */
 export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: number, agora: Date, db: Db = prisma): Promise<MovimentoDre[]> {
-  const faixa = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
+  return movimentosDaDre(empresaId, base, { de: `${ano}-01-01`, ate: `${ano}-12-31` }, agora, db);
+}
+
+/** Os mesmos valores, só dos dias pedidos */
+export async function movimentosDaDre(empresaId: string, base: BaseDre, faixa: { de: string; ate: string }, agora: Date, db: Db = prisma): Promise<MovimentoDre[]> {
   return (base === "competencia" ? await movimentosCompetencia(empresaId, faixa, agora, db) : await movimentosDoCaixa(empresaId, faixa, agora, db)).movimentos;
 }
 

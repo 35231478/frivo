@@ -9,7 +9,7 @@ import { saudacao } from "@/lib/mensagens/saudacao";
  * Contas a receber, como no Conta Azul): as contas a receber VENCIDAS em aberto, por cliente, com os dias de atraso.
  *
  * "Vencida" é a mesma régua do card "Vencidos" do Contas a receber (`condStatusVisualReceber("VENCIDO")`): conta
- * liberada (A_RECEBER/ATRASADO) com o vencimento antes de hoje (dia civil de Brasília). O valor é o SALDO (o que falta
+ * liberada (A_RECEBER/ATRASADO) ou de fatura ainda sem a NFS-e, com o vencimento antes de hoje (dia civil de Brasília). O valor é o SALDO (o que falta
  * receber: a recebida em parte entra só com o que falta). Previsão de contrato, perda, renegociada e cancelada ficam
  * fora, como no card. Sem SQL: só lê.
  */
@@ -50,6 +50,8 @@ export interface ContaInadimplencia {
   previsaoRecebimento?: Date | string | null;
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
+  /** Vem de uma fatura (contaDeFatura): vencida, entra mesmo sem a nota */
+  faturada?: boolean;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
   semJuros?: string | null;
@@ -77,6 +79,8 @@ export interface ParcelaVencida {
   boletoStatus?: string | null;
   /** "sem juros até hoje": o boleto venceu em fim de semana ou feriado e ainda pode ser pago sem multa (./dia-util-cobranca) */
   semJuros?: string | null;
+  /** A fatura venceu e a NFS-e dela ainda não saiu */
+  semNota?: boolean;
 }
 
 export interface ClienteInadimplente {
@@ -112,7 +116,7 @@ const cent = (v: number) => Math.round(v * 100);
 export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date = new Date()): AnaliseInadimplentes {
   const porCliente = new Map<string, { nome: string; parcelas: ParcelaVencida[]; centavos: number; whatsapp: string | null; email: string | null }>();
   for (const c of contas) {
-    if (c.status !== "A_RECEBER" && c.status !== "ATRASADO") continue;
+    if (c.status !== "A_RECEBER" && c.status !== "ATRASADO" && !(c.status === "PREVISTO" && c.faturada)) continue;
     const ate = diasAteVencimento(c.dataVencimento, agora);
     if (ate === null || ate >= 0) continue;
     const saldoConta = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
@@ -125,7 +129,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     g.parcelas.push({
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null, ...(c.semJuros && { semJuros: c.semJuros }),
+      boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && { semNota: true }), ...(c.semJuros && { semJuros: c.semJuros }),
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);

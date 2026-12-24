@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -18,9 +19,15 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "medicoes");
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = corpoSchema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  const { corte, auto, dia } = parsed.data;
+  const c = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesCorte: true, faturarMesAuto: true, faturarMesDia: true } });
+  const gravada = c ? { corte: c.faturarMesCorte, auto: c.faturarMesAuto, dia: c.faturarMesDia } : {};
+  const { dados: lidos, recusa } = conferirConfig(envio, parsed.data, gravada,
+    { corte: "Dia de corte", dia: "Dia de gerar" }, (v) => corpoSchema.safeParse(v).data);
+  if (recusa) return recusa;
+  const { corte, auto, dia } = lidos;
   const atual = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesAuto: true, faturarMesAutoPorId: true, faturarMesDia: true, faturarMesUltima: true } });
   // Quem já ligou continua respondendo pelas faturas enquanto ficar ligado e puder (ativo e com Financeiro › Medições);
   // ligar de novo, ou salvar quando ele não pode mais, passa para quem salvou. Antes o responsável inativo ficava

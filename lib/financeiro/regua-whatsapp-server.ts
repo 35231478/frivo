@@ -10,6 +10,7 @@
  */
 import { CanalComunicacao, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { CONTATO_DO_CLIENTE_INTEIRO } from "@/lib/portal/avisos-local";
 import { temModulo } from "@/lib/modulos/servidor";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
@@ -73,13 +74,13 @@ export function modeloDaEtapaNoCanal(canal: Extract<CanalWhatsapp, { ok: true }>
 
 /**
  * Para quem vai o lembrete por WhatsApp (no formato do WhatsApp, sem repetir): o WhatsApp de cobrança do cliente; sem
- * ele, os contatos ativos com o Financeiro por WhatsApp ou ambos na aba Comunicação. Sem nenhum: ninguém.
+ * ele, os contatos ativos com o Financeiro por WhatsApp ou ambos na aba Comunicação (fora o contato só de um local). Sem nenhum: ninguém.
  */
 export async function destinatariosWhatsapp(cliente: { id: string; whatsappFaturamento?: string | null }): Promise<string[]> {
   const dedicado = telefoneParaWhatsapp(cliente.whatsappFaturamento);
   if (dedicado) return [dedicado];
   const prefs = await prisma.comunicacaoPreferencia.findMany({
-    where: { clienteId: cliente.id, tipo: TipoComunicacao.FINANCEIRO, canal: { in: [CanalComunicacao.WHATSAPP, CanalComunicacao.AMBOS] }, contato: { ativo: true } },
+    where: { clienteId: cliente.id, tipo: TipoComunicacao.FINANCEIRO, canal: { in: [CanalComunicacao.WHATSAPP, CanalComunicacao.AMBOS] }, contato: { ativo: true, ...CONTATO_DO_CLIENTE_INTEIRO } },
     orderBy: { contato: { principal: "desc" } },
     select: { contato: { select: { whatsapp: true } } },
   });
