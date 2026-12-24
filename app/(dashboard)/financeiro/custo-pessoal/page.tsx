@@ -291,11 +291,11 @@ function abreviar(v: number) {
   return formatarMoeda(v);
 }
 
-/** Valor da planilha: alinhado pelos algarismos; zero e sem dados viram travessão. */
+/** Valor da planilha: alinhado pelos algarismos; zero sai R$ 0,00, como nos outros relatórios, e só a falta de dados vira travessão. */
 function Num({ v, negativo, vazio }: { v: number; negativo?: boolean; vazio?: boolean }) {
   return (
     <span className={cn(PLANILHA.numero, "text-ink-muted")}>
-      {vazio || v === 0 ? "—" : `${negativo ? "− " : ""}${formatarMoeda(v)}`}
+      {vazio ? "—" : `${negativo && v !== 0 ? "− " : ""}${formatarMoeda(v)}`}
     </span>
   );
 }
