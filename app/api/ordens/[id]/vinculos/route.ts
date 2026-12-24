@@ -1,5 +1,6 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { buscaDaOs, clienteELocal } from "@/lib/listas/busca-os";
+import { donosDoTelefone } from "@/lib/listas/busca-telefone";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (buscar) {
     const where: Prisma.OrdemServicoWhereInput = {
       empresaId, id: { not: id },
-      OR: buscaDaOs(buscar),
+      OR: buscaDaOs(buscar, await donosDoTelefone(empresaId, buscar)),
     };
     const achadas = await prisma.ordemServico.findMany({ where: comEscopo(await ignorarAcento("OrdemServico", empresaId, where), escopo), select: SELECT_OS, orderBy: { criadoEm: "desc" }, take: 8 });
     return NextResponse.json({ opcoes: achadas.map((o) => resumo(o, buscar)) });

@@ -7,7 +7,7 @@
  *
  * Os parâmetros do endereço (os mesmos da planilha exportada):
  *   hoje=1       só as agendadas para hoje (Brasília) — o "Ver hoje"
- *   busca        a busca do alto: número da OS, cliente, localização, título, tipo de OS ou colaborador
+ *   busca        a busca do alto: título, tipo de OS, colaborador e tudo o que acha a OS (lib/listas/busca-os)
  *   numero       o número da OS (ou parte dele), dos links antigos
  *   clienteId    o cliente
  *   tecnicoId    o colaborador responsável pela atividade
@@ -27,6 +27,8 @@ import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
 import { obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
+import { buscaDaOs } from "@/lib/listas/busca-os";
+import type { DonosDoTelefone } from "@/lib/listas/busca-telefone";
 
 /**
  * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou
@@ -71,7 +73,7 @@ const MAIS_UM_DIA = 24 * 60 * 60 * 1000;
  * O filtro das atividades. `escopoOs` é o "Ver só os próprios" de OS (lib/escopo/proprios › filtroOrdens): a lista
  * mostra só as atividades das OS que a pessoa vê.
  */
-export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}): Prisma.AtividadeOsWhereInput {
+export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}, telefone?: DonosDoTelefone | null): Prisma.AtividadeOsWhereInput {
   const os: Prisma.OrdemServicoWhereInput = { empresaId, ...escopoOs };
   const numero = um(sp.numero);
   // VO-37: a coluna mostra o número do chamado quando a OS veio de um (portal, QR, WhatsApp); a busca acha pelos dois,
@@ -134,11 +136,8 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
         { tipoOs: { nome: contem } },
         { tecnico: { nome: contem } },
         { tecnicosEquipe: { some: { tecnico: { nome: contem } } } },
-        { ordemServico: { numero: contem } },
-        { ordemServico: { chamadoNumero: contem } },
-        { ordemServico: { cliente: { nome: contem } } },
-        { ordemServico: { cliente: { nomeFantasia: contem } } },
-        { ordemServico: { unidade: { nome: contem } } },
+        // o resto é da OS, com a pesquisa única dela: número, descrição, cliente, telefone, local, endereço e série
+        ...buscaDaOs(busca, telefone).map((ordemServico) => ({ ordemServico })),
       ],
     });
   }

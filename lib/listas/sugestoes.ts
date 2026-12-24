@@ -20,6 +20,7 @@ import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/per
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { clienteELocal } from "@/lib/listas/busca-os";
+import { donosDoTelefone } from "@/lib/listas/busca-telefone";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 import { hojeISO, lerFiltrosProjetos, whereProjetos } from "@/lib/projetos/regras";
 
@@ -60,7 +61,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     modulo: "ordens",
     recentesPrimeiro: true,
     buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
-      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) })), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } }, unidade: { select: { nome: true } } },
+      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) }, undefined, null, await donosDoTelefone(empresaId, q))), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } }, unidade: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: clienteELocal(o.cliente?.nome, o.unidade?.nome, q), href: `/ordens/${o.id}` })),
   },

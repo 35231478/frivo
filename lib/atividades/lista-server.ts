@@ -4,8 +4,9 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { janela, lerPaginacao, paginaValida, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { janela, lerPaginacao, paginaValida, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
+import { donosDoTelefone } from "@/lib/listas/busca-telefone";
 import { ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { whereImpedimentoAberto, whereNaoConcluida } from "@/lib/pausas/servidor";
@@ -30,7 +31,7 @@ export const SELECT_ATIVIDADE_LISTA = {
 
 /** O filtro da lista e da planilha: os do endereço e, no link das Pendências, a mesma regra que contou o número de lá */
 async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined) {
-  const where = await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, sp, agora, filtroOrdens(quem)));
+  const where = await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, sp, agora, filtroOrdens(quem), await donosDoTelefone(empresaId, um(sp.busca))));
   const p = Array.isArray(sp.pendencia) ? sp.pendencia[0] : sp.pendencia;
   if (!ehPendenciaAtividade(p)) return where;
   const daPendencia = p === "esquecidas" ? await whereAtividadesEsquecidas(empresaId, agora) : p === "impedimento" ? whereImpedimentoAberto(empresaId) : whereNaoConcluida(empresaId);
