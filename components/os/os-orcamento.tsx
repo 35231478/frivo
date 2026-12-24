@@ -259,6 +259,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const visiveis = soTipo ? itens.filter((i) => (i.tipo ?? "SERVICO") === soTipo) : itens;
   const totalDoTipo = soTipo === "SERVICO" ? totalServicos : totalProdutos;
   const servico = soTipo === "SERVICO";
+  /** O vazio só aparece quando não há item nem material de campo */
+  const semNada = visiveis.length === 0 && !edicao && !modo && (servico || (!temUsado && (!!usado.linhas || usado.falhou)));
   const podeAdicionar = !fechada && podeEditar && !modo && !edicao;
   // Os nomes do Field: "Adicionar serviço" e, em Produtos, "Registrar uso do produto"
   const botaoAdicionar = (
@@ -294,9 +296,11 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         <PrimeiraVez compacto frase="Nenhum item na OS." />
       )}
       {temUsado && visiveis.length === 0 && !edicao && !modo && <p className="text-sm text-ink-muted" data-sem-cobranca>Nenhum produto na cobrança.</p>}
-      {soTipo && visiveis.length === 0 && !edicao && !modo && !temUsado && (servico || !!usado.linhas || usado.falhou) && (
+      <div hidden={!semNada} data-vazio-da-aba>
+      {soTipo && visiveis.length === 0 && !edicao && !modo && (
         <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."} acao={podeAdicionar && botaoAdicionar} data-itens-vazio />
       )}
+      </div>
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
         {visiveis.map((i) => {

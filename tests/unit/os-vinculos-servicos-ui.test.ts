@@ -176,7 +176,7 @@ describe("abas Serviços e Produtos (igual ao Field)", () => {
   it("Produtos: o usado em campo aparece à parte, sem valor, e a aba não diz que está vazia", async () => {
     usos = [uso("u1"), uso("u2", { descricao: "Cabo PP", doCliente: true }), uso("u3", { descricao: "Estornado", removidoEm: "2026-12-21T10:00:00.000Z" })];
     await montarItens("PRODUTO", []);
-    expect($("[data-itens-vazio]")).toBeNull();
+    expect($("[data-vazio-da-aba]")!.hidden).toBe(true);
     expect(txt($("[data-titulo-itens]"))).toBe("Produtos (0)");
     expect(txt($("[data-sem-cobranca]"))).toBe("Nenhum produto na cobrança.");
     expect($("[data-cabecalho-itens] [data-acao=adicionar-produto]")).not.toBeNull();
@@ -199,6 +199,7 @@ describe("abas Serviços e Produtos (igual ao Field)", () => {
 
   it("Produtos: sem uso, o vazio de sempre; com falha, o vazio e o aviso com Tentar de novo; Serviços nem consulta", async () => {
     await montarItens("PRODUTO", []);
+    expect($("[data-vazio-da-aba]")!.hidden).toBe(false);
     expect(txt($("[data-itens-vazio]"))).toContain("Nenhum produto adicionado.");
     expect($("[data-usado-em-campo]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
