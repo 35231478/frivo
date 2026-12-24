@@ -22,7 +22,7 @@ import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/
 import { cobertoPeloPlano, dataISO, hojeISO } from "@/lib/pmoc";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
-import { ROTULO_GERAL, rotuloDoEquipamento, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA } from "@/lib/pmoc-ocorrencias";
+import { LABELS_SITUACAO, ROTULO_GERAL, rotuloDoEquipamento, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
 import {
   ACAO_AUTO_APP, ACAO_AUTO_DESFEITA, ACAO_AUTO_FORA_DA_OS, ACAO_AUTO_LOCAL_COM_EQUIPAMENTO, ACAO_AUTO_OS, ACAO_AUTO_RETIRADA, ACAO_AUTO_SITUACAO, ACAO_AUTO_VOLTOU, ACAO_TRAZIDAS,
   GRAVIDADE_PADRAO_APP, GRAVIDADES_DO_SINO, ORIGEM_APP, ORIGEM_CHECKLIST, ORIGEM_OS, ORIGENS_AUTOMATICAS, ORIGENS_DO_CHECKLIST, origemDoCanal, type CanalDoChecklist,
@@ -291,7 +291,7 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       if (!Object.keys(dados).length) continue;
       await tx.pmocOcorrencia.update({ where: { id: o.id }, data: dados });
       if (dados.ativo) await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: ACAO_AUTO_VOLTOU, detalhes: `${os.numero} · ${descricao.replace(/\s+/g, " ")}`.slice(0, 400) });
-      else if (mudouSituacao) await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: ACAO_AUTO_SITUACAO, detalhes: `${os.numero}: ${o.situacao} → ${fim.situacao}` });
+      else if (mudouSituacao) await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: ACAO_AUTO_SITUACAO, detalhes: `${os.numero}: ${LABELS_SITUACAO[o.situacao as SituacaoOcorrencia]} → ${LABELS_SITUACAO[fim.situacao!]}` });
     }
 
     // O equipamento saiu da OS: a automática dele sai também (a que o escritório já viu, fica). A do local (sem

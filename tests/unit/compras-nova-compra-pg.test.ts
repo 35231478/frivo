@@ -234,6 +234,45 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(p.compra.recorrencia).toMatchObject({ nome: expect.any(String) });
   });
 
+  it("Cancelada ao criar: fica na lista como cancelada, com o motivo, sem estoque nem contas (636)", async () => {
+    const falta = await chamar("pedidos-compra", "POST", corpo({ movimento: "CANCELADA", fornecedorId: null }));
+    expect(falta.status).toBe(400);
+    expect(Object.keys(falta.json.campos).sort()).toEqual(["fornecedorId", "motivoCancelamento"]);
+    expect((await chamar("pedidos-compra", "POST", corpo({ movimento: "CANCELADA", motivoCancelamento: "Sem estoque", categoriaId: "catX" }))).status).toBe(400);
+    const p = await nova({ movimento: "CANCELADA", motivoCancelamento: "Sem estoque", repetir: { frequencia: "MENSAL", intervalo: 1, proximaEm: VENC[0] } });
+    expect(p.status).toBe("CANCELADO");
+    expect(p.compra.movimento).toBe("CANCELADA");
+    expect(p.compra.recorrencia).toBeNull();
+    expect(p.eventos.map((e: any) => [e.tipo, e.detalhe])).toContainEqual(["CANCELADO", "Sem estoque"]);
+    expect(await contas()).toHaveLength(0);
+    expect(await prisma.movimentacaoEstoque.count()).toBe(0);
+  });
+
+  it("a nota ligada na compra nova: conclui pela nota, sem lançar de novo; o que não cabe é recusado (641)", async () => {
+    await prisma.notaCompra.deleteMany({ where: { empresaId: "e1" } });
+    const base = { empresaId: "e1", fornecedorId: "f1", serie: "1", dataEmissao: new Date(`${ONTEM}T12:00:00Z`), valorTotal: 100, xml: "<x/>", emitenteNome: "Frigelar", emitenteCnpj: "1" };
+    const item = { numeroItem: 1, codigoFornecedor: "A", descricaoFornecedor: "FILTRO SEC", unidade: "UN", quantidade: 10, valorUnitario: 9, valorTotal: 90, produtoId: "p1" };
+    await prisma.notaCompra.create({ data: { ...base, id: "nl1", chaveAcesso: "3".repeat(44), numero: "20", status: "LANCADA", itens: { create: [item] } } });
+    await prisma.notaCompra.create({ data: { ...base, id: "nl2", chaveAcesso: "4".repeat(44), numero: "21", itens: { create: [item] } } });
+    const disponiveis = await chamar("compras/notas-disponiveis", "GET", undefined, {}, "?fornecedorId=f1");
+    expect(disponiveis.json.map((n: any) => [n.id, n.itens])).toEqual([["nl1", [{ produtoId: "p1", descricao: "Filtro", quantidade: 10, unidade: "un", valorUnitario: 9 }]]]);
+    // Não lançada; e a compra com mais do que veio na nota: nada é gravado
+    expect((await chamar("pedidos-compra", "POST", corpo({ notaCompraId: "nl2" }))).status).toBe(400);
+    const demais = await chamar("pedidos-compra", "POST", corpo({ notaCompraId: "nl1", itens: [{ produtoId: "p1", descricao: "Filtro", quantidade: 12, unidade: "un", valorEstimado: 9 }] }));
+    expect([demais.status, demais.json.campos.notaCompraId]).toEqual([409, expect.stringContaining("não tem todos os itens")]);
+    expect(await prisma.pedidoCompraInterno.count({ where: { empresaId: "e1" } })).toBe(0);
+    const p = await nova({ notaCompraId: "nl1", categoriaId: null, parcelas: [] });
+    expect(p.status).toBe("CONCLUIDO");
+    expect(p.notas.map((n: any) => n.notaId)).toEqual(["nl1"]);
+    expect(await contas()).toHaveLength(0);
+    expect(await prisma.movimentacaoEstoque.count()).toBe(0);
+    expect((await chamar("pedidos-compra", "POST", corpo({ notaCompraId: "nl1", codigoReferencia: "outra" }))).status).toBe(409);
+    expect((await chamar("compras/notas-disponiveis", "GET", undefined, {}, "?fornecedorId=f1")).json).toEqual([]);
+    logar(montarPermissoes({ compras: ["visualizar"] }));
+    expect((await chamar("compras/notas-disponiveis", "GET", undefined, {}, "?fornecedorId=f1")).status).toBe(403);
+    await prisma.notaCompra.deleteMany({ where: { empresaId: "e1" } });
+  });
+
   it("o padrão do fornecedor vem para a tela; a nota lançada dele aparece para vincular", async () => {
     await prisma.fornecedor.update({ where: { id: "f1" }, data: { categoriaPadraoId: "catD", centroCustoPadraoId: "cc1" } });
     expect((await chamar("compras/padrao-fornecedor", "GET", undefined, {}, "?fornecedorId=f1")).json).toEqual({ categoriaId: "catD", centroCustoId: "cc1" });
@@ -250,9 +289,14 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     const a = await receber({ gerarFinanceiro: true, planoParcelas: [{ vencimento: VENC[0], valor: 20 }, { vencimento: VENC[1], valor: 30 }], formaPagamento: "BOLETO", contaBancariaId: "cb2", categoriaId: "catD", centroCustoId: null });
     expect(a.status, JSON.stringify(a.json)).toBeLessThan(300);
     expect((await vivas()).map((c: any) => [Number(c.valorTotal), c.formaPagamento, c.contaBancariaId, c.categoriaId])).toEqual([[20, "BOLETO", "cb2", "catD"], [30, "BOLETO", "cb2", "catD"]]);
-    // A outra metade (5 de 10 unidades e metade do frete de R$ 20) continua prevista no fluxo de caixa
+    // Falta metade dos itens (R$ 50) e o frete inteiro (R$ 20), que este recebimento não levou: 50 recebido + 70 previsto = 120
     const { previsoesDeCompra } = await import("@/lib/compras/previsao-server");
-    expect((await previsoesDeCompra("e1", null, prisma)).reduce((t: number, x: any) => t + x.valor, 0)).toBe(60);
+    expect((await previsoesDeCompra("e1", null, prisma)).reduce((t: number, x: any) => t + x.valor, 0)).toBe(70);
+    // O detalhe do pedido mostra as mesmas parcelas e o mesmo total
+    const { carregarPedido, compraDoPedido } = await import("@/lib/compras/pedido-server");
+    const c = compraDoPedido((await carregarPedido(p.id, "e1"))!, { id: "uAdm", permissoes: {}, role: "ADMIN" } as any);
+    expect(c.previstas!.reduce((t, x) => t + x.valor, 0)).toBe(70);
+    expect([c.resumo!.total, c.total, c.faltaCustos!.frete]).toEqual([120, 120, 20]);
     // A segunda metade é igual à primeira: pergunta antes, e só entra com a confirmação
     expect((await receber({ gerarFinanceiro: false })).json.repetida).toBe(true);
     const b = await receber({ gerarFinanceiro: false, confirmarRepetida: true });

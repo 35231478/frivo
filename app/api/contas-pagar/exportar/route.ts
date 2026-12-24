@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { lerNaOrdem } from "@/lib/exportacao/lista-inteira";
-import { consultaNaOrdemPagar, filtroListaPagar, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
+import { ROTULO_COMPRAS_PREVISTAS, comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPagar, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -131,6 +131,9 @@ export async function GET(req: NextRequest) {
   const folha = await resumoDaFolha(f);
   if (folha) linhas.push(COLUNAS_CSV_PAGAR.map((c) => (
     c === "Descrição" ? ROTULO_FOLHA : c === "Valor" ? reais(folha.total) : c === "Pago" ? reais(folha.pago) : c === "Em aberto" ? reais(folha.aberto) : "")));
+  // Aberta pelo Previsto do Fluxo de caixa: os pedidos de compra que entram nele, também numa linha só
+  const compras = await comprasDoPrevisto(empresaId, sp);
+  if (compras) linhas.push(COLUNAS_CSV_PAGAR.map((c) => (c === "Descrição" ? ROTULO_COMPRAS_PREVISTAS : c === "Valor" || c === "Em aberto" ? reais(compras.total) : "")));
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   await registrarExportacao(session.user!, "Contas a pagar", { linhas: contas.length, formato: "csv" });

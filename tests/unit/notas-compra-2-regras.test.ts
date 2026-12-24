@@ -68,7 +68,9 @@ describe("ordem das colunas (componente compartilhado)", () => {
   });
 
   it("as colunas da lista de notas na ordem do Conta Azul (linhas 661 e 663), o resto escondido; sem a coluna do olho (ES-11)", () => {
-    expect(COLUNAS_NOTAS.filter((c) => !c.oculta && !c.fixa).map((c) => c.id)).toEqual(["emissao", "fornecedor", "nf", "valor", "arquivo", "situacao"]);
+    expect(COLUNAS_NOTAS.filter((c) => !c.oculta && !c.fixa).map((c) => c.id)).toEqual(["emissao", "fornecedor", "nf", "valor", "situacao", "arquivo"]);
+    // Os nomes do print do Conta Azul; o PDF e o XML vêm por último, sem título
+    expect(COLUNAS_NOTAS.slice(0, 6).map((c) => [c.titulo, !!c.semTitulo])).toEqual([["Emissão", false], ["Fornecedor", false], ["Série - NF", false], ["Valor (R$)", false], ["Situação", false], ["PDF e XML", true]]);
     expect(COLUNAS_NOTAS.filter((c) => c.oculta).map((c) => c.id)).toEqual(["chave", "cnpj", "entrada", "servico", "produtos", "frete", "desconto", "icms", "icmsSt", "ipi", "itens", "pedido", "lancadoPor"]);
     expect(COLUNAS_NOTAS.map((c) => c.id)).not.toContain("ver");
   });

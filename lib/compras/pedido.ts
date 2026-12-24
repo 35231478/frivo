@@ -144,10 +144,11 @@ export function veValoresDoPedido(user: UsuarioPedido, pedido: PedidoAcesso): bo
 export function pedidoSemValores(t: PedidoTela): PedidoTela {
   return {
     ...t, veValores: false,
-    itens: t.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null, valorCompra: null })),
+    itens: t.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null, valorCompra: null, valorPago: null })),
     recebimentos: [],
     ...(t.compra && { compra: {
       ...t.compra, custos: SEM_CUSTOS, parcelas: [], totalItens: 0, total: 0, conta: null, formaPagamento: null,
+      resumo: undefined, faltaCustos: undefined, previstas: [],
     } }),
     eventos: t.eventos.map((e) => (e.detalhe?.includes("R$") ? { ...e, detalhe: null } : e)),
   };
@@ -305,6 +306,8 @@ export interface ItemPedidoTela {
   quantidade: number; unidade: string; valorEstimado: number | null; valorReal: number | null;
   /** já recebido pelas NFs vinculadas e pelos recebimentos sem NF, menos o devolvido (unidade do produto) */
   recebido: number;
+  /** O preço pago por unidade no que já chegou (NFs e recebimentos sem NF); nada recebido, null */
+  valorPago?: number | null;
   /** O preço da compra: o do recebimento sem NF ou, antes dele, o estimado (a tela da compra) */
   valorCompra?: number | null;
 }
@@ -315,6 +318,10 @@ export interface CompraDoPedidoTela {
   categoria: { id: string; nome: string } | null; centroCusto: { id: string; nome: string } | null; conta: { id: string; nome: string } | null;
   formaPagamento: string | null; custos: CustosCompra; parcelas: ParcelaPlano[]; gerarFinanceiro: boolean;
   totalItens: number; total: number;
+  /** O total da compra na lista e no detalhe: o que chegou pelo preço pago, mais o que falta pelo combinado */
+  resumo?: { totalItens: number; custos: CustosCompra; total: number };
+  /** Os custos combinados que nenhum recebimento levou, e as parcelas do que ainda não chegou */
+  faltaCustos?: CustosCompra; previstas?: ParcelaPlano[];
   /** O pedido recorrente que gerou esta compra ou que nasceu dela */
   recorrencia: { id: string; nome: string } | null;
   /** Recebida sem NF de uma vez só: quando chegou ("AAAA-MM-DD" e "HH:MM") */

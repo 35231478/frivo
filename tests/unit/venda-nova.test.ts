@@ -67,14 +67,15 @@ describe("parcelas da venda", () => {
 
 describe("recorrência: Término em Personalizar (após N ocorrências)", () => {
   it("as ocorrências viram a vigência do contrato, na frequência escolhida, até 120 meses", () => {
-    expect(mesesDasOcorrencias(18, "MENSAL")).toBe(18);
-    expect(mesesDasOcorrencias(9, "BIMESTRAL")).toBe(18);
-    expect(mesesDasOcorrencias(5, "ANUAL")).toBe(60);
-    expect(mesesDasOcorrencias(999, "TRIMESTRAL")).toBe(120);
-    expect(mesesDasOcorrencias(0, "MENSAL")).toBe(1);
-    expect(maxOcorrencias("SEMESTRAL")).toBe(20);
-    expect(ocorrenciasDosMeses(18, "BIMESTRAL")).toBe(9);
-    expect(dataTermino("2027-01-01", mesesDasOcorrencias(9, "BIMESTRAL"))).toBeTruthy();
+    expect(mesesDasOcorrencias(18, 1)).toBe(18);
+    expect(mesesDasOcorrencias(9, 2)).toBe(18);
+    expect(mesesDasOcorrencias(5, 12)).toBe(60);
+    expect(mesesDasOcorrencias(999, 3)).toBe(120);
+    expect(mesesDasOcorrencias(0, 1)).toBe(1);
+    expect(maxOcorrencias(6)).toBe(20);
+    expect([mesesDasOcorrencias(3, 4), mesesDasOcorrencias(2, 18), maxOcorrencias(24)]).toEqual([12, 36, 5]);
+    expect(ocorrenciasDosMeses(18, 2)).toBe(9);
+    expect(dataTermino("2027-01-01", mesesDasOcorrencias(9, 2))).toBeTruthy();
   });
 });
 

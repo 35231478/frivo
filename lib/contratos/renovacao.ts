@@ -14,7 +14,7 @@
  */
 import { z } from "zod";
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
-import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { PERCENTUAL_MAXIMO, type SugestaoReajuste } from "@/lib/contratos/reajuste";
 
 /** Padrão de fábrica dos dias de aviso do fim da vigência (Configurações › contratoAvisoDias) */
@@ -104,10 +104,10 @@ export function mesesDaVigencia(inicio: string, fim: string | null): number | nu
 }
 
 /** O valor total da vigência (D1): o valor de cada cobrança x as cobranças entre o início e o fim */
-export function valorTotalDaVigencia(valor: number | null, inicio: string, fim: string | null, periodicidade: string): number | null {
+export function valorTotalDaVigencia(valor: number | null, inicio: string, fim: string | null, repeticao: Repeticao | string): number | null {
   const meses = mesesDaVigencia(inicio, fim);
   if (valor == null || meses == null) return null;
-  return Math.round(valor * Math.ceil(meses / passoCobranca(periodicidade)) * 100) / 100;
+  return Math.round(valor * Math.ceil(meses / passoCobranca(repeticao)) * 100) / 100;
 }
 
 /** O percentual que a pessoa digitou ao renovar (ou ao só reajustar); `valorEsperado`: o valor do contrato que ela viu */
@@ -159,15 +159,15 @@ export function reajusteNaRenovacao(s: SugestaoReajuste | null): { aplicavel: bo
 export const RENOVAR_MESES_MAX = 120;
 
 /** As parcelas da vigência (null = sem fim) */
-export function parcelasDaVigencia(inicio: string, fim: string | null, periodicidade: string | null | undefined): number | null {
+export function parcelasDaVigencia(inicio: string, fim: string | null, repeticao: Repeticao | string | null | undefined): number | null {
   const meses = mesesDaVigencia(inicio, fim);
-  return meses == null ? null : Math.ceil(meses / passoCobranca(periodicidade));
+  return meses == null ? null : Math.ceil(meses / passoCobranca(repeticao));
 }
 
 /** A numeração antes e depois da renovação: hoje 1 a 24; renovado, 1 a 36, e as novas de 25 a 36 */
-export function numeracaoNaRenovacao(c: { inicio: string; fimAtual: string; fimNovo: string; periodicidade?: string | null }) {
-  const antes = parcelasDaVigencia(c.inicio, c.fimAtual, c.periodicidade);
-  const depois = chaveValida(c.fimNovo) ? parcelasDaVigencia(c.inicio, c.fimNovo, c.periodicidade) : null;
+export function numeracaoNaRenovacao(c: Repeticao & { inicio: string; fimAtual: string; fimNovo: string }) {
+  const antes = parcelasDaVigencia(c.inicio, c.fimAtual, c);
+  const depois = chaveValida(c.fimNovo) ? parcelasDaVigencia(c.inicio, c.fimNovo, c) : null;
   if (antes == null || depois == null || depois <= antes) return null;
   return { antes, depois, primeiraNova: antes + 1 };
 }

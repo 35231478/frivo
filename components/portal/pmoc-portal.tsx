@@ -44,24 +44,29 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
 /** Até aqui, cada plano aparece inteiro; acima (rede de lojas), a lista mostra uma linha por plano, que abre no toque */
 const PLANOS_ABERTOS = 3;
 
+/** Os locais do plano, com os laudos de cada um */
+const locaisDoCartao = (p: PlanoPortal) => (p.locais?.length ? p.locais : [{ unidadeId: p.unidadeId, unidadeNome: p.unidadeNome, laudos: p.laudos }]);
+const nomesDosLocais = (p: PlanoPortal) => locaisDoCartao(p).map((l) => l.unidadeNome).join(", ");
+
 /** O que pede atenção no plano, à vista mesmo com ele fechado */
 function avisosDoPlano(p: PlanoPortal): string[] {
   const avisos: string[] = [];
   if (p.artNumero && !p.temArt) avisos.push("Sem arquivo da ART");
-  if (!p.laudos.length) avisos.push("Sem laudo do ar");
-  else if (p.laudos.find((l) => l.atual)?.situacao === "VENCIDO") avisos.push("Laudo do ar vencido");
+  const locais = locaisDoCartao(p);
+  if (locais.some((l) => !l.laudos.length)) avisos.push("Sem laudo do ar");
+  if (locais.some((l) => l.laudos.find((x) => x.atual)?.situacao === "VENCIDO")) avisos.push("Laudo do ar vencido");
   return avisos;
 }
 
 function PlanoRecolhido({ p }: { p: PlanoPortal }) {
   const avisos = avisosDoPlano(p);
-  const proxima = p.proximas?.[0]?.data;
+  const proxima = p.proximas?.find((o) => !o.aReagendar)?.data;
   return (
     <details className="group" data-plano-recolhido={p.id}>
       <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-5 py-3.5 min-h-[56px] flex items-center gap-3 hover:bg-surface-page">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-ink break-words">{p.unidadeNome}</span>
+            <span className="text-sm font-semibold text-ink break-words">{nomesDosLocais(p)}</span>
             <StatusPill tom={TOM[p.situacao]} tamanho="sm">{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </span>
           <span className="block text-xs text-ink-muted">
@@ -88,7 +93,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <h2 className="text-base font-semibold text-ink break-words">{p.nome}</h2>
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
-          <p className="text-sm text-ink-muted">{p.unidadeNome} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
+          <p className="text-sm text-ink-muted" data-locais-plano>{nomesDosLocais(p)} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
           {/* D-21: plano gravado em outro local que cobre equipamentos deste: só o documento */}
           {p.soDocumento && <p className="text-sm text-ink-muted" data-plano-so-documento>Plano de outro local que cobre equipamentos deste.</p>}
           {(p.situacao === "PAUSADO" || p.situacao === "CONTRATO_ENCERRADO") && (
@@ -147,7 +152,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
               <ul className="space-y-1">
                 {p.feitas.map((o) => (
                   <li key={o.id} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-os-feita={o.numero}>
-                    <span>{o.numero}{o.data && <> · {dataBR(o.data)}</>}</span>
+                    <span>{o.numero}{o.data && <> · {dataBR(o.data)}</>}{o.local && <span className="text-ink-muted"> · {o.local}</span>}</span>
                     {o.relatorio && <a href={linkDoRelatorioNoPortal(o.relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
                   </li>
                 ))}
@@ -158,26 +163,35 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5 inline-flex items-center gap-1"><CalendarClock className="w-3.5 h-3.5" aria-hidden /> Próximas manutenções</h3>
             {p.proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma manutenção prevista." /> : (
               <ul className="space-y-1">
-                {p.proximas.map((o) => <li key={`${o.data}-${o.numero ?? ""}`} className="text-sm text-ink" data-proxima={o.data}>{dataBR(o.data)} · {o.numero ?? "a agendar"}</li>)}
+                {p.proximas.map((o) => (
+                  <li key={`${o.data}-${o.numero ?? ""}`} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-proxima={o.data}>
+                    <span>{dataBR(o.data)} · {o.numero ?? "a agendar"}{o.local && <span className="text-ink-muted"> · {o.local}</span>}</span>
+                    {o.aReagendar && <StatusPill tom="atencao" tamanho="sm" data-a-reagendar>A reagendar</StatusPill>}
+                  </li>
+                ))}
               </ul>
             )}
           </div>
         </div>
       )}
 
-      <div data-laudos-portal>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {p.unidadeNome}</h3>
-        {/* Fiscalização: a falta do laudo e o laudo vencido ficam visíveis, com a ação */}
-        {p.laudos.length === 0 ? (
-          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.</p>
-        ) : (
-          <ul className="divide-y divide-surface-border">
-            {p.laudos.map((l) => <LinhaLaudo key={l.id} l={l} urlArquivo={`/api/portal/laudos/${encodeURIComponent(l.id)}/arquivo?inline=1`} />)}
-          </ul>
-        )}
-        {p.laudos.find((l) => l.atual)?.situacao === "VENCIDO" && (
-          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Peça nova coleta à empresa responsável.</p>
-        )}
+      <div className="space-y-4" data-laudos-portal>
+        {locaisDoCartao(p).map((l) => (
+          <div key={l.unidadeId} data-laudos-do-local={l.unidadeId}>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {l.unidadeNome}</h3>
+            {/* Fiscalização: a falta do laudo e o laudo vencido ficam visíveis, com a ação */}
+            {l.laudos.length === 0 ? (
+              <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.</p>
+            ) : (
+              <ul className="divide-y divide-surface-border">
+                {l.laudos.map((x) => <LinhaLaudo key={x.id} l={x} urlArquivo={`/api/portal/laudos/${encodeURIComponent(x.id)}/arquivo?inline=1`} />)}
+              </ul>
+            )}
+            {l.laudos.find((x) => x.atual)?.situacao === "VENCIDO" && (
+              <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Peça nova coleta à empresa responsável.</p>
+            )}
+          </div>
+        ))}
       </div>
     </article>
   );

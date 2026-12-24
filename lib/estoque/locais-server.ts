@@ -78,7 +78,7 @@ export async function saldosPorLocal(empresaId: string, produtoIds: readonly str
     for (const [veiculoId, mov] of veiculos.get(p.id) ?? []) {
       const v = noVeiculoEm(mov, agora.getTime());
       fora += v.quantidade;
-      linhas.push({ localId: veiculoId, quantidade: v.semContagem ? null : v.quantidade });
+      linhas.push(v.semContagem ? { localId: veiculoId, quantidade: null, registrado: v.quantidade } : { localId: veiculoId, quantidade: v.quantidade });
     }
     saida.set(p.id, [{ localId: principal.id, quantidade: arred(Number(p.saldo) - fora) }, ...linhas]);
   }
