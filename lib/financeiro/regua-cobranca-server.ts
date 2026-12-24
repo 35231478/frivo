@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
 import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
@@ -21,7 +22,6 @@ import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaE
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
-import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }

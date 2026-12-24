@@ -11,7 +11,6 @@ import { ehFeriado, feriadosNacionais, nomeDoFeriado, type FeriadosDaEmpresa } f
 export type { FeriadosDaEmpresa };
 export const SEM_FERIADOS: FeriadosDaEmpresa = { datas: new Set(), todoAno: new Set() };
 
-const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
 const diaDaSemana = (dia: string) => new Date(`${dia}T00:00:00Z`).getUTCDay();
 export const somarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
@@ -43,12 +42,12 @@ export const diaUtilAnterior = (dia: string, f: FeriadosDaEmpresa) => andar(dia,
 /** Só o boleto tem o prazo do dia útil seguinte. Fora dele, o último dia sem juros é o do vencimento */
 export const ultimoDiaSemJuros = (vencimento: string, boleto: boolean, f: FeriadosDaEmpresa) => (boleto ? diaUtilSeguinte(vencimento, f) : vencimento);
 
-/** "sem juros até segunda, 12/04" (ou "até hoje"), do vencimento sem banco até o último dia; null fora disso */
+/** "sem juros até 12/04" (ou "até hoje"), como em Contas a pagar, do vencimento sem banco até o último dia; null fora disso */
 export function textoSemJuros(vencimento: string | null | undefined, hoje: string, boleto: boolean, f: FeriadosDaEmpresa): string | null {
   if (!vencimento) return null;
   const ate = ultimoDiaSemJuros(vencimento, boleto, f);
   if (ate === vencimento || hoje > ate) return null;
-  return `sem juros até ${ate === hoje ? "hoje" : `${SEMANA[diaDaSemana(ate)]}, ${diaMes(ate)}`}`;
+  return `sem juros até ${ate === hoje ? "hoje" : diaMes(ate)}`;
 }
 
 /** A conta tem o prazo do boleto? A que tem boleto no banco ou é cobrada por boleto */

@@ -33,7 +33,7 @@ describe("o último dia para pagar o boleto sem juros", () => {
     expect(diaUtilSeguinte("2027-04-11", CIDADE)).toBe("2027-04-12");
   });
   it("o texto aparece do vencimento ao último dia, e só no boleto", () => {
-    expect(textoSemJuros("2027-04-10", "2027-04-07", true, CIDADE)).toBe("sem juros até segunda, 12/04");
+    expect(textoSemJuros("2027-04-10", "2027-04-07", true, CIDADE)).toBe("sem juros até 12/04");
     expect(textoSemJuros("2027-04-10", "2027-04-12", true, CIDADE)).toBe("sem juros até hoje");
     expect(textoSemJuros("2027-04-10", "2027-04-13", true, CIDADE)).toBeNull();
     expect(textoSemJuros("2027-04-10", "2027-04-12", false, CIDADE)).toBeNull();
