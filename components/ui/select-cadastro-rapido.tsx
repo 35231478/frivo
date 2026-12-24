@@ -51,10 +51,14 @@ export interface CampoRapido {
   label: string;
   obrigatorio?: boolean;
   placeholder?: string;
-  /** "cep" preenche logradouro/bairro/cidade/estado (se existirem) via ViaCEP. */
-  tipo?: "texto" | "cep" | "uf" | "textarea" | "select" | "cor";
-  /** Opções quando `tipo: "select"`. */
+  /** "cep" preenche logradouro/bairro/cidade/estado (se existirem) via ViaCEP. "escolha": botões lado a lado, um toque. */
+  tipo?: "texto" | "cep" | "uf" | "textarea" | "select" | "escolha" | "cor";
+  /** Opções quando `tipo: "select"` ou `tipo: "escolha"`. */
   opcoes?: { value: string; label: string }[];
+  /** Quando `tipo: "escolha"`: o motivo de não dar para trocar com estes valores (outro campo já decide) */
+  decidido?: (valores: Record<string, string>) => string | null;
+  /** O que muda nos outros campos quando este muda (ex.: o CPF digitado decide que é pessoa física) */
+  aoMudar?: (valor: string) => Record<string, string>;
   /** Colunas no grid de 6 (celular sempre ocupa a linha toda). */
   colunas?: 2 | 3 | 4 | 6;
   maxLength?: number;
@@ -575,7 +579,7 @@ function MiniCadastro({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
-  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v }));
+  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v, ...campos.find((c) => c.nome === k)?.aoMudar?.(v) }));
 
   async function preencherPeloCep(cepBruto: string) {
     const digitos = cepBruto.replace(/\D/g, "");
@@ -649,9 +653,13 @@ function MiniCadastro({
           {campos.map((c, i) => {
             // Campo com consulta: o botão e a frase não podem ficar dentro do <label> (entrariam no nome do
             // campo para o leitor de tela). A caixa vira <div> e o rótulo aponta para o campo pelo id.
-            const comConsulta = !!c.consulta && c.consulta.disponivel?.(valores) !== false;
+            // A forma não muda quando o botão some (CPF no lugar do CNPJ): trocar a caixa tiraria o foco de quem digita.
+            const comConsulta = !!c.consulta;
+            const comBotao = comConsulta && c.consulta!.disponivel?.(valores) !== false;
             const id = `${idBase}-${c.nome}`;
-            const Caixa = comConsulta ? "div" : "label";
+            const escolha = c.tipo === "escolha";
+            const Caixa = comConsulta || escolha ? "div" : "label";
+            const decidido = escolha ? c.decidido?.(valores) ?? null : null;
             const titulo = (
               <>
                 {c.label}{c.obrigatorio && <span className="text-atrasado"> *</span>}
@@ -663,8 +671,26 @@ function MiniCadastro({
             <Caixa key={c.nome} className={cn("block", COLS[c.colunas ?? 6])}>
               {comConsulta
                 ? <label htmlFor={id} className="block text-xs font-medium text-ink mb-1">{titulo}</label>
-                : <span className="block text-xs font-medium text-ink mb-1">{titulo}</span>}
-              {c.tipo === "select" ? (
+                : <span id={escolha ? id : undefined} className="block text-xs font-medium text-ink mb-1">{titulo}</span>}
+              {escolha ? (
+                <div role="radiogroup" aria-labelledby={id} title={decidido ?? undefined} data-escolha={c.nome}
+                  className={cn("grid h-11 auto-cols-fr grid-flow-col overflow-hidden rounded-lg border bg-white sm:h-[42px]", faltando.has(c.nome) ? "border-atrasado/40" : "border-surface-campo")}>
+                  {(c.opcoes ?? []).map((o, n) => {
+                    const ativa = valores[c.nome] === o.value;
+                    const travada = !!decidido && !ativa;
+                    return (
+                      <label key={o.value}
+                        className={cn("flex items-center justify-center px-2 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-acento/40",
+                          n > 0 && "border-l border-surface-border",
+                          ativa ? "bg-acento text-white" : "text-ink hover:bg-surface-alt",
+                          travada ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
+                        <input type="radio" name={id} value={o.value} className="sr-only" checked={ativa} disabled={travada} onChange={() => set(c.nome, o.value)} />
+                        {o.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : c.tipo === "select" ? (
                 <select value={valores[c.nome] ?? ""} onChange={(e) => set(c.nome, e.target.value)} className={cn(inputCls, faltando.has(c.nome) && "border-atrasado/40")}>
                   {!c.obrigatorio || !(valores[c.nome]) ? <option value="">{c.placeholder ?? "Selecione"}</option> : null}
                   {(c.opcoes ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -705,11 +731,11 @@ function MiniCadastro({
                 return (
                   <div className="flex gap-2">
                     {entrada}
-                    <button type="button" onClick={() => void consultar(c)} disabled={!!consultando || !pronto} data-consultar={c.nome}
+                    {comBotao && <button type="button" onClick={() => void consultar(c)} disabled={!!consultando || !pronto} data-consultar={c.nome}
                       title={pronto ? `Consultar: ${c.consulta.origem.toLowerCase()}` : "Preencha o campo para consultar"}
                       className="shrink-0 inline-flex items-center gap-1.5 px-3 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt disabled:opacity-50 disabled:hover:bg-transparent">
                       {consultando === c.nome ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Search className="w-4 h-4" aria-hidden />} Consultar
-                    </button>
+                    </button>}
                   </div>
                 );
               })()}

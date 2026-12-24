@@ -751,7 +751,7 @@ describe("CNPJ no cadastro rápido de cliente — na tela", () => {
     expect(consultar()!.disabled).toBe(true);
     await digitar(campo("CPF / CNPJ"), "45.723.174/0001-10");
     expect(consultar()!.disabled).toBe(false);
-    await escolher($("select", modal()), "FISICA");
+    await digitar(campo("CPF / CNPJ"), "529.982.247-25"); // o CPF decide que é pessoa física
     expect(consultar()).toBeNull();
     expect(consultas()).toEqual([]);
   });
