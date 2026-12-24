@@ -36,6 +36,7 @@ export interface PropostaDocumentoProps {
     dataFimContrato?: Date | string | null;
     condicaoPagamento?: string | null;
     diaFaturamento?: number | null;
+    diaVencimentoContrato?: number | null;
     exigePcAntesNf?: boolean;
     artNumero?: string | null;
     termoReferencia?: string | null;
@@ -114,6 +115,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
     ["Dia de execução", o.diaExecucao ? `Dia ${o.diaExecucao}` : null],
     ["Condição de pagamento", o.condicaoPagamento?.trim()],
     ["Dia de faturamento", rotuloDiaCurto(o.diaFaturamento)],
+    ["Dia do vencimento", rotuloDiaCurto(o.diaVencimentoContrato)],
     ["Pedido de compra", o.exigePcAntesNf ? "Necessário antes da emissão da nota fiscal" : null],
     ["Responsável técnico", responsavelTecnico ? rotuloRt(responsavelTecnico) : null],
     ["ART nº", o.artNumero?.trim()],

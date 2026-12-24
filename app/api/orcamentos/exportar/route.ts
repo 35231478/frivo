@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { NextRequest } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
     // sempre em R$: o orçamento antigo guarda o desconto em %
     numero(valorDesconto(Number(o.totalServicos) + Number(o.totalProdutos), o.desconto, o.tipoDesconto)),
     numero(o.valorIss),
-    numero(o.totalGeral),
+    numero(valorDaNegociacao(o)),
     o.validadeEm ? formatarData(o.validadeEm) : "—",
     formatarData(o.criadoEm),
     o.criadoPor.nome,

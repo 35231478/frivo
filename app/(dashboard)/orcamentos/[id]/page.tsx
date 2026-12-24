@@ -1,4 +1,5 @@
 import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
+import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -214,7 +215,7 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} /></Campo>
-            <Campo rotulo="Total"><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(Number(orcamento.totalGeral))}</strong></Campo>
+            <Campo rotulo={valeOValorMensal(orcamento) ? "Valor mensal" : "Total"}><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(valorDaNegociacao(orcamento))}</strong></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
             <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)}</span></Campo>

@@ -1,0 +1,47 @@
+/** A proposta de contrato sem itens vale pelo valor mensal em todo lugar que mostra um número só; e os itens no contrato. */
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { itensDaPropostaNoContrato } from "@/lib/contratos/itens-do-orcamento";
+import { historicoDeOrcamentos } from "@/lib/portal/orcamentos-portal";
+import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
+
+describe("o valor da negociação", () => {
+  it("proposta sem itens: o valor mensal; com itens: o total; orçamento comum: sempre o total", () => {
+    expect(valorDaNegociacao({ tipo: "PROPOSTA_CONTRATO", totalGeral: "0", valorMensal: "1850.00" })).toBe(1850);
+    expect(valorDaNegociacao({ tipo: "PROPOSTA_CONTRATO", totalGeral: 2000, valorMensal: 1850 })).toBe(2000);
+    expect(valorDaNegociacao({ tipo: "COMUM", totalGeral: 0, valorMensal: 1850 })).toBe(0);
+    expect(valorDaNegociacao({ tipo: "PROPOSTA_CONTRATO", totalGeral: 0, valorMensal: null })).toBe(0);
+    expect(valeOValorMensal({ tipo: "PROPOSTA_CONTRATO", totalGeral: 0, valorMensal: 1850 })).toBe(true);
+    expect(valeOValorMensal({ tipo: "PROPOSTA_CONTRATO", totalGeral: 2000, valorMensal: 1850 })).toBe(false);
+  });
+  it("no portal, a lista do cliente mostra o valor mensal", () => {
+    const o = {
+      id: "o1", codigo: "ORC-1", nome: "Manutenção", tipo: "PROPOSTA_CONTRATO", status: "ENVIADO", totalGeral: 0, valorMensal: 1850, validadeEm: null, tokenPublico: "t",
+      enviadoEm: new Date("2027-01-05T12:00:00Z"), visualizadoEm: null, assinadoEm: null, assinadoPor: null, recusadoEm: null, recusadoPor: null, recusaMotivo: null,
+      criadoEm: new Date("2027-01-05T12:00:00Z"), unidade: null,
+    };
+    expect(historicoDeOrcamentos([o] as never, new Date("2027-01-06T12:00:00Z")).enviados.map((l) => l.valor)).toEqual([1850]);
+  });
+  it("o documento diz o dia do vencimento combinado", () => {
+    const html = renderToStaticMarkup(createElement(PropostaDocumento, {
+      orcamento: { codigo: "ORC-1", nome: "Manutenção", status: "ENVIADO", criadoEm: "2027-01-05", valorMensal: 1850, frequenciaContrato: "MENSAL", diaFaturamento: 5, diaVencimentoContrato: 15, servicos: [] },
+      empresa: { nome: "Clima Teste", cnpj: "11111111000111" }, cliente: { nome: "Condomínio Fictício", cpfCnpj: null },
+    } as never));
+    expect(html).toMatch(/Dia do vencimento[\s\S]*?Dia 15/);
+  });
+});
+
+describe("os itens da proposta no contrato", () => {
+  const linha = { servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500, valorTotal: 1000 };
+  const o = { codigo: "ORC-1", totalGeral: 1000, valorMensal: 1000, servicos: [linha], produtos: [], despesas: [] };
+  it("somam o valor da cobrança: vão com o serviço e a quantidade", () => {
+    expect(itensDaPropostaNoContrato(o)).toEqual([{ servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500 }]);
+  });
+  it("outro valor mensal, desconto ou sem itens: fica o item único", () => {
+    expect(itensDaPropostaNoContrato({ ...o, valorMensal: 900 })).toBeNull();
+    expect(itensDaPropostaNoContrato({ ...o, totalGeral: 900, valorMensal: 900 })).toBeNull();
+    expect(itensDaPropostaNoContrato({ ...o, totalGeral: 0, servicos: [] })).toBeNull();
+  });
+});
