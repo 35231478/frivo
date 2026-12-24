@@ -398,4 +398,101 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect((await pedido("pcF")).status).toBe("CANCELADO");
     expect(await valores("pcF")).toEqual([["Filtro secador", 20]]);
   });
+
+  describe("excluir a compra com nota (653)", () => {
+    const excluir = (id: string) => chamar("exclusao/[tipo]/[id]", "DELETE", undefined, { tipo: "pedido-compra", id });
+    const previa = async (id: string) => (await chamar("exclusao/[tipo]/[id]", "GET", undefined, { tipo: "pedido-compra", id })).json;
+    const saldo = async () => Number((await prisma.produto.findUniqueOrThrow({ where: { id: "pCap" } })).saldo);
+    const contasDa = (notaCompraId: string) => prisma.contaPagar.findMany({ where: { notaCompraId }, orderBy: { criadoEm: "asc" } });
+    let k = 0;
+    /** Uma compra de 2 capacitores lançada pela nota */
+    async function comprada() {
+      const id = `pcX${++k}`;
+      await prisma.pedidoCompraInterno.create({ data: { id, empresaId: "e1", numero: `PCI-2026-01${String(k).padStart(2, "0")}`, solicitanteId: "uSol", fornecedorId: "fFrig", status: "SOLICITADO", criadoEm: D("2026-10-07"),
+        itens: { create: [{ produtoId: "pCap", descricao: "Capacitor", quantidade: 2, unidade: "un" }] } } });
+      const n = await nota([{ produtoId: "pCap", descricao: "CAPACITOR", quantidade: 2, valorUnitario: 30 }]);
+      expect((await lancar(n, { pedidoCompraId: id })).status).toBe(201);
+      const [conta] = await contasDa(n);
+      expect(conta.pedidoCompraId).toBe(id);
+      return { id, n, conta };
+    }
+
+    it("leva a entrada no estoque e a conta em aberto; a nota volta a ficar por lançar e lança de novo sem dobrar", async () => {
+      const antes = await saldo();
+      const { id, n, conta } = await comprada();
+      expect(await saldo()).toBe(antes + 2);
+      expect((await previa(id)).leva).toMatch(/^a entrada no estoque e as contas a pagar da NF \d+/);
+      logar(COMPRAS_VER, "uSol");
+      expect((await excluir(id)).status).not.toBe(200);
+      logar();
+      expect(await excluir(id)).toEqual({ status: 200, json: { ok: true } });
+      expect(await pedido(id)).toBeNull();
+      expect(await saldo()).toBe(antes);
+      const depois = await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } });
+      expect([depois.status, depois.pedidoCompraId]).toEqual(["CANCELADO", null]);
+      const solta = await prisma.notaCompra.findUniqueOrThrow({ where: { id: n }, include: { vinculosPedido: true } });
+      expect([solta.status, solta.lancadaEm, solta.pedidoCompraId, solta.vinculosPedido]).toEqual(["CONCILIADA", null, null, []]);
+      const { impactoDescarteNota } = await import("@/lib/compras/notas");
+      expect((await impactoDescarteNota("e1", n))!.bloqueio).toBeNull();
+      const { reabrirContaPagar } = await import("@/lib/financeiro/reabrir-server");
+      await expect(reabrirContaPagar({ empresaId: "e1", id: conta.id, usuarioId: "uAdm" })).rejects.toThrow(/não está lançada/);
+      // Lança de novo, liga a outra compra e exclui outra vez: o razão com o vaivém antigo não confunde
+      const outra = `pcY${k}`;
+      await prisma.pedidoCompraInterno.create({ data: { id: outra, empresaId: "e1", numero: `PCI-2026-02${k}`, solicitanteId: "uSol", fornecedorId: "fFrig", status: "SOLICITADO", criadoEm: D("2026-10-07"),
+        itens: { create: [{ produtoId: "pCap", descricao: "Capacitor", quantidade: 2, unidade: "un" }] } } });
+      expect((await lancar(n, { pedidoCompraId: outra })).status).toBe(201);
+      expect(await saldo()).toBe(antes + 2);
+      expect((await contasDa(n)).map((c: any) => c.status)).toEqual(["CANCELADO", "PENDENTE"]);
+      expect((await excluir(outra)).status).toBe(200);
+      expect(await saldo()).toBe(antes);
+    });
+
+    it("conta paga, em parte paga ou conciliada não sai, e nada muda", async () => {
+      const { id, n, conta } = await comprada();
+      const antes = await saldo();
+      const recusa = async (motivo: RegExp) => {
+        const r = await excluir(id);
+        expect([r.status, r.json.erro]).toEqual([409, expect.stringMatching(motivo)]);
+        expect(await previa(id)).toEqual({ podeExcluir: false, motivo: r.json.erro });
+        expect([await saldo(), (await prisma.notaCompra.findUniqueOrThrow({ where: { id: n } })).status, (await pedido(id)).status]).toEqual([antes, "LANCADA", "CONCLUIDO"]);
+      };
+      const banco = await prisma.contaBancaria.create({ data: { empresaId: "e1", nome: "Banco" } });
+      const pg = await prisma.pagamentoContaPagar.create({ data: { contaPagarId: conta.id, valor: 10, dataPagamento: D("2026-10-21"), formaPagamento: "PIX" } });
+      await prisma.contaPagar.update({ where: { id: conta.id }, data: { valorPago: 10, saldoRestante: 50, status: "PAGO_PARCIAL" } });
+      await recusa(/tem pagamento/);
+      const imp = await prisma.extratoImportacao.create({ data: { empresaId: "e1", contaBancariaId: banco.id, arquivoNome: "x.ofx" } });
+      const extrato = await prisma.extratoItem.create({ data: { empresaId: "e1", contaBancariaId: banco.id, importacaoId: imp.id, data: D("2026-10-21"), valor: -10, descricao: "PIX", idBanco: "x1" } });
+      await prisma.conciliacao.create({ data: { empresaId: "e1", extratoItemId: extrato.id, pagamentoId: pg.id } });
+      await recusa(/está conciliada com o extrato do banco/);
+      expect(Number((await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } })).valorPago)).toBe(10);
+    });
+
+    it("mercadoria já devolvida ou nota que também atende outra compra: diz o motivo", async () => {
+      const a = await comprada();
+      const { movimentar } = await import("@/lib/estoque/servidor");
+      await prisma.$transaction((tx: any) => movimentar({ empresaId: "e1", produtoId: "pCap", operacao: "DEVOLUCAO_COMPRA", valor: 1, usuarioId: "uAdm", custoUnitario: 30, refId: a.n, bloquearNegativo: false }, tx));
+      expect((await excluir(a.id)).json.erro).toMatch(/já foi devolvida ao fornecedor/);
+      const b = await comprada();
+      const [itemNota] = await prisma.notaCompraItem.findMany({ where: { notaId: b.n } });
+      const outra = await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-2026-0190", solicitanteId: "uSol", itens: { create: [{ descricao: "Capacitor", quantidade: 1, unidade: "un" }] } }, include: { itens: true } });
+      await prisma.pedidoCompraVinculo.create({ data: { empresaId: "e1", pedidoId: outra.id, pedidoItemId: outra.itens[0].id, notaId: b.n, notaItemId: itemNota.id, quantidade: 1, valorUnitario: 30 } });
+      expect((await excluir(b.id)).json.erro).toMatch(/também atende a compra PCI-2026-0190/);
+    });
+
+    it("desvincular solta a conta da nota: a compra sai sem levar a nota lançada", async () => {
+      const { id, n, conta } = await comprada();
+      const antes = await saldo();
+      expect((await desvincular(n, id)).status).toBe(200);
+      expect((await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } })).pedidoCompraId).toBeNull();
+      expect(await previa(id)).toEqual({ podeExcluir: true, motivo: null });
+      expect((await excluir(id)).status).toBe(200);
+      expect([await saldo(), (await prisma.notaCompra.findUniqueOrThrow({ where: { id: n } })).status, (await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } })).status]).toEqual([antes, "LANCADA", "PENDENTE"]);
+    });
+
+    it("a conta lançada à mão para a compra continua segurando a exclusão", async () => {
+      const p = await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-2026-0191", solicitanteId: "uSol" } });
+      await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-MAO", fornecedor: "X", descricao: "x", valorTotal: 1, saldoRestante: 1, pedidoCompraId: p.id } });
+      expect((await excluir(p.id)).json.erro).toMatch(/^Em uso: 1 conta a pagar/);
+    });
+  });
 });

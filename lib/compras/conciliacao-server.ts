@@ -243,6 +243,8 @@ export async function desvincularNota(tx: Tx, p: { empresaId: string; usuarioId:
   // A NF aponta para outro pedido que ainda tenha vínculo com ela (ou para nenhum)
   const outro = await tx.pedidoCompraVinculo.findFirst({ where: { notaId: p.notaId }, select: { pedidoId: true } });
   await tx.notaCompra.updateMany({ where: { id: p.notaId, pedidoCompraId: p.pedidoId }, data: { pedidoCompraId: outro?.pedidoId ?? null } });
+  // As contas da nota deixam de ser desta compra: a compra lançada pela nota se solta dela de vez
+  await tx.contaPagar.updateMany({ where: { empresaId: p.empresaId, notaCompraId: p.notaId, pedidoCompraId: p.pedidoId }, data: { pedidoCompraId: outro?.pedidoId ?? null } });
 
   const itens = [...anteriores.keys()].map((id) => {
     const doItem = vs.filter((v) => v.pedidoItemId === id);
