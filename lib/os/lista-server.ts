@@ -36,7 +36,7 @@ import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
 import { temposDasVisitas, ultimaVisita } from "@/lib/os/tempos-lista";
 import { totaisDaOs } from "@/lib/relatorio-os/totais";
-import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
+import { ordenarPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
@@ -61,9 +61,20 @@ export const SORT_ORDENS: Record<string, (dir: "asc" | "desc") => Prisma.OrdemSe
 
 /** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo): os ids, já na ordem, de todas as OS do filtro */
 export const SORT_TIPO = "tipo";
-async function idsNaOrdemDoTipo(where: Prisma.OrdemServicoWhereInput, dir: "asc" | "desc"): Promise<string[]> {
-  const todas = await prisma.ordemServico.findMany({ where, select: { id: true, criadoEm: true, atividades: { select: { tipoOs: { select: { nome: true } } } } } });
-  return todas.map((o) => ({ id: o.id, criadoEm: o.criadoEm, tipos: tiposDaOs(o.atividades.map((a) => a.tipoOs?.nome)) })).sort(compararPorTipo(dir)).map((o) => o.id);
+export async function idsNaOrdemDoTipo(empresaId: string, where: Prisma.OrdemServicoWhereInput, dir: "asc" | "desc"): Promise<string[]> {
+  // Três leituras simples no lugar de uma com as atividades dentro de cada OS: com 30 mil OS, montar a árvore levava 1,5 s
+  const [todas, atividades, tipos] = await Promise.all([
+    prisma.ordemServico.findMany({ where, select: { id: true, criadoEm: true } }),
+    prisma.atividadeOs.findMany({ where: { tipoOsId: { not: null }, ordemServico: where }, select: { ordemServicoId: true, tipoOsId: true } }),
+    prisma.tipoOs.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+  ]);
+  const nome = new Map(tipos.map((t) => [t.id, t.nome]));
+  const daOs = new Map<string, string[]>();
+  for (const a of atividades) {
+    const n = nome.get(a.tipoOsId!), ja = daOs.get(a.ordemServicoId);
+    if (n) { if (ja) ja.push(n); else daOs.set(a.ordemServicoId, [n]); }
+  }
+  return ordenarPorTipo(todas.map((o) => ({ ...o, tipos: tiposDaOs(daOs.get(o.id) ?? []) })), dir).map((o) => o.id);
 }
 
 const porId = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]));
@@ -82,7 +93,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = async (p: number) => {
     if (!porTipo) return prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
     const { skip, take } = janela(p, porPagina);
-    const ids = (await idsNaOrdemDoTipo(where, dir)).slice(skip, skip + take);
+    const ids = (await idsNaOrdemDoTipo(empresaId, where, dir)).slice(skip, skip + take);
     const osDaPagina = porId(await prisma.ordemServico.findMany({ where: { id: { in: ids }, empresaId } }));
     return ids.map((id) => osDaPagina.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
   };
