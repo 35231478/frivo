@@ -1,5 +1,5 @@
 /**
- * Biblioteca de formulários de climatização: 7 equipamentos x 8 serviços.
+ * Biblioteca de formulários de climatização: 7 equipamentos x 9 serviços.
  * O modelo é só código: a empresa importa e recebe um formulário NOVO dela (perguntas e condições com ids próprios).
  * Mudar um modelo aqui (e subir a `versao` do equipamento) nunca muda a cópia: a importação não guarda ligação, só o
  * registro de onde veio (formulario_templates.origem_biblioteca).
@@ -7,6 +7,7 @@
 import { CASSETE, PISO_TETO, SPLIT } from "./splits";
 import { CHILLER, SPLITAO, VRF } from "./centrais";
 import { CAMARA_FRIA } from "./camara";
+import { testeDaInstalacao } from "./comum";
 import type { DefinicaoEquipamento } from "./definicao";
 import { daRotina, montar, type EquipamentoId, type ModeloBiblioteca, type P, type ServicoId } from "./tipos";
 import type { FonteId } from "./fontes";
@@ -27,6 +28,7 @@ export const SERVICOS: readonly Servico[] = [
   { id: "higienizacao", nome: "Higienização", descricao: "Limpeza completa, com fotos de antes e depois", de: (d) => [d.higienizacao, d.fontesHigienizacao] },
   { id: "corretiva", nome: "Corretiva", descricao: "Defeito, causa, reparo e medições finais", de: (d) => [d.corretiva, d.fontesCorretiva] },
   { id: "instalacao", nome: "Instalação com start-up", descricao: "Montagem, testes, partida e entrega", de: (d) => [d.instalacao, d.fontesInstalacao] },
+  { id: "teste", nome: "Teste de pressão e vácuo", descricao: "Estanqueidade, vácuo e fotos dos instrumentos", de: (d) => [testeDaInstalacao(d.instalacao), d.fontesInstalacao] },
   { id: "vistoria", nome: "Vistoria técnica", descricao: "Identificação, estado e recomendação", de: (d) => [d.vistoria, d.fontesVistoria] },
 ];
 
