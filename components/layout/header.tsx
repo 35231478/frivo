@@ -16,7 +16,8 @@ import { pode } from "@/lib/permissoes";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
-import { EVENTO_SINO, rotuloDoSino } from "@/lib/ui/sino";
+import { EVENTO_NAO_LIDAS, EVENTO_SINO, SINO_A_VISTA_MS, horaDeRelerSino, rotuloDoSino } from "@/lib/ui/sino";
+import { useLerAoAbrir } from "@/components/notificacoes/use-ler-ao-abrir";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
 import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
@@ -290,23 +291,31 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
     },
   });
 
-  // Carrega os alertas uma vez ao montar e revalida por polling (2 min).
+  // Carrega os alertas uma vez ao montar e relê de minuto em minuto (escondida, a cada 5) e ao voltar para a aba.
   // Antes isso rodava a cada troca de rota ([pathname]), o que disparava ~16
   // queries + 2 updateMany no /api/alertas em toda navegação de menu.
   useEffect(() => {
-    let ativo = true;
-    const carregar = () =>
-      marcando.current.then(() => fetch("/api/alertas"))
+    let ativo = true, lidoEm = Date.now();
+    const carregar = () => {
+      lidoEm = Date.now();
+      return marcando.current.then(() => fetch("/api/alertas"))
         .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); } })
+        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); window.dispatchEvent(new CustomEvent(EVENTO_NAO_LIDAS, { detail: Number(d?.notificacoes) || 0 })); } })
         .catch(() => { if (ativo) setSinoFalhou(true); });
-    carregar();
-    const intervalo = setInterval(carregar, 120000);
+    };
+    const conferir = (voltou = false) => { if (horaDeRelerSino(Date.now() - lidoEm, document.visibilityState === "visible", voltou)) void carregar(); };
+    const aoVoltar = () => { if (document.visibilityState === "visible") conferir(true); };
+    void carregar();
+    const intervalo = setInterval(() => conferir(), SINO_A_VISTA_MS);
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("online", aoVoltar);
     // Uma tela acabou de dar um aviso por visto (ex.: abriu a OS que o cliente confirmou): o sino relê já
     window.addEventListener(EVENTO_SINO, carregar);
     return () => {
       ativo = false;
       clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("online", aoVoltar);
       window.removeEventListener(EVENTO_SINO, carregar);
     };
   }, []);
@@ -322,6 +331,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   const total = alertas?.total ?? 0;
   // O número do sino é o das notificações por ler; pendência sem notificação nova acende só o ponto
   const naoLidas = alertas?.notificacoes ?? 0;
+  useLerAoAbrir(pathname, naoLidas);
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
   const itensDoSino = Children.toArray((
