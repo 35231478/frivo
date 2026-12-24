@@ -89,7 +89,7 @@ function ListaMarcar({ def, valor, aoMudar }: { def: ChipDef; valor: string; aoM
 }
 
 /**
- * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, Mais ações (Exportar e Imprimir), Nova venda
+ * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, Imprimir, Mais ações, Nova venda
  * de produto, Nova venda de serviço e Novo orçamento. Embaixo, a linha dos filtros como no Conta Azul: Período, Pesquisar, Tipo de negociação e Mais filtros
  * (Tipo só com proposta de contrato). Depois, as etiquetas dos filtros aplicados, os atalhos inclusive (quadro do período,
  * Aguardando pedido, links do sino e das pendências). Os totais ficam nos quadros (QuadrosOrcamentos).
@@ -156,7 +156,8 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
     <div className="space-y-3" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
-        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir, situacao]} soCelular={podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
+        filtros={<BotoesTopo botoes={[imprimir]} />}
+        maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, situacao]} soCelular={[...(podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []), imprimir]} />}
         novo={podeCriar ? (podeVender ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />
