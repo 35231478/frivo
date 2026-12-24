@@ -37,3 +37,5 @@ A regra do prazo não mudou: 7 dias, contados do fim do teste para quem assina d
   `components/layout/header.tsx`, fora do alcance desta frente.
 - Quem assina mais de 7 dias depois do fim do teste só volta a gravar quando paga a primeira fatura. É a regra atual.
 - A fatura em atraso avisa na tela. Por e-mail, quem avisa é o Asaas, conforme as notificações da conta dele.
+- Em somente leitura, a entrada abre na Agenda, e não no Início com os Primeiros passos. É a tela inicial padrão: os
+  Primeiros passos só abrem para quem pode configurar, e em somente leitura ninguém configura.
