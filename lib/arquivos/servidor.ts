@@ -81,7 +81,8 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     // Licitações, fase 1: o arquivo do documento da empresa (o anterior, já renovado, continua guardado na própria linha)
     prisma.documentoEmpresa.count({ where: { chaveArquivo: chave } }),
     // Licitações, fase 1: o PDF do edital no cartão
-    prisma.licitacao.count({ where: { chaveArquivo: chave } }),
+    // (e o termo aditivo ou a apostila do contrato público)
+    Promise.all([prisma.licitacao.count({ where: { chaveArquivo: chave } }), prisma.contratoAditivo.count({ where: { chaveArquivo: chave } })]).then(([a, b]) => a + b),
     // Frivo IA, Fase 3: o documento do "Elaborar com a IA" no orçamento
     prisma.orcamentoIaDocumento.count({ where: { chaveArquivo: chave } }),
     // Importações: o arquivo da fila (o mesmo vira o anexo da conta a pagar). Antes do SQL rodar, a tabela não existe

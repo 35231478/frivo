@@ -141,6 +141,15 @@ describe("falha no meio: nem arquivo órfão nem linha sem arquivo", () => {
     expect(m.arquivos.has(g.chave)).toBe(true);
   });
 
+  it("Contrato público: o termo aditivo é um tipo nosso, e a linha dele também segura o arquivo", async () => {
+    const m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const g = await guardar("emp_1", "contrato-publico", bytes(), "application/pdf");
+    if (!g.ok) throw new Error("esperava ok");
+    expect(chaveDaEmpresa(g.chave, "emp_1")).toBe(true);
+    vi.mocked(prisma.contratoAditivo.count).mockResolvedValueOnce(1);
+    expect(await apagarNuncaReferenciado(g.chave)).toBe(false);
+    expect(m.arquivos.has(g.chave)).toBe(true);
+  });
   it("Importações: o documento da fila também segura o arquivo", async () => {
     const m = armazenamentoEmMemoria(); definirArmazenamento(m);
     const g = await guardar("emp_1", "conta-pagar-anexo", bytes(), "application/pdf");
