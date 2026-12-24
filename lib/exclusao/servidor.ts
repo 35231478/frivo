@@ -6,6 +6,8 @@ import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server"
 import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
 import { desfazerRecebimentos, ErroRecebimento, recebimentosValendo } from "@/lib/compras/recebimento-server";
 import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
+import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
+import { ErroConta } from "@/lib/financeiro/erro-conta";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { TIPOS_EXCLUIVEIS, type PreviaExclusao, type TipoExcluivel } from "@/lib/exclusao/tipos";
 
@@ -41,22 +43,42 @@ const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
 const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
   recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
 
+/**
+ * As cobranças do contrato que ninguém usou ainda: previstas (nascem ao salvar) ou canceladas, sem nada recebido, sem
+ * fatura, sem nota, sem boleto e sem aviso enviado. Saem com o contrato, como no Conta Azul; qualquer outra segura a exclusão.
+ */
+const SO_PREVISTA = {
+  status: { in: ["PREVISTO", "CANCELADO"] }, valorRecebido: 0, medicaoId: null, boletoEmitidoEm: null, boletoPedidoSituacao: null, notificacaoEnviadaEm: null,
+  notasFiscais: { none: {} },
+} satisfies Prisma.ContaReceberWhereInput;
+
 const DEFS: Record<TipoExcluivel, Def> = {
   contrato: {
     modelo: "Contrato", tabela: "contratos", nome: texto("numero"),
-    partes: ["ContratoItem", "ContratoRecorrenciaLocal", "ContratoPrazoAtendimento", "ContratoHistoricoStatus", "ContratoUnidade"],
+    partes: ["ContratoItem", "ContratoRecorrenciaLocal", "ContratoPrazoAtendimento", "ContratoHistoricoStatus", "ContratoUnidade", "ContaReceber"],
+    extras: [{ modelo: "ContaReceber", where: (id) => ({ contratoId: id, excluidaEm: null, NOT: SO_PREVISTA }) }],
     trava: (r) => (r.origemOrcamentoId ? "Contrato gerado por um orçamento aprovado: cancele." : null),
+    leva: async (r, tx) => ((await tx.contaReceber.count({ where: { contratoId: r.id, excluidaEm: null } })) ? "as cobranças previstas" : null),
+    antes: async (id, tx, ator) => {
+      const { numero } = await tx.contrato.findUniqueOrThrow({ where: { id }, select: { numero: true } });
+      const contas = await tx.contaReceber.findMany({
+        where: { contratoId: id, empresaId: ator.empresaId, excluidaEm: null },
+        select: { id: true, numero: true, valor: true, status: true, canceladaEm: true, motivoCancelamento: true },
+      });
+      for (const conta of contas) await excluirContaReceber(tx, { empresaId: ator.empresaId, usuarioId: ator.id, conta, justificativa: `Contrato ${numero} excluído` });
+    },
   },
   orcamento: {
     modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"),
     partes: ["OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
       "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa", "OrcamentoMaterial", "OrcamentoMarcadorVinculo"],
     soltos: [["PedidoClienteLembrete", "orcamentoId"]],
-    extras: [{ modelo: "OrcamentoEvento", where: (id) => ({ orcamentoId: id, tipo: { startsWith: "ENVIADO" } }) }],
+    // Como no Conta Azul, o enviado, o visualizado, o recusado e o cancelado saem. O aprovado tem o aceite do cliente: fica
     trava: (r) => {
       if (r.pedidoClienteId) return "Orçamento com pedido do cliente: cancele.";
-      return r.status !== "RASCUNHO" || r.enviadoEm || r.visualizadoEm ? "Só o rascunho que nunca foi enviado se exclui: cancele." : null;
+      return r.status === "APROVADO" || r.status === "CONVERTIDA" || r.assinadoEm ? "Orçamento aprovado não se exclui: cancele." : null;
     },
+    leva: (r) => Promise.resolve(r.enviadoEm || r.visualizadoEm ? "o link que o cliente recebeu" : null),
   },
   obra: {
     modelo: "Projeto", tabela: "projetos", nome: texto("numero"),
@@ -189,7 +211,7 @@ export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: Ato
     }, { timeout: 20_000 });
   } catch (e) {
     // A conta paga ou a devolução feita impedem desfazer: o motivo vem pronto
-    if (e instanceof ErroRecebimento || e instanceof ErroMesFechado) return { ok: false, status: e.status, erro: e.message };
+    if (e instanceof ErroRecebimento || e instanceof ErroMesFechado || e instanceof ErroConta) return { ok: false, status: e.status, erro: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(e.code))
       return { ok: false, status: 409, erro: `Em uso. Para tirar da rotina, ${TIPOS_EXCLUIVEIS[tipo].saida}.` };
     throw e;
