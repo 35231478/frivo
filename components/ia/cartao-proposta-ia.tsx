@@ -215,13 +215,16 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
 
       {d?.situacao === "feita" ? (
         <>
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-ok-texto" data-proposta-feita>
-          <Check className="w-4 h-4 shrink-0" aria-hidden /><span data-feito-texto>{d.feito.texto}</span>
-          {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}
-          {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
-            <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
-          )}
-        </p>
+        <div className="mt-3 flex items-start gap-1.5 text-ok-texto" data-proposta-feita>
+          <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
+            <span data-feito-texto>{d.feito.texto}</span>
+            {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}
+            {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
+              <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
+            )}
+          </p>
+        </div>
         <DesfazerDoCartao feito={d.feito} aoDesfazer={(desfeito) => aoMudar({ situacao: "feita", feito: { ...d.feito, desfazer: undefined, desfeito } })} />
         </>
       ) : d?.situacao === "cancelada" ? (
