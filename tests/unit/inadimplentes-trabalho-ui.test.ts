@@ -98,6 +98,12 @@ describe("Inadimplentes: as abas", () => {
     expect($("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/inadimplentes?aba=resolvidas&formato=xlsx");
   });
 
+  it("o e-mail que voltou aparece na parcela, e só nela", async () => {
+    await montar({ analise: analisarInadimplentes([conta("cr-1", { emailDevolvido: true }), conta("cr-2", {})], AGORA) });
+    if (!$("[data-parcela-vencida]")) await clicar($("[data-abrir-cliente]"));
+    expect($$("[data-email-devolvido]").map((e) => [e.closest("[data-parcela-vencida]")!.getAttribute("data-parcela-vencida"), txt(e)])).toEqual([["cr-1", "E-mail devolvido"]]);
+  });
+
   it("sem nada em andamento nem resolvido: os avisos de cada aba", async () => {
     await montar({ analise: analisarInadimplentes([conta("cr-1", {})], AGORA), resolvidas: [] });
     await clicar($("[data-aba=andamento]"));
@@ -305,6 +311,36 @@ describe("Inadimplentes: as ações", () => {
     const modal = $$('[role="dialog"]').at(-1)!;
     expect(txt(modal)).toContain("Renegociar — Alfa Hospital");
     expect([...modal.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => c.checked)).toEqual([true, false]);
+  });
+
+  it("Marcar como perda as contas marcadas: uma chamada por conta; a do boleto emitido fica de fora, com o motivo", async () => {
+    const chamadas: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { chamadas.push([url, init?.method, init?.body]); return new Response("{}", { status: 200 }); }));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", {}), conta("cr-2", { boletoStatus: "EMITIDO" }), conta("cr-5", { valorRecebido: 400 })], AGORA) });
+    const botao = () => $<HTMLButtonElement>('[data-perda-marcadas="a"]')!;
+    expect(botao().disabled).toBe(true);
+    await clicar($("[data-marcar-cliente=a]"));
+    await clicar(botao());
+    // 1.000,00 da cr-1 e os 600,00 que faltam da cr-5
+    expect(txt($("[data-texto-perda-lote]"))).toContain("2 contas: R$ 1.600,00 saem do a receber e passam a perda.");
+    expect(txt($("[data-ficam-de-fora]"))).toContain("1 conta não mudou:CR-2 · ");
+    await clicar($("[data-confirmar-perda-lote]"));
+    await esperar();
+    expect(semPreferencias(chamadas).map(([u, m]: any) => [u, m]).sort()).toEqual([["/api/contas-receber/cr-1/perda", "POST"], ["/api/contas-receber/cr-5/perda", "POST"]]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect($("[data-perda-em-lote]")).toBeNull();
+  });
+
+  it("Marcar como perda com recusa: a recusada fica na janela com o motivo; as outras viram perda", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("cr-5") ? new Response(JSON.stringify({ erro: "Novembro de 2026 está fechado." }), { status: 409 }) : new Response("{}", { status: 200 }))));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", {}), conta("cr-5", {})], AGORA) });
+    await clicar($("[data-marcar-cliente=a]"));
+    await clicar($('[data-perda-marcadas="a"]'));
+    await clicar($("[data-confirmar-perda-lote]"));
+    await esperar();
+    expect(txt($("[data-ficam-de-fora]"))).toBe("1 conta não mudou:CR-5 · Novembro de 2026 está fechado.");
+    expect($("[data-confirmar-perda-lote]")).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("a conta escondida pela faixa não entra na seleção", async () => {

@@ -11,6 +11,7 @@
 import { TAMANHO_MAX_PEDIDO } from "@/lib/pedido-cliente/arquivo";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
+import { faturadoDoEmpenho, saldoDoEmpenho } from "@/lib/contratos/empenhos";
 import { prisma } from "@/lib/prisma";
 import { validarDataUrl } from "@/lib/anexos-server";
 import { FATURAS_EMITIDAS, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
@@ -166,6 +167,9 @@ async function avancarFaturas(tx: Prisma.TransactionClient, osIds: string[], orc
     },
   });
   for (const m of medicoes) {
+    // A fatura de contrato não tem OS nem orçamento de onde ler o número: quem grava é o ligarAoPedido. Andar aqui
+    // deixava a fatura "liberada" sem o número, e a nota saía sem o pedido que o cliente exige
+    if (!m.itens.some((i) => i.ordemServico || i.orcamento)) continue;
     const esperando = m.itens.some((i) => (i.ordemServico && aguardandoPedido(situacaoDaOs(i.ordemServico))) || (i.orcamento && aguardandoPedido(situacaoDoOrcamento(i.orcamento))));
     const numeros = [...new Set(m.itens.map((i) => i.ordemServico?.pedidoCliente?.numero ?? i.orcamento?.pedidoCliente?.numero).filter(Boolean))].join(", ") || null;
     if (numeros) await tx.medicao.update({ where: { id: m.id }, data: { pcNumero: numeros } });
@@ -174,6 +178,9 @@ async function avancarFaturas(tx: Prisma.TransactionClient, osIds: string[], orc
     }
   }
 }
+
+/** A fatura de contrato: nenhuma linha vem de OS nem de orçamento */
+const SEM_ORIGEM = { none: { OR: [{ ordemServicoId: { not: null } }, { orcamentoId: { not: null } }] } } satisfies Prisma.MedicaoItemListRelationFilter;
 
 /** As linhas da fatura com o pedido de cada OS/orçamento */
 export const SELECT_LINHA_FATURA = { ordemServicoId: true, orcamentoId: true, ordemServico: { select: { pedidoClienteId: true } }, orcamento: { select: { pedidoClienteId: true } } } as const;
@@ -236,8 +243,9 @@ export async function registrarPedido(
     return p;
   });
 
-  const total = await totalLigado(todasOs, orcFinais);
-  return { ok: true, pedidoId: pedido.id, alerta: alertaValorPedido(lido.valor, total), ligadas: { os: todasOs.length, orcamentos: orcFinais.length } };
+  const daFatura = !todasOs.length && !orcFinais.length && ligar.medicaoId ? await faturaSemOrigem(quem.empresaId, ligar.medicaoId) : null;
+  const total = daFatura?.total ?? await totalLigado(todasOs, orcFinais);
+  return { ok: true, pedidoId: pedido.id, alerta: alertaValorPedido(lido.valor, total, !!daFatura), ligadas: { os: todasOs.length, orcamentos: orcFinais.length } };
 }
 
 type Alvos = Awaited<ReturnType<typeof alvos>>;
@@ -267,9 +275,14 @@ async function ligarAoPedido(
   if (osAlvo.length) await tx.osHistorico.createMany({ data: osAlvo.map((id) => ({ ordemServicoId: id, usuarioId: quem.usuarioId, acao: rotulo.os, detalhes: detalhe })) });
   if (orcFinais.length) await tx.orcamentoEvento.createMany({ data: orcFinais.map((id) => ({ empresaId: quem.empresaId, orcamentoId: id, tipo: "PEDIDO_CLIENTE", detalhe: `${rotulo.orcamento} ${detalhe}`, usuarioId: quem.usuarioId })) });
   await avancarFaturas(tx, osAlvo, orcFinais, medicaoId);
-  // A fatura sem OS nem orçamento (contrato): o PC vai direto nela, como antes
+  // A fatura sem OS nem orçamento (contrato): o PC vai direto nela. A liberada que ficou sem número também recebe,
+  // enquanto a nota não saiu
   if (medicaoId) {
-    await tx.medicao.updateMany({ where: { id: medicaoId, status: "AGUARDANDO_PC", itens: { none: { OR: [{ ordemServicoId: { not: null } }, { orcamentoId: { not: null } }] } } }, data: { status: "PC_RECEBIDO", pcNumero: pedido.numero, pcRecebidoEm: new Date() } });
+    // Contrato público: o número é o de um empenho dele? A fatura sai do saldo desse empenho
+    const doContrato = await tx.medicao.findUnique({ where: { id: medicaoId, empresaId: quem.empresaId }, select: { contratoId: true } });
+    const empenho = doContrato?.contratoId ? await tx.contratoEmpenho.findUnique({ where: { contratoId_numero: { contratoId: doContrato.contratoId, numero: pedido.numero } }, select: { id: true } }) : null;
+    if (empenho) await tx.medicao.update({ where: { id: medicaoId }, data: { empenhoId: empenho.id } });
+    await tx.medicao.updateMany({ where: { id: medicaoId, OR: [{ status: "AGUARDANDO_PC" }, { status: "PC_RECEBIDO", pcNumero: null }], itens: SEM_ORIGEM }, data: { status: "PC_RECEBIDO", pcNumero: pedido.numero, pcRecebidoEm: new Date() } });
   }
 }
 
@@ -329,6 +342,30 @@ export async function recusarPedidoDoPortal(quem: Quem, pedidoId: string, motivo
   const email = await avisarRecusaPorEmail(quem.empresaId, p.id, quem.usuarioId)
     .catch((e: unknown) => ({ ok: false, erro: (e as Error)?.message ?? "erro no envio" }));
   return { ok: true as const, email };
+}
+
+/**
+ * A fatura de contrato (sem OS nem orçamento), para a gaveta do pedido: o número e o total dela, e o pedido usado na
+ * última fatura do MESMO contrato (o empenho do órgão público vale para vários meses). null: a fatura tem OS ou orçamento.
+ */
+export async function faturaSemOrigem(empresaId: string, medicaoId: string): Promise<{ numero: string; total: number; ultimoPedido: string | null; empenhos: { numero: string; saldo: number }[] } | null> {
+  const m = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId, itens: SEM_ORIGEM }, select: { numero: true, valorLiquido: true, contratoId: true } });
+  if (!m) return null;
+  const ultima = m.contratoId ? await prisma.medicao.findFirst({
+    where: { empresaId, contratoId: m.contratoId, id: { not: medicaoId }, pcNumero: { not: null }, status: { not: "CANCELADA" } },
+    orderBy: [{ ano: "desc" }, { mes: "desc" }, { criadoEm: "desc" }], select: { pcNumero: true },
+  }) : null;
+  return { numero: m.numero, total: num(m.valorLiquido), ultimoPedido: limparNumeroPedido(ultima?.pcNumero), empenhos: await empenhosDoContrato(empresaId, m.contratoId) };
+}
+
+/** Contrato público: os empenhos com o saldo, para escolher em vez de digitar o número. Sem empenho, nada */
+async function empenhosDoContrato(empresaId: string, contratoId: string | null) {
+  if (!contratoId) return [];
+  const l = await prisma.contratoEmpenho.findMany({
+    where: { empresaId, contratoId }, orderBy: { data: "desc" },
+    select: { numero: true, valor: true, valorAnulado: true, faturas: { select: { status: true, valorLiquido: true } } },
+  });
+  return l.map((e) => ({ numero: e.numero, saldo: saldoDoEmpenho({ valor: num(e.valor), valorAnulado: num(e.valorAnulado) }, faturadoDoEmpenho(e.faturas.map((f) => ({ status: f.status, valorLiquido: num(f.valorLiquido) })))) }));
 }
 
 /** O total das OS e orçamentos ligados (o orçamento que gerou uma das OS não conta duas vezes) */
@@ -484,6 +521,7 @@ export async function situacaoDaFaturaAprovada(medicaoId: string, db: Prisma.Tra
   const m = await db.medicao.findUnique({
     where: { id: medicaoId },
     select: {
+      empenhoId: true,
       cliente: { select: { exigePcAntesNf: true } },
       itens: { select: { ordemServico: { select: { ...SELECT_PEDIDO_OS, pedidoCliente: { select: { numero: true } } } }, orcamento: { select: { ...SELECT_PEDIDO_ORCAMENTO, pedidoCliente: { select: { numero: true } } } } } },
     },
@@ -492,7 +530,7 @@ export async function situacaoDaFaturaAprovada(medicaoId: string, db: Prisma.Tra
   const linhas = m.itens.filter((i) => i.ordemServico || i.orcamento);
   const esperando = linhas.length
     ? linhas.some((i) => (i.ordemServico && aguardandoPedido(situacaoDaOs(i.ordemServico))) || (i.orcamento && aguardandoPedido(situacaoDoOrcamento(i.orcamento))))
-    : m.cliente.exigePcAntesNf;
+    : m.cliente.exigePcAntesNf && !m.empenhoId; // contrato público: o empenho já escolhido na fatura é o pedido
   const numeros = [...new Set(linhas.map((i) => i.ordemServico?.pedidoCliente?.numero ?? i.orcamento?.pedidoCliente?.numero).filter(Boolean))] as string[];
   return { status: esperando ? "AGUARDANDO_PC" : "PC_RECEBIDO", pcNumero: esperando ? null : numeros.join(", ") || null };
 }

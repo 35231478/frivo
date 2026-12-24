@@ -13,8 +13,8 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
-import { ErroTecnicos, gravarTecnicos, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
-import { agendarPush, comLoteDePush, notificarAtribuicao, notificarReagendamento } from "@/lib/push/eventos";
+import { ErroTecnicos, avisarTecnicosDaNova, gravarTecnicos, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
+import { agendarPush, comLoteDePush, notificarReagendamento } from "@/lib/push/eventos";
 import { notificarVisitaCancelada, retratoDasVisitas } from "@/lib/push/visita-cancelada";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
@@ -99,7 +99,7 @@ async function carregar(db: Db, osId: string, empresaId: string, atividadeId?: s
 }
 
 function bloqueioDe(c: Contexto): string | null {
-  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: visitas não podem ser planejadas." : "OS concluída: visitas não podem ser planejadas. Reabra a OS antes.";
+  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: reabra a OS para planejar visitas." : "OS concluída: visitas não podem ser planejadas. Reabra a OS antes.";
   if (!c.plano && !c.origem) return MSG_SEM_ORIGEM;
   return null;
 }
@@ -279,20 +279,19 @@ async function aplicarPlano(tx: Prisma.TransactionClient, c: Contexto, plano: Pl
       : instante(v.dia, padrao ?? horaModelo);
     let id = v.id;
     if (!atual) {
+      // A visita nova nasce já com quem vai: o executor escolhido ou, sem ele, os técnicos do modelo
+      const quem = o.executor ?? { responsavel: modelo.tecnicoId, outros: modelo.tecnicosEquipe.map((t) => t.tecnicoId), equipeId: modelo.equipeId, equipeIds: modelo.equipes.map((e) => e.equipeId), veiculoId: modelo.veiculoId };
       const nova = await tx.atividadeOs.create({
         data: {
           empresaId: o.empresaId, ordemServicoId: c.os.id, planoVisitasId: o.planoId, status: "AGENDADA", dataAgendada, semHorario: false,
           titulo: modelo.titulo, tipoOsId: modelo.tipoOsId, duracaoMin: modelo.duracaoMin, observacao: modelo.observacao,
-          tecnicoId: modelo.tecnicoId, equipeId: modelo.equipeId, veiculoId: modelo.veiculoId,
-          tecnicosEquipe: { create: modelo.tecnicosEquipe.map((t) => ({ tecnicoId: t.tecnicoId })) },
-          equipes: { create: modelo.equipes.map((e) => ({ equipeId: e.equipeId })) },
+          ...tecnicosAoCriar(quem), veiculoId: quem.veiculoId,
           equipamentos: { create: v.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
         },
         select: { id: true },
       });
       id = nova.id; criadas++;
-      // A visita nova com os técnicos do modelo: eles recebem "Nova OS" (com executor, gravarTecnicos já avisa)
-      if (!o.executor) agendarPush(() => notificarAtribuicao(nova.id, [modelo.tecnicoId, ...modelo.tecnicosEquipe.map((t) => t.tecnicoId)].filter((t): t is string => !!t)));
+      avisarTecnicosDaNova(nova.id, quem);
     } else {
       if (atual.planoVisitasId !== o.planoId || atual.dataAgendada?.getTime() !== dataAgendada.getTime())
         await tx.atividadeOs.update({ where: { id: atual.id }, data: { planoVisitasId: o.planoId, dataAgendada, ...(semHoraAtual && atual.dataAgendada?.getTime() !== dataAgendada.getTime() && { semHorario: false }) } });
@@ -305,10 +304,10 @@ async function aplicarPlano(tx: Prisma.TransactionClient, c: Contexto, plano: Pl
       const saem = [...tem].filter((e) => !quer.has(e)), entram = v.equipamentoIds.filter((e) => !tem.has(e));
       if (saem.length) await tx.atividadeEquipamento.deleteMany({ where: { atividadeId: atual.id, equipamentoId: { in: saem }, feito: false } });
       if (entram.length) await tx.atividadeEquipamento.createMany({ data: entram.map((equipamentoId) => ({ atividadeId: atual.id, equipamentoId })), skipDuplicates: true });
-    }
-    if (o.executor) {
-      await gravarTecnicos(tx, id!, o.executor);
-      await tx.atividadeOs.update({ where: { id: id! }, data: { veiculoId: o.executor.veiculoId } });
+      if (o.executor) {
+        await gravarTecnicos(tx, atual.id, o.executor);
+        await tx.atividadeOs.update({ where: { id: atual.id }, data: { veiculoId: o.executor.veiculoId } });
+      }
     }
   }
 

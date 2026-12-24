@@ -14,8 +14,8 @@
  *  - CONCLUSAO: o último registro do serviço no aparelho (`fimServicoEm`: o último equipamento concluído, a última foto,
  *               resposta ou material) e o toque em Concluir (`concluidoEm`), as duas na hora do aparelho.
  *
- * Desligado em Equipes › App do colaborador ("Medir o uso do app", `ConfigApp.medirUso`): o app não mede nem envia, e o
- * servidor descarta o que chegar.
+ * HOJE NENHUMA TELA DO APP MEDE NEM ENVIA (24/12): a chave "Medir o uso do app" e o painel saíram da tela até a medição
+ * existir. A rota, a coluna (`ConfigApp.medirUso`; desligada, o servidor descarta o que chegar) e as contas ficam.
  */
 import { z } from "zod";
 
@@ -31,7 +31,7 @@ export const FOTOS_MAX = 500;
 export const TIPOS_MEDICAO = ["TOQUES", "TELA", "FOTOS", "CONCLUSAO"] as const;
 export type TipoMedicao = (typeof TIPOS_MEDICAO)[number];
 
-const id = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Identificador inválido.");
+const id = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Equipamento não reconhecido. Atualize a tela e tente de novo.");
 const ref = z.string().trim().min(1).max(64);
 const instante = z.string().datetime({ offset: true });
 const base = { id, atividadeId: ref, em: instante };

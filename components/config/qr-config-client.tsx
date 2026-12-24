@@ -12,7 +12,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config-regra";
+import { MSG_WHATSAPP_QR, QR_CONFIG_PADRAO, whatsappDoQrValido, type ContatoQr, type QrConfig } from "@/lib/qr-config-regra";
 
 type BoolKey = { [K in keyof QrConfig]: QrConfig[K] extends boolean ? K : never }[keyof QrConfig];
 const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
@@ -28,6 +28,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
   const gravar = useGravarConfig("/api/configuracoes/qr-code", cfg);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [erroWhatsapp, setErroWhatsapp] = useState("");
 
   function toggle(key: BoolKey) {
     setCfg((c) => ({ ...c, [key]: !c[key] }));
@@ -37,7 +38,9 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
   }
 
   async function salvar() {
-    setErro(""); setSalvando(true);
+    setErro(""); setErroWhatsapp("");
+    if (cfg.whatsappNumero.trim() && !whatsappDoQrValido(cfg.whatsappNumero)) { setErroWhatsapp(MSG_WHATSAPP_QR); return; }
+    setSalvando(true);
     try {
       const res = await gravar(cfg);
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
@@ -52,11 +55,11 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
       <fieldset disabled={!podeEditar} className="space-y-8 min-w-0">
 
       <ToggleGroup title="Acesso público" dica="Informações exibidas na página aberta pelo QR Code.">
-        <ToggleSwitch label="Página pública ativa" dica="Desativada, a página pública fica inacessível." checked={cfg.paginaPublicaAtiva} onChange={() => toggle("paginaPublicaAtiva")} />
+        <ToggleSwitch label="Página pública ativa" dica="Inativa, a página exibe só o nome da empresa e, com o botão ligado, o WhatsApp." checked={cfg.paginaPublicaAtiva} onChange={() => toggle("paginaPublicaAtiva")} />
         <ToggleSwitch label="Mostrar histórico de manutenções" dica="As manutenções já feitas no equipamento, com a data." checked={cfg.mostrarHistorico} onChange={() => toggle("mostrarHistorico")} />
         <ToggleSwitch label="Mostrar próxima manutenção agendada" dica="A data da próxima visita marcada para o equipamento." checked={cfg.mostrarProximaManutencao} onChange={() => toggle("mostrarProximaManutencao")} />
         <ToggleSwitch label="Mostrar dados do equipamento" dica="Modelo, marca e número de série." checked={cfg.mostrarDadosEquipamento} onChange={() => toggle("mostrarDadosEquipamento")} />
-        <ToggleSwitch label="Mostrar localização do equipamento" dica="O local e a unidade em que o equipamento está instalado." checked={cfg.mostrarLocalizacao} onChange={() => toggle("mostrarLocalizacao")} />
+        <ToggleSwitch label="Mostrar localização do equipamento" dica="O local do cliente e o ambiente em que o equipamento está instalado." checked={cfg.mostrarLocalizacao} onChange={() => toggle("mostrarLocalizacao")} />
         <ToggleSwitch label="Mostrar a situação do PMOC" dica="Coberto pelo plano até quando, o responsável técnico e o registro, a última e a próxima manutenção do plano para o equipamento. Sem valores e sem o nome do plano. Sem plano em vigor, não aparece."
           checked={cfg.mostrarPmoc} onChange={() => toggle("mostrarPmoc")} />
       </ToggleGroup>
@@ -69,14 +72,14 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
 
       {/* D5 (05/12): vazio = o celular e o site dos Dados da empresa (o valor da empresa aparece como padrão) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-contato-qr>
-        <FormField label="WhatsApp para contato" hint={contatoEmpresa.whatsapp ? `Vazio: usa o celular da empresa, ${contatoEmpresa.whatsapp}.` : "Vazio e sem celular em Dados da empresa: sem o botão."}>
-          <Input value={cfg.whatsappNumero} onChange={(e) => campo("whatsappNumero", e.target.value)} placeholder={contatoEmpresa.whatsapp || "(11) 99999-9999"} data-qr-whatsapp />
+        <FormField label="WhatsApp para contato" error={erroWhatsapp || undefined} hint={contatoEmpresa.whatsapp ? `Vazio: usa o celular da empresa, ${contatoEmpresa.whatsapp}.` : "Vazio e sem celular em Dados da empresa: sem o botão."}>
+          <Input value={cfg.whatsappNumero} onChange={(e) => { setErroWhatsapp(""); campo("whatsappNumero", e.target.value); }} placeholder={contatoEmpresa.whatsapp || "(11) 99999-9999"} data-qr-whatsapp />
         </FormField>
         <FormField label="Link do site" hint={contatoEmpresa.site ? `Vazio: usa o site da empresa, ${contatoEmpresa.site}.` : "Vazio e sem site em Dados da empresa: sem o botão."}>
           <Input value={cfg.linkSite} onChange={(e) => campo("linkSite", e.target.value)} placeholder={contatoEmpresa.site || "https://..."} data-qr-site />
         </FormField>
       </div>
-      <FormField label="Mensagem de boas-vindas personalizada">
+      <FormField label="Mensagem de boas-vindas personalizada" dica="Em branco, a página pública exibe a mensagem de boas-vindas do portal do cliente. A cor e o logo também são os do portal.">
         <Textarea value={cfg.mensagemBoasVindas} onChange={(e) => campo("mensagemBoasVindas", e.target.value)} rows={2} placeholder="Mensagem exibida no topo da página pública" />
       </FormField>
 

@@ -23,6 +23,7 @@ export default async function LicitacaoPage({ params, searchParams }: { params: 
   return (
     <div>
       <FichaLicitacaoTela id={id} abaInicial={aba} podeEditar={podeEditar} temIA={temIA}
+        podeEditarCliente={pode(u.permissoes, "clientes", "editar", u.role)}
         podeCriarContrato={temContratos && pode(u.permissoes, "contratos", "criar", u.role)}
         podeCriarOS={pode(u.permissoes, "ordens", "criar", u.role)}
         podeCriarObra={temObras && pode(u.permissoes, "projetos", "criar", u.role)} />

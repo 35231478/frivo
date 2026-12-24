@@ -14,7 +14,9 @@ import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarE
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
-import { diasAteDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, diasAteDiaCivil } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
@@ -44,6 +46,9 @@ async function carregarConfig(empresaId: string) {
   // Caçada CF4-1: o "Responder para" gravado vazio ("") conta como não configurado (cai no do pedido ou no da empresa)
   return { ...cfg, replyTo: cfg.replyTo?.trim() || null, apiKeyDecrypted: apiKey, completo: !!(cfg.ativo && apiKey && cfg.remetente) };
 }
+
+/** A chave do Resend da empresa, só para consultar o que já foi enviado (null: sem chave) */
+export const chaveDoCorreio = async (empresaId: string): Promise<string | null> => (await carregarConfig(empresaId))?.apiKeyDecrypted || null;
 
 export async function emailConfigAtiva(empresaId: string): Promise<boolean> {
   const c = await carregarConfig(empresaId);
@@ -171,7 +176,7 @@ export async function enviarEmail(empresaId: string, p: {
 
   const { assunto, html, logo } = await montarMensagem({ ...visual, pararUrl: parar && paginaDeAvisos(baseUrl(), parar) }, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
-  let ok = true, erro: string | undefined;
+  let ok = true, erro: string | undefined, provedorId: string | null = null;
   try {
     const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
@@ -186,12 +191,12 @@ export async function enviarEmail(empresaId: string, p: {
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
     await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
     const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, mensagem, p.chaveUnica);
-    if (!res.ok) { ok = false; erro = res.erro; }
+    if (!res.ok) { ok = false; erro = res.erro; } else provedorId = res.id ?? null;
   } catch (e: any) { ok = false; erro = e?.message ?? "E-mail não enviado. Tente de novo."; }
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
   await prisma.emailLog.create({
-    data: { empresaId, para: [...destinos, ...(p.cc ?? [])].join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
+    data: { empresaId, para: [...destinos, ...(p.cc ?? [])].join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null, provedorId },
   }).catch((e) => console.error("[email] registro", (e as Error)?.message));
 
   return { ok, erro, para: destinos.join(", "), cc: p.cc };
@@ -370,6 +375,20 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
 }
 
 /**
+ * Como o cliente paga a cobrança do lembrete: o botão do boleto; sem boleto, a chave Pix da empresa (a mesma do portal).
+ * Nunca os dois: com boleto em aberto, um Pix na chave da empresa não daria baixa nele.
+ */
+async function comoPagar(c: Parameters<typeof linkBoletoDaConta>[0] & { empresaId: string }) {
+  const link = linkBoletoDaConta(c);
+  if (link) return { link_boleto: link, pix_empresa: "" };
+  const empresa = await prisma.empresa.findUnique({ where: { id: c.empresaId }, select: { pixChave: true } });
+  return { link_boleto: "", pix_empresa: blocoPixDaEmpresa(empresa?.pixChave) };
+}
+
+/** O link do boleto que ainda vale no banco ("" = a conta não tem): o lembrete dos Inadimplentes leva o de cada conta */
+export const linkDoBoletoEmAberto = (c: Parameters<typeof linkBoletoDaConta>[0]): string => (c.boletoStatus === "EMITIDO" ? linkBoletoDaConta(c) : "");
+
+/**
  * O boleto ao cliente, com o PDF do banco em anexo e a linha digitável no corpo. Automático (depois da
  * emissão): só com "Boleto emitido" ligado nas configurações de e-mail. Manual (o botão da janela do
  * boleto): não depende dessa chave. Nos dois, vale a preferência do cliente. Sem PDF nem linha
@@ -420,7 +439,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: faltam < 0 ? "COBRANCA_ATRASO" : "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), ...(await comoPagar(c)) },
   });
 }
 
@@ -437,15 +456,19 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
   const dias = diasAteDiaCivil(c.dataVencimento) ?? 0;
+  // O boleto que venceu em fim de semana ou feriado ainda pode ser pago sem juros: não é cobrança em atraso
+  const semJuros = c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), chaveHojeBR(), cobradaPorBoleto(c), await feriadosDaEmpresa(prisma, c.empresaId)) : null;
+  const vencida = dias < 0 && !semJuros;
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
-    tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    tipo: modeloDaEtapa(vencida ? Math.max(1, etapa) : Math.min(0, etapa)), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: (destinos: string[]) => unico.antesDeEnviar(destinos.join(", ")) } : {}),
     variaveis: {
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
-      vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+      // Lida depois do vencimento ("vence hoje (10/04/2027…)"), a data precisa da explicação
+      vencimento: c.dataVencimento ? [formatarData(c.dataVencimento), semJuros && dias < 0 ? `dia sem banco: ${semJuros}` : semJuros].filter(Boolean).join(", ") : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
-      descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
+      descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), ...(await comoPagar(c)),
     },
   });
   // Para quem foi (o histórico da parcela mostra)
@@ -469,8 +492,8 @@ export function etapaDaCobrancaManual(vencimento: Date | null): number {
 }
 
 /**
- * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e a chave PIX da
- * empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
+ * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e como pagar: o link do
+ * boleto de cada conta e, na que não tem boleto, a chave PIX da empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
  */
 export async function enviarLembreteContasVencidas(empresaId: string, clienteId: string, contas: string[]): Promise<ResultadoEmail> {
   const [cliente, empresa, abertas] = await Promise.all([
@@ -489,26 +512,52 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
   const r = await enviarEmail(empresaId, {
     tipo: "LEMBRETE_CONTAS_VENCIDAS", para: dest.para, cc: dest.cc, referenciaId: abertas[0].id, referenciaTipo: "ContaReceber",
     variaveis: {
-      cliente_nome: nomeExibido(cliente), total_pendente: formatarMoeda(total), pix_empresa: blocoPixDaEmpresa(empresa?.pixChave),
+      cliente_nome: nomeExibido(cliente), total_pendente: formatarMoeda(total),
+      // A chave Pix só quando alguma das contas não tem boleto
+      pix_empresa: abertas.every(linkDoBoletoEmAberto) ? "" : blocoPixDaEmpresa(empresa?.pixChave),
       lista_pendencias: listaDeCobrancas(abertas.map((c) => ({
         descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), numero: c.numero,
         valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+        ...(linkDoBoletoEmAberto(c) && { link: linkDoBoletoEmAberto(c) }),
       }))),
     },
   });
+  if (r.ok) await registrarNasOutrasContas(empresaId, abertas.map((c) => c.id));
   return r;
 }
 
-export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
+/**
+ * Um e-mail só, com várias contas: o registro do envio, que nasce na primeira, vale para todas. É por ele que a régua sabe
+ * que a conta já teve e-mail hoje. O e-mail já saiu: se a cópia falhar, o envio continua dado como feito.
+ */
+async function registrarNasOutrasContas(empresaId: string, [primeira, ...outras]: string[]): Promise<void> {
+  if (!outras.length) return;
+  try {
+    const registro = await prisma.emailLog.findFirst({ where: { empresaId, referenciaId: primeira, referenciaTipo: "ContaReceber" }, orderBy: { enviadoEm: "desc" } });
+    if (!registro) return;
+    const { id: _id, ...dados } = registro;
+    await prisma.emailLog.createMany({ data: outras.map((referenciaId) => ({ ...dados, referenciaId })) });
+  } catch (e) {
+    console.error("[email] registro do lembrete nas outras contas", (e as Error)?.message);
+  }
+}
+
+/** As contas de UM cliente num e-mail só. Só lib/financeiro/confirmacao-pagamento chama: lá ficam o prazo e as importadas */
+export async function enviarConfirmacaoPagamento(ids: string[]): Promise<ResultadoEmail> {
+  const contas = await prisma.contaReceber.findMany({ where: { id: { in: ids } }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
+  const c = contas[0];
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
+  const linhas = contas.map((x) => ({ total: valoresDoRecibo(x).total, descricao: descricaoParaCobranca({ descricao: x.descricao, ...serieDaConta(x) }) }));
+  const total = formatarMoeda(linhas.reduce((s, l) => s + Math.round(l.total * 100), 0) / 100);
+  const varias = linhas.length > 1;
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: total, descricao: varias ? `${linhas.length} cobranças` : linhas[0].descricao },
+    valores: varias ? [...linhas.map((l) => ({ rotulo: l.descricao, valor: formatarMoeda(l.total) })), { rotulo: "Total", valor: total }] : undefined,
   });
 }
 

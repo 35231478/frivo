@@ -8,6 +8,9 @@ import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-serv
 import { exportarTabela } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar dos relatórios do montador (lib/relatorios/modelos.ts) em PDF, planilha ou CSV, com o período, as pílulas e a
  * ordem da tela, sem a página. A permissão é a do relatório no catálogo; só a empresa de quem chama.
@@ -19,7 +22,7 @@ export async function GET(req: NextRequest) {
   const u = session.user!;
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const modelo = modeloPorId(sp.modelo);
-  if (!modelo) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Relatório não encontrado. Atualize a página." }, { status: 404 });
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const agora = new Date();

@@ -59,9 +59,12 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   BOLETO_PAGO_ENCERRADA: "Informou o boleto pago no banco, sem baixa, da receita",
   BOLETO_VENCIMENTO: "Alterou o vencimento do boleto da receita",
   COBRANCA_ENVIADA: "Enviou a cobrança da receita",
+  CONFIRMACAO_ENVIADA: "Enviou a confirmação de pagamento da receita",
   FATURADA: "Faturou a receita",
   REABERTA: "Voltou para previsão a receita",
   RETENCOES: "Alterou as retenções da receita",
+  TARIFA_LANCADA: "Lançou a tarifa do banco na receita",
+  TARIFA_RETIRADA: "Retirou a tarifa do banco da receita",
   PARCELADA: "Parcelou a receita",
   REAJUSTADA: "Reajustou as parcelas da receita",
   PERDA: "Marcou como perda a receita",
@@ -79,6 +82,9 @@ export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   CANCELADA: "Excluiu a despesa",
   DESCANCELADA: "Reabriu a despesa",
   DUPLICIDADE_CONFERIDA: "Conferiu que não é duplicada a despesa",
+  APROVADA: "Aprovou o pagamento da despesa",
+  RECUSADA: "Recusou o pagamento da despesa",
+  VOLTOU_APROVACAO: "Voltou para aprovação a despesa",
 };
 
 export const TIPOS_EVENTO_RECEITA = Object.keys(ACAO_EVENTO_RECEITA);

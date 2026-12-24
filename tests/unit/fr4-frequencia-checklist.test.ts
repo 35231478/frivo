@@ -150,7 +150,8 @@ describe("Frota e sino: a mesma regra do período", () => {
   it("\"Sem checklist\" (lista) e \"Checklists pendentes\" (sino) usam o filtro do período", () => {
     expect(ler("lib/veiculo-listagem.ts")).toMatch(/checklists: \{ none: whereChecklistNoPeriodo\(chaveDiaBR\(agora\)\) \}/);
     expect(ler("lib/veiculo-server.ts")).toMatch(/\.\.\.whereChecklistNoPeriodo\(chaveDiaBR\(agora\)\)/);
-    expect(ler("app/(dashboard)/veiculos/page.tsx")).toMatch(/\.\.\.whereChecklistNoPeriodo\(chaveDiaBR\(new Date\(\)\)\)/);
+    // A lista conta pelo mesmo whereAviso; o alerta do checklist virou a avaria em aberto, que não depende do período
+    expect(ler("app/(dashboard)/veiculos/page.tsx")).toContain('contar(avisoComDias("sem_checklist"))');
     const lista = ler("app/(dashboard)/veiculos/veiculos-lista-client.tsx");
     expect(lista).not.toContain("Sem checklist hoje");
     expect(lista).toContain('rotulo: "Sem checklist"');

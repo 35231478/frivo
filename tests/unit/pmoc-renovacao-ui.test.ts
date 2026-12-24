@@ -160,7 +160,7 @@ describe("PMOC › Renovar: o diálogo", () => {
     await abrirDialogo();
     expect(pedidos.filter((p) => p.url === URL_R).map((p) => p.metodo)).toEqual(["GET"]);
     expect([valor(NOME), valor(INICIO), valor(EXPIRA)]).toEqual(["PMOC 2028 — Hospital", "12/11/2027", "11/11/2028"]);
-    expect(texto($("[data-modal-renovar]"))).toContain("Ele nasce em rascunho: nenhuma OS é gerada até publicar.");
+    expect(texto($("[data-modal-renovar]"))).toContain("Ele fica em rascunho: nenhuma OS é gerada até publicar.");
     expect(texto($("[data-modal-renovar]"))).toContain("A vigência atual termina em 11/11/2027");
     expect($("[data-aviso-vigencia]")).toBeNull();
     expect($("[data-ja-renovado]")).toBeNull();
@@ -169,7 +169,7 @@ describe("PMOC › Renovar: o diálogo", () => {
   it("O QUE VAI: cliente/unidade/RT/texto, os equipamentos ATIVOS e cada item do cronograma com o início na nova vigência", async () => {
     await abrirDialogo();
     const vai = texto($("[data-vai]"));
-    expect(vai).toContain("Cliente, unidade, responsável técnico e texto técnico.");
+    expect(vai).toContain("Cliente, local, responsável técnico e texto técnico.");
     expect(texto($("[data-equipamentos-vao]"))).toBe("2 equipamentos ativos.");
     expect(texto($("[data-itens-vao]"))).toBe("2 itens do cronograma, com o início na nova vigência:");
     expect($$("[data-item-renovado]").map((l) => texto(l))).toEqual([

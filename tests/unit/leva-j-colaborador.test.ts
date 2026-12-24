@@ -80,7 +80,7 @@ describe("jornada: o que está errado", () => {
     expect(p).toEqual([
       ["Escolha os dias desta faixa."],
       ["Informe a entrada e a saída (hh:mm)."],
-      ["A saída não pode ser igual à entrada."],
+      ["A saída não pode ser igual à entrada. Confira os horários."],
       ["Informe o início e o fim do intervalo (ou deixe os dois em branco)."],
       ["O fim do intervalo tem de ser depois do início."],
       ["O intervalo tem de ficar dentro do horário."],
@@ -236,8 +236,8 @@ describe("especialidades junto ao nome do técnico", () => {
     // a OS desligada nem recebe as especialidades
     // (a chave sai junto com a OS: docs/performance-abertura-telas.md)
     const paginaOs = ler("app/(dashboard)/ordens/[id]/page.tsx");
-    expect(paginaOs).toMatch(/const \[os, comEspecialidades\] = await Promise\.all\(\[prisma\.ordemServico\.findFirst\(/);
-    expect(paginaOs).toContain("}), mostrarEspecialidades(empresaId)]);");
+    expect(paginaOs).toContain("const lerOs = () => lerPorPartes({");
+    expect(paginaOs).toContain("const [versao, lida, comEspecialidades] = await Promise.all([lerVersao, lerVersao.then(lerOs), mostrarEspecialidades(empresaId), ajuste]);");
     expect(paginaOs).toMatch(/if \(!comEspecialidades\) \{[\s\S]{0,200}especialidades = \[\]/);
     // Portal, rodada 3: o mesmo dado e a mesma configuração, com o nome numa linha e as especialidades na de apoio
     expect(ler("app/(portal)/portal/(protegido)/chamados/[id]/page.tsx")).toMatch(/tecnicosDaOs\(os\.atividades, comEspecialidades\)/);

@@ -317,7 +317,7 @@ async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: Context
   // A conta de recebimento padrão, como a tela já traz marcada
   const contaBancariaId = await contaPadraoDaEmpresa(ctx.empresaId);
   const hoje = chaveDiaBR(ctx.agora ?? new Date());
-  const avisos = [...avisoDoCliente(cliente), ...(i.vencimento < hoje ? ["O vencimento já passou: a conta nasce vencida."] : [])];
+  const avisos = [...avisoDoCliente(cliente), ...(i.vencimento < hoje ? ["O vencimento já passou: a conta entra vencida."] : [])];
   return selar(ctx, "criar_cobranca", {
     clienteId: cliente.id, descricao: i.descricao, valor, dataVencimento: i.vencimento, ...(i.forma && { formaPagamento: i.forma }),
     ...(contaBancariaId && { contaBancariaId }), ...(plano && { parcelas: plano }),

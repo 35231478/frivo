@@ -6,7 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
+import { ErroTecnicos, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { meioDiaBR } from "@/lib/fuso";
 import { OBSERVACAO_MAX } from "@/lib/os/ficha/editar-atividade";
@@ -49,7 +49,8 @@ export interface ExecucaoPreparada {
   duracaoMin: number | null;
   observacao?: string | null;
   classificacaoId?: string | null;
-  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
+  /** `autor`: o colaborador que abre a OS para ele mesmo, no app (não recebe "Nova OS para você") */
+  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> & { autor?: string };
   veiculoId: string | null;
 }
 
@@ -59,17 +60,28 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
   const def = lerDefinicao(exec);
   if (!exec || !parsed.success || !def) return { erro: MSG_SEM_EXECUTOR };
   const tipoOsId = parsed.data.tipoOsId || null;
-  const tipoOs = tipoOsId ? await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true, nome: true, prazoExecucaoDias: true } }) : null;
-  if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido. Escolha outro." };
+  // As conferências só dependem do que veio no corpo: as leituras saem juntas, e as recusas seguem na ordem de sempre
   const classificacaoId = parsed.data.classificacaoId || null;
-  if (classificacaoId && !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId, ativo: true }, select: { id: true } }))) return { erro: "Classificação inválida. Atualize a página e tente de novo." };
+  const comErro = <T,>(p: Promise<T>) => p.then((v) => ({ v }), (e: unknown) => ({ e }));
+  const pedidoVeiculo = lerVeiculo(exec);
+  const [tipoOs, classificacao, tecnicosLidos, veiculoLido] = await Promise.all([
+    tipoOsId ? prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true, nome: true, prazoExecucaoDias: true } }) : null,
+    classificacaoId ? prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId, ativo: true }, select: { id: true } }) : null,
+    comErro(resolverTecnicos(empresaId, def, tipoOsId, { exigir: true })),
+    // O veículo escolhido não depende de quem executa; o não informado, sim (puxa o da equipe ou o do responsável)
+    pedidoVeiculo ? comErro(resolverVeiculo(empresaId, pedidoVeiculo, { responsavel: null, equipeId: null })) : null,
+  ]);
+  if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido. Escolha outro." };
+  if (classificacaoId && !classificacao) return { erro: "Classificação inválida. Atualize a página e tente de novo." };
   const lida = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
   if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida. Confira o campo." };
   if (lida && parsed.data.semHorario) return { erro: MSG_AGENDAR_SEM_HORARIO };
   const { dataAgendada, semHorario } = agendaDaAbertura(lida, parsed.data.semHorario);
   try {
-    const tecnicos = await resolverTecnicos(empresaId, def, tipoOsId, { exigir: true });
-    const veiculoId = await resolverVeiculo(empresaId, lerVeiculo(exec), tecnicos);
+    if ("e" in tecnicosLidos) throw tecnicosLidos.e;
+    const tecnicos = tecnicosLidos.v;
+    if (veiculoLido && "e" in veiculoLido) throw veiculoLido.e;
+    const veiculoId = veiculoLido ? veiculoLido.v : await resolverVeiculo(empresaId, pedidoVeiculo, tecnicos);
     return {
       execucao: {
         titulo: parsed.data.titulo?.trim() || tipoOs?.nome || "Atendimento",
@@ -90,12 +102,12 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
  */
 export const proximoNumeroOs = (tx: Prisma.TransactionClient, empresaId: string) => proximoNumero(tx, empresaId, "os");
 
-/** Cria a 1ª atividade (agendada) com quem executa; devolve o id dela. */
-export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empresaId: string, ordemServicoId: string, e: ExecucaoPreparada) {
+/** Cria a 1ª atividade (agendada) com quem executa; devolve o id dela. `osComTipo`: a OS já nasceu com o tipo (não há o que preencher nela). */
+export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empresaId: string, ordemServicoId: string, e: ExecucaoPreparada, op: { osComTipo?: boolean } = {}) {
   const atividade = await tx.atividadeOs.create({
     data: {
       empresaId, ordemServicoId, tipoOsId: e.tipoOsId, titulo: e.titulo,
-      tecnicoId: e.tecnicos.responsavel, veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
+      ...tecnicosAoCriar(e.tecnicos), veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
       observacao: e.observacao ?? null, classificacaoId: e.classificacaoId ?? null,
       // só o dia, sem hora escolhida: a tela mostra "sem horário" (nunca uma hora inventada)
       semHorario: !!e.semHorario && !!e.dataAgendada,
@@ -103,8 +115,8 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     },
     select: { id: true },
   });
-  await gravarTecnicos(tx, atividade.id, e.tecnicos);
+  avisarTecnicosDaNova(atividade.id, e.tecnicos);
   // A OS leva o tipo da 1ª atividade (orçamento, obra, ocorrência); quem já nasceu com tipo fica como está
-  if (e.tipoOsId) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
+  if (e.tipoOsId && !op.osComTipo) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
   return atividade.id;
 }

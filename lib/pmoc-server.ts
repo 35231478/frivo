@@ -46,7 +46,7 @@ export const SELECT_PMOC = {
 /** Unidade do cliente, cliente e RT da mesma empresa — nada de vínculo entre empresas. */
 export async function validarVinculos(empresaId: string, d: Pick<PmocInput, "clienteId" | "unidadeId" | "responsavelTecnicoId"> & Partial<Pick<PmocInput, "contratoId">>) {
   const unidade = await prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId, clienteId: d.clienteId }, select: { id: true } });
-  if (!unidade) throw new ErroPmoc("A unidade/local não pertence a este cliente.", 400, "unidadeId");
+  if (!unidade) throw new ErroPmoc("O local não é deste cliente. Escolha outro.", 400, "unidadeId");
   // PMOC B-1: o contrato ligado é do mesmo cliente (e da empresa)
   if (d.contratoId && !(await prisma.contrato.findFirst({ where: { id: d.contratoId, empresaId, clienteId: d.clienteId }, select: { id: true } })))
     throw new ErroPmoc("O contrato não é deste cliente.", 400, "contratoId");

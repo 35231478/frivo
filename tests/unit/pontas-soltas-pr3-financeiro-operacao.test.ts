@@ -72,7 +72,7 @@ describe("F19: os textos da medição dizem o que o sistema faz", () => {
   it("nova medição: o desconto entra no formulário (nos totais); as retenções, na ficha", () => {
     const form = ler("components/medicao/medicao-form.tsx");
     const ajuda = form.match(/^const AJUDA_NOVA = "(.*)";$/m)![1];
-    expect(ajuda).toContain("o desconto entra aqui, e as retenções, depois, na ficha.");
+    expect(ajuda).toContain("O desconto entra aqui; as retenções, depois, na ficha.");
     expect(ajuda).not.toContain("O desconto e as retenções entram depois");
     // o formulário tem mesmo os campos de desconto
     expect(form).toContain('<FormField label="Desconto (R$)">');
@@ -150,8 +150,8 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
   it("o detalhe usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
     expect(ler("lib/financeiro/conta-pagar-detalhe-server.ts")).toContain("naoEditar: motivoNaoEditarContaPagar(c)");
     expect(ler("components/financeiro/detalhe/detalhe-conta-pagar.tsx")).toContain("semBoleto: !d.linhaDigitavel && !d.naoEditar");
-    // PR E: a página e o Editar empilhado leem a MESMA função, que recusa a conta paga ou cancelada pela mesma regra
-    expect(ler("lib/financeiro/conta-pagar-editar-server.ts")).toContain("const fechada = motivoNaoEditarContaPagar(conta);");
+    // PR E: a página e o Editar empilhado leem a MESMA função, que recusa a conta cancelada e abre a paga só com a classificação
+    expect(ler("lib/financeiro/conta-pagar-editar-server.ts")).toContain("const fechada = motivoNaoAbrirEditarPagar(conta);");
     expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("dadosDoEditarPagar(u.empresaId, id, u)");
   });
 });

@@ -90,7 +90,8 @@ export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLe
                     ? <p className={cn("text-sm whitespace-pre-wrap", r.valor ? "text-ink" : "text-ink-subtle")} data-valor-item>{r.valor ?? "Sem resposta"}</p>
                     : <Textarea value={r.valor ?? ""} onChange={(e) => mudar(it.id, { valor: e.target.value })} rows={2} placeholder="Descreva" aria-label={it.descricao} />)}
 
-                  {it.tipo === "FOTO" && (
+                  {/* A foto da avaria: opcional no item com alerta (o tipo Foto sempre a pede) */}
+                  {(it.tipo === "FOTO" || r.foto || (alerta && !somenteLeitura)) && (
                     <div className="flex items-center gap-3">
                       {r.foto
                         // eslint-disable-next-line @next/next/no-img-element

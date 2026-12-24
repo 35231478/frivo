@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const ano = Number(body?.ano) || anoBR(agora);
   // Caçada FA-8: o mês 13 (ou -1) criava medições com referência que não existe
   if (!Number.isInteger(mes) || mes < 1 || mes > 12 || !Number.isInteger(ano) || ano < 2000 || ano > 2100) {
-    return NextResponse.json({ erro: "Mês ou ano inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Mês ou ano inválido. Confira a data." }, { status: 400 });
   }
 
   const ativos = await contratosQueCobram(prisma, empresaId, ano, mes);
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
         }
         resultado.push({
           cliente: nome,
-          status: r.status === "mes-fechado" ? r.erro : r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" || r.status === "conta-lancada" ? "já existe" : "item já faturado em outra medição — gere de novo",
+          status: r.status === "mes-fechado" ? r.erro : r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" || r.status === "conta-lancada" ? "já existe" : "item já faturado em outra medição: gere de novo",
         });
       }
     }

@@ -5,7 +5,7 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, CheckCircle2, Copy, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Copy, ExternalLink, Info, PenLine, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,8 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
+import { JanelaAssinarAgora } from "@/components/orcamento/assinar-agora";
+import { JanelaClienteRecusou } from "@/components/orcamento/registrar-recusa";
 import { CancelarOrcamento } from "@/components/orcamento/cancelar-orcamento";
 import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
 import { editaReabrindo, mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
@@ -22,6 +24,8 @@ import {
   type AbaOrcamento, type ModoPainelOrcamento,
 } from "@/lib/orcamentos/painel";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
+import { ItensMenuDesconto, RodapeDesconto, useDecidirDesconto, type DescontoNaTela } from "@/components/orcamento/decidir-desconto";
+import { travaDaLinha } from "@/lib/orcamentos/acoes-da-lista";
 
 const ModoCtx = createContext<ModoPainelOrcamento>("direto");
 
@@ -54,14 +58,18 @@ export interface DadosTopo {
   podeEditar: boolean;
   /** Quem costuma responder pelo cliente (o principal primeiro) */
   contatos?: { nome: string; principal: boolean }[];
+  /** O valor que o cliente aprova, já escrito em reais ("Assinar agora") */
+  total?: string;
   /** Venda com data (aprovada, ainda se envia ao cliente) */
   venda?: boolean;
+  /** O desconto que passou do limite do perfil (aguardando, aprovado ou recusado) */
+  desconto?: DescontoNaTela | null;
 }
 
 /**
- * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
+ * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais opções,
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
- * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais ações) e o Compartilhar só compartilha.
+ * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais opções) e o Compartilhar só compartilha.
  */
 export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: {
   topo: DadosTopo;
@@ -155,6 +163,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
         </nav>
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
         <RodapeClienteAprovou topo={topo} />
+        <RodapeDesconto id={topo.id} codigo={topo.codigo} desconto={topo.desconto ?? null} />
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
@@ -168,7 +177,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   );
 }
 
-/** No celular, a resposta mais comum fica à vista; no computador continua em Mais ações */
+/** No celular, a resposta mais comum fica à vista; no computador continua em Mais opções */
 function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
@@ -193,15 +202,20 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   // A venda aberta fala de venda; o registro é o mesmo
   const venda = !!topo.venda;
   const podeReabrir = pode("orcamentos", "editar") && reabrir.tipo !== "nao";
-  const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
-  const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
+  const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos. Fale com o administrador." : null;
+  const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos. Fale com o administrador." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
-  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
+  const trava = travaDaLinha(topo);
+  const decidir = useDecidirDesconto(topo);
+  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda, trava);
   // Aprovado não reabre: o caminho é virar venda (que se edita) ou clonar
   const motivoLapis = topo.etapa === "APROVADO" && motivoEditar
-    ? (venda ? "Editar a venda aprovada pede Orçamentos › Editar e Aprovar." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
-  const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
+    ? (venda ? "Sem permissão para editar a venda aprovada. Fale com o administrador." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
+  const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar"), travaDesconto: trava });
   const [aprovando, setAprovando] = useState(false);
+  // O cliente assina no aparelho do vendedor: o mesmo aceite do link, para quem envia o orçamento
+  const [assinando, setAssinando] = useState(false);
+  const assina = !semCompartilhar && !venda && ["RASCUNHO", "ENVIADO", "VISUALIZADO"].includes(topo.etapa);
 
   async function chamar(url: string, init: RequestInit, ok: string) {
     setOcupado(true);
@@ -235,14 +249,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, venda ? "Venda reaberta." : "Orçamento reaberto.");
   }
 
-  async function aoRecusar() {
-    const sim = await confirmar({
-      titulo: "Registrar recusa?", confirmarTexto: "Registrar recusa",
-      mensagem: "Para quando o cliente recusou por fora do link. A situação passa para Recusado.",
-    });
-    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "REPROVADO" }) }, "Recusa registrada.");
-  }
-
+  const [recusando, setRecusando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
@@ -274,33 +281,37 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         )}
         <CancelarOrcamento id={topo.id} codigo={topo.codigo} venda={venda} aprovado={topo.etapa === "APROVADO"} aberto={cancelando} onFechar={() => setCancelando(false)} onCancelado={() => router.refresh()} />
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
-        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
+        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais opções */}
         {resposta.aprovou && (
           <button type="button" onClick={() => setAprovando(true)} disabled={ocupado} data-registrar-aprovacao="topo"
             className={cn(BOTAO, "hidden lg:inline-flex text-primary-700 border-primary-200 hover:bg-primary-50")}>
             <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
           </button>
         )}
-        <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
-          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
+        <MenuAcoes rotulo="Mais opções" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
+          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais opções</span></>}>
           {(f) => (
             <>
-              <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
-              <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f}>Abrir o link do cliente</ItemMenu>
+              <ItensMenuDesconto desconto={topo.desconto ?? null} decidir={decidir} fechar={f} />
+              <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Gerar PDF ou imprimir</ItemMenu>
+              <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Abrir o link do cliente</ItemMenu>
               {/* Frente F, item 1: um orçamento novo com o conteúdo deste, para o mesmo cliente ou para outro cliente ou local */}
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
-                desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
+                desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}
                 dados={{ "data-clonar-orcamento": "" }}>{venda ? "Clonar venda" : "Clonar orçamento"}</ItemMenu>
-              {(resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
+              {(assina || resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
+              {assina && (
+                <ItemMenu id="assinar-agora" icone={PenLine} dados={{ "data-assinar-agora": "" }} onClick={() => { f(); setAssinando(true); }}>Assinar agora</ItemMenu>
+              )}
               {resposta.aprovou && (
                 <ItemMenu id="cliente-aprovou" icone={CheckCircle2} dados={{ "data-marcar-aprovado": "" }} onClick={() => { f(); setAprovando(true); }}>Cliente aprovou</ItemMenu>
               )}
               {resposta.recusou && (
-                <ItemMenu id="cliente-recusou" icone={XCircle} dados={{ "data-marcar-recusado": "" }} onClick={() => { f(); aoRecusar(); }}>Cliente recusou</ItemMenu>
+                <ItemMenu id="cliente-recusou" icone={XCircle} dados={{ "data-marcar-recusado": "" }} onClick={() => { f(); setRecusando(true); }}>Cliente recusou</ItemMenu>
               )}
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
-                motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
+                motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar. Fale com o administrador."}
                 onClick={() => { f(); setCancelando(true); }}>{venda ? "Cancelar venda" : "Cancelar orçamento"}</ItemMenu>
               <ItemExcluirRegistro fechar={f} tipo="orcamento" id={topo.id} nome={topo.codigo} voltarPara="/orcamentos" />
             </>
@@ -315,6 +326,10 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         </button>
       </div>
       {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} />}
+      {assina && <JanelaAssinarAgora aberto={assinando} onFechar={() => setAssinando(false)}
+        orcamento={{ id: topo.id, codigo: topo.codigo, tokenPublico: topo.tokenPublico, rascunho: topo.etapa === "RASCUNHO", nome: topo.nome, total: topo.total, quemAssina: topo.contatos?.find((c) => c.principal)?.nome }} />}
+      {resposta.recusou && <JanelaClienteRecusou orcamentoId={topo.id} aberto={recusando} onFechar={() => setRecusando(false)} />}
+      {decidir.janela}
     </header>
   );
 }

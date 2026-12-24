@@ -21,3 +21,6 @@ export function fluxoDeBytes(bytes: Uint8Array): ReadableStream<Uint8Array> {
 
 export const corpoDoArquivo = (bytes: Uint8Array): BodyInit =>
   bytes.length <= LIMITE_RESPOSTA ? Buffer.from(bytes) : fluxoDeBytes(bytes);
+
+/** O CSV (e qualquer texto) da exportação: a lista de vários anos passa do limite da resposta comum e baixava com erro */
+export const corpoDoTexto = (texto: string): BodyInit => corpoDoArquivo(Buffer.from(texto, "utf8"));

@@ -19,6 +19,7 @@ import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar, type Direcao, type OrdemPagar } from "@/lib/financeiro/lista-pagar";
 import { filtroIdentificaPessoa } from "@/lib/financeiro/sigilo-folha";
 import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { exigeAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 export { naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
 export async function extrasDoFiltroPagar(empresaId: string, sp: { origem?: string }): Promise<ExtrasPagar> {
@@ -50,6 +51,8 @@ export interface FiltroListaPagar {
 }
 
 export async function filtroListaPagar(empresaId: string, sp: SP, agora = new Date(), semFolha = false): Promise<FiltroListaPagar> {
+  // O link da aba Aguardando aprovação, com a exigência já desligada, abre a lista inteira
+  if (sp.aprovacao && !(await exigeAprovacao(empresaId))) sp = { ...sp, aprovacao: undefined };
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   const where = await ignorarAcento("ContaPagar", empresaId, whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as Prisma.ContaPagarWhereInput);
   const ordem = lerOrdemPagar(sp);
@@ -157,4 +160,20 @@ export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "par
     if (g.status === "PENDENTE" || g.status === "PAGO_PARCIAL" || g.status === "VENCIDO") aberto += cent(g._sum.saldoRestante);
   }
   return { total: total / 100, pago: pago / 100, aberto: aberto / 100 };
+}
+
+/**
+ * O que falta pagar do filtro em cada conta bancária, da maior para a menor; as sem conta de pagamento por último. O
+ * filtro de Conta da barra não entra: escolher uma não some com as outras. A conta padrão não é presumida.
+ */
+export async function aPagarPorConta(empresaId: string, sp: Parameters<typeof filtroListaPagar>[1], agora: Date, semFolha: boolean): Promise<{ id: string | null; nome: string; quantidade: number; aberto: number }[]> {
+  const { where } = await filtroListaPagar(empresaId, { ...sp, contas: undefined }, agora, semFolha);
+  const grupos = await prisma.contaPagar.groupBy({
+    by: ["contaBancariaId"], where: { AND: [where, { status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } }] }, _sum: { saldoRestante: true }, _count: { _all: true },
+  });
+  const ids = grupos.flatMap((g) => g.contaBancariaId ?? []);
+  const nomes = new Map((ids.length ? await prisma.contaBancaria.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((c) => [c.id, c.nome]));
+  return grupos
+    .map((g) => ({ id: g.contaBancariaId, nome: g.contaBancariaId ? nomes.get(g.contaBancariaId) ?? "Conta" : "Sem conta", quantidade: g._count._all, aberto: Number(g._sum.saldoRestante ?? 0) }))
+    .sort((a, b) => Number(!a.id) - Number(!b.id) || b.aberto - a.aberto || a.nome.localeCompare(b.nome));
 }

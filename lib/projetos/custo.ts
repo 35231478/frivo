@@ -142,8 +142,8 @@ const numPos = (msg: string, max = 1e9) => z.union([z.number(), z.string(), z.nu
 export const itemComposicaoSchema = z.object({
   descricao: z.string({ required_error: "Informe a descrição." }).trim().min(1, "Informe a descrição.").max(500, "Até 500 caracteres."),
   unidade: textoOpc(20),
-  quantidade: numPos("Quantidade inválida."),
-  custoUnitario: numPos("Custo inválido."),
+  quantidade: numPos("Quantidade inválida. Confira o campo."),
+  custoUnitario: numPos("Custo inválido. Confira o campo."),
   produtoId: textoOpc(40),
 });
 export const composicaoSchema = z.object({

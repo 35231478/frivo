@@ -222,6 +222,16 @@ describe("Editar despesa no formulário comum", () => {
     expect(puts()[0].corpo).toMatchObject({ boleto: BOLETO, previsaoPagamento: "2026-12-18" });
   });
 
+  it("a chave Pix de quem recebe fica abaixo da forma; a chave que não existe não vai ao servidor", async () => {
+    await editar({ chavePix: null });
+    await digitar($('[data-campo-nome="chavePix"] input'), "123.456");
+    await clicar($("[data-salvar]"));
+    expect(puts()).toHaveLength(0);
+    await digitar($('[data-campo-nome="chavePix"] input'), "contas@fornecedor.exemplo");
+    await clicar($("[data-salvar]"));
+    expect(puts()[0].corpo).toMatchObject({ chavePix: "contas@fornecedor.exemplo" });
+  });
+
   it("a aba Anexo mostra os arquivos da conta (gravam na hora)", async () => {
     await editar();
     expect(chamadas.some((c) => c.url === "/api/contas-pagar/cp1/anexos")).toBe(true);
@@ -318,6 +328,23 @@ describe("Editar despesa no formulário comum", () => {
     expect(document.body.textContent).toContain("O valor vem da despesa de campo.");
     await clicar($("[data-salvar]"));
     expect(puts()).toHaveLength(1);
+  });
+
+  it("despesa paga: a orientação no alto, só categoria, competência e centro livres, e só eles vão no corpo", async () => {
+    await editar({ paga: true, valorPago: 900 });
+    expect(txt($("[data-aviso-paga]"))).toBe("Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento.");
+    expect(!!$("#boleto")?.closest("fieldset[disabled]")).toBe(true);
+    const travado = (el: Element | null) => (el ? !!el.closest("fieldset[disabled]") : "sem o campo");
+    for (const campo of ["fornecedorId", "codigoReferencia", "descricao", "valor", "dataVencimento", "contaBancariaId", "previsaoPagamento"]) expect(travado($(`[data-campo-nome="${campo}"]`)), campo).toBe(true);
+    for (const campo of ["categoriaId", "dataCompetencia"]) expect(travado($(`[data-campo-nome="${campo}"]`)), campo).toBe(false);
+    expect($('fieldset [data-lapis="Categoria"]')).toBeNull();
+    await digitar($('[data-campo-nome="dataCompetencia"] input'), "30/11/2026");
+    await clicar($("[data-salvar]"));
+    expect(puts()).toHaveLength(1);
+    const { antes, ...corpo } = puts()[0].corpo;
+    expect(Object.keys(corpo).sort()).toEqual(["categoriaId", "centroCustoId", "dataCompetencia"]);
+    expect(corpo.dataCompetencia).toBe("2026-11-30");
+    expect(antes.dataCompetencia).not.toBe("2026-11-30");
   });
 
   it("mês aberto: sem aviso", async () => {

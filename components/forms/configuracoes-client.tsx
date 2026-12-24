@@ -21,7 +21,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { validarFormato, type ErrosDeCampo } from "@/lib/forms/erros";
-import { digitos } from "@/lib/documento";
+import { digitos, formatarDocumento } from "@/lib/documento";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
@@ -47,7 +47,7 @@ import { ResponsaveisTecnicos } from "@/components/config/responsaveis-tecnicos"
 import type { ResponsavelTecnicoItem } from "@/lib/rt/registro";
 
 /** A lista de responsáveis técnicos: o que o principal faz e o que cada documento escolhe (no ⓘ) */
-const DICA_RTS = "O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos; em cada documento dá para escolher outro da lista. Nome, formação e registro saem impressos. Remover tira só a função de responsável técnico: o colaborador continua, e o que já foi emitido não muda.";
+const DICA_RTS = "O principal já vem escolhido em orçamento, contrato, PMOC e ART novos, e pode ser trocado em cada um. Nome, formação e registro saem impressos. Remover não muda o que já foi emitido.";
 
 /** O mesmo motivo que o servidor devolve (lib/empresa/cnpj-travado) */
 const AVISO_CNPJ_TRAVADO = "A edição do CNPJ está bloqueada: já há nota fiscal autorizada com ele. Para outro CNPJ, cadastre outra empresa.";
@@ -58,7 +58,7 @@ const ESTADOS_BR = [
 ];
 
 /** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
-const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
+const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS em andamento mostra o ponto verde e o tempo desde o início, como \"há 1h12\". Desligado: só a situação, sem o tempo.";
 
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
@@ -68,7 +68,7 @@ type BoolKey = {
 type ConfigTela = SemDecimal<Configuracao>;
 
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
-const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
+const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS do orçamento leva a quantidade de equipamentos da proposta e avisa quando os vinculados são diferentes. Desligado: o previsto é informado na OS.";
 
 /** Os Dados da empresa e as três telas em que as antigas "Preferências" se dividiram (22/12), cada uma com o nome do que muda */
 export type ParteConfig = "empresa" | "clientes" | "os" | "materiais";
@@ -77,7 +77,7 @@ const PREFERENCIAS = {
   os: { titulo: "Regras da OS", padrao: PADRAO_REGRAS_OS },
   materiais: { titulo: "Conferência e estoque", padrao: PADRAO_MATERIAIS_CAMPO },
 } as const;
-const DICA_OBRIGATORIO = "Ligado: o cadastro do cliente, no formulário e na planilha, só é salvo com este campo. Os clientes já cadastrados não mudam até a próxima edição.";
+const DICA_OBRIGATORIO = "Ligado: o cliente só é salvo com este campo, no formulário e na planilha. Os já cadastrados não mudam até a próxima edição.";
 
 interface Props {
   empresa: Empresa;
@@ -127,7 +127,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const gravados = () => ({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
-    cnpj: initialEmpresa.cnpj,
+    cnpj: formatarDocumento(initialEmpresa.cnpj ?? ""),
     email: initialEmpresa.email,
     telefone: initialEmpresa.telefone ?? "",
     celular: initialEmpresa.celular ?? "",
@@ -172,16 +172,17 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     setCfg((c) => ({ ...c, [key]: !c[key] }));
   }
 
-  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number }) => {
-    setEmp((f) => ({ ...f, latitude: coords.lat, longitude: coords.lng }));
+  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number } | null) => {
+    setEmp((f) => ({ ...f, latitude: coords?.lat ?? null, longitude: coords?.lng ?? null }));
   }, []);
 
-  useAutoGeocode(
+  const { problema: semPosicao, conhecer } = useAutoGeocode(
     { logradouro: emp.endereco, numero: emp.numero, cidade: emp.cidade, estado: emp.estado },
-    handleAutoGeocode,
+    handleAutoGeocode, { temPosicao: emp.latitude != null && emp.longitude != null },
   );
 
   function handleEnderecoSelect(e: EnderecoSelecionado) {
+    conhecer(e);
     setEmp((f) => ({
       ...f, endereco: e.logradouro, numero: e.numero, bairro: e.bairro,
       cidade: e.cidade, estado: e.estado, cep: e.cep,
@@ -200,7 +201,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     fd.append("logo", file);
     try {
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo. Tente de novo."), "erro"); return; }
       const d = await res.json(); setLogo(d.logo); setLogoEscolhida(null);
       toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setUploadingLogo(false); }
@@ -211,7 +212,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     try {
       const res = await fetch("/api/empresa/logo", { method: "DELETE" });
       // Recusado: a logo continua na tela e a pessoa fica sabendo por quê
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir a logo."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir a logo. Tente de novo."), "erro"); return; }
       setLogo(null);
       toast("Logo excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
@@ -228,7 +229,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     try {
       const res = await fetch(`/api/cnpj/${digitos(emp.cnpj)}`);
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ." }); return; }
+      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo." }); return; }
       setEmp((e) => ({
         ...e, ...enderecoDaConsulta(d, e),
         nome: d.nome || e.nome, nomeFantasia: e.nomeFantasia || d.nomeFantasia || "",
@@ -273,8 +274,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   }
 
   async function salvarConfig() {
-    setSalvandoConfig(true);
     if (parte === "empresa") return;
+    const garantia = cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO;
+    if (parte === "os" && !errosConfig.validar({
+      ...((garantia as unknown) === "" ? { garantiaServicoDias: "Informe os dias da garantia." }
+        : garantia > GARANTIA_SERVICO_DIAS_MAX && { garantiaServicoDias: `No máximo ${GARANTIA_SERVICO_DIAS_MAX} dias.` }),
+    })) return;
+    setSalvandoConfig(true);
     try {
       const res = await gravarConfig(preferencias());
       if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
@@ -373,7 +379,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           {/* Como no Conta Azul: Produto mostra a inscrição estadual, e Serviço, a municipal */}
-          <FormField label="Minha empresa vende" name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
+          <FormField label="Minha empresa vende" dica="Produto mostra a inscrição estadual, e Serviço, a municipal, aqui e no cabeçalho dos documentos. Não muda as notas fiscais nem o menu." name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
             <div className="flex flex-wrap gap-x-6 min-h-[42px] items-center" data-empresa-vende>
               {([["vendeProduto", "Produto"], ["vendeServico", "Serviço"]] as const).map(([k, rotulo]) => (
                 <label key={k} className="inline-flex items-center gap-2 text-sm text-ink">
@@ -434,7 +440,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
 
           {emp.endereco && emp.cidade && emp.estado && (
-            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} cep={emp.cep} />
+            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} posicao={{ lat: emp.latitude, lng: emp.longitude }} problema={semPosicao} />
           )}
           {emp.latitude && emp.longitude && (
             <p className="text-xs text-ink-muted">Coordenadas: {emp.latitude.toFixed(6)}, {emp.longitude.toFixed(6)}</p>
@@ -507,7 +513,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </div>
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
-          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
+          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Faturar e Gerar medição também esperam a devolução da sobra. Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
           <div data-cfg-previsto-orcamento>
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
@@ -515,9 +521,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           {/* Lote 8: o prazo da garantia do serviço (a OS de garantia não cobra; fora do prazo, cobra) */}
           <div className="max-w-xs pt-2" data-cfg-garantia-servico>
             <FormField label="Garantia do serviço (dias)" name="garantiaServicoDias"
-              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada.">
-              <Input inputMode="numeric" value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
-                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: n === "" ? 0 : Math.min(GARANTIA_SERVICO_DIAS_MAX, Number(n)) })); }} />
+              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada. 0 = garantia só no dia da conclusão."
+              hint="Ao mudar, a garantia das OS já concluídas é recalculada.">
+              <Input inputMode="numeric" maxLength={5} value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
+                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: (n === "" ? "" : Number(n)) as unknown as number })); }} />
             </FormField>
           </div>
         </ToggleGroup>
@@ -542,7 +549,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
           {cfg.conferirMateriais && (
             <div data-cfg-faturar-espera-conferencia>
-              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição só ficam liberados depois que a OS é conferida (o servidor recusa antes). Desligado: dá para faturar e conferir depois."
+              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição esperam a conferência da OS. Desligado: a conferência pode vir depois."
                 checked={cfg.faturarEsperaConferencia ?? true} onChange={() => toggleCfg("faturarEsperaConferencia")} />
             </div>
           )}
@@ -558,7 +565,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>
-            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
+            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. Também vale para a devolução ao fornecedor e a exclusão da compra. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
               checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
           </div>
           <div data-cfg-aprovar-inventario>

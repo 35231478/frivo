@@ -126,8 +126,9 @@ describe("c) sino: cada um recebe o que é dele", () => {
   });
 
   it("escritório: o que a permissão deixa — e a nota baixa para quem vê OS", () => {
+    // 24/12: o supervisor de fábrica vê os orçamentos, para aprovar o desconto acima do limite
     const sup = escopoDoSino({ permissoes: PRESETS.SUPERVISOR, role: "OPERADOR", restrito: false });
-    expect(sup).toMatchObject({ prazos: true, veiculos: true, notaBaixa: true, aceites: true, separacao: true, boletos: false, orcamentos: false, fiscal: false });
+    expect(sup).toMatchObject({ prazos: true, veiculos: true, notaBaixa: true, aceites: true, separacao: true, boletos: false, orcamentos: true, fiscal: false });
     const fin = escopoDoSino({ permissoes: PRESETS.FINANCEIRO, role: "OPERADOR", restrito: false });
     expect(fin).toMatchObject({ boletos: true, orcamentos: true, fiscal: true, comprasPendentes: true, notaBaixa: true, veiculos: false });
     const admin = escopoDoSino({ permissoes: null, role: "ADMIN", restrito: false });
@@ -147,7 +148,7 @@ describe("c) sino: cada um recebe o que é dele", () => {
     const rota = fonte("app/api/alertas/route.ts");
     // a contagem mora em lib/alertas/sino-server (a mesma do painel de pendências); a rota só monta o escopo
     const contagem = fonte("lib/alertas/sino-server.ts");
-    expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito });");
+    expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito, somenteLeitura: emSomenteLeitura(session.user) });");
     expect(rota).toContain("contarSino({ empresaId, usuarioId, escopo: e,");
     expect(rota + contagem).not.toMatch(/\bpode\(/);
     expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa, escopo: eo }");

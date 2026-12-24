@@ -19,7 +19,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const folha = await recusaFolha(guard.session.user!, id);
   if (folha) return folha;
   const u = guard.session.user;
-  const d = await detalheContaPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
+  const d = await detalheContaPagar(u.empresaId, id, { id: u.id, permissoes: u.permissoes as Permissoes, role: u.role });
   if (!d) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ...d, mesFechado: (await mesFechadoDasContas(u.empresaId, "pagar", [id])).get(id) ?? null });
 }

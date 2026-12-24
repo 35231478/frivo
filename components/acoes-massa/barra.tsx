@@ -443,7 +443,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
               {jaEstavam > 0 && <p className="text-xs text-ink-muted">{jaEstavam === 1 ? `1 já estava assim (conta como ${um}; nada mudou).` : `${fmt(jaEstavam)} já estavam assim (contam como ${varios}; nada mudou).`}</p>}
               {falhas.length > 0 && (
                 <div className="rounded-lg border border-atrasado/20">
-                  <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-atrasado-texto border-b border-atrasado/20 bg-atrasado-claro">Não puderam — motivo de cada um</p>
+                  <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-atrasado-texto border-b border-atrasado/20 bg-atrasado-claro">Não puderam: motivo de cada um</p>
                   <ul className="divide-y divide-surface-border max-h-72 overflow-y-auto">
                     {falhas.map((f) => (
                       <li key={f.id} className="px-3 py-2 text-sm">

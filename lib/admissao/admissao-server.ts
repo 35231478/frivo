@@ -42,7 +42,7 @@ import { categoriaDoPedido } from "@/lib/colaborador/documentos";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import { plural } from "@/lib/texto/plural";
 import {
-  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_CANCELADA, MSG_CPF_CONVITE, rotulosDosDocs,
+  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_CANCELADA, MSG_EXPERIENCIA, MSG_CPF_CONVITE, rotulosDosDocs,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
   podeConfirmarSemEmail, semEmailAguardandoRh,
   MSG_JA_ASSINADO, MSG_LINK_INVALIDO, MSG_MOTIVO, MSG_SEM_CONSENTIMENTO, MSG_VALIDADE,
@@ -119,8 +119,12 @@ export interface ConfigEntrada {
   experienciaProrrogacaoDias?: number;
 }
 
-const diasExperiencia = (v: number | undefined, atual: number) =>
-  v === undefined ? atual : Math.min(EXPERIENCIA_MAX, Math.max(0, Math.floor(v)));
+/** Fora de 0 a 90 (ou quebrado): recusa, como a tela. Antes o prazo era ajustado sem avisar. */
+function diasExperiencia(v: number | undefined, atual: number): number {
+  if (v === undefined) return atual;
+  if (!Number.isInteger(v) || v < 0 || v > EXPERIENCIA_MAX) throw new ErroAdmissao(`Período de experiência: ${MSG_EXPERIENCIA.charAt(0).toLowerCase()}${MSG_EXPERIENCIA.slice(1)}`, 400);
+  return v;
+}
 
 /** Salva a configuração da empresa (uma linha por empresa; nasce na primeira gravação). */
 export async function salvarConfig(empresaId: string, dados: ConfigEntrada): Promise<ConfigAdmissao> {
@@ -282,12 +286,12 @@ export async function criarAdmissao(
   const cargoId = dados.cargoId ?? null;
   if (cargoId) {
     const cargo = await prisma.cargo.findFirst({ where: { id: cargoId, empresaId: ator.empresaId }, select: { id: true } });
-    if (!cargo) throw new ErroAdmissao("Cargo não encontrado", 404);
+    if (!cargo) throw new ErroAdmissao("Cargo não encontrado. Atualize a página.", 404);
   }
   const salario = dados.salario === null || dados.salario === undefined ? null : Number(dados.salario);
-  if (salario !== null && (!Number.isFinite(salario) || salario < 0)) throw new ErroAdmissao("Salário inválido", 400);
+  if (salario !== null && (!Number.isFinite(salario) || salario < 0)) throw new ErroAdmissao("Salário inválido. Confira o campo.", 400);
   const dataAdmissao = dados.dataAdmissao ? new Date(dados.dataAdmissao) : null;
-  if (dataAdmissao && Number.isNaN(dataAdmissao.getTime())) throw new ErroAdmissao("Data de admissão inválida", 400);
+  if (dataAdmissao && Number.isNaN(dataAdmissao.getTime())) throw new ErroAdmissao("Data de admissão inválida. Confira o dia, o mês e o ano.", 400);
 
   let colaboradorId = limpo(dados.colaboradorId);
   if (colaboradorId) {
@@ -311,7 +315,7 @@ export async function criarAdmissao(
     const nome = limpo(dados.nome);
     const cpf = digitos(limpo(dados.cpf));
     if (nome.length < 3) throw new ErroAdmissao("Informe o nome completo do colaborador", 400);
-    if (!cpfValido(cpf)) throw new ErroAdmissao("CPF inválido", 400);
+    if (!cpfValido(cpf)) throw new ErroAdmissao("CPF inválido: confira os dígitos.", 400);
     const jaExiste = await prisma.tecnico.findFirst({
       where: { cpf, empresaId: ator.empresaId }, select: { id: true, nome: true },
     });
@@ -835,7 +839,7 @@ export async function enviarCodigoEmail(
   const a = await linhaViva(token, agora);
   exigirConsentimento(a);
   const para = limpo(email).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para) || para.length > 160) throw new ErroAdmissao("E-mail inválido", 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para) || para.length > 160) throw new ErroAdmissao("E-mail inválido: confira o endereço.", 400);
   if (!(await emailConfigAtiva(a.empresaId))) {
     return { enviado: false, para, expiraEm: "", erro: "A empresa ainda não configurou o envio de e-mail." };
   }

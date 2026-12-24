@@ -379,7 +379,8 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
     expect(NOVAS.filter((n) => tecnico.includes(n))).toEqual(["preparar_despesa_os", "preparar_equipamento"]);
     expect((await perguntar(falas("39")[0].texto, "preparar_despesa_os", { os: "103", valor: 45, categoria: "ESTACIONAMENTO" }, "tecnico")).texto).toBe("Não deu para preparar: O perfil de técnico lança a despesa pelo app.");
     const gestor = FERRAMENTAS.filter((f) => podeUsar(f, ctxDe("gestor"))).map((f) => f.nome);
-    expect(NOVAS.filter((n) => !gestor.includes(n))).toEqual(["preparar_orcamento", "preparar_aprovacao", "preparar_os_orcamento", "preparar_faturamento_os", "preparar_renovacao", "orcamentos_aguardando"]);
+    // O Supervisor de fábrica vê os orçamentos (para aprovar o desconto) e já criava OS; aprovar pelo cliente e criar orçamento, não
+    expect(NOVAS.filter((n) => !gestor.includes(n))).toEqual(["preparar_orcamento", "preparar_aprovacao", "preparar_faturamento_os", "preparar_renovacao"]);
     expect((await perguntar(falas("43")[0].texto, "preparar_faturamento_os", { os: "107" }, "gestor")).texto).toMatch(/^O perfil não dá acesso a essa informação\./);
     const r = await perguntar(falas("43")[0].texto, "preparar_faturamento_os", { os: "107" });
     const semMedicoes = permissoesTotais() as any;

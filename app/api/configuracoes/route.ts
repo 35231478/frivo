@@ -21,7 +21,8 @@ import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecni
 import { lerLocaisExterna, locaisExternaSchema, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
 import { limiteDeVideosSchema } from "@/lib/portal/limite-video";
-import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { ACAO_TOLERANCIA, TOLERANCIA_MAXIMA_DIAS, mudancaDaTolerancia } from "@/lib/portal/conformidade";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
 import { validarDataUrl } from "@/lib/anexos-server";
@@ -44,22 +45,17 @@ const ROTULOS_GERAIS: Record<string, string> = {
   orcamentoCobrancaMateriais: "Como os materiais entram na cobrança", materiaisToleranciaPct: "Tolerância dos materiais (%)",
   conferenciaQuais: "Quais OS passam pela conferência", conversaOsDiasLeitura: "Dias de leitura da conversa",
 };
+/** Número que a tela sempre mostra preenchido: apagado (vazio) é erro no campo, não "sem mudança"; ausente ou nulo fica como está */
+const numeroObrigatorio = (v: unknown) => (v == null ? undefined : typeof v === "string" && !v.trim() ? NaN : Number(v));
 
 const configuracaoSchema = z.object({
   clienteEmailObrigatorio: z.boolean().optional(),
   clienteWhatsappObrigatorio: z.boolean().optional(),
   clienteTelefoneObrigatorio: z.boolean().optional(),
   clienteCepObrigatorio: z.boolean().optional(),
-  clienteRtObrigatorio: z.boolean().optional(),
-  clienteArtObrigatorio: z.boolean().optional(),
   clienteExigirUnidade: z.boolean().optional(),
-  clienteExigirDocumento: z.boolean().optional(),
-  osExigirFoto: z.boolean().optional(),
-  osPermitirSemContrato: z.boolean().optional(),
   // A19: o "Em andamento" ao vivo nas telas do escritório
   osAndamentoAoVivo: z.boolean().optional(),
-  osExigirQuestionario: z.boolean().optional(),
-  osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),
   // Lote 8: a garantia do serviço, em dias contados da conclusão da OS
   garantiaServicoDias: z.number({ invalid_type_error: "Informe os dias da garantia." }).int("Use um número inteiro de dias.")
@@ -94,6 +90,7 @@ const configuracaoSchema = z.object({
   appLancarDespesas: z.boolean().optional(),
   // A9: o app pergunta "Quem está com você hoje?" na atividade com duas pessoas ou mais
   appPerguntarPresentes: z.boolean().optional(),
+  appAssumirVisita: z.boolean().optional(),
   // Item 9 (2ª rodada): o app mede o próprio uso para o painel Métricas do app
   appMedirUso: z.boolean().optional(),
   // Leva campo 05/12 (item 18): OS simultâneas do técnico — só as 3 opções (texto no banco, sem enum)
@@ -121,13 +118,6 @@ const configuracaoSchema = z.object({
       const r = v === null ? null : lerRegrasSituacao(v);
       return !r || regrasSituacaoNoPadrao(r) ? Prisma.DbNull : (r as unknown as Prisma.InputJsonObject);
     }),
-  notifEmailAbrirOs: z.boolean().optional(),
-  notifEmailConcluirOs: z.boolean().optional(),
-  notifWhatsappAbrirOs: z.boolean().optional(),
-  notifWhatsappConcluirOs: z.boolean().optional(),
-  mostrarMapa: z.boolean().optional(),
-  mostrarDistancia: z.boolean().optional(),
-  mostrarTecnicoProximo: z.boolean().optional(),
   // Caçada CF4-3: a cor do portal é #RRGGBB (antes "azul" gravava e o portal ficava sem a cor); as boas-vindas têm teto
   portalCorPrimaria: z.string().trim().regex(/^#[0-9a-f]{6}$/i, "Cor do portal: use o formato #RRGGBB.").nullable().optional(),
   portalLogo: z.string().nullable().optional(),
@@ -154,19 +144,19 @@ const configuracaoSchema = z.object({
   ),
   // Padrões do orçamento novo (cada orçamento grava os seus e pode editar)
   orcamentoValidadeDias: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Validade inválida. Informe de 1 a 365 dias." }).int("A validade é em dias inteiros")
       .min(1, "A validade vai de 1 a 365 dias").max(365, "A validade vai de 1 a 365 dias").optional()
   ),
   // Pedido do cliente (lib/pedido-cliente): o sino avisa a OS que espera o pedido há mais que estes dias
   pedidoClienteDiasAlerta: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Prazo do aviso inválido. Informe de 1 a 90 dias." }).int("O prazo do aviso é em dias inteiros")
       .min(1, "O aviso vai de 1 a 90 dias").max(90, "O aviso vai de 1 a 90 dias").optional()
   ),
   // R5: o prazo do "Orçamento a fazer" (dias úteis depois da conclusão da OS; padrão 2)
   orcamentoPendenciaDias: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Prazo do orçamento a fazer inválido. Informe os dias úteis." }).int("O prazo é em dias úteis inteiros")
       .min(1, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).max(DIAS_PENDENCIA_MAX, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).optional()
   ),
@@ -218,12 +208,28 @@ const configuracaoSchema = z.object({
 /**
  * "Exigir assinatura do cliente na OS" saiu da tela (não fazia nada: o aceite do cliente cobre), e
  * "Corrigir maiúsculas e minúsculas ao digitar" também (anotação 07/12: o texto fica como foi digitado).
+ * Os outros nunca tiveram quem os lesse: sem tela e sem efeito.
  * As colunas continuam no banco, então os campos são tirados do que sai — e do que chega, porque uma
  * tela aberta antes da atualização ainda manda a configuração inteira de volta, com eles dentro.
  */
-const semCampoMorto = <T extends { osExigirAssinatura?: unknown; corrigirDigitacao?: unknown }>(
-  { osExigirAssinatura: _semUso, corrigirDigitacao: _semCorrecao, ...resto }: T,
-) => resto;
+type CampoMorto = "osExigirAssinatura" | "corrigirDigitacao"
+  | "clienteRtObrigatorio" | "clienteArtObrigatorio" | "clienteExigirDocumento"
+  | "osExigirFoto" | "osPermitirSemContrato" | "osExigirQuestionario" | "osPermitirEdicaoConcluida"
+  | "notifEmailAbrirOs" | "notifEmailConcluirOs" | "notifWhatsappAbrirOs" | "notifWhatsappConcluirOs"
+  | "mostrarMapa" | "mostrarDistancia" | "mostrarTecnicoProximo";
+const semCampoMorto = <T extends { [K in CampoMorto]?: unknown }>({
+  osExigirAssinatura: _semUso, corrigirDigitacao: _semCorrecao,
+  clienteRtObrigatorio: _rt, clienteArtObrigatorio: _art, clienteExigirDocumento: _documento,
+  osExigirFoto: _foto, osPermitirSemContrato: _semContrato, osExigirQuestionario: _questionario, osPermitirEdicaoConcluida: _edicao,
+  notifEmailAbrirOs: _emailAbrir, notifEmailConcluirOs: _emailConcluir, notifWhatsappAbrirOs: _whatsAbrir, notifWhatsappConcluirOs: _whatsConcluir,
+  mostrarMapa: _mapa, mostrarDistancia: _distancia, mostrarTecnicoProximo: _proximo,
+  ...resto
+}: T) => resto;
+
+/** O que a tela do Portal mostra: quem só visualiza Configurações lê o valor da empresa, nunca o padrão */
+const CAMPOS_DO_PORTAL = new Set([
+  "portalCorPrimaria", "portalLogo", "portalBoasVindas", "portalAceiteObrigatorio", "preventivaToleranciaDias", "portalVideosPorChamado", "portalVideosPorDia",
+]);
 
 export async function GET() {
   const session = await auth();
@@ -239,11 +245,13 @@ export async function GET() {
     });
   }
 
-  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente
+  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente.
+  // Com Configurações › visualizar, também os campos da tela do Portal (ela abre em leitura)
   const { permissoes, role } = session.user!;
   const { id, ...tudo } = semCampoMorto(config);
   if (pode(permissoes, "configuracoes", "gerenciar", role)) return NextResponse.json({ id, ...tudo });
-  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente"))) });
+  const vePortal = pode(permissoes, "configuracoes", "visualizar", role);
+  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente") || (vePortal && CAMPOS_DO_PORTAL.has(campo)))) });
 }
 
 export async function PUT(req: NextRequest) {
@@ -323,9 +331,11 @@ export async function PUT(req: NextRequest) {
     // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
     faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
+    // Aprovar pagamento: rota própria (/api/configuracoes/aprovar-pagamento); a tela geral não sobrescreve
+    pagarExigeAprovacao: _exigeAprovacao,
     // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
     folhaFinanceiro: _folhaFin,
-    // Frivo IA, Fase 3 — o limite de gasto mensal da IA não tem tela ainda (SQL ou rota própria); a tela geral não sobrescreve
+    // Frivo IA, Fase 3 — o limite de gasto mensal da IA é do dono do Frivo (Admin › Assinaturas › Custos); a tela geral não sobrescreve
     iaLimiteMensalUsd: _iaLimite,
     ...entrada
   } = semCampoMorto(body);
@@ -364,10 +374,15 @@ export async function PUT(req: NextRequest) {
     if (ligou || passouParaTodas) dados.conferenciaDesde = new Date();
   }
 
-  const config = await prisma.configuracao.upsert({
-    where: { empresaId },
-    create: { empresaId, ...dados },
-    update: dados,
+  const config = await prisma.$transaction(async (tx) => {
+    // A troca da tolerância fica no histórico, junto com a gravação: o relatório de mês encerrado mantém a da época
+    if (dados.preventivaToleranciaDias !== undefined) {
+      const era = (await tx.configuracao.findUnique({ where: { empresaId }, select: { preventivaToleranciaDias: true } }))?.preventivaToleranciaDias ?? 0;
+      if (era !== dados.preventivaToleranciaDias) {
+        await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "PMOC", acao: ACAO_TOLERANCIA, mudancas: [mudancaDaTolerancia(era, dados.preventivaToleranciaDias)] }, tx);
+      }
+    }
+    return tx.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
   });
 
   return NextResponse.json(semCampoMorto(config));

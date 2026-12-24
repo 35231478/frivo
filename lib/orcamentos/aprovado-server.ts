@@ -36,42 +36,50 @@ async function execucaoSemTecnico(empresaId: string): Promise<ExecucaoPreparada>
  * fatura ficam em nome do vendedor (ou de quem criou o orçamento). Nunca lança: cada passo devolve o que fez.
  */
 export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string, quemId: string | null): Promise<ResultadoAprovado> {
-  const orc = await prisma.orcamento.findFirst({
-    where: { id: orcamentoId, empresaId },
-    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true, formaPagamento: true, dataVenda: true, cliente: { select: { diaFaturamento: true } } },
-  });
+  const [orc, cfg, comOrdens, comFinanceiro] = await Promise.all([
+    prisma.orcamento.findFirst({
+      where: { id: orcamentoId, empresaId },
+      select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true, formaPagamento: true, dataVenda: true, cliente: { select: { diaFaturamento: true } } },
+    }),
+    // Configurações › Orçamentos: cada passo pode ser desligado (sem a linha da configuração, valem os de fábrica: ligados)
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } }),
+    temModulo(empresaId, "ordens"), temModulo(empresaId, "financeiro"),
+  ]);
   if (!orc || orc.status !== "APROVADO") return { os: { feito: "nao", motivo: "O orçamento não está aprovado." }, cobranca: { feito: "nao", motivo: "O orçamento não está aprovado." } };
   if (orc.tipo !== "COMUM") {
     const motivo = "Proposta de contrato: vira contrato em Converter em contrato.";
     return { os: { feito: "nao", motivo }, cobranca: { feito: "nao", motivo } };
   }
   const usuarioId = quemId ?? orc.vendedorId ?? orc.criadoPorId;
-  // Configurações › Orçamentos: cada passo pode ser desligado (sem a linha da configuração, valem os de fábrica: ligados)
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } });
   const geraOs = cfg?.aprovacaoGeraOs ?? true;
   const geraCobranca = cfg?.aprovacaoGeraCobranca ?? true;
 
   let os: PassoAutomatico;
+  // O ajuste da OS nova (status, ocorrências) não toca em nada da cobrança: corre junto com ela, e as duas são esperadas
+  let ajuste: Promise<unknown> = Promise.resolve();
+  const falhou = (e: unknown): PassoAutomatico => {
+    console.error("[orcamento aprovado] OS automática", orcamentoId, e);
+    return { feito: "nao", motivo: "Não foi possível gerar a OS. Use Gerar OS." };
+  };
   try {
     if (!geraOs) os = { feito: "nao", motivo: "Desligado em Configurações. Use Gerar OS." };
-    else if (!(await temModulo(empresaId, "ordens"))) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
+    else if (!comOrdens) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
     else {
       const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId, execucao: await execucaoSemTecnico(empresaId) });
       if (r.tipo === "criada") {
-        await sincronizarStatusOs(r.os.id, empresaId, usuarioId);
+        ajuste = sincronizarStatusOs(r.os.id, empresaId, usuarioId).catch((e) => { os = falhou(e); });
         os = { feito: "criada", numero: r.os.numero, id: r.os.id };
       } else if (r.tipo === "existente") os = { feito: "existente", numero: r.os.numero, id: r.os.id };
       else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado. Atualize a página." };
     }
   } catch (e) {
-    console.error("[orcamento aprovado] OS automática", orcamentoId, e);
-    os = { feito: "nao", motivo: "Não foi possível gerar a OS. Use Gerar OS." };
+    os = falhou(e);
   }
 
   let cobranca: PassoAutomatico;
   try {
     if (!geraCobranca) cobranca = { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." };
-    else if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
+    else if (!comFinanceiro) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
     else {
       // Venda avulsa parcelada (22/12): a conta sai já dividida nas parcelas do orçamento (a 1ª no vencimento de sempre)
       // À vista, como no Conta Azul: vence no dia da venda (o da aprovação, no orçamento), ou no dia de faturamento do
@@ -90,6 +98,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     cobranca = { feito: "nao", motivo: "Não foi possível gerar a cobrança. Use Faturar." };
   }
 
+  await ajuste;
   // O que a aprovação fez (ou por que não fez), na linha do tempo do orçamento
   await registrarEvento({ empresaId, orcamentoId, tipo: "APROVADO_AUTOMATICO", detalhe: resumoAutomatico({ os, cobranca }), usuarioId: quemId }).catch(() => undefined);
   return { os, cobranca };

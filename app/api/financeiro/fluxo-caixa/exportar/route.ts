@@ -8,6 +8,9 @@ import { tabelaAnaliseCategorias, tabelaFluxoDiario, tabelaFluxoMensal } from "@
 import { exportarTabela } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar do Fluxo de caixa em PDF, planilha ou CSV, com a permissão e os filtros da tela:
  *  - diário: GET /api/financeiro/fluxo-caixa/exportar?mes=AAAA-MM&contas=…&formato=pdf|xlsx|csv

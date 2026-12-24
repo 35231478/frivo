@@ -89,7 +89,7 @@ describe("apenas um dispositivo ativo (Configuracao.appUmDispositivo) — só no
   const TECNICO = { role: "TECNICO", tecnicoId: "t1" };
   beforeEach(() => {
     // Empresa com "um dispositivo" ligado e o nonce do login atual gravado no usuário (técnico)
-    db.t.empresa[0].configuracao = { appUmDispositivo: true };
+    db.t.configuracao = [{ id: "cfg1", empresaId: "e1", appUmDispositivo: true }];
     db.t.usuario[0].role = "TECNICO";
     db.t.usuario[0].sessaoAtiva = "nonce-A";
     // O colaborador ligado (o token traz o id; SEG-01: o servidor confere que segue ativo)
@@ -113,13 +113,13 @@ describe("apenas um dispositivo ativo (Configuracao.appUmDispositivo) — só no
   });
 
   it("com a trava DESLIGADA, dois aparelhos convivem (nonce diferente não derruba)", async () => {
-    db.t.empresa[0].configuracao = { appUmDispositivo: false };
+    db.t.configuracao[0].appUmDispositivo = false;
     const { sessao } = await lerSessao(await cookieDeSessao({ ...TECNICO, sa: "nonce-ANTIGO" }));
     expect(sessao?.user?.id).toBe("u1");
   });
 
   it("empresa sem configuração não trava ninguém", async () => {
-    delete db.t.empresa[0].configuracao;
+    db.t.configuracao = [];
     const { sessao } = await lerSessao(await cookieDeSessao({ ...TECNICO, sa: "qualquer" }));
     expect(sessao?.user?.id).toBe("u1");
   });

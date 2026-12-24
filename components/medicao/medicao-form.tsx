@@ -75,8 +75,8 @@ function novoId() {
 }
 
 /** O que a tela explica no ⓘ, nos dois modos. */
-const AJUDA_NOVA = "O executado no mês vira um documento para o cliente aprovar; o desconto entra aqui, e as retenções, depois, na ficha. Fatura de OS ou de orçamento nasce no Faturar da própria venda.";
-const AJUDA_EDITAR = "Só a medição em rascunho se edita: depois de enviada, o documento já está com o cliente. Para corrigir uma enviada, cancele e faça outra — o histórico fica.";
+const AJUDA_NOVA = "O executado no mês vira um documento para o cliente aprovar. O desconto entra aqui; as retenções, depois, na ficha. OS e orçamento são faturados na própria venda.";
+const AJUDA_EDITAR = "Só a medição em rascunho pode ser editada. Para corrigir uma enviada, cancele e faça outra. O histórico fica.";
 
 export function MedicaoForm({
   mode,
@@ -281,7 +281,7 @@ export function MedicaoForm({
                 ))}
               </Select>
             </FormField>
-            <FormField label="Contrato vinculado" hint="Opcional — contratos do cliente selecionado">
+            <FormField label="Contrato vinculado" hint="Opcional: contratos do cliente">
               <BuscaSelect value={contratoId} onChange={setContratoId} rotulo="Contrato vinculado" placeholder="Nenhum"
                 options={contratos.map((c) => ({ value: c.id, label: c.numero }))} />
               {jaCobrada && (
@@ -304,7 +304,7 @@ export function MedicaoForm({
             </FormField>
           </FormGrid>
           <FormField label="Descrição">
-            <Textarea value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={2} placeholder="Ex.: Medição mensal — contrato de manutenção" />
+            <Textarea value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={2} placeholder="Ex.: Medição mensal do contrato de manutenção" />
           </FormField>
           <FormField label="Observações internas">
             <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} />

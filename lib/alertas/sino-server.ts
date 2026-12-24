@@ -9,6 +9,8 @@
 import { colaboradoresQueNaoAprova } from "@/lib/despesas-campo/propria-server";
 import { contarExportacoesCompletas, SEM_EXPORTACAO_COMPLETA } from "@/lib/exportacao/completa-avisos";
 import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
+import { rotinasComFalta } from "@/lib/rotinas/vigia";
+import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
@@ -165,7 +167,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
 
   // Rotinas: a rotina automática ou o aviso de fora que falhou nesta empresa (o administrador; nunca derruba o sino)
   const rotinas = e.rotinas
-    ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
+    ? Promise.all([avisosDeRotinas(empresaId, agora), ehDonoDoFrivo(quem as { role?: string | null } | undefined) ? rotinasComFalta(agora) : []]).then(([l, faltas]) => ({
+      rotinasComFalha: l.length + faltas.length,
+      // O dono do Frivo vê também a rotina que não rodou, parou no meio ou deu erro (lib/rotinas/vigia)
+      rotinaComFalha: faltas[0] ? { texto: `${faltas[0].nome}. ${faltas[0].texto}`, href: "/admin/rotinas" } : l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null,
+    }))
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 

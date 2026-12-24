@@ -32,8 +32,8 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebi
         <Campo rotulo="Situação"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{rotuloSituacao ?? LABELS_STATUS_MEDICAO[status] ?? status}</span></Campo>
         <Campo rotulo="Vencimento"><span className="tabular-nums">{vencimento ? formatarData(vencimento) : "—"}</span></Campo>
         {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
-        <Campo rotulo={status === "PAGO" ? "Recebido" : "A receber"} className="lg:text-right">
-          <span className="font-display text-2xl font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</span>
+        <Campo rotulo={status === "PAGO" ? "Recebido" : "A receber"} className="max-lg:col-span-2 lg:text-right">
+          <span className="font-display text-2xl font-semibold tabular-nums whitespace-nowrap" data-a-receber-fatura>{formatarMoeda(aReceber)}</span>
           {recebido > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-recebido-fatura>Recebido {formatarMoeda(recebido)}</span>}
         </Campo>
         <Campo rotulo="Total"><span className="tabular-nums" data-total-fatura>{formatarMoeda(total)}</span></Campo>
@@ -77,8 +77,8 @@ export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
 const ICONE = { CONTRATO: ScrollText, OS: Wrench, ORCAMENTO: FileText } as const;
 const TITULO = { CONTRATO: "Contratos", OS: "Ordens de serviço", ORCAMENTO: "Orçamentos" } as const;
 
-/** O que a fatura cobra: contratos, OS e orçamentos, cada um com o link para a ficha */
-export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
+/** O que a fatura cobra: contratos, OS e orçamentos, cada um com o link para a ficha, e o pedido do cliente (só quando há) */
+export function FaturaConteudo({ itens, pedido }: { itens: ItemDentro[]; pedido?: string | null }) {
   if (!itens.length) return null;
   const grupos = (["CONTRATO", "OS", "ORCAMENTO"] as const).map((t) => ({ tipo: t, itens: itens.filter((i) => i.tipo === t) })).filter((g) => g.itens.length);
   return (
@@ -101,6 +101,12 @@ export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
             </div>
           );
         })}
+        {pedido && (
+          <div data-pedido-da-fatura>
+            <p className="text-xs text-ink-muted mb-1.5">Pedido do cliente</p>
+            <p className="text-sm text-ink">{pedido}</p>
+          </div>
+        )}
       </div>
     </Bloco>
   );

@@ -38,10 +38,10 @@ interface Vinculo {
   tipoEquipamento: { id: string; nome: string };
   tipoOs: { id: string; nome: string; cor: string };
   obrigatorioConcluir: boolean;
-  obrigatorioImpedimento: boolean;
 }
 interface Tipo { id: string; nome: string; ativo?: boolean }
-type Flag = "obrigatorioConcluir" | "obrigatorioImpedimento";
+/** "Obrigatório ao impedir" saiu da tela (24/12): nem o app nem o servidor cobravam o formulário na pausa. A coluna e a API ficam */
+type Flag = "obrigatorioConcluir";
 
 const AVISO_VINCULOS = "O formulário aparece na atividade da OS do tipo escolhido, para cada equipamento do tipo vinculado.";
 
@@ -90,7 +90,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       return false;
     }
     const m = await r.json();
-    setVinculos((l) => (l ?? []).map((x) => (x.id === v.id ? { ...x, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir, obrigatorioImpedimento: m.obrigatorioImpedimento } : x)));
+    setVinculos((l) => (l ?? []).map((x) => (x.id === v.id ? { ...x, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir } : x)));
     return true;
   }
 
@@ -123,7 +123,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     const m = await r.json();
     const te = tiposEq.find((t) => t.id === novo.tipoEquipamentoId)!;
-    setVinculos((l) => [...(l ?? []), { id: m.id, tipoEquipamento: { id: te.id, nome: te.nome }, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir, obrigatorioImpedimento: m.obrigatorioImpedimento }]
+    setVinculos((l) => [...(l ?? []), { id: m.id, tipoEquipamento: { id: te.id, nome: te.nome }, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir }]
       .sort((a, b) => a.tipoEquipamento.nome.localeCompare(b.tipoEquipamento.nome, "pt-BR")));
     setNovo(null);
     toast("Tipo de equipamento vinculado.");
@@ -188,12 +188,6 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
                       aria-label="Obrigatório ao concluir em todos" data-todos="obrigatorioConcluir" /> Obrigatório ao concluir
                   </label>
                 </th>
-                <th className="text-left font-medium px-3 py-2 w-40">
-                  <label className="inline-flex items-center gap-1.5">
-                    <input type="checkbox" checked={todos("obrigatorioImpedimento")} disabled={!podeGerenciar} onChange={(e) => alterarTodos("obrigatorioImpedimento", e.target.checked)}
-                      aria-label="Obrigatório ao impedir em todos" data-todos="obrigatorioImpedimento" /> Obrigatório ao impedir
-                  </label>
-                </th>
                 {podeGerenciar && <th className="w-12"><span className="sr-only">Desvincular</span></th>}
               </tr>
             </thead>
@@ -203,7 +197,6 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
                   <td className="px-3 py-2 text-ink">{v.tipoEquipamento.nome}</td>
                   <td className="px-3 py-2"><SeletorTipoOs v={v} tipos={osAtivos} disabled={!podeGerenciar || gravando === v.id} onChange={(id) => alterar(v, { tipoOsId: id })} /></td>
                   <td className="px-3 py-2"><Interruptor checked={v.obrigatorioConcluir} disabled={!podeGerenciar || gravando === v.id} onChange={(x) => alterar(v, { obrigatorioConcluir: x })} rotulo={`Obrigatório ao concluir, ${v.tipoEquipamento.nome}`} dado="obrigatorioConcluir" /></td>
-                  <td className="px-3 py-2"><Interruptor checked={v.obrigatorioImpedimento} disabled={!podeGerenciar || gravando === v.id} onChange={(x) => alterar(v, { obrigatorioImpedimento: x })} rotulo={`Obrigatório ao impedir, ${v.tipoEquipamento.nome}`} dado="obrigatorioImpedimento" /></td>
                   {podeGerenciar && (
                     <td className="px-2 py-2 text-right">
                       <button type="button" onClick={() => excluir(v)} aria-label={`Desvincular ${v.tipoEquipamento.nome}`} title="Desvincular" data-desvincular
@@ -227,7 +220,6 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
                 </div>
                 <SeletorTipoOs v={v} tipos={osAtivos} disabled={!podeGerenciar || gravando === v.id} onChange={(id) => alterar(v, { tipoOsId: id })} />
                 <ToggleSwitch checked={v.obrigatorioConcluir} disabled={!podeGerenciar || gravando === v.id} onChange={(x) => alterar(v, { obrigatorioConcluir: x })} label="Obrigatório ao concluir" />
-                <ToggleSwitch checked={v.obrigatorioImpedimento} disabled={!podeGerenciar || gravando === v.id} onChange={(x) => alterar(v, { obrigatorioImpedimento: x })} label="Obrigatório ao impedir" />
               </li>
             ))}
           </ul>

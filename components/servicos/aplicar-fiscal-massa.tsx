@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
 import { useMemo, useState, type ReactNode } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -90,10 +91,11 @@ export function FormAplicarFiscalMassa({ valor: f, onChange }: { valor: FormApli
             <select value={f.issRetido} onChange={(e) => muda("issRetido", e.target.value as FormAplicarFiscal["issRetido"])} className={SELECT}>
               <option value="">{NAO_ALTERAR}</option>
               <option value="false">Não</option>
-              <option value="true">Sim — o tomador retém e recolhe o ISS</option>
+              <option value="true">Sim: o tomador retém e recolhe o ISS</option>
             </select>
           </FormField>
         </div>
+        <AvisoIssAlto valor={f.aliquotaISS} />
       </Bloco>
 
       <Bloco titulo="Discriminação">

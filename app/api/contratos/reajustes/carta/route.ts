@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const guard = await exigirPermissao("contratos", "editar");
   if (guard.erro) return guard.resposta;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const quem = { nome: u.name ?? null };
   try {

@@ -127,7 +127,7 @@ describe("Configurações › Comissões", () => {
     expect($("[data-ordem-precedencia]")).toBeNull();
     const dica = $$("[role='tooltip']").map((t) => texto(t)).join(" | ");
     expect(dica).toContain("1. Pessoa + um serviço");
-    expect(dica).toContain("Ana tem 7% fixo");
+    expect(dica).toContain("Ana tem 7% em todos os serviços");
   });
 
   it("empresa sem regra: o aviso de que nada de comissão aparece", async () => {
@@ -146,7 +146,7 @@ describe("Configurações › Comissões", () => {
     await escolher($("[data-campo-sobre]"), "SERVICO");
     await escolher($("[data-campo-servico]"), "s1");
     await escolher($("[data-campo-base]"), "PERC_LUCRO");
-    expect(texto($("[data-form-regra]"))).toContain("Calculado no servidor com o custo");
+    expect(texto($("[data-form-regra]"))).toContain("Calculado com o custo");
     await digitar($("[data-campo-valor]"), "7,5");
     respostas["POST /api/comissoes/regras"] = { status: 409, corpo: { erro: "Já existe uma regra ativa para a mesma pessoa/cargo e o mesmo alvo. Edite a que existe." } };
     await clicar($("[data-salvar-regra]"));
@@ -155,7 +155,7 @@ describe("Configurações › Comissões", () => {
     const ligado = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await clicar($("[data-salvar-regra]"));
-    expect(texto($("[data-erro-regra]"))).toBe("Sem conexão: a regra não foi salva.");
+    expect(texto($("[data-erro-regra]"))).toBe("Sem conexão: a regra não foi salva. Tente de novo.");
     vi.stubGlobal("fetch", ligado);
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ quemTipo: "CARGO", usuarioId: null, cargoId: "cg", papel: "VENDEDOR", sobreTipo: "SERVICO", categoria: null, servicoId: "s1", base: "PERC_LUCRO", valor: 7.5 });
   });
@@ -346,7 +346,7 @@ describe("folha do mês com comissões", () => {
     const ligado = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await clicar($("[data-confirmar-revisao]"));
-    expect(document.body.textContent).toContain("Sem conexão: a decisão não foi gravada.");
+    expect(document.body.textContent).toContain("Sem conexão: a decisão não foi gravada. Tente de novo.");
     vi.stubGlobal("fetch", ligado);
     await clicar($("[data-confirmar-revisao]"));
     expect(texto($("[data-folha-total-comissao]")).replace(/\s/g, " ")).toContain("R$ 20,00");

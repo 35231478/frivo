@@ -97,7 +97,7 @@ export function lerCupom(corpo: unknown, planos: string[]): { ok: true; dados: D
   if (planoId && !planos.includes(planoId)) erros.planoId = "Escolha um dos planos.";
 
   const validoAte = String(c.validoAte ?? "").trim() || null;
-  if (validoAte && !dataValida(validoAte)) erros.validoAte = "Data inválida.";
+  if (validoAte && !dataValida(validoAte)) erros.validoAte = "Data inválida. Confira o dia, o mês e o ano.";
 
   const limiteUsos = inteiro(c.limiteUsos, 1, 100_000);
   if (Number.isNaN(limiteUsos)) erros.limiteUsos = "Um número inteiro, ou vazio para ilimitado.";

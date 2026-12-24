@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
-import { AVISO_TEXTO_SUSPEITO, ESPERA_MAXIMA_MS, MSG_FALHA } from "@/lib/ia/falhas-mensagens";
+import { AVISO_TEXTO_SUSPEITO, ESPERA_AVISO_MS, ESPERA_MAXIMA_MS, MSG_FALHA, MSG_SEM_CONEXAO } from "@/lib/ia/falhas-mensagens";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,10 +20,10 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; vi.useRealTimers(); });
 
 const esperar = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const montar = async () => {
+const montar = async (limite?: { fase: "aviso" | "acabou"; texto: string }) => {
   await act(async () => {
     root.render(createElement(ConversaFrivoIA, {
-      pagina: true, guardarEm: "frivo-ia:u1", estado: { disponivel: true, ferramentas: ["listar_os"] },
+      pagina: true, guardarEm: "frivo-ia:u1", estado: { disponivel: true, ferramentas: ["listar_os"], limite },
       sugestoes: [{ texto: "Quais OS estão abertas?", detalhe: "2 OS" }],
     }));
   });
@@ -78,7 +78,7 @@ describe("a conversa quando a Frivo IA falha", () => {
     await montar();
     await perguntar();
     const erro = caixa.textContent!;
-    expect(erro).toContain("Sem conexão com o servidor. Tente de novo.");
+    expect(erro).toContain("Sem conexão. Tente de novo.");
     expect(erro).not.toMatch(/você|!/i);
   });
 
@@ -99,5 +99,78 @@ describe("a conversa quando a Frivo IA falha", () => {
     await montar();
     await perguntar();
     expect(caixa.querySelector("[data-aviso-ia]")).toBeNull();
+  });
+});
+
+describe("limite do mês e resposta lenta", () => {
+  const ACABOU = { fase: "acabou" as const, texto: "Limite do mês da Frivo IA atingido. Volta em 01/01. As telas do sistema seguem normais." };
+  const faixa = () => caixa.querySelector("[data-limite-ia]");
+
+  it("em 80%: a faixa avisa e o campo segue livre", async () => {
+    await montar({ fase: "aviso", texto: "Frivo IA em 82% do limite do mês, que recomeça em 01/01." });
+    expect(faixa()!.textContent).toBe("Frivo IA em 82% do limite do mês, que recomeça em 01/01.");
+    expect(campo().disabled).toBe(false);
+  });
+
+  it("acabou ao abrir: a faixa no lugar, o campo parado e nenhuma pergunta pronta que não teria resposta", async () => {
+    await montar(ACABOU);
+    expect(faixa()!.getAttribute("data-limite-ia")).toBe("acabou");
+    expect(campo().disabled).toBe(true);
+    expect(caixa.querySelector("[data-pergunta-pronta]")).toBeNull();
+  });
+
+  it("acabou no meio da conversa: a pergunta volta para o campo, o que já foi respondido fica", async () => {
+    let vez = 0;
+    (globalThis as any).fetch = vi.fn(async () => (vez++ === 0
+      ? { ok: true, status: 200, json: async () => ({ resposta: "São 2 OS abertas.", limite: { fase: "aviso", texto: "Frivo IA em 99% do limite do mês, que recomeça em 01/01." } }) }
+      : { ok: false, status: 429, json: async () => ({ erro: ACABOU.texto, limite: ACABOU }) }));
+    await montar(); await perguntar();
+    expect(faixa()!.textContent).toContain("99%");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo(), "E amanhã?");
+      campo().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("button[type=submit]")!.click(); });
+    await esperar();
+    expect(faixa()!.textContent).toBe(ACABOU.texto);
+    expect(campo().value).toBe("E amanhã?");
+    expect(caixa.textContent).toContain("São 2 OS abertas.");
+  });
+
+  it("sem sinal: Tentar de novo manda a mesma pergunta, sem repetir a mensagem na conversa", async () => {
+    let vez = 0;
+    const f = vi.fn(async (_u: string, _o: RequestInit) => { if (vez++ === 0) throw new TypeError("rede"); return { ok: true, status: 200, json: async () => ({ resposta: "São 2 OS abertas." }) }; });
+    (globalThis as any).fetch = f;
+    await montar(); await perguntar();
+    expect(caixa.textContent).toContain(MSG_SEM_CONEXAO);
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-tentar-de-novo]")!.click(); });
+    await esperar();
+    expect(JSON.parse(String(f.mock.calls[1][1].body))).toEqual({ pergunta: "Quais OS estão abertas?", historico: [] });
+    expect(caixa.textContent!.split("Quais OS estão abertas?")).toHaveLength(2);
+    expect(caixa.textContent).toContain("São 2 OS abertas.");
+    expect(caixa.textContent).not.toContain(MSG_SEM_CONEXAO);
+  });
+
+  it("recusa não oferece Tentar de novo", async () => {
+    (globalThis as any).fetch = vi.fn(async () => ({ ok: false, status: 422, json: async () => ({ erro: MSG_FALHA.recusa }) }));
+    await montar(); await perguntar();
+    expect(caixa.querySelector("[data-tentar-de-novo]")).toBeNull();
+  });
+
+  it("demorando: avisa em 12 s e o Cancelar devolve a pergunta ao campo", async () => {
+    (globalThis as any).fetch = vi.fn((_u: string, o: RequestInit) => new Promise((_ok, falha) => {
+      o.signal!.addEventListener("abort", () => falha(new DOMException("abortado", "AbortError")));
+    }));
+    await montar();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-pergunta-pronta]")!.click(); });
+    expect(caixa.querySelector("[data-cancelar-pergunta]")).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(ESPERA_AVISO_MS); });
+    expect(caixa.textContent).toContain("Demorando mais que o normal");
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-cancelar-pergunta]")!.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(campo().value).toBe("Quais OS estão abertas?");
+    expect(campo().disabled).toBe(false);
+    expect(caixa.textContent).not.toContain(MSG_FALHA.lento);
   });
 });

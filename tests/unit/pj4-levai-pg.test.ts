@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("pj4 — pontas da Leva I / I.2 (PostgreSQL real)", () 
   it("F10: Dados da empresa — CNPJ trocado inválido 400; de outra empresa 409 (a mensagem da casa); o antigo continua salvando o resto", async () => {
     const { MSG_CNPJ_EM_USO } = await import("@/lib/empresa/criar-empresa");
     como();
-    expect(await chamar("empresa", "PUT", {}, { cnpj: "11.111.111/1111-11" })).toMatchObject({ status: 400, json: { erro: "CNPJ inválido." } });
+    expect(await chamar("empresa", "PUT", {}, { cnpj: "11.111.111/1111-11" })).toMatchObject({ status: 400, json: { erro: "CNPJ inválido: confira os dígitos." } });
     expect(await chamar("empresa", "PUT", {}, { cnpj: "11222333000181" })).toMatchObject({ status: 409, json: { erro: MSG_CNPJ_EM_USO } });
     // o mesmo CNPJ de antes (mesmo inválido, de um cadastro antigo) não impede salvar o telefone
     const r = await chamar("empresa", "PUT", {}, { cnpj: "12.345.678/0001-90", telefone: "(11) 4000-0000" });

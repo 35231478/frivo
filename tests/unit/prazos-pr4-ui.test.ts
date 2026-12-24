@@ -299,7 +299,7 @@ describe("Configurações › Horário comercial", () => {
     await montarHorario();
     await clicar(dia(6).querySelector("[role='switch']"));
     expect(horas(6)).toEqual(["08:00", "18:00"]);
-    await escrever($("input[aria-label='Fim do expediente — sábado']"), "12:00");
+    await escrever($("input[aria-label='Fim do expediente de sábado']"), "12:00");
     expect(resumo()).toContain("segunda a sexta, das 8h às 18h; sábado, das 8h às 12h");
     await clicar($("[data-salvar-horario]"));
     expect(gravacoes()).toEqual([{ url: URL, metodo: "PUT", corpo: { dias: [...PADRAO.dias, { dia: 6, inicio: "08:00", fim: "12:00" }], antes: { dias: PADRAO.dias } } }]);
@@ -309,12 +309,12 @@ describe("Configurações › Horário comercial", () => {
 
   it("valida antes de chamar: fim antes do início e semana sem nenhum dia não vão ao servidor", async () => {
     await montarHorario();
-    await escrever($("input[aria-label='Fim do expediente — segunda']"), "07:00");
+    await escrever($("input[aria-label='Fim do expediente de segunda']"), "07:00");
     await clicar($("[data-salvar-horario]"));
     expect(txt($("[data-erro-horario]"))).toBe(MSG_JORNADA_HORAS);
     expect(gravacoes()).toEqual([]);
     // mexer em qualquer coisa tira a mensagem
-    await escrever($("input[aria-label='Fim do expediente — segunda']"), "18:00");
+    await escrever($("input[aria-label='Fim do expediente de segunda']"), "18:00");
     expect($("[data-erro-horario]")).toBeNull();
     for (const n of [1, 2, 3, 4, 5]) await clicar(dia(n).querySelector("[role='switch']"));
     expect(resumo()).toContain("Complete os horários para salvar.");

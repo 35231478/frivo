@@ -12,7 +12,7 @@ import { lerEGuardar } from "@/components/financeiro/lancamento/ler-e-guardar";
 import { guardarCompartilhados, lerCompartilhados } from "@/lib/compartilhar/guardados";
 import { motivoRecusa, tamanhoLegivel } from "@/lib/compartilhar/regras";
 
-const SEM_CONEXAO = "Sem conexão. Os arquivos continuam aqui.";
+const SEM_CONEXAO = "Sem conexão: os arquivos continuam aqui. Tente de novo.";
 
 export function ArquivosCompartilhados({ falhou }: { falhou?: boolean }) {
   const router = useRouter();

@@ -211,7 +211,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
               {recusa.opcoesOs.some((o) => o.osId !== m.os?.id) && (
                 <button type="button" onClick={() => setTrocando((v) => !v)} aria-expanded={trocando} data-trocar-os className={ACAO}>Trocar a OS</button>
               )}
-              <button type="button" onClick={() => recusa.descartar(m)} data-descartar title="Apaga do aparelho: a mensagem nunca chegou ao servidor."
+              <button type="button" onClick={() => recusa.descartar(m)} data-descartar title="Apaga do aparelho: a mensagem não chegou ao escritório."
                 className={cn(ACAO, "text-ink-muted")}>Descartar</button>
             </div>
             {trocando && (

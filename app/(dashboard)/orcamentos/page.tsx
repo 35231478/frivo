@@ -16,7 +16,7 @@ import { AtalhosOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcame
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
-import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { FILTRO_VENCENDO, PRAZOS_SEM_RESPOSTA, dataDaEtapa, etapaCiclo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
@@ -29,7 +29,10 @@ import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamento
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { chaveCatalogo, MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
+import { quemDecideDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
+import { motivoNaoDecide, situacaoDoDesconto, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { SeloDesconto } from "@/components/orcamento/decidir-desconto";
+import { chaveCatalogo, MOEDAS, OPCOES_DESCONTO, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -138,7 +141,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados, descontos, comLimite, semResposta7, semResposta15] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -159,6 +162,11 @@ export default async function OrcamentosPage({
     // Filtro Produto/Serviço: só os itens do catálogo que estão em algum orçamento
     prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Desconto acima do limite à espera de aprovação, de qualquer período
+    prisma.orcamento.count({ where: { AND: [{ empresaId, status: { not: "CANCELADO" }, descontoAprovacao: "AGUARDANDO" }, escopo] } }),
+    prisma.perfilAcesso.count({ where: { empresaId, limiteDesconto: { not: null } } }),
+    // Sem resposta há 7 e 15 dias: de qualquer período, no escopo de quem vê
+    ...PRAZOS_SEM_RESPOSTA.map((dias) => prisma.orcamento.count({ where: { empresaId, AND: [whereSemResposta(dias, agora), escopo] } })),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => [k, aggCards[i]])) as ResumoOrcamentos;
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -186,8 +194,20 @@ export default async function OrcamentosPage({
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
   const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
   const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
+  // Limite de desconto: quem está olhando decide? (a mesma regra da rota)
+  const quemDecide = await quemDecideDesconto(u);
+  const descontoDe = (o: (typeof orcamentos)[number]) => {
+    const situacao = o.status === "CANCELADO" ? null : situacaoDoDesconto(o.descontoAprovacao);
+    return situacao && { situacao, naoDecide: motivoNaoDecide({ situacao, pedidoPorId: o.descontoPedidoPorId }, quemDecide) };
+  };
+  const presoNoDesconto = (o: (typeof orcamentos)[number]) => (o.status === "RASCUNHO" && travaDoDesconto(o) ? situacaoDoDesconto(o.descontoAprovacao) : null);
+  const algumPreso = orcamentos.some(presoNoDesconto);
+  const situacaoDaLinha = (o: (typeof orcamentos)[number], compacta: boolean) => {
+    const preso = presoNoDesconto(o);
+    return preso ? <SeloDesconto situacao={preso} /> : <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} compacta={compacta} />;
+  };
   const linhaDaAcao = (o: (typeof orcamentos)[number]) => ({
-    id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
+    id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM", desconto: descontoDe(o),
   });
 
   const novoNoVazio = sp.negociacao === "VENDA" && podeVender
@@ -200,10 +220,12 @@ export default async function OrcamentosPage({
     <div className="space-y-3">
       <TopoListaOrcamentos
         {...topo} total={total} diasVencendo={diasVencendo} periodo={periodoTela(periodo)}
-        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} />}
+        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} descontos={descontos || sp.desconto === "AGUARDANDO" ? descontos : null} semResposta={{ 7: semResposta7, 15: semResposta15 }} />}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
+          // Só na empresa que usa o Limite de desconto do perfil
+          ...(comLimite || descontos || sp.desconto ? [{ param: "desconto" as const, rotulo: "Desconto", opcoes: OPCOES_DESCONTO }] : []),
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
           { param: "clienteId", rotulo: "Cliente", opcoes: clientes, busca: true, clientes: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
@@ -231,7 +253,7 @@ export default async function OrcamentosPage({
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} />
+                  {situacaoDaLinha(o, false)}
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(valorDaNegociacao(o))}</span>
                 </div>
@@ -259,10 +281,10 @@ export default async function OrcamentosPage({
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
-              { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
+              { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : algumPreso ? 164 : 124, ordenar: "status" },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
-              { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },
+              { id: "criado", titulo: "Criado em", largura: 90, ordenar: "criado", oculta: true },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
@@ -301,7 +323,7 @@ export default async function OrcamentosPage({
                   ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
-                  status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
+                  status: <span className="inline-flex flex-wrap items-center gap-1">{situacaoDaLinha(o, true)}<EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(valorDaNegociacao(o))}</span>,
                   nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,

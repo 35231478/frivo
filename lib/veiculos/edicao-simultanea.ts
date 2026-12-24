@@ -1,15 +1,19 @@
 /** Os campos do cadastro do veículo conferidos quando duas pessoas editam juntas (lib/ao-mesmo-tempo/cadastro) */
 import type { CampoDoCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { paraLocalBR } from "@/lib/fuso";
 import { lerValorDespesa } from "@/lib/veiculos/despesas";
 import { LABELS_STATUS_VEICULO } from "@/lib/veiculos/status";
 
-export interface DocumentoDoVeiculo { tipo: string; nome: string; arquivoUrl?: string | null; dataVencimento?: Date | string | null; dataInicioValidade?: Date | string | null; valor?: unknown; contaPagarId?: string | null }
+export interface DocumentoDoVeiculo { tipo: string; nome: string; arquivoUrl?: string | null; dataVencimento?: Date | string | null; dataInicioValidade?: Date | string | null; valor?: unknown; contaPagarId?: string | null; infracaoEm?: Date | string | null; condutorId?: string | null }
 const dia = (v: Date | string | null | undefined) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : "");
+const quandoLocal = (v: Date | string) => (v instanceof Date ? paraLocalBR(v) : v.length === 10 ? `${v}T12:00` : v.slice(0, 16));
 const doArquivo = (v: string | null | undefined) => (v ? `${v.length}:${v.slice(-24)}` : "");
 
 /** A lista de documentos em poucas letras (o arquivo entra pelo tamanho e pelo fim): o que a tela manda e o que a rota compara */
 export const resumoDosDocumentos = (docs: readonly DocumentoDoVeiculo[]) =>
-  docs.map((d) => [d.tipo, d.nome.trim(), dia(d.dataVencimento), dia(d.dataInicioValidade), (lerValorDespesa(d.valor == null ? "" : String(d.valor)) ?? 0).toFixed(2), doArquivo(d.arquivoUrl)])
+  docs.map((d) => [d.tipo, d.nome.trim(), dia(d.dataVencimento), dia(d.dataInicioValidade), (lerValorDespesa(d.valor == null ? "" : String(d.valor)) ?? 0).toFixed(2), doArquivo(d.arquivoUrl),
+    // A multa só entra quando há: a lista de quem abriu a tela antes desta versão continua igual
+    ...(d.infracaoEm ? [quandoLocal(d.infracaoEm), d.condutorId ?? ""] : [])])
     .sort((a, b) => (a.join() < b.join() ? -1 : 1));
 export const resumoDasFotos = (fotos: readonly string[], rotulos: readonly string[]) => fotos.map((f, i) => [rotulos[i] ?? "", doArquivo(f)]);
 

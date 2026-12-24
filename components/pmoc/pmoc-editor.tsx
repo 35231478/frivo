@@ -46,7 +46,7 @@ import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
-import { DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
+import { CumpridoPorLocal, DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-acompanhamento";
@@ -104,7 +104,7 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
   if (s === "COBERTO") return null;
   const outro = s === "OUTRO_CLIENTE";
   return (
-    <span data-selo-no-plano={s} title={outro ? "Está numa unidade de outro cliente: não gera OS nem entra no documento deste plano. Exclua-o daqui." : "Inativo: não gera OS nem entra no documento."}
+    <span data-selo-no-plano={s} title={outro ? "Está em um local de outro cliente: não gera OS nem entra no documento. Exclua-o deste plano." : "Inativo: não gera OS nem entra no documento."}
       className={cn("text-[10px] px-1 rounded whitespace-nowrap", outro ? "bg-atencao-claro text-atencao-texto font-semibold" : "text-ink-muted bg-surface-linha", className)}>
       {outro ? "outro cliente" : "inativo"}
     </span>
@@ -282,6 +282,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
+  const [locaisVersao, setLocaisVersao] = useState(0);
   /** Trocou o RT pela janela: a Identificação mostra o novo, sem perder o que está digitado nos outros campos */
   async function aoTrocarRt() {
     const r = await fetch(`/api/pmocs/${pmoc!.id}`, { cache: "no-store" }).catch(() => null), d = r?.ok ? await r.json().catch(() => null) : null;
@@ -442,13 +443,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
             )}
-            <MenuAcoes rotulo="Mais ações do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
+            <MenuAcoes rotulo="Mais opções do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
               classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
               gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
-                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documento por local</ItemMenu>}
+                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documentos por local</ItemMenu>}
                   {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && <ItemMenu id="trocar-rt" icone={UserCheck} onClick={() => { fechar(); setAcaoMenu("trocar-rt"); }}>Trocar o responsável técnico</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
@@ -477,7 +478,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 </>
               )}
             </MenuAcoes>
-            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} locais={locaisDoDocumento} meses={mesesRelatorio} onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} meses={mesesRelatorio} bloqueio={bloqueioEnvio(pmoc)} podeEnviar={podeEnviar} aoEnviar={() => setHistoricoVersao((v) => v + 1)} onFechar={() => { setAcaoMenu(null); setLocaisVersao((v) => v + 1); }} />}
             {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "prorrogar" && (
@@ -565,7 +566,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* ── Acompanhamento: os números do plano ── */}
       {aba === "acompanhamento" && pmoc && (
-        <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+        <div className="space-y-4">
+          <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+          {locaisDoDocumento.length > 1 && <CumpridoPorLocal key={`locais-${locaisVersao}`} pmocId={pmoc.id} onDocumentos={() => setAcaoMenu("por-local")} />}
+        </div>
       )}
 
       {/* ── Identificação ── */}
@@ -692,7 +696,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="As OS do cronograma nascem com este técnico ou equipe. Ao trocar, a tela pergunta se as OS futuras não iniciadas recebem o novo; quem foi escolhido à mão não muda. Vazio, as OS nascem sem técnico; cada item pode trocar.">
+                dica="As OS do cronograma são criadas com este técnico ou equipe. Cada item pode ter outro. Ao trocar, a tela pergunta se as OS futuras mudam.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
                 <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}

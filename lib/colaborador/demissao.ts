@@ -17,7 +17,7 @@ export function lerDemissao(corpo: unknown, dataAdmissao: Date | null = null): D
   const data = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
   if (Number.isNaN(data.getTime()) || data.getUTCDate() !== Number(m[3])) return { ok: false, campo: "data", erro: "Data da demissão inválida. Confira o campo." };
   if (dataAdmissao && data.getTime() < Date.UTC(dataAdmissao.getUTCFullYear(), dataAdmissao.getUTCMonth(), dataAdmissao.getUTCDate())) {
-    return { ok: false, campo: "data", erro: "A demissão não pode ser antes da admissão." };
+    return { ok: false, campo: "data", erro: "A demissão não pode ser antes da admissão. Confira as datas." };
   }
   const motivo = typeof c.motivo === "string" ? c.motivo.trim() : "";
   if (motivo.length > MOTIVO_DEMISSAO_MAX) return { ok: false, campo: "motivo", erro: `O motivo pode ter até ${MOTIVO_DEMISSAO_MAX} caracteres.` };

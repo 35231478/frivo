@@ -30,10 +30,11 @@ describe("lote 7: técnicos mais perto da OS", () => {
     expect(linkTecnicosMaisPerto("abc")).toBe("/mapa?perto=abc");
     const ficha = ler("components/os/ficha/geral-field.tsx");
     expect(ficha).toContain('titulo="Técnicos mais perto"');
-    expect(ficha).toContain('pode("equipes", "gerenciar")');
+    // 24/12: quem gerencia a equipe ou tem só a consulta (lib/operacao/mapa-acesso)
+    expect(ficha).toContain('PERMISSOES_MAPA.some(([m, a]) => pode(m, a))');
     const pagina = ler("app/(dashboard)/mapa/page.tsx");
     expect(pagina).toMatch(/where: \{ id: osId, empresaId \}/);
-    expect(ler("components/mapa/mapa-client.tsx")).toContain("ordenarPorDistancia(com, ponto)");
+    expect(ler("components/mapa/mapa-client.tsx")).toContain("ordenarCandidatos(com, ponto, candidatos, agora)");
   });
 });
 
@@ -81,7 +82,7 @@ describe("lote 7: avisar o cliente da visita", () => {
 describe("lote 7: imprimir a rota", () => {
   const rota = {
     colaboradorId: "t1", colaborador: "Carla <Teste>", kmAtual: 5, kmSugerida: 3.2, mapa: null,
-    atual: [], semPosicao: [{ id: "a3", osId: "o3", identificador: "OS-3", cliente: "Sem Mapa", localizacao: null, agendada: "2026-12-22T17:00:00Z", lat: null, lng: null }],
+    atual: [], feitas: [], foraDoMapa: 0, semPosicao: [{ id: "a3", osId: "o3", identificador: "OS-3", cliente: "Sem Mapa", localizacao: null, agendada: "2026-12-22T17:00:00Z", lat: null, lng: null }],
     sugerida: [
       { id: "a1", osId: "o1", identificador: "OS-1", cliente: "Cliente & Cia", localizacao: "Matriz", agendada: "2026-12-22T11:00:00Z", lat: 1, lng: 1 },
       { id: "a2", osId: "o2", identificador: "OS-2", cliente: "Outro", localizacao: null, agendada: "2026-12-22T13:00:00Z", lat: 2, lng: 2 },

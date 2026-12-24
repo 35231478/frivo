@@ -231,13 +231,13 @@ describe("o modal Emitir NFS-e", () => {
   it("homologação, tomador, 'vão sair 2 notas', cada nota com código, itens, valor, ISS e a discriminação", async () => {
     await abrirModal();
     expect(texto(document.querySelector('[role="dialog"] h3'))).toBe("Emitir NFS-e — medição MED-2026-0012");
-    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): a nota vai para o ambiente de testes do PlugNotas e não tem valor fiscal.");
+    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): nota de teste, sem valor fiscal.");
     // Informações do cliente (o tomador da nota), em campos como no Conta Azul
     expect(texto(modal()!.querySelector("[data-tomador-nome]"))).toBe("Cliente *Condomínio Jardim");
     expect(texto(modal()!.querySelector("[data-tomador]"))).toContain("CNPJ *11.222.333/0001-81");
     expect(modal()!.querySelector('[data-tipo-pessoa] [aria-pressed="true"]')!.textContent).toBe("Jurídica");
     expect([...modal()!.querySelectorAll("[data-bloco-nota]")].map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "servico", "iss", "retidos"]);
-    expect(texto(modal()!.querySelector("[data-varias-notas]"))).toBe("Vão sair 2 notas, uma por código de serviço: a prefeitura não aceita códigos diferentes (nem regras de ISS diferentes) na mesma nota.");
+    expect(texto(modal()!.querySelector("[data-varias-notas]"))).toBe("Vão sair 2 notas, uma por código de serviço e regra de ISS, como a prefeitura exige.");
     const g = [...modal()!.querySelectorAll("[data-grupo]")];
     expect(g.map((x) => x.getAttribute("data-grupo"))).toEqual(["140101", "140601"]);
     expect(texto(g[0].querySelector("[data-nota-de]"))).toBe("Nota 1 de 2");
@@ -309,14 +309,14 @@ describe("o modal Emitir NFS-e", () => {
     previa.pendencias = [
       { area: "tomador", texto: "Endereço do cliente: CEP.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" },
       { area: "item", itemId: "i9", texto: "Item “Visita”: escolha o serviço do catálogo (de onde vêm os dados fiscais)." },
-      { area: "emitente", texto: "A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte." },
+      { area: "emitente", texto: "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo." },
     ];
     previa.itensSemServico = [{ id: "i9", descricao: "Visita", valorTotal: 80 }];
     await abrirModal();
     const p = modal()!.querySelector("[data-pendencias]")!;
     expect([...p.querySelectorAll("[data-pendencia]")].map((li) => [li.getAttribute("data-pendencia"), texto(li)])).toEqual([
       ["tomador", "• Endereço do cliente: CEP.Exige a permissão Clientes › Editar."],
-      ["emitente", "• A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte."],
+      ["emitente", "• A emissão de NFS-e não está ligada. Fale com o suporte do Frivo."],
     ]);
     expect(p.querySelector('[data-completar-sem-permissao]')).not.toBeNull(); // 22/12: o cliente se completa ali mesmo (completar-cliente-ui)
     expect(confirmar().disabled).toBe(true);
@@ -368,14 +368,14 @@ describe("o modal Emitir NFS-e", () => {
   it("nada a emitir: avisa e trava", async () => {
     previa.grupos = [];
     await abrirModal();
-    expect(texto(modal())).toContain("Nada a emitir: os serviços desta medição já estão em notas.");
+    expect(texto(modal())).toContain("Os serviços desta medição já estão em notas.");
     expect(confirmar().disabled).toBe(true);
   });
 
   it("Produção: o aviso muda e o botão não diz homologação", async () => {
     previa.ambiente = "PRODUCAO"; previa.ambienteLabel = "Produção";
     await abrirModal();
-    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Produção: a nota vale de verdade.");
+    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Produção: nota com valor fiscal.");
     expect(texto(confirmar())).toBe("Emitir 2 notas");
   });
 });

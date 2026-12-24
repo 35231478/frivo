@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { registrarUsoServico } from "@/lib/custos/registrar";
+import { avisarLimiteIa, conferirLimiteIa } from "@/lib/ia/limite-server";
+import { custoDosTokens } from "@/lib/ia/precos";
 
 /**
  * Infraestrutura comum de leitura de fotos por IA (Claude com visão), usada pelo
@@ -17,7 +19,8 @@ export const TAMANHO_MAX_BYTES = 3 * 1024 * 1024; // a tela já reduz para ~1600
 export const TIPOS_IMAGEM = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export class ErroOcr extends Error {
-  constructor(message: string, public status = 502) { super(message); }
+  /** `gasto`: a leitura que o modelo cobrou e não serviu (recusa, cortada, fora do formato) */
+  constructor(message: string, public status = 502, public gasto?: { uso: UsoOcr; modelo: string; custoUsd: number }) { super(message); }
 }
 
 /** Campo de texto opcional no JSON Schema. */
@@ -40,9 +43,22 @@ export function lerDataUrl(dataUrl: unknown): { mediaType: (typeof TIPOS_IMAGEM)
  * no painel do dono do Frivo); a gravação nunca atrapalha a leitura.
  */
 export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }, empresaId?: string): Promise<unknown> {
-  const r = await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem });
-  if (empresaId) await registrarUsoServico({ empresaId, item: "leitura-foto", tokens: r.uso });
-  return r.dados;
+  // O limite de gasto do mês da empresa; a tela cai para a digitação, como em qualquer falha da leitura
+  const limite = empresaId ? await conferirLimiteIa(empresaId, { automatica: true }) : null;
+  if (limite) throw new ErroOcr(limite, 429);
+  const registrar = async (tokens: UsoOcr) => {
+    if (!empresaId) return;
+    await registrarUsoServico({ empresaId, item: "leitura-foto", tokens });
+    await avisarLimiteIa(empresaId);
+  };
+  try {
+    const r = await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem });
+    await registrar(r.uso);
+    return r.dados;
+  } catch (e) {
+    if (e instanceof ErroOcr && e.gasto) await registrar(e.gasto.uso);
+    throw e;
+  }
 }
 
 /** A foto (JPG/PNG/WEBP) ou o PDF que vai para a leitura */
@@ -51,6 +67,14 @@ export type ArquivoOcr =
   | { tipo: "pdf"; base64: string };
 
 /** Tokens da leitura, para o registro de custo (`ia_uso`) */
+/** Confere o que a IA leu; se não serviu, o erro leva junto o que a leitura custou */
+export function conferirLeitura<T>(r: { uso: UsoOcr; modelo: string }, conferir: () => T): T {
+  try { return conferir(); } catch (e) {
+    if (e instanceof Error) Object.assign(e, { gasto: { uso: r.uso, modelo: r.modelo, custoUsd: custoDosTokens(r.uso) } });
+    throw e;
+  }
+}
+
 export interface UsoOcr { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }
 
 /** Cliente da API (injetável nos testes) */
@@ -64,7 +88,7 @@ export async function chamarClaudeArquivo(
   prompt: string, schema: object, arquivo: ArquivoOcr,
   opts: { cliente?: ClienteOcr; timeoutMs?: number; maxTokens?: number } = {},
 ): Promise<{ dados: unknown; uso: UsoOcr; modelo: string }> {
-  if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroOcr("Leitura por IA indisponível: a chave da Anthropic não está configurada.", 503);
+  if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroOcr("Leitura automática indisponível. Preencha os campos.", 503);
   const client = opts.cliente ?? new Anthropic({ timeout: opts.timeoutMs ?? TIMEOUT_MS, maxRetries: 1 });
   const bloco = arquivo.tipo === "pdf"
     ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: arquivo.base64 } }
@@ -85,21 +109,20 @@ export async function chamarClaudeArquivo(
       }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroOcr("A leitura demorou demais (tempo esgotado).", 504);
-    if (e instanceof Anthropic.AuthenticationError) throw new ErroOcr("Leitura por IA indisponível: chave da Anthropic inválida.", 503);
+    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroOcr("A leitura demorou demais. Tente de novo ou preencha os campos.", 504);
+    if (e instanceof Anthropic.AuthenticationError) throw new ErroOcr("Leitura automática indisponível. Preencha os campos.", 503);
     if (e instanceof Anthropic.RateLimitError) throw new ErroOcr("Muitas leituras ao mesmo tempo. Tente de novo em instantes.", 429);
-    if (e instanceof Anthropic.APIError) throw new ErroOcr(`Serviço de IA indisponível (${e.status ?? "erro"}).`, 502);
-    throw new ErroOcr("Não foi possível falar com o serviço de IA. Tente de novo.", 502);
+    if (e instanceof Anthropic.APIError) throw new ErroOcr("Leitura automática indisponível. Preencha os campos.", 502);
+    throw new ErroOcr("A leitura automática não respondeu. Tente de novo.", 502);
   }
-  if (resposta.stop_reason === "refusal") throw new ErroOcr("A IA não processou esta imagem.", 422);
-  if (resposta.stop_reason === "max_tokens") throw new ErroOcr("A resposta da IA veio incompleta.", 502);
+  const u = resposta.usage;
+  const uso: UsoOcr = { entrada: u?.input_tokens ?? 0, saida: u?.output_tokens ?? 0, cacheLeitura: u?.cache_read_input_tokens ?? 0, cacheEscrita: u?.cache_creation_input_tokens ?? 0 };
+  const modelo = resposta.model || MODELO_OCR;
+  const gasto = { uso, modelo, custoUsd: custoDosTokens(uso) };
+  if (resposta.stop_reason === "refusal") throw new ErroOcr("A imagem não pôde ser lida. Tire outra foto ou preencha os campos.", 422, gasto);
+  if (resposta.stop_reason === "max_tokens") throw new ErroOcr("A leitura veio incompleta. Tente de novo.", 502, gasto);
   const texto = resposta.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text");
   let dados: unknown;
-  try { dados = JSON.parse(texto?.text ?? ""); } catch { throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502); }
-  const u = resposta.usage;
-  return {
-    dados,
-    uso: { entrada: u?.input_tokens ?? 0, saida: u?.output_tokens ?? 0, cacheLeitura: u?.cache_read_input_tokens ?? 0, cacheEscrita: u?.cache_creation_input_tokens ?? 0 },
-    modelo: resposta.model || MODELO_OCR,
-  };
+  try { dados = JSON.parse(texto?.text ?? ""); } catch { throw new ErroOcr("A leitura não deu certo. Tente de novo ou preencha os campos.", 502, gasto); }
+  return { dados, uso, modelo };
 }

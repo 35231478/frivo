@@ -93,7 +93,7 @@ export async function trocarCodigoPorToken(appId: string, appSecret: string, cod
   const json: any = await res.json().catch(() => null);
   if (!res.ok || json?.error || typeof json?.access_token !== "string" || !json.access_token) {
     const e = json?.error ?? {};
-    throw new ErroMeta(motivoDoErro(e.code, typeof e.message === "string" ? e.message : "A Meta não devolveu o token."), Number(e.code) || null, res.status);
+    throw new ErroMeta(motivoDoErro(e.code, typeof e.message === "string" ? e.message : "A Meta não concluiu a conexão. Conecte de novo."), Number(e.code) || null, res.status);
   }
   return json.access_token as string;
 }

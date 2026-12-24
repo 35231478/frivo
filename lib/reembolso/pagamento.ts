@@ -44,7 +44,7 @@ export function normalizarChavePix(tipo: TipoChavePix, chave: string): string | 
 
 /** Mensagem do campo quando a chave não bate com o tipo */
 export const MSG_CHAVE: Record<TipoChavePix, string> = {
-  CPF: "CPF inválido.", CNPJ: "CNPJ inválido.", EMAIL: "E-mail inválido.",
+  CPF: "CPF inválido: confira os dígitos.", CNPJ: "CNPJ inválido: confira os dígitos.", EMAIL: "E-mail inválido: confira o endereço.",
   TELEFONE: "Celular com DDD (11 dígitos), ex.: (31) 98888-0101.", ALEATORIA: "Chave aleatória: 32 letras e números com hífens (como o banco mostra).",
 };
 
@@ -72,7 +72,7 @@ export const dadosPagamentoSchema = z.object({
     for (const k of ["banco", "agencia", "conta"] as const) if (!d[k]) ctx.addIssue({ code: "custom", path: [k], message: "Banco, agência e conta vão juntos." });
   }
   if (!!d.titularNome !== !!d.titularDocumento) ctx.addIssue({ code: "custom", path: [d.titularNome ? "titularDocumento" : "titularNome"], message: "O titular vai com o nome e o CPF/CNPJ." });
-  else if (d.titularDocumento && !cpfValido(d.titularDocumento) && !cnpjValido(d.titularDocumento)) ctx.addIssue({ code: "custom", path: ["titularDocumento"], message: "CPF ou CNPJ do titular inválido." });
+  else if (d.titularDocumento && !cpfValido(d.titularDocumento) && !cnpjValido(d.titularDocumento)) ctx.addIssue({ code: "custom", path: ["titularDocumento"], message: "CPF ou CNPJ do titular inválido: confira os dígitos." });
 });
 export type DadosPagamentoEntrada = z.input<typeof dadosPagamentoSchema>;
 export type DadosPagamento = z.output<typeof dadosPagamentoSchema>;
@@ -186,4 +186,4 @@ export function resumoDestino(d: DestinoPagamento | null, mascarar = true): stri
   return `${principal} · titular ${d.titular.nome}`;
 }
 
-export const MSG_SEM_DADOS_PAGAMENTO = "Sem dados de pagamento: a conta nasce incompleta. Cadastre o PIX ou a conta na ficha do colaborador.";
+export const MSG_SEM_DADOS_PAGAMENTO = "Sem dados de pagamento: a conta fica incompleta. Cadastre o PIX ou a conta na ficha do colaborador.";

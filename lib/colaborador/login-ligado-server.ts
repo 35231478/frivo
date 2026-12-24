@@ -10,7 +10,7 @@ import { definirAtivoCadastro, verificarAtivoCadastro, type ContextoItem } from 
  */
 export async function conferirLoginLigado(colaboradorId: string, pedido: unknown, ctx: ContextoItem): Promise<{ ok: true; usuarioId: string | null } | { ok: false; status: number; erro: string }> {
   if (pedido !== true) return { ok: true, usuarioId: null };
-  if (!pode(ctx.permissoes, "configuracoes", "gerenciar", ctx.role)) return { ok: false, status: 403, erro: "Sem permissão para inativar usuários (Configurações › gerenciar)." };
+  if (!pode(ctx.permissoes, "configuracoes", "gerenciar", ctx.role)) return { ok: false, status: 403, erro: "Sem permissão para inativar usuários (Configurações › gerenciar). Fale com o administrador." };
   const impacto = await impactoColaborador(colaboradorId, ctx.empresaId);
   if (!impacto) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
   if (!impacto.usuarioVinculado) return { ok: true, usuarioId: null };

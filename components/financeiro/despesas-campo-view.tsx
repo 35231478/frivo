@@ -34,6 +34,8 @@ import {
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
+import { lerLitros, litrosParaCampo, pedeLitros, pedeVeiculo, textoLitros } from "@/lib/execucao/veiculo-despesa";
+import { CamposVeiculoDespesa, litrosErrados, useVeiculosDaDespesa } from "@/components/veiculos/campos-veiculo-despesa";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -213,7 +215,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
         actions={verFinanceiro && (
-          <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
+          <MenuAcoes rotulo="Mais opções" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
                 {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`} download>Exportar planilha</ItemMenu>}
@@ -325,7 +327,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
                     </ul>
                   )}
                   {d.pagamento === "PROPRIO" && c?.semDadosPagamento && (
-                    <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta nasce incompleta.</p>
+                    <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta fica incompleta.</p>
                   )}
                   {podeDecidir && d.propria && d.status === "PENDENTE" && <p className="text-xs text-ink-muted" data-despesa-propria>Despesa própria: a aprovação é de outra pessoa.</p>}
                   {d.status === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo>Motivo: {d.motivoRecusa}</p>}
@@ -461,6 +463,8 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeGerir, verFina
         <dl className="divide-y divide-surface-border">
           {linha("Colaborador", <>{d.colaborador}{c ? ` · ${c.colaborador.equipe}` : ""}</>)}
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
+          {d.litros != null && linha("Litros", <>{textoLitros(d.litros)} · {formatarMoeda(d.valor / d.litros)} por litro</>, "litros")}
+          {d.veiculo && linha("Veículo", <Link href={`/veiculos/${d.veiculo.id}/editar`} className="text-acento hover:underline">{d.veiculo.placa}</Link>, "veiculo")}
           {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
           {linha("OS", c?.os ? <><LinkSePode href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</LinkSePode> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
@@ -547,7 +551,7 @@ function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito
     const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, corpo);
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
-    toast(!doBolso ? `Aprovada. A conta a pagar já paga nasceu em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
+    toast(!doBolso ? `Aprovada. A conta a pagar foi criada como paga em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
     onFeito();
   }
   return (
@@ -571,7 +575,7 @@ function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito
                       ? <>, na conta {previa.grupo.numero} ({previa.grupo.despesas} {previa.grupo.despesas === 1 ? "despesa" : "despesas"}, {formatarMoeda(previa.grupo.valor)})</>
                       : <>, numa conta nova do colaborador</>)}.</p>
                   <p className={previa.semDadosPagamento ? "text-atrasado-texto" : "text-ink-muted"} data-previa-destino>
-                    {previa.semDadosPagamento ? "Sem dados de pagamento: a conta nasce incompleta (cadastre o PIX ou a conta na ficha do colaborador)." : previa.destino}
+                    {previa.semDadosPagamento ? "Sem dados de pagamento: a conta fica incompleta (cadastre o PIX ou a conta na ficha do colaborador)." : previa.destino}
                   </p>
                 </>
               ) : previaFalhou
@@ -774,18 +778,23 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   );
 }
 
-/** O escritório corrige valor e categoria antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
+/** O escritório corrige valor, categoria, litros e veículo antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
 function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
   const [valor, setValor] = useState(d.valor.toFixed(2).replace(".", ","));
   const [categoria, setCategoria] = useState<CategoriaDespesa>(d.categoria);
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [litros, setLitros] = useState(litrosParaCampo(d.litros));
+  const [veiculoId, setVeiculoId] = useState(d.veiculo?.id ?? "");
+  const veiculos = useVeiculosDaDespesa("");
   const novo = lerValor(valor);
-  const mudou = categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
-  const ok = novo > 0 && mudou && motivo.trim().length >= 3;
+  const mudou = (pedeLitros(categoria) && lerLitros(litros) !== (d.litros ?? null)) || (pedeVeiculo(categoria) && veiculoId !== (d.veiculo?.id ?? "")) || categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
+  const ok = novo > 0 && mudou && !litrosErrados(categoria, litros) && motivo.trim().length >= 3;
   async function corrigir() {
     setSalvando(true);
-    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, { valor: novo, categoria, motivo: motivo.trim() });
+    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, {
+      valor: novo, categoria, ...(pedeLitros(categoria) && { litros: lerLitros(litros) }), ...(pedeVeiculo(categoria) && { veiculoId: veiculoId || null }), motivo: motivo.trim(),
+    });
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
     toast("Despesa corrigida. O colaborador foi avisado.");
@@ -806,6 +815,7 @@ function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFecha
             {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </Select>
         </label>
+        <CamposVeiculoDespesa categoria={categoria} litros={litros} onLitros={setLitros} veiculoId={veiculoId} onVeiculo={setVeiculoId} veiculos={veiculos} atual={d.veiculo} />
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Motivo</span>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label="Motivo da correção" data-motivo-correcao />

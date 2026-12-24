@@ -1,0 +1,213 @@
+# Fila de pacotes: onde parou (24/12/2026)
+
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX.
+
+## Situação
+
+| Pacote | PRs | Ramo | Ponta | Vai para a master em |
+|---|---|---|---|---|
+| AL, AM e AN | 95 | `claude/pacote-fila-24-12-an` | `c2d9edb66` | #2234, já na master |
+| AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235, já na master |
+| AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
+| AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
+| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
+| AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
+| AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
+| AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
+| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
+| AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
+| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
+
+- **O que chegar agora:** vai para o AY, a começar pelos PRs de Paridade com o Conta Azul e pela folga de memória do build. Conserto de tela do AX também.
+- **Suíte inteira:** só na CI do PR de cada pacote.
+- **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
+
+## O que já passou e o que falta testar
+
+### AR
+
+- **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228. A ponta `711193fc5` do #2022 também está nele.
+- **Passou:** tipos do projeto inteiro sem erro, as travas do projeto e os testes ligados aos arquivos mudados (6.890 sem banco e 1.249 com banco).
+- **Suíte inteira:** verde na CI do #2286.
+- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato, fatura, conciliação, sino e Perguntar no app conferidos em 1440 e 390. Ctrl+Enter, setas da conciliação, DRE do ano e desconto do orçamento também conferidos. Rotinas só com teste automático.
+- **Ctrl+Enter com um grupo do menu lateral ou uma dica aberta:** não salva nem fecha a tela cheia; o clique em Salvar funciona. O conserto entra pelo AS.
+- **Também entram pelo AS:** a OS aberta pelo Mapa volta para o Mapa, a barra de baixo não cobre o sino abaixo de 1024 px e o custo por veículo segue o veículo informado na despesa.
+- **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
+
+### AS
+
+- **PRs, na ordem:** #2230, #2231, #2232, #2233, #2254, #2236, #2237, #2239, #2240, #2241, #2243, #2244, #2246, #2247, #2248, #2249, #2250, #2251, #2253, #2255, #2256 e #2252.
+- **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os 273 arquivos ligados aos conflitos também passaram. Tipos sem erro, conferidos no AT, que contém o AS.
+- **Correções já juntas:** as três do AR acima, o centavo do imposto no serviço repetido, as engrenagens do DRE e da Relação no celular e o resumo de Integrações bancárias. Testes ligados verdes (87 arquivos na última junção).
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2291.
+- **Telas:** as do financeiro foram conferidas em 1440 e 390. As do operacional também, sem defeito que impeça publicar; o conserto do cadastro rápido foi para o AU.
+- **Para o dono do produto:** o km por litro conta o abastecimento por aprovar, e a lista que ele abre mostra só os aprovados.
+- **Passou em outra nuvem:** build de produção, um terço da suíte sem banco (6.815 testes) e o PDF do PMOC de um local e do plano inteiro.
+- **Olhar primeiro:**
+  - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
+  - comissão do técnico: regra inativada não apaga a prevista (#2246), agora com a leitura em lote do AQ;
+  - documento do PMOC de um local só: o contato responsável sai uma vez (#2237);
+  - listas de Configurações: Marcas, Unidades, Locais de estoque e Categorias de produto seguem o botão Ações do Conta Azul, e as demais têm Editar e Excluir na linha (#2251).
+
+### AT
+
+- **PRs, na ordem:** #2257, #2258, #2260, #2261, #2262, #2273, #2263, #2264, #2265, #2269, #2266, #2267, #2268, #2271, #2272, #2238, #2242, #2245, #2274, #2275, #2276, #2277, #2278, #2279, #2280, #2281, #2282, #2283 e #2284.
+- **Minhas vendas no Início (#2270):** aprovado pelo dono do produto, entrou no AU.
+- **Uma regra só para o nome na linha do banco (#2211, #2253 e #2279):** `nomeConfere`, em `lib/financeiro/conciliacao.ts`.
+  - O nome de outro cliente ou fornecedor do cadastro tira o lançamento da sugestão.
+  - O nome fora do cadastro só sugere, e uma pessoa confere.
+  - O lançamento sem cliente, com um nome na linha do banco, é sugerido e não concilia sozinho.
+- **E-mail Orçamento enviado (#2242 com o AS):** a opção continua fora de E-mails automáticos.
+- **Envio do PMOC (#2242 com o documento por local):** o plano de um local segue os contatos daquele local, e o documento de um local só vai ao responsável por ele.
+- **Boleto pago em conta já recebida (#2280):** o aviso novo convive com a confirmação de pagamento. A emissão do Inter não mudou.
+- **Demais conflitos:** linhas vizinhas; os dois lados ficaram.
+- **Passou:** tipos do projeto inteiro (8.238 arquivos), os testes que os PRs mudaram, os 177 arquivos ligados aos conflitos (89 sem banco e 88 com banco) e as travas de linguagem e de empresa em toda consulta. O teste do envio do PMOC por local espera os destinatários em lista (#2242).
+- **Correções já juntas:** no orçamento, as linhas do Medir ambiente e das sugestões entram no pavimento escolhido em Adicionar em. Testes ligados verdes (25 arquivos).
+- **Contrato de 14 meses:** o teste conhece o aviso de cobrança já emitida do #2281; a suspensão não mudou.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Sem ver: confirmar o encerramento do contrato até o fim, gerar a fatura depois do cancelamento, a notificação do boleto pago em dobro e a NF-e (a base de teste não tem emissor).
+- **Avisos do celular (#2238):** com a Frivo IA desligada, o aviso do limite dela sai das preferências. O teste antigo não conhecia isso e foi acertado.
+- **Travas acertadas depois da primeira CI:** a leitura dos veículos no dia do técnico entrou na lista de limites, e a tabela de telas sem dado foi refeita. O teste de despesas de campo pela Frivo IA segue o perfil Supervisor do #2257.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2319.
+- **Falta:** as telas do operacional, conferidas no AU, que contém o AT.
+- **Olhar primeiro:**
+  - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
+  - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
+  - ficha da OS: o equipamento desinstalado (#2260) junto do aviso de alteração por outra pessoa;
+  - app do técnico: a visita não iniciada ontem (#2258) junto dos veículos na despesa.
+
+### AU
+
+- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313, #2314, #2270, #2315, #2296, #2316, #2325, #2326 e #2327.
+- **Correções já juntas:**
+  - No cadastro rápido de cliente, a recusa do servidor aparece no aviso do topo, à vista no celular.
+  - Na multa do veículo, mudar a data ou a hora durante a consulta do condutor não desfaz mais o que foi digitado.
+  - Na régua, o PIX já devolvido não segura mais o lembrete da parcela em aberto. Com dúvida de qual entrada voltou, segura. Muda o que o cliente recebe.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os consertos da multa e da régua foram provados por teste, não na tela.
+  - Sem ver: envio real de e-mail e WhatsApp, consulta real ao banco e reembolso com a data da folha.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2330.
+- **Telas do operacional:** conferidas em 1440 e 390, sem defeito que impeça publicar. Falta ver com o pacote junto as dos três últimos PRs (#2325, #2326 e #2327).
+- **Passou:** os testes que os PRs mudaram, as travas do projeto e os testes ligados aos arquivos em conflito. Na última junção, 561 arquivos de teste.
+- **Assumir visita (#2296 com #2258):** a visita não iniciada ontem segue na linha discreta, e a devolvida sai do dia na hora. Vem desligado.
+  - Com os dados do cliente desligados no app, o aviso ao colega sai sem o nome do cliente, como os outros avisos da visita.
+- **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
+  - Antes de cada lembrete, nesta ordem: quem parou de receber, a consulta do boleto no banco e a reserva do envio.
+  - O lembrete do vencimento que sai com a conta já vencida usa o texto de atraso, e quem parou de receber não o recebe.
+  - A conta paga no banco entra na soma da rotina.
+- **E-mail devolvido (#2326 com #2229):** o envio guarda o código do Resend e mantém a espera que ele pede. O e-mail que voltou conta como lembrete do dia, e a régua não o repete.
+  - O aviso só funciona com chave do Resend de acesso total. Com chave só de envio, nada muda.
+- **Lembrete com várias contas (#2327):** o registro vale para todas as contas do e-mail, e o aviso de e-mail devolvido aparece em todas (#2326).
+- **Contrato público (#2325 com #2275):** o editor recebe os dados do órgão junto do Valor total que soma as cobranças já emitidas. Contrato particular não muda.
+- **Texto da régua (#2305 com #2240):** fica o do #2305, "Nos dias úteis, de manhã".
+- **Reembolso (#2289 com #2246):** a prévia usa o dia da folha e continua vazia quando falta a data ou o intervalo.
+- **Aprovar pagamento (#2287):** só dois pontos do código gravam pagamento, e os dois passam pela trava. O aviso de conta já paga segue com "Atualize a página".
+- **Conciliação em lote (#2304 com #2253):** a linha com devolução e a que parece conta paga com juros ficam de fora, cada uma com o seu aviso.
+- **Perfis prontos (#2294):** a permissão Ver o mapa convive com o dia no Mapa, e o Supervisor segue aprovando despesa de campo.
+- **Robô de regressão (#2314):** `npm run regressao` depois da compilação do pacote. As cenas do local aberto e das colunas de Histórico de viagens seguem a tela de hoje.
+- **Alerta de avaria (#2298):** Veículos com avaria é o nome no sino e em Alertas.
+- **Modelos de e-mail (#2307):** o texto de fábrica novo vale para a cópia nunca editada, e os modelos de acesso continuam sempre ativos.
+- **Minhas vendas no Início (#2270):** aprovado em 24/12, só com as vendas da própria pessoa.
+- **Resumo sem contradição (#2315 com #2273):** o texto "Funcionando normalmente" sai quando há medição fora do esperado. A faixa própria da câmara fria vem do AT.
+- **Perfis prontos (#2294):** Atendimento e Almoxarife ficam como estão no PR, por decisão de 24/12.
+- **Olhar primeiro:**
+  - Início de quem vende: Minhas vendas, e o Início de quem vê o Financeiro sem o bloco;
+  - app do técnico: Visitas da equipe, com Assumir e Desfazer, junto da visita não iniciada ontem;
+  - Veículos: Inativar em massa com conta em aberto, e a ficha com conta sem categoria;
+  - app do técnico: Concluir com medição da câmara fria fora da faixa;
+  - Contas a pagar com a exigência ligada: aprovar, recusar, pagar em lote e conciliar;
+  - régua de cobrança: prévia do dia com boleto, com Pix e com quem parou de receber;
+  - ficha do veículo: Histórico, multa, avaria e documento renovado;
+  - Perfis de acesso: Adicionar perfil pronto, e o Mapa para quem só tem Ver o mapa;
+  - Conciliação: Encontramos com PIX devolvido;
+  - Editar contrato de órgão público: bloco Contrato público, com o prazo contado do ateste;
+  - Emitir boletos em lote com cliente que paga por Pix.
+
+### AV
+
+- **PRs:** #2256, #2317, #2318, #2320, #2321, #2322, #2323 e #2324, montados pela sessão Linguagem. Só texto, sem SQL.
+- **Passou:** tipos e testes ligados, na sessão Linguagem.
+- **Trava nova:** `tests/unit/linguagem-proximo-passo.test.ts`. Erro novo diz o que fazer, e a contagem só desce.
+
+### AW
+
+- **PRs, na ordem:** #2328 (empenhos do contrato público), #2329 (limite de desconto por perfil), os oito do AV e #2331 (termos aditivos e apostilas).
+- **Consertos da operação já juntos:**
+  - o km por litro conta só o abastecimento aprovado;
+  - a visita assumida sem sinal tira o Nada mais agendado hoje;
+  - Inativar fica ao lado do equipamento desinstalado;
+  - os Formulários da OS mostram a faixa esperada e convertem a unidade da medição.
+- **Conflitos do #2329:** 14 arquivos do orçamento, dos perfis e das notificações. Os dois lados ficaram.
+- **Desconto a aprovar e foto que não subiu:** saem na mesma mensagem ao salvar o orçamento.
+- **Conflitos do AV:** cinco arquivos do orçamento, com o texto novo do AV e a trava do limite de desconto.
+- **Passou:** tipos do código inteiro e dos testes, e os testes que os PRs mudaram ou que chegam aos arquivos mudados pelos dois lados.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os quatro consertos foram para o AX.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2341.
+- **Falta:** as telas do operacional, a conferir no AX, que contém o AW.
+- **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
+- **Supervisor de empresa nova (#2329):** vê Orçamentos para aprovar o desconto. Com isso, exporta a lista em Excel, vê as fotos da OS no orçamento e consulta orçamentos pela Frivo IA. Perfil já gravado não muda.
+- **Termos aditivos (#2331):** a pesquisa de equipamento ignora acento.
+- **Olhar primeiro:**
+  - editor de orçamento: desconto acima do limite, junto de Enviar por e-mail ao salvar e das fotos das medidas;
+  - lista e ficha do orçamento: Aprovar e Recusar o desconto, e Imprimir travado enquanto espera;
+  - link do cliente: aprovar, recusar e pedir ajuste com o desconto à espera;
+  - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho; termos aditivos e apostilas, com o arquivo assinado.
+
+### AX
+
+- **PRs, na ordem:** #2332, #2338, #2340, #2336, #2335, #2337, #2333, #2334, #2339 (tempo de gravar e de abrir), #2343 (Nova OS para o responsável) e #2344 (dez conexões com o banco por instância na Vercel). Sem SQL.
+- **Contrato (#2333 com os empenhos do AW):** a ficha lê o contrato em partes, e os empenhos, os aditivos e os dados do órgão saem na mesma leva.
+- **Salvar OS (#2334 com o AV):** as conferências saem juntas, com o texto novo do AV.
+- **Conciliação (#2339 com o AW):** a linha conciliada sai na hora, e o aviso de devolução continua.
+- **Nova OS para você (#2343 com o #2334):** fica a função do #2343. A outra avisava só os técnicos adicionais.
+- **Consertos do AW já juntos** (achados na conferência das telas):
+  - a fatura ligada a um empenho não volta a Aguardando pedido ao ser aprovada;
+  - o número corrigido no empenho vai para as faturas dele sem nota;
+  - o empenho só com fatura cancelada pode ser excluído;
+  - a glosa em % aparece no quadro Execução do contrato.
+- **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
+- **Conexões com o banco (#2344):** só valem na Vercel, com o endereço do `-pooler` e sem limite já definido. O teste local não reproduz a Vercel: depois de publicar, olhar os erros de conexão.
+- **Trava de empresa:** passa a ler o filtro da leitura por partes (`lerPorPartes`). Nenhuma consulta mostrava dado de outra empresa.
+- **Passou:** tipos do projeto inteiro e os testes ligados, com PostgreSQL nos de numeração, venda, estoque, conciliação, compra, baixa, sessão e aviso de Nova OS.
+- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
+- **Olhar primeiro:**
+  - numeração: duas gravações ao mesmo tempo de OS, venda e conta, e o próximo número depois de uma importação;
+  - venda: aprovar com OS, estoque, conta a receber e comissão;
+  - conciliação: conciliar uma linha e em lote, e a recusa com o mês fechado;
+  - ficha da OS, do orçamento, do contrato e do equipamento;
+  - app do técnico: concluir a OS, com o relatório por e-mail;
+  - Nova OS com responsável e adicionais: cada pessoa recebe um aviso;
+  - contrato público: aprovar a fatura com empenho em cliente que exige pedido, e a glosa em %.
+
+## Arquivos de SQL
+
+Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS e o AX não têm SQL.
+
+| Pacote | Arquivo em `prisma/sql/` |
+|---|---|
+| AL | `2027-07-15_atividade_formularios.sql` |
+| AN | `2027-07-15_acessos_portal_eventos.sql` |
+| AN | `2027-07-15_conferencia_mudanca.sql` |
+| AN | `2027-07-15_orcamento_pavimento_ambiente.sql` |
+| AO | `2027-07-16_orcamento_desconto_pavimento.sql` |
+| AR | `2027-07-15_despesa_litros_veiculo.sql` |
+| AT | `2027-07-15_equipamento_faixa_temperatura.sql` |
+| AU | `2027-07-16_app_assumir_visita.sql` |
+| AU | `2027-07-16_multa_condutor.sql` |
+| AU | `2027-07-17_aprovar_pagamento.sql` |
+| AU | `2027-07-17_contrato_publico_1_dados.sql` |
+| AU | `2027-07-17_email_devolvido.sql` |
+| AW | `2027-07-17_contrato_publico_2_empenhos.sql` |
+| AW | `2027-07-17_contrato_publico_3_aditivos.sql` |
+| AW | `2027-07-18_limite_desconto.sql` |
+
+## Decisões de 24/12
+
+- **Desconto e preço por linha no orçamento (`e32301277` e `7c3632d6d`):** valem para todos os orçamentos, com uma conta só, sem coluna nova e sem SQL. Os quatro já enviados não têm desconto nem imposto, então nada muda para quem recebeu. Entram pelo AR.
+- **Agendador de relatórios:** a confirmação ao salvar com e-mail de fora da empresa fica.
+- **Consertos de permissão:** a varredura dos Pacotes AM a AP está em `docs/varredura/permissao-pacotes-am-ap-24-12.md`, e os consertos estão no #2235.
+
+## Como retomar
+
+1. **AX:** abrir o PR sobre a master. Com a CI verde, merge.
+2. **AY:** montar com a Paridade, a folga de memória do build e os consertos de tela que chegarem.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

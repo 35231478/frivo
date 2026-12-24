@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       await cenario();
       expect((await chamar(DIARIO, "GET", { id: obra })).json.dias).toEqual([]);
       const r = await chamar(DIARIO, "GET", { id: obra }, undefined, "de=2027-01-10&ate=2027-01-01");
-      expect([r.status, r.json.campos]).toEqual([400, { ate: "Período inválido." }]);
+      expect([r.status, r.json.campos]).toEqual([400, { ate: "Período inválido. Confira a data." }]);
     });
 
     it("a anotação do dia: grava com a trilha, edita só o que mudou, vazia apaga; dia futuro e sem Editar recusados", async () => {
@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       // O dia que não chegou, no campo; clima inválido, no campo; sem Editar, 403; a outra empresa, 404
       const futuro = await put({ dia: "2099-01-01", clima: "NUBLADO" });
       expect([futuro.status, futuro.json.campos]).toEqual([400, { dia: "Não é possível anotar um dia que ainda não chegou." }]);
-      expect((await put({ dia: "2027-01-05", clima: "GRANIZO" })).json.campos).toEqual({ clima: "Clima inválido." });
+      expect((await put({ dia: "2027-01-05", clima: "GRANIZO" })).json.campos).toEqual({ clima: "Clima inválido. Escolha outro." });
       como(montarPermissoes({ projetos: ["visualizar"] }));
       expect((await put({ dia: "2027-01-06", clima: "NUBLADO" })).status).toBe(403);
       como(permissoesTotais(), "e2");

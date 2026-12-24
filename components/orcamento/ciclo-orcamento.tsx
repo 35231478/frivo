@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2 } from "lucide-react";
+import { BellRing, CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2, ShieldCheck, ShieldQuestion, ShieldX } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { motivoDoEvento, mudancasDoEvento } from "@/lib/orcamentos/historico-campos";
 import {
@@ -23,6 +23,7 @@ const ICONE_EVENTO: Record<string, typeof Circle> = {
   LEMBRETE_EMAIL: BellRing, VISUALIZADO: Eye, APROVADO: CheckCircle2, RECUSADO: XCircle, STATUS: ArrowRightLeft, PRECO_TABELA: Tag, VENDEDOR: UserRound,
   // Parte 18e
   MARCADORES: Tags, CONTRATANTE: Building2,
+  DESCONTO_PEDIDO: ShieldQuestion, DESCONTO_APROVADO: ShieldCheck, DESCONTO_RECUSADO: ShieldX, DESCONTO_LIBERADO: ShieldCheck,
 };
 
 /** Pílula da etapa do ciclo (lista e tela) */
@@ -127,7 +128,7 @@ function LinhaDoHistorico({ ev }: { ev: EventoLinha }) {
     <li className={cn(COLUNAS, "py-2.5 space-y-1 md:space-y-0")} data-evento={ev.tipo}>
       <p className="text-xs md:text-sm text-ink-muted tabular-nums md:whitespace-nowrap">{formatarData(ev.criadoEm, "dd/MM/yyyy HH:mm")}</p>
       <p className="text-ink min-w-0 [overflow-wrap:anywhere]" data-quem>
-        {ev.usuario?.nome ?? (ev.tipo === "LEMBRETE_EMAIL" ? "Sistema" : "Cliente, pelo link")}
+        {ev.usuario?.nome ?? (ev.tipo === "LEMBRETE_EMAIL" ? "Sistema" : ev.detalhe?.includes(", no aparelho de ") ? "Cliente" : "Cliente, pelo link")}
         {ev.ip && <span className="block text-xs text-ink-subtle tabular-nums">IP {ev.ip}</span>}
       </p>
       <div className="min-w-0 space-y-2">

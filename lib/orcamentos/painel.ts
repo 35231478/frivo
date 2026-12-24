@@ -57,7 +57,7 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
     case "ENVIADO": case "VISUALIZADO": case "EXPIRADO": case "RECUSADO": return { tipo: "rascunho" };
     case "CANCELADO": return { tipo: "reativar" };
     case "RASCUNHO": return { tipo: "nao", motivo: "Já está em rascunho: use Editar." };
-    case "APROVADO": return { tipo: "nao", motivo: "Aprovado não reabre: a OS e a cobrança já nasceram dele." };
+    case "APROVADO": return { tipo: "nao", motivo: "Aprovado não reabre: já gerou a OS e a cobrança." };
     case "CONVERTIDO": return { tipo: "nao", motivo: "Convertido em contrato: não reabre." };
   }
 }
@@ -69,8 +69,10 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
  * Reabrir e a resposta do cliente por fora ficam no topo e em Mais ações. Sem nada para enviar, o botão fica
  * desligado com o motivo. Enviar exige Orçamentos › editar, como a rota de envio.
  */
-export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean, venda = false): string | null {
-  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos.";
+export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean, venda = false, travaDesconto: string | null = null): string | null {
+  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos. Fale com o administrador.";
+  // Desconto acima do limite: nada vai ao cliente até aprovarem (lib/orcamentos/aprovacao-desconto)
+  if (travaDesconto && etapa === "RASCUNHO") return travaDesconto;
   switch (etapa) {
     case "RASCUNHO": case "ENVIADO": case "VISUALIZADO": case "RECUSADO": return null;
     case "EXPIRADO": return "Orçamento vencido: use Reabrir para enviar de novo.";
@@ -82,7 +84,7 @@ export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolea
 }
 
 /** A resposta do cliente registrada pela equipe (Mais ações): aprovou com quem aprova; recusou com quem edita */
-export function respostaPorFora(etapa: EtapaCiclo, p: { aprova: boolean; edita: boolean }): { aprovou: boolean; recusou: boolean } {
+export function respostaPorFora(etapa: EtapaCiclo, p: { aprova: boolean; edita: boolean; travaDesconto?: string | null }): { aprovou: boolean; recusou: boolean } {
   const aguardando = etapa === "ENVIADO" || etapa === "VISUALIZADO";
-  return { aprovou: p.aprova && (aguardando || etapa === "RASCUNHO"), recusou: p.edita && aguardando };
+  return { aprovou: p.aprova && !p.travaDesconto && (aguardando || etapa === "RASCUNHO"), recusou: p.edita && aguardando };
 }

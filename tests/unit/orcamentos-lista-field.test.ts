@@ -1,6 +1,6 @@
 /**
  * ORÇAMENTOS igual ao Field (op04): os filtros de várias escolhas (Situações, Moeda, Cliente, Criado por…), o where da
- * lista com eles e o alto da lista no cabeçalho padrão (busca, Filtros, Mais ações › Exportar, Novo orçamento).
+ * lista com eles e o alto da lista no cabeçalho padrão (busca, Filtros, Mais opções › Exportar, Novo orçamento).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -78,7 +78,14 @@ describe("chips da lista de orçamentos", () => {
 });
 
 describe("alto da lista", () => {
-  it("cabeçalho padrão: busca, Mais filtros, Mais ações (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
+  it("nenhum nome de coluna se repete no menu Colunas (a data do orçamento e a de criação)", () => {
+    const p = ler("app/(dashboard)/orcamentos/page.tsx");
+    const nomes = [...p.slice(p.indexOf('{ id: "data", titulo:')).matchAll(/\{ id: "\w+", titulo: "([^"]+)"/g)].map((m) => m[1]);
+    expect(nomes).toContain("Criado em");
+    expect(nomes.length).toBe(new Set(nomes).size);
+  });
+
+  it("cabeçalho padrão: busca, Mais filtros, Mais opções (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
     const f = ler("components/orcamento/topo-lista-orcamentos.tsx");
     for (const t of ["<CabecalhoLista", "<BuscaUrl", "<MaisFiltros", "<MaisAcoes", "data-exportar-orcamentos", "data-novo-orcamento", "<FiltrosAplicados"]) expect(f).toContain(t);
     expect(f).not.toContain("data-atualizar-orcamentos"); // a lista se atualiza sozinha

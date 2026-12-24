@@ -13,6 +13,7 @@ import type { Prisma } from "@prisma/client";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { referenciaDoOrgao, SELECT_REFERENCIA_ORGAO } from "@/lib/contratos/publico";
 import { prisma } from "@/lib/prisma";
 import { referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { emailCobranca } from "@/lib/cliente/cobranca-destino";
@@ -111,10 +112,10 @@ async function carregar(empresaId: string, medicaoId: string) {
       include: {
         cliente: true,
         // Contratos PR2: a observação da nota do contrato vai no fim da discriminação
-        contrato: { select: { observacaoNota: true } },
+        contrato: { select: { observacaoNota: true, ...SELECT_REFERENCIA_ORGAO } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
-        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, eventos: { where: { tipo: "RETENCOES" }, take: 1, select: { id: true } }, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } },
+        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, eventos: { where: { tipo: "RETENCOES" }, take: 1, select: { id: true } }, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, ...SELECT_REFERENCIA_ORGAO } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
@@ -157,7 +158,11 @@ function referenciaDaNota(c: Carga): string {
     const s = serieDoContrato(cr);
     return s && cr.contrato ? `Contrato ${cr.contrato.numero}, parcela ${rotuloNoConjunto(s.contratoParcela, s.contratoParcelaTotal)}` : null;
   }).filter((t): t is string => !!t);
-  return [referenciaNota(c.medicao), ...new Set(parcelas)].join(" · ");
+  // Contrato público: o número e o processo do órgão, que o fiscal confere na nota (não repete o que a observação já diz)
+  const observacao = observacaoDaNota(c) ?? "";
+  const doOrgao = [c.medicao.contrato, ...c.medicao.contasReceber.map((cr) => cr.contrato)]
+    .filter((x) => !x?.numeroOrgao?.trim() || !observacao.includes(x.numeroOrgao.trim())).map(referenciaDoOrgao).filter((t): t is string => !!t);
+  return [referenciaNota(c.medicao), ...new Set([...parcelas, ...doOrgao])].join(" · ");
 }
 
 const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO");
@@ -425,7 +430,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       resultado.push({ id: nota.id, status: "PROCESSANDO" as StatusNota });
     } catch (e) {
       const incerto = !(e instanceof ErroPlugNotas) || e.incerto;
-      const msg = e instanceof ErroPlugNotas ? e.message : "Erro inesperado no envio.";
+      const msg = e instanceof ErroPlugNotas ? e.message : "Não foi possível enviar. Tente de novo.";
       // Sem resposta: pode ter chegado. Fica ENVIANDO e a consulta pelo nosso id decide
       const status: StatusNota = incerto ? "ENVIANDO" : "REJEITADO";
       await prisma.notaFiscal.update({ where: { id: nota.id }, data: { status, motivo: incerto ? `${msg} Consultando o status…` : msg } });

@@ -318,7 +318,8 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     expect(g.status, JSON.stringify(g.json)).toBe(201);
 
     const linha = await prisma.documentoEmitido.findFirst({ where: { id: g.json.id }, select: { valores: true } });
-    expect(Object.keys(linha.valores).sort()).toEqual(["medida", "motivo", "ocorridoEm"]);
+    // os campos do tipo e as opções do modelo na emissão (D5); nada mais do que a tela mandou
+    expect(Object.keys(linha.valores).sort()).toEqual(["medida", "motivo", "ocorridoEm", "opcoesDoModelo"]);
     expect(linha.valores.motivo, "aparado").toBe("atraso reiterado");
   });
 
@@ -402,7 +403,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     const g = await chamar("gerados", "POST", { id: "t1", corpo: { modeloId, valores: { entregaEm: "16/11/2026" } } });
     await chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
     expect(await erro(chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Outra Pessoa", selfie: FOTO } })))
-      .toBe("409 Este documento já foi assinado.");
+      .toBe("409 Este documento já foi assinado. Atualize a página.");
     const linha = await prisma.documentoEmitido.findUnique({ where: { id: g.json.id } });
     expect(linha.assinaturaNome).toBe("Marina Alves Pereira");
     expect(await prisma.colaboradorDocumento.count()).toBe(1);
@@ -431,6 +432,103 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     expect(anexo.dataVencimento).toBeNull();
     expect(await erro(chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves", selfie: FOTO } })))
       .toBe("409 Este documento não pede assinatura.");
+  });
+
+  /* ───────────────────────── mudar o modelo depois de emitir (D5) ───────────────────────── */
+
+  const TERMO = { nome: "Termo", tipo: "TERMO", texto: "Recebi, {{nome}}, o notebook em {{entregaEm}}." };
+  const emitir = async (modeloId: string) => (await chamar("gerados", "POST", { id: "t1", corpo: { modeloId, valores: { entregaEm: "16/11/2026" } } })).json;
+  const mudar = async (id: string, corpo: Record<string, unknown>) => {
+    const mod = await import("@/app/api/cadastros/[entidade]/[id]/route");
+    const r: Response = await mod.PUT(new NextRequest("https://app.exemplo.com/x", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ entidade: "modelos-documento", id }) } as never);
+    expect(r.status).toBe(200);
+  };
+  const assinar = (id: string) => chamar("assinar", "POST", { id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
+  const lerPdf = async (id: string) => textoDoPdf((await chamar("pdf", "GET", { id })).bytes!);
+  /** Como os papéis emitidos antes desta versão: sem as opções gravadas */
+  const deAntes = async (id: string) => {
+    const { valores } = await prisma.documentoEmitido.findUnique({ where: { id }, select: { valores: true } });
+    delete valores.opcoesDoModelo;
+    await prisma.documentoEmitido.update({ where: { id }, data: { valores } });
+  };
+
+  it("assinado, o modelo deixa de pedir assinatura: o PDF continua com a prova; o próximo papel já nasce sem ela", async () => {
+    const modeloId = await criarModelo(TERMO);
+    const g = await emitir(modeloId);
+    expect((await assinar(g.id)).status).toBe(200);
+    await mudar(modeloId, { exigeAssinatura: false });
+    expect(await lerPdf(g.id)).toContain("Prova da assinatura");
+    const novo = await emitir(modeloId);
+    expect([novo.exigeAssinatura, !!novo.documentoId]).toEqual([false, true]);
+    expect(await lerPdf(novo.id)).not.toContain("Assinatura");
+  });
+
+  it("esperando assinatura, o modelo muda tudo: segue pendente, assina e vai para a gaveta e a validade da emissão", async () => {
+    const modeloId = await criarModelo({ ...TERMO, validadeDias: 30, categoria: "treinamento" });
+    const g = await emitir(modeloId);
+    await mudar(modeloId, { exigeAssinatura: false, validadeDias: 300, categoria: "contrato" });
+    const lista = (await chamar("gerados", "GET", { id: "t1" })).json;
+    expect(JSON.stringify(lista)).toContain('"exigeAssinatura":true');
+    const a = await assinar(g.id);
+    expect(a.status, JSON.stringify(a.json)).toBe(200);
+    const anexo = await prisma.colaboradorDocumento.findUnique({ where: { id: a.json.documentoId } });
+    expect([anexo.categoria, anexo.dataVencimento.toISOString().slice(0, 10)]).toEqual(["treinamento", "2026-12-16"]);
+  });
+
+  it("o contrário: emitido sem assinatura, o modelo passa a pedir; o papel pronto não vira prévia nem pendente", async () => {
+    const modeloId = await criarModelo({ ...TERMO, exigeAssinatura: false });
+    const g = await emitir(modeloId);
+    await mudar(modeloId, { exigeAssinatura: true });
+    expect(await lerPdf(g.id)).not.toContain("PRÉVIA");
+    expect(await erro(assinar(g.id))).toBe("409 Este documento não pede assinatura.");
+    expect((await emitir(modeloId)).exigeAssinatura).toBe(true);
+  });
+
+  it("papel antigo, sem as opções gravadas, segue o modelo atual como antes; modelo excluído não muda o novo", async () => {
+    const modeloId = await criarModelo(TERMO);
+    const antigo = await emitir(modeloId), novo = await emitir(modeloId);
+    await deAntes(antigo.id);
+    await mudar(modeloId, { exigeAssinatura: false });
+    expect(await erro(assinar(antigo.id))).toBe("409 Este documento não pede assinatura.");
+    await prisma.documentoEmitido.updateMany({ data: { modeloId: null } });
+    expect((await assinar(novo.id)).status).toBe(200);
+  });
+
+  /* ───────────────────────── CBO do cargo (D6) ───────────────────────── */
+
+  it("CBO no cadastro de cargo: grava com o traço, sai no documento; vazio apaga; fora dos 6 números, 400", async () => {
+    const mod = await import("@/app/api/cadastros/[entidade]/[id]/route");
+    const gravar = async (cbo: unknown) => {
+      const r: Response = await mod.PUT(new NextRequest("https://app.exemplo.com/x", { method: "PUT", body: JSON.stringify({ cbo }) }), { params: Promise.resolve({ entidade: "cargos", id: "g1" }) } as never);
+      return `${r.status} ${(await r.json()).erro ?? ""}`.trim();
+    };
+    const doBanco = async () => (await prisma.cargo.findUnique({ where: { id: "g1" } })).cbo;
+    const modeloId = await criarModelo({ nome: "Aditivo", tipo: "TERMO", texto: "Ocupação de {{nome}}: {{cbo}}. Entrega em {{entregaEm}}." });
+    expect([await gravar("725705"), await doBanco()]).toEqual(["200", "7257-05"]);
+    const papel = await emitir(modeloId);
+    expect(await lerPdf(papel.id)).toContain("7257-05");
+    for (const ruim of ["72570", "7257055", "7257-O5"]) expect(await gravar(ruim)).toBe("400 CBO: Use os 6 números (ex.: 9112-05).");
+    expect([await gravar("  "), await doBanco()]).toEqual(["200", null]);
+    expect([await gravar("9112-05"), await doBanco()]).toEqual(["200", "9112-05"]);
+    // o papel já emitido fica com o CBO do dia
+    expect(await lerPdf(papel.id)).toContain("7257-05");
+    const criado = await chamar("cadastros", "POST", { entidade: "cargos", corpo: { nome: "Ajudante" } });
+    expect([criado.status, (await prisma.cargo.findUnique({ where: { id: criado.json.id } })).cbo]).toEqual([201, null]);
+  });
+
+  it("papel assinado leva a prova mesmo que o modelo deixe de pedir assinatura; o que espera assinatura segue o modelo", async () => {
+    const modeloId = await criarModelo({ nome: "Termo", tipo: "TERMO", texto: "Recebi, {{nome}}, o notebook em {{entregaEm}}." });
+    const gerar = async () => (await chamar("gerados", "POST", { id: "t1", corpo: { modeloId, valores: { entregaEm: "16/11/2026" } } })).json.id;
+    const lerPdf = async (id: string) => textoDoPdf((await chamar("pdf", "GET", { id })).bytes!);
+    const [assinado, esperando] = [await gerar(), await gerar()];
+    await chamar("assinar", "POST", { id: assinado, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
+    // papel de antes de as opções ficarem gravadas nele: vale o modelo de agora
+    await prisma.documentoEmitido.updateMany({ where: { id: { in: [assinado, esperando] } }, data: { valores: { entregaEm: "16/11/2026" } } });
+    await prisma.documentoModelo.update({ where: { id: modeloId }, data: { exigeAssinatura: false } });
+    const texto = await lerPdf(assinado);
+    for (const t of ["Prova da assinatura", "Marina Alves Pereira", "200.1.2.3"]) expect(texto).toContain(t);
+    expect(texto).not.toContain("PRÉVIA");
+    expect(await lerPdf(esperando)).not.toContain("Prova da assinatura");
   });
 
   /* ───────────────────────── o disciplinar ───────────────────────── */

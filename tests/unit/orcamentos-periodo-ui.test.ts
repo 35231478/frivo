@@ -59,7 +59,7 @@ const CHIPS = [
 ];
 
 describe("Orçamentos: o alto da lista, o período e os contadores do funil", () => {
-  it("cabeçalho padrão: título, total, busca, Filtros, Mais ações › Exportar e Novo orçamento; sem Atualizar", async () => {
+  it("cabeçalho padrão: título, total, busca, Filtros, Mais opções › Exportar e Novo orçamento; sem Atualizar", async () => {
     nav.qs = "busca=hospital";
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
@@ -136,5 +136,29 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     await montar({}, true);
     await clicar($("[data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/orcamentos?busca=antiga&periodo=todos");
+  });
+
+  it("sem resposta há 7 e 15 dias (24/12): o atalho filtra de qualquer período, desliga no segundo toque e some sem nenhum", async () => {
+    const { ListaUrl } = await import("@/components/listagem/lista-url");
+    const { AtalhosOrcamentos } = await import("@/components/orcamento/orcamentos-periodo");
+    const abrir = async (semResposta: { 7: number; 15: number }) => {
+      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      await act(async () => { root.render(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children: createElement(AtalhosOrcamentos, { semResposta }) } as any)); });
+      await esperar();
+    };
+    const botao = (dias: number) => $$("button").find((b) => txt(b).includes(`Sem resposta há ${dias} dias`)) ?? null;
+    nav.qs = "mes=2026-10";
+    await abrir({ 7: 5, 15: 2 });
+    expect(txt(botao(7))).toContain("5");
+    await clicar(botao(15));
+    expect(ultimaUrl()).toContain("semResposta=15");
+    expect(ultimaUrl()).toContain("periodo=todos");
+    expect(ultimaUrl()).not.toContain("mes=");
+    act(() => root.unmount()); caixa.remove();
+    nav.qs = "semResposta=15&periodo=todos";
+    await abrir({ 7: 0, 15: 0 });
+    expect(botao(7)).toBeNull(); // zerado não ocupa a linha; o ligado continua, para poder desligar
+    await clicar(botao(15));
+    expect(ultimaUrl()).not.toContain("semResposta");
   });
 });

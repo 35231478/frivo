@@ -84,7 +84,7 @@ describe("login", () => {
     await enviar();
     expect(auth.chamadas).toEqual([]);
     expect(email().getAttribute("aria-invalid")).toBe("true");
-    expect(erroDo(email())).toBe("E-mail inválido");
+    expect(erroDo(email())).toBe("E-mail inválido: confira o endereço.");
     expect(senha().getAttribute("aria-invalid")).toBe("true");
     expect(erroDo(senha())).toBe("Senha deve ter pelo menos 6 caracteres");
     expect(document.activeElement).toBe(email());
@@ -110,7 +110,7 @@ describe("login", () => {
     await digitar(senha(), "errada-1");
     auth.resultado = { error: "CredentialsSignin", code: "credentials" };
     await enviar();
-    expect(faixa()).toBe("E-mail ou senha inválidos.");
+    expect(faixa()).toBe("E-mail ou senha inválidos. Confira os dois e tente de novo.");
     expect($("[data-resumo-erros]")!.getAttribute("role")).toBe("alert");
     expect(email().getAttribute("aria-invalid")).toBeNull();
     expect(senha().getAttribute("aria-invalid")).toBeNull();

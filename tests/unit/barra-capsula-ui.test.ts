@@ -191,7 +191,7 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     expect(rodape.querySelector("[data-linha-proximo]")!.textContent).toBe("Split 12.000 · LG");
   });
 
-  it("B1 (auditoria 05/12): a folha \"Mais ações\" abre FORA das barras — A18: o ⋯ fica na barra fina do topo e a folha vai para o body", async () => {
+  it("B1 (auditoria 05/12): a folha \"Mais opções\" abre FORA das barras — A18: o ⋯ fica na barra fina do topo e a folha vai para o body", async () => {
     const { AcoesDaBarraOs } = await import("@/components/tecnico/os-moldura");
     caixa = document.body.appendChild(document.createElement("div"));
     // a barra fina do topo também desfoca (backdrop-blur): a folha não pode nascer dentro dela

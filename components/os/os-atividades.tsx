@@ -10,10 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { EncaixarNaVaga, temVaga } from "@/components/os/ficha/encaixar-na-vaga";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
+import { ComprovanteDaVisita, temComprovante } from "@/components/os/ficha/comprovante-visita";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, ehMsgSemExecutor, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -78,7 +80,7 @@ export const ATIVIDADES_MAX = 20;
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  * `depoisDaLista`: o que vem depois da última atividade (no Field, elas começam no alto da coluna).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0, osCancelada = false }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -105,6 +107,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onEditarAtividade?: (a: any) => void;
   /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
   semNova?: boolean;
+  /** A OS inteira foi cancelada: as visitas marcadas dela também abriram horário */
+  osCancelada?: boolean;
   /** "Agendar visita" da OS sem atividade: abre o formulário da nova; o número muda a cada pedido (0 = nenhum) */
   abrirNova?: number;
 }) {
@@ -198,8 +202,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function salvarEdicao() {
     if (!editando) return;
-    if (!formEdicao.titulo.trim()) { setErroModal("O título é obrigatório."); return; }
-    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!formEdicao.titulo.trim()) { setErroModal("Informe o título."); return; }
+    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(msgSemExecutor(tecnicosEdicao)); return; }
     if (horaRuimEdicao) { setErroModal(horaRuimEdicao); return; }
     setProcessando(true); setErroModal("");
     try {
@@ -257,7 +261,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function criarAtividade(refazer: string[] = []) {
     setErroForm(""); setConflitosNova([]);
-    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(msgSemExecutor(tecnicosNova)); return; }
     if (horaRuimNova) { setErroForm(horaRuimNova); return; }
     setSalvando(true);
     try {
@@ -349,7 +353,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         />
       </FormField>
       <FormField label="Quem executa" required>
-        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
         <FormField label="Data/hora do agendamento">
@@ -505,9 +509,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         const obs = observacaoCurta(a.observacao);
         const estado = estadoVisivelDaAtividade(a);
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
+          comprovante={temComprovante(a) && <ComprovanteDaVisita osId={osId} atividadeId={a.id} />}
           onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
-          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
+          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>
+          {/* Cancelou em cima da hora: o horário que abriu, com quem encaixar */}
+          {podeEditar && (a.status === "CANCELADA" || osCancelada) && temVaga(a) && <div className="px-3 pb-3 sm:px-4"><EncaixarNaVaga atividadeId={a.id} /></div>}
+          {aberto && detalhe(a)}
+        </CartaoField>;
         return (
           <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
@@ -599,7 +608,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </p>
           )}
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
             <FormField label="Data/hora do agendamento">
@@ -720,11 +729,13 @@ function ErroModal({ texto }: { texto: string }) {
  * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
  * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
  */
-function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, children }: {
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, comprovante, children }: {
   a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
   onEditar?: () => void; onCompartilhar?: (a: any) => void; onArquivar?: () => void; noRodape?: ReactNode; children?: ReactNode;
   /** REABRIR OS: o "..." da atividade concluída (só com a permissão "Reabrir OS") */
   onReabrir?: () => void;
+  /** "Ninguém foi": o comprovante da visita */
+  comprovante?: ReactNode;
 }) {
   const agora = useAgoraNoNavegador();
   const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
@@ -768,7 +779,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
               </button>
             )}
             {onReabrir && (
-              <MenuAcoes rotulo="Mais ações da atividade" largura="w-56" dadosGatilho={{ "data-mais-atividade": a.id }}
+              <MenuAcoes rotulo="Mais opções da atividade" largura="w-56" dadosGatilho={{ "data-mais-atividade": a.id }}
                 classeGatilho="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento"
                 gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
                 {(fechar) => (
@@ -814,6 +825,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             <ChipPrazo a={a} />
             {noRodape}
             {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
+            {comprovante}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">

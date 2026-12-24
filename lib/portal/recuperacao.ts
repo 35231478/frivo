@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
 import { temModulo } from "@/lib/modulos/servidor";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
+import { recuperacaoNaoSaiu } from "@/lib/acesso/recuperacao";
 import { limparTentativas } from "@/lib/acesso/limite";
 import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
@@ -23,7 +24,7 @@ export const MENSAGEM_ESQUECI_PORTAL =
 
 function segredo(): string {
   const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET não configurado: não é possível gerar o link de nova senha.");
+  if (!s) throw new Error("Não foi possível gerar o link de nova senha. Fale com o suporte do Frivo.");
   return s;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
@@ -160,9 +161,12 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
       tipo: "PORTAL_RECUPERACAO_SENHA", para: c.email!,
       variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_link: VALIDADE_RECUPERACAO_PORTAL_MIN === 60 ? "1 hora" : `${VALIDADE_RECUPERACAO_PORTAL_MIN} minutos` },
       referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
-    }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
+    }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Não foi possível enviar. Tente de novo." }));
     if (r.ok) enviados++;
-    else console.warn(`[portal] link de nova senha não enviado (contato ${c.id}): ${r.erro}`);
+    else {
+      console.warn(`[portal] link de nova senha não enviado (contato ${c.id}): ${r.erro}`);
+      await recuperacaoNaoSaiu(c.empresaId, c.nome, r.erro, "nova senha do portal do cliente");
+    }
   }
   return enviados;
 }
@@ -179,17 +183,17 @@ export async function enviarConvitePortal(
   let token: string;
   try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now(), true); } catch (e) {
     console.warn(`[portal] convite não enviado (contato ${c.id}): ${e instanceof Error ? e.message : e}`);
-    return { ok: false, erro: "Link do convite indisponível no servidor." };
+    return { ok: false, erro: "Link do convite indisponível. Fale com o suporte do Frivo." };
   }
   const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(token)}`;
   const r = await enviarEmail(c.empresaId, {
     tipo: "PORTAL_CONVITE", para: c.email,
     variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_convite: `${VALIDADE_CONVITE_PORTAL_HORAS} horas` },
     referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
-  }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
+  }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Não foi possível enviar. Tente de novo." }));
   // `link`: o mesmo do e-mail, para quem convidou mandar também pelo WhatsApp (Pessoas no portal, #607 item c)
   if (r.ok) return { ok: true, link };
-  const erro = r.erro || "Erro no envio.";
+  const erro = r.erro || "Não foi possível enviar. Tente de novo.";
   console.warn(`[portal] convite não enviado (contato ${c.id}): ${erro}`);
   return { ok: false, erro, link };
 }

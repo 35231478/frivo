@@ -27,7 +27,7 @@ export type FinalidadeLink = "convite" | "recuperacao";
 
 function segredo(): string {
   const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET não configurado: não dá para gerar convites.");
+  if (!s) throw new Error("Não foi possível gerar o convite. Fale com o suporte do Frivo.");
   return s;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");

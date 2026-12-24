@@ -27,7 +27,7 @@ export function useContaPorFoto(podePagar: boolean, aoAbrir?: () => void) {
       const destino = await lerEGuardar(f, comLeitura);
       aoAbrir?.();
       router.push(destino);
-    } catch { toast("Sem conexão. A foto não foi enviada.", "erro"); } finally { setLendo(false); }
+    } catch { toast("Sem conexão: a foto não foi enviada. Tente de novo.", "erro"); } finally { setLendo(false); }
   }
   return { disponivel: comLeitura && podePagar, lendo, ler };
 }

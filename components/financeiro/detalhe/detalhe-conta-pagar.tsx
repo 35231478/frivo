@@ -1,11 +1,12 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { motivoNaoAbrirEditarPagar } from "@/lib/cadastros/regras-arquivar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Receipt, Repeat,
-  ShoppingCart, StickyNote, Undo2, UserRound,
+  ShieldCheck, ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
@@ -24,9 +25,12 @@ import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categor
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { chaveHojeBR } from "@/lib/fuso";
+import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
+import { CLASSE_APROVACAO, MSG_APROVACAO, ROTULO_APROVACAO } from "@/lib/financeiro/aprovacao-pagamento";
 import { hrefReciboPagar } from "@/lib/financeiro/recibo-pagamento";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
@@ -58,6 +62,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
     ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1,
+    situacaoAprovacao: d.aprovacao?.situacao ?? null, lancadaPorMim: d.aprovacao?.lancadaPorMim,
   };
 }
 
@@ -203,13 +208,31 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
             <Receipt className="w-4 h-4" /> Emitir recibo
           </a>
         )}
-        {aberta && acoes.podeMexer && (
+        {/* Aprovar pagamento: até a decisão, os dois ficam no lugar do Informar pagamento (no celular, o Recusar fica no Mais) */}
+        {aberta && acoes.semAprovacao && acoes.podeDecidir && !d.aprovacao?.lancadaPorMim && (
+          <>
+            {!acoes.naoRecusar && <Button variant="secondary" onClick={() => acoes.abrir("recusar")} className="hidden sm:inline-flex" data-detalhes-recusar>Recusar</Button>}
+            <Button onClick={() => void acoes.aprovar()} loading={acoes.agendando} data-detalhes-aprovar><ShieldCheck className="w-4 h-4" /> Aprovar</Button>
+          </>
+        )}
+        {aberta && acoes.podeMexer && !acoes.semAprovacao && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>
             <DollarSign className="w-4 h-4" /> <span className="sm:hidden">Pagar</span><span className="hidden sm:inline">{ROT.informar}</span>
           </Button>
         )}
       </div>
     </>
+  );
+}
+
+/** Aprovar pagamento: a situação numa linha, com quem decidiu e o motivo da recusa */
+function Aprovacao({ a }: { a: NonNullable<DetalhePagar["aprovacao"]> }) {
+  const quem = [a.por && `por ${a.por}`, a.em && `em ${formatarDataHora(a.em)}`].filter(Boolean).join(" ");
+  return (
+    <p className={cn("rounded-lg px-3 py-2 text-sm", CLASSE_APROVACAO[a.situacao])} data-aprovacao={a.situacao}>
+      <strong className="font-semibold">{ROTULO_APROVACAO[a.situacao]}</strong>{quem && ` ${quem}`}{a.motivo && `: ${a.motivo}`}
+      {a.situacao === "AGUARDANDO" && a.lancadaPorMim && `. ${MSG_APROVACAO.propria}`}
+    </p>
   );
 }
 
@@ -234,8 +257,10 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   registrarAbrirSecao(abrirSecao);
   useEffect(() => { setAbertas(new Set()); setEditandoObs(false); setGerindoAnexos(false); }, [d.id]);
 
-  // O lápis: as mesmas travas do Editar (paga ou cancelada não muda; o servidor confere)
+  // O lápis: as mesmas travas do Editar (o servidor confere)
   const podeLapis = podeEditar && !d.naoEditar;
+  // A paga ainda corrige a categoria e o centro de custo
+  const podeClassificar = podeEditar && !motivoNaoAbrirEditarPagar(d);
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
       const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
@@ -268,15 +293,15 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
         : nomeCategoria}
       aoAbrir={() => setCatRascunho(d.categoriaId ?? "")}
       // Com rateio, a categoria muda nas linhas do rateio (no Editar), como o servidor exige
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ categoriaId: catRascunho || null }, "Categoria alterada.") : undefined}
       campo={<SeletorCategoria tipo="DESPESA" itens={cad.itens as unknown as ItemCadastro[]} valor={catRascunho} vazio="Sem categoria" onChange={setCatRascunho} />} />
   );
   const centro = (
     <EditorInline rotulo="Centro de custo" dados={{ "data-campo-centro": "" }} valor={nomeCentro}
       aoAbrir={() => setCentroRascunho(d.centroCustoId ?? "")}
-      onLapis={podeLapis && comRateio ? irEditar : undefined}
-      onSalvar={podeLapis && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
+      onLapis={podeClassificar && comRateio ? irEditar : undefined}
+      onSalvar={podeClassificar && !comRateio ? () => gravar({ centroCustoId: centroRascunho || null }, "Centro de custo alterado.") : undefined}
       campo={<SeletorCadastro entidade="centros-custo" valor={centroRascunho} vazio="Sem centro de custo" onChange={setCentroRascunho} nome="centroCustoId" />} />
   );
   const descricao = (
@@ -298,6 +323,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const frivo = <CamposDoFrivo d={d} onAlterada={recarregar} />;
   return (
     <>
+      {d.aprovacao && <Aprovacao a={d.aprovacao} />}
       {d.reembolso && <Reembolso r={d.reembolso} aberta={ABERTAS.has(d.status)} />}
       {ehParcela ? (
         <>
@@ -459,7 +485,7 @@ function PausarRepeticao({ regra, onFeito }: { regra: NonNullable<DetalhePagar["
     }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição. Tente de novo.", "erro"); return; }
     toast(pausar ? "Repetição pausada." : "Repetição retomada.");
     onFeito();
   }
@@ -570,7 +596,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
       id: "em-aberto", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.saldo, juros: 0, desconto: 0,
       situacao: {
         rotulo: sv.label, classe: sv.classe,
-        detalhe: [textoVencida(sv), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
+        detalhe: [textoVencida(sv), (d.linhaDigitavel || d.formaPagamento === "BOLETO") && textoSemJuros(d.dataVencimento?.slice(0, 10), chaveHojeBR()), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
         icone: d.agendadoEm ? <Clock className="w-3.5 h-3.5 text-acento" aria-label="Agendado" data-relogio-agendado /> : undefined,
       },
       dados: { "data-linha-aberta": "" },

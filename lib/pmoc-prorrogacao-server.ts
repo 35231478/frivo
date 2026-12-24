@@ -61,7 +61,7 @@ export async function prorrogarPmoc(session: Session, id: string, ate: string): 
   const p = await conferir(id, empresaId, ate);
   // Quem chega primeiro prorroga: o segundo clique não repete o histórico
   const mudou = (await prisma.pmoc.updateMany({ where: { id, empresaId, ativo: true, status: "PUBLICADO", dataExpiracao: p.dataExpiracao }, data: { dataExpiracao: paraData(ate) } })).count === 1;
-  if (!mudou) throw new ErroProrrogar("A vigência mudou (outra pessoa editou o plano). Atualize a tela.", 409);
+  if (!mudou) throw new ErroProrrogar("Outra pessoa mudou a vigência. Atualize a página.", 409);
   await registrarHistorico(prisma, { pmocId: id, usuarioId: session.user!.id, acao: "Vigência prorrogada", detalhes: `A expiração passou de ${dataBR(p.dataExpiracao)} para ${dataBR(ate)}.` });
   const gerado = await gerarAoSalvar(id, atorDoCronograma(session));
   return { dataExpiracao: ate, osGeradas: gerado?.criadas.length ?? null };

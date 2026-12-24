@@ -16,7 +16,7 @@ import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offli
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
-export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada.";
+export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
 /** OS cancelada no escritório: nada da execução é gravado (chegada, início, equipamento, conclusão...), nem avisa o cliente */
 export const MSG_OS_CANCELADA = "Esta OS está cancelada: nada foi registrado. Para continuar o serviço, a OS precisa ser reaberta no escritório.";
 
@@ -32,7 +32,7 @@ export interface ContextoExecucao {
     id: string; titulo: string; status: string; tipoOsId: string | null; tecnicoId: string | null;
     ordemServico: { id: string; clienteId: string; unidadeId: string | null };
   };
-  vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null } } | null;
+  vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null; temperaturaMin?: number | null; temperaturaMax?: number | null } } | null;
   /** Quem preenche: o app do técnico (a fila de sincronização) ou o escritório (as rotas de execução da OS) */
   canal: "app" | "escritorio";
   /** 23/12: quem grava saiu desta atividade (o escritório trocou o técnico); o que ele fez antes, sem sinal, entra */
@@ -137,7 +137,7 @@ export async function carregarContexto(
   if (op.equipamentoId) {
     vinculo = await prisma.atividadeEquipamento.findFirst({
       where: { atividadeId, equipamentoId: op.equipamentoId },
-      select: { id: true, feito: true, equipamento: { select: { id: true, tipoEquipamentoId: true } } },
+      select: { id: true, feito: true, equipamento: { select: { id: true, tipoEquipamentoId: true, temperaturaMin: true, temperaturaMax: true } } },
     });
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }

@@ -29,7 +29,7 @@ const GUARDAS: Record<string, string> = {
   ladosDaPosicao: "lib/financeiro/posicao-contas-server", ladosDasBaixas: "lib/financeiro/baixas-server", podeAbrirRelatorio: "lib/financeiro/relatorios",
   podeCotarPedido: "lib/compras/cotacao", podeEditarPedido: "lib/compras/pedido", podeEnviarPedido: "lib/compras/pedido",
   podeSolicitarCompraDoOrcamento: "lib/orcamentos/compra-faltantes-server", podeVerPedido: "lib/compras/pedido", podeVincularNf: "lib/compras/pedido",
-  portaIaOrcamento: "lib/ia/orcamento/rota", previaExclusao: "lib/exclusao/servidor", excluirRegistro: "lib/exclusao/servidor", quemAbreRelatorio: "lib/relatorios/rota",
+  portaIaOrcamento: "lib/ia/orcamento/rota", portaVersoes: "lib/orcamentos/versoes-server", previaExclusao: "lib/exclusao/servidor", excluirRegistro: "lib/exclusao/servidor", quemAbreRelatorio: "lib/relatorios/rota",
   quemPersonaliza: "lib/financeiro/relatorios-personalizados-server", relatoriosVisiveis: "lib/financeiro/relatorios",
   responderPrevia: "lib/nfe/previa-nfe-rota", rotaExcluir: "lib/cadastros/rotas", rotaImpacto: "lib/cadastros/rotas", rotaLote: "lib/financeiro/lote-rota",
   rotasColecao: "lib/cadastros/rotas", rotasItem: "lib/cadastros/rotas", sessaoDaContagem: "lib/estoque/contagem-api", sessaoPlano: "lib/financeiro/plano-categorias-rotas",

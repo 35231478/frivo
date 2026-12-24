@@ -218,7 +218,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["acompanhamento", "identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "devolucao", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "mes", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]);
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "devolucao", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "locais", "mes", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]);
     // O cronograma (regras e geração de OS) continua sem saber de envio ao cliente nem de PDF. A exceção é o push ao
     // colaborador escalado, quando a OS dele muda de dia ou é cancelada (docs/varredura/cacada-avisos.md)
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
@@ -262,10 +262,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("o servidor recusou no campo: a mensagem cai no campo certo, a faixa repete e nada navega", async () => {
-    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "A unidade/local não pertence a este cliente.", campos: { unidadeId: "A unidade/local não pertence a este cliente." } } };
+    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "O local não é deste cliente. Escolha outro.", campos: { unidadeId: "O local não é deste cliente. Escolha outro." } } };
     await preencherNovo();
     await clicar(botao("Criar PMOC"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("A unidade/local não pertence a este cliente.");
+    expect(texto($("[data-erro-pmoc]"))).toBe("O local não é deste cliente. Escolha outro.");
     expect(comErro()).toEqual(["unidadeId"]);
     expect(navegacao.push).not.toHaveBeenCalled();
   });

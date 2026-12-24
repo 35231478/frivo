@@ -17,8 +17,9 @@ describe("heap do next build (scripts/build.mjs)", () => {
   });
 
   it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos do next build (CI e local) com 12 GB", () => {
-    expect(HEAP_VERCEL_MB).toBeLessThanOrEqual(4096);
-    expect(HEAP_VERCEL_MB).toBeGreaterThanOrEqual(2048);
+    // 24/12: a compilação morreu no teto de 4096 (deploy da e5517659d); acima de 6144 não sobra 1 GB dos 8 da máquina
+    expect(HEAP_VERCEL_MB).toBe(5632);
+    expect(8192 - HEAP_VERCEL_MB).toBeGreaterThanOrEqual(2048);
     // 06/12: a checagem de tipos chegou a 6,6 GB de RSS na master e estourou o teto de 6 GB no CI (runner de 16 GB)
     // 20/12: chegou a 8,8 GB e estourou o teto de 8 GB (#1170); o runner tem 16 GB e a compilação já terminou
     expect(HEAP_COM_TIPOS_MB).toBe(12288);
@@ -91,6 +92,15 @@ describe("next.config: tipos e lint no next build", () => {
     expect(build).toMatch(/FRIVO_BUILD_SEM_CACHE: 1/);
     expect(ci.split("FRIVO_BUILD_SEM_CACHE: 1")).toHaveLength(2);
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
+  });
+
+  it("na Vercel um processo só gera as páginas (sobra memória para a coleta dos arquivos); CI e local ficam no padrão", async () => {
+    type Cpus = { experimental?: { cpus?: number } };
+    vi.stubEnv("VERCEL", "1");
+    expect((await carregar() as Cpus).experimental?.cpus).toBe(1);
+    vi.resetModules();
+    vi.stubEnv("VERCEL", "");
+    expect((await carregar() as Cpus).experimental).not.toHaveProperty("cpus");
   });
 
   it("compila num processo à parte (devolve a memória antes das páginas) e com a otimização de memória do webpack", async () => {

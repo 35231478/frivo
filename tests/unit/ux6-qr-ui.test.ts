@@ -59,7 +59,7 @@ describe("UX-6: formulário do QR", () => {
   it("Y15: labels de verdade e telefone com type=tel", async () => {
     await montarQr();
     await clicar($("[data-abrir-chamado]"));
-    expect(campo("Seu nome")).toBeTruthy();
+    expect(campo("Nome")).toBeTruthy();
     expect(campo("Descreva o problema")).toBeTruthy();
     const tel = campo("Telefone / WhatsApp") as HTMLInputElement;
     expect(tel.type).toBe("tel");
@@ -70,7 +70,7 @@ describe("UX-6: formulário do QR", () => {
     await montarQr();
     await clicar($("[data-abrir-chamado]"));
     await digitar(campo("Descreva o problema")!, "Pingando água na recepção");
-    await digitar(campo("Seu nome")!, "Visitante");
+    await digitar(campo("Nome")!, "Visitante");
     // CTA único: com o form de chamado aberto, "Abrir chamado" some (sobra o Enviar do form)
     expect($("[data-abrir-chamado]")).toBeNull();
     expect($("[data-abrir-orcamento]")).not.toBeNull();
@@ -83,7 +83,7 @@ describe("UX-6: formulário do QR", () => {
 
     // Alternar para orçamento: campos comuns preservados, título muda
     await clicar($("[data-abrir-orcamento]"));
-    expect((campo("Seu nome") as HTMLInputElement).value).toBe("Visitante");
+    expect((campo("Nome") as HTMLInputElement).value).toBe("Visitante");
     expect($("[data-form-qr]")!.textContent).toContain("Solicitar orçamento");
   });
 
@@ -95,7 +95,7 @@ describe("UX-6: formulário do QR", () => {
 
     await montarQr();
     await clicar($("[data-abrir-chamado]"));
-    await digitar(campo("Seu nome")!, "Visitante");
+    await digitar(campo("Nome")!, "Visitante");
     await digitar(campo("Telefone / WhatsApp")!, "(62) 99999-0000"); // QA-25: ao menos um contato
     await digitar(campo("Descreva o problema")!, "Painel apitando sem parar");
 
@@ -128,7 +128,7 @@ describe("QA-25: o chamado pelo QR pede ao menos um contato", () => {
     await montarQr();
     await clicar($("[data-abrir-chamado]"));
     expect($("[data-dica-contato]")!.textContent).toBe("Informe ao menos um contato: e-mail ou telefone.");
-    await digitar(campo("Seu nome")!, "Visitante");
+    await digitar(campo("Nome")!, "Visitante");
     await digitar(campo("Descreva o problema")!, "Painel apitando sem parar");
     await clicar($$('[data-form-qr] button[type="submit"]').at(0));
     expect(fetchMock).not.toHaveBeenCalled();

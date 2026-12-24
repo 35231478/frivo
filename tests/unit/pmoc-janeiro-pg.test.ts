@@ -189,7 +189,7 @@ describe.skipIf(!URL_PG)("PMOC pronto pra janeiro — PR A (PostgreSQL real)", (
   it("a unidade de outro cliente: cai no campo unidadeId; publicar sem RT: cada pendência no seu campo", async () => {
     const r = await chamar("planos", "POST", { corpo: corpoPlano({ unidadeId: "u2" }) });
     expect(r.status).toBe(400);
-    expect(r.json).toEqual({ erro: "A unidade/local não pertence a este cliente.", campos: { unidadeId: "A unidade/local não pertence a este cliente." } });
+    expect(r.json).toEqual({ erro: "O local não é deste cliente. Escolha outro.", campos: { unidadeId: "O local não é deste cliente. Escolha outro." } });
     const id = await rascunho(["q1"]);
     const pub = await chamar("plano", "PUT", { id, corpo: corpoPlano({ status: "PUBLICADO", rtNome: "", rtCrea: "", artNumero: "" }) });
     expect(pub.status).toBe(422);

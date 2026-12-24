@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { alertaValorPedido, limparMotivo, limparNumeroPedido, MSG_MOTIVO, reais } from "@/lib/pedido-cliente/regra";
+import { cn } from "@/lib/utils";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface AlvoPedido { osIds?: string[]; orcamentoIds?: string[]; /** A fatura: as OS e orçamentos dela (e ela mesma, a de contrato) */ medicaoId?: string }
@@ -20,6 +21,8 @@ interface ItemAlvo { tipo: "os" | "orcamento"; id: string; numero: string; valor
 interface Alvos {
   itens: ItemAlvo[]; mesmoCliente: boolean; /** null = sem permissão para ver valores */ total: number | null; podeLiberar: boolean;
   cliente: { nome: string; comprasNome: string | null; comprasEmail: string | null; comprasTelefone: string | null } | null;
+  /** A fatura de contrato (sem OS nem orçamento): o nome dela e o pedido da última fatura do contrato */
+  fatura?: { rotulo: string; ultimoPedido: string | null; /** Contrato público: os empenhos dele, com o saldo (null = sem permissão para ver valores) */ empenhos?: { numero: string; saldo: number | null }[] } | null;
 }
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -78,7 +81,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
 
   const valorNum = lerValorPedido(valor);
   const total = coberto ? coberto.total : alvos?.total ?? null;
-  const alerta = useMemo(() => (alvos && total != null && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total) : null), [alvos, valorNum, total]);
+  const alerta = useMemo(() => (alvos && total != null && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total, !!alvos.fatura) : null), [alvos, valorNum, total]);
   const numeroOk = limparNumeroPedido(numero);
   const valorOk = valorNum === null || (!Number.isNaN(valorNum) && valorNum >= 0);
   const aguardando = (alvos?.itens ?? []).filter((i) => i.aguardando);
@@ -148,7 +151,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
             <div className="rounded-lg bg-surface-page px-3 py-2.5 text-sm space-y-1" data-pedido-cobre>
               {alvos.cliente && <p className="font-semibold text-ink">{alvos.cliente.nome}</p>}
               <p className="text-ink-muted">
-                {(coberto?.numeros.length ? coberto.numeros : alvos.itens.map((i) => i.numero)).join(", ")}
+                {(coberto?.numeros.length ? coberto.numeros : alvos.fatura ? [alvos.fatura.rotulo] : alvos.itens.map((i) => i.numero)).join(", ")}
                 {total != null && <span className="text-ink"> · Total {reais(total)}</span>}
               </p>
               {alvos.cliente && (alvos.cliente.comprasNome || alvos.cliente.comprasEmail || alvos.cliente.comprasTelefone) && (
@@ -177,11 +180,28 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
                 <FormField label="Número do pedido" required error={tentou && !numeroOk ? "Informe o número do pedido do cliente." : undefined}>
                   <Input value={numero} onChange={(e) => setNumero(e.target.value)} maxLength={60} autoFocus data-pedido-numero error={tentou && !numeroOk} />
                 </FormField>
+                {!!alvos.fatura?.empenhos?.length && (
+                  <div className="space-y-1" data-empenhos-do-pedido>
+                    <p className="text-xs text-ink-muted">Empenhos do contrato</p>
+                    {alvos.fatura.empenhos.map((e) => (
+                      <button key={e.numero} type="button" onClick={() => setNumero(e.numero)} data-usar-empenho={e.numero} aria-pressed={numeroOk === e.numero}
+                        className={cn("flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border px-3 text-left text-sm", numeroOk === e.numero ? "border-acento bg-acento-claro text-ink" : "border-surface-border text-ink hover:border-acento")}>
+                        <span className="min-w-0 truncate font-medium">{e.numero}</span>
+                        {e.saldo != null && <span className={cn("shrink-0 text-xs", total != null && e.saldo < total ? "text-atencao-texto" : "text-ink-muted")}>saldo {reais(e.saldo)}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {alvos.fatura?.ultimoPedido && !numeroOk && !alvos.fatura.empenhos?.length && (
+                  <button type="button" onClick={() => setNumero(alvos.fatura!.ultimoPedido!)} className="text-sm text-acento hover:underline" data-pedido-repetir>
+                    Usar {alvos.fatura.ultimoPedido}, o da última fatura
+                  </button>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Data">
                     <span data-pedido-data><InputData value={data} onChange={setData} aria-label="Data do pedido" /></span>
                   </FormField>
-                  <FormField label="Valor (R$)" error={tentou && !valorOk ? "Valor inválido." : undefined}>
+                  <FormField label="Valor (R$)" error={tentou && !valorOk ? "Valor inválido. Confira o campo." : undefined}>
                     <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" data-pedido-valor error={tentou && !valorOk} />
                   </FormField>
                 </div>

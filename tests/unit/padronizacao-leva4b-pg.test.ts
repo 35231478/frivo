@@ -364,9 +364,9 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       expect(await semChecklist()).toBe(0);
     });
 
-    it("com alertas: o inativado também sai da contagem de checklists com alerta de hoje", async () => {
+    it("com alertas: o inativado também sai da contagem de veículos com avaria", async () => {
       const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
-      await prisma.checklistPreenchido.update({ where: { id: "p1" }, data: { status: "COM_ALERTAS" } });
+      await prisma.checklistPreenchido.update({ where: { id: "p1" }, data: { status: "COM_ALERTAS", itens: { updateMany: { where: { itemTemplateId: "i1" }, data: { valor: "NOK", alerta: true } } } } });
       expect((await contarAlertasVeiculos("e1")).checklistsComAlertas).toBe(1);
       expect((await chamar("checklists/[id]", "DELETE", undefined, { id: "p1" })).status).toBe(200);
       expect((await contarAlertasVeiculos("e1")).checklistsComAlertas).toBe(0);
@@ -412,7 +412,7 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
         ["nada para alterar", "t1", {}, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["{ ativo: false } não inativa por aqui", "t1", { ativo: false }, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["nome curto demais", "t1", { nome: "A" }, 400, "Nome deve ter pelo menos 2 caracteres"],
-        ["telefone curto demais", "t1", { telefone: "123" }, 400, "Telefone inválido"],
+        ["telefone curto demais", "t1", { telefone: "123" }, 400, "Telefone inválido. Confira o DDD e o número."],
         ["colaborador de outra empresa", "t9", { nome: "Invadido" }, 404, "Registro não encontrado. Atualize a página."],
       ];
       for (const [nome, id, corpo, status, erro] of casos) {
@@ -461,8 +461,8 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
         ["tirar os membros por aqui", "eqA", { nome: "X", membroIds: [] }, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["trocar o status por aqui", "eqA", { status: "INATIVA" }, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["nada para alterar", "eqA", {}, 400, "Ação inválida. Atualize a página e tente de novo."],
-        ["nome vazio", "eqA", { nome: "   " }, 400, "Nome é obrigatório"],
-        ["cor inválida", "eqA", { cor: "vermelho" }, 400, "Cor inválida"],
+        ["nome vazio", "eqA", { nome: "   " }, 400, "Informe o nome."],
+        ["cor inválida", "eqA", { cor: "vermelho" }, 400, "Cor inválida. Escolha outra."],
         ["equipe de outra empresa", "eq9", { nome: "Invadida" }, 404, "Registro não encontrado. Atualize a página."],
       ];
       for (const [nome, id, corpo, status, erro] of casos) {

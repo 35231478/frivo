@@ -363,6 +363,17 @@ describe("app do técnico: CampoFormulario", () => {
     expect(salvos).toEqual([{ resposta: "Atenção" }]);
   });
 
+  it("24/12: temperatura abaixo de zero: o sinal de menos troca o número e grava (o teclado do iPhone não tem o sinal)", async () => {
+    const salvos = await campo({ tipo: "NUMERO", label: "Temperatura interna da câmara", opcoes: { unidade: "°C", min: null, max: null } });
+    const botao = () => $<HTMLButtonElement>("[data-sinal-de-menos]")!;
+    expect(botao().disabled).toBe(true); // vale depois do número
+    const input = $<HTMLInputElement>("[data-numero-form] input")!;
+    await digitar(input, "18");
+    await clicar(botao());
+    expect(input.value).toBe("-18");
+    expect(salvos).toEqual([{ resposta: "-18" }]);
+  });
+
   it("número: unidade ao lado, faixa embaixo e, fora dela, o aviso (só alerta)", async () => {
     const salvos = await campo({ tipo: "NUMERO", opcoes: { unidade: "psi", min: 115, max: 140 } });
     expect(txt($("[data-unidade-form]"))).toBe("psi");

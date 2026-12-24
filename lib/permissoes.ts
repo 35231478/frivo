@@ -8,9 +8,9 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia" | "aprovarDespesas"
-  | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes" | "aprovarPagamento"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia" | "aprovarDespesas" | "verMapa" | "cadastrarProdutos" | "lancarNotas"
+  | "aprovarDesconto" | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -46,6 +46,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   alterarPrecoTabela: "Alterar preço de tabela",
   liberarSemPedido: "Liberar sem pedido do cliente",
   trocarVendedor: "Trocar vendedor",
+  aprovarDesconto: "Aprovar desconto",
   verSoProprios: "Ver só os próprios",
   ocultarDadosPessoais: "Ocultar CPF, RG e documentos",
   anteciparReembolso: "Antecipar reembolso",
@@ -53,6 +54,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   conciliar: "Conciliar extrato",
   emitirNfe: "Emitir NF-e",
   fecharMes: "Fechar e reabrir o mês",
+  aprovarPagamento: "Aprovar pagamento",
   cancelarNfse: "Cancelar NFS-e",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
@@ -64,6 +66,9 @@ export const ACOES_LABEL: Record<Acao, string> = {
   reabrir: "Reabrir OS",
   garantiaCortesia: "Dar garantia fora do prazo",
   aprovarDespesas: "Aprovar despesas de campo",
+  verMapa: "Ver o mapa",
+  cadastrarProdutos: "Cadastrar produtos",
+  lancarNotas: "Lançar notas de compra",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -134,10 +139,15 @@ export const SECOES: SecaoDef[] = [
       // contar (ESTOQUE-CONTAGEM): ser escolhido para contar e contar pelo celular, às cegas (não vê saldo nem custo);
       // aprovarContagem: abrir a contagem, ver a conferência (diferenças com valor), aprovar, pedir recontagem e
       // cancelar. Perfis gravados antes não as têm (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre.
-      { id: "estoque", label: "Estoque", icone: "Package", acoes: ["visualizar", "gerenciar", "separar", "contar", "aprovarContagem"] },
+      // cadastrarProdutos (24/12): produtos, categorias, marcas e unidades sem as Configurações
+      // (lib/estoque/produtos-acesso). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o administrador tem
+      // sempre; o Almoxarife pronto nasce com ela.
+      { id: "estoque", label: "Estoque", icone: "Package", acoes: ["visualizar", "gerenciar", "separar", "contar", "aprovarContagem", "cadastrarProdutos"] },
       // Compras: ver pedidos de compra, baixar/enviar o PC ao fornecedor; gerenciar = criar PC avulso,
       // editar e cancelar qualquer pedido. Só quem tem Compras pode ser o comprador responsável.
-      { id: "compras", label: "Compras", icone: "ShoppingCart", acoes: ["visualizar", "gerenciar"] },
+      // lancarNotas (24/12): lançar a nota de compra, que gera a conta a pagar, sem o resto do financeiro
+      // (lib/compras/lancar-acesso). Pede também Estoque › Gerenciar. Perfil gravado antes não a tem.
+      { id: "compras", label: "Compras", icone: "ShoppingCart", acoes: ["visualizar", "gerenciar", "lancarNotas"] },
     ],
   },
   {
@@ -149,7 +159,9 @@ export const SECOES: SecaoDef[] = [
       // (fica travado); o administrador tem sempre (lib/precos/trava-tabela).
       // trocarVendedor (COM-1): o vendedor nasce = quem criou e fica travado; com esta permissão a pessoa troca,
       // informando o motivo (vai para a trilha). Perfil gravado antes não a tem; o administrador tem sempre.
-      { id: "orcamentos", label: "Orçamentos", icone: "Calculator", acoes: ["visualizar", "criar", "editar", "aprovar", "excluir", "verCusto", "alterarPrecoTabela", "trocarVendedor", "verSoProprios"] },
+      // aprovarDesconto (24/12): decide o orçamento que passou do Limite de desconto do perfil de quem salvou. Perfil gravado
+      // antes não a tem; na empresa nova, só o Administrador e o Supervisor nascem com ela (lib/orcamentos/aprovacao-desconto).
+      { id: "orcamentos", label: "Orçamentos", icone: "Calculator", acoes: ["visualizar", "criar", "editar", "aprovar", "aprovarDesconto", "excluir", "verCusto", "alterarPrecoTabela", "trocarVendedor", "verSoProprios"] },
       // excluir = CANCELAR o contrato (nada é apagado), como em OS e orçamentos. Perfil gravado antes desta
       // permissão não a tem: o administrador marca em Configurações › Perfis de acesso (o SQL opcional está
       // em docs/sql-opcional/contratos-excluir.sql). Administrador e super admin podem tudo, sem nada no banco.
@@ -194,7 +206,10 @@ export const SECOES: SecaoDef[] = [
       // (lib/nfse/cancelamento-server). Separada de "fiscal": quem emite não cancela sem o dono ligar. Perfil gravado antes
       // não a tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre;
       // o Financeiro novo nasce com ela.
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse", "fecharMes"] },
+      // "aprovarPagamento" = aprovar e recusar a conta a pagar quando a empresa exige (Configurações › Aprovar pagamento;
+      // lib/financeiro/aprovacao-pagamento). Nenhum perfil pronto nasce com ela: o dono liga em Perfis de acesso; o
+      // administrador tem sempre. Ninguém aprova a conta que lançou, nem o administrador.
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse", "fecharMes", "aprovarPagamento"] },
     ],
   },
   {
@@ -203,9 +218,12 @@ export const SECOES: SecaoDef[] = [
       // colaborador (`veDadosPessoais`). Ligada só no Supervisor pronto; perfil gravado antes não a tem (nenhum UPDATE em
       // perfis) e continua vendo; o administrador vê sempre.
       // aprovarDespesas (24/12): ver, aprovar e recusar as despesas de campo sem o resto do financeiro
-      // (lib/despesas-campo/acesso). Do módulo Financeiro. Nenhum perfil pronto nasce com ela, nem o Supervisor: o dono
-      // liga em Perfis de acesso. Quem aprova só por ela não aprova a própria despesa.
-      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "aprovarDespesas", "ocultarDadosPessoais"] },
+      // (lib/despesas-campo/acesso). Do módulo Financeiro. O Supervisor pronto nasce com ela (decisão do Edione, 24/12);
+      // perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em Perfis de acesso. Quem aprova só por
+      // ela não aprova a própria despesa.
+      // verMapa (24/12): só consultar o Mapa, sem gerenciar a equipe (lib/operacao/mapa-acesso). Perfil gravado antes não a
+      // tem; quem gerencia a equipe continua vendo o Mapa sem ela.
+      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "aprovarDespesas", "verMapa", "ocultarDadosPessoais"] },
       { id: "veiculos", label: "Veículos", icone: "Truck", acoes: ["visualizar", "checklist", "gerenciar", "excluir"] },
       // Desempenho (manutenção): ver = painel, ranking e fichas; revisar = decidir "conta / não conta" na
       // lista de penalidades e registrar reclamação; gerenciar = configurar perfis, pesos, faixas, valores,
@@ -422,7 +440,6 @@ const ROTA_MODULO: Record<string, string> = {
   projetos: "projetos",
   ordens: "ordens",
   prazos: "ordens",
-  mapa: "equipes", // Operações › Mapa (posição dos técnicos): a página exige Equipes › Gerenciar
   tecnico: "ordens", // app do técnico (Meu dia)
   calendario: "calendario",
   "linha-do-tempo": "calendario", // Operações › Linha do tempo: a OS no tempo, como a Agenda
@@ -484,13 +501,17 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção (ESTOQUE-CONTAGEM): as contagens são de quem tem "Estoque › Contar" ou "Aprovar contagem", mesmo sem
   // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
   if (seg === "estoque" && segs[1] === "contagens") return null;
-  // Estoque › Produtos é o cadastro das Configurações aberto pelo menu do Estoque: a mesma permissão
-  // (o mesmo vale para Tabelas de preços, Categorias de produto e Marcas)
-  if (seg === "estoque" && ["produtos", "tabelas-preco", "categorias-produto", "marcas"].includes(segs[1])) return "configuracoes";
+  // Estoque › Produtos, Categorias, Marcas e Unidades: Configurações › Visualizar ou Estoque › Cadastrar produtos — a
+  // página confere sozinha (lib/estoque/produtos-acesso). As Tabelas de preços seguem só nas Configurações.
+  if (seg === "estoque" && ["produtos", "categorias-produto", "marcas", "unidades"].includes(segs[1])) return null;
+  if (seg === "estoque" && segs[1] === "tabelas-preco") return "configuracoes";
   // Exceção (Acesso e contador, PR 3): as NOTAS RECEBIDAS (as NF-e de compra) são de quem tem "Estoque › Visualizar" OU
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)
   if (seg === "estoque" && segs[1] === "notas") return null;
+  // Exceção (24/12): Situação dos orçamentos mora nos relatórios do Financeiro, mas é de quem tem "Orçamentos › Visualizar"
+  // (com "Ver só os próprios"): o vendedor vê os motivos dos perdidos dele sem ver o financeiro. A página confere o mesmo.
+  if (seg === "financeiro" && segs[1] === "relatorios" && segs[2] === "situacao-orcamentos") return "orcamentos";
   // Exceção: Equipes › App do colaborador é de quem tem "Configurações › Gerenciar" — o endereço
   // mora em /equipes, mas não pede "Equipes › Visualizar". A página confere a ação sozinha.
   if (seg === "equipes" && segs[1] === "app-colaborador") return null;
@@ -594,9 +615,10 @@ export const PRESETS: Record<string, Permissoes> = {
     pmoc: ["visualizar", "criar", "editar"],
     ocorrencias: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"],
     retornos: ["visualizar", "gerenciar"],
+    orcamentos: ["visualizar", "aprovarDesconto"], // 24/12: para aprovar o desconto é preciso ver o orçamento
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
-    equipes: ["visualizar", "gerenciar", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos
+    equipes: ["visualizar", "gerenciar", "aprovarDespesas", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos; 24/12: aprova despesa de campo, menos a própria
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],

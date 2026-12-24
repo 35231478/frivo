@@ -7,6 +7,10 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { atividadesParaPlanilha } from "@/lib/atividades/lista-server";
 import { ROTULO_SITUACAO_ATIVIDADE, textoAgendamento, type SituacaoAtividadeLista } from "@/lib/atividades/lista";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula) — lib/exportacao/formula
@@ -42,7 +46,7 @@ export async function GET(req: NextRequest) {
   // BOM + ";" para abrir certo no Excel em português
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...corpo].join("\r\n");
   await registrarExportacao(session.user!, "Atividades", { linhas: linhas.length, formato: "csv" });
-  return new Response(csv, {
+  return new Response(corpoDoTexto(csv), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="atividades-${chaveHojeBR()}.csv"`,

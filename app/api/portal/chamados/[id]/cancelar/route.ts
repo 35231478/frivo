@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
-  if (!sessao.user.permissoes?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para cancelar chamados." }, { status: 403 });
+  if (!sessao.user.permissoes?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para cancelar chamados. Fale com a empresa." }, { status: 403 });
   const corpo = await req.json().catch(() => null);
   const { id: contatoId, empresaId, clienteId } = sessao.user;
   const r = await cancelarChamadoDoPortal({ id: contatoId, nome: sessao.user.name?.trim() || sessao.user.clienteNome || "Cliente", empresaId, clienteId, escopo: { ...escopoDasOs(sessao.user) } }, (await params).id, corpo?.motivo);

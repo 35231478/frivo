@@ -5,7 +5,8 @@
  *  - reembolso JUNTO COM O SALÁRIO, no 5º dia útil (a mesma regra de vencimento das comissões, COM-1.1).
  *
  * Quando reembolsar:
- *  - SALARIO       — no próximo dia de pagamento do salário (dia útil N ou dia fixo do mês);
+ *  - SALARIO       — no próximo dia de pagamento do salário: o da Folha no financeiro, quando a empresa a configurou
+ *    (a mesma data da conta do salário); sem ela, o informado aqui (dia útil N ou dia fixo do mês);
  *  - DIA_SEMANA    — no próximo dia da semana escolhido (ex.: toda sexta);
  *  - A_CADA_N_DIAS — de N em N dias, contando de uma data-base;
  *  - NA_APROVACAO  — no dia da aprovação, uma conta por despesa.
@@ -14,7 +15,9 @@
  * preparado).
  */
 import { z } from "zod";
+import { chaveDiaBR } from "@/lib/fuso";
 import { CATEGORIAS_DESPESA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { rotuloVencimento, vencimentoDoItem, type Vencimento } from "@/lib/folha/financeiro";
 import { dataDoVencimento, descricaoDoVencimento, lerVencimento, MAX_DIA_FIXO, MAX_DIA_UTIL, VENCIMENTO_TIPOS, type VencimentoFechamento } from "@/lib/comissoes/regras";
 
 export const QUANDO_TIPOS = ["SALARIO", "DIA_SEMANA", "A_CADA_N_DIAS", "NA_APROVACAO"] as const;
@@ -62,7 +65,11 @@ export const REEMBOLSO_PADRAO: ReembolsoConfig = {
 export const ANTECEDENCIA_MAX = 30;
 export const N_DIAS_MAX = 60;
 export const DIAS_ATRASO_MAX = 60;
+/** "A partir de": até quantos dias à frente (mais que isso é ano digitado errado, e todo reembolso venceria lá) */
+export const BASE_MAX_DIAS = 365;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+/** O dia existe no calendário ("2027-02-31" e "2027-99-99" não) */
+export const diaExiste = (dia: string) => DIA.test(dia) && !Number.isNaN(Date.parse(`${dia}T00:00:00Z`)) && new Date(`${dia}T00:00:00Z`).toISOString().slice(0, 10) === dia;
 const IDS = CATEGORIAS_DESPESA.map((c) => c.id) as [CategoriaDespesa, ...CategoriaDespesa[]];
 
 const inteiro = (v: unknown, min: number, max: number, padrao: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : padrao);
@@ -88,7 +95,7 @@ export function lerReembolsoConfig(json: unknown): ReembolsoConfig {
     salario: lerVencimento(sal.tipo, sal.dia),
     diaSemana: inteiro(j.diaSemana, 0, 6, p.diaSemana),
     nDias: inteiro(j.nDias, 1, N_DIAS_MAX, p.nDias),
-    base: typeof j.base === "string" && DIA.test(j.base) && !Number.isNaN(Date.parse(`${j.base}T00:00:00Z`)) ? j.base : p.base,
+    base: typeof j.base === "string" && diaExiste(j.base) ? j.base : p.base,
     antecedenciaDias: inteiro(j.antecedenciaDias, 0, ANTECEDENCIA_MAX, p.antecedenciaDias),
     limites,
     exigeOs: typeof j.exigeOs === "boolean" ? j.exigeOs : p.exigeOs,
@@ -107,7 +114,7 @@ export const reembolsoConfigSchema = z.object({
     .refine((v) => v.tipo !== "DIA_UTIL" || v.dia <= MAX_DIA_UTIL, { message: `Dia útil: de 1 a ${MAX_DIA_UTIL}.`, path: ["dia"] }),
   diaSemana: z.number().int().min(0).max(6),
   nDias: z.number().int().min(1, "Pelo menos 1 dia.").max(N_DIAS_MAX, `No máximo ${N_DIAS_MAX} dias.`),
-  base: z.string().regex(DIA, "Data-base inválida."),
+  base: z.string().refine(diaExiste, "Data-base inválida. Confira o dia, o mês e o ano."),
   antecedenciaDias: z.number().int().min(0).max(ANTECEDENCIA_MAX),
   limites: z.record(z.enum(IDS), z.object({ porDespesa: limiteValor, porDia: limiteValor })),
   exigeOs: z.boolean(),
@@ -115,7 +122,11 @@ export const reembolsoConfigSchema = z.object({
   diasAtrasoSinal: z.number().int().min(1).max(DIAS_ATRASO_MAX),
   formaPagamento: z.enum(FORMAS_REEMBOLSO),
   centroCustoId: z.string().min(1).max(64).nullable(),
-}).strict();
+}).strict().superRefine((c, ctx) => {
+  // Só quando a data vale: com outro "Quando reembolsar", o campo nem aparece na tela
+  if (c.quando === "A_CADA_N_DIAS" && diaExiste(c.base) && c.base > somarDias(chaveDiaBR(new Date()), BASE_MAX_DIAS))
+    ctx.addIssue({ code: "custom", message: "A data vai até 1 ano à frente.", path: ["base"] });
+});
 
 /* ───────── as datas (dias civis "AAAA-MM-DD", contas em UTC à meia-noite) ───────── */
 
@@ -130,18 +141,17 @@ const competenciaDe = (dia: string, deslocMeses: number) => {
 
 /**
  * O dia do reembolso de uma despesa aprovada hoje (dia civil em Brasília). "Na aprovação" = hoje. Nos outros, a
- * primeira data da regra que fica a pelo menos `antecedenciaDias` de hoje.
+ * primeira data da regra que fica a pelo menos `antecedenciaDias` de hoje. `folha`: o vencimento do salário na Folha no
+ * financeiro (null = a empresa não a configurou, vale o dia informado no reembolso).
  */
-export function diaDoReembolso(cfg: ReembolsoConfig, hoje: string): string {
+export function diaDoReembolso(cfg: ReembolsoConfig, hoje: string, folha: Vencimento | null = null): string {
   if (cfg.quando === "NA_APROVACAO") return hoje;
   const minimo = somarDias(hoje, cfg.antecedenciaDias);
   if (cfg.quando === "SALARIO") {
     // o salário do mês M é pago no mês M+1: a competência anterior a hoje paga neste mês; a deste mês, no seguinte
-    for (let k = -1; k <= 1; k++) {
-      const d = paraDia(dataDoVencimento(competenciaDe(hoje, k), cfg.salario));
-      if (d >= minimo) return d;
-    }
-    return paraDia(dataDoVencimento(competenciaDe(hoje, 2), cfg.salario));
+    const pago = (k: number) => (folha ? vencimentoDoItem(competenciaDe(hoje, k), folha) : paraDia(dataDoVencimento(competenciaDe(hoje, k), cfg.salario)));
+    for (let k = -1; k <= 1; k++) if (pago(k) >= minimo) return pago(k);
+    return pago(2);
   }
   if (cfg.quando === "DIA_SEMANA") {
     const sem = paraData(minimo).getUTCDay();
@@ -157,9 +167,9 @@ export function diaDoReembolso(cfg: ReembolsoConfig, hoje: string): string {
 export const agrupaReembolsos = (cfg: Pick<ReembolsoConfig, "quando">) => cfg.quando !== "NA_APROVACAO";
 
 /** "5º dia útil do mês seguinte (junto com o salário)" etc., para a tela de Configurações e o doc */
-export function descricaoQuando(cfg: ReembolsoConfig): string {
+export function descricaoQuando(cfg: ReembolsoConfig, folha: Vencimento | null = null): string {
   switch (cfg.quando) {
-    case "SALARIO": return `Junto com o salário: ${descricaoDoVencimento(cfg.salario)}`;
+    case "SALARIO": return `Junto com o salário: ${folha ? rotuloVencimento(folha) : descricaoDoVencimento(cfg.salario)}`;
     case "DIA_SEMANA": return `Toda ${NOME_DIA_SEMANA[cfg.diaSemana]}${cfg.diaSemana === 0 || cfg.diaSemana === 6 ? "" : "-feira"}`;
     case "A_CADA_N_DIAS": return `A cada ${cfg.nDias} ${cfg.nDias === 1 ? "dia" : "dias"} (a partir de ${cfg.base.split("-").reverse().join("/")})`;
     default: return "No dia da aprovação, uma conta por despesa";

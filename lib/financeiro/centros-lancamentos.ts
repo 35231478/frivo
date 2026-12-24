@@ -7,6 +7,7 @@
  *  - As retenções na fonte da fatura entram como na DRE: a receita bruta e cada imposto retido, nos centros da conta.
  * Regras PURAS: o servidor em centros-lancamentos-server.ts; a tela, o Exportar e os testes usam as mesmas.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { FILTRO_BASE } from "@/lib/financeiro/analise-base";
@@ -17,7 +18,7 @@ import { API_CENTROS, BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros
 export const TITULO_LANCAMENTOS_CENTROS = "Lançamentos por categoria e centro de custo";
 export const SUB_LANCAMENTOS_CENTROS = "Cada lançamento do período com a categoria e o centro de custo, dividido pelo rateio da conta.";
 export const AJUDA_LANCAMENTOS_CENTROS =
-  "Os lançamentos da Análise por centros de custo. A conta com rateio vira uma linha por categoria e centro, com o valor da parte; ao lado, o valor inteiro da conta.";
+  "A conta com rateio vira uma linha por categoria e centro, com o valor da parte e, ao lado, o valor da conta.";
 
 /** O que entra em cada movimento para virar uma linha da lista */
 export interface OrigemLancamento {
@@ -101,8 +102,8 @@ export function montarLancamentosCentros(p: {
   const tipo = tipoLancamentoDaUrl(p.tipo);
   const linhas = todas
     .filter((l) => !tipo || (tipo === "receitas") === (l.tipo === "ENTRADA"))
-    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || a.centro.localeCompare(b.centro, "pt-BR")
-      || a.categoria.localeCompare(b.categoria, "pt-BR") || a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR") || b.valor - a.valor);
+    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || compararTexto(a.centro, b.centro)
+      || compararTexto(a.categoria, b.categoria) || a.dia.localeCompare(b.dia) || compararTexto(a.descricao, b.descricao) || b.valor - a.valor);
 
   const g = new Map<string, GrupoLancamentos & { r: number; d: number }>();
   let r = 0, d = 0;

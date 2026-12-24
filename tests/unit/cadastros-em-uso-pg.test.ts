@@ -137,8 +137,8 @@ describe.skipIf(!URL_PG)("cadastros depois de em uso (PostgreSQL real)", () => {
     const { validarExecutorDoItem } = await import("@/lib/pmoc-cronograma-rotas");
     await prisma.pmoc.create({ data: { id: "pm1", empresaId: "e1", nome: "Plano", clienteId: "c1", unidadeId: "lVelho", dataInicio: new Date("2026-12-01"), dataExpiracao: new Date("2027-11-30"), tecnicoPadraoId: "tVelho" } });
     await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho", equipePadraoId: null })).resolves.toBeUndefined();
-    await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho2", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo." });
-    await expect(validarExecutorDoPlano("e1", null, { tecnicoPadraoId: "tVelho", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo." });
+    await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho2", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo. Escolha outro." });
+    await expect(validarExecutorDoPlano("e1", null, { tecnicoPadraoId: "tVelho", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo. Escolha outro." });
     // O item: com o técnico dele, com a equipe dele e com "O do plano"
     const item = (x: object) => ({ tipoOsId: "toBom", tecnicoId: null, equipeId: null, ...x }) as never;
     const plano = { tecnicoPadraoId: "tVelho", equipePadraoId: null } as never;
@@ -207,7 +207,7 @@ describe.skipIf(!URL_PG)("cadastros depois de em uso (PostgreSQL real)", () => {
       fd.append("arquivo", new File([new Uint8Array(gerarXlsx([{ nome: "P", linhas: t }]))], "x.xlsx")); fd.append("etapa", "confirmar");
       const r = await (await mod.POST(new NextRequest("http://localhost/api/x", { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) })).json() as any;
       // Nenhuma linha mudou: ficam todas de fora (#1383) e nada é gravado
-      expect(r).toEqual({ erro: "Nada a gravar: tudo já está no Frivo." });
+      expect(r).toEqual({ erro: "Nada para importar: tudo já está no Frivo." });
       expect(await prisma[modelo].findMany({ where: e1, orderBy: { id: "asc" }, select: { id: true, nome: true, valorPadrao: true, ativo: true } })).toEqual(antes);
     }
   });

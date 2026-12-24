@@ -20,7 +20,7 @@ export const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 export const DIAS_PADRAO_DIARIO = 30;
 /** O período mais longo que o diário mostra de uma vez */
 export const DIAS_MAXIMO_DIARIO = 93;
-export const MSG_PERIODO_INVALIDO = "Período inválido.";
+export const MSG_PERIODO_INVALIDO = "Período inválido. Confira a data.";
 export const MSG_PERIODO_LONGO = `Escolha um período de até ${DIAS_MAXIMO_DIARIO} dias.`;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,9 +45,9 @@ const textoOpcional = (max: number) => z.union([z.string(), z.null(), z.undefine
   .transform((v) => (v ?? "").trim() || null)
   .refine((v) => v === null || v.length <= max, `Até ${max.toLocaleString("pt-BR")} caracteres.`);
 export const notaDiarioSchema = z.object({
-  dia: z.string({ required_error: "Informe o dia." }).regex(ISO, "Data inválida."),
+  dia: z.string({ required_error: "Informe o dia." }).regex(ISO, "Data inválida. Confira o dia, o mês e o ano."),
   clima: z.union([z.string(), z.null(), z.undefined()]).transform((v) => v || null)
-    .refine((v): v is Clima | null => v === null || (CLIMAS as readonly string[]).includes(v), "Clima inválido."),
+    .refine((v): v is Clima | null => v === null || (CLIMAS as readonly string[]).includes(v), "Clima inválido. Escolha outro."),
   visitaCliente: textoOpcional(1000),
   observacao: textoOpcional(4000),
   /**
@@ -226,7 +226,7 @@ export const textoEnvioDiario = (o: { diario?: boolean; anotacoes?: boolean } | 
 
 /** As opções do diário pedidas no envio (as anotações só contam com o diário ligado) */
 export const opcoesDiarioEnvio = {
-  diario: z.boolean({ invalid_type_error: "Valor inválido." }).optional(),
-  anotacoes: z.boolean({ invalid_type_error: "Valor inválido." }).optional(),
+  diario: z.boolean({ invalid_type_error: "Valor inválido. Confira o campo." }).optional(),
+  anotacoes: z.boolean({ invalid_type_error: "Valor inválido. Confira o campo." }).optional(),
 };
 export const normalizarOpcoesDiario = (o: { diario?: boolean; anotacoes?: boolean }) => ({ diario: !!o.diario, anotacoes: !!o.diario && !!o.anotacoes });

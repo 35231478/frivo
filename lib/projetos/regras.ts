@@ -151,14 +151,14 @@ export const LABEL_FREQUENCIA: Record<Frequencia, string> = {
 const textoOpcional = (max: number) => z.string().trim().max(max, `Até ${max} caracteres.`).optional().nullable().transform((v) => v || null);
 const idOpcional = z.string().trim().optional().nullable().transform((v) => v || null);
 const diaOpcional = z.string().trim().optional().nullable().transform((v) => v || null)
-  .refine((v) => v === null || dataValida(v), "Data inválida.");
+  .refine((v) => v === null || dataValida(v), "Data inválida. Confira o dia, o mês e o ano.");
 const percentual = (msg: string) => z.coerce.number({ invalid_type_error: msg }).min(0, msg).max(100, msg);
 const percentualOpcional = (msg: string) => z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: msg }).min(0, msg).max(100, msg)])
   .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100));
 
 export const MSG_PESO = "O peso vai de 0 a 100.";
 export const MSG_AVANCO = "O avanço vai de 0 a 100.";
-export const MSG_FIM_ANTES = "O fim não pode ser antes do início.";
+export const MSG_FIM_ANTES = "O fim não pode ser antes do início. Confira as datas.";
 export const MSG_TECNICO_E_EQUIPE = "Escolha um técnico ou uma equipe, não os dois.";
 export const MSG_MOTIVO_AVANCO = "Informe o motivo do ajuste.";
 
@@ -171,12 +171,12 @@ export const etapaSchema = z.object({
   tecnicoId: idOpcional,
   equipeId: idOpcional,
   tipoOsId: idOpcional,
-  quantidadePrevista: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: "Quantidade inválida." }).positive("A quantidade é maior que zero.").max(9_999_999, "Quantidade inválida.")])
+  quantidadePrevista: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: "Quantidade inválida. Confira o campo." }).positive("A quantidade é maior que zero.").max(9_999_999, "Quantidade inválida. Confira o campo.")])
     .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
   unidadeQuantidade: textoOpcional(30),
   frequenciaOs: z.enum(FREQUENCIAS).default("UNICA"),
   /** O-2: o valor da etapa no contrato (a obra simples usa as etapas com valor no lugar da planilha) */
-  valor: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: "Valor inválido." }).min(0, "Valor inválido.").max(999_999_999_999, "Valor inválido.")])
+  valor: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: "Valor inválido. Confira o campo." }).min(0, "Valor inválido. Confira o campo.").max(999_999_999_999, "Valor inválido. Confira o campo.")])
     .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
   avancoManual: percentualOpcional(MSG_AVANCO),
   avancoManualMotivo: textoOpcional(500),
@@ -192,7 +192,7 @@ export const reordenarSchema = z.object({ ordem: z.array(z.string().min(1)).min(
 
 export const MSG_TITULO = "Informe o título.";
 export const MSG_CLIENTE = "Escolha o cliente.";
-export const MSG_VALOR = "Valor inválido.";
+export const MSG_VALOR = "Valor inválido. Confira o campo.";
 /** PRJ-09: a obra que nasce do orçamento aprovado (Gerar obra) */
 export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado. Atualize a página.";
 export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera obra.";

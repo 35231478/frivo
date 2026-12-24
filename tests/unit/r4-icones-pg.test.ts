@@ -104,13 +104,13 @@ describe.skipIf(!URL_PG)("ícone do tipo de equipamento (PostgreSQL real)", () =
     const antes = await prisma.tipoEquipamentoCustom.count();
     const criar = await rota("api/tipos-equipamento", "POST", { nome: "Foguete", icone: "foguete" });
     expect(criar.status).toBe(400);
-    expect(criar.json.erro).toBe("Ícone inválido.");
+    expect(criar.json.erro).toBe("Ícone inválido. Escolha outro.");
     expect(await prisma.tipoEquipamentoCustom.count()).toBe(antes);
 
     for (const icone of ["HIWALL", 7, { a: 1 }]) {
       const r = await rota("api/tipos-equipamento/[id]", "PATCH", { icone }, { id: "teSplit" });
       expect(r.status, JSON.stringify(icone)).toBe(400);
-      expect(r.json.erro).toBe("Ícone inválido.");
+      expect(r.json.erro).toBe("Ícone inválido. Escolha outro.");
     }
     expect((await prisma.tipoEquipamentoCustom.findUnique({ where: { id: "teSplit" } })).icone).toBe("janela");
   });

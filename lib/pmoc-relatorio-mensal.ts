@@ -16,7 +16,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrenc
 import {
   cumprimentoDoPlano, textoDaExecucao, textoPercentual,
 } from "@/lib/pmoc-cumprimento";
-import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, rtDoPmoc, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel, campoDoRecorte, nomeComLocal } from "@/lib/pmoc-documento";
+import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, rtDoPmoc, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel, campoDoRecorte, nomeComLocal, responsavelDoRecorte } from "@/lib/pmoc-documento";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const txt = (v: string | null | undefined) => (v ?? "").trim();
@@ -207,7 +207,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
         // Como no documento do plano (rotuloArt): o número que já começa com "ART" não ganha o prefixo de novo
         ...(txt(rt.artNumero) ? [/^art\b/i.test(txt(rt.artNumero)) ? txt(rt.artNumero) : `ART nº ${txt(rt.artNumero)}`] : []),
       ],
-      estabelecimento: cliente,
+      estabelecimento: [responsavelDoRecorte(d), cliente].filter(Boolean).join("\n"),
       aprovacao, alteracao: aprovacao ? alteracao : null,
     },
     geradoEm: dataBR(hoje),

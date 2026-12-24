@@ -737,9 +737,11 @@ model Empresa {
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
+  contratoEmpenhos        ContratoEmpenho[]
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
+  contratoAditivos        ContratoAditivo[]
   osVinculos              OsVinculo[]
   osComentariosExternos   OsComentarioExterno[]
   osComentarioAnexos      OsComentarioAnexo[]
@@ -955,6 +957,9 @@ model Configuracao {
   /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
   /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
   appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
+  /// Assumir visita (24/12): pelo app, o técnico assume a visita de hoje, ainda não iniciada, de um colega da mesma equipe.
+  /// Nasce DESLIGADO (lib/tecnico/assumir-visita)
+  appAssumirVisita         Boolean @default(false) @map("app_assumir_visita")
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
   appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
@@ -1145,6 +1150,8 @@ model Configuracao {
   /// Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo na separação para a OS e na saída
   /// manual (o técnico em campo não trava). Desligado (padrão): o negativo passa com aviso, como sempre.
   bloquearEstoqueNegativo Boolean @default(false) @map("bloquear_estoque_negativo")
+  /// Aprovar pagamento: a conta a pagar só recebe baixa depois de aprovada (lib/financeiro/aprovacao-pagamento). Nasce desligada
+  pagarExigeAprovacao Boolean @default(false) @map("pagar_exige_aprovacao")
 
   /// Inventário (padrão Conta Azul): desligado (padrão), concluir já ajusta o saldo. Ligado, o inventário concluído espera
   /// a aprovação de quem tem Estoque › Aprovar contagem
@@ -1426,9 +1433,14 @@ model EmailLog {
   status         StatusEmailLog @default(ENVIADO)
   erro           String?        @db.Text
   enviadoEm      DateTime       @default(now()) @map("enviado_em")
+  /// O código do envio no Resend: a rotina pergunta por ele se o e-mail voltou (lib/email-devolvido)
+  provedorId     String?        @map("provedor_id") @db.VarChar(100)
+  /// Quando o Frivo soube que o e-mail voltou. Vazio = não voltou (ou é de antes desta coluna)
+  devolvidoEm    DateTime?      @map("devolvido_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
+  @@index([provedorId])
   @@map("email_logs")
 }
 
@@ -1488,6 +1500,8 @@ model Usuario {
   interacoesCliente      InteracaoCliente[]
   orcamentosCriados      Orcamento[]                 @relation("OrcamentoCriador")
   orcamentosVendidos     Orcamento[]                 @relation("OrcamentoVendedor")
+  descontosPedidos       Orcamento[]                 @relation("OrcamentoDescontoPedidoPor")
+  descontosDecididos     Orcamento[]                 @relation("OrcamentoDescontoDecididoPor")
   osVendidas             OrdemServico[]              @relation("OsVendedor")
   medicoesVendidas       Medicao[]                   @relation("MedicaoVendedor")
   contratosVendidos      Contrato[]                  @relation("ContratoVendedor")
@@ -1514,6 +1528,7 @@ model Usuario {
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
+  contasPagarAprovadas   ContaPagar[]                @relation("ContaPagarAprovacaoPor")
   contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
   pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
   contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
@@ -1829,6 +1844,7 @@ model Tecnico {
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
   hodometros VeiculoHodometro[]
+  multas     VeiculoDocumento[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
   perfilAcesso          PerfilAcesso?                   @relation(fields: [perfilAcessoId], references: [id])
   clientesResponsavel   Cliente[]
@@ -2117,6 +2133,8 @@ model ContatoCliente {
   clienteId String      @map("cliente_id")
   nome      String
   cargo     String?
+  /// A matrícula do servidor no órgão (o fiscal e o gestor do contrato público)
+  matricula String?
   tipo      TipoContato @default(OUTRO)
   telefone  String?
   whatsapp  String?
@@ -2164,6 +2182,9 @@ model ContatoCliente {
   relatoriosRecebidos     RelatorioEnvio[]
   /// Locais (07/12): os locais em que este contato é o responsável
   locaisResponsavel       Unidade[]                @relation("UnidadeContatoResponsavel")
+  /// Contrato com órgão público: os contratos em que este contato é o fiscal ou o gestor
+  contratosFiscal         Contrato[]               @relation("ContratoFiscal")
+  contratosGestor         Contrato[]               @relation("ContratoGestor")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -2398,6 +2419,9 @@ model Equipamento {
   fase                String?
   correnteNominal     String?         @map("corrente_nominal")
   observacoesTecnicas String?         @map("observacoes_tecnicas")
+  /// Câmara fria: a faixa de temperatura esperada, em °C (prisma/sql/2027-07-15_equipamento_faixa_temperatura.sql). Só avisa
+  temperaturaMin      Float?          @map("temperatura_min")
+  temperaturaMax      Float?          @map("temperatura_max")
   // Local em hierarquia: Cliente -> Unidade (unidadeId) -> Setor -> Ambiente (coluna `localizacao`)
   setor               String?
   localizacao         String?
@@ -2711,6 +2735,26 @@ model Contrato {
   /// D5: a nota descreve o período corrente (padrão) ou o anterior (cobrança vencida)
   nfseReferencia        ReferenciaNfse @default(CORRENTE) @map("nfse_referencia")
 
+  // Contrato com órgão público ou Sistema S (lib/contratos/publico). SQL: prisma/sql/2027-07-17_contrato_publico_dados.sql
+  /// Vazio = segue o cliente (órgão público) e a origem (licitação); true = a pessoa ligou; false = desligou
+  contratoPublico  Boolean?  @map("contrato_publico")
+  /// O número do contrato e o do processo no órgão: saem na fatura e na nota
+  numeroOrgao      String?   @map("numero_orgao")
+  processoOrgao    String?   @map("processo_orgao")
+  /// O valor global assinado. Vazio = a soma das cobranças da vigência
+  valorGlobal      Decimal?  @map("valor_global") @db.Decimal(14, 2)
+  /// O limite de acréscimo deste contrato, em %. Vazio = 25. Só avisa, nunca trava
+  limiteAcrescimo  Decimal?  @map("limite_acrescimo") @db.Decimal(5, 2)
+  /// O fiscal e o gestor do contrato são contatos do cliente
+  fiscalContatoId  String?   @map("fiscal_contato_id")
+  gestorContatoId  String?   @map("gestor_contato_id")
+  /// A data da proposta ou do orçamento: os 12 meses do reajuste contam dela. Vazio = o mês do início
+  reajusteDataBase DateTime? @map("reajuste_data_base") @db.Date
+  /// O prazo de pagamento conta da aprovação da fatura (o ateste)
+  vencimentoDoAteste Boolean @default(false) @map("vencimento_do_ateste")
+  fiscal           ContatoCliente? @relation("ContratoFiscal", fields: [fiscalContatoId], references: [id], onDelete: SetNull)
+  gestor           ContatoCliente? @relation("ContratoGestor", fields: [gestorContatoId], references: [id], onDelete: SetNull)
+
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
@@ -2731,6 +2775,8 @@ model Contrato {
   reajustes            ReajusteContrato[]
   reajustesPreparo     ReajustePreparo[]
   historicoStatus      ContratoHistoricoStatus[]
+  /// Contrato público: os termos aditivos e as apostilas
+  aditivos             ContratoAditivo[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
   pmocAssinaturas      PmocAssinatura[]
@@ -2740,6 +2786,8 @@ model Contrato {
   execucoesFaturamento FaturamentoContratoExecucao[]
   documentacaoEnvios   DocumentacaoEnvio[]
   comissoes            Comissao[]
+  /// Contrato público: os empenhos do órgão
+  empenhos             ContratoEmpenho[]
 
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
@@ -2864,6 +2912,37 @@ model AnexoContrato {
   @@map("anexos_contrato")
 }
 
+/// Contrato com órgão público ou Sistema S: a nota de empenho. O saldo é calculado (valor - anulado - faturas ligadas)
+model ContratoEmpenho {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contratoId      String   @map("contrato_id")
+  numero          String
+  tipo            String? // ORDINARIO | ESTIMATIVO | GLOBAL
+  data            DateTime @db.Date
+  valor           Decimal  @db.Decimal(14, 2)
+  valorAnulado    Decimal  @default(0) @map("valor_anulado") @db.Decimal(14, 2)
+  observacao      String?
+  arquivoNome     String?  @map("arquivo_nome")
+  arquivoTipo     String?  @map("arquivo_tipo")
+  arquivoTamanho  Int?     @map("arquivo_tamanho")
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato  @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  faturas  Medicao[]
+
+  @@unique([contratoId, numero])
+  @@index([empresaId])
+  @@map("contrato_empenhos")
+}
+
 // Histórico de reajustes aplicados ao contrato
 model ReajusteContrato {
   id            String           @id @default(cuid())
@@ -2896,6 +2975,41 @@ model ReajusteContrato {
   @@unique([contratoId, anoReferencia])
   @@index([usuarioId])
   @@map("reajustes_contrato")
+}
+
+/// Contrato com órgão público ou Sistema S: o termo aditivo ou a apostila, com o antes e o depois. Não muda o contrato
+model ContratoAditivo {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  contratoId      String    @map("contrato_id")
+  numero          String
+  tipo            String // PRAZO | ACRESCIMO | SUPRESSAO | PRAZO_E_VALOR | APOSTILA
+  assinadoEm      DateTime? @map("assinado_em") @db.Date
+  valeDesde       DateTime  @map("vale_desde") @db.Date
+  dataFimAnterior DateTime? @map("data_fim_anterior") @db.Date
+  dataFimNova     DateTime? @map("data_fim_nova") @db.Date
+  /// Por cobrança, como o valor do contrato
+  valorAnterior   Decimal?  @map("valor_anterior") @db.Decimal(14, 2)
+  valorNovo       Decimal?  @map("valor_novo") @db.Decimal(14, 2)
+  /// [{equipamentoId, nome, movimento: ENTROU | SAIU}]
+  equipamentos    Json?
+  motivo          String?
+  arquivoNome     String?   @map("arquivo_nome")
+  arquivoTipo     String?   @map("arquivo_tipo")
+  arquivoTamanho  Int?      @map("arquivo_tamanho")
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@index([contratoId, valeDesde])
+  @@index([empresaId])
+  @@map("contrato_aditivos")
 }
 
 /// O preparo do reajuste de um aniversário, antes de aplicar (um por contrato × ano): o índice e o percentual informados,
@@ -5041,6 +5155,10 @@ model DespesaCampo {
   antecipadaEm      DateTime? @map("antecipada_em")
   antecipadaPorId   String?   @map("antecipada_por_id")
   antecipacaoMotivo String?   @map("antecipacao_motivo")
+  /// Os litros do cupom, só no COMBUSTIVEL (opcional)
+  litros         Decimal?  @db.Decimal(8, 3)
+  /// O veículo da despesa (COMBUSTIVEL, PEDAGIO e ESTACIONAMENTO): nasce com o do dia. Vazio: nenhum, ou lançada antes
+  veiculoId      String?   @map("veiculo_id")
   clientId       String    @map("client_id")
   criadoEm       DateTime  @default(now()) @map("criado_em")
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
@@ -5051,6 +5169,7 @@ model DespesaCampo {
   contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
   reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
   contaBancaria ContaBancaria?   @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  veiculo      Veiculo?          @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
   foto         DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
@@ -5059,6 +5178,7 @@ model DespesaCampo {
   @@index([ordemServicoId])
   @@index([reembolsoContaId])
   @@index([contaBancariaId])
+  @@index([veiculoId])
   @@map("despesas_campo")
 }
 
@@ -5429,6 +5549,20 @@ model Orcamento {
   tipoDescontoServicos    TipoDesconto      @default(VALOR) @map("tipo_desconto_servicos")
   descontoProdutos        Decimal           @default(0) @map("desconto_produtos") @db.Decimal(12, 2)
   tipoDescontoProdutos    TipoDesconto      @default(VALOR) @map("tipo_desconto_produtos")
+  /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
+  /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
+  descontosPavimento      Json?             @map("descontos_pavimento")
+  /// Desconto acima do limite do perfil (lib/orcamentos/aprovacao-desconto): AGUARDANDO | APROVADO | RECUSADO; nulo = nunca
+  /// precisou. Os percentuais são sobre a soma dos itens a preço de tabela. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  descontoAprovacao       String?           @map("desconto_aprovacao")
+  descontoPedidoPct       Decimal?          @map("desconto_pedido_pct") @db.Decimal(7, 4)
+  /// Até quanto foi aprovado: a edição que não passa disso não pede de novo
+  descontoAprovadoPct     Decimal?          @map("desconto_aprovado_pct") @db.Decimal(7, 4)
+  descontoPedidoPorId     String?           @map("desconto_pedido_por_id")
+  descontoPedidoEm        DateTime?         @map("desconto_pedido_em")
+  descontoDecididoPorId   String?           @map("desconto_decidido_por_id")
+  descontoDecididoEm      DateTime?         @map("desconto_decidido_em")
+  descontoMotivo          String?           @map("desconto_motivo")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
@@ -5509,6 +5643,8 @@ model Orcamento {
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   empresa            Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  descontoPedidoPor   Usuario?             @relation("OrcamentoDescontoPedidoPor", fields: [descontoPedidoPorId], references: [id], onDelete: SetNull)
+  descontoDecididoPor Usuario?             @relation("OrcamentoDescontoDecididoPor", fields: [descontoDecididoPorId], references: [id], onDelete: SetNull)
   cliente            Cliente               @relation("OrcamentoCliente", fields: [clienteId], references: [id])
   /// Parte 18e: o Contratante (o cliente que contrata e paga o serviço feito em outro; vazio = o próprio cliente)
   contratanteId      String?               @map("contratante_id")
@@ -5577,6 +5713,7 @@ model Orcamento {
   @@index([contaBancariaId])
   natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
   @@index([naturezaId])
+  @@index([empresaId, descontoAprovacao])
   @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
@@ -5789,7 +5926,7 @@ model OrcamentoVersao {
   /// 1, 2, 3... por orçamento
   numero      Int
   nome        String
-  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "REABRIR" (a enviada que voltou a rascunho) | "MANUAL"
   origem      String
   /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
   dados       Json
@@ -6026,6 +6163,9 @@ model Medicao {
 
   pcNumero     String?   @map("pc_numero")
   pcAnexoUrl   String?   @map("pc_anexo_url") @db.Text
+  /// Contrato público: de qual empenho a fatura sai, e o porquê da glosa (o dinheiro dela é o desconto)
+  empenhoId    String?   @map("empenho_id")
+  glosaMotivo  String?   @map("glosa_motivo")
   pcRecebidoEm DateTime? @map("pc_recebido_em")
 
   nfNumero String? @map("nf_numero")
@@ -6047,6 +6187,7 @@ model Medicao {
   empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente        @relation(fields: [clienteId], references: [id])
   contrato      Contrato?      @relation(fields: [contratoId], references: [id])
+  empenho       ContratoEmpenho? @relation(fields: [empenhoId], references: [id], onDelete: SetNull)
   itens         MedicaoItem[]
   nfs           MedicaoNf[]
   contasReceber ContaReceber[]
@@ -6059,6 +6200,7 @@ model Medicao {
   execucoesFaturamento FaturamentoContratoExecucao[]
 
   @@unique([numero, empresaId])
+  @@index([empenhoId])
   @@index([empresaId, status])
   @@index([clienteId])
   @@index([contratoId])
@@ -7498,6 +7640,13 @@ model ContaPagar {
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")
   agendadoPorId      String?          @map("agendado_por_id")
+  /// Aprovar pagamento (lib/financeiro/aprovacao-pagamento): APROVADA | RECUSADA; nulo = ainda sem decisão. A base é o
+  /// que foi decidido (valor, quem recebe e dados de pagamento): mudou, a decisão deixa de valer
+  aprovacao          String?
+  aprovacaoEm        DateTime?        @map("aprovacao_em")
+  aprovacaoPorId     String?          @map("aprovacao_por_id")
+  aprovacaoMotivo    String?          @map("aprovacao_motivo")
+  aprovacaoBase      String?          @map("aprovacao_base")
   /// Histórico do financeiro (docs/financeiro/paridade-demais-telas.md, Parte 5): quem criou a despesa. Nulo = o Frivo
   /// criou sozinho (nota de compra, reembolso, repetição, comissão) ou a conta é de antes desta coluna
   criadoPorId        String?          @map("criado_por_id")
@@ -7530,6 +7679,7 @@ model ContaPagar {
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
+  aprovacaoPor        Usuario?                    @relation("ContaPagarAprovacaoPor", fields: [aprovacaoPorId], references: [id], onDelete: SetNull)
   criadoPor           Usuario?                    @relation("ContaPagarCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   /// A linha do tempo da despesa (editada, excluída), como a da receita
   eventos             ContaPagarEvento[]
@@ -8571,6 +8721,9 @@ model PerfilAcesso {
   permissoes    Json
   /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
   exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
+  /// Limite de desconto no orçamento, em % (lib/orcamentos/aprovacao-desconto). Nulo = sem limite; acima dele, o orçamento
+  /// espera quem tem Orçamentos › Aprovar desconto. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  limiteDesconto    Decimal?     @map("limite_desconto") @db.Decimal(5, 2)
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 
@@ -8705,6 +8858,7 @@ model Veiculo {
   checklists          ChecklistPreenchido[]
   checklistsDiarios   ChecklistDiario[]
   hodometros          VeiculoHodometro[]
+  despesasCampo       DespesaCampo[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
@@ -8783,11 +8937,16 @@ model VeiculoDocumento {
   contaPagarId   String?              @map("conta_pagar_id")
   /// D-36: o início da validade (seguro, IPVA, licenciamento) é a competência da conta gerada. Vazio = vale o vencimento
   dataInicioValidade DateTime?        @map("data_inicio_validade") @db.Date
+  /// A multa (tipo OUTRO): a data e a hora da infração e quem estava com o veículo (prisma/sql/2027-07-16_multa_condutor.sql)
+  infracaoEm     DateTime?            @map("infracao_em")
+  condutorId     String?              @map("condutor_id")
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
-  veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  veiculo  Veiculo  @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  condutor Tecnico? @relation(fields: [condutorId], references: [id], onDelete: SetNull)
 
   @@index([contaPagarId])
+  @@index([condutorId])
   @@map("veiculo_documentos")
 }
 

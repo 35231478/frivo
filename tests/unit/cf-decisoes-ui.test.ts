@@ -30,7 +30,7 @@ vi.mock("@/components/ui/avisos", async (original) => {
 });
 // Mapa e autocompletar de endereço (dados da empresa) não fazem parte do que se testa aqui
 vi.mock("@/components/ui/mapa-endereco", () => ({ MapaEndereco: () => null }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
@@ -153,7 +153,7 @@ describe("CF-06: E-mail sem a chave 'OS concluída'", () => {
     respostas["GET /api/email/config"] = { status: 200, corpo: { ativo: true, remetente: "contato@clima.ficticio", nomeRemetente: "Clima", replyTo: "", temApiKey: true, notifOsConcluida: true } };
     await montar(createElement(EmailConfigClient), GERENCIA);
     expect(txt(document.body)).not.toContain("OS concluída");
-    expect(txt(document.body)).toContain("Orçamento enviado");
+    expect(txt(document.body)).toContain("Confirmação de pagamento"); // "Orçamento enviado" saiu: nada a lia (config-orcamento-tela-ui)
     const aviso = $("[data-link-envio-relatorio]")!;
     expect(txt(aviso)).toBe("O relatório ao concluir a OS fica em Envio do relatório.");
     expect($<HTMLAnchorElement>("a", aviso)!.getAttribute("href")).toBe(hrefSecaoConfig("envio-relatorio"));
@@ -219,7 +219,7 @@ describe("CF-07 e CF-08: Dados da empresa e Preferências", () => {
 /* ═════════ CF-10 ═════════ */
 describe("CF-10: o prazo do retorno é um só", () => {
   it("Comissões e Desempenho dizem que é o mesmo prazo", () => {
-    expect(fonte("components/config/comissoes-client.tsx")).toContain("É o mesmo prazo do Desempenho: mudar aqui muda lá.");
+    expect(fonte("components/config/comissoes-client.tsx")).toContain("O prazo é o mesmo do Desempenho.");
     expect(fonte("components/config/comissoes-client.tsx")).not.toContain("0 desliga");
     expect(fonte("components/desempenho/configuracao-client.tsx")).toContain("É o mesmo prazo das Comissões.");
   });

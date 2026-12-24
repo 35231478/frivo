@@ -78,8 +78,11 @@ describe("filtros da lista", () => {
       none: { ...aplicado, data: { gte: new Date("2026-03-01T03:00:00Z") } },
     });
   });
-  it("mês de aniversário: o do reajuste ou, sem ele, o mês do início em qualquer ano", () => {
-    const [c] = whereContratos("e1", { aniversario: "2" }, AGORA).AND;
+  it("mês de aniversário: o do reajuste ou, sem ele, o mês do início em qualquer ano; com data-base, o mês dela", () => {
+    const [{ OR: [semDataBase, comDataBase] }] = whereContratos("e1", { aniversario: "2" }, AGORA).AND;
+    expect(semDataBase.reajusteDataBase).toBeNull();
+    expect(comDataBase.OR.map((x: any) => x.reajusteDataBase)).toEqual(semDataBase.OR[1].OR.map((x: any) => x.dataInicio));
+    const c = semDataBase;
     expect(c.OR[0]).toEqual({ reajusteMesAniversario: 2 });
     const inicios = c.OR[1].OR.map((x: any) => [x.dataInicio.gte.toISOString().slice(0, 10), x.dataInicio.lt.toISOString().slice(0, 10)]);
     expect(inicios).toContainEqual(["2024-02-01", "2024-03-01"]); // bissexto

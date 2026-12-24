@@ -6,8 +6,7 @@ import { AlertOctagon, CheckCircle2, ClipboardPlus, FilePlus2, FileText, History
 import { useRouter } from "next/navigation";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
@@ -315,7 +314,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
   const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const opcoes = useOpcoesExecucao(true);
   async function gerar() {
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(msgSemExecutor(execucao)); return; }
     if (horaRuim) { setErro(horaRuim); return; }
     if (!comecar()) return;
     setErro("");
@@ -525,7 +524,7 @@ function FormularioOcorrencia({ pmocId, ocorrencia, equipamentos, ordens, aoFech
           <FormField label="Data" required>
             <InputData aria-label="Data da ocorrência" value={form.data} onChange={(iso) => set("data", iso)} />
           </FormField>
-          <FormField label="Equipamento" hint="Dos equipamentos AVAC deste plano. Sem equipamento, a ocorrência é geral da unidade.">
+          <FormField label="Equipamento" hint="Dos equipamentos AVAC deste plano. Sem equipamento, a ocorrência é geral do local.">
             <Select aria-label="Equipamento" value={form.equipamentoId} onChange={(e) => set("equipamentoId", e.target.value)} data-campo-equipamento>
               <option value="">{ROTULO_GERAL}</option>
               {opcoesEquipamento.map((e) => <option key={e.id} value={e.id}>{e.rotulo}</option>)}

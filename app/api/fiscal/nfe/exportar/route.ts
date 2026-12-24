@@ -6,6 +6,9 @@ import { notasParaExportar } from "@/lib/nfe/central-nfe-server";
 import { CABECALHO_PLANILHA_NFE, linhasPlanilhaNfe } from "@/lib/nfe/planilha-nfe";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * NF-e de produto (PR7): "Ações › Exportar planilha" da aba NF-e, com os filtros da tela (período, busca e situação),
  * sem paginar. Financeiro › Fiscal ou Emitir NF-e; sempre a empresa da sessão.
@@ -17,9 +20,9 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const formato = sp.formato === "csv" ? "csv" : "xlsx";
-  const { notas, cortadas, periodo } = await notasParaExportar(guard.session.user!.empresaId, sp);
+  const { notas, periodo } = await notasParaExportar(guard.session.user!.empresaId, sp);
   await registrarExportacao(guard.session.user!, "Notas fiscais de produto", { linhas: notas.length, formato, filtro: periodo });
-  const linhas = linhasPlanilhaNfe(notas, cortadas);
+  const linhas = linhasPlanilhaNfe(notas);
   const nome = `notas-fiscais-produto-${periodo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "periodo"}`;
   if (formato === "csv") {
     // Caçada NF-e N-6: só a coluna Valor leva os centavos; antes o número da nota saía "15,00"

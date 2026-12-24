@@ -42,7 +42,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
   try {
     await a.gravar(chave, bytes, mime, op);
     const volta = await a.ler(chave);
-    if (!volta || volta.length !== bytes.length || sha256Hex(volta) !== sha) throw new Error("Conferência do arquivo falhou.");
+    if (!volta || volta.length !== bytes.length || sha256Hex(volta) !== sha) throw new Error("O arquivo não pôde ser conferido. Envie de novo.");
     return { ok: true, chave, sha256: sha, tamanho: bytes.length };
   } catch {
     // Nunca referenciado (a linha ainda não existe): pode apagar
@@ -53,7 +53,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila, excluidos, fotosProduto, manuais] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila, excluidos, fotosProduto, manuais, empenhos] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -81,7 +81,8 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     // Licitações, fase 1: o arquivo do documento da empresa (o anterior, já renovado, continua guardado na própria linha)
     prisma.documentoEmpresa.count({ where: { chaveArquivo: chave } }),
     // Licitações, fase 1: o PDF do edital no cartão
-    prisma.licitacao.count({ where: { chaveArquivo: chave } }),
+    // (e o termo aditivo ou a apostila do contrato público)
+    Promise.all([prisma.licitacao.count({ where: { chaveArquivo: chave } }), prisma.contratoAditivo.count({ where: { chaveArquivo: chave } })]).then(([a, b]) => a + b),
     // Frivo IA, Fase 3: o documento do "Elaborar com a IA" no orçamento
     prisma.orcamentoIaDocumento.count({ where: { chaveArquivo: chave } }),
     // Importações: o arquivo da fila (o mesmo vira o anexo da conta a pagar). Antes do SQL rodar, a tabela não existe
@@ -92,8 +93,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.produtoFoto.count({ where: { chaveArquivo: chave } }).catch((e) => { if (e?.code === "P2021") return 0; throw e; }),
     // Frivo IA, manuais: o PDF do manual ou a tabela de códigos
     prisma.manualEquipamento.count({ where: { chaveArquivo: chave } }),
+    // Contrato público: a nota de empenho
+    prisma.contratoEmpenho.count({ where: { chaveArquivo: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila + excluidos + fotosProduto + manuais > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila + excluidos + fotosProduto + manuais + empenhos > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */

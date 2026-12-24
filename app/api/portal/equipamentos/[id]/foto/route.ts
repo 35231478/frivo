@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId, "equipamentos");
   if (semModulo) return semModulo;
-  if (!sessao.user.permissoes?.verEquipamentos) return NextResponse.json({ erro: "Sem permissão para ver os equipamentos." }, { status: 403 });
+  if (!sessao.user.permissoes?.verEquipamentos) return NextResponse.json({ erro: "Sem permissão para ver os equipamentos. Fale com a empresa." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const eq = await prisma.equipamento.findFirst({

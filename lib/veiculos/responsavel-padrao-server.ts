@@ -3,6 +3,7 @@
  * veículo padrão de quem não tem nenhum; o `veiculoId: null` no where garante isso mesmo com outra pessoa editando.
  */
 import { prisma } from "@/lib/prisma";
+import { trilhaDoVeiculo } from "./trilha-server";
 import { sugestaoResponsavelComoPadrao, type SugestaoPadrao } from "./responsavel-padrao";
 
 export async function carregarSugestaoPadrao(empresaId: string): Promise<SugestaoPadrao> {
@@ -13,10 +14,12 @@ export async function carregarSugestaoPadrao(empresaId: string): Promise<Sugesta
   return sugestaoResponsavelComoPadrao(veiculos, colaboradores);
 }
 
-export async function aplicarResponsavelComoPadrao(empresaId: string): Promise<{ aplicados: string[]; sugestao: SugestaoPadrao }> {
+export async function aplicarResponsavelComoPadrao(empresaId: string, usuarioId?: string): Promise<{ aplicados: string[]; sugestao: SugestaoPadrao }> {
   const { aplicar } = await carregarSugestaoPadrao(empresaId);
+  const trilha = await trilhaDoVeiculo({ empresaId, usuarioId }, aplicar.map((a) => a.veiculoId));
   const contagens = await prisma.$transaction(aplicar.map((a) =>
     prisma.tecnico.updateMany({ where: { id: a.tecnicoId, empresaId, ativo: true, veiculoId: null }, data: { veiculoId: a.veiculoId } })));
+  await trilha.gravar();
   const aplicados = aplicar.filter((_, i) => contagens[i].count > 0).map((a) => a.nome);
   return { aplicados, sugestao: await carregarSugestaoPadrao(empresaId) };
 }

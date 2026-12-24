@@ -12,5 +12,5 @@ export async function POST() {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId as string;
   if (!(await temModulo(empresaId, "veiculos"))) return NextResponse.json({ erro: "A Frota está desligada nesta empresa." }, { status: 403 });
-  return NextResponse.json(await aplicarResponsavelComoPadrao(empresaId));
+  return NextResponse.json(await aplicarResponsavelComoPadrao(empresaId, guard.session.user!.id));
 }

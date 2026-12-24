@@ -16,7 +16,10 @@ import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
+import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
+import { devolvidaAqui, pedidoDaVisita, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
+import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
@@ -37,7 +40,7 @@ import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
 import { atravessouMeiaNoite, contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
 import {
-  AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
+  AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, NaoIniciadas, SecaoInicio,
   situacaoNoInicio, usePuxarParaAtualizar,
 } from "@/components/tecnico/inicio-dia";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -209,6 +212,8 @@ interface RespostaMeuDia {
   /** De quem é a lista (o login); ausente em listas antigas */
   usuarioId?: string;
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
+  /** As agendadas para ontem (ou o último dia de semana) que ninguém iniciou; ausente em listas antigas */
+  naoIniciadas?: CartaoTela[];
   /** Empresa nova: quem administra pode fazer a própria ficha de colaborador (só sem técnico) */
   euAtendo?: boolean;
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
@@ -219,6 +224,8 @@ interface RespostaMeuDia {
   outroAparelho?: { pendentes: number; em: string; umAparelho: boolean } | null;
   /** Fotos do veículo pelo app: os pedidos abertos do escritório ("Pedir fotos ao responsável"); ausente em listas antigas */
   pedidosFotos?: PedidoFotosApp[];
+  /** Assumir visita: as visitas de hoje da equipe; ausente = a empresa não ligou */
+  daEquipe?: VisitaDaEquipe[];
 }
 interface RespostaAgenda {
   tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[];
@@ -340,7 +347,7 @@ export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], ante
  * vez) ou o servidor respondeu com erro (o motivo dele) — e não "Sem sinal" quando há sinal.
  */
 export function textoSemDadosDoDia(erro: string | undefined, semSinal: boolean, oQue = "o seu dia"): { causa: "sem-sinal" | "erro"; titulo: string; texto: string } {
-  if (erro) return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: `${erro} Toque em Tentar de novo.` };
+  if (erro) return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: `${erro.replace(/ Tente de novo\.$/, "")} Toque em Tentar de novo.` };
   if (semSinal) return { causa: "sem-sinal", titulo: "Sem sinal e nada guardado ainda", texto: `Abra o app com internet uma vez para baixar ${oQue}.` };
   return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: "Toque em Tentar de novo." };
 }
@@ -401,7 +408,7 @@ export function MeuDia() {
     // 24/12: depois delas, a Agenda e as OS dos próximos dias (abrir de manhã sem sinal mostra o dia de hoje)
     if (!x.doAparelho && x.dados) {
       const podeGravar = usuario.podeGravar, { dia } = x.dados;
-      void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS })
+      void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores, ...(x.dados.naoIniciadas ?? [])].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS })
         .then(() => (x.dados?.tecnico && dia ? prepararProximosDias(motor, dia) : 0))
         .then((n) => { if (n && podeGravar) return motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS); })
         .catch(() => { /* sem sinal no meio: a próxima abertura completa */ });
@@ -417,12 +424,15 @@ export function MeuDia() {
   }, [motor, capturarPosicao, usuario.id, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
   useAtualizarAoVoltar(carregar);
+  // Assumir visita: um pedido da lista já em curso saiu antes de o servidor gravar e traz a visita com o colega. O segundo
+  // só parte depois dele, com a resposta certa
+  const carregarDepoisDeAssumir = useCallback(async () => { await carregar(); await carregar(); }, [carregar]);
   // Meia-noite com o app na frente: pede o dia novo sem o técnico precisar sair e voltar
   const diaDeAgora = chaveDiaBR(new Date(useAgora()));
   const diaDaTela = useRef(diaDeAgora);
   useEffect(() => { if (diaDaTela.current === diaDeAgora) return; diaDaTela.current = diaDeAgora; void carregar(); }, [diaDeAgora, carregar]);
 
-  const { guardados, lidos } = useGuardadosLidos([...(lista?.dados?.anteriores ?? []), ...(lista?.dados?.atividades ?? [])].map((c) => c.atividadeId));
+  const { guardados, lidos } = useGuardadosLidos([...(lista?.dados?.anteriores ?? []), ...(lista?.dados?.atividades ?? []), ...(lista?.dados?.naoIniciadas ?? [])].map((c) => c.atividadeId));
   // A lista só aparece com a fila e as OS do aparelho já lidas: senão a OS concluída sem sinal apareceria "a fazer" e
   // pularia de lugar em seguida. Depois que apareceu, não volta ao esqueleto por causa disso
   const apareceu = useRef(false);
@@ -430,8 +440,17 @@ export function MeuDia() {
   else if (filaLida && lidos) apareceu.current = true;
   const r = apareceu.current ? lista : null;
   // 23/12: a visita encerrada sem concluir sai do dia na hora, sem sinal também (o escritório dá a nova data)
-  const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
-  const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: doDia(r.dados.anteriores) };
+  const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm) && !devolvidaAqui(fila, c.atividadeId, r?.baixadoEm));
+  // 24/12: a que ninguém iniciou ontem fica na linha discreta; com o "Cheguei" ou o início (neste aparelho), entra no dia
+  const deOntem = doDia(r?.dados?.naoIniciadas ?? []).map((c) => ({ c, s: situacaoDoCartao(c, fila, { guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm }) }));
+  const naoIniciadas = deOntem.filter(({ s }) => s.status === "AGENDADA" && s.estado !== "chegou").map(({ c }) => c);
+  const comecou = deOntem.filter(({ s }) => s.status === "EM_ANDAMENTO" || s.status === "CONCLUIDA" || s.estado === "chegou").map(({ c }) => c);
+  const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: [...doDia(r.dados.anteriores), ...comecou] };
+  // Assumir visita: a assumida tem uma linha só, a do dia, com o "Desfazer"
+  const noDia = new Set((d?.atividades ?? []).map((c) => c.atividadeId));
+  const assumidaDe = (c: CartaoTela) => d?.daEquipe?.find((v) => v.assumida && v.atividadeId === c.atividadeId);
+  // Assumida sem sinal: ainda fora do dia, mas é de hoje ("Nada mais agendado hoje" não vale)
+  const assumidaAEspera = !!d?.daEquipe?.some((v) => { const p = pedidoDaVisita(fila, v.atividadeId, r?.baixadoEm); return p?.tipo === "assumirVisita" && p.estado !== "erro"; });
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
@@ -486,7 +505,7 @@ export function MeuDia() {
       {/* A OS de hoje vem sempre antes das paradas */}
       {d && g.destaque && (
         <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento}
-          deOutroDia={d.anteriores.includes(g.destaque)} />
+          deOutroDia={d.anteriores.includes(g.destaque)} assumida={assumidaDe(g.destaque)} />
       )}
       {d && g.parados.length > 0 && (
         <SecaoInicio titulo="Parado" data-secao-parado>
@@ -494,15 +513,24 @@ export function MeuDia() {
         </SecaoInicio>
       )}
 
+      {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
+      {d && d.tecnico && <PerguntarDoDia />}
+
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
       {d && g.depois.length > 0 && (
         <SecaoInicio titulo="Depois" data-secao-depois>
-          {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+          {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} assumida={assumidaDe(c)} />)}
         </SecaoInicio>
       )}
-      {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d && d.tecnico && !g.depois.length && !assumidaAEspera && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d?.dia && naoIniciadas.length > 0 && (
+        <NaoIniciadas lista={naoIniciadas} hoje={d.dia}>
+          {naoIniciadas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+        </NaoIniciadas>
+      )}
+      {d && d.tecnico && !hojeNaoDesceu && <VisitasDaEquipe visitas={d.daEquipe} noDia={noDia} fila={fila} listaEm={r?.baixadoEm} onMudou={carregarDepoisDeAssumir} />}
       {d && g.encerradas.length > 0 && (
         <SecaoInicio titulo="Concluídas" data-secao-encerradas>
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
@@ -675,7 +703,7 @@ export function Agenda() {
 
   const d = r?.dados;
   // A visita encerrada sem concluir também sai da Agenda na hora (a regra do Meu dia)
-  const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
+  const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm) && !devolvidaAqui(fila, c.atividadeId, r?.baixadoEm));
   const anteriores = daAgenda(d?.anteriores ?? []);
   const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []))
     .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(agoraMs()));

@@ -57,7 +57,7 @@ export function TrocarSenhaObrigatoriaForm({ nome, email, destino }: { nome: str
   const cls = "min-h-[44px] text-base";
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="space-y-5" data-trocar-senha-obrigatoria noValidate>
+    <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-5" data-trocar-senha-obrigatoria noValidate>
       <div>
         <h2 className="text-xl font-bold text-ink">Crie a sua senha, {nome.split(" ")[0]}</h2>
         <p className="text-sm text-ink-muted mt-1">A senha de <strong>{email}</strong> foi definida por outra pessoa. Troque-a para continuar.</p>

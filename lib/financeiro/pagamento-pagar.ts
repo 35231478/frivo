@@ -65,7 +65,7 @@ export function conferirEncargosPagamento(valor: number, saldo: number, e: { jur
   const jm = centavos(Number(e.jurosMulta ?? 0));
   const multa = centavos(Number(e.multa ?? 0));
   const desconto = centavos(Number(e.desconto ?? 0));
-  if (jm < 0 || multa < 0 || desconto < 0) return { status: 400, erro: "Juros, multa e desconto não podem ser negativos." };
+  if (jm < 0 || multa < 0 || desconto < 0) return { status: 400, erro: "Juros, multa e desconto não podem ser negativos. Informe zero ou mais." };
   if (multa > jm) return { status: 400, erro: "A multa é parte de juros e multa: não pode passar deles." };
   if (desconto === 0) {
     const juros = jurosMultaDoPagamento(valor, saldo);
@@ -103,6 +103,7 @@ export const ROTULO_EVENTO_CP: Record<string, string> = {
   DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",
   // Lançar a folha no financeiro (docs/folha-no-financeiro.md)
   FOLHA: "Lançada pela folha",
+  APROVADA: "Pagamento aprovado", RECUSADA: "Pagamento recusado", VOLTOU_APROVACAO: "Voltou para aprovação",
 };
 
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */
@@ -116,6 +117,6 @@ export function textoDoEstorno(p: { estornadoEm?: Date | string | null; estornad
 export function motivoNaoEstornarPagamento(conta: { status: string }, p?: PagamentoEstorno | null): string | null {
   if (conta.status === "CANCELADO") return "Conta cancelada: o estorno não se aplica.";
   if (!p) return "Pagamento não encontrado. Atualize a página.";
-  if (p.estornadoEm) return "Este pagamento já foi estornado.";
+  if (p.estornadoEm) return "Este pagamento já foi estornado. Atualize a página.";
   return null;
 }

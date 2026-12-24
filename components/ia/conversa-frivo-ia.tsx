@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Mic, Paperclip, Send, VolumeX } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Mic, Paperclip, RotateCw, Send, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
 import type { OpcaoIA } from "@/lib/ia/duvida";
@@ -10,7 +10,8 @@ import { OpcoesRespostaIA, opcoesDaResposta } from "@/components/ia/opcoes-respo
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
 import { CartaoPropostaIA, textoDoDesfecho, type DesfechoProposta, type PropostaNaConversa } from "@/components/ia/cartao-proposta-ia";
 import { feitoValido, propostaValida, type FeitoIA } from "@/lib/ia/proposta";
-import { ESPERA_MAXIMA_MS, MSG_FALHA, falhaDoStatus } from "@/lib/ia/falhas-mensagens";
+import { ESPERA_AVISO_MS, ESPERA_MAXIMA_MS, MSG_FALHA, MSG_SEM_CONEXAO, falhaDoStatus, valeRepetir } from "@/lib/ia/falhas-mensagens";
+import type { SituacaoLimite } from "@/lib/ia/limite";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/components/financeiro/lancamento/ler-documento";
@@ -40,8 +41,6 @@ export interface Mensagem {
   anexo?: string;
   /** Fase 5: o que o chat preparou para confirmar na tela (cartão com Confirmar e Cancelar) e o desfecho */
   propostas?: PropostaNaConversa[];
-  /** No teste grátis, a partir de 80% dos pedidos: quantos ainda restam (ou que acabaram) */
-  avisoTeste?: string;
   /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
   documento?: ResumoDocumento;
   /** Linhas fixas do servidor abaixo da resposta (registro com texto com cara de instrução) */
@@ -84,7 +83,11 @@ function CartaoDocumento({ doc, aoAbrir }: { doc: ResumoDocumento; aoAbrir?: () 
     </div>
   );
 }
-export interface EstadoIA { disponivel: boolean; ferramentas: string[] }
+export interface EstadoIA {
+  disponivel: boolean; ferramentas: string[];
+  /** O teste grátis ou o limite de gasto do mês: a partir de 80%, o aviso; ao acabar, o campo para */
+  limite?: SituacaoLimite;
+}
 export interface Sugestao { texto: string; detalhe?: string }
 
 /** Negrito **assim**, sem HTML: o texto da IA nunca vira marcação crua. */
@@ -174,6 +177,12 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [lendoDocumento, setLendoDocumento] = useState(false);
+  const [demorando, setDemorando] = useState(false);
+  const cancelarRef = useRef<(() => void) | null>(null);
+  // O limite do mês: o que veio ao abrir, trocado pelo que cada resposta traz
+  const [limiteLido, setLimiteLido] = useState<SituacaoLimite>();
+  const limite = limiteLido ?? estado?.limite;
+  const acabou = limite?.fase === "acabou";
   const fimRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
@@ -210,43 +219,61 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   const [falando, setFalando] = useState(false);
   useEffect(() => () => pararDeFalar(), []);
   const voz = useDitado({
-    texto, aoMudar: setTexto, desabilitado: enviando || estado?.disponivel === false,
+    texto, aoMudar: setTexto, desabilitado: enviando || acabou || estado?.disponivel === false,
     aoFim: (t) => { if (t.trim()) void perguntar(t, true); },
   });
 
-  async function perguntar(p: string, porVoz = false) {
+  async function perguntar(p: string, porVoz = false, base = mensagens) {
     const pergunta = p.trim();
-    if (!pergunta || enviando) return;
+    if (!pergunta || enviando || acabou) return;
     // O documento anexado não vai para o histórico: o texto dele é do documento, não da conversa
     // As propostas entram no histórico como o desfecho (o modelo sabe o que foi confirmado, sem o selo)
-    const historico = mensagens.filter((m) => !m.erro && !m.anexo && !m.documento)
+    const historico = base.filter((m) => !m.erro && !m.anexo && !m.documento)
       .map(({ papel, texto, propostas }) => ({ papel, texto: [texto, ...(propostas ?? []).map(textoDoDesfecho)].join("\n") }));
-    setMensagens((m) => [...m, { papel: "usuario", texto: pergunta }]);
+    setMensagens([...base, { papel: "usuario", texto: pergunta }]);
     setTexto("");
     setEnviando(true);
     // A tela não fica esperando para sempre: passou do prazo, mensagem curta e o campo volta
     const parar = new AbortController();
+    let cancelada = false;
+    cancelarRef.current = () => { cancelada = true; parar.abort(); };
     const prazo = setTimeout(() => parar.abort(), ESPERA_MAXIMA_MS);
+    const aviso = setTimeout(() => setDemorando(true), ESPERA_AVISO_MS);
     try {
       const res = await fetch("/api/ia/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pergunta, historico }), signal: parar.signal,
       });
       const d = await res.json().catch(() => ({}));
+      if (d.limite?.fase) setLimiteLido(d.limite);
+      // O limite acabou antes desta pergunta: ela volta para o campo, e o motivo fica na faixa
+      if (!res.ok && d.limite?.fase === "acabou") { setMensagens((m) => m.slice(0, -1)); setTexto(pergunta); return; }
       const avisos = Array.isArray(d.avisos) ? d.avisos.filter((x: unknown): x is string => typeof x === "string").slice(0, 2) : [];
       const opcoes = opcoesDaResposta(d.opcoes);
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", ...(opcoes.length && { opcoes }), texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }), ...(typeof d.avisoTeste === "string" && { avisoTeste: d.avisoTeste }) }
+        ? { papel: "assistente", ...(opcoes.length && { opcoes }), texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }) }
         // sem JSON (o 504 da hospedagem): a mensagem sai do status
         : { papel: "assistente", texto: typeof d.erro === "string" ? d.erro : MSG_FALHA[falhaDoStatus(res.status)], erro: true }]);
       // Fase 9: a pergunta feita por voz tem a resposta lida em voz alta (o começo; a lista fica na tela)
       if (porVoz && res.ok && d.resposta && falar(textoParaFalar(d.resposta), () => setFalando(false))) setFalando(true);
     } catch {
-      setMensagens((m) => [...m, { papel: "assistente", texto: parar.signal.aborted ? MSG_FALHA.lento : "Sem conexão com o servidor. Tente de novo.", erro: true }]);
+      // Cancelada pela pessoa: a pergunta volta para o campo, para mudar ou mandar de novo
+      if (cancelada) { setMensagens((m) => m.slice(0, -1)); setTexto(pergunta); return; }
+      setMensagens((m) => [...m, { papel: "assistente", texto: parar.signal.aborted ? MSG_FALHA.lento : MSG_SEM_CONEXAO, erro: true }]);
     } finally {
-      clearTimeout(prazo);
+      clearTimeout(prazo); clearTimeout(aviso);
+      cancelarRef.current = null;
+      setDemorando(false);
       setEnviando(false);
     }
+  }
+
+  /** A última pergunta falhou por demora, queda ou falta de sinal: sai a falha e a mesma pergunta vai de novo */
+  const ultima = mensagens[mensagens.length - 1], anterior = mensagens[mensagens.length - 2];
+  const repetir = !enviando && !acabou && ultima?.erro && valeRepetir(ultima.texto) && anterior?.papel === "usuario" && !anterior.anexo ? anterior.texto : null;
+  function tentarDeNovo() {
+    if (!repetir) return;
+    void perguntar(repetir, false, mensagens.slice(0, -2));
   }
 
   /** O desfecho do cartão (confirmado, cancelado ou encerrado) fica na mensagem e vai junto na conversa guardada */
@@ -318,7 +345,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                   Para lançar uma despesa, anexe a nota fiscal, o boleto, o recibo ou o XML da NF-e no clipe ao lado do campo.
                 </p>
               )}
-              {sugestoes.length > 0 && (pagina ? (
+              {sugestoes.length > 0 && !acabou && (pagina ? (
                 <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border" data-perguntas-prontas>
                   {sugestoes.map((s) => (
                     <li key={s.texto}>
@@ -371,16 +398,29 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                     {m.propostas?.map((p, k) => (
                       <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />
                     ))}
-                    {m.avisoTeste && <p className="mt-2 text-xs text-atencao-texto" data-aviso-teste-ia>{m.avisoTeste}</p>}
                     <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                   </>
-                ) : m.texto}
+                ) : (
+                  <>
+                    {m.texto}
+                    {repetir && m === ultima && (
+                      <button type="button" onClick={tentarDeNovo} data-tentar-de-novo
+                        className="mt-2 flex min-h-[36px] items-center gap-1.5 font-medium underline-offset-2 hover:underline">
+                        <RotateCw className="w-3.5 h-3.5" aria-hidden />Tentar de novo
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           ))}
           {enviando && (
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> {lendoDocumento ? "Lendo o documento…" : "Consultando o sistema…"}
+            <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted" data-esperando-ia>
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> {lendoDocumento ? "Lendo o documento…" : demorando ? "Demorando mais que o normal…" : "Consultando o sistema…"}
+              {demorando && !lendoDocumento && (
+                <button type="button" onClick={() => cancelarRef.current?.()} data-cancelar-pergunta
+                  className="min-h-[36px] px-1 font-medium text-primary-600 underline-offset-2 hover:underline">Cancelar</button>
+              )}
             </div>
           )}
           <div ref={fimRef} />
@@ -388,6 +428,13 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       </div>
 
       <form className={cn("border-t border-surface-border bg-white", pagina ? "py-3" : "p-3")} onSubmit={(e) => { e.preventDefault(); perguntar(texto); }}>
+        {limite?.texto && estado?.disponivel && (
+          <p /* largura-propria: conversa da Frivo IA: o aviso do limite alinhado à caixa de pergunta (lib/layout/largura-conteudo.ts) */ className={cn("mb-2 text-xs text-atencao-texto", pagina && "max-w-3xl mx-auto px-4")} role="status" data-limite-ia={limite.fase}>
+            <span className={cn("flex items-start gap-1.5", acabou && "rounded-lg border border-atencao/20 bg-atencao-claro p-2.5 text-sm")}>
+              <AlertTriangle className={cn("shrink-0", acabou ? "w-4 h-4 mt-0.5" : "w-3.5 h-3.5 mt-px")} aria-hidden />{limite.texto}
+            </span>
+          </p>
+        )}
         <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className={cn("flex items-end gap-2", pagina && "max-w-3xl mx-auto px-4")}>
           {podeAnexar && (
             <>
@@ -402,8 +449,8 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
           )}
           <textarea ref={inputRef} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); perguntar(texto); } }}
-            placeholder={estado?.disponivel === false ? "Indisponível no momento" : telaLarga ? "Pergunte algo… (Enter envia)" : "Pergunte algo…"}
-            disabled={enviando || estado?.disponivel === false} aria-label="Pergunta para o Frivo IA"
+            placeholder={estado?.disponivel === false ? "Indisponível no momento" : acabou ? "Limite atingido" : telaLarga ? "Pergunte algo… (Enter envia)" : "Pergunte algo…"}
+            disabled={enviando || acabou || estado?.disponivel === false} aria-label="Pergunta para o Frivo IA"
             className="flex-1 resize-none max-h-32 rounded-card border border-surface-border px-3 py-2.5 text-sm focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 disabled:bg-surface-alt" />
           {falando ? (
             <button type="button" onClick={() => { pararDeFalar(); setFalando(false); }} aria-label="Parar a leitura" data-parar-leitura
@@ -418,7 +465,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
               <Mic className="w-4 h-4" aria-hidden />
             </button>
           )}
-          <button type="submit" disabled={enviando || !texto.trim() || estado?.disponivel === false} aria-label="Enviar"
+          <button type="submit" disabled={enviando || acabou || !texto.trim() || estado?.disponivel === false} aria-label="Enviar"
             className="p-2.5 rounded-card bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-40">
             <Send className="w-4 h-4" />
           </button>

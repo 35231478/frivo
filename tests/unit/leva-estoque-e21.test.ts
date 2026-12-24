@@ -245,7 +245,7 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     expect(await fin({ categoriaId: "catVelha" })).toMatchObject({ status: 400 });
     const p = (x: Record<string, unknown>) => ({ duplicata: null, vencimento: "2026-11-20", valor: 100, boleto: null, ...x });
     expect(await fin({ parcelas: [p({}), p({ valor: 0 })] })).toMatchObject({ status: 400, json: { erro: "Parcela 2: Toda parcela precisa de valor maior que zero." } });
-    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido." } });
+    expect(await fin({ parcelas: [p({ vencimento: "2026-02-30" })] })).toMatchObject({ status: 400, json: { erro: "Parcela 1: Vencimento inválido. Confira a data." } });
     expect((await fin({ parcelas: [p({ boleto: trocar(BOLETO_CAIXA.linha, 3) })] })).json.erro).toMatch(/^Parcela 1: Dígito verificador não confere no campo 1/);
     expect((await fin({ parcelas: [] })).json.erro).toBe("A nota precisa de ao menos uma parcela.");
     expect((await fin({ parcelas: Array(121).fill(p({})) })).json.erro).toBe("No máximo 120 parcelas.");
@@ -262,12 +262,12 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     const id = await nota1();
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const r = await rascunhoApi(id, { itens: escolhas(id), financeiro: { categoriaId: "catMat" } });
-    expect(r).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/precisa de Financeiro › fluxo de caixa/) } });
+    expect(r).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/precisa de Compras › Lançar notas de compra/) } });
     expect(nota(id).categoriaId).toBeNull();
     expect((await rascunhoApi(id, { itens: escolhas(id) })).status).toBe(200);
     // a tela: financeiro só leitura, com o motivo
     const h = await detalheNota(id);
-    expect(h).toContain("Somente leitura: requer a permissão Financeiro › fluxo de caixa.");
+    expect(h).toContain("Somente leitura: requer a permissão Compras › Lançar notas de compra.");
     expect(h).toMatch(/<select[^>]*name="formaPagamento"[^>]*disabled=""|<select[^>]*disabled=""[^>]*name="formaPagamento"/);
   });
 });
@@ -392,7 +392,7 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
     expect(prod("pGas")).toMatchObject({ valorPadrao: 985.57, margemVenda: 30 });
     expect(prod("pCap")).toMatchObject({ valorPadrao: 38.9, margemVenda: null }); // sem preço na linha: nunca muda sozinho
     const h = await detalheNota(id);
-    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota — R$ 985,57 (margem de 30,0% sobre a venda).");
+    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota: R$ 985,57 (margem de 30,0% sobre a venda).");
   });
 
   it("por margem com conversão (1 UN = 11,35 kg): o preço sai do custo POR KG desta nota", async () => {
@@ -604,7 +604,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     const h = await listaContas({ periodo: "todos" });
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
-    expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
+    // A marca virou o botão que copia o código de barras (só na conta com boleto; um na planilha, um no cartão do celular)
+    expect(h.match(/<button (?=[^>]*data-copiar-pagamento="boleto")/g)).toHaveLength(2);
     // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
     // PR C: o Resumo abre o painel do detalhe (um botão; a linha guarda o endereço ?conta=)
     expect(h).toMatch(/<button (?=[^>]*data-abrir-detalhes)/);
@@ -665,7 +666,7 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(h).toContain("Parcelas ajustadas aqui (a NF trazia outras).");
     expect(h).toContain(`value="${BOLETO_CAIXA.linha}"`);
     expect(h).toContain('data-situacao-preco="rascunho"');
-    expect(sp(texto(h))).toContain("Novo preço — vai para o produto ao confirmar e lançar");
+    expect(sp(texto(h))).toContain("Novo preço: vai para o produto ao confirmar e lançar");
   });
 
   it("resultado: categoria, centro, forma e contas com boleto (link para o detalhe); preço definido na nota no lugar do aviso de custo", async () => {
@@ -678,7 +679,7 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(sp(texto(h))).toContain("Categoria: Materiais e peças Centro de custo: Obra Shopping Norte Forma: Boleto");
     expect(h).toContain("data-conta-boleto");
     expect(h).toMatch(new RegExp(`href="/financeiro/contas-pagar/${contasDa(id)[0].id}"`));
-    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota — R$ 1.200,00 (preço fixo).");
+    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota: R$ 1.200,00 (preço fixo).");
     expect(h).not.toContain("data-avisos-custo");
   });
 });

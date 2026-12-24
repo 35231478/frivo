@@ -89,7 +89,7 @@ export async function movimentar(m: Movimentar, tx?: Prisma.TransactionClient): 
   } else if (m.operacao === "DIFERENCA_CONTAGEM") {
     if (!Number.isFinite(m.valor) || arred(m.valor) === 0) throw new ErroEstoque("A diferença precisa ser diferente de zero.");
   } else if (!Number.isFinite(m.valor) || (defineSaldo ? m.valor < 0 : !(arred(m.valor) > 0)))
-    throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo." : "A quantidade precisa ser maior que zero.");
+    throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo. Informe zero ou mais." : "A quantidade precisa ser maior que zero.");
   if (!(await temModulo(m.empresaId, "estoque"))) return SEM_ESTOQUE;
   if (tx) return lancarNaTransacao(tx, m);
   await validarRefEmpresa("produto", m.produtoId, m.empresaId, "Produto");
@@ -110,7 +110,7 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto: opção inválida. Escolha de novo.") : e; });
   const saldoAtual = Number(atual.saldo);
   const { tipo, origem, delta } = calcularMovimento(m.operacao, saldoAtual, m.valor);
-  if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
+  if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse. Informe outra quantidade.");
   // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
   if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
   if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {

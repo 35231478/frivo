@@ -26,7 +26,7 @@ describe("C3 — o laudo da qualidade do ar", () => {
     const erros = (d: object) => { const r = laudoSchema(AGORA).safeParse(d); return r.success ? {} : errosDoLaudo(r.error.issues).campos; };
     const ok = { dataColeta: "2027-03-01", laboratorio: "Laboratório Ar Puro (fictício)", validade: "2027-09-01", resultado: "CONFORME" };
     expect(erros(ok)).toEqual({});
-    expect(erros({ ...ok, dataColeta: "2027-03-11" })).toEqual({ dataColeta: "A data da coleta não pode ser no futuro." });
+    expect(erros({ ...ok, dataColeta: "2027-03-11" })).toEqual({ dataColeta: "A data da coleta não pode ser no futuro. Informe hoje ou um dia anterior." });
     expect(erros({ ...ok, validade: "2027-03-01" })).toEqual({ validade: "A validade deve ser depois da data da coleta." });
     expect(erros({ ...ok, laboratorio: " " })).toEqual({ laboratorio: "Informe o laboratório." });
     expect(erros({ ...ok, resultado: "TALVEZ" })).toEqual({ resultado: "Escolha o resultado: conforme ou não conforme." });

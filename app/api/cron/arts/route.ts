@@ -23,5 +23,5 @@ function autorizado(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   await limparVencidasDeTodas().catch((e) => console.error("[exportacao] limpeza das vencidas", e));
-  return responderRotina("arts", () => processarRenovacoesArt());
+  return responderRotina("arts", () => processarRenovacoesArt(), req);
 }

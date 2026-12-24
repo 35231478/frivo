@@ -19,6 +19,13 @@ export async function quemParou(empresaId: string, grupo: GrupoOpcional, emails:
   }
 }
 
+/** Todos os e-mails da empresa que pararam de receber o assunto (sem a tabela: ninguém) */
+export async function todosQuePararam(empresaId: string, grupo: GrupoOpcional): Promise<Set<string>> {
+  try {
+    return new Set((await prisma.avisoParado.findMany({ where: { empresaId, grupo }, select: { email: true } })).map((l) => l.email));
+  } catch (e) { if (semTabela(e)) return new Set(); throw e; }
+}
+
 /** Os assuntos que cada e-mail parou de receber */
 export async function assuntosParados(empresaId: string, emails: string[]): Promise<{ email: string; grupo: GrupoOpcional }[]> {
   const chaves = [...new Set(emails.map(chaveEmail).filter(Boolean))];

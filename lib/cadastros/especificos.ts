@@ -123,16 +123,16 @@ const semModuloFantasma = (dados: Record<string, unknown>) =>
 const perfis: RegrasCadastro = {
   async criar(dados, ator) {
     // Ninguém cria perfil com acessos que ele mesmo não tem (autopromoção)
-    if (excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
+    if (excede(ator, dados.permissoes)) return falha(403, "O perfil não pode ter mais acessos que o próprio usuário. Fale com o administrador.");
     const item = await umPorVez("perfis-acesso", dados, ator, (tx) => tx.perfilAcesso.create({ data: { ...(semModuloFantasma(dados) as any), empresaId: ator.empresaId, ativo: true, padraoSistema: false } }));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
     if (!admin(ator)) {
       const meu = await prisma.usuario.findUnique({ where: { id: ator.id }, select: { perfilAcessoId: true } });
-      if (meu?.perfilAcessoId === existente.id) return falha(403, "Não é possível alterar o próprio perfil de acesso.");
+      if (meu?.perfilAcessoId === existente.id) return falha(403, "O próprio perfil de acesso não pode ser alterado. Fale com outro administrador.");
       if (excede(ator, existente.permissoes)) return falha(403, "Este perfil tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
-      if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
+      if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "O perfil não pode ter mais acessos que o próprio usuário. Fale com o administrador.");
     }
     // Acesso e contador: virar Contador transforma em contador quem já usa o perfil. O limite (2 com acesso) vale
     // também por aqui, com a mesma trava do convite (dois pedidos ao mesmo tempo não passam juntos do limite)
@@ -184,7 +184,7 @@ const modelos: RegrasCadastro = {
   async criar(dados, ator) {
     const d = dados as { nome: string; regime: Regime; padrao: boolean; itens: unknown };
     if (await prisma.modeloEncargos.findFirst({ where: { empresaId: ator.empresaId, nome: d.nome }, select: { id: true } }))
-      return falha(409, "Já existe um modelo com esse nome.", "nome");
+      return falha(409, "Já existe um modelo com esse nome. Use outro nome.", "nome");
     const item = await prisma.$transaction(async (tx) => {
       // Um padrão por regime
       if (d.padrao) await tx.modeloEncargos.updateMany({ where: { empresaId: ator.empresaId, regime: d.regime }, data: { padrao: false } });
@@ -197,7 +197,7 @@ const modelos: RegrasCadastro = {
     const d = dados as { nome?: string; regime?: Regime; padrao?: boolean; itens?: unknown };
     if (d.nome !== undefined && d.nome !== existente.nome
       && await prisma.modeloEncargos.findFirst({ where: { empresaId, nome: d.nome, id: { not: existente.id } }, select: { id: true } }))
-      return falha(409, "Já existe um modelo com esse nome.", "nome");
+      return falha(409, "Já existe um modelo com esse nome. Use outro nome.", "nome");
     if (d.regime !== undefined && d.regime !== existente.regime && await prisma.colaboradorFolha.count({ where: { empresaId, modeloEncargosId: existente.id } }))
       return falha(409, "Modelo em uso por colaboradores: o tipo de contrato não pode mudar.");
     // Caçada PC5-2: quem não escolheu modelo usa o padrão do tipo dele e ficaria sem encargos (a mesma trava de inativar)
@@ -253,7 +253,7 @@ async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: A
   catch (e) { if (e instanceof ErroRefEmpresa) return falha(400, e.message); throw e; }
   if (perfilAcessoId === atual) return null;
   const perfil = await prisma.perfilAcesso.findUnique({ where: { id: perfilAcessoId }, select: { permissoes: true, tipo: true } });
-  if (excede(ator, perfil?.permissoes)) return falha(403, "Não é possível atribuir um perfil com acessos além dos do próprio usuário.");
+  if (excede(ator, perfil?.permissoes)) return falha(403, "O perfil escolhido tem mais acessos que o próprio usuário. Escolha outro ou fale com o administrador.");
   // Acesso e contador, PR 4: no máximo 2 contadores com acesso por empresa (lib/contador/acessos), também por aqui.
   // O login inativo não ocupa vaga: ganha o perfil e só a reativação (bloqueioAtivo) confere
   if (perfil?.tipo === "CONTADOR" && ocupaVaga && !(await haVagaDeContador(ator.empresaId, prisma, usuarioId ?? undefined)))
@@ -310,7 +310,7 @@ const usuarios: RegrasCadastro = {
     return { ok: true, item };
   },
   async bloqueioAtivo(u, ativo, ator) {
-    if (!ativo && u.id === ator.id) return "Não é possível inativar o próprio usuário.";
+    if (!ativo && u.id === ator.id) return "O próprio usuário não pode ser inativado. Fale com outro administrador.";
     if (!ativo && u.ativo && u.role === "ADMIN") {
       const admins = await prisma.usuario.count({ where: { empresaId: ator.empresaId, role: "ADMIN", ativo: true } });
       if (admins <= 1) return "É o último administrador ativo da empresa: inativá-lo deixaria a empresa sem administrador.";
@@ -353,14 +353,14 @@ const tiposEquipamento: RegrasCadastro = {
   async criar(dados, ator) {
     const d = dados as { nome: string; descricao: string | null; icone: string | null };
     const item = await criarUmPorVez("tipos-equipamento", ator.empresaId,
-      async (tx) => (await nomeTipoEmUso(ator.empresaId, d.nome, undefined, tx) ? "Já existe um tipo de equipamento com esse nome." : null),
+      async (tx) => (await nomeTipoEmUso(ator.empresaId, d.nome, undefined, tx) ? "Já existe um tipo de equipamento com esse nome. Use outro nome." : null),
       (tx) => tx.tipoEquipamentoCustom.create({ data: { empresaId: ator.empresaId, nome: d.nome, descricao: d.descricao, icone: d.icone, ativo: true } }));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
     const d = dados as { nome?: string; descricao?: string | null };
     if (d.nome !== undefined && d.nome.toLowerCase() !== String(existente.nome).toLowerCase() && await nomeTipoEmUso(ator.empresaId, d.nome, existente.id))
-      return falha(409, "Já existe um tipo de equipamento com esse nome.", "nome");
+      return falha(409, "Já existe um tipo de equipamento com esse nome. Use outro nome.", "nome");
     const item = await prisma.tipoEquipamentoCustom.update({ where: { id: existente.id }, data: d });
     // Formulários, modelo único: o nome do tipo vai no nome do checklist copiado
     if (d.nome !== undefined) await espelharChecklistDoTipo(prisma, ator.empresaId, existente.id);
@@ -681,7 +681,7 @@ function erroDoFormato(x: ExtrasProduto, d: Record<string, unknown>, ator: Ator)
   if (x.formato === "KIT") return falha(400, "O estoque de um kit é o dos produtos dele.", "quantidadeInicial");
   if (x.formato === "COM_VARIACAO") return falha(400, "Com variação, a quantidade é informada em cada variação.", "quantidadeInicial");
   if (d.controlaEstoque === false) return falha(400, "Produto que não controla estoque não recebe quantidade.", "quantidadeInicial");
-  if (!podeLancarEstoque(ator)) return falha(403, "Sem permissão para lançar a quantidade em estoque.", "quantidadeInicial");
+  if (!podeLancarEstoque(ator)) return falha(403, "Sem permissão para lançar a quantidade em estoque. Fale com o administrador.", "quantidadeInicial");
   return null;
 }
 
@@ -876,7 +876,7 @@ type LinhaMaterialEquip = Parameters<typeof montarMaterialEquipamento>[0][number
 
 /* ───────────────────────── Kits de produtos (E3.2) ───────────────────────── */
 const msgKit = (k: { nome: string; ativo: boolean }) =>
-  `Já existe o kit “${k.nome}”${k.ativo ? "" : " (inativo — reative-o em vez de cadastrar de novo)"}.`;
+  `Já existe o kit “${k.nome}”${k.ativo ? "" : " (inativo: reative em vez de cadastrar de novo)"}.`;
 
 /**
  * Kit: nome único na empresa; itens = produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica).
@@ -948,7 +948,7 @@ async function contaBancariaComNome(empresaId: string, nome: string, exceto?: st
   });
 }
 const msgContaBancaria = (c: { nome: string; ativo: boolean }) =>
-  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
+  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa: reative em vez de cadastrar de novo)"}.`;
 
 /**
  * O que vai para o banco: o nome do banco sai da lista pelo código (sem código, fica o texto que veio); a data do
@@ -1228,23 +1228,27 @@ const centrosCusto: RegrasCadastro = {
   // A lista conta receitas, despesas e contratos com o centro (na conta ou numa linha do rateio), cada um uma vez
   async enriquecer(itens, empresaId) {
     const ids = itens.map((i) => i.id);
-    const daConta = { empresaId, centroCustoId: { in: ids } };
-    const [receber, pagar, contratos, rateiosReceber, rateiosPagar] = await Promise.all([
-      prisma.contaReceber.groupBy({ by: ["centroCustoId"], where: { ...daConta, excluidaEm: null }, _count: { _all: true } }),
-      prisma.contaPagar.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
-      prisma.contrato.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
-      prisma.contaReceberRateioCentro.findMany({ where: { ...daConta, rateio: { contaReceber: { excluidaEm: null } } }, select: { centroCustoId: true, rateio: { select: { contaReceberId: true, contaReceber: { select: { centroCustoId: true } } } } } }),
-      prisma.contaPagarRateioCentro.findMany({ where: daConta, select: { centroCustoId: true, rateio: { select: { contaPagarId: true, contaPagar: { select: { centroCustoId: true } } } } } }),
-    ]);
-    const n = (xs: { centroCustoId: string | null; _count: { _all: number } }[], id: string) => xs.find((x) => x.centroCustoId === id)?._count._all ?? 0;
-    return itens.map((i) => {
-      const soNoRateio = (xs: { centroCustoId: string; conta: string; principal: string | null }[]) => new Set(xs.filter((x) => x.centroCustoId === i.id && x.principal !== i.id).map((x) => x.conta)).size;
-      return { ...i, uso: {
-        receitas: n(receber, i.id) + soNoRateio(rateiosReceber.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaReceberId, principal: x.rateio.contaReceber.centroCustoId }))),
-        despesas: n(pagar, i.id) + soNoRateio(rateiosPagar.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaPagarId, principal: x.rateio.contaPagar.centroCustoId }))),
-        contratos: n(contratos, i.id),
-      } };
-    });
+    if (!ids.length) return [];
+    // Contado no banco: com 5 anos de contas rateadas, trazer as linhas do rateio levava mais de 3 s
+    const usos = await prisma.$queryRaw<{ id: string; receitas: number; despesas: number; contratos: number }[]>`
+      WITH receitas AS (
+        SELECT centro_custo_id AS centro, id AS conta FROM contas_receber WHERE empresa_id = ${empresaId} AND excluida_em IS NULL AND centro_custo_id = ANY(${ids}::text[])
+        UNION
+        SELECT x.centro_custo_id, c.id FROM conta_receber_rateio_centros x JOIN conta_receber_rateios r ON r.id = x.rateio_id JOIN contas_receber c ON c.id = r.conta_receber_id
+         WHERE x.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND x.centro_custo_id = ANY(${ids}::text[])
+      ), despesas AS (
+        SELECT centro_custo_id AS centro, id AS conta FROM contas_pagar WHERE empresa_id = ${empresaId} AND centro_custo_id = ANY(${ids}::text[])
+        UNION
+        SELECT x.centro_custo_id, r.conta_pagar_id FROM conta_pagar_rateio_centros x JOIN conta_pagar_rateios r ON r.id = x.rateio_id
+         WHERE x.empresa_id = ${empresaId} AND x.centro_custo_id = ANY(${ids}::text[])
+      )
+      SELECT i.id, coalesce(r.n, 0)::int AS receitas, coalesce(d.n, 0)::int AS despesas, coalesce(k.n, 0)::int AS contratos
+        FROM unnest(${ids}::text[]) AS i(id)
+        LEFT JOIN (SELECT centro, count(*) AS n FROM receitas GROUP BY 1) r ON r.centro = i.id
+        LEFT JOIN (SELECT centro, count(*) AS n FROM despesas GROUP BY 1) d ON d.centro = i.id
+        LEFT JOIN (SELECT centro_custo_id AS centro, count(*) AS n FROM contratos WHERE empresa_id = ${empresaId} AND centro_custo_id = ANY(${ids}::text[]) GROUP BY 1) k ON k.centro = i.id`;
+    const porId = new Map(usos.map(({ id, ...uso }) => [id, uso]));
+    return itens.map((i) => ({ ...i, uso: porId.get(i.id)! }));
   },
   async criar(dados, ator) {
     const dup = await centroComNome(ator.empresaId, String(dados.nome));

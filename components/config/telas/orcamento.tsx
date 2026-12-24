@@ -1,8 +1,11 @@
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrcamentoPadroesClient } from "@/components/config/orcamento-padroes-client";
+import { ContratoAvisoConfig } from "@/components/config/contrato-aviso-config";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { PrecoCustoConfig } from "@/components/config/preco-custo-config";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { lerConfigPreco } from "@/lib/ia/orcamento/preco-server";
@@ -11,6 +14,8 @@ import { lerConfigPreco } from "@/lib/ia/orcamento/preco-server";
 export async function TelaOrcamento() {
   const session = await auth();
   const u = session!.user!;
+  // O aviso do fim da vigência (rota própria: /api/configuracoes/contratos), só com o módulo Contratos ligado
+  const avisoContrato = (await temModulo(u.empresaId, "contratos")) ? await diasAvisoContratoDaEmpresa(u.empresaId) : null;
   const cfg = await prisma.configuracao.upsert({
     where: { empresaId: u.empresaId },
     create: { empresaId: u.empresaId },
@@ -24,8 +29,8 @@ export async function TelaOrcamento() {
       issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     },
   });
-  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra
-  const precoCusto = usuarioVeCustoDeCompra(u) ? await lerConfigPreco(u.empresaId) : null;
+  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra, e só com a Frivo IA ligada (nada mais o lê)
+  const precoCusto = usuarioVeCustoDeCompra(u) && (await temModulo(u.empresaId, "frivoIa")) ? await lerConfigPreco(u.empresaId) : null;
   return (
     <div >
       <PageHeader
@@ -35,6 +40,7 @@ export async function TelaOrcamento() {
         backHref="/configuracoes/operacionais"
       />
       <OrcamentoPadroesClient inicial={{ ...cfg, issAliquota: Number(cfg.issAliquota ?? 0) }} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
+      {avisoContrato !== null && <ContratoAvisoConfig inicial={avisoContrato} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
       {precoCusto && <PrecoCustoConfig inicial={precoCusto} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
     </div>
   );

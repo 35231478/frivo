@@ -14,6 +14,10 @@ import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 import { SELECT_COMECOU } from "@/lib/os/comecou";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
@@ -86,7 +90,7 @@ export async function GET(req: NextRequest) {
   const dataArquivo = chaveHojeBR();
 
   await registrarExportacao(session.user!, "Ordens de serviço", { linhas: linhas.length, formato: "csv" });
-  return new Response(csv, {
+  return new Response(corpoDoTexto(csv), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="ordens-servico-${dataArquivo}.csv"`,

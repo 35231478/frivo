@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, ImagePlus, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
@@ -108,7 +109,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
         gravou ||= ok || !!d.salvas;
         if (!ok) {
           if (d.pergunta) setErros({ [d.pergunta]: d.erro });
-          toast(d.erro ?? "Não foi possível salvar as respostas.", "erro");
+          toast(d.erro ?? "Não foi possível salvar as respostas. Tente de novo.", "erro");
           if (gravou) await onGravou();
           return;
         }
@@ -138,7 +139,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
         const imagem = await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade).then((r) => r.imagem, () => null);
         if (!imagem) { toast("Não foi possível ler a foto. Envie outra.", "erro"); break; }
         const { ok, d } = await chamar(`/api/ordens/${osId}/atividades/${f.atividade.id}/execucao/equipamentos/${f.equipamentoId}/fotos`, "POST", { dataUrl: imagem.dataUrl, itemId });
-        if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto.", "erro"); break; }
+        if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto. Tente de novo.", "erro"); break; }
         n++;
       }
       if (n) { await onGravou(); toast(n === 1 ? "Foto salva." : `${n} fotos salvas.`); }
@@ -162,14 +163,21 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
     <>
       <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-surface-border bg-white lg:sticky lg:top-0 lg:z-10 lg:rounded-tr-card">
         <h2 className="text-lg font-semibold text-ink flex-1 min-w-[10rem]" data-titulo-respostas>{`Respostas (${perguntas.length})`}</h2>
-        <label className="flex items-center gap-1 text-sm text-ink-muted">
-          Visibilidade:
-          <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
-            aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
-            <option value="publico">Público</option>
-            <option value="privado">Privado</option>
-          </select>
-        </label>
+        {f.interno ? (
+          <span className="flex items-center gap-1 text-sm text-ink-muted" data-visibilidade-interno>
+            Visibilidade: <span className="font-semibold text-ink">Interno</span>
+            <Dica rotulo="Visibilidade" texto="O formulário é interno e não sai para o cliente. A opção fica em Configurações › Formulários." />
+          </span>
+        ) : (
+          <label className="flex items-center gap-1 text-sm text-ink-muted">
+            Visibilidade:
+            <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
+              aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
+              <option value="publico">Público</option>
+              <option value="privado">Privado</option>
+            </select>
+          </label>
+        )}
         {podeEditar && (
           <>
             <Button variant="outline" size="sm" onClick={() => void arquivar()} loading={ocupado === "arquivar"} data-arquivar-formulario>
@@ -261,10 +269,14 @@ function Resposta({ p, r, edita, avaliado, onMudar, onAbrir }: {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={p.arquivo} alt={p.texto} className="max-h-40 rounded-lg border border-surface-border bg-white" />
       ) : (
+        <>
         <p className={cn("rounded-lg border border-surface-border px-3 py-2 text-sm max-w-md whitespace-pre-wrap", p.resposta ? "text-ink" : "text-ink-subtle", p.alerta && "border-atencao text-atencao")} data-resposta>
           {p.resposta ?? "Sem resposta"}
           {edita && e?.de === "item" && e.calculada && <span className="block text-xs text-ink-muted">Calculado pelas outras medições.</span>}
         </p>
+        {/* A borda de alerta sozinha não dizia o motivo: a faixa aparece também na resposta só leitura */}
+        {e?.de === "item" && e.esperado && <p className={cn("text-xs", p.alerta ? "font-semibold text-atencao-texto" : "text-ink-muted")} data-esperado>{e.esperado}</p>}
+        </>
       )}
       {observa ? (
         <label className="block space-y-1">

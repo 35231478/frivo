@@ -30,10 +30,10 @@ export async function planoEditavel(id: string, empresaId: string): Promise<{ pm
 /** Tipo de OS e tipo de equipamento da empresa; equipamento que está NESTE plano; início dentro da validade. */
 export async function validarItem(pmoc: PlanoDoItem, empresaId: string, d: ItemCronogramaInput): Promise<string | null> {
   const tipoOs = await prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { ativo: true } });
-  if (!tipoOs) return "Tipo de OS inválido.";
+  if (!tipoOs) return "Tipo de OS inválido. Escolha outro.";
   if (!tipoOs.ativo) return "Este tipo de OS está inativo. Escolha outro.";
   if (d.tipoEquipamentoId && !(await prisma.tipoEquipamentoCustom.findFirst({ where: { id: d.tipoEquipamentoId, empresaId }, select: { id: true } })))
-    return "Tipo de equipamento inválido.";
+    return "Tipo de equipamento inválido. Escolha outro.";
   if (d.equipamentoId && !(await prisma.pmocEquipamento.findFirst({ where: { pmocId: pmoc.id, equipamentoId: d.equipamentoId }, select: { id: true } })))
     return "Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC.";
   if (d.dataInicio > dataISO(pmoc.dataExpiracao)!) return "A data de início é depois da expiração do plano.";

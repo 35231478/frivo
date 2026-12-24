@@ -9,6 +9,7 @@ import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { reavaliarDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { StatusOrcamento, TipoOrcamento } from "@prisma/client";
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
     });
     if (validas !== data.ordensServicoIds.length) {
       return NextResponse.json(
-        { erro: "Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente" },
+        { erro: "Há ordem de serviço de outro cliente. Confira as escolhidas." },
         { status: 400 }
       );
     }
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
     ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
     : null;
   if (data.osOrigemId && !osOrigem) {
-    return NextResponse.json({ erro: "A OS de origem é inválida ou não pertence a este cliente" }, { status: 400 });
+    return NextResponse.json({ erro: "A OS de origem é de outro cliente. Escolha outra." }, { status: 400 });
   }
   // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
   const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];
@@ -163,34 +164,42 @@ export async function POST(req: NextRequest) {
 
   const tokenPublico = crypto.randomUUID();
   // Campo que não veio = padrão de Configurações (validade, garantias, não incluso, normas, RT padrão)
-  const padroes = await padroesOrcamento(empresaId);
-  const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
-    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto, data.unidadeId)
-    : null;
-  // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
-  const unidadeId = osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null;
-  // ISS (17/12, item 4): a alíquota da regra de incidência HOJE (município do prestador; o local só na exceção de
-  // Dados fiscais), para o local do orçamento, fica congelada nele
-  const iss = await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId });
+  const comErro = <T,>(p: Promise<T>) => p.then((v) => ({ v }), (e: unknown) => ({ e }));
+  // Leituras que não dependem uma da outra saem juntas; as recusas seguem na ordem de sempre
+  const [padroes, { sugerido, unidadeId, iss }, artLida, nome] = await Promise.all([
+    padroesOrcamento(empresaId),
+    (async () => {
+      const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
+        ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto, data.unidadeId)
+        : null;
+      // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
+      const unidadeId = osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null;
+      // ISS (17/12, item 4): a alíquota da regra de incidência HOJE (município do prestador; o local só na exceção de
+      // Dados fiscais), para o local do orçamento, fica congelada nele
+      return { sugerido, unidadeId, iss: await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId }) };
+    })(),
+    // Anotações 01/12 (D): a ART do cadastro do cliente; com ela, o número é o dela (espelho)
+    comErro(artDoCliente(prisma, empresaId, data.clienteId, data.artId)),
+    // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
+    nomeDoOrcamento(empresaId, { ...data, ordensServicoIds: osDoContexto }),
+  ]);
   // "Orçamento E2": a regra de cobrança dos materiais é a da EMPRESA hoje, congelada no orçamento (o navegador não escolhe)
   const frete = data.tipo === "PROPOSTA_CONTRATO" ? 0 : data.frete ?? 0;
   const valores = montarValoresOrcamento(data, iss.aliquota, padroes.cobrancaMateriais, frete > 0 ? [linhaDoFrete(frete)] : []);
-  // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
-  await fixarCustosDosMateriais(empresaId, null, valores.servicos);
-  // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
-  const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDoOrcamentoParaTrava(valores), motivo: data.motivoPrecoTabela });
+  const [trava] = await Promise.all([
+    // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
+    verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDoOrcamentoParaTrava(valores), motivo: data.motivoPrecoTabela }),
+    // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
+    fixarCustosDosMateriais(empresaId, null, valores.servicos),
+  ]);
   // Falta (ou é curto) o motivo: o erro mora no campo do motivo; sem a permissão, vai para a faixa
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true, ...(trava.veredito.status === 400 ? { campos: { motivoPrecoTabela: trava.veredito.erro } } : {}) }, { status: trava.veredito.status });
-  // Anotações 01/12 (D): a ART do cadastro do cliente; com ela, o número é o dela (espelho)
-  let artDoOrc: { id: string; numero: string } | null;
-  try { artDoOrc = await artDoCliente(prisma, empresaId, data.clienteId, data.artId); }
-  catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
+  if ("e" in artLida) { if (artLida.e instanceof ErroArt) return erroNoCampo("artId", artLida.e.message, artLida.e.status); throw artLida.e; }
+  const artDoOrc = artLida.v;
   const comArt = { ...data, artId: artDoOrc?.id ?? null, artNumero: artDoOrc ? artDoOrc.numero : data.artNumero };
   const proposta = montarCamposProposta(
     comArt.responsavelTecnicoId === undefined ? { ...comArt, responsavelTecnicoId: padroes.responsavelTecnicoId } : comArt,
   );
-  // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
-  const nome = await nomeDoOrcamento(empresaId, { ...data, ordensServicoIds: osDoContexto });
   // A34: as ocorrências do painel (só os tipos que a pessoa trata). Comissão por indicação ligada: o vendedor nasce =
   // o técnico que indicou todas (o login dele); senão, quem criou
   const tiposOcorrencia = data.ocorrenciaIds?.length ? tiposQuePodeTratar(session.user!.permissoes as Permissoes, session.user!.role) : [];
@@ -259,7 +268,9 @@ export async function POST(req: NextRequest) {
         await registrarEvento({ empresaId, orcamentoId: copiaDe.id, tipo: "COPIADO", usuarioId, detalhe: `Copiado para o ${criado.codigo}` }, tx);
       }
       if (retornoId) await confirmarRetorno(empresaId, retornoId, { orcamentoId: criado.id, clienteId: criado.clienteId }, session.user!.name ?? "Usuário", tx);
-      return criado;
+      // Acima do limite de desconto de quem cria, nasce aguardando aprovação
+      const desconto = await reavaliarDesconto(tx, { empresaId, orcamentoId: criado.id, quem: { id: usuarioId, role: session.user!.role }, antes: null });
+      return desconto.atualizadoEm ? tx.orcamento.findUniqueOrThrow({ where: { id: criado.id } }) : criado;
   });
   } catch (e) {
     if (e instanceof NumeroEmUso) return erroNoCampo("codigo", e.message, 409);

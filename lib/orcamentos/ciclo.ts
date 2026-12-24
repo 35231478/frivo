@@ -10,7 +10,8 @@
  * Assim nada do que já filtra por ENVIADO (lembretes, aprovação, ações em massa) muda, e "Vencido"
  * é sempre exato (não depende de uma rotina rodar).
  */
-import { diaCivilPassou } from "@/lib/fuso";
+import { diaCivilPassou, inicioHojeBR } from "@/lib/fuso";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 export type EtapaCiclo =
   | "RASCUNHO" | "ENVIADO" | "VISUALIZADO" | "APROVADO" | "RECUSADO" | "EXPIRADO" | "CANCELADO" | "CONVERTIDO";
@@ -92,12 +93,14 @@ export const msgEnvioVencido = (status: string) => (status === "RASCUNHO" ? MSG_
 
 /**
  * Por que a proposta não pode ser enviada agora (null = pode): encerrado (aprovado, cancelado,
- * convertido) ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra. A venda aprovada
+ * convertido), desconto à espera de aprovação ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra. A venda aprovada
  * (com a data da venda) vai ao cliente como pedido de venda, sem mudar de situação.
  */
-export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null }, agora: Date = new Date()): string | null {
+export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null; descontoAprovacao?: string | null }, agora: Date = new Date()): string | null {
   if (o.status === "APROVADO" && o.dataVenda) return null;
   if (o.status === "APROVADO" || o.status === "CANCELADO" || o.status === "CONVERTIDA") return MSG_ENVIO_ENCERRADO;
+  const desconto = travaDoDesconto(o);
+  if (desconto) return desconto;
   if (diaCivilPassou(o.validadeEm ?? null, agora)) return msgEnvioVencido(o.status);
   return null;
 }
@@ -177,6 +180,16 @@ export const DIAS_ORCAMENTO_VENCENDO_PADRAO = 3;
 
 /** O valor do filtro na URL da lista de orçamentos (`?validade=vencendo`) */
 export const FILTRO_VENCENDO = "vencendo";
+
+/**
+ * `?semResposta=7` na lista (24/12): enviados há 7 ou 15 dias ou mais que o cliente ainda não respondeu, inclusive os que
+ * venceram nesse meio-tempo. Conta em dias do calendário de Brasília, desde o último envio.
+ */
+export const PRAZOS_SEM_RESPOSTA = [7, 15] as const;
+export type PrazoSemResposta = (typeof PRAZOS_SEM_RESPOSTA)[number];
+export const lerSemResposta = (v: string | null | undefined): PrazoSemResposta | null => PRAZOS_SEM_RESPOSTA.find((d) => String(d) === v) ?? null;
+export const hrefSemResposta = (dias: PrazoSemResposta) => `/orcamentos?semResposta=${dias}&periodo=todos`;
+export const whereSemResposta = (dias: PrazoSemResposta, agora: Date) => ({ status: "ENVIADO" as const, enviadoEm: { lt: inicioHojeBR(agora, 1 - dias) } });
 
 /** `?faturar=1` na lista de orçamentos: os aprovados ainda sem fatura (o "A faturar" do Painel financeiro) */
 export const FILTRO_A_FATURAR = "1";
@@ -274,6 +287,11 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Leva G: preço que veio da tabela do cliente alterado por quem tem a permissão, com o motivo no detalhe
   PRECO_TABELA: "Preço de tabela alterado",
   VENDEDOR: "Vendedor trocado",
+  // Limite de desconto do perfil (lib/orcamentos/aprovacao-desconto)
+  DESCONTO_PEDIDO: "Desconto enviado para aprovação",
+  DESCONTO_APROVADO: "Desconto aprovado",
+  DESCONTO_RECUSADO: "Desconto recusado",
+  DESCONTO_LIBERADO: "Desconto voltou ao limite",
   // Venda aprovada editada (sem nota e sem recebimento) e orçamento aprovado que virou venda
   VENDA_EDITADA: "Venda editada",
   VENDA_CRIADA: "Venda criada",

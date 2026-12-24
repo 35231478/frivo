@@ -2,15 +2,17 @@
  * Frivo IA, Fase 6: a ROTINA do nível 3 ("Fazer e avisar"). Hoje só um tipo chega ao 3: gerar as OS do PMOC, pelo
  * mesmo "criar" que roda ao salvar o cronograma (só cria o que falta; nunca muda data nem cancela). Para cada empresa
  * com o tipo no nível 3:
- *  - o módulo Frivo IA tem de estar ligado;
+ *  - os módulos Frivo IA e PMOC têm de estar ligados;
  *  - roda em nome de quem pôs o nível 3, que tem de continuar ativo na empresa e com "PMOC › Editar";
  *  - o que fez fica em ia_uso (origem "ia_automatica"), e aparece em Sua semana como feito pela rotina.
  * Dinheiro, nota, boleto e mensagem ao cliente nunca passam por aqui (o teto deles é 2, no código e no banco).
  */
+import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo, ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { empresasNoNivel } from "@/lib/ia/autonomia-server";
 import { carregarCronograma, executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
@@ -25,11 +27,14 @@ export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { 
 export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRotinaIA> {
   const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [] };
   const noNivel = await empresasNoNivel("gerar_os_pmoc", 3);
-  const ativas = new Set(await soAtivas(noNivel.map((e) => e.empresaId)));
+  const ativas = new Set(await soEmUso(noNivel.map((e) => e.empresaId)));
   for (const { empresaId, atualizadoPor } of noNivel) {
-    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa" }); continue; }
+    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa ou em somente leitura" }); continue; }
     try {
       if (!(await temModulo(empresaId, MODULO_IA))) { resumo.puladas.push({ empresaId, motivo: "módulo desligado" }); continue; }
+      // PMOC desligado em Configurações › Módulos: nada de OS nova do plano
+      if (!(await temModulo(empresaId, "pmoc"))) { resumo.puladas.push({ empresaId, motivo: "PMOC desligado" }); continue; }
+      if (!temTempo()) { ficouParaDepois(); continue; }
       const u = atualizadoPor ? await prisma.usuario.findFirst({
         where: { id: atualizadoPor, empresaId, ativo: true },
         select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true, tipo: true } } },
@@ -43,7 +48,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
       const feitos: string[] = [];
       let criadas = 0;
       const inicio = Date.now();
-      for (const p of planos) {
+      for (const p of enquantoDerTempo(planos)) {
         const c = await carregarCronograma(prisma, p.id, empresaId);
         if (!c) continue;
         const plano = planejarCronograma(c.estado, agora);
@@ -53,6 +58,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
         criadas += r.criadas.length;
         feitos.push(`${p.nome}: ${r.criadas.length}`);
       }
+      await acertoNaRotina(empresaId);
       if (!feitos.length) continue;
       resumo.criadas += criadas;
       await prisma.iaUso.create({
@@ -65,6 +71,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
     } catch (e) {
       console.error("[frivo-ia] rotina do nível 3 falhou na empresa", empresaId, e);
       resumo.puladas.push({ empresaId, motivo: "erro" });
+      await falhaNaRotina(empresaId, e);
     }
   }
   return resumo;

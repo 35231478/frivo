@@ -11,7 +11,7 @@ export function CopiarCodigo({ texto, rotulo = "Copiar" }: { texto: string; rotu
   }
   return (
     <button type="button" onClick={copiar} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 shrink-0" data-copiar={rotulo}>
-      {copiado ? <Check className="w-3.5 h-3.5 text-success-600" /> : <Copy className="w-3.5 h-3.5" />} {copiado ? "Copiado!" : rotulo}
+      {copiado ? <Check className="w-3.5 h-3.5 text-success-600" /> : <Copy className="w-3.5 h-3.5" />} {copiado ? "Copiado" : rotulo}
     </button>
   );
 }

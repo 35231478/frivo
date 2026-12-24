@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
   // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar
@@ -149,7 +149,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
   // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar
@@ -203,7 +203,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
   // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar

@@ -20,6 +20,13 @@ describe("o aviso na ficha", () => {
     expect(html([os(1)])).toContain('href="/ordens/o1"');
     expect(texto(html([1, 2, 3, 4, 5, 6, 7].map(os)))).toMatch(/^7 OS marcadas com este veículo\. .* OS-5 \(28\/12\) e mais 2$/);
   });
+  it("com o botão que passa as de hoje em diante de uma vez, só as atrasadas e as sem data pedem a OS (#2181)", () => {
+    const antes = { osId: "a", numero: "OS-A", dia: "2020-01-02" }, depois = { osId: "d", numero: "OS-D", dia: "2099-01-02" };
+    const frase = (...l: (typeof antes)[]) => texto(renderToStaticMarkup(createElement(AvisoOsMarcadas, { ordens: l, passaJunto: true })));
+    expect(frase(antes, depois)).toMatch(/^2 OS marcadas com este veículo\. Em 1 atrasada ou sem data, troque o veículo na OS\./);
+    expect(frase(depois)).toMatch(/^1 OS marcada com este veículo\. OS-D/);
+    expect(frase(antes)).toMatch(/^1 OS marcada com este veículo\. Troque o veículo na OS\./);
+  });
 });
 
 describe.skipIf(!URL_PG)("as OS marcadas do veículo (PostgreSQL real)", () => {
@@ -61,5 +68,19 @@ describe.skipIf(!URL_PG)("as OS marcadas do veículo (PostgreSQL real)", () => {
     const { impactoVeiculo } = await import("@/lib/inativacao-server");
     expect((await impactoVeiculo("v1", "e1"))!.avisos).toContain("3 OS marcadas continuam com este veículo: troque o veículo na OS.");
     expect((await impactoVeiculo("v2", "e1"))!.avisos).toContain("1 OS marcada continua com este veículo: troque o veículo na OS.");
+  });
+
+  it("vendido: inativar diz quais contas a pagar do veículo continuam em aberto", async () => {
+    const { impactoVeiculo } = await import("@/lib/inativacao-server");
+    const conta = (id: string, status: string, empresaId = "e1") => db.contaPagar.create({
+      data: { id, empresaId, numero: `CP-${id}`, descricao: "Seguro", fornecedor: "Seguro", valorTotal: 2400, saldoRestante: 2400, dataVencimento: new Date("2027-01-20"), status: status as any },
+    });
+    for (const [id, status] of [["1", "PENDENTE"], ["2", "PAGO_TOTAL"], ["3", "CANCELADO"], ["4", "PAGO_PARCIAL"]]) await conta(id, status);
+    await db.veiculoDocumento.createMany({ data: ["1", "2", "3"].map((c) => ({ veiculoId: "v2", tipo: "SEGURO" as const, nome: "Apólice", contaPagarId: c })) });
+    const frase = async (v: string) => (await impactoVeiculo(v, "e1"))!.avisos.filter((a) => a.includes("Financeiro"));
+    expect(await frase("v2")).toEqual(["1 conta a pagar deste veículo continua em aberto no Financeiro: CP-1."]);
+    await db.veiculoManutencao.create({ data: { veiculoId: "v2", descricao: "Embreagem", dataRealizacao: new Date("2026-12-10"), contaPagarId: "4" } });
+    expect(await frase("v2")).toEqual(["2 contas a pagar deste veículo continuam em aberto no Financeiro: CP-1, CP-4."]);
+    expect(await frase("v1")).toEqual([]);
   });
 });

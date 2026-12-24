@@ -187,14 +187,12 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
 }
 export type DadosCentral = Awaited<ReturnType<typeof carregarCentral>>;
 
-/** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor */
-const MAX_LINHAS_CSV = 20_000;
 export const COLUNAS_CSV_NOTAS = ["Data", "Número", "RPS", "Venda", "Negociação", "Cliente", "CPF/CNPJ", "Valor", "Situação", "Ambiente", "Motivo"] as const;
 
 /** "Exportar" da central: as notas do FILTRO da tela (período, busca, situação, ambiente), na ordem dela, em CSV */
 export async function csvDasNotas(empresaId: string, sp: ParamsUrl, agora = new Date()): Promise<string> {
   const f = lerFiltros(sp, agora);
-  const ids = (await idsOrdenados(empresaId, f)).slice(0, MAX_LINHAS_CSV);
+  const ids = await idsOrdenados(empresaId, f);
   let csv = BOM + linhaCsv(COLUNAS_CSV_NOTAS);
   for (let i = 0; i < ids.length; i += 1000) {
     for (const n of await linhasNaOrdem(empresaId, ids.slice(i, i + 1000))) {

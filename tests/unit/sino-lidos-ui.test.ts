@@ -84,6 +84,14 @@ describe("sino: o toque marca como lido", () => {
     expect(gravacoes().map((g) => [g.campo, g.assinatura])).toEqual([["osSemTecnico", "3:os1"], ["prazosVencidos", "2:"]]);
   });
 
+  it("Esc fecha o sino e devolve o foco ao botão dele", async () => {
+    await sino({ osSemTecnico: 1, osSemTecnicoId: "os1", total: 1, totalGeral: 1 });
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect($("[data-sino-menu]")).toBeNull();
+    expect($("[data-aba-sino]")).toBeNull();
+    expect(document.activeElement).toBe(botaoSino());
+  });
+
   it("o que o servidor já deu por lido chega apagado e fora do número; aviso zerado não grava nada", async () => {
     await sino({ pedidosPendentes: 4, chamadosPortal: 1, total: 1, totalGeral: 5, lidos: ["pedidosPendentes"] });
     expect(numero()).toBe("1");
@@ -104,7 +112,7 @@ describe("sino: o toque marca como lido", () => {
     // a resposta traz dezenas de campos com 0 (como em produção) e três com algo
     await sino({ pedidosPendentes: 2, prazosVencidos: 1, checklistsComAlertas: 3, osAtrasadas: 0, total: 6, totalGeral: 6 });
     const rotulos = $$("[data-sino-menu] a[data-sino-item]").map((a) => txt(a));
-    expect(rotulos).toEqual(["Etapas com prazo vencidas1", "Compras pendentes2", "Checklists com alertas3"]);
+    expect(rotulos).toEqual(["Etapas com prazo vencidas1", "Compras pendentes2", "Veículos com avaria3"]);
     expect(txt($("[data-sino-menu]"))).not.toMatch(/Etapas vencendo hoje|Checklists pendentes|OS atrasadas|Boletos pagos hoje|Veículos em manutenção/);
     expect($("[data-sino-nada]")).toBeNull();
   });

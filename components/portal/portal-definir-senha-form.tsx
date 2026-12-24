@@ -32,7 +32,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, podePedirConvite, convite, 
     try {
       const r = await fetch("/api/portal/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha. Tente de novo."); return; }
       if (email) try { sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email); } catch { /* sem armazenamento */ }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);
@@ -62,7 +62,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, podePedirConvite, convite, 
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-5" noValidate>
       <div>
         {/* O gerenciador de senhas do aparelho guarda a senha com o e-mail certo */}
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}

@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!clienteId || !(await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } })))
     return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   if (unidadeId && !(await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } })))
-    return NextResponse.json({ erro: "Endereço não encontrado para este cliente." }, { status: 404 });
+    return NextResponse.json({ erro: "Endereço não encontrado para este cliente. Atualize a página." }, { status: 404 });
 
   const r = await contratoDoChamado(empresaId, clienteId, unidadeId);
   return NextResponse.json({ modo: r.modo, contratoId: r.contratoId, opcoes: r.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) });

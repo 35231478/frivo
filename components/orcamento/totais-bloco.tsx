@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { formatarMoeda, cn } from "@/lib/utils";
-import type { TipoDesconto } from "@prisma/client";
 import { ChevronDown } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { FormField, FormSection } from "@/components/ui/form-field";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
 import type { Desconto } from "@/lib/orcamentos/desconto-unico";
-import { lerNumeroBR } from "@/components/orcamento/itens-tabela";
+import { EntradaDesconto, textoDesconto } from "@/components/orcamento/entrada-desconto";
 
 export type { Desconto } from "@/lib/orcamentos/desconto-unico";
 
@@ -19,6 +18,8 @@ interface TotaisBlocoProps {
   /** O desconto da venda inteira; null = registro antigo com um desconto em cada grupo (vale como está até digitar outro) */
   desconto: Desconto | null;
   onDesconto: (d: Desconto) => void;
+  /** A soma dos descontos dos pavimentos, em R$ (já dentro do desconto total) */
+  descontoPavimentos?: number;
   /** Com o campo de frete (venda ou orçamento com produto) */
   frete?: { valor: number; onChange: (v: number) => void };
   /** Alíquota de hoje pela regra da cidade (edição): quando difere da congelada neste orçamento, oferece atualizar */
@@ -30,6 +31,8 @@ interface TotaisBlocoProps {
   rotuloTotal?: string;
   /** Custo e margem (só para quem tem "Orçamentos › Ver custo e margem") */
   margem?: React.ReactNode;
+  /** Acima do limite de desconto do perfil: o que acontece ao salvar */
+  aviso?: React.ReactNode;
 }
 
 const pct = (v: number) => `${String(v).replace(".", ",")}%`;
@@ -40,7 +43,7 @@ const pct = (v: number) => `${String(v).replace(".", ",")}%`;
  * interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
-  totais: t, desconto, onDesconto, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
+  totais: t, desconto, onDesconto, descontoPavimentos = 0, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem, aviso,
 }: TotaisBlocoProps) {
   const [aberta, setAberta] = useState(false);
   const idConta = useId();
@@ -59,6 +62,12 @@ export function TotaisBloco({
             </div>
           )}
         </div>
+        {aviso}
+        {descontoPavimentos > 0 && (
+          <p className="text-xs text-ink-muted" data-desconto-dos-pavimentos>
+            Pavimentos com desconto de {formatarMoeda(descontoPavimentos)}. O desconto da venda vale sobre o restante.
+          </p>
+        )}
         {!desconto && (
           <p className="text-xs text-ink-muted" data-descontos-diferentes>
             Serviços com desconto de {formatarMoeda(t.descontoServicos)} e produtos de {formatarMoeda(t.descontoProdutos)}. Um novo desconto vale para os dois.
@@ -142,47 +151,14 @@ function Parte({ rotulo, valor, sinal, dado, perda, total }: { rotulo: string; v
   );
 }
 
-/** O número do desconto como se escreve: 1.250,50 em R$; no percentual, só as casas que tem (12,5) */
-const textoDesconto = (v: number, tipo: TipoDesconto = "VALOR") =>
-  (!v ? "" : v.toLocaleString("pt-BR", tipo === "PERCENTUAL" ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-
 /** O desconto da venda inteira: R$ ou %, e o número. Em branco sem desconto (ou com um desconto em cada grupo) */
 function CampoDesconto({ valor, onChange }: { valor: Desconto | null; onChange: (d: Desconto) => void }) {
   const estado: Desconto = valor ?? { valor: 0, tipo: "VALOR" };
-  const [texto, setTexto] = useState(textoDesconto(estado.valor, estado.tipo));
-  const focado = useRef(false);
-  useEffect(() => { if (!focado.current) setTexto(textoDesconto(estado.valor, estado.tipo)); }, [estado.valor, estado.tipo]);
   const limitado = estado.tipo === "PERCENTUAL" && estado.valor > 100;
   return (
     <div className="w-full sm:w-56" data-desconto-venda>
       <FormField label="Desconto" name="descontoServicos" valor={estado.valor} dica="Vale para a venda inteira, serviços e produtos.">
-        <div className="flex">
-          <div className="flex shrink-0 overflow-hidden rounded-l-lg border border-r-0 border-surface-border bg-white" role="group" aria-label="Tipo do desconto">
-            {(["VALOR", "PERCENTUAL"] as TipoDesconto[]).map((tipo) => (
-              <button key={tipo} type="button" aria-pressed={estado.tipo === tipo} onClick={() => onChange({ ...estado, tipo })} data-desconto-tipo={tipo}
-                className={cn("w-10 text-xs font-semibold transition-colors", tipo === "PERCENTUAL" && "border-l border-surface-border",
-                  estado.tipo === tipo ? "bg-acento text-white" : "text-ink-muted hover:bg-surface-alt")}>
-                {tipo === "VALOR" ? "R$" : "%"}
-              </button>
-            ))}
-          </div>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={texto}
-            placeholder={estado.tipo === "PERCENTUAL" ? "0" : "0,00"}
-            aria-label="Desconto"
-            onFocus={() => { focado.current = true; }}
-            onBlur={() => { focado.current = false; setTexto(textoDesconto(estado.valor, estado.tipo)); }}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d.,]/g, "");
-              setTexto(v);
-              onChange({ ...estado, valor: Math.max(0, lerNumeroBR(v)) });
-            }}
-            data-desconto-valor
-            className="h-10 w-full min-w-0 rounded-r-lg border border-surface-border bg-white px-3 text-right text-sm text-ink tabular-nums focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
-          />
-        </div>
+        <EntradaDesconto valor={estado} onChange={onChange} />
       </FormField>
       {limitado && <p className="mt-1 text-xs text-atencao-texto">O desconto vai até 100%.</p>}
     </div>

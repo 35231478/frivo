@@ -24,8 +24,8 @@ const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 
 const DICA: Record<ModoNaFolha, string> = {
   // g3-43: curto, sem o caminho das telas do escritório
-  CONFERENCIA: "Vale na hora, também sem sinal; o escritório confere. Unidade, PMOC, contrato e QR: só o escritório.",
-  SUGERE: "Vai como sugestão; o escritório aplica. Unidade, PMOC, contrato e QR: só o escritório.",
+  CONFERENCIA: "Vale na hora, também sem sinal; o escritório confere. Local, PMOC, contrato e QR: só o escritório.",
+  SUGERE: "Vai como sugestão; o escritório aplica. Local, PMOC, contrato e QR: só o escritório.",
 };
 
 /** Os valores do formulário (a capacidade separada em número e unidade, como no cadastro em campo) */

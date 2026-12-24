@@ -195,6 +195,32 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("Emitir boletos: diz quantas são de cliente que paga por Pix, antes e depois; o pedido ao banco continua igual", async () => {
+    respostas["POST /api/contas-receber/lote/boletos"] = { status: 200, corpo: {
+      feitas: [{ id: "cr1", numero: "CR-1", detalhe: "vence 20/11/2026" }, { id: "cr5", numero: "CR-5", detalhe: "vence 20/11/2026" }], ignoradas: [{ id: "cr4", numero: "CR-4", motivo: "Já existe um boleto emitido para esta conta." }], total: 0 } };
+    // A CR-4 também é por Pix, mas já tem boleto e fica de fora: não entra na conta
+    await tela({ contas: contas.map((c) => (["cr4", "cr5"].includes(c.id) ? { ...c, formaPagamento: "PIX" } : c.id === "cr1" ? { ...c, formaPagamento: "BOLETO" } : c)) });
+    await marcar(["cr1", "cr4", "cr5"]);
+    await abrirAcao("boletos");
+    expect(txt($("[data-resumo-lote] [data-por-pix] > p"))).toBe("1 das 2 é de cliente que paga por Pix. O boleto sai mesmo assim. Para deixar de fora, desmarque na lista.");
+    expect(txt($("[data-por-pix] details p"))).toBe("CR-5");
+    expect(txt($("[data-confirmar-lote]"))).toBe("Emitir boletos (2)");
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()).toEqual([{ url: "/api/contas-receber/lote/boletos", metodo: "POST", corpo: { ids: ["cr1", "cr4", "cr5"] } }]);
+    expect(txt($("[data-resultado-lote] [data-por-pix]"))).toBe("1 das 2 é de cliente que paga por Pix.");
+  });
+
+  it("sem cliente que paga por Pix, ou em outra ação, o aviso não aparece", async () => {
+    await tela({ contas: contas.map((c) => ({ ...c, formaPagamento: c.id === "cr1" ? "PIX" : null })) });
+    await marcar(["cr5", "cr6"]);
+    await abrirAcao("boletos");
+    expect($("[data-por-pix]")).toBeNull();
+    await clicar($('[role="dialog"] button[aria-label="Fechar"]'));
+    await marcar(["cr1"]);
+    await abrirAcao("baixar");
+    expect($("[data-por-pix]")).toBeNull();
+  });
+
   it("fechar o resultado pelo X ou pelo Esc também recarrega a lista (prova 22/12: só o botão Fechar recarregava)", async () => {
     respostas["POST /api/contas-receber/lote/boletos"] = { status: 200, corpo: { feitas: [{ id: "cr1", numero: "CR-1", detalhe: "vence 20/11/2026" }], ignoradas: [], total: 0 } };
     await tela();

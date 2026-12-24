@@ -4,6 +4,7 @@ import { aVista } from "@/components/ui/a-vista";
 import { fraseDoErro } from "@/lib/forms/erros";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
+import { MultaDoDocumento } from "@/components/veiculos/multa-do-documento";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
@@ -20,6 +21,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
+import { usoComoPadrao } from "@/lib/veiculos/responsavel-padrao";
 import { Select } from "@/components/ui/select";
 import { plural } from "@/lib/texto/plural";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,30 +31,35 @@ import { FotosVeiculo } from "@/components/veiculos/fotos-veiculo";
 import { CrlvPorFoto, type DadosCrlv } from "@/components/veiculos/crlv-por-foto";
 import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
 import { ChecklistsPreenchidos } from "@/components/veiculos/checklists-preenchidos";
+import { HistoricoVeiculo } from "@/components/veiculos/historico-veiculo";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { COMBUSTIVEIS } from "@/lib/veiculo-campos";
 import { organizarFotosVeiculo, type RotuloFotoVeiculo } from "@/lib/veiculo-fotos";
 import {
   Truck, UserCog, FileText, Wrench, ClipboardCheck, AlertCircle, Plus, Trash2, Upload, X, ChevronLeft, CheckCircle2, Circle, ChevronDown, Lock,
-  ExternalLink, Pencil, Wallet,
+  ExternalLink, Pencil, Wallet, History,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoOsMarcadas } from "@/components/veiculos/aviso-os-marcadas";
 import type { OsMarcada } from "@/lib/veiculos/os-marcadas-server";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
+import { AvariasDoVeiculo } from "@/components/veiculos/avarias-do-veiculo";
+import type { Avaria } from "@/lib/veiculos/avarias";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
-import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, documentoSubstituido, vencimentoDoSeguro, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AvisoSemCategoria } from "@/components/veiculos/aviso-sem-categoria";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
-type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
+type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists" | "historico";
 
 const TIPOS_VEICULO = [
   { v: "CARRO", l: "Carro" }, { v: "VAN", l: "Van" }, { v: "MOTO", l: "Moto" },
@@ -72,10 +79,10 @@ const TIPOS_MANUT = [
 interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
 /** `pagoAte`: o vencimento que a conta paga cobriu (D-43); mudou a data, o aviso volta */
-interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; dataInicioValidade: string | null }
-const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
+interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; infracaoEm: string | null; condutorId: string | null; dataInicioValidade: string | null }
+const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null, infracaoEm: null, condutorId: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
-export interface ContaDaDespesa { numero: string; status: string }
+export interface ContaDaDespesa { numero: string; status: string; semCategoria?: boolean }
 
 /** O valor do formulário (texto) no campo de dinheiro. Em type="number", "1.500,50" virava 1,50 */
 const reaisOuNulo = (v: string | number | null | undefined) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -87,9 +94,9 @@ function formatarPlaca(v: string): string {
   return s;
 }
 
-const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
+const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists", "historico"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [] }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [], avarias = [] }: {
   initialData?: any;
   /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
   diasAviso?: number;
@@ -101,6 +108,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   lancaManutencao?: boolean;
   /** As OS por fazer que saem com o veículo: em manutenção ou inativo, o Status avisa */
   osMarcadas?: OsMarcada[];
+  /** Os itens do checklist com avaria em aberto */
+  avarias?: Avaria[];
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -153,7 +162,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl ?? null,
       dataVencimento: d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
       dataInicioValidade: d.dataInicioValidade ? String(d.dataInicioValidade).slice(0, 10) : null,
-      valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null,
+      valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null, infracaoEm: d.infracaoEm ?? null, condutorId: d.condutorId ?? null,
       pagoAte: d.pago && d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
     })),
   );
@@ -165,9 +174,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [colaboradores, setColaboradores] = useState<Opt[]>([]);
   const [equipes, setEquipes] = useState<EquipeResumo[]>([]);
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
+  const [manutencaoDaAvaria, setManutencaoDaAvaria] = useState<{ descricao: string } | null>(null);
 
   useEffect(() => {
-    fetch(comManter("/api/tecnicos", [initialData?.responsavelId])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch(comManter("/api/tecnicos", [initialData?.responsavelId, ...(initialData?.documentos ?? []).map((d: any) => d.condutorId)])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
     // As equipes ativas com líder e membros: a Equipe do veículo é a do motorista (só leitura)
     fetch("/api/equipes?resumo=1").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
@@ -195,7 +205,14 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   }
 
   function addDoc() { setDocumentos((p) => [...p, { ...DOC_NOVO, tipo: "CRLV", nome: "" }]); }
-  function updDoc(i: number, k: keyof DocItem, v: string | null) { setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, [k]: v } : d))); }
+  function updDoc(i: number, k: keyof DocItem, v: string | null) {
+    const novos = documentos.map((d, idx) => (idx === i ? { ...d, [k]: v } : d));
+    setDocumentos(novos);
+    // Uma data só para o seguro: o campo do veículo acompanha a apólice que vence por último
+    const era = documentos[i];
+    if (k !== "dataVencimento" && k !== "tipo") return;
+    setForm((f) => ({ ...f, seguroVencimento: vencimentoDoSeguro(era.tipo === "SEGURO" && era.dataVencimento === f.seguroVencimento ? null : f.seguroVencimento, novos) ?? "" }));
+  }
   function removeDoc(i: number) { setDocumentos((p) => p.filter((_, idx) => idx !== i)); }
   /** Abre o arquivo anexado (guardado como data URL) numa aba nova: o navegador não abre data URL direto, então vira blob */
   function abrirArquivo(dataUrl: string) {
@@ -227,8 +244,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   async function salvar() {
     setErro("");
-    if (!form.placa.trim()) { setErro("Placa é obrigatória."); setAba("identificacao"); return; }
-    if (!form.modelo.trim()) { setErro("Modelo é obrigatório."); setAba("identificacao"); return; }
+    if (!form.placa.trim()) { setErro("Informe a placa."); setAba("identificacao"); return; }
+    if (!form.modelo.trim()) { setErro("Informe o modelo."); setAba("identificacao"); return; }
     if (documentos.some((d) => !d.nome.trim())) { setErro("Preencha o nome de todos os documentos."); setAba("documentos"); return; }
     if (!comecar()) return;
     try {
@@ -244,7 +261,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         ...(isEditing && { antes: aoAbrir, fotosMexidas: JSON.stringify(resumoDasFotos(fotos, fotosRotulos)) !== JSON.stringify(aoAbrir.fotos) }),
       }, isEditing ? "PUT" : "POST");
       if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(fraseDoErro(e, "Não foi possível salvar o veículo.")); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(fraseDoErro(e, "Não foi possível salvar o veículo. Tente de novo.")); return; }
       const salvo = await res.json().catch(() => ({}));
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
@@ -266,6 +283,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   // auditoria 05/12, E5: o link só aparece para quem pode abrir o cadastro (a mesma permissão do cadastro rápido)
   const podeAbrirColaborador = usePodeCriar(COLABORADOR.permissao);
   const podeAbrirEquipe = usePodeCriar(EQUIPE.permissao);
+  const padrao = usoComoPadrao(initialData?.colaboradoresPadrao ?? [], colaboradores.find((c) => c.id === form.responsavelId) ?? null);
   const seletorResponsavel = (
     <div data-responsavel-veiculo={form.responsavelId}>
       <SelectCadastroRapido
@@ -281,6 +299,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         }}
       />
       {form.responsavelId && podeAbrirColaborador && <LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`} nome={colaboradores.find((c) => c.id === form.responsavelId)?.nome} tipo="colaborador" />}
+      {isEditing && padrao && <p className={cn("mt-1 text-xs", padrao.aviso ? "text-atencao-texto" : "text-ink-muted")} data-uso-padrao={padrao.aviso ? "aviso" : "ok"}>{padrao.texto}</p>}
     </div>
   );
   // Anotação do Edione (varredura operacional, PR 6): a Equipe só aparece se o motorista tem equipe, e é só leitura
@@ -310,6 +329,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   const listaDocumentos = (
     <>
+      <AvisoSemCategoria aba="documentos" contas={documentos.map((d) => (d.contaPagarId ? contasDespesa[d.contaPagarId] : undefined))}
+        gera={geraConta && documentos.some((d) => !d.contaPagarId && tipoTemDespesa(d.tipo) && !!reaisOuNulo(d.valor))} />
       {documentos.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum documento adicionado." />
       ) : (
@@ -317,8 +338,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {documentos.map((doc, i) => {
             // Vencido ou vencendo nos dias de aviso da empresa (a mesma regra do sino e de Pendências)
             // D-43: o IPVA e o licenciamento pagos não avisam mais
-            const pago = !!doc.pagoAte && doc.pagoAte === doc.dataVencimento && tipoQuitavel(doc.tipo);
-            const aviso = pago ? null : avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
+            const renovado = documentoSubstituido(doc, documentos, form.seguroVencimento);
+            const pago = !renovado && !!doc.pagoAte && doc.pagoAte === doc.dataVencimento && tipoQuitavel(doc.tipo);
+            const aviso = pago || renovado ? null : avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
             const vencido = aviso === "vencido";
             const alerta = aviso === "vencendo";
             const despesa = geraConta && tipoTemDespesa(doc.tipo);
@@ -344,6 +366,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                     </FormField>
                   )}
                 </div>
+                {doc.tipo === "OUTRO" && veiculoId && (
+                  <MultaDoDocumento veiculoId={veiculoId} infracaoEm={doc.infracaoEm ?? ""} condutorId={doc.condutorId ?? ""} colaboradores={colaboradores}
+                    onMudar={(m) => setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, ...m } : d)))} />
+                )}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="secondary" onClick={() => escolherArquivo(i)} className="text-xs py-1 px-2.5 h-auto">
@@ -355,6 +381,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       </button>
                     )}
                     {pago && <span className="text-xs font-semibold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full" data-documento-pago>Pago</span>}
+                    {renovado && <span className="text-xs font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full" data-documento-renovado>Renovado</span>}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
                     {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasParaVencer(doc.dataVencimento!, chaveHojeBR()))}</span>}
                     {conta && (
@@ -382,6 +409,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     { id: "documentos", label: "Documentos", icone: FileText, badge: documentos.length },
     { id: "manutencoes", label: "Manutenções", icone: Wrench, badge: manutencoes.length },
     { id: "checklists", label: "Checklists", icone: ClipboardCheck, badge: initialData?.checklists?.length },
+    { id: "historico", label: "Histórico", icone: History },
   ];
 
   /* ───────── Cadastro novo: página única em blocos, com a leitura do CRLV em destaque ───────── */
@@ -463,11 +491,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           </FormField>
         </Bloco>
 
-        <Bloco numero={4} titulo="Documentos e revisão" descricao="Seguro, CRLV, IPVA e a próxima revisão — geram alertas antes de vencer." opcional>
+        <Bloco numero={4} titulo="Documentos e revisão" descricao="Seguro, CRLV, IPVA e próxima revisão geram alerta antes de vencer." opcional>
           <FormGrid cols={3}>
             <FormField label="Vencimento do seguro"><InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} /></FormField>
-            <FormField label="Próxima revisão — km"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
-            <FormField label="Próxima revisão — data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
+            <FormField label="Próxima revisão (km)"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
+            <FormField label="Próxima revisão (data)"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
           </FormGrid>
           <details className="group/det" open={documentos.length > 0}>
             <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
@@ -528,7 +556,15 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             );
           })}
         </nav>
+        {/* Fora do fieldset: quem só consulta também abre a foto da avaria */}
+        {aba === "manutencoes" && <AvariasDoVeiculo avarias={avarias} manutencoes={manutencoes} podeRegistrar={!somenteLeitura} onRegistrar={(descricao) => setManutencaoDaAvaria({ descricao })} />}
 
+        {/* Veículo quebrou: fora do fieldset, porque quem só vê o veículo também pode trocar o das visitas */}
+        {isEditing && veiculoId && aba === "identificacao" && pode("ordens", "editar") && (
+          <div className="px-5 sm:px-6 lg:px-8 pt-5 -mb-4">
+            <VisitasDoVeiculo veiculoId={veiculoId} status={initialData?.status ?? "ATIVO"} podeMudarStatus={!somenteLeitura && form.status === "ATIVO"} onManutencao={() => upd("status", "MANUTENCAO")} onTrocou={() => router.refresh()} />
+          </div>
+        )}
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
@@ -552,7 +588,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   </Select>
                 </FormField>
               </FormGrid>
-              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} />}
+              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} passaJunto={pode("ordens", "editar")} />}
               {/* "Inativo" no seletor faz o mesmo que o botão Inativar: impacto, bloqueio e motivo */}
               {isEditing && <AvisoInativacaoStatus url={`/api/veiculos/${veiculoId}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
               <FormGrid cols={3}>
@@ -597,7 +633,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {/* ABA 3 — Documentos */}
           <div className={cn("space-y-6", aba !== "documentos" && "hidden")}>
             <FormSection title="Vencimento do seguro">
-              <FormField label="Vencimento" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
+              <FormField label="Vencimento" dica={`Acompanha o documento de seguro que vence por último. Avisa no sino ${diasAviso} dias antes.`}>
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
@@ -610,11 +646,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <div className={cn("space-y-8", aba !== "manutencoes" && "hidden")}>
             <FormSection title="Próxima revisão">
               <FormGrid>
-                <FormField label="Próxima revisão — Quilometragem"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
-                <FormField label="Próxima revisão — Data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
+                <FormField label="Próxima revisão (km)"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
+                <FormField label="Próxima revisão (data)"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
               </FormGrid>
             </FormSection>
-            {isEditing && <ManutencoesPanel contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
+            {isEditing && <ManutencoesPanel pedida={manutencaoDaAvaria} contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
               onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))}
               onRevisao={(r) => setForm((f) => ({ ...f, ...r }))} />}
           </div>
@@ -655,6 +691,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             )}
           </div>
         </div>
+        {/* Fora do fieldset, porque quem só vê também consulta; a margem compensa o respiro do fieldset vazio logo acima */}
+        {aba === "historico" && veiculoId && <div className="-mt-5 px-5 pb-5 sm:-mt-6 sm:px-6 sm:pb-6 lg:-mt-8 lg:px-8 lg:pb-8" data-aba-historico-veiculo><HistoricoVeiculo veiculoId={veiculoId} /></div>}
       </div>
 
       {conferindo ? null : somenteLeitura ? (
@@ -682,9 +720,11 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return fraseDoErro(await res.json().catch(() => null), reserva);
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {
+function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {
   /** D-44: as contas a pagar das manutenções, por id, e se a pessoa pode lançar */
   contas: Record<string, ContaDaDespesa>; lanca: boolean;
+  /** O conserto de uma avaria: abre o registro com a descrição */
+  pedida?: { descricao: string } | null;
   veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
   /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
   onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
@@ -694,6 +734,15 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [m, setM] = useState(MANUTENCAO_NOVA);
+  const [editando, setEditando] = useState<string | null>(null);
+  const registroRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pedida) return;
+    setEditando(null);
+    setM({ ...MANUTENCAO_NOVA, tipo: "CORRETIVA", descricao: pedida.descricao, dataRealizacao: chaveHojeBR() });
+    setMostra(true);
+    requestAnimationFrame(() => registroRef.current?.scrollIntoView?.({ block: "center" }));
+  }, [pedida]);
   /** A conta da manutenção que ainda vale: a cancelada libera o botão de novo */
   const contaDa = (mn: any) => { const c = mn.contaPagarId ? contas[mn.contaPagarId] : undefined; return c && c.status !== "CANCELADO" ? c : null; };
 
@@ -710,7 +759,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
         }),
       });
       // Recusado: o formulário fica aberto com o que foi digitado e a tela diz por quê
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção. Tente de novo."), "erro"); return; }
       const { revisaoDoVeiculo, ...nova } = await res.json();
       setManutencoes([nova, ...manutencoes]);
       if (revisaoDoVeiculo && onRevisao) onRevisao(revisaoDoVeiculo);
@@ -722,7 +771,6 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   }
 
   // auditoria 05/12, E8: corrigir uma manutenção já registrada (o mesmo formulário, PUT na rota)
-  const [editando, setEditando] = useState<string | null>(null);
   const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "");
   function editar(mn: any) {
     setM({ tipo: mn.tipo, descricao: mn.descricao ?? "", quilometragem: mn.quilometragem?.toString() ?? "", custo: mn.custo != null ? String(Number(mn.custo)) : "",
@@ -742,7 +790,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...m, quilometragem: m.quilometragem || null, custo: m.custo || null, proximaData: m.proximaData || null, proximaKm: m.proximaKm || null, fornecedorId: m.fornecedorId || null }),
       });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção. Tente de novo."), "erro"); return; }
       const salva = await res.json();
       setManutencoes(manutencoes.map((x) => (x.id === salva.id ? salva : x)));
       setMostra(false);
@@ -756,7 +804,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${id}`, { method: "DELETE" });
       // Recusado (sem permissão…): a manutenção continua na lista
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção. Tente de novo."), "erro"); return; }
       setManutencoes(manutencoes.filter((x) => x.id !== id));
       // VO-42: a revisão que veio da manutenção excluída sai também do formulário (senão o Salvar a gravaria de volta)
       const d = await res.json().catch(() => null);
@@ -767,6 +815,8 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
 
   return (
     <FormSection title="Histórico de manutenções">
+      <AvisoSemCategoria aba="manutencoes" contas={manutencoes.map((mn) => contas[mn.contaPagarId])}
+        gera={lanca && manutencoes.some((mn) => Number(mn.custo) > 0 && !contaDa(mn))} />
       {manutencoes.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhuma manutenção registrada." />
       ) : (
@@ -806,7 +856,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       )}
 
       {mostra ? (
-        <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
+        <div ref={registroRef} className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-ink">{editando ? "Editar manutenção" : "Registrar manutenção"}</h4>
             <button type="button" onClick={() => setMostra(false)} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
@@ -822,8 +872,8 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
           </FormField>
           <FormGrid cols={3}>
             <FormField label="Custo"><InputDinheiro aria-label="Custo" valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
-            <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
-            <FormField label="Próxima — Km"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
+            <FormField label="Próxima (data)"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
+            <FormField label="Próxima (km)"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
           </FormGrid>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setMostra(false)}>Cancelar</Button>

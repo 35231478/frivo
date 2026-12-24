@@ -2,16 +2,17 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { ITEM_PENDENTE } from "@/lib/financeiro/conciliacao-server";
-import { DIAS_ESPERA, parcelasEmConciliacao, type ParcelaCobrada } from "@/lib/financeiro/em-conciliacao";
+import { DIAS_ESPERA, parcelasEmConciliacao, semDevolvidas, type ParcelaCobrada } from "@/lib/financeiro/em-conciliacao";
 
 export async function emConciliacao(empresaId: string, parcelas: readonly ParcelaCobrada[], agora: Date = new Date()): Promise<Map<string, string>> {
   if (!parcelas.length) return new Map();
-  const entradas = await prisma.extratoItem.findMany({
-    where: { AND: [{ empresaId, valor: { gt: 0 }, data: { gte: hojeDiaCivil(agora, -DIAS_ESPERA) } }, ITEM_PENDENTE] },
-    select: { data: true, valor: true, descricao: true }, orderBy: { data: "asc" },
+  const linhas = await prisma.extratoItem.findMany({
+    where: { AND: [{ empresaId, data: { gte: hojeDiaCivil(agora, -DIAS_ESPERA) } }, ITEM_PENDENTE] },
+    select: { id: true, contaBancariaId: true, data: true, valor: true, descricao: true }, orderBy: { data: "asc" },
   });
+  const entradas = semDevolvidas(linhas.map((l) => ({ id: l.id, conta: l.contaBancariaId, dia: chaveDiaCivil(l.data), valor: Number(l.valor), descricao: l.descricao })));
   if (!entradas.length) return new Map();
-  return parcelasEmConciliacao(parcelas, entradas.map((e) => ({ dia: chaveDiaCivil(e.data), valor: Number(e.valor), descricao: e.descricao })), chaveDiaBR(agora));
+  return parcelasEmConciliacao(parcelas, entradas, chaveDiaBR(agora));
 }
 
 /** A conta a receber no formato da conferência */

@@ -11,7 +11,7 @@ import { MODOS, REGRA_PADRAO, type ModoRetencao, type RegraRetencao } from "@/li
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA =
-  "Decide sozinha quando reter IR, PIS, COFINS e CSLL no faturamento, pelo regime do cliente (no cadastro dele: Simples, Regime normal ou Órgão público), como no Conta Azul. Cliente do Simples não sofre PIS, COFINS e CSLL. Órgão público retém o IRRF com a alíquota de órgão público. A alíquota do serviço, quando ele tem, vale no lugar das alíquotas da regra. O \"reter\" marcado no cadastro do serviço continua valendo por cima (exceção manual). ISS e INSS seguem o serviço e a cidade. Faturas já feitas não mudam.";
+  "Decide sozinha quando reter IR, PIS, COFINS e CSLL no faturamento, pelo regime do cliente (no cadastro dele: Simples, Regime normal ou Órgão público). Cliente do Simples não sofre PIS, COFINS e CSLL. Órgão público retém o IRRF com a alíquota de órgão público. A alíquota do serviço, quando ele tem, vale no lugar das alíquotas da regra. O \"reter\" marcado no cadastro do serviço continua valendo por cima (exceção manual). ISS e INSS seguem o serviço e a cidade. Faturas já feitas não mudam.";
 
 type Rascunho = {
   ativa: boolean;

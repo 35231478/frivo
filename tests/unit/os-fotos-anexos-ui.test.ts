@@ -325,7 +325,7 @@ describe("adicionar foto", () => {
     }));
     await act(async () => { ($("[data-enviar-foto]") as HTMLElement).click(); });
     // Caiu na 3ª: as que faltavam não são tentadas às cegas; ficam na janela, com o que já foi digitado
-    await vi.waitFor(() => expect(txt($("[data-erro-foto]"))).toBe("28 fotos não enviadas. Sem conexão: não foi enviado."), { timeout: 5000 });
+    await vi.waitFor(() => expect(txt($("[data-erro-foto]"))).toBe("28 fotos não enviadas. Sem conexão: não foi enviado. Tente de novo."), { timeout: 5000 });
     expect($$("[data-previa-foto]")).toHaveLength(28);
     expect(fotosDa("eqB")).toHaveLength(2);
     await act(async () => { ($("[data-enviar-foto]") as HTMLElement).click(); });

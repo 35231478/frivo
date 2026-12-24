@@ -18,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
+import { CamposVeiculoDespesa, litrosErrados, useVeiculosDaDespesa } from "@/components/veiculos/campos-veiculo-despesa";
+import { lerLitros, pedeLitros, pedeVeiculo, veiculoDoDia } from "@/lib/execucao/veiculo-despesa";
 import { chaveHojeBR } from "@/lib/fuso";
 import { OBSERVACAO_MAX_ESCRITORIO } from "@/lib/execucao/despesa-escritorio";
 import { CATEGORIAS_DESPESA, type CategoriaDespesa, type Pagamento } from "@/lib/tecnico/despesas";
@@ -111,7 +113,14 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     muda("foto", p.dataUrl); setNomeArquivo(p.nome); setErro(null);
   }
 
+  // O veículo do dia do colaborador já vem escolhido; o que a pessoa trocar vale (null = ainda não trocou)
+  const veiculos = useVeiculosDaDespesa(f.tecnicoId, !!f.tecnicoId);
+  const [litros, setLitros] = useState("");
+  const [veiculoTrocado, setVeiculoTrocado] = useState<string | null>(null);
+  const veiculoId = veiculoTrocado ?? veiculoDoDia(veiculos, f.data);
+
   const falta = faltaNaDespesaDoEscritorio(f, !!contas?.length);
+  if (litrosErrados(f.categoria, litros)) falta.push("os litros");
   async function lancar() {
     if (falta.length) return;
     setSalvando(true); setErro(null);
@@ -119,11 +128,12 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
       const corpo = {
         atividadeId: f.atividadeId, tecnicoId: f.tecnicoId, categoria: f.categoria, valor: f.valor, data: f.data, pagamento: f.pagamento,
         ...(f.pagamento === "EMPRESA" && f.contaBancariaId && { contaBancariaId: f.contaBancariaId }),
+        ...(pedeLitros(f.categoria) && { litros: lerLitros(litros) }), ...(veiculos && pedeVeiculo(f.categoria) && { veiculoId: veiculoId || null }),
         ...(f.descricao.trim() && { descricao: f.descricao.trim() }), ...(f.foto && { foto: f.foto }),
       };
       const r = await fetch(`/api/ordens/${osId}/despesas-campo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível lançar a despesa."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível lançar a despesa. Tente de novo."); return; }
       toast("Despesa lançada. Ela aguarda aprovação em Despesas de campo.");
       onLancada();
       onFechar();
@@ -160,6 +170,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
             <InputData value={f.data} onChange={(iso) => muda("data", iso)} aria-label="Dia da despesa" />
           </FormField>
         </div>
+        <CamposVeiculoDespesa categoria={f.categoria} litros={litros} onLitros={setLitros} veiculoId={veiculoId} onVeiculo={setVeiculoTrocado} veiculos={veiculos} />
         <fieldset className="space-y-1.5" data-campo-despesa="pagamento">
           <legend className="text-sm font-medium text-ink">Quem pagou<span className="text-atrasado ml-0.5" aria-hidden>*</span></legend>
           {QUEM_PAGOU.map((p) => (

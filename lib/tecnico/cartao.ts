@@ -118,7 +118,7 @@ export const linkDoApp = (rotaGoogle: string, app: AppRota): string =>
 /* ───────── Privacidade (Equipes › App do colaborador) ───────── */
 
 interface DadosDoCliente { cliente: string; telefone: string | null; unidade: string | null; cidade?: string | null; endereco: string; rota: string | null; descricao: string }
-type Privacidade = { exibirDadosCliente: boolean; exibirContatosCliente: boolean };
+export type Privacidade = { exibirDadosCliente: boolean; exibirContatosCliente: boolean };
 
 /** O rodapé que o chamado aberto pelo QR Code grava na descrição: "[Chamado via QR Code] Solicitante: … · E-mail: … · Telefone: …" */
 const RODAPE_QR = /\s*\[(?:Chamado|Orçamento) via QR Code\]([\s\S]*)$/;

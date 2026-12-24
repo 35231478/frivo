@@ -81,10 +81,10 @@ describe("contrato: erro no campo", () => {
     await clicar(salvar());
     expect(gravou()).toBe(false);
     expect(inicio().getAttribute("aria-invalid")).toBe("true");
-    expect(mensagemDe(inicio())).toBe("Data de início é obrigatória");
+    expect(mensagemDe(inicio())).toBe("Informe a data de início.");
     expect(document.activeElement).toBe(inicio());
     // a faixa repete o texto (um erro só) — sem o antigo "Verifique os campos obrigatórios na aba…"
-    expect(txt($("[data-resumo-erros]"))).toBe("Data de início é obrigatória");
+    expect(txt($("[data-resumo-erros]"))).toBe("Informe a data de início.");
     expect(caixa.textContent).not.toContain("Verifique os campos obrigatórios");
   });
 

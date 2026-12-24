@@ -87,7 +87,7 @@ describe("Y11: tela de Usuários", () => {
     // TODO aviso esteja na linha do Carlos — e nenhuma linha da Fernanda ou da Olívia tenha um.
     const avisos = $$("[data-aviso-tecnico]");
     expect(avisos.length).toBeGreaterThan(0);
-    expect(caixa.textContent).toContain("sem técnico vinculado");
+    expect(caixa.textContent).toContain("Sem técnico vinculado");
     for (const a of avisos) expect(a.closest("tr, li")!.textContent).toContain("Carlos Técnico");
     for (const l of $$("tr, li")) {
       if (/Fernanda Técnica|Olivia Operadora|Tiago Inativo/.test(l.textContent!)) {

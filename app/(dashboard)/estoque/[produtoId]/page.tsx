@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { podeGravarProdutos, podeVerProdutos } from "@/lib/estoque/produtos-acesso";
 import { pode } from "@/lib/permissoes";
 import { cn, formatarData } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
@@ -30,7 +31,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Histórico de movimentações" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. A transferência muda o local, e o saldo da empresa fica igual. O que foi lançado à mão se edita e se exclui em Movimentações manuais.";
+const AJUDA = "Do mais novo para o mais antigo, com o saldo depois de cada movimento. A transferência não muda o saldo da empresa. O lançamento manual se edita em Movimentações manuais.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 /** Na transferência, de onde saiu e para onde foi */
@@ -104,10 +105,10 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               produtoId={p.id} unidade={p.unidade} custo={custos.get(p.id) ?? null}
               preco={extra?.valorPadrao == null ? null : Number(extra.valorPadrao)}
               margemVenda={extra?.margemVenda == null ? null : Number(extra.margemVenda)}
-              podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
+              podeEditar={podeGravarProdutos(u.permissoes, u.role)}
             />
             {/* A mesma permissão da ficha do produto; remonta quando o preço muda, para já trazer a mudança */}
-            {pode(u.permissoes, "configuracoes", "visualizar", u.role) && (
+            {podeVerProdutos(u.permissoes, u.role) && (
               <details className="mt-3 border-t border-surface-border pt-3">
                 <summary className="cursor-pointer text-sm font-medium text-primary-700">Histórico de preço</summary>
                 <HistoricoPreco key={String(extra?.valorPadrao)} entidade="produtos" id={p.id} semTitulo />

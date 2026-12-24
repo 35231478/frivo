@@ -11,6 +11,9 @@ import {
 import { exportarTabela } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da Análise de inadimplentes em PDF, planilha ou CSV: a aba, a faixa, a busca, o período, a data e as pílulas da tela, com a permissão do
  * Contas a receber. GET ?aba=atrasadas|andamento|resolvidas&faixa=…&busca=…&formato=pdf|xlsx|csv

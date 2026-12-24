@@ -3,6 +3,7 @@
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { Button } from "@/components/ui/button";
 import { RodapeAcoes } from "@/components/ui/rodape-acoes";
 import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
@@ -17,8 +18,8 @@ import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
 import { DEFINICAO, DESTINOS_ENCARGO, ITENS_FOLHA, ROTULO_DESTINO, destinoDoEncargo, type ConfigFolha, type ConfigItem, type DestinoEncargo, type ItemFolha } from "@/lib/folha/financeiro";
 
 /** O que da folha vira conta a pagar, com a categoria, o centro, o fornecedor e o vencimento de cada item. Ajustado uma vez */
-export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
-  inicial: ConfigFolha; /** Os nomes nos modelos de encargos */ encargos: string[]; /** Simples ou MEI */ simples: boolean;
+export function ConfigurarLancamentoFolha({ inicial, padrao, encargos, simples }: {
+  inicial: ConfigFolha; /** O que o sistema sugere para a empresa */ padrao: ConfigFolha; /** Os nomes nos modelos de encargos */ encargos: string[]; /** Simples ou MEI */ simples: boolean;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState(inicial);
@@ -89,7 +90,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
 
       {encargos.length > 0 && (
         <section className="card p-4" data-encargos-guia>
-          <h2 className="flex items-center gap-1 text-sm font-semibold text-ink">Guia de cada encargo <Dica rotulo="Guia de cada encargo" texto="Os percentuais ficam em Encargos. As provisões são só informação: a conta nasce no pagamento." /></h2>
+          <h2 className="flex items-center gap-1 text-sm font-semibold text-ink">Guia de cada encargo <Dica rotulo="Guia de cada encargo" texto="Os percentuais ficam em Encargos. As provisões são só informação: a conta é criada no pagamento." /></h2>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {encargos.map((nome) => (
               <FormField key={nome} label={nome}>
@@ -103,7 +104,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
         </section>
       )}
 
-      <RodapeTelaCheia><RodapeAcoes><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></RodapeAcoes></RodapeTelaCheia>
+      <RodapeTelaCheia><RodapeAcoes><VoltarAoPadrao aplicar={() => setCfg(padrao)} /><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></RodapeAcoes></RodapeTelaCheia>
     </div>
   );
 }

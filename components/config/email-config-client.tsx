@@ -20,10 +20,10 @@ import { plural } from "@/lib/texto/plural";
 // D5 (Edione, 07/12): só as notificações que o sistema envia de verdade. Relatório/medição ao gerar, lembrete de
 // vencimento, cobrança vencida, OS aberta e contrato para assinatura saíram da tela (as colunas ficam no banco).
 // CF-06 (Edione, 17/12): "OS concluída" também saiu: o envio do relatório ao concluir é uma escolha só, em Envio do relatório.
+// "Orçamento enviado" também saiu (24/12): quem envia escolhe o canal no próprio orçamento, e a opção não mudava nada.
 const NOTIFS: { key: string; label: string; desc: string }[] = [
   { key: "notifBoletoEmitido", label: "Enviar boleto ao emitir", desc: "Envia o boleto por e-mail no momento da emissão." },
-  { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Confirma ao cliente o recebimento do pagamento." },
-  { key: "notifOrcamentoEnviado", label: "Orçamento enviado", desc: "Envia o orçamento por e-mail." },
+  { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Enviado quando a conta é quitada, com recebimento de até 5 dias atrás. Várias contas do mesmo cliente saem em um e-mail. Conta importada por planilha não avisa." },
 ];
 
 const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
@@ -33,7 +33,7 @@ const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
   { key: "lembreteOrcAprovadoSemOs", label: "Aprovado sem OS gerada", desc: "Enviado a cada prazo configurado sem OS vinculada ao orçamento aprovado." },
 ];
 
-const COMO_CONFIGURAR = "Em resend.com, gere uma API Key e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste.";
+const COMO_CONFIGURAR = "Em resend.com, gere uma API Key com acesso total (Full access) e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste. A chave só de envio também envia, mas não mostra o e-mail de cobrança devolvido.";
 
 /** O que a tela grava: sem as colunas do sistema */
 function paraGravar({ temApiKey: _tem, id: _id, empresaId: _emp, criadoEm: _criado, atualizadoEm: _atual, apiKey: _chave, ...c }: Record<string, any>): Record<string, unknown> { return c; }
@@ -55,7 +55,7 @@ export function EmailConfigClient() {
   const [removendo, setRemovendo] = useState(false);
   const [c, setC] = useState<Record<string, any>>({
     ativo: false, remetente: "", nomeRemetente: "", replyTo: "",
-    diasLembreteVencimento: 3, diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3, pararSeVisualizado: true,
+    diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3, pararSeVisualizado: true,
   });
   const set = (k: string, v: any) => setC((p) => ({ ...p, [k]: v }));
 
@@ -98,7 +98,7 @@ export function EmailConfigClient() {
     setRemovendo(true); setMsg("");
     try {
       const res = await fetch("/api/email/config", { method: "DELETE" });
-      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível remover a chave.")); return; }
+      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível remover a chave. Tente de novo.")); return; }
       setTemApiKey(false); setApiKey(""); setResultado(null);
       toast("Chave do Resend removida.");
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setRemovendo(false); }
@@ -128,7 +128,10 @@ export function EmailConfigClient() {
         <div className="flex items-center gap-2">
           <Mail className="w-5 h-5 text-primary-600" aria-hidden /><h2 className="section-title">Remetente</h2>
         </div>
-        <ToggleSwitch checked={!!c.ativo} onChange={(v) => set("ativo", v)} label="E-mails ativos" dica="Ativa ou desativa o envio de todos os e-mails automáticos." />
+        <ToggleSwitch checked={!!c.ativo} onChange={(v) => set("ativo", v)} label="E-mails ativos" dica="Inativo, nenhum e-mail sai pelo sistema: avisos, documentos enviados pelos botões, convites e recuperação de senha." />
+        {(!c.ativo || !temApiKey) && (
+          <p className="text-sm text-atencao-texto" role="status" data-email-inativo>Sem envio de e-mail, a recuperação de senha e os convites também não saem.</p>
+        )}
         <FormGrid>
           <FormField label="E-mail remetente"><Input value={c.remetente ?? ""} onChange={(e) => set("remetente", e.target.value)} placeholder="contato@suaempresa.com.br" /></FormField>
         </FormGrid>
@@ -183,13 +186,13 @@ export function EmailConfigClient() {
           <FormField label="Não respondido (dias após envio)">
             <Select value={String(c.diasLembreteOrcamento ?? 3)} onChange={(e) => set("diasLembreteOrcamento", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
-          <FormField label="Vencendo (dias antes)">
+          <FormField label="Vencendo (dias antes)" dica="Também define a partir de quando Orçamentos, Pendências e o sino mostram o orçamento como vencendo, mesmo com os e-mails desligados.">
             <Select value={String(c.diasLembreteOrcamentoVencendo ?? 3)} onChange={(e) => set("diasLembreteOrcamentoVencendo", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
           <FormField label="Aprovado sem OS (dias após)">
             <Select value={String(c.diasAposAprovacaoSemOs ?? 5)} onChange={(e) => set("diasAposAprovacaoSemOs", Number(e.target.value))}>{[1, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
-          <FormField label="Máximo de lembretes por orçamento">
+          <FormField label="Máximo de lembretes por orçamento" dica="Soma os quatro tipos. Atingido o máximo, nenhum outro lembrete sai para o orçamento, nem o de vencido.">
             <Select value={String(c.maxLembretesOrcamento ?? 3)} onChange={(e) => set("maxLembretesOrcamento", Number(e.target.value))}>{[1, 2, 3].map((d) => <option key={d} value={d}>{d}</option>)}</Select>
           </FormField>
         </FormGrid>

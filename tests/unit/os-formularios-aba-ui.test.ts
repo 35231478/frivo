@@ -216,10 +216,13 @@ describe("aba Formulários (igual ao Field)", () => {
 
   it("atividade concluída: só leitura, com o motivo e o caminho para a atividade", async () => {
     comEditor({ editavel: false, motivoTravado: "Atividade concluída." });
+    // A faixa aparece também na resposta só leitura: a cor sozinha não diz por que a medição está em alerta
+    const medicao = lista[0].perguntas[1]; if (medicao.editor?.de === "item") medicao.editor.esperado = "Esperado: ≤ 20 A";
     const { onVerVisita } = await montarFormularios();
     expect(txt($("[data-motivo-travado]"))).toContain("Atividade concluída.");
     expect($<HTMLButtonElement>("[data-pergunta='1'] [data-opcao='Atenção']")!.disabled).toBe(true);
     expect($("[data-valor-medicao]")).toBeNull();
+    expect(txt($("[data-pergunta='2'] [data-esperado]"))).toBe("Esperado: ≤ 20 A");
     expect($("[data-excluir-imagem]")).toBeNull();
     await clicar($("[data-ver-atividade]"));
     expect(onVerVisita).toHaveBeenCalledWith("a1");

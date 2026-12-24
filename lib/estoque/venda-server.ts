@@ -29,8 +29,10 @@ async function levarAoAlvo(tx: Tx, quem: Quem, refId: string, vendido: Map<strin
   const alvo = await abrirKits(quem.empresaId, vendido, tx);
   const lancado = await tx.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId: quem.empresaId, refId }, _sum: { quantidade: true } });
   const fora = new Map(lancado.map((l) => [l.produtoId, arred(-Number(l._sum.quantidade ?? 0))]));
+  const ids = [...new Set([...alvo.keys(), ...fora.keys()])];
+  if (!ids.length) return [];
   const produtos = await tx.produto.findMany({
-    where: { empresaId: quem.empresaId, id: { in: [...new Set([...alvo.keys(), ...fora.keys()])] } }, orderBy: { id: "asc" },
+    where: { empresaId: quem.empresaId, id: { in: ids } }, orderBy: { id: "asc" },
     select: { id: true, nome: true, controlaEstoque: true },
   });
   const avisos: string[] = [];

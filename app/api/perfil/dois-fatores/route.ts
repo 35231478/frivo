@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
 
   if (corpo.acao === "iniciar") {
     const inicio = await iniciarAtivacao(usuarioId, usuario.email);
-    if (!inicio) return NextResponse.json({ erro: "A verificação em duas etapas já está ligada." }, { status: 409 });
+    if (!inicio) return NextResponse.json({ erro: "A verificação em duas etapas já está ligada. Atualize a página." }, { status: 409 });
     return NextResponse.json(inicio);
   }
 
@@ -94,6 +94,6 @@ export async function POST(req: NextRequest) {
   }
 
   const codigos = await novosCodigosRecuperacao(usuarioId);
-  if (!codigos) return NextResponse.json({ erro: "A verificação em duas etapas não está ligada." }, { status: 409 });
+  if (!codigos) return NextResponse.json({ erro: "A verificação em duas etapas não está ligada. Atualize a página." }, { status: 409 });
   return NextResponse.json({ ok: true, codigos, estado: await estadoDoisFatores(usuarioId) });
 }

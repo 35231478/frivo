@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
+import { CampoChavePix } from "@/components/financeiro/campo-chave-pix";
+import { lerChavePix } from "@/lib/financeiro/chave-pix";
 import { FormLancamento, type CamposDaConta, type EstadoDoLancamento, type FormLancamentoProps, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -23,7 +25,7 @@ import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
 /** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
 const MODULO_IA = "frivoIa";
 
-const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta nasce com o valor previsto e marcada a confirmar. O ajuste vem com o boleto.";
+const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta é criada com o valor previsto, a confirmar. O ajuste vem com o boleto.";
 
 /** Pedido de compra: só quando o fornecedor tem pedido (FIN-36), só os dele e só o número */
 function CampoPedidoCompra({ fornecedorId, valor, onChange }: { fornecedorId: string; valor: string; onChange: (v: string) => void }) {
@@ -140,6 +142,9 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
   const [daManutencao, setDaManutencao] = useState(manutencao);
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState(importacao?.leitura?.leitura.linhaDigitavel ?? "");
+  // Forma Pix: a chave de quem recebe, para copiar na lista na hora de pagar
+  const [chavePix, setChavePix] = useState("");
+  const comPix = (e: EstadoDoLancamento) => e.forma === "PIX" && !e.repetindo;
   // Valor a confirmar (energia, água, cartão): só na repetição, como antes (proposta, tabela 1.3)
   const [valorEstimado, setValorEstimado] = useState(false);
 
@@ -173,7 +178,7 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
           <div id="boleto" className="max-w-xl scroll-mt-20">
             <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
           </div>
-        ) : null,
+        ) : comPix(e) ? <div className="max-w-xl"><CampoChavePix valor={chavePix} onChange={setChavePix} fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? null} /></div> : null,
         naRepeticao: (
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-valor-estimado>
             <input type="checkbox" className="mt-0.5" checked={valorEstimado} onChange={(ev) => setValorEstimado(ev.target.checked)} />
@@ -188,6 +193,7 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
       confirmarAntesDeSalvar={leitura?.duplicadas?.length ? () => confirmar(perguntaDuplicidade(leitura.duplicadas)) : undefined}
       validarEncaixes={(e): Record<string, string> => {
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
+        if (comPix(e) && chavePix.trim()) { const k = lerChavePix(chavePix); if (!k.ok) return { chavePix: k.erro }; }
         if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return {};
         const b = lerBoleto(boleto);
         return b.ok ? {} : { boleto: `Boleto: ${b.erro}` };
@@ -196,6 +202,7 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
         pedidoCompraId: pedidoCompraId || null,
         ...(comObra && { projetoId: projetoId || null }),
         boleto: comBoleto(e) ? boleto.trim() || null : null,
+        ...(comPix(e) && chavePix.trim() && { chavePix: chavePix.trim() }),
         ...(e.repetindo && valorEstimado && { valorEstimado: true }),
         // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
         ...(!e.repetindo && chaveNfe && { chaveNfe }),

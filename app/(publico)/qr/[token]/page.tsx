@@ -99,7 +99,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {
-    const wpp = linkWhatsapp(contato.whatsapp);
+    const wpp = cfg.botaoWhatsapp ? linkWhatsapp(contato.whatsapp) : null;
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />
@@ -125,7 +125,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />
-        <p className="text-ink-muted">Este QR Code ({qrcode.codigo}) ainda não foi vinculado a um equipamento.</p>
+        <p className="text-ink-muted">QR Code {qrcode.codigo} sem equipamento vinculado. Fale com a empresa.</p>
       </main>
     );
   }

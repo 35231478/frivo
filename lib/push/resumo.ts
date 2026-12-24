@@ -31,8 +31,10 @@ export function urlDoResumo(tipo: TipoPush, q: Pick<QuemRecebe, "restrito">): st
     case "CONTA_VENCE": return "/financeiro";
     case "SOLICITACAO_PORTAL": return URL_SOLICITACOES;
     case "ORCAMENTO_RESPOSTA": return "/orcamentos?resposta=nova&periodo=todos";
+    case "ORCAMENTO_DESCONTO": return "/orcamentos?desconto=AGUARDANDO&periodo=todos";
     case "ESTOQUE_NEGATIVO": return "/estoque?situacao=negativo";
     case "PEDIDO_CLIENTE": return "/ordens?pedido=conferir&periodo=todos";
+    case "IA_LIMITE": return "/configuracoes/frivo-ia";
     case "WHATSAPP_ALARME": return "/atendimento?filtro=alarmes";
     case "OCORRENCIA": return "/ocorrencias";
     case "ATIVIDADE_ESQUECIDA": case "IMPEDIMENTO": return "/pendencias";

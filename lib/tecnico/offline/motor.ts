@@ -149,7 +149,7 @@ export async function motivoDaRespostaLista(r: Pick<Response, "status" | "json">
     const m = typeof j?.erro === "string" ? j.erro : typeof j?.error === "string" ? j.error : "";
     if (m.trim()) return m.trim();
   } catch { /* corpo sem JSON */ }
-  return `O servidor não respondeu (erro ${r.status}).`;
+  return "Sem resposta do escritório.";
 }
 
 /** Recusa definitiva (fica com erro até o técnico tentar de novo ou descartar)? 4xx menos sessão/limite. */
@@ -161,11 +161,11 @@ const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 4
  */
 export function motivoRecusaEnvio(status: number, erroServidor?: string | null): string | null {
   // Só o motivo: o que fazer vem da frase do app (senão "Tente de novo" brigaria com "o app tenta de novo")
-  const motivo = erroServidor?.trim().replace(/\. (Fale|Confira|Tente|Atualize|Entre) .*$/, "").replace(/\.$/, "");
-  if (status === 403) return `${motivo || "Sem permissão"}: o acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
+  const motivo = erroServidor?.trim().replace(/\. (Fale|Confira|Tente|Atualize|Entre|Escolha|Informe|Peça|Use|Envie) .*$/, "").replace(/\.$/, "");
+  if (status === 403) return `${motivo || "Sem permissão"}: o acesso não permite este envio. Nada foi perdido; fale com o escritório.`;
   if (status === 413) return "Envio grande demais: o app tenta de novo, uma gravação por vez. Nada foi perdido.";
-  if (definitiva(status)) return `O servidor recusou o envio${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;
-  if (status >= 500 && status < 600) return `O servidor está com problema agora (erro ${status}). Nada foi perdido; o app tenta de novo sozinho.`;
+  if (definitiva(status)) return `O escritório não recebeu${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;
+  if (status >= 500 && status < 600) return "O Frivo está fora do ar agora. Nada foi perdido; o app tenta de novo.";
   return null;
 }
 
@@ -843,7 +843,7 @@ export class MotorSync {
             if (r.status === STATUS_TECNICO_TROCADO || r.status === 403) trocadas.add(op.atividadeId);
             // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
             const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
-            mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
+            mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "O escritório não recebeu. Tente de novo.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
           }
           else mudadas.push({ ...op, erro: r.erro ?? null, status: r.status, tentativas: op.tentativas + 1 });
         }

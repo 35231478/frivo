@@ -56,8 +56,13 @@ describe("whereAtividades", () => {
       ordemServico: { empresaId: "emp", AND: [{ OR: [{ numero: { contains: "12", mode: "insensitive" } }, { chamadoNumero: { contains: "12", mode: "insensitive" } }] }], clienteId: "c1" },
       status: "EM_ANDAMENTO",
       // Lote 9: o colaborador responsável ou um dos outros técnicos da visita
-      AND: [{ OR: [{ tecnicoId: "t1" }, { tecnicosEquipe: { some: { tecnicoId: "t1" } } }] }],
+      AND: [
+        { OR: [{ tecnicoId: "t1" }, { tecnicosEquipe: { some: { tecnicoId: "t1" } } }] },
+        { ordemServico: { status: { not: "CANCELADA" } } },
+      ],
     });
+    // a visita da OS cancelada entra em Cancelada, e só nela
+    expect(whereAtividades("emp", { situacao: "CANCELADA" }, AGORA)).toMatchObject({ AND: [{ OR: [{ status: "CANCELADA" }, { ordemServico: { status: "CANCELADA" } }] }] });
     // situação que não existe não filtra
     expect(whereAtividades("emp", { situacao: "QUALQUER" }, AGORA).status).toBeUndefined();
   });
@@ -85,7 +90,7 @@ describe("a linha", () => {
     id: "a1", titulo: "Preventiva", status: "AGENDADA", dataAgendada: new Date("2026-12-11T13:00:00Z"), semHorario: false, arquivadaEm: null,
     tecnico: { nome: "Rafael Moura", avatar: null }, tipoOs: { nome: "Preventiva" },
     ordemServico: {
-      id: "os1", numero: "OS-1272", chamadoNumero: null, cliente: { nome: "Colégio NH Ltda", nomeFantasia: "Colégio Novo Horizonte" },
+      id: "os1", numero: "OS-1272", status: "AGENDADA", chamadoNumero: null, cliente: { nome: "Colégio NH Ltda", nomeFantasia: "Colégio Novo Horizonte" },
       unidade: { nome: "Matriz", logradouro: "Rua das Flores", numero: "100", cidade: "Curitiba", estado: "PR" },
     },
   };
@@ -93,6 +98,10 @@ describe("a linha", () => {
     const l = linhaAtividade(base);
     expect(l).toMatchObject({ id: "a1", osId: "os1", identificador: "OS-1272", cliente: "Colégio Novo Horizonte", localizacao: "Matriz", endereco: "Rua das Flores, 100 — Curitiba/PR", colaborador: "Rafael Moura", arquivada: false });
     expect(linhaAtividade({ ...base, ordemServico: { ...base.ordemServico, chamadoNumero: "CH-9", unidade: null } })).toMatchObject({ identificador: "CH-9", localizacao: null, endereco: null });
+  });
+  it("a visita da OS cancelada aparece como Cancelada, mesmo gravada como Agendada", () => {
+    expect(linhaAtividade(base).situacao).toBe("AGENDADA");
+    expect(linhaAtividade({ ...base, ordemServico: { ...base.ordemServico, status: "CANCELADA" } }).situacao).toBe("CANCELADA");
   });
   it("Data do agendamento no relógio de Brasília; sem horário mostra só o dia; sem data diz isso", () => {
     expect(textoAgendamento("2026-12-11T13:00:00.000Z", false, formatarData)).toBe("11/12/2026 10:00");
@@ -156,7 +165,7 @@ describe("a tela e as rotas", () => {
     expect(fs.existsSync(path.join(raiz, "app/(dashboard)/atividades/@camada/default.tsx"))).toBe(true);
   });
 
-  it("o alto da lista no cabeçalho padrão (Ver hoje na faixa, Exportar e Otimizador no Mais ações); clicar na linha abre a OS (17/12, OP M4)", () => {
+  it("o alto da lista no cabeçalho padrão (Ver hoje na faixa, Exportar e Otimizador no Mais opções); clicar na linha abre a OS (17/12, OP M4)", () => {
     const tela = ler("components/atividades/atividades-lista-client.tsx");
     for (const b of ["<CabecalhoLista", "<BotaoFiltros", "<FiltrosAplicados", "data-ver-hoje", "data-exportar-atividades", "<OtimizadorRotas", "data-otimizador", 'href="/ordens/nova"']) expect(tela).toContain(b);
     expect(tela).not.toContain("data-atualizar-atividades"); // a lista se atualiza sozinha (useAtualizarSozinha)

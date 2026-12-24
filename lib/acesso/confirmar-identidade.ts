@@ -35,7 +35,7 @@ export async function confirmarIdentidade(usuarioId: string, digitado: unknown):
     return { ok: false, status: 429, erro: `Muitas tentativas erradas. Aguarde ${bloqueio.minutos} min e tente de novo.` };
   }
   const certo = porCodigo ? !!(await conferirSegundoFator(u, texto)) : await bcrypt.compare(texto, u.senha);
-  if (!certo) return { ok: false, status: 400, campo: "confirmacao", erro: porCodigo ? "Código inválido." : "Senha incorreta." };
+  if (!certo) return { ok: false, status: 400, campo: "confirmacao", erro: porCodigo ? "Código inválido. Confira os números e tente de novo." : "Senha incorreta." };
   await limparTentativas("CONFIRMAR_IDENTIDADE", alvos);
   return { ok: true };
 }

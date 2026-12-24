@@ -33,6 +33,7 @@ import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha, MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { temEndereco, type EnderecoPrincipal } from "@/lib/clientes/endereco-principal";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
 import { carregarContextoReceitas, gravarReceita, prepararReceitas, type PreparoReceitas } from "@/lib/importacao/receitas-server";
@@ -534,18 +535,20 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
 }
 
 /**
- * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Cadastro de clientes) valem na planilha: a linha
+ * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Cadastro de clientes), com o endereço, valem na planilha: a linha
  * que CRIA um cliente sem um deles vira erro, já na prévia. A linha que atualiza só grava o que veio preenchido (nunca
  * apaga um campo), então não é cobrada.
  */
 export async function conferirObrigatoriosCliente(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
   if (entidade !== "clientes") return analise;
-  const prefs = await prisma.configuracao.findUnique({ where: { empresaId }, select: SELECT_PREFERENCIAS_CLIENTE });
-  if (!camposExigidos(prefs).size) return analise;
+  const prefs = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
+  if (!prefs?.clienteExigirUnidade && !camposExigidos(prefs).size) return analise;
   let mudou = false;
   for (const l of analise.linhas) {
     if (l.status !== "criar") continue;
     const faltando = Object.keys(faltandoNoCliente(prefs, l.dados ?? {}));
+    // "Exigir pelo menos um endereço": a rua, o CEP ou a cidade da linha (é o que vira o local Principal)
+    if (prefs?.clienteExigirUnidade && !temEndereco((l.dados ?? {}) as EnderecoPrincipal)) faltando.push("endereco");
     if (!faltando.length) continue;
     Object.assign(l, { status: "erro" as const, erros: faltando.map((c) => `${c}: obrigatório nas preferências da empresa.`), dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
     mudou = true;
@@ -693,7 +696,7 @@ async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string
   const { clienteId, tipoRef, semChave: _s, ...campos } = dados as Record<string, unknown> & { clienteId: string; tipoRef?: string };
   for (const c of ["dataInstalacao", "garantiaInicio", "garantiaAte"]) if (campos[c]) campos[c] = new Date(String(campos[c]));
   const unidade = await tx.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
-  if (!unidade) throw new ErroLinha("A unidade desta linha não foi encontrada no cliente (na sua empresa).");
+  if (!unidade) throw new ErroLinha("O local desta linha não foi encontrado no cliente.");
   const tipo = tipoRef ? tipos.get(tipoRef) : undefined;
   if (tipoRef && !tipo) throw new ErroLinha("Tipo de equipamento não encontrado (ou inativo).");
   if (l.status === "criar") {
@@ -816,7 +819,7 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
   await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
   const unidadeIds = (dados.unidadeIds as string[] | undefined) ?? [];
   if (unidadeIds.length && (await tx.unidade.count({ where: { id: { in: unidadeIds }, empresaId, clienteId } })) !== unidadeIds.length)
-    throw new ErroLinha("unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo.");
+    throw new ErroLinha("unidades: um dos locais não é mais deste cliente. Gere a prévia de novo.");
   const situacao = String(dados.situacao ?? "ATIVO");
   const status = statusImportado(situacao) as "SUSPENSO" | "ENCERRADO" | "CANCELADO";
   const autor = usuarioId && (await tx.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
@@ -865,7 +868,7 @@ async function gravarPmoc(tx: Tx, dados: Record<string, unknown>, empresaId: str
   const unidadeId = dados.unidadeId as string;
   await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
   if (!(await tx.unidade.count({ where: { id: unidadeId, empresaId, clienteId, ativo: true } })))
-    throw new ErroLinha("unidade: não é mais uma unidade ativa deste cliente. Gere a prévia de novo.");
+    throw new ErroLinha("unidade: não é mais um local ativo deste cliente. Gere a prévia de novo.");
   const equipamentoIds = (dados.equipamentoIds as string[] | undefined) ?? [];
   if (equipamentoIds.length && (await tx.equipamento.count({ where: { id: { in: equipamentoIds }, empresaId, ativo: true, unidade: { clienteId } } })) !== equipamentoIds.length)
     throw new ErroLinha("equipamentos: algum equipamento foi inativado ou não é mais deste cliente. Gere a prévia de novo.");
@@ -1074,7 +1077,7 @@ export function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string 
   if (x?.code === "P2002")
     return `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto a planilha era gravada). Gere a prévia de novo.`;
   if (x?.message?.includes("não foi encontrado")) return x.message;
-  return "Não foi possível gravar esta linha. Gere a prévia de novo.";
+  return "Não foi possível salvar esta linha. Gere a prévia de novo.";
 }
 /** A transação acabou antes da gravação (tempo ou conexão): a culpa não é da linha */
 export const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P1008", "P1017", "P2024"].includes((e as { code?: string })?.code ?? "");
@@ -1157,7 +1160,7 @@ async function gravarTudo(
     try { f = await gravarLinha(tx, entidade, l, empresaId, preparo); } catch (e) {
       if (transacaoEncerrada(e)) throw e;
       const motivo = motivoDaFalha(e, entidade);
-      if (motivo.startsWith("Não foi possível gravar esta linha")) console.error("[importacao] linha não gravada", { entidade, linha: l.linha }, e);
+      if (motivo.startsWith("Não foi possível salvar esta linha")) console.error("[importacao] linha não gravada", { entidade, linha: l.linha }, e);
       throw new ErroGravacao(`Linha ${l.linha}${l.rotulo ? ` (${l.rotulo})` : ""}: ${motivo} ${MSG_NADA_GRAVADO}`, l, motivo);
     }
     if (f.r === "criado") res.criados++; else if (f.r === "atualizado") res.atualizados++;
@@ -1167,7 +1170,7 @@ async function gravarTudo(
   }
   res.avisos.sort((a, b) => a.linha - b.linha);
   if (ef.contratosSuspensos)
-    res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
+    res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise e ative cada um na tela do contrato: só então a cobrança começa.`);
   if (ef.receitasRecebidas)
     res.observacoes.push(`${ef.receitasRecebidas === 1 ? "1 receita entrou recebida" : `${ef.receitasRecebidas} receitas entraram recebidas`}, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente).`);
   const ligadas = resumoLigadasAContrato(ef.ligadasAContrato ?? []);

@@ -1,5 +1,7 @@
 "use client";
 
+import { PERMISSOES_VER_PRODUTOS } from "@/lib/estoque/produtos-acesso";
+import { PERMISSOES_MAPA } from "@/lib/operacao/mapa-acesso";
 import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, TELA_SEM_MOUSE, type FixacaoMenu } from "@/lib/layout/menu-lateral";
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -123,7 +125,7 @@ const OPERACIONAL: Secao[] = [
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
-          { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
+          { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", qualquer: PERMISSOES_MAPA },
           // Solicitações (Field): os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. OS › Visualizar
           { href: "/solicitacoes", icone: Inbox, label: "Solicitações", modulo: "ordens", acao: "visualizar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
@@ -143,11 +145,11 @@ const OPERACIONAL: Secao[] = [
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Situação de estoque" },
           // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
-          { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
+          { href: "/estoque/produtos", icone: Boxes, label: "Produtos", qualquer: PERMISSOES_VER_PRODUTOS },
           { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
-          { href: "/estoque/categorias-produto", icone: Shapes, label: "Categorias de produto", modulo: "configuracoes" },
-          { href: "/estoque/marcas", icone: BadgeCheck, label: "Marcas", modulo: "configuracoes" },
-          { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
+          { href: "/estoque/categorias-produto", icone: Shapes, label: "Categorias de produto", qualquer: PERMISSOES_VER_PRODUTOS },
+          { href: "/estoque/marcas", icone: BadgeCheck, label: "Marcas", qualquer: PERMISSOES_VER_PRODUTOS },
+          { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", qualquer: PERMISSOES_VER_PRODUTOS },
           { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           // A mesma lista, com o mesmo nome, está no Financeiro (linha 660): as NF-e e as NFS-e dos fornecedores
@@ -643,7 +645,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         {variant === "mobile" && <NovoCelular />}
         {itensFavoritos.length > 0 && !colapsada && (
           <div className="mb-4 pb-3 border-b border-surface-linha" data-menu-favoritos>
-            <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos}
+            <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos} data-secao-recolhe
               className="flex items-center justify-between w-full pl-4 pr-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-surface-page">
               <span className="flex items-center gap-3"><Star className="w-[18px] h-[18px] shrink-0" /> Favoritos</span>
               {favoritosAbertos ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -691,6 +693,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                             : "text-ink-muted hover:bg-surface-page hover:text-ink",
                         )}
                         aria-expanded={abertos.has(e.label)}
+                        data-secao-recolhe
                       >
                         <span className="flex items-center gap-3 text-left leading-tight min-w-0">
                           <e.icone className="w-[18px] h-[18px] shrink-0" />

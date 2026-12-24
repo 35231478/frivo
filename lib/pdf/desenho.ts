@@ -99,7 +99,12 @@ export class Desenho {
     this.escreve = new Set(normal.getCharacterSet());
   }
 
+  /** O texto já limpo: cada célula passa aqui de duas a quatro vezes (medir, quebrar, escrever) */
+  private limpos = new Map<string, string>();
+
   limpo(texto: string): string {
+    const pronto = this.limpos.get(texto);
+    if (pronto !== undefined) return pronto;
     let out = "";
     const por = (t: string) => { for (const c of t) if (c === "\n" || this.escreve.has(c.codePointAt(0)!)) out += c; };
     // NFC: o acento digitado separado da letra (texto colado do Mac) vira a letra acentuada que a fonte tem
@@ -109,6 +114,7 @@ export class Desenho {
       // O equivalente simples: "₂" → "2", "⅜" → "3/8", "℃" → "°C", "ő" → "o". O que não tem (emoji) sai
       else por([...ch.normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => TROCAS[c] ?? c).join(""));
     }
+    this.limpos.set(texto, out);
     return out;
   }
 
@@ -262,6 +268,9 @@ export class Desenho {
   linhas(texto: string, largura: number, tamanho: number, fonte: PDFFont = this.normal): string[] {
     const out: string[] = [];
     for (const paragrafo of this.limpo(texto).split("\n")) {
+      // O parágrafo que cabe inteiro (a maioria das células) não é medido palavra por palavra
+      const inteiro = paragrafo.trim().replace(/\s+/g, " ");
+      if (fonte.widthOfTextAtSize(inteiro, tamanho) <= largura) { out.push(inteiro); continue; }
       let atual = "";
       for (const palavra of paragrafo.split(/\s+/).filter(Boolean)) {
         let resto = palavra;
@@ -424,6 +433,8 @@ export class Desenho {
     links?: (string | null | undefined)[][];
     /** Sem os títulos e com o fundo de destaque: a linha de total, embaixo de outra tabela com as mesmas colunas */
     linhaDeTotal?: boolean;
+    /** O título de seção em cima da tabela: vai para a folha do cabeçalho e da primeira linha, qualquer que seja a altura delas */
+    secao?: string;
     /** O que fecha a tabela (o total): sai sempre na folha da última linha */
     fecho?: FechoTabela;
     /** O estilo de cada linha: o recuo da 1ª coluna, o negrito e o fundo (a do nível de cima, a de subtotal) */
@@ -464,7 +475,9 @@ export class Desenho {
     if (!op.linhaDeTotal) {
       // O cabeçalho leva junto a primeira linha (ou o começo dela): nunca fica sozinho no fim da folha
       const primeira = Math.max(1, ...(linhas[0] ?? []).map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal).length));
-      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (op.grupo?.(0) ? ALTURA_DO_GRUPO : 0) + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0));
+      const comeco = alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (op.grupo?.(0) ? ALTURA_DO_GRUPO : 0) + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0);
+      if (op.secao) this.titulo(op.secao, comeco);
+      this.garantir(comeco);
       cabecalho();
     }
     const anterior = this.aoQuebrar;

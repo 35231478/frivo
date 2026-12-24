@@ -24,6 +24,6 @@ export function situacaoContato(c: Contato, agora: number): Omit<SituacaoContato
 }
 
 export function textoAvisoContato(s: Pick<SituacaoContato, "dias" | "faltam">): string {
-  if (s.faltam === 0) return `Sem contato com o servidor há ${s.dias} dias. Nova entrada necessária.`;
-  return `Sem contato com o servidor há ${s.dias} dias. Em ${s.faltam} ${s.faltam === 1 ? "dia" : "dias"}, o app pede nova entrada.`;
+  if (s.faltam === 0) return `App sem sinal há ${s.dias} dias. Entre de novo.`;
+  return `App sem sinal há ${s.dias} dias. Em ${s.faltam} ${s.faltam === 1 ? "dia" : "dias"}, o app pede nova entrada.`;
 }

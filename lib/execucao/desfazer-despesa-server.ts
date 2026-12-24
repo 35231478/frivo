@@ -76,12 +76,12 @@ export async function excluirDespesaEscritorio(
   const motivo = op.motivo.trim().slice(0, 300);
   const d = await prisma.despesaCampo.findFirst({
     where: { id, empresaId },
-    select: { ...SELECT_DESPESA, categoria: true, valor: true, data: true, pagamentoMeio: true, descricao: true },
+    select: { ...SELECT_DESPESA, categoria: true, valor: true, data: true, pagamentoMeio: true, descricao: true, litros: true, veiculo: { select: { placa: true } } },
   });
   if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
   const era = resumoDaDespesa({
     categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
-    meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao,
+    meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao, litros: d.litros == null ? null : Number(d.litros), veiculo: d.veiculo?.placa ?? null,
   });
   try {
     return await prisma.$transaction(async (tx) => {
@@ -175,7 +175,7 @@ export async function reabrirDespesaRecusada(empresaId: string, id: string, usua
     const { count } = await tx.despesaCampo.updateMany({
       where: { id, empresaId, status: "RECUSADA" }, data: { status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null },
     });
-    if (!count) return { ok: false as const, status: 409, erro: "Só a despesa recusada pode ser reaberta." };
+    if (!count) return { ok: false as const, status: 409, erro: "Só a despesa recusada pode ser reaberta. Atualize a página." };
     await tx.despesaCampoHistorico.create({
       data: { empresaId, despesaId: id, clientId: d.clientId, tecnicoId: d.tecnicoId, usuarioId, acao: "REABERTA", detalhes: `Recusa desfeita.${d.motivoRecusa ? ` Motivo da recusa: ${d.motivoRecusa}` : ""}` },
     });

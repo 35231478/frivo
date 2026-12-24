@@ -9,6 +9,7 @@
  *    o técnico).
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
+import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
@@ -19,7 +20,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -28,7 +29,11 @@ export interface QuemRecebe {
   restrito: boolean;
   /** Ligado a um técnico do cadastro (mesmo e-mail): pode ter atividades "para você" mesmo fora do modo técnico */
   temTecnico?: boolean;
+  /** "Exibir dados do cliente no app" desligado, no modo técnico: o aviso sai sem o nome do cliente nem o local */
+  semCliente?: boolean;
 }
+/** O cliente (ou o local) no aviso desta pessoa: a mesma privacidade do app (lib/tecnico/cartao › aplicarPrivacidade) */
+export const clienteNoAviso = <T,>(q: Pick<QuemRecebe, "semCliente">, valor: T): T | null => (q.semCliente ? null : valor);
 
 export interface DefTipo {
   id: TipoPush;
@@ -56,21 +61,29 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade mudou, ou ela passou para outro técnico.", podeReceber: tecnico },
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
+  { id: "VISITA_ASSUMIDA", rotulo: "Visita assumida por um colega", dica: "Pelo app, um técnico assumiu a visita de um colega da mesma equipe, ou a devolveu.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Aceite com ressalva e relatório aprovado", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas, ou aprovou o relatório. O técnico recebe só o aceite da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || podeAprovarDespesasCampo(q.permissoes, q.role ?? undefined) },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
-  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link. O vendedor também recebe quando o cliente abre a proposta.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "ORCAMENTO_DESCONTO", rotulo: "Desconto para aprovar", dica: "Orçamento acima do limite de desconto (quem aprova) e desconto aprovado ou recusado (quem pediu).", podeReceber: (q) => escritorio(q) && (["aprovarDesconto", "criar", "editar"] as const).some((a) => p(q, "orcamentos", a)) },
   { id: "FATURA_APROVADA", rotulo: "Fatura aprovada pelo cliente", dica: "O cliente aprovou a fatura pelo link ou pelo portal. O próximo passo é a nota ou o pedido de compra.", podeReceber: (q) => escritorio(q) && p(q, "financeiro", "medicoes") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "PAGAMENTO_RECEBIDO", rotulo: "Pagamento recebido", dica: "Boleto pago no banco ou recebimento registrado por outra pessoa. Tocar abre a conta.", podeReceber: (q) => escritorio(q) && veReceber(q) },
   { id: "CONTA_VENCE", rotulo: "Contas que vencem hoje", dica: "Um aviso por dia, de manhã, com as contas a pagar e a receber que vencem no dia.", podeReceber: (q) => escritorio(q) && (vePagar(q) || veReceber(q)) },
+  { id: "IA_LIMITE", rotulo: "Limite da Frivo IA", dica: "O uso da Frivo IA no mês passou de 80% ou chegou ao limite da empresa.", podeReceber: (q) => escritorio(q) && p(q, "configuracoes", "gerenciar") },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
+
+/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
+export const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
+  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ORCAMENTO_DESCONTO: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+};
 
 const PREVISTOS: TipoPush[] = [];
 /** Tipos que já existem na lista, mas cujo evento ainda nasce em outra leva (hoje, nenhum). */
@@ -317,6 +330,31 @@ export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: 
   };
 }
 
+/** O cliente abriu a proposta pela primeira vez depois do envio: a hora de ligar */
+export function msgOrcamentoAberto(a: { id: string; codigo: string; nome: string; cliente?: string | null }): MensagemPush {
+  return {
+    titulo: `Proposta aberta: ${a.codigo}`,
+    corpo: juntar(a.cliente, `O cliente abriu a proposta ${a.nome}.`),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+/** O orçamento passou do limite de desconto do perfil: para quem aprova */
+export function msgDescontoPedido(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null; desconto: string }): MensagemPush {
+  return {
+    titulo: `Desconto para aprovar: ${a.codigo}`,
+    corpo: juntar(a.cliente, a.quem ? `${a.quem} pediu ${a.desconto}.` : `Pedido de ${a.desconto}.`),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+/** A decisão, para quem pediu */
+export function msgDescontoDecidido(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null; aprovado: boolean; motivo?: string | null }): MensagemPush {
+  return {
+    titulo: `Desconto ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
+    corpo: juntar(a.cliente, a.quem ? `por ${a.quem}` : null, a.aprovado ? null : curto(a.motivo, 100)),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+
 /** PC2-13: o cliente pediu ajuste pelo link (o orçamento voltou para rascunho) */
 export function msgAjusteOrcamento(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null }): MensagemPush {
   return {
@@ -328,6 +366,18 @@ export function msgAjusteOrcamento(a: { id: string; codigo: string; cliente?: st
 
 export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; motivo: string; observacao?: string | null; osId: string }): MensagemPush {
   return { titulo: `Atividade pausada: ${curto(a.motivo, 60)}`, corpo: juntar(rotuloDaOs(a.osNumero), a.tecnico, a.observacao ? curto(a.observacao, 80) : null), url: urlOs(a.osId), tag: `impedimento-${a.osId}`, acao: "Ver a OS" };
+}
+
+/** Assumir visita: para o escritório (de quem para quem) e para o colega (com quem ficou, ou que voltou para ele) */
+export function msgVisitaAssumida(a: { osNumero: string; osId: string; cliente?: string | null; quando?: string | null; de: string; para: string; devolvida: boolean }): MensagemPush {
+  return { titulo: `Visita ${a.devolvida ? "devolvida" : "assumida"}: ${rotuloDaOs(a.osNumero)}`, corpo: juntar(`De ${curto(a.de, 40)} para ${curto(a.para, 40)}`, curto(a.cliente, 60), a.quando), url: urlOs(a.osId), tag: `assumida-${a.osId}`, acao: "Ver a OS" };
+}
+export function msgVisitaDoColega(a: { osNumero: string; cliente?: string | null; quando?: string | null; colega: string; devolvida: boolean; agora: number }): MensagemPush {
+  return {
+    titulo: a.devolvida ? `Visita de volta: ${rotuloDaOs(a.osNumero)}` : `${curto(a.colega, 40)} assumiu a ${rotuloDaOs(a.osNumero)}`,
+    corpo: juntar(curto(a.cliente, 60), a.quando, a.devolvida ? `${curto(a.colega, 40)} devolveu a visita.` : "Não precisa mais ir."),
+    url: `/tecnico?ver=dia&aviso=${a.agora}`, tag: `assumida-${a.osNumero}`, acao: "Ver o dia",
+  };
 }
 
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
@@ -346,11 +396,14 @@ export function msgPagamentoRecebido(a: { contaId: string; numero: string; clien
   };
 }
 
-/** O boleto pago de uma conta cancelada, renegociada ou em perda: ninguém deu baixa e o dinheiro está no banco */
-export function msgBoletoDeContaEncerrada(a: { contaId: string; numero: string; cliente?: string | null; valor: number }): MensagemPush {
+/** O boleto pago de uma conta encerrada (cancelada, renegociada, perda) ou já recebida à mão: o dinheiro está no banco, sem baixa */
+export function msgBoletoSemBaixa(a: { contaId: string; numero: string; status: string; cliente?: string | null; valor: number }): MensagemPush {
+  const [titulo, acao] = a.status === "RECEBIDO" ? ["Boleto pago de conta já recebida", "veja se o cliente pagou duas vezes"]
+    : contaEncerrada(a.status) ? ["Boleto pago de conta encerrada", "reabra a conta ou devolva o valor"]
+    : ["Boleto pago sem baixa na conta", "confira o boleto no banco"];
   return {
-    titulo: `Boleto pago de conta encerrada: ${reais(a.valor)}`,
-    corpo: juntar(curto(a.cliente, 60), a.numero, "reabra a conta ou devolva o valor"),
+    titulo: `${titulo}: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, acao),
     url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `boleto-encerrada-${a.contaId}`, acao: "Ver a conta",
   };
 }

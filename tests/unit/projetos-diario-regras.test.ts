@@ -82,8 +82,8 @@ describe("o período do diário", () => {
     expect(periodoDoDiario(null, null, "2027-01-30")).toEqual({ de: "2027-01-01", ate: "2027-01-30", erro: null });
   });
   it("fim antes do início, data inválida e mais de 93 dias são recusados no campo", () => {
-    expect(periodoDoDiario("2027-01-10", "2027-01-09", "2027-01-30").erro).toEqual({ campo: "ate", mensagem: "Período inválido." });
-    expect(periodoDoDiario("ontem", null, "2027-01-30").erro).toEqual({ campo: "de", mensagem: "Período inválido." });
+    expect(periodoDoDiario("2027-01-10", "2027-01-09", "2027-01-30").erro).toEqual({ campo: "ate", mensagem: "Período inválido. Confira a data." });
+    expect(periodoDoDiario("ontem", null, "2027-01-30").erro).toEqual({ campo: "de", mensagem: "Período inválido. Confira a data." });
     // 01/01 a 03/04: 31 + 28 + 31 + 3 = 93 dias (cabe); até 04/04 = 94 (não cabe)
     expect(periodoDoDiario("2027-01-01", "2027-04-04", "2027-04-04").erro).toEqual({ campo: "de", mensagem: "Escolha um período de até 93 dias." });
     expect(periodoDoDiario("2027-01-01", "2027-04-03", "2027-04-04").erro).toBeNull();

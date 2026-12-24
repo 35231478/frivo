@@ -98,6 +98,14 @@ describe("Lembrete do cliente", () => {
     ].join("\n"));
   });
 
+  it("com boleto em aberto, vai o link dele, e a chave Pix só para a conta sem boleto", () => {
+    const com = { ...p("CR-1", 1000, "2026-11-01"), linkBoleto: "https://x/boleto/a" }, sem = p("CR-2", 250.5, "2026-12-01", "Peças");
+    const so = mensagemLembreteCliente({ parcelas: [com], formatar: brl, pix: "chave@x.com" });
+    expect(so).toContain("venceu em 01/11/2026\n  Boleto: https://x/boleto/a");
+    expect(so).not.toContain("Chave PIX");
+    expect(mensagemLembreteCliente({ parcelas: [com, sem], formatar: brl, pix: "chave@x.com" })).toContain("Chave PIX (contas sem boleto): chave@x.com");
+    expect(mensagemLembreteCliente({ parcelas: [sem], formatar: brl, pix: "chave@x.com" })).toContain("\nChave PIX: chave@x.com");
+  });
   it("várias: todas e o total; sem PIX nem empresa, sem essas linhas", () => {
     const m = mensagemLembreteCliente({ parcelas: [p("CR-1", 1000, "2026-11-01"), p("CR-2", 250.5, "2026-12-01", "Peças")], formatar: brl });
     expect(m).toContain("Constam em aberto as 2 cobranças abaixo, já vencidas:");

@@ -12,14 +12,14 @@ describe("Editar atividade igual ao Field (parte 2): início e conclusão (Ajust
   });
   it("mexer só num dos dois compara com o outro gravado", () => {
     expect(conferirHorarios({ ...base, status: "CONCLUIDA", concluidaEm: "2026-12-10T10:00:00Z" }, agora))
-      .toEqual({ ok: false, erro: "A conclusão não pode ser antes do início." });
+      .toEqual({ ok: false, erro: "A conclusão não pode ser antes do início. Confira as datas." });
     expect(conferirHorarios({ ...base, status: "CONCLUIDA", iniciadaEm: "2026-12-10T09:00:00Z" }, agora)).toEqual({ ok: true, iniciadaEm: new Date("2026-12-10T09:00:00Z") });
   });
   it("só a iniciada tem início; só a concluída tem conclusão; nada no futuro; data ruim barra", () => {
     expect(conferirHorarios({ ...base, status: "AGENDADA", iniciadaEm: "2026-12-10T09:00:00Z" }, agora).ok).toBe(false);
     expect(conferirHorarios({ ...base, status: "EM_ANDAMENTO", concluidaEm: "2026-12-10T16:00:00Z" }, agora).ok).toBe(false);
     expect(conferirHorarios({ ...base, status: "EM_ANDAMENTO", iniciadaEm: "2026-12-10T19:00:00Z", concluidaAntes: null }, agora))
-      .toEqual({ ok: false, erro: "O início e a conclusão não podem ficar no futuro." });
+      .toEqual({ ok: false, erro: "O início e a conclusão não podem ficar no futuro. Confira a data e a hora." });
     expect(conferirHorarios({ ...base, status: "CONCLUIDA", iniciadaEm: "ontem" }, agora)).toEqual({ ok: false, erro: "Data de início inválida. Confira o campo." });
     // limpar (null) é aceito
     expect(conferirHorarios({ ...base, status: "AGENDADA", iniciadaEm: null }, agora)).toEqual({ ok: true, iniciadaEm: null });

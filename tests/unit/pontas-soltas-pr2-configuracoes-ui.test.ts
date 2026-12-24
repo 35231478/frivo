@@ -136,6 +136,29 @@ describe("C5 — motivo de pausa novo com o padrão do cadastro", () => {
     expect(post?.corpo.pedeTexto).toBe("false");
   });
 
+  it("24/12: 'Retirado para a oficina' é só sugestão na empresa que já tem a lista; um toque acrescenta antes do 'Outro'", async () => {
+    const lista = (nomes: string[]) => ({ status: 200, corpo: { itens: nomes.map((nome, i) => ({ id: `m${i}`, nome, tipo: "IMPEDIMENTO", pedeTexto: nome === "Outro", ordem: i + 1, ativo: true })), total: nomes.length, pagina: 1, porPagina: 25, contagens: { ativos: nomes.length, inativos: 0, todos: nomes.length } } });
+    respostas["GET /api/cadastros/motivos-pausa"] = lista(["Chuva", "Falta de peça", "Outro"]);
+    respostas["POST /api/cadastros/motivos-pausa"] = { status: 201, corpo: { id: "mo", nome: "Retirado para a oficina", ativo: true } };
+    const { TelaMotivosPausa } = await import("@/components/config/telas/motivos-pausa");
+    await montar(createElement(TelaMotivosPausa));
+    expect(texto($("[data-sugestao-oficina]"))).toContain("Retirado para a oficina");
+    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false); // abrir a tela não grava nada
+    expect(chamadas.some((c) => c.url === "/api/cadastros/motivos-pausa?ativo=todos&por=100")).toBe(true); // vê também os inativos
+    await clicar($("[data-adicionar-oficina]"));
+    const posts = chamadas.filter((c) => c.metodo === "POST");
+    expect(posts).toHaveLength(1);
+    expect(posts[0].corpo).toEqual({ nome: "Retirado para a oficina", tipo: "IMPEDIMENTO", pedeTexto: "false", ordem: "2" });
+    expect($("[data-sugestao-oficina]")).toBeNull();
+  });
+
+  it("24/12: com um motivo de oficina da empresa, a sugestão não aparece", async () => {
+    respostas["GET /api/cadastros/motivos-pausa"] = { status: 200, corpo: { itens: [{ id: "m1", nome: "Levado à oficina", tipo: "IMPEDIMENTO", pedeTexto: false, ordem: 1, ativo: false }], total: 1, pagina: 1, porPagina: 25, contagens: { ativos: 0, inativos: 1, todos: 1 } } };
+    const { TelaMotivosPausa } = await import("@/components/config/telas/motivos-pausa");
+    await montar(createElement(TelaMotivosPausa));
+    expect($("[data-sugestao-oficina]")).toBeNull();
+  });
+
   it("produto novo continua nascendo com “Controla estoque” marcado (padrão Sim do schema)", async () => {
     respostas["GET /api/cadastros/produtos"] = { status: 200, corpo: { itens: [], total: 0, pagina: 1, porPagina: 25, contagens: { ativos: 0, inativos: 0, todos: 0 } } };
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
@@ -228,7 +251,7 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
   it("a chave “Obrigatório para concluir” que falha volta e mostra o erro (antes revertia calada)", async () => {
     await abrirVinculos();
     respostas["PUT /api/tipos-equipamento/te1/formularios/v1"] = "rede";
-    const chave = $("button[title='Obrigatório para concluir a visita']");
+    const chave = $("button[title='Obrigatório ao concluir']");
     await clicar(chave);
     expect(texto($("[data-erro-vinculos]"))).toContain("Sem conexão");
     expect(chave!.className).not.toContain("bg-success-50");

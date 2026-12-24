@@ -10,6 +10,7 @@ import { enderecoDoLocal, outrosTermosDoLocal, type LocalParaBuscar } from "@/li
 import { nomeComSituacao } from "@/lib/cadastros/manter";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
+import { toast } from "@/components/ui/avisos";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { cnpjCompleto, digitosDoDocumento, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
 import { ContatosNoContexto } from "@/components/cadastro-rapido/contatos-no-contexto";
@@ -23,6 +24,12 @@ async function postar<T = any>(url: string, corpo: unknown, erroPadrao: string):
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.erro ?? erroPadrao);
   return data as T;
+}
+
+/** Formulário comprido: a recusa sai também no aviso do topo; a frase da janela fica fora da vista no celular */
+function recusarNoTopo(e: Error): never {
+  toast(e.message, "erro");
+  throw e;
 }
 
 /** PATCH JSON (edição parcial): manda só o que mudou; devolve o registro ou lança Error com a mensagem da API. */
@@ -80,8 +87,10 @@ export const CLIENTE = {
     { nome: "documento", label: "Documento", colunas: 3, placeholder: "Opcional", maxLength: 40, visivel: estrangeira, dica: "Passaporte ou identificação fiscal do país." },
     { nome: "pais", label: "País", colunas: 3, maxLength: 60, placeholder: "Ex.: Paraguai", visivel: estrangeira },
     { nome: "nome", label: "Nome / Razão social", obrigatorio: true, placeholder: "Ex: Supermercado Bom Preço Ltda" },
-    { nome: "nomeFantasia", label: "Nome fantasia", colunas: 3 },
+    { nome: "nomeFantasia", label: "Nome fantasia" },
     { nome: "telefone", label: "Telefone", colunas: 3, inputMode: "tel" },
+    // Opcional, como o telefone e o e-mail: a empresa pode exigir (Configurações › Cadastro de clientes) e o servidor cobra
+    { nome: "celular", label: "Celular (WhatsApp)", colunas: 3, inputMode: "tel" },
     // Opcional. A consulta do CNPJ também sugere o e-mail (só se o campo estiver vazio)
     { nome: "email", label: "E-mail", inputMode: "email", placeholder: "contato@empresa.com.br" },
     // O endereço (opcional) vira o local principal do cliente: sem ele, a OS nasce "Sem local" e o app não traça rota
@@ -97,18 +106,21 @@ export const CLIENTE = {
     const deFora = estrangeira(v);
     const digitos = deFora ? "" : (v.cpfCnpj ?? "").replace(/\D/g, "");
     const tipoPessoa = tipoPeloDocumento(digitos) ?? (v.tipoPessoa || "JURIDICA");
-    if (digitos && !tipoPeloDocumento(digitos)) throw new Error("O CPF tem 11 dígitos e o CNPJ, 14.");
+    if (digitos && !tipoPeloDocumento(digitos)) recusarNoTopo(new Error("O CPF tem 11 dígitos e o CNPJ, 14."));
     return postar("/api/clientes", {
       tipoPessoa,
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
       cpfCnpj: deFora ? v.documento || undefined : digitos ? formatarCpfCnpj(digitos) : undefined,
       ...(deFora && { pais: v.pais || undefined }),
+      // Licitação pela Lei 14.133: o comprador é órgão público (retenção e campos do contrato público)
+      ...(v.orgaoPublico === "SIM" ? { orgaoPublico: true } : {}),
       telefone: v.telefone || undefined,
+      celular: v.celular || undefined,
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
       bairro: v.bairro || undefined, cidade: v.cidade || undefined, estado: v.estado || undefined,
-    }, "Não foi possível cadastrar o cliente. Tente de novo.");
+    }, "Não foi possível cadastrar o cliente. Tente de novo.").catch(recusarNoTopo);
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
     // Fantasia em branco ("", de cadastro antigo) não vira opção sem nome
@@ -175,13 +187,14 @@ export const CONTATO = {
     { nome: "email", label: "E-mail", inputMode: "email" },
   ] as CampoRapido[],
   /** Editar no contexto o contato escolhido: é o cadastro do cliente (referência). */
-  edicao<T extends { id: string; nome: string }>(clienteId: string, contatos: readonly T[], aoSalvar: (c: T) => void): EdicaoDoSelecionado {
+  edicao<T extends { id: string; nome: string }>(clienteId: string, contatos: readonly T[], aoSalvar: (c: T) => void, outrosCampos?: CampoRapido[]): EdicaoDoSelecionado {
+    const campos = outrosCampos ?? CONTATO.campos;
     return {
-      escopo: "referencia", alvo: "do contato", campos: CONTATO.campos, permissao: CONTATO.permissao,
+      escopo: "referencia", alvo: "do contato", campos, permissao: CONTATO.permissao,
       linkCadastroCompleto: `/clientes/${clienteId}/editar`, mensagemSucesso: "Contato atualizado.",
       valores: async (id) => {
         const lista = await ler<Record<string, unknown>[]>(`/api/clientes/${clienteId}/contatos`, "Não foi possível carregar o contato. Tente de novo.");
-        return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, CONTATO.campos);
+        return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, campos);
       },
       async salvar(id, v, alterados) {
         const c = await alterar<T>(`/api/clientes/${clienteId}/contatos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o contato. Tente de novo.");

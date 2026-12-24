@@ -213,7 +213,7 @@ export async function enviarRelatorio(empresaId: string, projetoId: string, cana
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_RELATORIO", para: email, referenciaId: p.id, referenciaTipo: "Projeto",
         variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, periodo: textoPeriodo, link_documento: publicUrl },
-      }).catch(() => ({ ok: false, erro: "Erro no envio." }));
+      }).catch(() => ({ ok: false, erro: "Não foi possível enviar. Tente de novo." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     }

@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { confirmar } from "@/components/ui/avisos";
 import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
 import {
-  AUTONOMIA, DESCRICAO_NIVEL, NIVEIS, ROTULO_NIVEL, TIPOS_AUTONOMIA, motivoDoTeto, tetoDoTipo,
+  AUTONOMIA, DESCRICAO_NIVEL, MAPA_PADRAO, NIVEIS, ROTULO_NIVEL, TIPOS_AUTONOMIA, motivoDoTeto, tetoDoTipo,
   type MapaAutonomia, type NivelAutonomia, type TipoAutonomia,
 } from "@/lib/ia/autonomia";
 
@@ -21,10 +24,18 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
   const [gravando, setGravando] = useState<TipoAutonomia | null>(null);
   const [erro, setErro] = useState<{ tipo: TipoAutonomia; texto: string } | null>(null);
 
-  async function mudar(tipo: TipoAutonomia, nivel: NivelAutonomia) {
-    if (semTabela || gravando || niveis[tipo] === nivel) return;
+  const foraDoPadrao = TIPOS_AUTONOMIA.filter((t) => niveis[t] !== MAPA_PADRAO[t]);
+
+  /** Aqui cada escolha já grava, sem um Salvar: voltar ao padrão confirma antes e grava um tipo por vez */
+  async function voltarAoPadrao() {
+    if (!(await confirmar({ titulo: "Voltar os níveis ao padrão?", mensagem: "Todas as ações voltam para o nível de fábrica.", confirmarTexto: "Voltar ao padrão" }))) return;
+    for (const tipo of foraDoPadrao) if (!(await mudar(tipo, MAPA_PADRAO[tipo]))) return;
+  }
+
+  async function mudar(tipo: TipoAutonomia, nivel: NivelAutonomia): Promise<boolean> {
+    if (semTabela || gravando) return false;
     const antes = niveis;
-    setNiveis({ ...niveis, [tipo]: nivel });
+    setNiveis((n) => ({ ...n, [tipo]: nivel }));
     setGravando(tipo);
     setErro(null);
     try {
@@ -33,9 +44,11 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
       if (!r.ok || !j?.niveis) throw new Error(j?.erro ?? "Não foi possível gravar agora. Tente de novo.");
       setNiveis(j.niveis);
       router.refresh();
+      return true;
     } catch (e) {
-      setNiveis(antes);
+      setNiveis((n) => ({ ...n, [tipo]: antes[tipo] }));
       setErro({ tipo, texto: e instanceof Error ? e.message : "Não foi possível gravar agora. Tente de novo." });
+      return false;
     } finally {
       setGravando(null);
     }
@@ -46,10 +59,15 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
       <div className="px-4 pt-4 pb-2 flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-ink">Níveis de autonomia</h2>
         <Dica rotulo="Sobre os níveis" texto="Cada tipo de ação tem um nível; o que fica cinza na lista passa do teto do tipo. Desligado não aparece; Só mostrar traz o número e a lista; Preparar e confirmar deixa a ação pronta e só grava com o Confirmar; Fazer e avisar deixa a rotina diária fazer e registrar. Dinheiro, nota, boleto e mensagem ao cliente ficam no máximo em Preparar e confirmar. Toda mudança fica no registro do Frivo IA." />
+        {foraDoPadrao.length > 0 && !semTabela && (
+          <Button type="button" variant="secondary" size="sm" className="ml-auto" disabled={gravando !== null} onClick={() => void voltarAoPadrao()} data-voltar-autonomia>
+            <RotateCcw className="w-4 h-4" aria-hidden /> Voltar ao padrão
+          </Button>
+        )}
       </div>
       {semTabela && (
         <p className="mx-4 mb-2 rounded-card bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-autonomia-sem-sql>
-          Valem os níveis padrão. A gravação depende do SQL da Fase 6.
+          Valem os níveis padrão. Para mudar, fale com o suporte do Frivo.
         </p>
       )}
       <ul className="divide-y divide-surface-border border-t border-surface-border">
@@ -65,7 +83,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
                   <span className="block text-xs text-ink-muted">{AUTONOMIA[tipo].onde}</span>
                 </label>
                 <Select id={`nivel-${tipo}`} value={String(niveis[tipo])} disabled={semTabela || gravando === tipo}
-                  onChange={(e) => mudar(tipo, Number(e.target.value) as NivelAutonomia)} title={motivo ?? undefined}
+                  onChange={(e) => void mudar(tipo, Number(e.target.value) as NivelAutonomia)} title={motivo ?? undefined}
                   aria-describedby={motivo ? idMotivo : undefined} className="w-auto shrink-0 py-2" data-seletor-nivel>
                   {NIVEIS.map((n) => (
                     <option key={n} value={n} disabled={n > teto} title={DESCRICAO_NIVEL[n]}>

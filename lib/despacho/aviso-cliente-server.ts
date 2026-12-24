@@ -17,7 +17,7 @@ const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
 
 export async function avisarClienteRemarcacao(
-  empresaId: string, usuarioId: string, visita: { osId: string; quando: Date },
+  empresaId: string, usuarioId: string, visita: { osId: string; quando: Date; /** O modelo do e-mail; sem ele, "Visita remarcada" */ modelo?: string; /** "Chuva", na linha Motivo do e-mail e no histórico */ motivo?: string; /** Visita sem hora marcada: o e-mail diz só o dia */ semHora?: boolean },
 ): Promise<{ ok: true; para: string } | { ok: false; motivo: string }> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: visita.osId, empresaId },
@@ -28,7 +28,7 @@ export async function avisarClienteRemarcacao(
     },
   });
   if (!os) return { ok: false, motivo: "OS não encontrada. Atualize a página." };
-  const data = textoDataVisita(visita.quando);
+  const data = visita.semHora ? textoDataVisita(visita.quando).replace(/ às .*$/, "") : textoDataVisita(visita.quando);
   const dest = await destinatariosDaOs(os);
   let resultado: { ok: true; para: string } | { ok: false; motivo: string };
   if ("motivo" in dest) {
@@ -38,9 +38,9 @@ export async function avisarClienteRemarcacao(
     let envio: { ok: boolean; erro?: string };
     try {
       envio = await enviarEmail(empresaId, {
-        tipo: TEMPLATE_VISITA_REMARCADA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
+        tipo: visita.modelo ?? TEMPLATE_VISITA_REMARCADA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
         variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
-        dados: [{ rotulo: "Local", valor: os.unidade?.nome }],
+        dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Motivo", valor: visita.motivo }],
       });
     } catch (e) {
       console.error("[visita remarcada] falha ao enviar o e-mail", e);
@@ -53,7 +53,7 @@ export async function avisarClienteRemarcacao(
     data: {
       ordemServicoId: os.id, usuarioId,
       acao: resultado.ok ? ACAO_HISTORICO_AVISO : ACAO_HISTORICO_SEM_AVISO,
-      detalhes: resultado.ok ? `E-mail para ${resultado.para}: visita em ${data}.` : `${maiuscula(resultado.motivo)}.`,
+      detalhes: resultado.ok ? `E-mail para ${resultado.para}: visita em ${data}.${visita.motivo ? ` Motivo: ${visita.motivo}.` : ""}` : `${maiuscula(resultado.motivo)}.`,
     },
   });
   return resultado;

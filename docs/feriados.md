@@ -14,6 +14,8 @@ Configurações › Empresa › Feriados. Antes não havia cadastro: o prazo con
 | Prazo para fazer o orçamento (dias úteis) | O feriado não conta |
 | Fila de visitas da agenda | A visita que não cabe no dia pula o feriado |
 | Sugestão de horário da visita | Sem sugestão no feriado, como no dia sem expediente |
+| Lembretes de cobrança | Só saem em dia útil. A etapa que cai no feriado sai no próximo dia útil |
+| Boleto que vence no feriado | Pode ser pago no próximo dia útil sem multa nem juros. As telas e o link do boleto dizem "sem juros até…" |
 | WhatsApp | O alarme de espera para e a mensagem de fora do expediente é enviada |
 
 Não mudam: os prazos já gravados nas OS, os prazos em horas corridas, o vencimento de contratos (já usa os nacionais), o

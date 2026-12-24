@@ -11,7 +11,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { EquipamentoForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 
-export const TITULO_FORA_DO_PLANO = "Este equipamento não está no plano de manutenção — incluir?";
+export const TITULO_FORA_DO_PLANO = "Este equipamento não está no plano de manutenção.";
 
 /**
  * Item 4 (PMOC 12/2026): a OS num equipamento do cliente que não está no plano vigente do local. O aviso aparece para

@@ -146,7 +146,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
 
       {abertas.has("vinculos") && (
         <div role="tabpanel" hidden={aba !== "vinculos"} data-painel-aba="vinculos" className="space-y-4">
-          {vinculos.length === 0 && <p className="text-sm text-ink-muted">Sem permissão para ver os vínculos.</p>}
+          {vinculos.length === 0 && <p className="text-sm text-ink-muted">Sem permissão para ver os vínculos. Fale com o administrador.</p>}
           {vinculos.map((g) => (
             <section key={g.id} className="rounded-card border border-surface-border bg-white" data-vinculo={g.id}>
               <h2 className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-ink border-b border-surface-border">

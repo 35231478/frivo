@@ -43,7 +43,7 @@ const SELECT_EXECUTOR = {
 const SELECT_ORIGEM = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true,
   responsavelTecnicoId: true, rtNome: true, rtCrea: true, contratoId: true,
-  contrato: { select: { id: true, numero: true, dataFim: true, reajusteAtivo: true, reajusteMesAniversario: true } },
+  contrato: { select: { id: true, numero: true, dataFim: true, reajusteAtivo: true, reajusteMesAniversario: true, reajusteDataBase: true } },
   tecnicoPadrao: SELECT_EXECUTOR.tecnico, equipePadrao: SELECT_EXECUTOR.equipe,
   ambientes: {
     orderBy: { criadoEm: "asc" },
@@ -192,7 +192,7 @@ export async function previaDaRenovacao(pmocId: string, empresaId: string): Prom
     executores: o.executores, ambientes: o.p.ambientes.length,
     renovacoes: await renovacoesDoPlano(pmocId, empresaId),
     novos: (await equipamentosSemPlano(empresaId, [origemDosLocais(o.p)])).get(pmocId) ?? [],
-    contrato: c && { id: c.id, numero: c.numero, fim: dataISO(c.dataFim), reajusteMes: c.reajusteAtivo ? c.reajusteMesAniversario : null },
+    contrato: c && { id: c.id, numero: c.numero, fim: dataISO(c.dataFim), reajusteMes: c.reajusteAtivo ? c.reajusteDataBase ? c.reajusteDataBase.getUTCMonth() + 1 : c.reajusteMesAniversario : null },
   };
 }
 
@@ -247,7 +247,7 @@ export async function renovarPmoc(pmocId: string, ator: { empresaId: string; usu
     });
     await registrarHistorico(tx, {
       pmocId: o.p.id, usuarioId: ator.usuarioId, acao: acaoRenovacaoGerada(d.nome),
-      detalhes: comReferencia(`Nova vigência: ${dataBR(d.dataInicio)} a ${dataBR(d.dataExpiracao)}. O plano novo nasce em rascunho.`, novo.id),
+      detalhes: comReferencia(`Nova vigência: ${dataBR(d.dataInicio)} a ${dataBR(d.dataExpiracao)}. O plano novo fica em rascunho.`, novo.id),
     });
     return novo.id;
   });

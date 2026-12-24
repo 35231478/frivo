@@ -126,7 +126,7 @@ describe.skipIf(!URL_PG)("2FA no login e em Meu perfil (PostgreSQL real, Auth.js
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": "200.1.1.1" },
     }));
     const url = new URL((await res.json()).url);
-    const temSessao = res.headers.getSetCookie().some((x) => x.startsWith("authjs.session-token="));
+    const temSessao = res.headers.getSetCookie().some((x) => /^authjs\.session-token(\.\d+)?=[^;]/.test(x));
     return { ok: !url.searchParams.get("error") && temSessao, code: url.searchParams.get("code") };
   }
 

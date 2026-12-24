@@ -24,7 +24,7 @@ export const TITULO_CENTROS = "Análise por centros de custo";
 export const SUB_CENTROS = "As receitas, as despesas e o saldo de cada centro de custo no período, e o saldo de cada um mês a mês.";
 export const URL_CENTROS = "/financeiro/relatorios/analise-centros";
 export const API_CENTROS = "/api/financeiro/relatorios/analise-centros";
-export const AJUDA_CENTROS = "As contas divididas pelo rateio de cada uma. O saldo é receitas menos despesas; pela competência, é o resultado do centro na DRE. No em aberto, no vencido e no baixado, o que é a pagar sai em menos.";
+export const AJUDA_CENTROS = "As contas divididas pelo rateio. O saldo é receitas menos despesas e, pela competência, o resultado do centro na DRE.";
 
 export interface ValoresCentro { receitas: number; despesas: number; saldo: number; margem: number | null }
 

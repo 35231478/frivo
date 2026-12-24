@@ -59,6 +59,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       if (res.ok) {
         const data = await res.json().catch(() => null);
         if (data?.whatsappUrl) window.open(data.whatsappUrl, "_blank", "noopener");
+        if (data?.aviso) toast(data.aviso, "info");
         carregar();
         return;
       }
@@ -73,7 +74,7 @@ export function OsPrazos({ osId }: { osId: string }) {
     try {
       const res = await fetch(`/api/os-prazos/${prazoId}/voltar`, { method: "POST" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível voltar a etapa.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível voltar a etapa. Tente de novo.", "erro"); return; }
       toast(cancelado ? "Etapas retomadas." : `Etapa ${d?.etapa ?? "anterior"} em andamento.`); carregar();
     } catch { toast("Sem conexão: a etapa não mudou. Tente de novo.", "erro"); } finally { setAcao(null); }
   }

@@ -190,8 +190,12 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await rota("api/push/preferencias", "PUT", { OS_NOVA: true });
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
+    // A Frivo IA vem desligada: o aviso do limite dela só aparece com o módulo ligado
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("IA_LIMITE");
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "frivoIa", ativo: true } });
+    (await import("@/lib/modulos/servidor")).esquecerModulos("e1");
     // A34: o administrador trata as ocorrências (ligadas de fábrica)
-    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "VISITA_ASSUMIDA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "ORCAMENTO_DESCONTO", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "IA_LIMITE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
     // Ocorrências desligadas: o tipo some das preferências
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasLigadas: false } });
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("OCORRENCIA");
@@ -349,6 +353,18 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     expect(recebidos()).toEqual([["admin", "Orçamento aprovado: ORC-7"], ["fin", "Orçamento aprovado: ORC-7"]].sort());
     // o da outra empresa não existe para a e1
     expect(await ev.notificarRespostaOrcamento("e2", "orc1")).toBeNull();
+    limpar();
+    // O cliente abriu a proposta (24/12): só o vendedor, uma vez por envio; sem vendedor, quem criou; já respondida, ninguém
+    await prisma.orcamento.create({ data: { id: "orc2", empresaId: "e1", clienteId: "c1", codigo: "ORC-8", nome: "Dois splits", criadoPorId: "uAdmin", vendedorId: "uFin", tokenPublico: "tk2", status: "ENVIADO" } });
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev1");
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev1");
+    expect(recebidos()).toEqual([["fin", "Proposta aberta: ORC-8"]]);
+    limpar();
+    await prisma.orcamento.update({ where: { id: "orc2" }, data: { vendedorId: null } });
+    await ev.notificarOrcamentoAberto("e1", "orc2", "ev2");
+    expect(recebidos()).toEqual([["admin", "Proposta aberta: ORC-8"]]);
+    expect(await ev.notificarOrcamentoAberto("e2", "orc2", "ev3")).toBeNull();
+    expect(await ev.notificarOrcamentoAberto("e1", "orc1", "ev3")).toBeNull();
     limpar();
     await prisma.produto.create({ data: { id: "p1", empresaId: "e1", nome: "Gás R-410A", unidade: "kg", saldo: -2 } });
     await ev.notificarEstoqueNegativo("e1", "p1", "OS-0002", new Date("2026-11-27T15:00:00Z"));

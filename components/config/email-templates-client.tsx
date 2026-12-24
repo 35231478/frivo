@@ -12,7 +12,7 @@ import { tipoDoModelo, ultimaEdicao } from "@/lib/email-modelo";
 import { cn } from "@/lib/utils";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const AJUDA = "Remetente, assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
+const AJUDA = "Remetente, assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado. Os de senha, convite e código ficam sempre ativos.";
 const COLUNAS = "sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_9.5rem_4.5rem_5rem] sm:items-center sm:gap-3";
 
 /**

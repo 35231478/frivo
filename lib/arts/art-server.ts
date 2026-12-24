@@ -163,7 +163,7 @@ async function conferirRefs(tx: Tx, empresaId: string, d: { clienteId: string; r
   if (!cli) throw new ErroArt("Cliente não encontrado. Atualize a página.", 404, { clienteId: "Cliente não encontrado. Atualize a página." });
   if (d.responsavelTecnicoId) {
     const rt = await tx.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true } });
-    if (!rt) throw new ErroArt("Responsável técnico não encontrado.", 404, { responsavelTecnicoId: "Responsável técnico não encontrado." });
+    if (!rt) throw new ErroArt("Responsável técnico não encontrado. Atualize a página.", 404, { responsavelTecnicoId: "Responsável técnico não encontrado. Atualize a página." });
   }
 }
 
@@ -234,10 +234,10 @@ export async function excluirArt(empresaId: string, id: string, usuarioId?: stri
 
 async function conferirItem(tx: Tx, empresaId: string, clienteId: string, d: ItemArtInput) {
   if (d.contratoId && !(await tx.contrato.findFirst({ where: { id: d.contratoId, empresaId, clienteId }, select: { id: true } }))) {
-    throw new ErroArt("Contrato não encontrado neste cliente.", 404, { contratoId: "Contrato não encontrado neste cliente." });
+    throw new ErroArt("Contrato não encontrado neste cliente. Atualize a página.", 404, { contratoId: "Contrato não encontrado neste cliente. Atualize a página." });
   }
   if (d.unidadeId && !(await tx.unidade.findFirst({ where: { id: d.unidadeId, empresaId, clienteId }, select: { id: true } }))) {
-    throw new ErroArt("Local não encontrado neste cliente.", 404, { unidadeId: "Local não encontrado neste cliente." });
+    throw new ErroArt("Local não encontrado neste cliente. Atualize a página.", 404, { unidadeId: "Local não encontrado neste cliente. Atualize a página." });
   }
 }
 
@@ -325,7 +325,7 @@ export async function definirArtDoContrato(tx: Tx, empresaId: string, contratoId
   if (aberto?.artId === artId) { await espelharContrato(tx, empresaId, contratoId); return; }
   if (artId) {
     const art = await tx.art.findFirst({ where: { id: artId, empresaId, clienteId }, select: { id: true } });
-    if (!art) throw new ErroArt("ART não encontrada neste cliente.", 404, { artId: "ART não encontrada neste cliente." });
+    if (!art) throw new ErroArt("ART não encontrada neste cliente. Atualize a página.", 404, { artId: "ART não encontrada neste cliente. Atualize a página." });
   }
   if (aberto) await tx.artItem.update({ where: { id: aberto.id }, data: { encerradoEm: new Date() } });
   if (artId) await tx.artItem.create({ data: { empresaId, artId, contratoId } });
@@ -336,7 +336,7 @@ export async function definirArtDoContrato(tx: Tx, empresaId: string, contratoId
 export async function artDoCliente(tx: Tx, empresaId: string, clienteId: string, artId: string | null | undefined): Promise<{ id: string; numero: string } | null> {
   if (!artId) return null;
   const a = await tx.art.findFirst({ where: { id: artId, empresaId, clienteId }, select: { id: true, numero: true } });
-  if (!a) throw new ErroArt("ART não encontrada neste cliente.", 404, { artId: "ART não encontrada neste cliente." });
+  if (!a) throw new ErroArt("ART não encontrada neste cliente. Atualize a página.", 404, { artId: "ART não encontrada neste cliente. Atualize a página." });
   return a;
 }
 

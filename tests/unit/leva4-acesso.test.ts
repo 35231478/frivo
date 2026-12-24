@@ -346,7 +346,7 @@ describe("usuários", () => {
   it("não inativa o próprio usuário", async () => {
     const r = await chamar(item, "DELETE", { ...U, id: "admin" });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toBe("Não é possível inativar o próprio usuário.");
+    expect(r.json.erro).toBe("O próprio usuário não pode ser inativado. Fale com outro administrador.");
     expect((await chamar(impacto, "GET", { ...U, id: "admin" })).json.bloqueio).toMatch(/próprio usuário/);
   });
 
@@ -445,7 +445,7 @@ describe("colaborador: inativar o usuário de login junto (função real de Usu�
   it("trava do usuário (o próprio) impede tudo — o colaborador não é inativado pela metade", async () => {
     const r = await chamar(tecnico, "DELETE", { id: "tAdm" }, { inativarUsuario: true });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/^Usuário de login: Não é possível inativar o próprio usuário/);
+    expect(r.json.erro).toMatch(/^Usuário de login: O próprio usuário não pode ser inativado/);
     expect(linha("tecnico", "tAdm").ativo).toBe(true);
   });
   it("sem Configurações › gerenciar não inativa o usuário (403) e nada muda", async () => {

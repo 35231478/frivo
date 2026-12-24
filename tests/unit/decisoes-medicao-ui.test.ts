@@ -9,7 +9,7 @@
  *  - D9: o rascunho tem "Excluir" com confirmação (DELETE na rota); com conta ou nota o botão fica
  *    indisponível e a tela orienta a cancelar; o erro do servidor fica na tela; sem Financeiro › medições
  *    o botão não aparece.
- * Ajustes do Faturar o mês (ponto 4): o próximo passo é o botão e o resto fica no "Mais ações" (em portal); a montagem
+ * Ajustes do Faturar o mês (ponto 4): o próximo passo é o botão e o resto fica no "Mais opções" (em portal); a montagem
  * já abre o menu, e as buscas olham a página inteira.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,7 +55,7 @@ async function montar(props: Record<string, unknown> = {}, permissoes: Permissoe
   const acoes = createElement(MedicaoAcoes, { medicaoId: "m1", numero: "MED-2026-0042", tokenPublico: "tok", status: "RASCUNHO", ...props } as any);
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: acoes })); });
   await act(async () => {});
-  // O "Mais ações" aberto: as ações fora do próximo passo ficam à vista
+  // O "Mais opções" aberto: as ações fora do próximo passo ficam à vista
   const mais = document.querySelector<HTMLElement>("[data-mais-acoes]");
   if (mais) await act(async () => { mais.click(); });
 }

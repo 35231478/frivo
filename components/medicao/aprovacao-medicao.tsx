@@ -21,14 +21,18 @@ function mascararCpf(v: string): string {
  * `documento`: como a tela chama o que se aprova. A página pública da medição diz "medição"; o portal do cliente
  * chama de Fatura (PC-20, docs/vocabulario.md).
  */
-export function AprovacaoMedicao({ token, documento = "medicao" }: { token: string; documento?: "medicao" | "fatura" }) {
+export function AprovacaoMedicao({ token, documento = "medicao", nomeSugerido }: {
+  token: string; documento?: "medicao" | "fatura";
+  /** Contrato público: o fiscal do contrato já vem no nome (quem assina pode trocar) */
+  nomeSugerido?: string | null;
+}) {
   const nomeDoc = documento === "fatura" ? "fatura" : "medição";
   const { atualizando, mostrarResultado } = useAtualizarPagina();
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
   const [aberto, setAberto] = useState(false);
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeSugerido ?? "");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   const [gravando, setEnviando] = useState(false);
@@ -40,7 +44,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
   async function confirmar() {
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe o nome completo.");
-    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
+    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido: confira os dígitos.");
     if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Assine no quadro para confirmar.");
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
 
@@ -54,7 +58,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (foiRespondido(err)) { if (documento === "fatura") setAprovada(true); else mostrarResultado(); } // a resposta de antes se perdeu: a página mostra o que vale
-        setErro(err.erro ?? "Não foi possível registrar a aprovação.");
+        setErro(err.erro ?? "Não foi possível registrar a aprovação. Confira a internet e envie de novo.");
         return;
       }
       if (documento === "fatura") setAprovada(true);

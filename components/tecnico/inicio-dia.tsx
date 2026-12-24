@@ -17,7 +17,7 @@
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { toqueLeve } from "@/lib/haptico";
@@ -41,8 +41,10 @@ import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
-import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
+import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, textoNaoIniciadas, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
+import { LinhaDaAssumida } from "@/components/tecnico/visitas-da-equipe";
+import type { VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -242,10 +244,11 @@ export function AvisoConexaoInicio({ lista, onTentar, atualizando }: { lista: Li
  * A OS de agora (em andamento; sem nenhuma, a próxima do dia), em destaque. O botão grande: "Continuar" depois de
  * chegar; antes, "Cheguei" (P-17: com outra OS em andamento, a seguinte fica sem o "Cheguei" e o botão abre a OS).
  */
-export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento, deOutroDia = false }: {
+export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento, deOutroDia = false, assumida }: {
   c: CartaoTela; fila: OperacaoFila[]; guardado?: Guardado | null; listaEm?: number | null;
   emAndamento: boolean; outraEmAndamento: boolean; comentariosNovos?: number; andamento?: DadosAndamento | null;
   /** A visita que atravessou a meia-noite: a hora sai com o dia ("31/12 23:00") */ deOutroDia?: boolean;
+  /** Assumida de um colega: o "Desfazer" embaixo do cartão, até ele começar */ assumida?: VisitaDaEquipe;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
@@ -350,6 +353,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         </div>
       </section>
       {registro && <RegistroAviso evento={registro.evento} aviso={registro.aviso} agora={agora} linha className="px-1" />}
+      {assumida && estado === "antes" && <LinhaDaAssumida v={assumida} className="pl-1" />}
     </div>
   );
 }
@@ -420,8 +424,9 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
 /* ───────── depois e concluídas ───────── */
 
 /** A OS que vem depois (ou já encerrada), compacta: a hora, o tipo e a unidade; tocar abre a OS */
-export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 0 }: {
+export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 0, assumida }: {
   c: CartaoTela; fila: OperacaoFila[]; guardado?: Guardado | null; listaEm?: number | null; comentariosNovos?: number;
+  /** Assumida de um colega: de quem veio e o "Desfazer", no mesmo cartão, até começar */ assumida?: VisitaDaEquipe;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
@@ -433,9 +438,9 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
   const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar });
   return (
-    <li className="anim-inicio-entra" data-cartao={c.atividadeId} data-estado={estado}>
+    <li className={cn(CARTAO, "anim-inicio-entra")} data-cartao={c.atividadeId} data-estado={estado}>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-corpo-cartao
-        className={cn(CARTAO, "toque-inicio w-full min-h-[60px] flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target")}>
+        className="toque-inicio w-full min-h-[60px] rounded-card flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target">
         <span className={cn("w-[4.5rem] shrink-0 tabular-nums leading-tight", encerrada ? "text-ink-muted" : "text-ink")}>
           <span className={cn("block font-bold", c.hora ? "text-base" : "text-xs")} data-hora>{c.hora ?? "Sem hora"}</span>
           <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
@@ -452,6 +457,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         </span>
         <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
       </button>
+      {assumida && estado === "antes" && <LinhaDaAssumida v={assumida} className="ml-4 pl-[5.25rem] pr-1 -mt-2" />}
     </li>
   );
 }
@@ -471,6 +477,28 @@ export function NadaMaisHoje({ vazio, naoDesceu }: { vazio: boolean; /** A lista
       <p className="text-sm text-ink-muted">{naoDesceu ? "Serviços de hoje não baixados. Abrir o app com internet." : "Nada mais agendado hoje"}</p>
       <button type="button" onClick={() => irPara({ ver: "agenda" })} className="min-h-[44px] text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>
     </div>
+  );
+}
+
+/**
+ * 24/12: a OS que ninguém iniciou, numa linha discreta no fim do dia. Uma só: tocar abre a OS. Mais de uma: a linha abre
+ * a lista ali mesmo (funciona sem sinal).
+ */
+export function NaoIniciadas({ lista, hoje, children }: { lista: CartaoTela[]; hoje: string; children: ReactNode }) {
+  const [aberta, setAberta] = useState(false);
+  const texto = textoNaoIniciadas(lista, hoje);
+  if (!texto) return null;
+  const uma = lista.length === 1;
+  return (
+    <section className="space-y-2" data-nao-iniciadas={lista.length}>
+      <button type="button" onClick={() => (uma ? irPara({ ver: "os", a: lista[0].atividadeId }) : setAberta((v) => !v))} aria-expanded={uma ? undefined : aberta}
+        className="w-full min-h-[44px] px-1 flex items-center gap-2 text-left text-sm text-ink-muted active:text-ink touch-target" data-linha-nao-iniciadas>
+        <span className="min-w-0 flex-1">{texto}</span>
+        {uma ? <ChevronRight className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden />
+          : <ChevronDown className={cn("w-4 h-4 shrink-0", aberta && "rotate-180")} aria-hidden />}
+      </button>
+      {!uma && aberta && <ul className="space-y-2">{children}</ul>}
+    </section>
   );
 }
 

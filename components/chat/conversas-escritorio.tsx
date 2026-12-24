@@ -118,7 +118,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
       }
       setErro(null);
     } catch {
-      setErro("Sem conexão: a lista não foi atualizada.");
+      setErro("Sem conexão: a lista não foi atualizada. Tente de novo.");
     }
   }, []);
 
@@ -424,7 +424,7 @@ function TransferirConversa({ aberto, onFechar, usuarioId, deSetorId, opcoes, ao
       if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir. Tente de novo."); return; }
       aoTransferir();
     } catch {
-      setErro("Sem conexão: a conversa não foi transferida.");
+      setErro("Sem conexão: a conversa não foi transferida. Tente de novo.");
     } finally { setEnviando(false); }
   }
   return (

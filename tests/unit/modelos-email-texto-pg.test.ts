@@ -80,7 +80,7 @@ describe.skipIf(!URL_PG)("Modelos de e-mail em texto (PostgreSQL real)", () => {
 
   it("remetente fixo: só do domínio da empresa; null volta ao padrão; quem só muda o texto não é barrado por ele", async () => {
     expect(await salvar("m1", { remetenteEmail: "ana@gmail.com" })).toMatchObject({ status: 400, json: { campo: "remetenteEmail" } });
-    expect(await salvar("m1", { remetenteEmail: "sem-arroba" })).toMatchObject({ status: 400, json: { erro: "E-mail inválido." } });
+    expect(await salvar("m1", { remetenteEmail: "sem-arroba" })).toMatchObject({ status: 400, json: { erro: "E-mail inválido: confira o endereço." } });
     expect((await salvar("m1", { remetenteEmail: "cobranca@e1.test" })).json.remetenteEmail).toBe("cobranca@e1.test");
     await prisma.emailTemplate.update({ where: { id: "m1" }, data: { remetenteEmail: "antigo@outro.test" } });
     expect((await salvar("m1", { assunto: "Novo", remetenteEmail: "antigo@outro.test" })).status).toBe(200);

@@ -20,6 +20,7 @@ export function separarPreco(entidade: EntidadeCadastro, mudancas: readonly stri
 const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: string }[] = [
   { key: "perfilAcessoId", label: "Perfil de acesso", relacao: "perfilAcesso" },
   { key: "exigirDoisFatores", label: "Exigir verificação em duas etapas", formato: "simnao" },
+  { key: "limiteDesconto", label: "Limite de desconto", formato: "percentual" },
   { key: "regraPercentual", label: "Ajuste da tabela", formato: "percentual" },
   { key: "regraAplicaEm", label: "O ajuste vale para" },
   { key: "vigenciaInicio", label: "Data de início", formato: "data" },
@@ -81,3 +82,5 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
 
 /** "a tabela de preços" / "o produto" */
 export const oCadastro = (def: Pick<DefCadastro, "feminino" | "singular">) => `${def.feminino ? "a" : "o"} ${def.singular}`;
+/** A ação gravada ao excluir ("Excluiu o tipo de problema"): a lista vazia de propósito é reconhecida por ela */
+export const acaoDeExcluir = (def: Pick<DefCadastro, "feminino" | "singular">) => `Excluiu ${oCadastro(def)}`;

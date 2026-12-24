@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     const r = await P.enviarCartas("e1", ["jan02", "jan13"], ANA);
     expect(r).toMatchObject({ feitos: 1, falhas: [{ erro: "O cliente está sem e-mail no cadastro." }] });
     expect(emails.lista).toHaveLength(1);
-    expect(emails.lista[0]).toMatchObject({ empresaId: "e1", tipo: "CARTA_REAJUSTE", para: "cliente1@x.com", variaveis: { indice_reajuste: "IPCA", percentual_reajuste: "4,46%", mes_referencia: "jan/2027" } });
+    expect(emails.lista[0]).toMatchObject({ empresaId: "e1", tipo: "CARTA_REAJUSTE", para: ["cliente1@x.com"], variaveis: { indice_reajuste: "IPCA", percentual_reajuste: "4,46%", mes_referencia: "jan/2027" } });
     expect(emails.lista[0].anexos).toHaveLength(1);
     expect((await linha("jan02")).carta).toMatchObject({ email: "cliente1@x.com" });
     // O e-mail que não saiu não conta como enviado
@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
   it("aceite: sem ele não aplica; vale só para o valor que mostrava; data futura não entra", async () => {
     expect(await linha("aceite")).toMatchObject({ falta: "ACEITE", aplicavel: false, exigeAceite: true });
     expect(await erro(aplicar("aceite"))).toBe("Este contrato pede o aceite do cliente: registre o aceite antes de aplicar.");
-    expect(await erro(P.registrarAceite("e1", "aceite", { ano: 2027, aceite: { nome: "Carlos Lima", em: "2026-12-24" } }, ANA))).toBe("A data do aceite não pode ser depois de hoje.");
+    expect(await erro(P.registrarAceite("e1", "aceite", { ano: 2027, aceite: { nome: "Carlos Lima", em: "2026-12-24" } }, ANA))).toBe("A data do aceite não pode ser depois de hoje. Informe hoje ou um dia anterior.");
     expect(await erro(P.registrarAceite("e1", "jan01", { ano: 2027, aceite: { nome: "Carlos Lima", em: "2026-12-22" } }, ANA))).toBe("Este contrato não pede o aceite do cliente.");
     await P.registrarAceite("e1", "aceite", { ano: 2027, aceite: { nome: "Carlos Lima", em: "2026-12-22" } }, ANA);
     expect(await linha("aceite")).toMatchObject({ falta: null, aplicavel: true, aceite: { em: "2026-12-22", nome: "Carlos Lima" } });

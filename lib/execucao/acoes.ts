@@ -33,6 +33,7 @@ import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
 import { itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
+import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { alimentaCalculo, fotoDaFaixa, recalcularCalculadas } from "@/lib/execucao/faixas-server";
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
 import { equipamentosDoCliente, nomeEquipamento } from "@/lib/execucao/vinculos";
@@ -73,7 +74,7 @@ const MSG_FOTO = "Envie uma foto (JPG, PNG, WEBP ou HEIC).";
 /** Maior número que cabe na coluna (DECIMAL 12,3 — o banco arredonda em 3 casas); o app confere o mesmo */
 const VALOR_MAX = VALOR_MAX_MEDICAO;
 
-const clientIdSchema = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Identificador inválido.");
+const clientIdSchema = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Equipamento não reconhecido. Atualize a tela e tente de novo.");
 const ehDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /* ───────────────────────── Checklist ───────────────────────── */
@@ -144,7 +145,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   if (medicao && valor !== undefined && valor !== null && unidade === undefined) unidade = atual?.unidade ?? item.unidade ?? null;
   // A faixa do momento, na unidade da resposta (o relatório continua fiel se a faixa mudar depois)
   const faixa = medicao && (valor !== undefined || unidade !== undefined)
-    ? fotoDaFaixa(item, valor !== undefined ? valor : atual?.valor?.toNumber() ?? null, unidade !== undefined ? unidade : atual?.unidade ?? item.unidade ?? null)
+    ? fotoDaFaixa(itemNaFaixaDoEquipamento(item, vinculo.equipamento), valor !== undefined ? valor : atual?.valor?.toNumber() ?? null, unidade !== undefined ? unidade : atual?.unidade ?? item.unidade ?? null)
     : {};
 
   const agora = new Date();
@@ -309,7 +310,7 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   } else if (arquivoUrl && (arquivoUrl.length > 300 || pareceEndereco(arquivoUrl))) {
     // SEG-23: fora da FOTO, o campo guarda texto (a ASSINATURA manda o nome de quem assina); um endereço ali vira a
     // imagem da assinatura no relatório do cliente, carregada de fora (rastreio)
-    return erro(400, "Valor inválido para este campo.");
+    return erro(400, "Valor inválido para este campo. Confira o campo.");
   }
 
   const agora = new Date();
@@ -357,7 +358,7 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
   if (d.clientId) {
     const ja = await prisma.fotoAtendimento.findUnique({ where: { clientId: d.clientId }, select: { ...select, atividadeId: true, equipamentoId: true, empresaId: true } });
     if (ja) {
-      if (ja.empresaId !== ctx.empresaId || ja.atividadeId !== atividadeId || ja.equipamentoId !== equipamentoId) return erro(409, "Esta foto já foi enviada para outro atendimento.");
+      if (ja.empresaId !== ctx.empresaId || ja.atividadeId !== atividadeId || ja.equipamentoId !== equipamentoId) return erro(409, "Esta foto já está em outro atendimento. Tire outra.");
       const { atividadeId: _a, equipamentoId: _e, empresaId: _p, ...foto } = ja;
       return ok({ ...foto, feito: vinculo.feito });
     }
@@ -439,7 +440,7 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
   if (d.clientId) {
     const ja = await prisma.osAnexo.findUnique({ where: { clientId: d.clientId }, select: { ...select, ordemServicoId: true, atividadeId: true } });
     if (ja) {
-      if (ja.ordemServicoId !== osId || ja.atividadeId !== ctx.atividade.id) return erro(409, "Esta foto já foi enviada para outro atendimento.");
+      if (ja.ordemServicoId !== osId || ja.atividadeId !== ctx.atividade.id) return erro(409, "Esta foto já está em outro atendimento. Tire outra.");
       const { ordemServicoId: _o, atividadeId: _a, ...foto } = ja;
       return ok(foto);
     }
@@ -694,7 +695,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
   if (d.id && !existente) return erro(404, "Serviço adicional não encontrado. Atualize a página.");
   if (d.clientId && !existente) {
     const deOutro = await prisma.servicoAdicional.findUnique({ where: { clientId: d.clientId }, select: { id: true } });
-    if (deOutro) return erro(409, "Este serviço adicional já foi enviado para outra atividade.");
+    if (deOutro) return erro(409, "Este serviço adicional já está em outra atividade. Atualize a tela.");
   }
   const dados = { descricao: d.descricao, ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId }) };
   // Já avaliado pelo escritório: só passa o reenvio que não muda nada (o app repete a gravação sem prejuízo)
@@ -741,7 +742,7 @@ export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fot
   const select = { id: true, clientId: true } as const;
   if (d.clientId) {
     const ja = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: d.clientId }, select: { ...select, servicoId: true } });
-    if (ja) return ja.servicoId === s.id ? ok({ id: ja.id, clientId: ja.clientId, servicoId: s.id }) : erro(409, "Esta foto já foi enviada para outro serviço.");
+    if (ja) return ja.servicoId === s.id ? ok({ id: ja.id, clientId: ja.clientId, servicoId: s.id }) : erro(409, "Esta foto já está em outro serviço. Tire outra.");
   }
   // N10: pôr foto no serviço extra é mexer nele — pelo app, quem lançou o serviço ou o líder
   if (!(await podeMexerNoApp(ctx, s.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
@@ -840,9 +841,9 @@ export async function travaConclusao(empresaId: string, osId: string, atividadeI
 export const concluirSchema = z.object({
   resumo: z.string().trim().max(4000, "Resumo com no máximo 4.000 caracteres.").nullable().optional(),
   /** Tempo suspeito: o término real que o técnico confirmou ou corrigiu (entre o início e o toque de concluir) */
-  terminoEm: z.string().datetime({ offset: true, message: "Horário de término inválido." }).optional(),
+  terminoEm: z.string().datetime({ offset: true, message: "Horário de término inválido. Confira a hora." }).optional(),
   /** Projetos (O-2): na OS de obra, quanto da quantidade prevista da etapa foi executado nesta OS (opcional) */
-  quantidadeObra: z.number().min(0, "Quantidade inválida.").max(9_999_999, "Quantidade inválida.").nullable().optional(),
+  quantidadeObra: z.number().min(0, "Quantidade inválida. Confira o campo.").max(9_999_999, "Quantidade inválida. Confira o campo.").nullable().optional(),
   /** A26: o "Recado para a próxima equipe" (opcional; vazio = sem recado). Interno, não sai no relatório */
   recadoProxima: z.string().trim().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable().optional(),
 }).strict();
@@ -854,7 +855,7 @@ export const concluirSchema = z.object({
 export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof concluirSchema>, relogio?: RelogioDaConclusao) {
   const { atividade } = ctx;
   if (atividade.status === "CONCLUIDA") return ok({ status: "CONCLUIDA", jaEstava: true });
-  if (atividade.status === "CANCELADA") return erro(409, "Atividade cancelada: não pode ser concluída.");
+  if (atividade.status === "CANCELADA") return erro(409, "Atividade cancelada: não pode ser concluída. Fale com o escritório.");
   const trava = await travaConclusao(ctx.empresaId, atividade.ordemServico.id, atividade.id);
   if (trava) return trava;
   const resumo = d.resumo === undefined ? undefined : d.resumo || null;
@@ -879,7 +880,7 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   });
   if (!count) {
     const agora = await prisma.atividadeOs.findUnique({ where: { id: atividade.id }, select: { status: true } });
-    if (agora?.status !== "CONCLUIDA") return erro(409, "Atividade cancelada: não pode ser concluída.");
+    if (agora?.status !== "CONCLUIDA") return erro(409, "Atividade cancelada: não pode ser concluída. Fale com o escritório.");
     return ok({ status: "CONCLUIDA", jaEstava: true });
   }
   // D1: concluiu pausada (esqueceu de retomar): a pausa fecha na hora da conclusão

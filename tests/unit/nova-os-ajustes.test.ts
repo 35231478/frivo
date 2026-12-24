@@ -168,7 +168,7 @@ describe("datas da Nova OS", () => {
     expect(prazo.querySelector("[data-input-hora]")).toBeNull(); // só a data
     const dicaPrazo = prazo.querySelector("[data-dica]")!;
     expect(document.getElementById(dicaPrazo.getAttribute("aria-describedby")!)!.textContent).toBe(
-      "Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar.");
+      "Opcional. Depois desta data, a OS fica atrasada. O tipo de OS com prazo padrão já sugere a data, que pode ser mudada.");
   });
 
   describe("prazo sugerido pelo tipo de OS", () => {
@@ -587,7 +587,11 @@ describe("quem executa: um campo só para buscar equipe ou colaborador", () => {
     expect(ativa().getAttribute("data-opcao-equipe")).toBe("eq2");
     await tecla(busca(), "ArrowDown");
     await tecla(busca(), "ArrowDown");
-    await tecla(busca(), "ArrowDown"); // não passa do último
+    // A última parada é o "Novo colaborador" do pé; não passa dele
+    await tecla(busca(), "ArrowDown");
+    expect(busca()!.getAttribute("aria-activedescendant")).toBeNull();
+    expect($("[data-novo-colaborador]")!.getAttribute("data-opcao-ativa")).toBe("true");
+    await tecla(busca(), "ArrowUp");
     expect(ativa().getAttribute("data-opcao-colaborador")).toBe("t2");
     await tecla(busca(), "ArrowUp");
     await tecla(busca(), "ArrowUp");
@@ -595,7 +599,9 @@ describe("quem executa: um campo só para buscar equipe ou colaborador", () => {
     await tecla(busca(), "Enter");
     expect($("[role=listbox]")).toBeNull();
     expect(txt($("[data-equipe-escolhida]"))).toContain("Alfa");
-    expect(document.activeElement).toBe(botao);
+    // Escolheu com Enter: o foco já está no próximo campo (o Veículo)
+    expect(document.activeElement).not.toBe(botao);
+    expect(botao.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await clicar(botao);
     expect($('[data-opcao-equipe="eq1"]')!.getAttribute("aria-selected")).toBe("true");

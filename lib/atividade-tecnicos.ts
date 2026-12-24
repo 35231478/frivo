@@ -91,20 +91,22 @@ export async function resolverTecnicos(
   const atuais = opts.vinculosAtuais;
   // A9: todas as equipes escolhidas, cada uma da empresa e ativa (a que já estava na atividade continua aceita)
   const jaVinculadas = new Set([atuais?.equipeId, ...(atuais?.equipeIds ?? [])].filter(Boolean));
-  const achadas = pedidas.length ? await prisma.equipe.findMany({ where: { id: { in: pedidas }, empresaId }, select: { id: true, liderId: true, status: true } }) : [];
+  // As equipes, os colaboradores e quem tem a competência saem juntos; as conferências seguem na ordem de sempre
+  const [achadas, encontrados, aptos] = await Promise.all([
+    pedidas.length ? prisma.equipe.findMany({ where: { id: { in: pedidas }, empresaId }, select: { id: true, liderId: true, status: true } }) : [],
+    ids.length ? prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true, ativo: true } }) : [],
+    ids.length && tipoOsId ? prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId, competencias: { some: { id: tipoOsId } } }, select: { id: true } }) : [],
+  ]);
   const equipes = pedidas.map((id) => achadas.find((e) => e.id === id && (e.status === "ATIVA" || jaVinculadas.has(e.id))));
-  if (equipes.some((e) => !e)) throw new ErroTecnicos(pedidas.length > 1 ? "Uma das equipes é inválida ou está inativa." : "Equipe inválida ou inativa.");
+  if (equipes.some((e) => !e)) throw new ErroTecnicos(pedidas.length > 1 ? "Uma das equipes é inválida ou está inativa." : "Equipe inválida ou inativa. Escolha outra.");
   const equipe = equipes[0] ?? null;
   if (ids.length) {
     const jaVinculados = new Set(atuais?.tecnicoIds ?? []);
-    const encontrados = await prisma.tecnico.findMany({
-      where: { id: { in: ids }, empresaId },
-      select: { id: true, nome: true, ativo: true, competencias: tipoOsId ? { where: { id: tipoOsId }, select: { id: true } } : undefined },
-    });
     const validos = encontrados.filter((t) => t.ativo || jaVinculados.has(t.id));
     if (validos.length !== ids.length) throw new ErroTecnicos("Um ou mais técnicos são inválidos ou estão inativos.");
     if (tipoOsId) {
-      const sem = encontrados.filter((t) => !(t.competencias ?? []).length).map((t) => t.nome);
+      const comCompetencia = new Set(aptos.map((t) => t.id));
+      const sem = encontrados.filter((t) => !comCompetencia.has(t.id)).map((t) => t.nome);
       if (sem.length) throw new ErroTecnicos(`Sem competência neste tipo de OS: ${sem.join(", ")}.`);
     }
   }
@@ -123,7 +125,8 @@ export async function resolverTecnicos(
 export async function gravarTecnicos(
   tx: Prisma.TransactionClient, atividadeId: string, r: { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[] },
   /** `avisarSaida: false`: quem chama junta as saídas da ação num aviso só (a troca em lote) */
-  opcoes: { avisarSaida?: boolean } = {},
+  /** `avisarEntrada: false`: quem entrou foi quem tocou (Assumir visita): não recebe "Nova OS para você" */
+  opcoes: { avisarSaida?: boolean; avisarEntrada?: boolean } = {},
 ): Promise<string[]> {
   const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { empresaId: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
   const jaEstavam = new Set([antes?.tecnicoId, ...(antes?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter(Boolean));
@@ -138,7 +141,7 @@ export async function gravarTecnicos(
   const ficam = [r.responsavel, ...r.outros].filter((t): t is string => !!t);
   await tx.atividadePresente.deleteMany({ where: { atividadeId, tecnicoId: { notIn: ficam } } });
   const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && !jaEstavam.has(t));
-  if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
+  if (novos.length && opcoes.avisarEntrada !== false) agendarPush(() => notificarAtribuicao(atividadeId, novos));
   // Quem saiu também é avisado, para não ir ao cliente à toa (relê a atividade, como o de cima)
   if (antes && opcoes.avisarSaida !== false) {
     for (const tecnicoId of jaEstavam) {
@@ -146,6 +149,28 @@ export async function gravarTecnicos(
     }
   }
   return novos;
+}
+
+/**
+ * O mesmo que `gravarTecnicos`, para a atividade que está NASCENDO: quem executa vai no próprio `create`. Não há lista
+ * anterior a ler nem a apagar (eram 8 idas ao banco depois do INSERT, dentro da transação).
+ */
+export function tecnicosAoCriar(r: { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[] }) {
+  const equipeIds = equipesDoPedido(r);
+  return {
+    tecnicoId: r.responsavel, equipeId: r.equipeId,
+    ...(r.outros.length && { tecnicosEquipe: { createMany: { data: r.outros.map((tecnicoId) => ({ tecnicoId })) } } }),
+    ...(equipeIds.length && { equipes: { createMany: { data: equipeIds.map((equipeId) => ({ equipeId })) } } }),
+  };
+}
+
+/**
+ * "Nova OS para você" da atividade criada com `tecnicosAoCriar`: todos são novos nela, o RESPONSÁVEL primeiro.
+ * `autor`: o colaborador que abriu a OS no app não recebe aviso do que ele mesmo criou.
+ */
+export function avisarTecnicosDaNova(atividadeId: string, r: { responsavel: string | null; outros: string[]; autor?: string }) {
+  const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && t !== r.autor);
+  if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
 }
 
 /**

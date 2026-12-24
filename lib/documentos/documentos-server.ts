@@ -25,8 +25,8 @@ import { validarFoto } from "@/lib/anexos-server";
 import { CATEGORIA_PADRAO } from "@/lib/colaborador/documentos";
 import { gerarDocumentoPdf } from "@/lib/documentos/documento-pdf";
 import {
-  ID_CAMPOS_AUTOMATICOS, acaoDoTipo, camposAPreencher, categoriaDoModelo, ehSensivel, erroDosItens,
-  limparItens, preencherModelo, tipoDe, tituloDoDocumento, valorNoTexto, valoresDoTipo, vencimentoDe,
+  CHAVE_OPCOES, ID_CAMPOS_AUTOMATICOS, acaoDoTipo, camposAPreencher, ehSensivel, erroDosItens,
+  limparItens, opcoesDoModelo, opcoesDoPapel, preencherModelo, tipoDe, tituloDoDocumento, valorNoTexto, valoresDoTipo, vencimentoDe,
   type ItemDocumento,
 } from "@/lib/documentos/modelos";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -41,7 +41,7 @@ export class ErroDocumento extends Error {
 export const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
 export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_SEM_SELFIE = "Tire a foto para concluir a assinatura.";
-export const MSG_JA_ASSINADO = "Este documento já foi assinado.";
+export const MSG_JA_ASSINADO = "Este documento já foi assinado. Atualize a página.";
 export const MSG_CANCELADO = "Este documento foi cancelado.";
 export const MSG_SEM_ASSINATURA = "Este documento não pede assinatura.";
 export const DOCUMENTOS_POR_COLABORADOR_MAX = 300;
@@ -236,7 +236,7 @@ const resumo = (e: LinhaEmitido): EmitidoResumo => ({
   criadoPor: e.criadoPor?.nome ?? null,
   assinadoEm: e.assinaturaEm ? e.assinaturaEm.toISOString() : null,
   assinadoPor: e.assinaturaNome,
-  exigeAssinatura: e.modelo?.exigeAssinatura ?? true,
+  exigeAssinatura: opcoesDoPapel(e).exigeAssinatura,
   canceladoEm: e.canceladoEm ? e.canceladoEm.toISOString() : null,
   cancelamentoMotivo: e.cancelamentoMotivo,
   documentoId: e.documentoId,
@@ -274,7 +274,8 @@ export async function gerarDocumento(
       texto: pronto.texto,
       // só os campos do tipo, aparados: o que vai ao banco é o que o documento usa, não o JSON
       // cru que a tela (ou um cliente da API) mandou
-      valores: valoresDoTipo(pronto.modelo.tipo, dados.valores) as object,
+      // D5: com as opções do modelo de agora (assinatura, validade e gaveta), que ficam com o papel
+      valores: { ...valoresDoTipo(pronto.modelo.tipo, dados.valores), [CHAVE_OPCOES]: { ...opcoesDoModelo(pronto.modelo.tipo, pronto.modelo) } },
       itens: pronto.itens as unknown as object,
       criadoPorId: autor.usuarioId,
       criadoEm: agora,
@@ -307,7 +308,7 @@ export async function assinarDocumento(
   if (!e) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
   if (ehSensivel(e.tipo) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
   if (e.canceladoEm) throw new ErroDocumento(MSG_CANCELADO, 409);
-  if (!(e.modelo?.exigeAssinatura ?? true)) throw new ErroDocumento(MSG_SEM_ASSINATURA, 409);
+  if (!opcoesDoPapel(e).exigeAssinatura) throw new ErroDocumento(MSG_SEM_ASSINATURA, 409);
   if (e.assinaturaEm) throw new ErroDocumento(MSG_JA_ASSINADO, 409);
 
   const nome = limpo(dados.nome);
@@ -354,7 +355,8 @@ export async function guardarNosAnexos(e: LinhaEmitido, agora: Date = new Date()
   }
 
   const pdf = await pdfDoEmitido(e, agora);
-  const categoria = categoriaDoModelo({ categoria: e.modelo?.categoria ?? null, tipo: e.tipo }) || CATEGORIA_PADRAO;
+  const opcoes = opcoesDoPapel(e);
+  const categoria = opcoes.categoria || CATEGORIA_PADRAO;
   const base = e.assinaturaEm ?? e.criadoEm;
 
   const criado = await prisma.colaboradorDocumento.create({
@@ -367,7 +369,7 @@ export async function guardarNosAnexos(e: LinhaEmitido, agora: Date = new Date()
       arquivoTipo: "application/pdf",
       tamanho: pdf.bytes.length,
       origem: "GERADO",
-      dataVencimento: vencimentoDe(e.modelo?.validadeDias ?? null, base),
+      dataVencimento: vencimentoDe(opcoes.validadeDias, base),
       criadoEm: agora,
     },
     select: { id: true },
@@ -397,7 +399,7 @@ async function pdfDoEmitido(e: LinhaEmitido, agora: Date): Promise<ArquivoGerado
         }
       : null,
     selfie: e.selfie,
-    exigeAssinatura: e.modelo?.exigeAssinatura ?? true,
+    exigeAssinatura: opcoesDoPapel(e).exigeAssinatura,
   });
 }
 

@@ -641,10 +641,10 @@ describe("Modelos de checklist de veículo: aba Inativos e Reativar", () => {
 describe("lista de veículos", () => {
   const v = (id: string, extra: object = {}) => ({
     id, placa: `FRV${id}`, marca: "Fiat", modelo: "Fiorino", ano: "2022", anoModelo: "2023", combustivel: "Flex", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro",
-    status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, checklistHoje: null, ...extra,
+    status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, avarias: [], ...extra,
   });
   const FILTROS = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1, avaria: 0 };
   async function abrir(permissoes: Permissoes) {
     const { VeiculosListaClient } = await import("@/app/(dashboard)/veiculos/veiculos-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -666,7 +666,7 @@ describe("lista de veículos", () => {
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
   });
 
-  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais ações › Importar e Novo veículo; indicadores só com contagem", async () => {
+  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais opções › Importar e Novo veículo; indicadores só com contagem", async () => {
     await abrir(V(["visualizar", "gerenciar"]));
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt($("h1", topo))).toBe("Veículos");
@@ -680,7 +680,7 @@ describe("lista de veículos", () => {
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
     expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "disponiveis", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
-    // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais ações
+    // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais opções
     expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
     expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/veiculos/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
@@ -689,7 +689,7 @@ describe("lista de veículos", () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect($("[data-gaveta-importacao]")).toBeTruthy();
     }, { timeout: 30_000 });
-    // quem só visualiza: Mais ações só com Exportar (importar é de quem gerencia) e sem Novo
+    // quem só visualiza: Mais opções só com Exportar (importar é de quem gerencia) e sem Novo
     act(() => root.unmount()); caixa.remove();
     await abrir(V(["visualizar"]));
     await clicar($("[data-mais-acoes]"));
@@ -778,9 +778,9 @@ describe("visão de cartões: sem Inativar no cartão (como no Field, fica no to
       const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
       const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
       const veic = (id: string, extra: object = {}) => ({ id, placa: `FRV${id}`, marca: "Fiat", modelo: "Fiorino", ano: "2022", anoModelo: "2023", combustivel: "Flex", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro",
-        status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: null, documento: null, revisao: null, checklistHoje: null, ...extra });
+        status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: null, documento: null, revisao: null, avarias: [], ...extra });
       const FV = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-      const RV = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+      const RV = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1, avaria: 0 };
       await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["1", "2"], total: 2, children: createElement(VeiculosListaClient, { itens: [veic("1"), veic("2", { status: "INATIVO" })] as any, total: 2, filtros: FV as any, tipos: [], resumo: RV }) }),
         V(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();

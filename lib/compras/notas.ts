@@ -196,7 +196,7 @@ export async function carregarNota(empresaId: string, id: string) {
       },
       contasPagar: {
         orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-        select: { id: true, numero: true, valorTotal: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
+        select: { id: true, numero: true, valorTotal: true, saldoRestante: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
       },
       pedidoCompra: { select: { id: true, numero: true } },
       usuario: { select: { nome: true } },
@@ -400,7 +400,7 @@ export interface Poderes {
   podeFinanceiro?: boolean;
 }
 const SEM_PRECO = "Definir o preço de venda precisa de Configurações › gerenciar (o mesmo do cadastro de produtos).";
-const SEM_FINANCEIRO = "Categoria, centro de custo, forma de pagamento e parcelas geram a conta a pagar: precisa de Financeiro › fluxo de caixa.";
+const SEM_FINANCEIRO = "Categoria, centro de custo, forma de pagamento e parcelas geram a conta a pagar: precisa de Compras › Lançar notas de compra.";
 
 /** Preço da linha → o que fica no item (por margem, o preço sai do custo DESTA nota, já convertido). */
 function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decimal | number; descricaoFornecedor: string }, custoNaNota: number, fator: number) {
@@ -590,7 +590,7 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
     // Conta de OUTRA NF não trava: entrega parcial = uma NF (e uma dívida) por entrega.
     if (pedidoCompraId) {
       const pedido = await tx.pedidoCompraInterno.findFirst({ where: { id: pedidoCompraId, empresaId }, select: { id: true, numero: true, contasPagar: { where: { notaCompraId: null }, select: { numero: true }, take: 1 } } });
-      if (!pedido) throw new ErroNota("Pedido de compra inválido.");
+      if (!pedido) throw new ErroNota("Pedido de compra inválido. Escolha outro.");
       if (geraContas && pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
     }
 
@@ -666,7 +666,7 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
         const v = doItem[campo], atual = it.produto![campo];
         if (!v) continue;
         if (!atual) novos[campo] = v;
-        else if (atual.trim() !== v.trim()) avisos.push(`${it.produto!.nome}: ${rotulo} do cadastro (${atual}) é diferente da nota (${v}) — mantido o do cadastro.`);
+        else if (atual.trim() !== v.trim()) avisos.push(`${it.produto!.nome}: ${rotulo} do cadastro (${atual}) é diferente da nota (${v}). Fica o do cadastro.`);
       }
       if (Object.keys(novos).length) await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: novos });
     }

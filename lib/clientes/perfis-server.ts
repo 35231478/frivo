@@ -14,6 +14,8 @@ import { prisma } from "@/lib/prisma";
 import { digitos } from "@/lib/documento";
 import { avisoContasEmAberto, MSG_UM_PERFIL, type IdPerfil, type ResultadoPerfil } from "@/lib/clientes/perfis";
 import { registrarAlteracaoCliente, type QuemAlterou } from "@/lib/clientes/alteracoes-server";
+import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { temEndereco } from "@/lib/clientes/endereco-principal";
 import { STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 
@@ -150,8 +152,8 @@ export type ResultadoTroca =
 
 export interface Permite { clienteEditar: boolean; clienteCriar: boolean; fornecedor: boolean }
 
-const SEM_PERMISSAO_CLIENTE = "Sem permissão para mudar a etiqueta Cliente (Clientes › Editar).";
-const SEM_PERMISSAO_FORNECEDOR = "Sem permissão para mudar a etiqueta Fornecedor (Financeiro › Fluxo de caixa ou Configurações).";
+const SEM_PERMISSAO_CLIENTE = "Sem permissão para mudar a etiqueta Cliente (Clientes › Editar). Fale com o administrador.";
+const SEM_PERMISSAO_FORNECEDOR = "Sem permissão para mudar a etiqueta Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador.";
 
 async function contasEmAberto(db: Tx, empresaId: string, perfil: IdPerfil, ids: { clienteId?: string; fornecedorId?: string }) {
   if (perfil === "cliente" && ids.clienteId)
@@ -223,10 +225,16 @@ export async function trocarPerfil(
     return { status: "feito", nome, desfazer: { op: "perfil-fornecedor", fornecedorId: f.id, valor: false } };
   }
   if (!marcar) return { status: "nada", nome };
-  if (!permite.clienteCriar) return { status: "recusado", nome, motivo: "Sem permissão para marcar a etiqueta Cliente (Clientes › Criar)." };
+  if (!permite.clienteCriar) return { status: "recusado", nome, motivo: "Sem permissão para marcar a etiqueta Cliente (Clientes › Criar). Fale com o administrador." };
   // Já existe cliente com o mesmo CPF/CNPJ: liga a ele (nunca cria outro)
   const mesmo = f.documento ? await clienteComMesmoDocumentoTx(tx, empresaId, f.documento) : null;
   if (mesmo?.fornecedor) return { status: "recusado", nome, motivo: "Já existe um cadastro com este CPF/CNPJ ligado a outro fornecedor." };
+  // Cliente que nasce aqui segue os obrigatórios do cadastro (Configurações › Cadastro de clientes); o que já existe, não
+  if (!mesmo) {
+    const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
+    const falta = resumoFaltando(faltandoNoCliente(cfg, f)) ?? (cfg?.clienteExigirUnidade && !temEndereco(f) ? "Informe o endereço: obrigatório nas preferências da empresa." : null);
+    if (falta) return { status: "recusado", nome, motivo: falta };
+  }
   const clienteId = mesmo
     ? mesmo.id
     : (await tx.cliente.create({ data: dadosDoClienteDoFornecedor(empresaId, f), select: { id: true } })).id;
@@ -262,12 +270,12 @@ export type FornecedorAoLancar =
  */
 export async function marcarFornecedorAoLancar(tx: Tx, quem: QuemAlterou, clienteId: string, podeFornecedor: boolean): Promise<FornecedorAoLancar> {
   const c = await tx.cliente.findFirst({ where: { id: clienteId, empresaId: quem.empresaId }, select: { ativo: true, nome: true, nomeFantasia: true } });
-  if (!c) return { ok: false, motivo: "Cadastro não encontrado." };
+  if (!c) return { ok: false, motivo: "Cadastro não encontrado. Atualize a página." };
   if (!c.ativo) return { ok: false, motivo: `${c.nomeFantasia || c.nome} está inativo: reative o cadastro antes de lançar.` };
   const r = await trocarPerfil(tx, quem, { tipo: "cliente", id: clienteId }, "fornecedor", true, { clienteEditar: false, clienteCriar: false, fornecedor: podeFornecedor });
   if (r.status === "recusado") return { ok: false, motivo: r.motivo };
   const f = await tx.fornecedor.findFirst({ where: { empresaId: quem.empresaId, clienteId, perfilFornecedor: true }, select: { id: true, nome: true, documento: true, ativo: true } });
-  if (!f) return { ok: false, motivo: "Cadastro não encontrado." };
+  if (!f) return { ok: false, motivo: "Cadastro não encontrado. Atualize a página." };
   if (!f.ativo) await tx.fornecedor.update({ where: { id: f.id }, data: { ativo: true } });
   return { ok: true, fornecedorId: f.id, nome: f.nome, documento: f.documento, marcou: r.status === "feito" };
 }

@@ -49,6 +49,6 @@ describe("sementes rodam fora do Next, sem a sessão", () => {
 
   it("escopoBarra carrega a sessão fora do try: falha no carregamento não vira \"sem sessão\"", () => {
     const f = fs.readFileSync(path.join(RAIZ, "lib/escopo/proprios-server.ts"), "utf8");
-    expect(f).toMatch(/const \{ auth \} = await import\("@\/lib\/auth"\);\s+let session[^\n]*\n\s+try \{ session = \(await auth\(\)\)/);
+    expect(f).toMatch(/const \{ auth \} = await import\("@\/lib\/auth"\);\s+let session[^\n]*\n\s+if \(op\.sessao\)[^\n]*\n\s+else try \{ session = \(await auth\(\)\)/);
   });
 });

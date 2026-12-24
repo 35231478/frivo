@@ -10,11 +10,12 @@ import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
-import { confirmar } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { Campo } from "@/components/licitacoes/form-licitacao";
 import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
+import { compradorEhOrgaoPublico } from "@/lib/licitacoes/contrato";
 import { obraDaLicitacao } from "@/lib/licitacoes/obra";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { SALDO_BAIXO, valorFinalPorRepartir } from "@/lib/licitacoes/planilha";
@@ -30,7 +31,7 @@ type ClienteOpcao = { id: string; nome: string; nomeFantasia?: string | null };
  * Licitações › ficha › Execução (só a ganha): o órgão no cadastro de clientes, o contrato, a OS, a ata de registro de
  * preços (validade com aviso), o valor final repartido nas linhas, o saldo de cada linha e os pedidos contra a ata.
  */
-export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarOS, podeCriarObra }: PropsAba & { podeCriarContrato: boolean; podeCriarOS: boolean; podeCriarObra: boolean }) {
+export function AbaExecucao({ f, podeEditar, acao, recarregar, podeCriarContrato, podeCriarOS, podeCriarObra, podeEditarCliente }: PropsAba & { podeCriarContrato: boolean; podeCriarOS: boolean; podeCriarObra: boolean; podeEditarCliente: boolean }) {
   const l = f.licitacao;
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [carregandoClientes, setCarregandoClientes] = useState(podeEditar);
@@ -62,6 +63,13 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
   async function com(chave: string, fazer: () => Promise<unknown>) { setOcupado(chave); await fazer(); setOcupado(null); }
   const descricaoOS = `${l.numero}: ${l.objeto}`.slice(0, 500);
   const temItens = f.itens.length > 0;
+  const compradorPublico = compradorEhOrgaoPublico(l.regulamento);
+  async function marcarOrgaoPublico() {
+    const r = await fetch(`/api/clientes/${l.clienteId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgaoPublico: true }) }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível marcar. Tente de novo.", "erro"); return; }
+    toast("Cliente marcado como órgão público.");
+    await recarregar();
+  }
 
   return (
     <div className="space-y-4" data-aba-execucao>
@@ -74,9 +82,16 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
                   carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={{ ...CLIENTE.valoresIniciais, nome: l.orgao }} campoBusca="nome"
                   permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link}
                   onChange={(v) => void com("cliente", () => acao({ acao: "cliente", clienteId: v || null }, v ? "Cliente vinculado." : "Cliente solto."))}
-                  criar={async (v) => { const c = await CLIENTE.criar(v); setClientes((x) => [...x, c]); return CLIENTE.opcao(c); }} />
+                  criar={async (v) => { const c = await CLIENTE.criar(compradorPublico ? { ...v, orgaoPublico: "SIM" } : v); setClientes((x) => [...x, c]); return CLIENTE.opcao(c); }} />
               )
               : <p className="text-sm text-ink">{f.cliente?.nome ?? "—"}</p>}
+            {podeEditar && podeEditarCliente && compradorPublico && f.cliente && !f.cliente.orgaoPublico && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-atencao-texto" data-cliente-nao-publico>
+                Não está como órgão público no cadastro.
+                <button type="button" className="font-medium text-acento hover:underline disabled:opacity-60" disabled={ocupado === "publico"}
+                  onClick={() => void com("publico", marcarOrgaoPublico)} data-marcar-orgao-publico>Marcar</button>
+              </p>
+            )}
           </Campo>
           {f.veContratos && (
             <Campo rotulo="Contrato">

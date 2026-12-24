@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { AlertCircle, Check, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
-import { SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
+import { CHAVE_EMAIL_DO_LOGIN, SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
 import { FormField } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function DefinirSenhaForm() {
         const d = await r.json().catch(() => ({}));
         if (r.ok) setUsuario(d);
         else if (r.status >= 500) { setErroLink("Não foi possível conferir o link. Tente de novo."); setSemResposta(true); }
-        else { setErroLink(d.erro ?? "Link inválido."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
+        else { setErroLink(d.erro ?? "Link inválido. Peça um novo em Esqueci minha senha."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
       })
       .catch(() => { setErroLink("Sem conexão. Tente de novo."); setSemResposta(true); })
       .finally(() => setConferindo(false));
@@ -60,7 +60,8 @@ export function DefinirSenhaForm() {
       // Se o login não passar (ex.: limite de tentativas), vai para a tela de login com o aviso de sempre.
       const entrou = await signIn("credentials", { email: d.email ?? "", senha, lembrar: "false", redirect: false }).catch(() => null);
       if (entrou && !entrou.error) { router.push(ROTA_INICIO); router.refresh(); return; }
-      router.push(`/login?senha=definida&email=${encodeURIComponent(d.email ?? "")}`);
+      try { if (d.email) sessionStorage.setItem(CHAVE_EMAIL_DO_LOGIN, d.email); } catch { /* sem storage */ }
+      router.push("/login?senha=definida");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
@@ -83,7 +84,7 @@ export function DefinirSenhaForm() {
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-5" noValidate>
       <div>
         <h2 className="text-xl font-bold text-ink">{recuperacao ? "Criar nova senha" : `Defina sua senha, ${usuario?.nome?.split(" ")[0]}`}</h2>
         <p className="text-sm text-ink-muted mt-1">

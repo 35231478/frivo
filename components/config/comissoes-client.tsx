@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_COMISSOES } from "@/lib/config/padroes";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
@@ -18,7 +20,7 @@ import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import {
-  BASES, BASES_CONTRATO, DIVISOES, MESES_MAX, MESES_PADRAO, ROTULO_TIPO_CONTRATO, TIPOS_CONTRATO, textoDosMeses, MAX_DIA_FIXO, MAX_DIA_UTIL, ORDEM_PRECEDENCIA, PAPEIS_ATIVOS, QUANDO, QUANDO_EXECUTOR, QUEM, RETORNO_DIAS_MAX, ROTULO_BASE, ROTULO_DIVISAO,
+  AVISO_RETORNO_PASSADO, MSG_PRAZO_RETORNO, BASES, BASES_CONTRATO, DIVISOES, MESES_MAX, MESES_PADRAO, ROTULO_TIPO_CONTRATO, TIPOS_CONTRATO, textoDosMeses, MAX_DIA_FIXO, MAX_DIA_UTIL, ORDEM_PRECEDENCIA, PAPEIS_ATIVOS, QUANDO, QUANDO_EXECUTOR, QUEM, RETORNO_DIAS_MAX, ROTULO_BASE, ROTULO_DIVISAO,
   ROTULO_QUANDO, ROTULO_QUANDO_EXECUTOR, ROTULO_VENCIMENTO_TIPO, SOBRE, VENCIMENTO_TIPOS, descricaoDoVencimento,
   type Base, type Divisao, type Papel, type Quando, type QuandoExecutor, type Quem, type RegraComissao, type Sobre, type VencimentoFechamento, type VencimentoTipo,
 } from "@/lib/comissoes/regras";
@@ -39,20 +41,20 @@ export interface ConfigComissoes {
 export interface TelaComissoesDados {
   regras: RegraNaTela[];
   config: ConfigComissoes;
-  opcoes: { pessoas: { id: string; nome: string }[]; cargos: { id: string; nome: string }[]; servicos: { id: string; nome: string }[]; categorias: string[]; tiposOs: { id: string; nome: string }[] };
+  opcoes: { pessoas: { id: string; nome: string }[]; cargos: { id: string; nome: string }[]; servicos: { id: string; nome: string }[]; categorias: string[]; tiposOs: { id: string; nome: string; ativo?: boolean }[] };
   tetos: TetoNaTela[];
 }
 
-const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: inativada, a comissão que já nasceu guarda a regra como era.`;
-const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte proporcional da comissão. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez (e estorna se a fatura for cancelada). O fechamento do mês mostra por data de emissão da fatura ou de recebimento. A comissão nasce na aprovação e guarda a regra daquele dia: mudar aqui não mexe no passado.";
-const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
+const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. Primeiro vale o item, depois a pessoa. Exemplo: Ana tem 7% em todos os serviços, mas na Instalação VRF vale a regra do serviço, 3%. A comissão já criada guarda a regra do dia.`;
+const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte dela. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez e estorna se a fatura for cancelada. Mudar aqui não altera o passado.";
+const DICA_VENCIMENTO = "O vencimento da conta a pagar que o fechamento gera para cada pessoa, com bônus e comissão. Dia útil é de segunda a sexta, sem feriado. Data já passada: vence no dia do fechamento.";
 
-const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
+const DICA_EXECUTOR = "A comissão do técnico é criada por equipamento atendido com o relatório completo e fica Prevista até a liberação escolhida. Na % da venda, o valor da linha é dividido pelos equipamentos da OS.";
 const DICA_EXECUTOR_GARANTIA = `${DICA_EXECUTOR} ${DICA_COMISSAO_GARANTIA}`;
-const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. É o mesmo prazo do Desempenho: mudar aqui muda lá.";
-const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
-const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
-const DICA_CONTRATO = "Regras com \"Sobre: Contratos\". A comissão é do vendedor do contrato e nasce prevista quando o contrato vira Ativo. Cada mensalidade recebida dentro da janela libera a parte dela; o valor fixo sai com a 1ª mensalidade recebida. Contrato cancelado ou suspenso para de gerar dali em diante; mensalidade estornada estorna a comissão dela. Contratos de antes não geram nada.";
+const DICA_RETORNO = "Retorno no mesmo equipamento dentro destes dias: a comissão do técnico fica em revisão até a decisão em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. O prazo é o mesmo do Desempenho.";
+const DICA_DIVISAO = "Igual: partes iguais entre os técnicos da atividade. Para quem executou: quem marcou o equipamento como feito. % por cargo: por exemplo, 60/40 entre Técnico e Ajudante. Pelas horas de cada um: sem horas registradas, partes iguais. Quem não tem regra não recebe, e a parte vai para os outros.";
+const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte.";
+const DICA_CONTRATO = "A comissão é do vendedor e fica prevista quando o contrato vira Ativo. Cada mensalidade recebida no período da regra libera a parte dela; o valor fixo sai com a primeira. Contrato cancelado ou suspenso para de gerar, e mensalidade estornada estorna a comissão. Contrato anterior à regra não gera.";
 const DICA_MESES = "Conta a partir do 1º mês do contrato. 0 = enquanto o contrato estiver ativo.";
 
 type Form = {
@@ -94,11 +96,14 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   const maxDia = config.vencimento.tipo === "DIA_UTIL" ? MAX_DIA_UTIL : MAX_DIA_FIXO;
   const diaNum = Number(diaTexto);
   const diaOk = Number.isInteger(diaNum) && diaNum >= 1 && diaNum <= maxDia;
+  // Um 0 antigo não trava o resto: só o prazo mexido precisa estar na faixa que o servidor aceita
+  const mudouRetorno = config.retornoDias !== dados.config.retornoDias;
+  const retornoOk = !mudouRetorno || (config.retornoDias >= 1 && config.retornoDias <= RETORNO_DIAS_MAX);
+  const mudouTipos = [...config.tiposRetorno].sort().join() !== [...dados.config.tiposRetorno].sort().join();
   const mudou = config.quando !== dados.config.quando || config.liquidaImpostos !== dados.config.liquidaImpostos
     || config.vencimento.tipo !== dados.config.vencimento.tipo || (diaOk && diaNum !== dados.config.vencimento.dia)
     // COM-2: o técnico
-    || config.executorQuando !== dados.config.executorQuando || config.retornoDias !== dados.config.retornoDias
-    || [...config.tiposRetorno].sort().join() !== [...dados.config.tiposRetorno].sort().join()
+    || config.executorQuando !== dados.config.executorQuando || mudouRetorno || mudouTipos
     // COM-1.2: o contrato
     || config.renovacaoGera !== dados.config.renovacaoGera;
   const temExecutor = dados.regras.some((r) => r.papel === "EXECUTOR" && r.ativo);
@@ -118,7 +123,6 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     try {
       const vencimento = { tipo: config.vencimento.tipo, dia: diaNum };
       // CF-10: o prazo é o mesmo do Desempenho; só vai quando mudou (um 0 antigo não trava o resto)
-      const mudouRetorno = config.retornoDias !== dados.config.retornoDias;
       const r = await gravarConferindoMudanca("/api/comissoes", {
         ...paraGravar({ ...config, vencimento }), ...(mudouRetorno && { retornoDias: config.retornoDias }),
         antes: { ...paraGravar(dados.config), ...(mudouRetorno && { retornoDias: dados.config.retornoDias }) },
@@ -129,22 +133,46 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
       router.refresh();
-    } catch { toast("Sem conexão: nada foi salvo.", "erro"); } finally { setSalvandoConfig(false); }
+    } catch { toast("Sem conexão: nada foi salvo. Tente de novo.", "erro"); } finally { setSalvandoConfig(false); }
+  }
+
+  const corpoDaRegra = (f: Form, extra: { ativo?: boolean } = {}) => ({
+    quemTipo: f.quemTipo, usuarioId: f.usuarioId || null, cargoId: f.cargoId || null, papel: f.papel, sobreTipo: f.sobreTipo,
+    categoria: f.categoria || null, servicoId: f.servicoId || null, base: f.base, valor: numero(f.valor), ...extra,
+    // COM-2: a divisão só vai no Executor
+    ...(f.papel === "EXECUTOR" ? {
+      divisao: f.divisao,
+      divisaoCargos: f.divisao === "POR_CARGO" ? Object.fromEntries(Object.entries(f.divisaoCargos).filter(([, v]) => v.trim()).map(([k, v]) => [k, numero(v)])) : null,
+    } : {}),
+    // COM-1.2: o tipo de contrato só em "Sobre: Contratos"; a janela só no "% das mensalidades"
+    ...(f.sobreTipo === "CONTRATOS" ? { tipoContrato: f.tipoContrato || null } : {}),
+    ...(f.base === "PERC_MENSALIDADE" ? { meses: f.meses.trim() === "" ? MESES_PADRAO : Number(f.meses) } : {}),
+  });
+  /**
+   * A regra do técnico também pega serviço já feito (decisão do Edione: aqui só avisa antes, com o número de OS).
+   * Pergunta ao criar, ao reativar e quando muda quem recebe, sobre o quê ou a divisão. true = pode salvar.
+   */
+  async function confirmarPassado(f: Form, extra: { ativo?: boolean } = {}): Promise<boolean> {
+    if (f.papel !== "EXECUTOR") return true;
+    const antes = f.id ? dados.regras.find((r) => r.id === f.id) : undefined;
+    if (antes && !antes.ativo && !extra.ativo) return true;
+    const alvo = (x: Form) => JSON.stringify([x.papel, x.quemTipo, x.usuarioId, x.cargoId, x.sobreTipo, x.categoria.trim(), x.servicoId, x.divisao, x.divisaoCargos]);
+    if (antes?.ativo && alvo(paraForm(antes)) === alvo(f)) return true;
+    const r = await fetch("/api/comissoes/regras/alcance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpoDaRegra(f, extra)) }).catch(() => null);
+    const d = await r?.json().catch(() => null) ?? {};
+    // Campo inválido: o próprio salvar mostra o erro; sem a contagem, avisa sem o número
+    if (r?.status === 400 || (r?.ok && !d.os)) return true;
+    const dias = `nos últimos ${d.dias ?? 180} dias`;
+    const pega = !r?.ok ? `OS já atendidas ${dias} entram nesta regra.` : d.os === 1 ? `Até 1 OS já atendida ${dias} entra nesta regra.` : `Até ${d.os} OS já atendidas ${dias} entram nesta regra.`;
+    return confirmar({
+      titulo: "A regra pega serviços já feitos",
+      mensagem: [pega, "A comissão liberada vai para o próximo fechamento.", antes && "A ainda prevista passa para quem a regra indicar."].filter(Boolean).join(" "),
+      confirmarTexto: antes && !extra.ativo ? "Salvar regra" : antes ? "Reativar" : "Criar regra", cancelarTexto: "Voltar",
+    });
   }
 
   async function gravar(f: Form, extra: { ativo?: boolean } = {}) {
-    const corpo = {
-      quemTipo: f.quemTipo, usuarioId: f.usuarioId || null, cargoId: f.cargoId || null, papel: f.papel, sobreTipo: f.sobreTipo,
-      categoria: f.categoria || null, servicoId: f.servicoId || null, base: f.base, valor: numero(f.valor), ...extra,
-      // COM-2: a divisão só vai no Executor
-      ...(f.papel === "EXECUTOR" ? {
-        divisao: f.divisao,
-        divisaoCargos: f.divisao === "POR_CARGO" ? Object.fromEntries(Object.entries(f.divisaoCargos).filter(([, v]) => v.trim()).map(([k, v]) => [k, numero(v)])) : null,
-      } : {}),
-      // COM-1.2: o tipo de contrato só em "Sobre: Contratos"; a janela só no "% das mensalidades"
-      ...(f.sobreTipo === "CONTRATOS" ? { tipoContrato: f.tipoContrato || null } : {}),
-      ...(f.base === "PERC_MENSALIDADE" ? { meses: f.meses.trim() === "" ? MESES_PADRAO : Number(f.meses) } : {}),
-    };
+    const corpo = corpoDaRegra(f, extra);
     const r = await fetch(f.id ? `/api/comissoes/regras/${f.id}` : "/api/comissoes/regras", {
       method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
     });
@@ -156,18 +184,20 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     if (!form) return;
     setSalvando(true); setErro(null);
     try {
+      if (!(await confirmarPassado(form))) return;
       const e = await gravar(form);
       if (e) { setErro(e); return; }
       toast(form.id ? "Regra atualizada." : "Regra criada.");
       setForm(null);
       await recarregar();
-    } catch { setErro("Sem conexão: a regra não foi salva."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: a regra não foi salva. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function alternar(r: RegraNaTela) {
     // Como o Inativar dos cadastros: confirma antes (vale já na próxima venda)
     if (r.ativo && !(await confirmar({ titulo: "Inativar a regra?", mensagem: "Deixa de gerar comissão nova. As comissões já geradas ficam.", confirmarTexto: "Inativar", cancelarTexto: "Voltar", perigo: true }))) return;
-    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo }).catch(() => "Sem conexão: a regra continua como estava.");
+    if (!r.ativo && !(await confirmarPassado(paraForm(r), { ativo: true }))) return;
+    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo }).catch(() => "Sem conexão: a regra continua como estava. Tente de novo.");
     if (e) { toast(e, "erro"); return; }
     toast(r.ativo ? "Regra inativada." : "Regra reativada.");
     await recarregar();
@@ -322,8 +352,16 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
 
       <Drawer aberto={configAberta} onFechar={() => setConfigAberta(false)} titulo="Pagamento das comissões" largura="w-full sm:max-w-xl"
         rodape={<>
+          <VoltarAoPadrao fica="Os tipos de OS de retorno e os tetos ficam como estão." aplicar={() => {
+            setConfig((c) => ({
+              ...c, quando: PADRAO_COMISSOES.comissaoQuando, liquidaImpostos: PADRAO_COMISSOES.comissaoLiquidaImpostos,
+              vencimento: { tipo: PADRAO_COMISSOES.comissaoVencimentoTipo, dia: PADRAO_COMISSOES.comissaoVencimentoDia },
+              executorQuando: PADRAO_COMISSOES.comissaoExecutorQuando, retornoDias: PADRAO_COMISSOES.comissaoRetornoDias, renovacaoGera: PADRAO_COMISSOES.comissaoRenovacaoGera,
+            }));
+            setDiaTexto(String(PADRAO_COMISSOES.comissaoVencimentoDia));
+          }} />
           <Button type="button" variant="secondary" onClick={() => setConfigAberta(false)}>Fechar</Button>
-          <Button type="button" onClick={salvarConfig} disabled={!mudou || !diaOk} loading={salvandoConfig} data-salvar-config-comissao>Salvar</Button>
+          <Button type="button" onClick={salvarConfig} disabled={!mudou || !diaOk || !retornoOk} loading={salvandoConfig} data-salvar-config-comissao>Salvar</Button>
         </>}>
         <div className="space-y-6" data-config-comissoes>
           <div className="space-y-3">
@@ -372,8 +410,8 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                   {QUANDO_EXECUTOR.map((q) => <option key={q} value={q}>{ROTULO_QUANDO_EXECUTOR[q]}{q === "CONCLUSAO_OS" ? " (padrão)" : ""}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Retorno no mesmo equipamento (dias)" dica={DICA_RETORNO}>
-                <Input value={String(config.retornoDias)} inputMode="numeric" maxLength={3} data-comissao-retorno-dias
+              <FormField label="Prazo do retorno (dias)" dica={DICA_RETORNO} error={retornoOk ? undefined : MSG_PRAZO_RETORNO}>
+                <Input value={String(config.retornoDias)} inputMode="numeric" maxLength={3} data-comissao-retorno-dias error={!retornoOk}
                   onChange={(e) => setConfig((c) => ({ ...c, retornoDias: Math.min(RETORNO_DIAS_MAX, Number(e.target.value.replace(/\D/g, "")) || 0) }))} />
               </FormField>
             </div>
@@ -388,7 +426,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                     return (
                       <button key={t.id} type="button" onClick={() => alternarTipoRetorno(t.id)} aria-pressed={sel} data-tipo-retorno={t.id}
                         className={cn("min-h-[36px] px-3 rounded-full text-sm border", sel ? "bg-primary-500 border-primary-500 text-white" : "bg-white border-surface-border text-ink-muted hover:border-primary-300")}>
-                        {t.nome}
+                        {t.nome}{t.ativo === false && " (inativo)"}
                       </button>
                     );
                   })}
@@ -397,6 +435,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
               {config.retornoDias > 0 && config.tiposRetorno.length === 0 && (
                 <p className="text-xs text-atencao-texto" data-retorno-desligado>Sem tipo marcado, a revisão de retorno fica desligada.</p>
               )}
+              {(mudouRetorno || mudouTipos) && <p className="text-xs text-atencao-texto" data-retorno-passado>{AVISO_RETORNO_PASSADO}</p>}
             </fieldset>
           </div>
 
@@ -520,7 +559,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 <Input value={form.valor} onChange={(e) => set("valor", e.target.value)} inputMode="decimal"
                   placeholder={form.base === "FIXO_ITEM" ? "15,00" : form.base === "FIXO_CONTRATO" ? "200,00" : "5"} data-campo-valor />
               </FormField>
-              <FormField label="Calculado como" required hint={form.base === "PERC_LUCRO" ? "Calculado no servidor com o custo; o vendedor vê só o valor." : undefined}>
+              <FormField label="Calculado como" required hint={form.base === "PERC_LUCRO" ? "Calculado com o custo. O vendedor vê só o valor." : undefined}>
                 <Select value={form.base} onChange={(e) => set("base", e.target.value as Base)} data-campo-base>
                   {BASES.filter((b) => ehBaseDeContrato(b) === (form.sobreTipo === "CONTRATOS")).map((b) => <option key={b} value={b}>{ROTULO_BASE[b]}</option>)}
                 </Select>

@@ -107,7 +107,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais do serviço (PostgreSQL real)", (
     expect(await criar({ nome: "X", codigoLc116: "14-01" })).toMatchObject({ status: 400, json: { erro: expect.stringMatching(/^Código do serviço \(LC 116\): Código LC 116 inválido/) } });
     expect(await criar({ nome: "X", cnae: "43221" })).toMatchObject({ status: 400, json: { erro: expect.stringMatching(/^CNAE: CNAE inválido/) } });
     expect(await criar({ nome: "X", aliquotaISS: 101 })).toMatchObject({ status: 400, json: { erro: "Alíquota de ISS (%): Alíquota de ISS deve estar entre 0 e 100%." } });
-    expect(await criar({ nome: "X", nfseTributacao: "TRIBUTAVEL_FORA" })).toMatchObject({ status: 400, json: { erro: "Tributação do ISS: Tributação do ISS inválida." } });
+    expect(await criar({ nome: "X", nfseTributacao: "TRIBUTAVEL_FORA" })).toMatchObject({ status: 400, json: { erro: "Tributação do ISS: Tributação do ISS inválida. Escolha outra." } });
     expect((await editar("s1", { aliquotaISS: "100,01" })).status).toBe(400);
     expect(await prisma.servico.count()).toBe(antes);
     expect(Number((await gravado("s1")).aliquotaISS)).toBe(5);

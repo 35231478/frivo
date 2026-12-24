@@ -436,7 +436,7 @@ describe("lançar a nota", () => {
     expect([r.status, r.json.erro]).toEqual([409, `O pedido PC-0312 já tem a conta a pagar CP-${ANO}-0005: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`]);
     const id2 = (await importar(XML2)).json.nota.id;
     const r2 = await lancarApi(id2, { pedidoCompraId: "pedB", itens: itensDa(id2).map((i) => ({ itemId: i.id, produtoId: "pGas" })) });
-    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido."]);
+    expect([r2.status, r2.json.erro]).toEqual([400, "Pedido de compra inválido. Escolha outro."]);
   });
 
   it("lançar 2x é recusado: estoque e contas não dobram", async () => {
@@ -485,7 +485,7 @@ describe("empresa e permissão", () => {
     expect((await lancarApi(id)).status).toBe(403); // Financeiro sozinho não lança estoque
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const r = await lancarApi(id);
-    expect([r.status, r.json.erro]).toEqual([403, "Lançar a nota gera conta a pagar: precisa também de Financeiro › fluxo de caixa."]);
+    expect([r.status, r.json.erro]).toEqual([403, "Lançar a nota gera conta a pagar: precisa também de Compras › Lançar notas de compra."]);
     expect(T("movimentacaoEstoque")).toEqual([]);
     logar(so({ estoque: { visualizar: true, gerenciar: true }, financeiro: { fluxoCaixa: true } }));
     expect((await lancarApi(id)).status).toBe(201);

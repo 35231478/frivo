@@ -191,7 +191,7 @@ function CartaoFormulario({ f, selecionado, onEscolher }: { f: FormularioDaOs; s
       <div className="px-4 py-3 space-y-0.5">
         <p className="font-semibold text-ink truncate" title={f.nome}>{f.nome}</p>
         <p className="text-xs text-ink-muted truncate" title={f.detalhe}>{f.detalhe}</p>
-        <p className={cn("text-sm", f.privado ? "text-ink-muted" : "text-acento")} data-visibilidade-formulario>{f.privado ? "Privado" : "Público"}</p>
+        <p className={cn("text-sm", f.privado ? "text-ink-muted" : "text-acento")} data-visibilidade-formulario>{f.interno ? "Interno" : f.privado ? "Privado" : "Público"}</p>
         {linha("Respondido por:", f.respondido?.nome ?? null)}
         {linha("Respondido em:", f.respondido?.em ? formatarDataHora(f.respondido.em) : null)}
         {linha("Última edição por:", f.editado?.nome ?? null)}

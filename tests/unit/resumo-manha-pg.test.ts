@@ -178,10 +178,11 @@ describe.skipIf(!URL_PG)("Resumo da manhã (PostgreSQL real)", () => {
       expect(t).not.toMatch(OS);
       expect(t).not.toMatch(/contrato|PMOC|orçamento|Risco:|Hoje:/i);
     });
-    it("Supervisor: as OS, sem contrato, orçamento nem dinheiro", async () => {
+    it("Supervisor: as OS e os orçamentos (24/12: aprova o desconto), sem contrato nem dinheiro", async () => {
       const t = await resumoDe(PRESETS.SUPERVISOR);
       expect(t).toMatch(OS);
-      expect(t).not.toMatch(/contrato|orçamento|R\$/i);
+      expect(t).toMatch(/2 orçamentos vencendo/);
+      expect(t).not.toMatch(/contrato|Dinheiro|receb|vencidos|Cobrar/i);
     });
     it("financeiro sem Contas a receber: nem o recebido, nem o vencido, nem o devedor", async () => {
       const t = await resumoDe(montarPermissoes({ financeiro: ["visualizar"] }));

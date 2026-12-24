@@ -23,14 +23,14 @@ export const JANELA_CADASTRO_MS = 60_000;
 export const MSG_DESFAZER_NAO_FOI_VOCE = "Só quem cadastrou o equipamento em campo pode desfazer o cadastro.";
 export const MSG_DESFAZER_ESCRITORIO_MEXEU =
   "O escritório já alterou este equipamento: o cadastro não pode mais ser desfeito pelo app. Fale com o escritório.";
-export const MSG_DESFAZER_CONCLUIDA = "Atividade concluída: o cadastro não pode mais ser desfeito.";
+export const MSG_DESFAZER_CONCLUIDA = "Atividade concluída: o cadastro não pode mais ser desfeito. Fale com o escritório.";
 /** A mesma regra de tirar o equipamento da atividade no escritório (DELETE do vínculo) */
 export const MSG_VINCULO_COM_EXECUCAO =
   "Este equipamento já tem checklist, fotos ou formulário nesta atividade: para não perder o que foi feito, marque-o como “não atendido” na execução em vez de remover.";
 export const MSG_DESFAZER_SUBINDO = "O cadastro está subindo agora. Espere sincronizar e tente de novo.";
 export const MSG_DESFAZER_GRAVACOES_SUBINDO = "Há gravações deste equipamento subindo agora. Espere sincronizar e tente de novo.";
 export const MSG_DESFEITO_APARELHO = "Cadastro desfeito: o equipamento saiu da OS e do celular.";
-export const MSG_DESFEITO_SERVIDOR = "Cadastro desfeito: o equipamento sai da OS. O servidor confirma ao sincronizar.";
+export const MSG_DESFEITO_SERVIDOR = "Cadastro desfeito: o equipamento sai da OS ao sincronizar.";
 export const MSG_JA_DESFEITO = "O escritório já tinha tirado este equipamento da OS.";
 export const TEXTO_CONFIRMAR_SERVIDOR =
   "O equipamento sai desta OS. Se não tiver outros registros (outras OS, fotos, histórico), sai também do cadastro do cliente.";

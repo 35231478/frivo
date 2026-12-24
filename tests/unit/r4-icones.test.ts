@@ -184,7 +184,7 @@ describe("cadastro do tipo: o campo Ícone no schema", () => {
     for (const v of ["foguete", "HIWALL", 3, ["vrf"]]) {
       const r = def.schemaEditar.safeParse({ icone: v });
       expect(r.success, String(v)).toBe(false);
-      if (!r.success) expect(r.error.issues[0].message).toBe("Ícone inválido.");
+      if (!r.success) expect(r.error.issues[0].message).toBe("Ícone inválido. Escolha outro.");
     }
   });
 });

@@ -10,7 +10,7 @@ export const ROTULO_NAO_ENVIADA = "Não enviada";
 export const MSG_SALVA = "Assinatura salva.";
 export const MSG_GUARDADA = "Assinatura guardada no celular: sobe quando houver sinal.";
 export const MSG_NAO_GUARDADA = "A assinatura não pôde ser guardada no celular. Assine de novo.";
-export const MSG_RECUSADA = "Recusada pelo servidor.";
+export const MSG_RECUSADA = "O escritório não recebeu. Tente de novo.";
 
 export interface AssinaturaNaFila {
   seq: number;

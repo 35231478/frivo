@@ -286,7 +286,7 @@ describe("Relatórios: Formulários, Pontuação e Mapa de calor", () => {
     const locais = links(html).filter((h) => h.includes("lista=periodo")).map(q);
     expect(locais.map((l) => l.local)).toEqual(["com", "sem", "un1"]);
     expect(locais.every((l) => l.tecnicoId === "t1" && l.aba === "mapa")).toBe(true);
-    expect(html).toContain("data-tela-cheia");
+    expect(html).toContain("data-mapa-tela-cheia");
   });
 
   it("a lista de formulários abre a OS na aba Formulários e volta para o mesmo formulário", async () => {

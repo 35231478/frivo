@@ -84,7 +84,7 @@ export const TIPOS: TipoDef[] = [
       { id: "medida", rotulo: "Medida aplicada", obrigatorio: true },
       { id: "diasSuspensao", rotulo: "Dias de suspensão", formato: "numero" },
     ],
-    dica: "Papel sensível: só quem tem a permissão de advertência gera — e só quem tem enxerga na ficha. Para suspensão, use {{diasSuspensao}} no texto: a tela só pergunta o que o modelo usa.",
+    dica: "Só quem tem a permissão de advertência gera e vê na ficha. Para suspensão, use {{diasSuspensao}} no texto.",
   },
   {
     id: "ADITIVO",
@@ -109,7 +109,7 @@ export const TIPOS: TipoDef[] = [
     assinatura: true,
     acao: "criar",
     campos: [],
-    dica: "Declaração, comunicado, recibo — qualquer papel que a empresa precise com os dados da pessoa.",
+    dica: "Declaração, comunicado, recibo ou outro papel com os dados da pessoa.",
   },
 ];
 
@@ -302,7 +302,7 @@ export function erroDoModelo(m: ModeloEntrada): string | null {
   if (m.categoria && !CATEGORIAS.some((c) => c.id === m.categoria)) return "Categoria desconhecida.";
 
   const def = tipoDe(m.tipo);
-  if (def.itens === "exige" && m.temItens === false) return `${def.rotulo} tem lista de itens — é o que a NR-6 pede.`;
+  if (def.itens === "exige" && m.temItens === false) return `${def.rotulo} tem lista de itens, como a NR-6 pede.`;
   if (def.itens === "nao" && m.temItens) return `${def.rotulo} não tem lista de itens.`;
 
   const dias = m.validadeDias;
@@ -316,6 +316,26 @@ export function erroDoModelo(m: ModeloEntrada): string | null {
 /** A gaveta onde o papel gerado cai: a do modelo, se a empresa escolheu, senão a do tipo. */
 export const categoriaDoModelo = (m: { categoria?: string | null; tipo: string }): string =>
   m.categoria?.trim() || tipoDe(m.tipo).categoria;
+
+/** As opções do modelo que valem para o papel: gravadas na emissão, a mudança do modelo só vale para os próximos */
+export interface OpcoesNaEmissao { exigeAssinatura: boolean; validadeDias: number | null; categoria: string }
+/** Onde ficam em `valores` (não é campo de tipo nenhum: o quadro e a tela não mostram) */
+export const CHAVE_OPCOES = "opcoesDoModelo";
+
+type ModeloDoPapel = { exigeAssinatura: boolean; validadeDias: number | null; categoria: string | null } | null;
+
+export const opcoesDoModelo = (tipo: string, m: ModeloDoPapel): OpcoesNaEmissao => ({
+  exigeAssinatura: m?.exigeAssinatura ?? true,
+  validadeDias: m?.validadeDias ?? null,
+  categoria: categoriaDoModelo({ categoria: m?.categoria, tipo }),
+});
+
+/** As opções deste papel: as da emissão; o papel antigo, emitido sem elas, segue o modelo atual (como sempre foi) */
+export function opcoesDoPapel(e: { tipo: string; valores: unknown; modelo: ModeloDoPapel }): OpcoesNaEmissao {
+  const g = (e.valores as Record<string, unknown> | null)?.[CHAVE_OPCOES] as Partial<OpcoesNaEmissao> | undefined;
+  if (!g || typeof g.exigeAssinatura !== "boolean") return opcoesDoModelo(e.tipo, e.modelo);
+  return { exigeAssinatura: g.exigeAssinatura, validadeDias: g.validadeDias ?? null, categoria: g.categoria || categoriaDoModelo({ tipo: e.tipo }) };
+}
 
 /** Se o tipo tem lista de itens por natureza, o modelo nasce com ela ligada. */
 export const temItensPadrao = (tipo: string): boolean => tipoDe(tipo).itens === "exige";

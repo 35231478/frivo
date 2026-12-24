@@ -69,10 +69,10 @@ async function lerComIa(tipo: "etiqueta" | "placa", imagem: string): Promise<{ o
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo, imagem }), signal: ctrl.signal,
     });
     const dados = await res.json().catch(() => null);
-    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu." };
+    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu. Tente de novo ou preencha os campos." };
     return { ok: true, dados };
   } catch (e: any) {
-    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais (tempo esgotado)." : "Sem conexão com o servidor." };
+    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais. Tente de novo ou preencha os campos." : "Sem conexão. Tente de novo." };
   } finally {
     clearTimeout(timer);
   }
@@ -187,10 +187,10 @@ export function CadastroPorFoto() {
     setLendo(true); setAviso(null);
     const r = await lerComIa("etiqueta", foto);
     setLendo(false);
-    if (!r.ok) { irParaManual(`A leitura automática falhou: ${r.erro} Siga preenchendo os campos manualmente.`); return; }
+    if (!r.ok) { irParaManual(r.erro); return; }
     const d = r.dados;
     if (!d.legivel) {
-      setAviso({ tipo: "ruim", texto: `Não foi possível ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra foto mais de perto, sem reflexo — ou preencha manualmente.` });
+      setAviso({ tipo: "ruim", texto: `Não foi possível ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra mais de perto, sem reflexo, ou preencha os campos.` });
       return;
     }
     const novos: Valores = { ...VAZIO };
@@ -222,7 +222,7 @@ export function CadastroPorFoto() {
   function proximaPergunta(pular = false) {
     setErroEtapa("");
     if (!perguntaAtual) { setEtapa("local"); return; }
-    if (!pular && perguntaAtual.obrigatorio && !valores[perguntaAtual.campo].trim()) { setErroEtapa("Este campo é obrigatório."); return; }
+    if (!pular && perguntaAtual.obrigatorio && !valores[perguntaAtual.campo].trim()) { setErroEtapa("Campo obrigatório."); return; }
     if (idxPergunta + 1 >= faltantes.length) setEtapa("local"); else setIdxPergunta((i) => i + 1);
   }
   useEffect(() => { if (etapa === "faltantes" && faltantes.length === 0) setEtapa("local"); }, [etapa, faltantes]);
@@ -354,7 +354,7 @@ export function CadastroPorFoto() {
         <Link href="/equipamentos/novo" className="p-2 rounded-lg text-ink-muted hover:bg-surface-alt" title="Voltar ao cadastro manual"><ChevronLeft className="w-5 h-5" /></Link>
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary-500" /> Cadastro pela foto</h1>
-          <p className="text-sm text-ink-muted">Leitura automática da etiqueta; os dados são conferidos antes de salvar.</p>
+          <p className="text-sm text-ink-muted">Lê a etiqueta. Confira os dados antes de salvar.</p>
         </div>
       </div>
 
@@ -382,8 +382,8 @@ export function CadastroPorFoto() {
             <div data-aviso-privacidade className="flex items-start gap-2 text-xs text-ink bg-surface-page border border-surface-border rounded-lg px-3 py-2">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-ink-muted" />
               <span>
-                <strong>Privacidade:</strong> apenas a foto da <strong>etiqueta</strong> é enviada à <strong>Anthropic</strong> (IA Claude), fora do Frivo, para leitura do texto.
-                As fotos do equipamento ficam somente no Frivo. Evite pessoas, documentos ou telas nas fotos.
+                <strong>Privacidade:</strong> só a foto da <strong>etiqueta</strong> vai para a <strong>Anthropic</strong> (IA Claude), fora do Frivo, para ler o texto.
+                As outras fotos ficam só no Frivo. Evite pessoas, documentos e telas nas fotos.
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-slots-fotos>
@@ -406,11 +406,11 @@ export function CadastroPorFoto() {
             {qualidade && foto && (qualidade.escura || qualidade.borrada) && (
               <p data-aviso-qualidade className="flex items-start gap-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                A foto da etiqueta parece {qualidade.escura ? "escura" : "tremida ou sem foco"}. A leitura pode falhar; se possível, fotografe mais de perto e com boa iluminação.
+                A foto da etiqueta parece {qualidade.escura ? "escura" : "tremida ou sem foco"}. Tire outra de perto e com luz.
               </p>
             )}
             <p className="text-xs text-ink-muted">
-              A <strong className="text-ink">capa</strong> do equipamento será a foto 2; a etiqueta fica como foto de apoio.
+              A <strong className="text-ink">capa</strong> do equipamento será a foto 2.
             </p>
             <button type="button" onClick={lerEtiqueta} disabled={lendo || !foto}
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-50">
@@ -452,7 +452,7 @@ export function CadastroPorFoto() {
             {lidosPelaIa.has("numero_serie") && <AvisoSerieDuplicada numero={valores.numero_serie} leva={leva} />}
             {faltantes.length > 0 && (
               <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2" data-nao-lidos>
-                Não lidos pela IA: <strong>{faltantes.map((c) => ROTULO[c]).join(", ")}</strong>. Serão solicitados a seguir; os opcionais podem ser pulados.
+                Não lidos pela IA: <strong>{faltantes.map((c) => ROTULO[c]).join(", ")}</strong>. Preencha a seguir.
               </p>
             )}
             <div className="flex gap-2">
@@ -511,7 +511,7 @@ export function CadastroPorFoto() {
               {lendoPlaca ? <Loader2 className="w-4 h-4 animate-spin" /> : <DoorOpen className="w-4 h-4" />}
               {lendoPlaca ? "Lendo a placa…" : "Fotografar a placa da porta/sala"}
             </button>
-            <p className="text-[11px] text-ink-muted -mt-2">A foto da placa é enviada à Anthropic apenas para leitura e não é armazenada. Sem placa, preencha manualmente.</p>
+            <p className="text-[11px] text-ink-muted -mt-2">A foto da placa vai para a Anthropic só para leitura e não é guardada.</p>
             {avisoPlaca && (
               <p data-aviso-placa={avisoPlaca.tipo} className={cn("text-xs rounded-lg px-3 py-2 border", avisoPlaca.tipo === "ok" ? "text-ok-texto bg-ok-claro border-ok/20" : "text-atencao-texto bg-atencao-claro border-atencao/20")}>
                 {avisoPlaca.texto}

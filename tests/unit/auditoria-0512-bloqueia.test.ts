@@ -100,17 +100,17 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
     await motor.registrar([resposta("aA", "i1")]);
     await motor.aguardar();
     expect(motor.atual.situacao).toBe("recusado");
-    expect(motor.atual.recusaEnvio).toContain("erro 500");
+    expect(motor.atual.recusaEnvio).toContain("fora do ar");
     const envios = s.envios;
     await motor.sincronizar(); // dentro da espera: não insiste
     expect(s.envios).toBe(envios);
   });
 
   it("os textos: 403 com o motivo do servidor; 413 uma por vez; 4xx; 5xx; o resto segue como rede", () => {
-    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação. Fale com o administrador.")).toBe("Sem permissão para esta ação: o acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.");
+    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação. Fale com o administrador.")).toBe("Sem permissão para esta ação: o acesso não permite este envio. Nada foi perdido; fale com o escritório.");
     expect(motivoRecusaEnvio(413)).toContain("uma gravação por vez");
     expect(motivoRecusaEnvio(400, "Dados inválidos. Confira os campos e tente de novo.")).toContain("(Dados inválidos)");
-    expect(motivoRecusaEnvio(503)).toContain("erro 503");
+    expect(motivoRecusaEnvio(503)).toContain("fora do ar");
     for (const st of [401, 408, 429, 302, 200]) expect(motivoRecusaEnvio(st)).toBeNull();
   });
 

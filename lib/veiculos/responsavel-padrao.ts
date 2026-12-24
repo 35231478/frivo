@@ -47,5 +47,15 @@ export function sugestaoResponsavelComoPadrao(veiculos: readonly VeiculoParaPadr
   return r;
 }
 
+/**
+ * Na ficha do veículo, quem o usa como padrão. O rodízio que troca só o responsável não muda o checklist nem as OS novas:
+ * com outro responsável escolhido, a ficha avisa. null = nada a dizer.
+ */
+export function usoComoPadrao(padraoDe: readonly { id: string; nome: string }[], responsavel: { id: string; nome: string } | null): { texto: string; aviso: boolean } | null {
+  const nomes = new Intl.ListFormat("pt-BR").format(padraoDe.map((c) => c.nome));
+  if (!responsavel || padraoDe.some((c) => c.id === responsavel.id)) return nomes ? { texto: `Veículo padrão de ${nomes}.`, aviso: false } : null;
+  return { aviso: true, texto: `${nomes ? `Veículo padrão de ${nomes}` : "Ninguém usa este veículo como padrão"}. Para o checklist e as OS novas, altere o veículo padrão no cadastro de ${responsavel.nome}.` };
+}
+
 /** "Rafael (FCT1A23), Thiago (FCT2B34)" */
 export const listaDaSugestao = (s: SugestaoPadrao["aplicar"]) => s.map((x) => `${x.nome} (${x.placa})`).join(", ");

@@ -169,12 +169,12 @@ describe("regras", () => {
     expect(msg({ operacao: "ENTRADA", quantidade: "abc" })).toBe("Informe a quantidade.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1.2345 })).toBe("Use no máximo 3 casas decimais.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1e10 })).toBe("Quantidade grande demais.");
-    expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo.");
+    expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo. Informe zero ou mais.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3 })).toBe("Ajuste exige o motivo (observação).");
     expect(msg(null)).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
-    expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
+    expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo. Informe zero ou mais.");
     expect(ok({ operacao: "AJUSTE", novoSaldo: 0, observacao: "perda" }).success).toBe(true);
     // ES-5: o Inventário manual virou o Ajuste; a API não aceita mais a operação solta
     expect(msg({ operacao: "INVENTARIO", contagem: 0 })).toBe("Escolha entrada, saída, ajuste ou custo médio.");
@@ -228,7 +228,7 @@ describe("movimentar: lançamento + saldo juntos", () => {
   it("ajuste sem diferença é recusado e não grava nada", async () => {
     await mov("p1", "ENTRADA", 4);
     const n = db.escritas.length;
-    await expect(mov("p1", "AJUSTE", 4, { observacao: "conferido" })).rejects.toThrow("O saldo já é esse — não há o que ajustar.");
+    await expect(mov("p1", "AJUSTE", 4, { observacao: "conferido" })).rejects.toThrow("O saldo já é esse. Informe outra quantidade.");
     expect(movs("p1")).toHaveLength(1);
     expect(db.escritas.slice(n).some((e) => e.startsWith("movimentacaoEstoque.create"))).toBe(false);
   });
@@ -250,8 +250,8 @@ describe("movimentar: lançamento + saldo juntos", () => {
       ["ENTRADA", 0, "A quantidade precisa ser maior que zero."], ["SAIDA", -2, "A quantidade precisa ser maior que zero."],
       ["DEVOLUCAO", Number.NaN, "A quantidade precisa ser maior que zero."], ["ENTRADA", Infinity, "A quantidade precisa ser maior que zero."],
       ["ENTRADA", 0.0001, "A quantidade precisa ser maior que zero."],
-      ["AJUSTE", -1, "O saldo informado não pode ser negativo."], ["INVENTARIO", -0.5, "O saldo informado não pode ser negativo."],
-      ["INVENTARIO", Number.NaN, "O saldo informado não pode ser negativo."],
+      ["AJUSTE", -1, "O saldo informado não pode ser negativo. Informe zero ou mais."], ["INVENTARIO", -0.5, "O saldo informado não pode ser negativo. Informe zero ou mais."],
+      ["INVENTARIO", Number.NaN, "O saldo informado não pode ser negativo. Informe zero ou mais."],
     ] as const) await expect(mov("p1", op, v)).rejects.toThrow(m);
     expect(db.escritas).toEqual([]);
     expect(await mov("p1", "INVENTARIO", 0)).toMatchObject({ saldo: 0 }); // contar zero é válido
@@ -306,7 +306,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
     const casos: [unknown, string][] = [
       [{ operacao: "ENTRADA", quantidade: 0 }, "A quantidade precisa ser maior que zero."],
       [{ operacao: "AJUSTE", novoSaldo: 1 }, "Ajuste exige o motivo (observação)."],
-      [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse — não há o que ajustar."],
+      [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse. Informe outra quantidade."],
       [{ operacao: "SAIDA", quantidade: 1 }, "Saída exige o motivo (observação)."],
       [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
@@ -581,7 +581,7 @@ describe("permissão Estoque", () => {
     expect(pode(permissoesVazias(), "estoque", "gerenciar", "ADMIN")).toBe(true);
     // E4.1: "separar" (Separar material) entrou no módulo; o supervisor novo já separa
     // ESTOQUE-CONTAGEM: "Contar estoque" e "Aprovar contagem" entraram desligadas em todo modelo (o dono liga)
-    const semContagem = { contar: false, aprovarContagem: false };
+    const semContagem = { contar: false, aprovarContagem: false, cadastrarProdutos: false };
     expect(PRESETS.SUPERVISOR.estoque).toEqual({ visualizar: true, gerenciar: true, separar: true, ...semContagem });
     expect(PRESETS.FINANCEIRO.estoque).toEqual({ visualizar: true, gerenciar: false, separar: false, ...semContagem });
     expect(PRESETS.TECNICO.estoque).toEqual({ visualizar: false, gerenciar: false, separar: false, ...semContagem });

@@ -26,7 +26,7 @@ const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** O rótulo da contagem no singular ("1 usuário com acesso") */
 const UM: Record<string, string> = {
-  "Usuários com acesso": "usuário com acesso", Clientes: "cliente", Unidades: "unidade", Contatos: "contato", Equipamentos: "equipamento",
+  "Usuários com acesso": "usuário com acesso", Clientes: "cliente", Locais: "local", Contatos: "contato", Equipamentos: "equipamento",
   "Equipamentos com foto": "equipamento com foto", "Produtos que controlam estoque": "produto que controla estoque", "Colaboradores ativos": "colaborador ativo",
   "Veículos": "veículo", Contratos: "contrato", "Planos PMOC": "plano PMOC", "Serviços": "serviço", "Contas financeiras": "conta financeira",
   "Ordens de serviço": "ordem de serviço", "Tipos de OS": "tipo de OS",

@@ -102,7 +102,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   }
   // Leva H (mudança intencional): "Ativo" é o normal e não ocupa espaço; só o cliente inativo ganha o selo "Inativo"
   const status = () => ($('[data-sinal="inativo"]') ? "Inativo" : "Ativo");
-  // Tela única (22/12): Inativar e Reativar ficam em "Mais ações" do cadastro aberto
+  // Tela única (22/12): Inativar e Reativar ficam em "Mais opções" do cadastro aberto
   const itemMais = async (rotulo: string) => {
     await clicar(document.querySelector("[data-mais-acoes-cliente]"));
     return [...document.querySelectorAll<HTMLElement>("[data-inativar-cliente]")].find((b) => b.textContent?.trim() === rotulo) ?? null;
@@ -193,6 +193,25 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
     expect(gravacoes()).toEqual([{ url: "/api/unidades/u2", metodo: "DELETE", corpo: { motivo: "" } }]);
     expect($('[data-endereco="u2"]')).toBeNull();
     expect($('[data-endereco="u1"]')).toBeTruthy();
+  });
+
+  it("cliente com dezenas de locais: 25 de cada vez, e o local recém-criado aparece mesmo no fim da ordem", async () => {
+    const { UnidadesManager } = await import("@/components/forms/unidades-manager");
+    const u = (n: number) => ({ id: `l${n}`, nome: `Bloco ${n}`, principal: n === 60, logradouro: null, numero: null, cidade: "Osasco", estado: "SP", latitude: null, longitude: null, ativo: true });
+    respostas["POST /api/unidades"] = { status: 201, corpo: { ...u(99), id: "novo", nome: "Zeladoria" } };
+    await montar(createElement(UnidadesManager, { clienteId: "cl1", unidadesIniciais: Array.from({ length: 60 }, (_, i) => u(i + 1)) } as any), permissoesTotais());
+    const linhas = () => $$("[data-endereco]").map((e) => e.getAttribute("data-endereco"));
+    expect([linhas().length, linhas()[0], linhas()[1]]).toEqual([25, "l60", "l1"]);
+    expect(txt($("[data-ver-mais-lote]"))).toBe("Mostrando 25 de 60Ver mais 25");
+    await clicar($("[data-ver-mais]"));
+    expect(linhas()).toHaveLength(50);
+    await clicar($("[data-novo-endereco]"));
+    const nome = $("[data-formulario-local] input") as HTMLInputElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nome, "Zeladoria"); nome.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar(botao("Salvar", $("[data-formulario-local]")!));
+    expect(linhas()).toHaveLength(61);
+    expect(linhas().at(-1)).toBe("novo");
+    expect($("[data-ver-mais-lote]")).toBeNull();
   });
 
   it("contato: o mesmo texto; voltar não grava", async () => {

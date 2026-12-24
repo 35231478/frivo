@@ -1,5 +1,6 @@
 "use client";
 
+import { camarasForaDaFaixa } from "@/lib/equipamento/temperatura";
 import { AvisoRascunho, esquecerRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +36,7 @@ import { useRapida } from "@/components/tecnico/use-rapida";
 import { cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
-import { resumoComTextoDoTecnico } from "@/lib/relatorio-os/resumo-cliente";
+import { resumoComTextoDoTecnico, semLinhaVencida } from "@/lib/relatorio-os/resumo-cliente";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -360,7 +361,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
     else if (tipo === "proximo" && proximo) irPara({ ver: "os", a: atividadeId, e: proximo });
     else if (tipo === "concluir") abrirConcluir();
   }
-  // "Mais ações": concluir (quando o principal é outro), pausar e a despesa desta OS
+  // "Mais opções": concluir (quando o principal é outro), pausar e a despesa desta OS
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
@@ -464,7 +465,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
 
   return (
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista={previa ? "os-antes-de-chegar" : "os"}>
-      {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
+      {/* A18: a câmera rápida e o "Mais opções" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
@@ -595,7 +596,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
       )}
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
-          para o equipamento certo) e o "Mais ações" ficam na barra fina do topo (A18) */}
+          para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximo={destinoProximo} onAcao={aoAcao} />
       {!so && gerais.telas}
 
@@ -1147,12 +1148,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   });
   // OS reaberta: o resumo escrito na conclusão anterior continua valendo até ser trocado (antes, concluir de novo gravava
   // o texto montado pelo app por cima do que o técnico tinha escrito). O que era só linha montada pelo app não conta
-  const anterior = resumoComTextoDoTecnico(x.atividade.resumoAnterior);
+  const anterior = semLinhaVencida(resumoComTextoDoTecnico(x.atividade.resumoAnterior), textoBase);
   const [usarAnterior, setUsarAnterior] = useState(true);
   const doAnterior = usarAnterior && !!anterior && anterior !== textoBase;
   const automatico = doAnterior ? anterior : ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
-  const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  const [editado, setEditado] = useState<string | null>(() => semLinhaVencida(lerRascunhoResumo(chaveRascunho), textoBase));
   // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
   const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;
@@ -1213,6 +1214,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const regraFotos = regraDeFotos(x.atividade.tipoOs);
   const semFotos = useMemo(() => salasSemFotos(x.equipamentos ?? [], regraFotos), [x.equipamentos, regraFotos?.antes, regraFotos?.depois]); // eslint-disable-line react-hooks/exhaustive-deps
   const podePularFotos = pode("ordens", "concluirSemFotos");
+  const camaras = useMemo(() => camarasForaDaFaixa(x.equipamentos ?? []), [x.equipamentos]);
   // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
   // QA-22: no Opcional, o material previsto pede "Confirmar o previsto" ou "Não usei material" (a mesma conta do servidor)
   const previstos = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, materialPadrao).length), [x, materialPadrao]);
@@ -1342,6 +1344,13 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <span className="font-semibold">Sem as fotos mínimas:</span> {listaSalas(semFotos)}
               <button type="button" onClick={() => setEtapa("antes")} className="ml-2 underline font-semibold" data-ver-fotos-puladas>Ver</button>
             </div>
+          )}
+          {/* Câmara fria: a temperatura ficou fora da faixa do cadastro (só avisa; não trava nada) */}
+          {camaras.length > 0 && (
+            <ul className="rounded-card border-2 border-atencao bg-atencao-claro px-3 py-2 space-y-1 text-sm font-semibold text-atencao-texto" data-camaras-fora={camaras.length}>
+              {/* O número não se separa da unidade na quebra da linha */}
+              {camaras.map((c) => <li key={c.id}>{c.texto.replace(/ °/g, "\u00a0°")}</li>)}
+            </ul>
           )}
           {justificado && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-sem-equipamento-justificado>

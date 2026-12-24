@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Loader2, MoreHorizontal, Plus } from "lucide-react";
@@ -14,13 +14,19 @@ type Icone = ComponentType<{ className?: string }>;
 /** O intervalo em que a lista aberta e à vista se carrega de novo sozinha */
 export const ATUALIZAR_LISTA_MS = 60_000;
 
+/** A lista embaixo de uma OS aberta não relê: a OS se atualiza sozinha (os/ficha/usar-os-viva), sem mexer no que está sendo digitado */
+function useReleituraDaLista() {
+  const rota = useRouter();
+  return useMemo(() => ({ refresh: () => { if (!document.querySelector("[data-painel-os]")) rota.refresh(); } }), [rota]);
+}
+
 /**
  * A lista se atualiza sozinha (por isso o alto não tem botão Atualizar): a cada minuto enquanto a aba está à vista e
  * assim que a pessoa volta para a aba. `router.refresh()` relê só os dados do servidor: busca, filtros, seleção e
  * rolagem ficam como estão. Sem internet não relê: a lista fica como está, com a faixa "Sem conexão desde…" no alto.
  */
 export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_MS) {
-  const roteador = useRouter();
+  const roteador = useReleituraDaLista();
   useEffect(() => {
     if (!ligado) return;
     let ultima = Date.now(), vivo = true;
@@ -54,8 +60,8 @@ export function LinhaComFiltros({ children }: { children: ReactNode }) {
 
 /**
  * O CABEÇALHO PADRÃO DAS LISTAS (uma linha só, como no Field):
- *   Operacional (Field):    Título  [total]  [Pesquisar…]                 [Filtrar] [Mais ações] [Novo X | ⌄]
- *   Demais (Conta Azul):    Título  [total]  [Pesquisar…] [Mais filtros ⌄]          [Mais ações] [Novo X | ⌄]
+ *   Operacional (Field):    Título  [total]  [Pesquisar…]                 [Filtrar] [Mais opções] [Novo X | ⌄]
+ *   Demais (Conta Azul):    Título  [total]  [Pesquisar…] [Mais filtros ⌄]          [Mais opções] [Novo X | ⌄]
  * A busca é compacta e fica na mesma linha; no celular ela desce para a linha de baixo, com a largura toda.
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
@@ -76,7 +82,7 @@ export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca
   filtros?: ReactNode;
   /** Nas listas que seguem o Conta Azul: o Mais filtros (components/listagem/mais-filtros), ao lado da busca */
   maisFiltros?: ReactNode;
-  /** O menu Mais ações (MaisAcoes) */
+  /** O menu Mais opções (MaisAcoes) */
   maisAcoes?: ReactNode;
   /** O botão primário Novo X (BotaoNovo) */
   novo?: ReactNode;
@@ -120,7 +126,7 @@ export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca
   );
 }
 
-/** Uma ação do menu Mais ações (ou uma opção do Novo): link, download ou clique */
+/** Uma ação do menu Mais opções (ou uma opção do Novo): link, download ou clique */
 export interface AcaoLista {
   id: string;
   rotulo: string;
@@ -161,12 +167,12 @@ export const BOTAO_SECUNDARIO = "inline-flex items-center max-lg:justify-center 
 /** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
 export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }
 
-/** As ações dos botões do topo em lista plana: no celular, onde os botões não cabem, elas vão para o Mais ações */
+/** As ações dos botões do topo em lista plana: no celular, onde os botões não cabem, elas vão para o Mais opções */
 export const acoesDosBotoes = (botoes: BotaoDoTopo[]): AcaoLista[] => botoes.flatMap((b) => b.opcoes ?? [b]);
 
 /**
  * Os botões do topo como no Conta Azul (Importar, Imprimir, Exportar): à vista no computador, na linha do título. No
- * celular somem e as mesmas ações entram no Mais ações (`soCelular`).
+ * celular somem e as mesmas ações entram no Mais opções (`soCelular`).
  */
 export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
   if (!botoes.length) return null;
@@ -191,10 +197,10 @@ export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
 }
 
 /**
- * O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
+ * O botão Mais opções (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
  * que no computador já são botões do topo (BotoesTopo).
  */
-export function MaisAcoes({ acoes, rotulo = "Mais ações", soCelular = [] }: { acoes: AcaoLista[]; rotulo?: string; soCelular?: AcaoLista[] }) {
+export function MaisAcoes({ acoes, rotulo = "Mais opções", soCelular = [] }: { acoes: AcaoLista[]; rotulo?: string; soCelular?: AcaoLista[] }) {
   if (!acoes.length && !soCelular.length) return null;
   if (soCelular.length) {
     return (

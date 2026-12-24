@@ -49,7 +49,7 @@ const editarSchema = z.object({
   colaboradorId: z.string().nullable().optional(),
   observacaoGeral: z.string().max(5000).nullable().optional(),
   // A leitura do hodômetro: o escritório corrige o número (a foto fica) ou informa a que faltou
-  quilometragem: z.number().int("Quilometragem inválida.").min(0, "Quilometragem inválida.").max(KM_MAXIMO, "Quilometragem inválida.").optional(),
+  quilometragem: z.number().int("Quilometragem inválida. Confira o campo.").min(0, "Quilometragem inválida. Confira o campo.").max(KM_MAXIMO, "Quilometragem inválida. Confira o campo.").optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),
     valor: z.string().max(5000).nullable().optional(),

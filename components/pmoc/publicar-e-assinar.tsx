@@ -46,7 +46,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       if (!(await confirmar({ mensagem: `${n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}? As OS do cronograma são geradas na agenda.`, confirmarTexto: "Publicar" }))) return;
       setFeitos(0);
       const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null }) });
-      if (!c.ok) { setErro((await c.json().catch(() => ({}))).erro ?? "Não foi possível publicar os planos."); return; }
+      if (!c.ok) { setErro((await c.json().catch(() => ({}))).erro ?? "Não foi possível publicar os planos. Tente de novo."); return; }
       // Um de cada vez: 50 locais não estouram o tempo do pedido, e o que falhar não segura os outros
       let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [];
       for (const [i, p] of rascunhos.entries()) {

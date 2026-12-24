@@ -124,7 +124,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
           dica="Filtra as OS pela data de abertura." />
         <div className="flex-1 min-w-0">
           <CampoBusca valor={busca} onChange={setBusca} atalho={false} rotulo="Pesquisar"
-            placeholder="Número, descrição, unidade, responsável…" />
+            placeholder="Número, descrição, local, responsável…" />
         </div>
         {botaoNova}
       </div>

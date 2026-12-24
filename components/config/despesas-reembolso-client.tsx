@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
@@ -14,8 +15,9 @@ import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import { CATEGORIAS_DESPESA, lerValor, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import {
-  descricaoQuando, diaDoReembolso, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, REEMBOLSO_PADRAO, ROTULO_QUANDO, type ReembolsoConfig,
+  descricaoQuando, diaDoReembolso, diaExiste, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, REEMBOLSO_PADRAO, ROTULO_QUANDO, type ReembolsoConfig,
 } from "@/lib/reembolso/config";
+import { rotuloVencimento, type Vencimento } from "@/lib/folha/financeiro";
 import { MAX_DIA_FIXO, MAX_DIA_UTIL } from "@/lib/comissoes/regras";
 
 const DICA_QUANDO: Record<(typeof QUANDO_TIPOS)[number], string> = {
@@ -31,8 +33,10 @@ const valorTexto = (v: number | null) => (v == null ? "" : v.toLocaleString("pt-
  * A política das despesas de campo e "Quando reembolsar". Sem Financeiro › Fluxo de caixa: só leitura. Salvou: toast.
  * Antecipar um reembolso é na aprovação (permissão própria), não aqui.
  */
-export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: {
+export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar, folha = null, podeVerFolha = false }: {
   inicial: ReembolsoConfig; centros: { id: string; nome: string }[]; hoje: string; podeEditar: boolean;
+  /** O vencimento do salário na Folha no financeiro: configurado lá, é o que vale aqui */
+  folha?: Vencimento | null; podeVerFolha?: boolean;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ReembolsoConfig>(inicial);
@@ -49,8 +53,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     for (const c of CATEGORIAS_DESPESA) {
       const l = limites[c.id];
       const pd = l.porDespesa.trim() ? lerValor(l.porDespesa) : null, pdia = l.porDia.trim() ? lerValor(l.porDia) : null;
-      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido.";
-      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido.";
+      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido. Confira o campo.";
+      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido. Confira o campo.";
       if (pd !== null || pdia !== null) lim[c.id] = { porDespesa: pd, porDia: pdia };
     }
     const r = reembolsoConfigSchema.safeParse({ ...cfg, limites: lim });
@@ -76,7 +80,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
   }
 
   const desab = !podeEditar;
-  const previa = diaDoReembolso(cfg, hoje);
+  // Data ou intervalo em branco: não há o que prever (a conta quebrava a tela)
+  const previa = cfg.quando === "A_CADA_N_DIAS" && (!diaExiste(cfg.base) || cfg.nDias < 1) ? null : diaDoReembolso(cfg, hoje, folha);
   return (
     <div className="space-y-5" data-config-reembolso>
       {!podeEditar && <SomenteLeitura permissao="Financeiro › Fluxo de caixa" />}
@@ -94,7 +99,13 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
             </label>
           ))}
         </div>
-        {cfg.quando === "SALARIO" && (
+        {cfg.quando === "SALARIO" && folha && (
+          <p className="text-sm text-ink" data-salario-da-folha>
+            <span className="font-medium">Dia do salário:</span> {rotuloVencimento(folha)}, como na{" "}
+            {podeVerFolha ? <Link href="/financeiro/custo-pessoal/configurar-lancamento" className="font-medium text-primary-700 hover:underline">Folha no financeiro</Link> : "Folha no financeiro"}.
+          </p>
+        )}
+        {cfg.quando === "SALARIO" && !folha && (
           <div className="flex flex-wrap items-end gap-3" data-campos-salario>
             <label className="space-y-1"><span className="text-sm font-medium text-ink">Dia do salário</span>
               <Select value={cfg.salario.tipo} onChange={(e) => mudar({ salario: { ...cfg.salario, tipo: e.target.value as ReembolsoConfig["salario"]["tipo"] } })} disabled={desab} aria-label="Tipo do dia do salário">
@@ -134,9 +145,9 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
             <span className="text-xs text-ink-muted">O aprovado a menos de {cfg.antecedenciaDias} {cfg.antecedenciaDias === 1 ? "dia" : "dias"} da data vai para a data seguinte.</span>
           </label>
         )}
-        <p className="text-sm rounded-lg bg-surface-alt px-3 py-2 text-ink" data-previa-quando>
-          {descricaoQuando(cfg)}. Aprovado hoje: reembolso em <strong>{dm(previa)}</strong>.
-        </p>
+        {previa && <p className="text-sm rounded-lg bg-surface-alt px-3 py-2 text-ink" data-previa-quando>
+          {descricaoQuando(cfg, folha)}. Aprovado hoje: reembolso em <strong>{dm(previa)}</strong>.
+        </p>}
       </section>
 
       <section className="card p-4 space-y-3" data-secao="pagamento">
@@ -188,6 +199,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
           </table>
         </div>
         <p className="text-xs text-ink-muted">O limite não bloqueia: o app avisa o colaborador e a despesa chega ao escritório com o sinal de atenção.</p>
+        <p className="text-xs text-atencao-texto" data-sinais-antigos>Mudar os limites ou os dias do aviso também muda os sinais das despesas já lançadas.</p>
       </section>
 
       {podeEditar && <div className="flex flex-wrap justify-end gap-2">

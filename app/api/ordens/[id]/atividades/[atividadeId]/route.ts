@@ -21,7 +21,7 @@ import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade";
 import { formatarDataHora } from "@/lib/utils";
-import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
+import { diaNoHistorico, mudancasDeQuemExecuta, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { recusaDeExcluir, textosDoRegistro } from "@/lib/os/registro-atividade";
 import { registroDaAtividade } from "@/lib/os/registro-atividade-server";
@@ -29,6 +29,8 @@ import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR, MSG_USE_REABRIR } from "@
 import { EVENTO_CHEGADA } from "@/lib/os/aviso-chegada";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
+const NOME = { select: { id: true, nome: true } } as const;
+const SELECT_QUEM_EXECUTA = { tecnico: NOME, tecnicosEquipe: { select: { tecnico: NOME } }, equipe: NOME, equipes: { select: { equipe: NOME } } } as const;
 
 /** O que o "Editar atividade" grava, como está agora (lib/ao-mesmo-tempo/edicao) */
 async function camposDaAtividade(a: AtividadeOs, executores: string): Promise<Record<string, CampoAtual>> {
@@ -118,7 +120,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
       return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
-      return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
+      return NextResponse.json({ erro: "Informe o título da atividade." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
       return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });
@@ -132,6 +134,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Veículo desta atividade: só muda quando enviado (null = sem veículo). Não mexe no vínculo padrão.
   let veiculoId: string | null | undefined;
   const antes = def ? await prisma.atividadeTecnico.findMany({ where: { atividadeId }, select: { tecnicoId: true } }) : [];
+  const executavaAntes = def ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_QUEM_EXECUTA }) : null;
   try {
     if (def) {
       const tipoFinal = tipoOsId !== undefined ? (tipoOsId || null) : existente.tipoOsId;
@@ -251,7 +254,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       observacao !== undefined && observacao !== existente.observacao && "observação",
     ].filter(Boolean);
     if (mudou.length) {
-      // Como no Field: o antes e o depois dos campos simples (técnicos e tipo seguem só no texto)
+      // Como no Field: o antes e o depois dos campos simples (o tipo segue só no texto)
       const mudancas = mudancasEntre(
         { titulo: existente.titulo, dataAgendada: existente.dataAgendada, prazo: existente.prazo, duracaoMin: existente.duracaoMin, observacao: existente.observacao } as Record<string, unknown>,
         { titulo: atualizado.titulo, dataAgendada: atualizado.dataAgendada, prazo: atualizado.prazo, duracaoMin: atualizado.duracaoMin, observacao: atualizado.observacao },
@@ -265,6 +268,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         const anterior = existente.classificacaoId ? await prisma.classificacaoAtividade.findFirst({ where: { id: existente.classificacaoId, empresaId }, select: { nome: true } }) : null;
         mudancas.push({ campo: "Classificação", antes: anterior?.nome ?? "vazio", depois: atualizado.classificacao?.nome ?? "vazio" });
       }
+      // Quem saiu e quem entrou, pelo nome: "técnicos/equipe" sozinho não dizia para quem a visita foi passada
+      if (mudouEquipe && executavaAntes) mudancas.push(...mudancasDeQuemExecuta(executavaAntes, atualizado));
       await prisma.osHistorico.create({
         data: {
           ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}`,

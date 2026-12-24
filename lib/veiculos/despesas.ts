@@ -7,6 +7,7 @@
  *
  * Regra pura: a tela, a rota e os testes.
  */
+import { deLocalBR } from "@/lib/fuso";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 
@@ -26,7 +27,7 @@ export const VEICULO_AVISO_DIAS_MAX = 365;
 /** O que a rota própria (/api/configuracoes/veiculos) aceita: inteiro de 0 a 365 */
 export const veiculoAvisoDiasSchema = z.object({
   avisoDias: z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
-    .min(0, "Os dias não podem ser negativos.").max(VEICULO_AVISO_DIAS_MAX, `No máximo ${VEICULO_AVISO_DIAS_MAX} dias.`),
+    .min(0, "Os dias não podem ser negativos. Informe zero ou mais.").max(VEICULO_AVISO_DIAS_MAX, `No máximo ${VEICULO_AVISO_DIAS_MAX} dias.`),
 }).strict();
 
 export const tipoTemDespesa =(tipo: string | null | undefined): tipo is TipoDocComDespesa =>
@@ -57,6 +58,8 @@ export const extrasDocumentoSchema = z.array(z.object({
   valor: z.union([z.string(), z.number()]).optional().nullable(),
   contaPagarId: z.string().max(40).optional().nullable(),
   dataInicioValidade: z.string().max(40).optional().nullable(),
+  infracaoEm: z.string().max(40).optional().nullable(),
+  condutorId: z.string().max(40).optional().nullable(),
 }).passthrough()).max(50).catch([]);
 
 /**
@@ -69,6 +72,14 @@ export function extrasDoDocumento(
   const valor = tipoTemDespesa(tipo) ? lerValorDespesa(extra?.valor) : null;
   const conta = extra?.contaPagarId && contasDoVeiculo.has(extra.contaPagarId) ? extra.contaPagarId : null;
   return { valor, contaPagarId: conta, dataInicioValidade: tipoTemDespesa(tipo) ? diaOuNada(extra?.dataInicioValidade) : null };
+}
+
+/** A multa: só no tipo OUTRO. Sem a hora, vale o meio-dia (a data não muda de dia); sem a data, não há infração nem condutor */
+export function multaDoDocumento(tipo: string, extra: { infracaoEm?: string | null; condutorId?: string | null } | undefined): { infracaoEm: Date | null; condutorId: string | null } {
+  const v = (tipo === "OUTRO" && extra?.infracaoEm) || "";
+  const quando = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v) ? deLocalBR(v.length === 10 ? `${v}T12:00` : v) : null;
+  const vale = !!quando && !Number.isNaN(quando.getTime());
+  return { infracaoEm: vale ? quando : null, condutorId: (vale && extra?.condutorId) || null };
 }
 
 /** A descrição da conta com o veículo: "Troca de óleo · veículo ABC1D23 Strada" (documentos e manutenções) */
@@ -127,6 +138,29 @@ export function documentoQuitado(
   // Parcelada: só com todas as parcelas pagas (a cancelada não conta)
   if (conta.parcelas?.some((p) => p.status !== "PAGO_TOTAL" && p.status !== "CANCELADO")) return false;
   return !conta.vencimento || (doc.dataVencimento.getTime() - conta.vencimento.getTime()) / 86_400_000 < DIAS_DA_DESPESA_SEGUINTE;
+}
+
+/**
+ * RENOVAÇÃO: a apólice e o licenciamento de antes param de avisar quando já há um mais novo no mesmo veículo. Com menos de
+ * 180 dias entre os dois não é renovação (duas apólices do mesmo período). A CNH não entra: pode ser a de outro motorista.
+ */
+const DIAS_DA_RENOVACAO = 180;
+export const TIPOS_DOC_RENOVAVEIS = ["SEGURO", "CRLV"] as const;
+const diaDe = (d: Date | string | null | undefined) => (d ? new Date(typeof d === "string" ? `${d.slice(0, 10)}T00:00:00.000Z` : d).getTime() : NaN);
+/** `seguro`: o campo Vencimento do seguro do veículo, que também conta como apólice */
+export function documentoSubstituido(
+  doc: { tipo: string; dataVencimento: Date | string | null }, doVeiculo: readonly { tipo: string; dataVencimento: Date | string | null }[], seguro: Date | string | null | undefined,
+): boolean {
+  if (!(TIPOS_DOC_RENOVAVEIS as readonly string[]).includes(doc.tipo) || !doc.dataVencimento) return false;
+  const datas = [...doVeiculo.filter((d) => d.tipo === doc.tipo).map((d) => d.dataVencimento), ...(doc.tipo === "SEGURO" ? [seguro] : [])];
+  return datas.some((d) => (diaDe(d) - diaDe(doc.dataVencimento)) / 86_400_000 >= DIAS_DA_RENOVACAO);
+}
+
+/** O vencimento do seguro do veículo é o da apólice que vence por último: a do campo ou a de um documento */
+export function vencimentoDoSeguro(campo: string | null | undefined, docs: readonly { tipo: string; dataVencimento?: Date | string | null }[]): string | null {
+  const dia = (d: Date | string) => (typeof d === "string" ? d : d.toISOString()).slice(0, 10);
+  const datas = [campo, ...docs.filter((d) => d.tipo === "SEGURO").map((d) => d.dataVencimento)].filter((d): d is string | Date => !!d).map(dia);
+  return datas.sort().at(-1) ?? null;
 }
 
 /**

@@ -1,8 +1,8 @@
 /**
  * O ENCARREGADO APROVA A DESPESA DE CAMPO (24/12): "Equipes › Aprovar despesas de campo" abre a lista, o cupom, a prévia,
  * aprovar e recusar, sem o resto do financeiro. Rotas reais e PostgreSQL real (dados fictícios):
- *  - o Supervisor pronto NÃO tem a permissão (decisão do dono do produto pendente): o dono liga em Perfis de acesso;
- *  - com ela ligada, vê, aprova e recusa; o PIX e a conta do colaborador não vão para ele;
+ *  - o Supervisor pronto nasce com a permissão (decisão de 24/12); perfil gravado antes, sem ela, segue recusado;
+ *  - com ela, vê, aprova e recusa; o PIX e a conta do colaborador não vão para ele;
  *  - quem aprova só por ela não aprova a PRÓPRIA despesa: sem botão, e o servidor recusa (uma a uma e em massa);
  *  - exportar, corrigir, reabrir, desaprovar, excluir, categorias, política e antecipar continuam recusados;
  *  - com o módulo Financeiro desligado, ninguém entra.
@@ -12,6 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { PRESETS, moduloDaRota, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { perfisPadrao } from "@/lib/empresa/padroes";
 import { DESTINO_NO_CADASTRO, MSG_DESPESA_PROPRIA, podeAprovarDespesasCampo, podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { TIPOS_PUSH } from "@/lib/push/tipos";
@@ -25,8 +26,9 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/push/servidor", async (orig) => ({ ...(await orig<typeof import("@/lib/push/servidor")>()), enviarPush: vi.fn(async () => ({ enviados: 0 })) }));
 vi.setConfig({ testTimeout: 60_000 });
 
-const PRONTO = PRESETS.SUPERVISOR;
-const SUP: Permissoes = { ...PRONTO, equipes: { ...PRONTO.equipes, aprovarDespesas: true } };
+const SUP: Permissoes = PRESETS.SUPERVISOR;
+/** O perfil gravado antes de 24/12: não muda sozinho */
+const ANTIGO: Permissoes = { ...SUP, equipes: { ...SUP.equipes, aprovarDespesas: false } };
 const entrar = (permissoes: any, role = "OPERADOR") => { sessao.atual = { user: { id: "uSup", name: "Paula", email: "paula@clima.ficticio", empresaId: "e1", role, permissoes, tecnicoId: null } }; };
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, qs = "") {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
@@ -37,20 +39,24 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
 }
 
 describe("quem vê e quem aprova", () => {
-  it("o Supervisor pronto não aprova; com a permissão ligada, aprova sem ver o financeiro; o Técnico não; o Financeiro e o administrador seguem", () => {
+  it("o Supervisor pronto aprova sem ver o financeiro; o gravado antes, sem a permissão, não; o Técnico não; o Financeiro e o administrador seguem", () => {
     expect([podeVerDespesasCampo(SUP), podeAprovarDespesasCampo(SUP), SUP.financeiro?.visualizar ?? false]).toEqual([true, true, false]);
-    expect([podeVerDespesasCampo(PRONTO), podeAprovarDespesasCampo(PRONTO)]).toEqual([false, false]);
+    expect([podeVerDespesasCampo(ANTIGO), podeAprovarDespesasCampo(ANTIGO)]).toEqual([false, false]);
     expect([podeVerDespesasCampo(PRESETS.TECNICO), podeAprovarDespesasCampo(PRESETS.TECNICO)]).toEqual([false, false]);
     expect([podeVerDespesasCampo(PRESETS.FINANCEIRO), podeAprovarDespesasCampo(PRESETS.FINANCEIRO)]).toEqual([true, true]);
     expect(podeAprovarDespesasCampo(null, "ADMIN")).toBe(true);
+  });
+  it("de fábrica, só o Administrador e o Supervisor têm a permissão; o Gestor da empresa nova nasce com ela", () => {
+    expect(Object.keys(PRESETS).filter((t) => PRESETS[t].equipes?.aprovarDespesas)).toEqual(["ADMINISTRADOR", "SUPERVISOR"]);
+    expect(perfisPadrao().filter((p) => p.permissoes.equipes?.aprovarDespesas).map((p) => p.nome)).toEqual(["Administrador", "Gestor"]);
   });
   it("o portão do endereço, o sino, o aviso no celular e a aba da OS seguem a mesma regra", () => {
     expect(moduloDaRota("/financeiro/despesas-campo")).toBeNull();
     expect(moduloDaRota("/financeiro/contas-pagar")).toBe("financeiro");
     const sino = (permissoes: any) => escopoDoSino({ permissoes, role: "OPERADOR", restrito: false }).despesasCampo;
-    expect([sino(SUP), sino(PRONTO), sino(PRESETS.FINANCEIRO)]).toEqual([true, false, true]);
+    expect([sino(SUP), sino(ANTIGO), sino(PRESETS.FINANCEIRO)]).toEqual([true, false, true]);
     const push = TIPOS_PUSH.find((t) => t.id === "DESPESA")!;
-    expect([SUP, PRONTO].map((permissoes) => push.podeReceber({ permissoes, role: "OPERADOR", restrito: false }))).toEqual([true, false]);
+    expect([SUP, ANTIGO].map((permissoes) => push.podeReceber({ permissoes, role: "OPERADOR", restrito: false }))).toEqual([true, false]);
     expect(abasVisiveis({ verFinanceiro: false, verDespesas: true, temFinanceiro: true })).toContain("despesas");
     expect(abasVisiveis({ verFinanceiro: false, verDespesas: true, temFinanceiro: true })).not.toContain("cobranca");
     expect(abasVisiveis({ verFinanceiro: false, temFinanceiro: true })).not.toContain("despesas");
@@ -108,7 +114,7 @@ describe.skipIf(!URL_PG)("rotas das despesas de campo como Supervisor (PostgreSQ
     for (const [rota, metodo, params, corpo] of recusas) expect([rota, metodo, (await chamar(rota, metodo, params, corpo)).status]).toEqual([rota, metodo, 403]);
     expect((await chamar("despesas-campo/[id]/aprovar", "POST", { id: p }, { antecipar: { dia: chaveHojeBR(), motivo: "Urgente" } })).status).toBe(403);
     expect([await situacao(p), await situacao(r)]).toEqual(["PENDENTE", "RECUSADA"]);
-    entrar(PRONTO);
+    entrar(ANTIGO);
     for (const [rota, metodo, params, corpo] of [["despesas-campo", "GET", {}], ["despesas-campo/[id]/aprovar", "POST", { id: p }, {}], ["despesas-campo/[id]/recusar", "POST", { id: p }, { motivo: "Teste" }]] as const)
       expect([rota, (await chamar(rota, metodo, params as Record<string, string>, corpo)).status]).toEqual([rota, 403]);
   });

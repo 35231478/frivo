@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     const { previaExcluirLocal, excluirLocal } = await import("@/lib/clientes/excluir-local");
     expect(await previaExcluirLocal(id, "e1")).toMatchObject({ podeExcluir: true });
     logar("e2");
-    expect(await historico(id)).toEqual({ erro: "Local não encontrado" });
+    expect(await historico(id)).toEqual({ erro: "Local não encontrado. Atualize a página." });
     expect(await excluirLocal(id, "e1")).toEqual({ ok: true });
     expect(await prisma.unidadeAlteracao.count({ where: { unidadeId: id } })).toBe(0);
   });

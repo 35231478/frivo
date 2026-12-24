@@ -77,7 +77,7 @@ describe.skipIf(!URL_PG)("cliente: telefone, celular e e-mail do cadastro (Postg
     sessao.atual = { user: ADMIN };
     const r = await chamar("PUT", "c1", doFormulario({ email: "recepcao@" }));
     expect(r.status).toBe(400);
-    expect(r.json.campos).toMatchObject({ email: "E-mail inválido" });
+    expect(r.json.campos).toMatchObject({ email: "E-mail inválido: confira o endereço." });
     expect((await prisma.cliente.findUnique({ where: { id: "c1" } })).email).toBe("recepcao@clinica.exemplo");
   });
 

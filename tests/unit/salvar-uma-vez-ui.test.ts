@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => {
   const router = { push: (u: string) => { nav.idas.push(u); }, replace: (u: string) => { nav.idas.push(u); }, refresh: () => {}, back: () => {}, prefetch: () => {} };
   return { useRouter: () => router, usePathname: () => nav.caminho, useSearchParams: () => new URLSearchParams() };
 });
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 /** Quanto a gravação demora: tempo de sobra para clicar de novo no meio */
 const LENTA = 60;

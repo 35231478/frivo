@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * PMOC no cabeçalho padrão das listas: título, total, busca, Filtros (Status, Só com OS atrasadas, Inativos) com
- * etiquetas, Configurações do PMOC no Mais ações (quem edita) e o primário Novo PMOC (quem cria).
+ * etiquetas, Configurações do PMOC no Mais opções (quem edita) e o primário Novo PMOC (quem cria).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -44,7 +44,7 @@ async function montar(props: Record<string, unknown> = {}) {
 }
 
 describe("PMOC: o alto da lista", () => {
-  it("uma linha: título, total, busca, Filtros, Mais ações e Novo PMOC", async () => {
+  it("uma linha: título, total, busca, Filtros, Mais opções e Novo PMOC", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("PMOC");
@@ -54,7 +54,7 @@ describe("PMOC: o alto da lista", () => {
     expect(topo.querySelector("[data-novo-pmoc]")?.getAttribute("href")).toBe("/pmoc/novo");
   });
 
-  it("Configurações do PMOC fica no Mais ações e abre o mesmo formulário", async () => {
+  it("Configurações do PMOC fica no Mais opções e abre o mesmo formulário", async () => {
     await montar();
     expect($("[data-form-config-pmoc]")).toBeNull();
     await clicar($("[data-mais-acoes]"));
@@ -63,7 +63,7 @@ describe("PMOC: o alto da lista", () => {
     expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0]))).toContain("/api/pmocs/configuracao");
   });
 
-  it("sem editar: Mais ações só com as Aprovações do RT (no celular); sem criar: sem Novo PMOC", async () => {
+  it("sem editar: Mais opções só com as Aprovações do RT (no celular); sem criar: sem Novo PMOC", async () => {
     await montar({ podeEditar: false, podeCriar: false });
     await clicar($("[data-mais-acoes]"));
     expect($("[data-config-pmoc]")).toBeNull();

@@ -9,7 +9,7 @@ export async function POST() {
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const r = await enviarPush({ empresaId: u.empresaId, tipo: "TESTE", alcance: "pessoal", usuarios: [u.id], chave: `teste:${Date.now()}`, mensagem: MSG_TESTE });
-  if (r.desligado) return NextResponse.json({ erro: "As notificações ainda não foram ligadas no servidor." }, { status: 409 });
+  if (r.desligado) return NextResponse.json({ erro: "Notificações indisponíveis. Fale com o suporte do Frivo." }, { status: 409 });
   const aparelhos = r.enviados[0]?.aparelhos ?? 0;
   if (!aparelhos) return NextResponse.json({ erro: "Nenhum aparelho recebeu. Ative as notificações neste aparelho." }, { status: 409 });
   return NextResponse.json({ ok: true, aparelhos });

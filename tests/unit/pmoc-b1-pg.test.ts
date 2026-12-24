@@ -182,7 +182,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     const id = await rascunho(["q1"]);
     await novoItem(id);
     const p1 = await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tInativo" }) });
-    expect(p1).toMatchObject({ status: 400, json: { erro: "Técnico inválido ou inativo.", campos: { executorPadrao: "Técnico inválido ou inativo." } } });
+    expect(p1).toMatchObject({ status: 400, json: { erro: "Técnico inválido ou inativo. Escolha outro.", campos: { executorPadrao: "Técnico inválido ou inativo. Escolha outro." } } });
     const p2 = await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tSem" }) });
     expect(p2.json.campos.executorPadrao).toBe("Sem competência neste tipo de OS: Sem Competência (fictício) (item “Manutenção Preventiva” do cronograma).");
     const p3 = await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tRita", equipePadraoId: "eqNorte" }) });

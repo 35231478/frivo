@@ -125,15 +125,15 @@ describe("PMOC (motor)", () => {
     const ok = validar("pmocs", { cnpj_cpf: CNPJ_A, unidade: "filial norte", nome: "PMOC Filial", data_inicio: "01/02/2026", data_expiracao: "31/12/2026" }, ctx());
     expect(ok).toMatchObject({ ok: true, avisos: ["Sem equipamentos: vincule-os na tela do PMOC antes de publicar."], dados: { unidadeId: "uA2", dataExpiracao: "2026-12-31" } });
     const ruim = validar("pmocs", { cnpj_cpf: CNPJ_A, unidade: "Depósito", nome: "X", data_inicio: "01/02/2026" }, ctx());
-    expect((ruim as any).erros).toEqual(["unidade: “Depósito” não é uma unidade ativa deste cliente."]);
+    expect((ruim as any).erros).toEqual(["unidade: “Depósito” não é um local ativo deste cliente."]);
     const amb = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "X", data_inicio: "01/02/2026", equipamentos: "SN009" }, ctx());
     expect((amb as any).erros).toEqual(["equipamentos: a série “SN009” está em mais de um equipamento deste cliente. Vincule pela tela do PMOC."]);
     const dup = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "PMOC  SEDE", data_inicio: "01/02/2026" }, ctx());
-    expect((dup as any).erros.join()).toMatch(/já existe um plano “PMOC SEDE” nesta unidade/);
+    expect((dup as any).erros.join()).toMatch(/já existe um plano “PMOC SEDE” neste local/);
     const val = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "Y", data_inicio: "01/02/2026", data_expiracao: "01/01/2026" }, ctx());
     expect((val as any).erros).toEqual(["data_expiracao: precisa ser depois da data de início."]);
     const semPr = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "Y", data_inicio: "01/02/2026" }, ctx({ mapas: { ...ctx().mapas, unidades: new Map() } }));
-    expect((semPr as any).erros).toEqual(["unidade: o cliente não tem unidade Principal; informe a unidade."]);
+    expect((semPr as any).erros).toEqual(["unidade: o cliente não tem local Principal; informe o local."]);
   });
 });
 

@@ -6,6 +6,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { painelDoDono } from "@/lib/assinatura/servidor";
+import { registrarEvento } from "@/lib/assinatura/cupons-servidor";
+import { LIMITE_MENSAL_PADRAO_USD, limitesDeTodas } from "@/lib/ia/limite-server";
+import type { EstadoLimite } from "@/lib/ia/limite";
 import {
   calcularCusto, calcularMargem, limitesDoMes, mesDeBrasilia, mesValido, ultimosMeses,
   type LinhaCusto, type Margem, type Medida, type Moeda, type ResultadoCusto,
@@ -299,7 +302,19 @@ export async function salvarConfig(corpo: Record<string, unknown>, autor: string
   return { ok: true as const };
 }
 
-export const MSG_FALTA_SQL = "Falta aplicar o SQL dos custos (2027-07-02_custos_por_empresa.sql) para salvar.";
+/** O limite de gasto da IA de uma empresa, em US$ por mês; vazio = o padrão do sistema; zero = a IA não gasta */
+export async function salvarLimiteIa(empresaId: string, corpo: Record<string, unknown>, autor: string | null) {
+  const valor = numeroDoTexto(corpo.valor);
+  if (Number.isNaN(valor) || (valor !== null && (valor < 0 || valor > 10_000))) return { ok: false as const, erros: { valor: "Informe de 0 a 10.000." } };
+  if (!(await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true } }))) throw new ErroCustos("Empresa não encontrada. Atualize a página.", 404);
+  const dados = { iaLimiteMensalUsd: valor === null ? null : Math.round(valor * 100) / 100 };
+  await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
+  const texto = (dados.iaLimiteMensalUsd ?? LIMITE_MENSAL_PADRAO_USD).toFixed(2).replace(".", ",");
+  await registrarEvento(prisma, empresaId, "LIMITE_IA", `Limite da Frivo IA: US$ ${texto} por mês${valor === null ? " (padrão)" : ""}.`, autor);
+  return { ok: true as const };
+}
+
+export const MSG_FALTA_SQL = "Os custos ainda não podem ser salvos. Fale com o suporte do Frivo.";
 
 /* ───────────────────────── O painel ───────────────────────── */
 
@@ -312,6 +327,8 @@ export interface LinhaCustos {
   custo: ResultadoCusto;
   margem: Margem;
   itens: LinhaCusto[];
+  /** O gasto com a IA contra o limite da empresa; só no mês corrente */
+  limiteIa: EstadoLimite | null;
 }
 
 export interface PainelCustos {
@@ -327,6 +344,7 @@ export async function painelCustos(mesPedido: unknown, agora: Date = new Date())
   const meses = ultimosMeses(agora, 6);
   const mes = mesValido(mesPedido) ? mesPedido : mesDeBrasilia(agora);
   const [dono, medicao, salvos, config] = await Promise.all([painelDoDono(agora), medirMes(mes), lerPrecosSalvos(), lerConfig()]);
+  const limites = mes === mesDeBrasilia(agora) ? await limitesDeTodas(dono.linhas.map((l) => l.empresaId), agora) : null;
   const precos = precosEmVigor(salvos.rows);
   const valorDoPlano = new Map(dono.planos.map((p) => [p.id, p.valorCentavos]));
   const linhas: LinhaCustos[] = dono.linhas.map((l) => {
@@ -339,6 +357,7 @@ export async function painelCustos(mesPedido: unknown, agora: Date = new Date())
     return {
       empresaId: l.empresaId, nome: l.nome, ativa: l.ativa, rotulo: l.rotulo, planoNome: l.planoNome,
       receita, mensalidade, custo, margem: calcularMargem(receita, custo.totalReais, mensalidade, config.limiteParte, custo.parcial), itens: custo.linhas,
+      limiteIa: limites?.get(l.empresaId) ?? null,
     };
   });
   linhas.sort((a, b) => Number(b.margem.aviso) - Number(a.margem.aviso) || b.custo.totalReais - a.custo.totalReais || b.custo.totalDolares - a.custo.totalDolares || a.nome.localeCompare(b.nome, "pt-BR"));

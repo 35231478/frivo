@@ -210,7 +210,7 @@ export async function assinar(cel, { estrelas = 5 } = {}) {
 export async function pausar(cel, motivo, observacao = "") {
   const { page } = cel;
   await voltarAOs(cel);
-  await tocar(cel, botao(cel, /^(Mais|Mais ações.*)$/), 600);
+  await tocar(cel, botao(cel, /^(Mais|Mais opções.*)$/), 600);
   await tocar(cel, page.locator("[data-pausar]"), 600);
   await escolherMotivo(cel, motivo, observacao);
 }
@@ -238,7 +238,7 @@ export async function despesa(cel, valor, categoria = 0) {
   const { page } = cel;
   await voltarAOs(cel);
   const lancar = page.locator("[data-lancar-despesa]:visible");
-  if (!(await visivel(lancar))) await tocar(cel, botao(cel, /^(Mais|Mais ações.*)$/), 600);
+  if (!(await visivel(lancar))) await tocar(cel, botao(cel, /^(Mais|Mais opções.*)$/), 600);
   await tocar(cel, lancar, 900);
   await tocar(cel, page.locator("[data-modal-despesa] [data-categoria]").nth(categoria), 200);
   await tocar(cel, page.locator("[data-valor-despesa-campo] input, input[data-valor-despesa-campo]"), 50); await page.keyboard.type(valor);

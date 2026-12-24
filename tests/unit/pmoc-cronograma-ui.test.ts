@@ -133,7 +133,7 @@ describe("aba Cronograma: o que mostra", () => {
   it("por que não gera: rascunho, expirado e inativo têm a sua frase, e 'Reagendar atividades' fica desabilitado", async () => {
     for (const [motivo, frase] of [
       ["RASCUNHO", "Plano em rascunho: as OS são geradas quando ele for publicado."],
-      ["EXPIRADO", "Plano expirado: o cronograma não gera mais OS."],
+      ["EXPIRADO", "Plano expirado: o cronograma não gera mais OS. Renove o plano."],
       ["INATIVO", "Plano inativo: o cronograma não gera OS."],
     ] as const) {
       respostas[`GET ${URL_CRON}`].corpo = tela({ motivo, ordens: [], totais: { futuras: 0, passadas: 0 } });
@@ -199,7 +199,7 @@ describe("aba Cronograma: o item", () => {
     // Começa em "todos os equipamentos", hoje, mensal — e sem dia: sem prévia
     expect(($("select[aria-label='Aplica-se a']") as HTMLSelectElement).value).toBe("TODOS");
     expect(($("[data-form-item] input[data-input-data]") as HTMLInputElement).value).toBe("12/11/2026");
-    expect(texto($("[data-proximas]"))).toBe("Sem execução dentro da validade do plano com estes dados.");
+    expect(texto($("[data-proximas]"))).toBe("Sem execução na validade do plano. Confira o mês e o intervalo.");
 
     await digitar("select[aria-label='Aplica-se a']", "TIPO");
     expect([...$("select[aria-label='Tipo de equipamento']")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Selecione o tipo", "Chiller (1)", "Split (3)"]);
@@ -358,7 +358,7 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
   it("a regra da substituição está na tela: a frase na lista, a dica com o desempate e, no tipo de OS, o que o checklist precisa ter", async () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ itens: [itemTela("i1"), itemTela("i2", { intervaloMeses: 6 })] });
     await abrirAba();
-    expect(texto($("[data-regra-substituicao]"))).toBe("Uma OS por execução e por local. No mesmo mês, vale o item de maior intervalo.");
+    expect(texto($("[data-regra-substituicao]"))).toBe("Uma OS por execução e por local.");
     expect(balao($("button[aria-label='Ajuda: Itens do cronograma']"))).toBe(
       "Quando dois itens pegam o mesmo equipamento no mesmo mês, só o de maior intervalo gera OS: a limpeza semestral substitui a preventiva mensal. No empate, vale o item criado primeiro.");
 
@@ -367,7 +367,7 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
       "Define o serviço e o checklist da OS gerada. O serviço de maior intervalo substitui os outros no mês: o checklist dele deve incluir também a rotina leve. Os tipos ficam em Configurações.");
     expect(balao($("[data-form-item] button[aria-label='Ajuda: Se cair no fim de semana']"))).toBe("Vale quando o dia de execução cai em sábado ou domingo. Feriados não entram na conta.");
     // Já existe outro item no plano: o formulário lembra que este pode ser substituído
-    expect(texto($("[data-aviso-substituicao]"))).toBe("No mês em que um item de maior intervalo atender o mesmo equipamento, este não gera OS.");
+    expect(texto($("[data-aviso-substituicao]"))).toBe("No mês de um item de maior intervalo, este não gera OS.");
   });
 
   it("a confirmação do 'Reagendar' separa o que sai por substituição do que saiu do cronograma", async () => {
@@ -451,7 +451,7 @@ describe("aba Cronograma: Reagendar atividades", () => {
     respostas[`POST ${URL_CRON}/reagendar`] = { status: 200, corpo: { resultado: { motivo: null, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: 0, aCancelar: 1 }, cronograma: tela({ previa: { ...SEM_PREVIA, retirar: 1, cancelar: 1 } }) } };
     await abrirAba(montarPermissoes({ pmoc: ["visualizar", "editar"] }));
     await clicar($("[data-reagendar]"));
-    expect(texto($("[data-sem-cancelar]"))).toBe("Cancelar OS exige a permissão Ordens de serviço › Excluir. Essas OS ficam como estão.");
+    expect(texto($("[data-sem-cancelar]"))).toBe("Sem permissão para cancelar OS: essas ficam como estão. Fale com o administrador.");
     await clicar($("[data-confirmar-reagendar]"));
     expect(toast).toHaveBeenCalledWith("A agenda já estava igual ao cronograma. 1 OS ficou sem equipamento, à espera de quem pode cancelar OS.", "info");
   });
@@ -488,7 +488,7 @@ describe("aba Cronograma: a edição na própria linha, como no Field", () => {
   it("mudar um campo só grava em Salvar, com o resto do item como estava; a agenda feita não muda, e o aviso diz", async () => {
     respostas[`PUT ${URL_CRON}/i1`] = { status: 200, corpo: { cronograma: tela({ itens: [itemTela("i1", { diaExecucao: 10, proxima: "2026-12-10" })] }) } };
     await abrirAba();
-    expect(texto($("[data-aviso-cronograma]"))).toContain("não alteram as OS já agendadas");
+    expect(texto($("[data-aviso-cronograma]"))).toContain("não altera as OS agendadas");
     expect($("[data-salvar-linha]")).toBeNull();
     await digitar(campo("Dia de execução"), "10");
     expect(put()).toHaveLength(0);

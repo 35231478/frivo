@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO } from "@/lib/orcamentos/documento-server";
 import { idsParaImprimir } from "@/lib/orcamentos/imprimir-lote";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -22,7 +23,8 @@ export default async function ImprimirOrcamentosPage({ searchParams }: { searchP
     : [];
   const naOrdem = ids.flatMap((id) => lidos.filter((o) => o.id === id));
   const cancelados = naOrdem.filter((o) => orcamentoCancelado(o.status));
-  const documentos = naOrdem.filter((o) => !orcamentoCancelado(o.status));
+  const presos = naOrdem.filter((o) => !orcamentoCancelado(o.status) && travaDoDesconto(o));
+  const documentos = naOrdem.filter((o) => !orcamentoCancelado(o.status) && !travaDoDesconto(o));
   const idsEquip = [...new Set(documentos.flatMap((o) => (o.tipo === "PROPOSTA_CONTRATO" ? o.equipamentosCobertos : [])))];
   const equipamentos = new Map((idsEquip.length
     ? await prisma.equipamento.findMany({
@@ -37,6 +39,9 @@ export default async function ImprimirOrcamentosPage({ searchParams }: { searchP
       {!documentos.length && <p className="py-12 text-center text-sm text-ink">Nenhum documento para imprimir</p>}
       {cancelados.length > 0 && (
         <p className="mb-4 text-center text-sm text-atencao-texto print:hidden" data-fora-da-impressao>Fora da impressão, por estarem cancelados: {cancelados.map((o) => o.codigo).join(", ")}</p>
+      )}
+      {presos.length > 0 && (
+        <p className="mb-4 text-center text-sm text-atencao-texto print:hidden" data-fora-pelo-desconto>Fora da impressão, pelo desconto sem aprovação: {presos.map((o) => o.codigo).join(", ")}</p>
       )}
       {documentos.map((o, i) => (
         <div key={o.id} data-documento={o.codigo} data-folhas

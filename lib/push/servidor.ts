@@ -22,7 +22,7 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
 import { noEscopo, pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { chavesVapid } from "@/lib/push/config";
 import { apagarInscricao, motivoDaResposta, servicoDoEndpoint, situacaoDaResposta, trechoDoCorpo, type ResultadoAparelho } from "@/lib/push/diagnostico";
-import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, type TipoPush } from "@/lib/push/tipos";
+import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, MODULO_DO_TIPO, type TipoPush } from "@/lib/push/tipos";
 import { lerRegrasApp } from "@/lib/push/regras-app";
 import { JANELA_RESUMO_MS, decidirEnvio, msgResumo } from "@/lib/push/resumo";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -36,7 +36,7 @@ export interface PedidoPush {
   alcance: AlcancePush;
   usuarios: string[];
   /** Identifica o evento (ex.: "os-nova:<atividade>"): a mesma chave não vai duas vezes para a mesma pessoa */
-  chave: string;
+  chave: string | ((usuarioId: string) => string);
   /** A mensagem; pode depender de quem recebe (o técnico abre o app na atividade DELE, o escritório abre a OS) */
   mensagem: MensagemPush | ((q: QuemRecebe, usuarioId: string) => MensagemPush);
   /**
@@ -45,11 +45,6 @@ export interface PedidoPush {
    */
   registro?: { tipo: "ordem" | "orcamento" | "pedido"; id: string };
 }
-
-/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
-const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
-  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
-};
 
 async function registroNoEscopo(usuarioId: string, q: QuemRecebe, pedido: PedidoPush): Promise<boolean> {
   if (!pedido.registro) return true;
@@ -95,19 +90,22 @@ export async function quemSao(empresaId: string, usuarioIds: string[]): Promise<
     const e = u.email.trim().toLowerCase();
     return u.role === "TECNICO" && comFicha.has(e) && !tecnicoDe.has(e);
   };
-  return new Map(usuarios.filter((u) => !exColaborador(u)).map((u) => {
+  // Na ordem pedida: quem chama põe o principal primeiro (o responsável da visita)
+  const naOrdem = usuarios.filter((u) => !exColaborador(u)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  return new Map(naOrdem.map((u) => {
     const permissoes = permissoesDoUsuario(u);
     const tecnicoId = tecnicoDe.get(u.email.trim().toLowerCase()) ?? null;
     return [u.id, { permissoes, role: u.role, restrito: emModoTecnico({ role: u.role, permissoes, tecnicoId }), temTecnico: !!tecnicoId }];
   }));
 }
 
-/** O usuário de cada técnico (mesmo e-mail, os dois ativos, da empresa): o ex-colaborador não tem. */
+/** O usuário de cada técnico (mesmo e-mail, os dois ativos, da empresa), na ordem pedida: o ex-colaborador não tem. */
 export async function usuarioDeCadaTecnico(empresaId: string, tecnicoIds: string[]): Promise<Map<string, string>> {
   const ids = [...new Set(tecnicoIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const tecnicos = (await prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, email: true } }))
-    .map((t) => ({ id: t.id, email: (t.email ?? "").trim().toLowerCase() })).filter((t) => t.email);
+    .map((t) => ({ id: t.id, email: (t.email ?? "").trim().toLowerCase() })).filter((t) => t.email)
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   if (!tecnicos.length) return new Map();
   const usuarios = await prisma.usuario.findMany({
     where: { empresaId, ativo: true, OR: tecnicos.map((t) => ({ email: { equals: t.email, mode: "insensitive" as const } })) },
@@ -249,9 +247,10 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
     const [prefs, cfg] = await Promise.all([
       prisma.preferenciaUsuario.findMany({ where: { usuarioId: { in: [...quem.keys()] }, chave: CHAVE_PREFERENCIA_PUSH }, select: { usuarioId: true, valor: true } }),
       // A regra da empresa para os avisos do app (obrigatório envia mesmo com preferência antiga desligada; desligado nunca)
-      prisma.configuracao.findUnique({ where: { empresaId: pedido.empresaId }, select: { appPushRegras: true } }),
+      prisma.configuracao.findUnique({ where: { empresaId: pedido.empresaId }, select: { appPushRegras: true, appExibirDadosCliente: true } }),
     ]);
     const regras = lerRegrasApp(cfg?.appPushRegras);
+    const semCliente = cfg?.appExibirDadosCliente === false;
     // Loja de Módulos: com o App do colaborador desligado, quem está no modo técnico não recebe (o aviso abriria o app,
     // que mostra só "desligado"). Não fica registrado: religando, não chega nada atrasado. O escritório recebe igual.
     const semApp = [...quem.values()].some((q) => q.restrito) && !(await temModulo(pedido.empresaId, "app-tecnico"));
@@ -264,11 +263,12 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
       if (semApp && q.restrito) { r.pulados++; continue; }
       if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo, regras)) { r.pulados++; continue; }
       if (pedido.alcance === "escritorio" && !(await registroNoEscopo(usuarioId, q, pedido))) { r.pulados++; continue; }
-      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q, usuarioId) : pedido.mensagem;
+      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(semCliente && q.restrito ? { ...q, semCliente } : q, usuarioId) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
+      const chave = typeof pedido.chave === "function" ? pedido.chave(usuarioId) : pedido.chave;
       let envioId: string;
       try {
-        envioId = await registrarAviso({ empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: pedido.chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url }, msg.corpo);
+        envioId = await registrarAviso({ empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url }, msg.corpo);
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") { r.pulados++; continue; }
         throw e;

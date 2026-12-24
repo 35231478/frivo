@@ -15,6 +15,7 @@
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/modulos-financeiro-pg
  */
+import { PRESET_ALMOXARIFE } from "@/lib/empresa/padroes";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { randomUUID } from "node:crypto";
@@ -174,12 +175,22 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
     it("ligado (controle): quem só gerencia o estoque NÃO lança (gera conta a pagar); o admin lança e a conta nasce", async () => {
       const n = await nota();
       logarComo(sessao, { id: "uEst", permissoes: SO_ESTOQUE, role: "OPERADOR" });
-      expect(await lancar(n)).toMatchObject({ status: 403, json: { erro: "Lançar a nota gera conta a pagar: precisa também de Financeiro › fluxo de caixa." } });
+      expect(await lancar(n)).toMatchObject({ status: 403, json: { erro: "Lançar a nota gera conta a pagar: precisa também de Compras › Lançar notas de compra." } });
       logarComo(sessao);
       const r = await lancar(n);
       expect(r.status, JSON.stringify(r.json)).toBe(201);
       expect(r.json.contas).toHaveLength(1);
       expect(await prisma.contaPagar.count({ where: { notaCompraId: n } })).toBe(1);
+    });
+
+    it("o Almoxarife pronto lança a nota e a conta a pagar nasce, sem abrir o Contas a pagar", async () => {
+      const n = await nota();
+      logarComo(sessao, { id: "uEst", permissoes: PRESET_ALMOXARIFE, role: "OPERADOR" });
+      const r = await lancar(n);
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect(await prisma.contaPagar.count({ where: { notaCompraId: n } })).toBe(1);
+      expect((await chamarRota("contas-pagar", "GET")).status).toBe(403);
+      logarComo(sessao);
     });
 
     it("desligado: quem só gerencia o estoque LANÇA — a mercadoria entra, sem conta a pagar, com o aviso", async () => {
@@ -329,7 +340,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
       }
       const forn = await import("@/app/(dashboard)/financeiro/fornecedores/page");
       // Tela única (22/12): o endereço antigo abre Clientes e fornecedores na aba Fornecedores (sem o gate do financeiro)
-      expect(await destinoDoRedirect(async () => forn.default())).toBe("/clientes?perfil=fornecedores");
+      expect(await destinoDoRedirect(async () => forn.default({}))).toBe("/clientes?perfil=fornecedores");
       const { moduloDaRotaModular } = await import("@/lib/modulos/catalogo");
       expect([moduloDaRotaModular("/financeiro/fornecedores"), moduloDaRotaModular("/financeiro/contas-pagar")]).toEqual([null, "financeiro"]);
     });

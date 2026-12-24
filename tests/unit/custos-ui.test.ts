@@ -33,6 +33,7 @@ const painel = (extra: Partial<PainelCustos> = {}): PainelCustos => ({
       custo: { linhas: [], totalReais: 80, parcial: false, totalDolares: 0 },
       margem: { receita: 0, custo: 80, margem: -80, margemPct: null, partePct: 80 / 697, aviso: true, parcial: false },
       itens: [{ item: "ia", quantidade: 120, reais: 80, dolares: 14.5 }],
+      limiteIa: { usadoUsd: 41.2, limiteUsd: 50, proprio: false, pct: 82, fase: "aviso", volta: "01/01" },
     },
     {
       empresaId: "eA", nome: "Clima Norte (fictícia)", ativa: true, rotulo: "Em dia", planoNome: "Completo", receita: 697, mensalidade: 697,
@@ -45,6 +46,7 @@ const painel = (extra: Partial<PainelCustos> = {}): PainelCustos => ({
         { item: "transcricao", quantidade: null, reais: null, dolares: null, fora: "gratis" },
         { item: "armazenamento", quantidade: 1.25, reais: 12.5, dolares: null },
       ],
+      limiteIa: null,
     },
   ],
   totais: { custo: 92.5, receita: 697, margem: 604.5, parcial: true, dolares: 17.7, avisos: 1, precosADefinir: 1 },
@@ -183,11 +185,26 @@ describe("aba Custos do painel do dono", () => {
 
   it("sem o SQL: o aviso aparece; trocar o mês recarrega", async () => {
     const div = await montar(painel({ faltaSql: true }));
-    expect(div.querySelector("[data-falta-sql]")?.textContent).toContain("Falta aplicar o SQL dos custos");
+    expect(div.querySelector("[data-falta-sql]")?.textContent).toContain("Falta atualizar o banco");
     const sel = div.querySelector("[data-mes-custos]") as HTMLSelectElement;
     respostas = [{ status: 200, corpo: painel({ mes: "2026-11" }) }];
     await act(async () => { sel.value = "2026-11"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/admin/assinaturas/custos?mes=2026-11" });
+  });
+
+  it("limite da Frivo IA: a marca na linha, o gasto contra o limite e a janela que muda", async () => {
+    const div = await montar(painel());
+    expect(div.querySelector('[data-linha-custo="eB"] [data-pill-limite-ia]')!.textContent).toBe("IA em 82%");
+    expect(div.querySelector('[data-linha-custo="eA"] [data-pill-limite-ia]')).toBeNull();
+    act(() => div.querySelector<HTMLButtonElement>('[data-linha-custo="eB"] > button')!.click());
+    expect(div.querySelector('[data-limite-ia-empresa="eB"]')!.textContent!.replace(/\s/g, " ")).toContain("US$ 41,20 de US$ 50,00 · 82% · padrão");
+    act(() => div.querySelector<HTMLButtonElement>("[data-editar-limite-ia]")!.click());
+    digitar(document.querySelector<HTMLInputElement>("[data-limite-ia-valor]")!, "80");
+    respostas = [{ status: 200, corpo: { ok: true } }];
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-salvar-limite-ia]")!.click(); });
+    await esperar();
+    expect(chamadas[0]).toEqual({ url: "/api/admin/assinaturas/custos/limite-ia/eB", metodo: "PUT", corpo: { valor: "80" } });
+    expect(document.querySelector("[data-janela-limite-ia]")).toBeNull();
   });
 });

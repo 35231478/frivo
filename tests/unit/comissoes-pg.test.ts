@@ -87,7 +87,7 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
   }
   const aprovar = (id: string) => chamar("orcamentos/[id]/aprovacao-equipe", "POST", { id }, { nome: "Cliente Fictício", canal: "TELEFONE" });
   const faturar = (id: string, corpo?: unknown) => chamar("orcamentos/[id]/faturar", "POST", { id }, corpo);
-  const comissoes = (orcamentoId: string) => prisma.comissao.findMany({ where: { orcamentoId }, orderBy: [{ itemTipo: "desc" }, { descricao: "asc" }], include: { lancamentos: true } });
+  const comissoes = (orcamentoId: string) => prisma.comissao.findMany({ where: { orcamentoId }, orderBy: [{ itemTipo: "desc" }, { descricao: "asc" }], include: { lancamentos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }] } } });
   const liberado = async (orcamentoId: string) => Math.round((await prisma.comissaoLancamento.aggregate({ where: { comissao: { orcamentoId } }, _sum: { valor: true } }))._sum.valor * 100 || 0) / 100;
   const contaDaFatura = async (medicaoId: string) => prisma.contaReceber.findFirst({ where: { medicaoId, status: { not: "CANCELADO" } } });
 

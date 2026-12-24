@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { cursorNoFim, ehDigitacao, seguirParaOProximo, voltarAoCampo } from "@/components/ui/proximo-campo";
 import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { useCaberNaTela } from "@/components/ui/caber-na-tela";
@@ -227,22 +228,36 @@ export function SelectCadastroRapido({
 
   function abrirCadastro() {
     setAberto(false);
+    setAtivo(-1);
+    // O foco volta ao campo antes de a janela abrir: é para ele que ela devolve ao fechar
+    botaoRef.current?.focus();
     setModal(true);
   }
 
   const fecharLista = (devolverFoco = false) => { setAberto(false); setBusca(""); setAtivo(-1); if (devolverFoco) botaoRef.current?.focus(); };
-  const escolher = (v: string) => { onChange(v); fecharLista(true); };
+  // Pelo Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, fica neste
+  const escolher = (v: string, peloTeclado = false) => { onChange(v); fecharLista(true); if (peloTeclado) seguirParaOProximo(ref.current); };
+  // A última posição do teclado: o "+ Novo …" no pé, para quem pode criar; senão a última opção
+  const ultimo = filtradas.length - (podeCriar ? 0 : 1);
+  const naAcao = podeCriar && ativo === filtradas.length;
+  const comBusca = opcoes.length > 6;
   function teclado(e: React.KeyboardEvent) {
     if (disabled) return;
     if (!aberto) {
-      if (e.key === "ArrowDown") { e.preventDefault(); setAberto(true); setAtivo(0); }
+      // Aberto pelo teclado, já entra na primeira opção (o Enter abria sem nenhuma, e pedia uma seta a mais)
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); setAberto(true); setAtivo(0); }
+      else if (ehDigitacao(e)) { e.preventDefault(); setBusca(e.key); setAberto(true); setAtivo(0); }
       return;
     }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fecharLista(true); return; }
-    if (e.key === "Tab") { fecharLista(); return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(i + 1, filtradas.length - 1)); return; }
+    if (e.key === "Tab") { fecharLista(true); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(i + 1, ultimo)); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); setAtivo((i) => Math.max(i - 1, 0)); return; }
-    if (e.key === "Enter" && ativo >= 0 && filtradas[ativo]) { e.preventDefault(); escolher(filtradas[ativo].value); }
+    if (e.key === "Enter" && ativo >= 0 && filtradas[ativo]) { e.preventDefault(); escolher(filtradas[ativo].value, true); }
+    else if (e.key === "Enter" && naAcao) { e.preventDefault(); abrirCadastro(); }
+    // Lista curta, sem caixa de pesquisa: as letras filtram direto
+    else if (!comBusca && ehDigitacao(e)) { e.preventDefault(); setBusca((b) => b + e.key); setAtivo(0); }
+    else if (!comBusca && e.key === "Backspace" && busca) { e.preventDefault(); setBusca((b) => b.slice(0, -1)); setAtivo(0); }
   }
 
   // ── Estado vazio inteligente ──
@@ -259,7 +274,7 @@ export function SelectCadastroRapido({
         <MiniCadastro
           aberto={modal} onFechar={() => setModal(false)} titulo={`${novo} ${entidade.singular}`} contexto={contexto}
           campos={campos} criar={criar} linkCadastroCompleto={linkCadastroCompleto} valoresIniciais={valoresIniciais ?? {}}
-          onCriado={(o) => { setModal(false); onChange(o.value); }}
+          onCriado={(o) => { setModal(false); onChange(o.value); voltarAoCampo(ref); }}
         />
       </div>
     );
@@ -298,7 +313,7 @@ export function SelectCadastroRapido({
             <div className="p-2 border-b border-surface-border relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
               <input
-                autoFocus onFocus={() => subirAcimaDoTeclado(ref.current)} value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }}
+                autoFocus onFocus={(e) => { cursorNoFim(e); subirAcimaDoTeclado(ref.current); }} value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }}
                 placeholder={`Pesquisar ${entidade.singular}…`} aria-label={`Pesquisar ${entidade.singular}`}
                 role="searchbox" aria-controls={idLista} aria-activedescendant={ativo >= 0 && filtradas[ativo] ? `${idLista}-${ativo}` : undefined}
                 className="w-full bg-surface-alt rounded-md pl-8 pr-2 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
@@ -328,8 +343,8 @@ export function SelectCadastroRapido({
           </div>
           {podeCriar && (
             <button
-              type="button" onClick={abrirCadastro}
-              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page"
+              type="button" onClick={abrirCadastro} data-opcao-ativa={naAcao || undefined}
+              className={cn("w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border", naAcao ? "bg-primary-50" : "bg-surface-page")}
             >
               <Plus className="w-4 h-4" />
               {busca.trim() && filtradas.length === 0 ? `Criar “${busca.trim()}”` : `${novo} ${entidade.singular}`}
@@ -639,7 +654,7 @@ function MiniCadastro({
   async function salvar() {
     const falta = new Set(campos.filter((c) => c.visivel?.(valores) !== false && c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
     setFaltando(falta);
-    if (falta.size) { setErro("Preencha os campos obrigatórios."); return; }
+    if (falta.size) { setErro("Preencha os campos marcados."); return; }
     setSalvando(true); setErro("");
     try {
       const escondidos = new Set(campos.filter((c) => c.visivel?.(valores) === false).map((c) => c.nome));

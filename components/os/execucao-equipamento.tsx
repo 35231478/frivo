@@ -15,6 +15,7 @@ import {
   ATENCAO, MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, avisoDoNumero, camposVisiveis, configNumero, gravarMultiplos, imagensDaResposta, normalizarResposta, opcoesDaEscolha,
   respostasSimNao, textoEsperado, textoQuantasImagens, valoresMultiplos, type CondicaoPergunta,
 } from "@/lib/formularios/perguntas";
+import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { MAX_TEXTO_LONGO } from "@/lib/checklist/tipo";
 
@@ -405,7 +406,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, semRotulo = f
 }
 
 /** Por que a foto não entrou: antes, a HEIC que o navegador não abre sumia sem aviso */
-const motivoDaFoto = async (e: unknown) => (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto.");
+const motivoDaFoto = async (e: unknown) => (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto. Envie outra.");
 
 /** Múltiplas imagens: miniaturas, adicionar várias de uma vez (até o limite) e excluir uma */
 function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar, onErro }: {
@@ -545,13 +546,21 @@ function MedicaoItem({ it, r, somenteLeitura, onMedir }: {
  */
 function CampoNumero({ campo: c, valor, somenteLeitura, onSair }: { campo: CampoTela; valor: string; somenteLeitura: boolean; onSair: (v: string) => void }) {
   const [atual, setAtual] = useState(valor);
+  const campo = useRef<HTMLInputElement>(null);
   const { unidade } = configNumero(c.opcoes);
+  // O campo numérico não aceita só o sinal: o botão vale depois do número
+  function sinal() {
+    const novo = trocarSinal(atual);
+    if (campo.current) campo.current.value = novo;
+    setAtual(novo); onSair(novo);
+  }
   const esperado = textoEsperado(c.opcoes);
   const aviso = avisoDoNumero(c.opcoes, atual);
   return (
     <div className="space-y-1" data-numero-form>
       <div className="flex items-center gap-2">
-        <Input type="number" inputMode="decimal" defaultValue={valor} disabled={somenteLeitura} onChange={(e) => setAtual(e.target.value)} onBlur={(e) => onSair(e.target.value)} aria-label={c.label} className="max-w-[10rem]" />
+        {podeSerNegativa({ texto: c.label, unidade }) && <SinalDeMenos negativo={atual.trim().startsWith("-")} desabilitado={somenteLeitura || !atual.trim()} onTrocar={sinal} />}
+        <Input ref={campo} type="number" inputMode="decimal" defaultValue={valor} disabled={somenteLeitura} onChange={(e) => setAtual(e.target.value)} onBlur={(e) => onSair(e.target.value)} aria-label={c.label} className="max-w-[10rem]" />
         {unidade && <span className="text-sm text-ink-muted" data-unidade-form>{unidade}</span>}
       </div>
       {aviso ? (

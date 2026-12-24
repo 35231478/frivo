@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound } from "next/navigation";
+import { paraLocalBR } from "@/lib/fuso";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { semCategoriaDeVeiculo } from "@/lib/veiculos/contas-veiculo-server";
+import { CategoriaDoVeiculo } from "@/components/veiculos/aviso-sem-categoria";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -9,6 +12,7 @@ import { CabecalhoVeiculo } from "@/components/veiculos/cabecalho-veiculo";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { temModulo } from "@/lib/modulos/servidor";
+import { avariasEmAberto } from "@/lib/veiculos/avarias-server";
 import { osMarcadasDoVeiculo } from "@/lib/veiculos/os-marcadas-server";
 import { contasDaFicha, diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 
@@ -26,6 +30,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     where: { id, empresaId },
     include: {
       documentos: { orderBy: { criadoEm: "asc" } },
+      colaboradoresPadrao: { where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } },
       manutencoes: { orderBy: { dataRealizacao: "desc" }, include: { fornecedor: { select: { id: true, nome: true } } } },
       // Só os ativos: o inativado sai do histórico e das ocorrências (a aba lista os inativos à parte)
       checklists: {
@@ -55,10 +60,11 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   // Despesas do veículo (PR 6): os dias de aviso da empresa; o Valor só com o Financeiro; o link da conta, de quem o vê
   const u = session.user;
-  const [diasAviso, geraConta, quitados, osMarcadas] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro"), documentosQuitados(empresaId), osMarcadasDoVeiculo(empresaId, veiculo.id, u)]);
+  const [diasAviso, geraConta, quitados, osMarcadas, avarias] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro"), documentosQuitados(empresaId), osMarcadasDoVeiculo(empresaId, veiculo.id, u), avariasEmAberto(empresaId, [veiculo.id])]);
   const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await contasDaFicha(empresaId, [...veiculo.documentos, ...veiculo.manutencoes].map((d) => d.contaPagarId))
     : {};
+  const semCategoria = await semCategoriaDeVeiculo(empresaId, u);
   // D-44: lançar a manutenção é criar conta a pagar (a permissão da Nova despesa)
   const lancaManutencao = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role) && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
 
@@ -79,6 +85,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       // D-43: pago; vale enquanto a data for esta
       pago: quitados.includes(d.id),
       dataInicioValidade: d.dataInicioValidade ? d.dataInicioValidade.toISOString() : null,
+      infracaoEm: paraLocalBR(d.infracaoEm) || null, condutorId: d.condutorId,
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),
@@ -88,6 +95,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   return (
     <PainelSobreLista titulo={`Veículo ${veiculo.placa}`} rotaLista="/veiculos">
+    <CategoriaDoVeiculo falta={semCategoria}>
     <div>
       <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <CabecalhoVeiculo id={veiculo.id} placa={veiculo.placa} descricao={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} ativo={veiculo.status !== "INATIVO"} />
@@ -96,11 +104,12 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
           Este veículo está <strong>inativo</strong>: não aparece na lista padrão nem no checklist. Use “Reativar” para voltar a usá-lo.
         </div>
       )}
-      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa} lancaManutencao={lancaManutencao} osMarcadas={osMarcadas}
+      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa} lancaManutencao={lancaManutencao} osMarcadas={osMarcadas} avarias={avarias}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
         somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>
     </div>
+    </CategoriaDoVeiculo>
     </PainelSobreLista>
   );
 }

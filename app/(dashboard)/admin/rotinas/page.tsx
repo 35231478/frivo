@@ -13,6 +13,7 @@ const SITUACAO: Record<string, { texto: string; classe: string }> = {
   OK: { texto: "Concluída", classe: "text-ok-texto" },
   FALHOU: { texto: "Com falha", classe: "text-atrasado-texto" },
   PULADA: { texto: "Pulada", classe: "text-atencao-texto" },
+  INTERROMPIDA: { texto: "Interrompida", classe: "text-atrasado-texto" },
   RODANDO: { texto: "Rodando", classe: "text-ink-muted" },
 };
 
@@ -27,11 +28,12 @@ export default async function RotinasAdminPage() {
   if (!ehDonoDoFrivo(session.user)) redirect("/sem-permissao");
   const linhas = await painelDasRotinas();
   const comFalha = linhas.filter((l) => l.falhas.length).length;
+  const comFalta = linhas.filter((l) => l.falta).length;
   return (
     <div className="space-y-4">
       <PageHeader
         title="Rotinas"
-        description={comFalha ? `${comFalha} ${comFalha === 1 ? "rotina com falha" : "rotinas com falha"} nos últimos 7 dias.` : "Nenhuma falha nos últimos 7 dias."}
+        description={`${comFalta ? `${comFalta} ${comFalta === 1 ? "rotina parada" : "rotinas paradas"}. ` : ""}${comFalha ? `${comFalha} ${comFalha === 1 ? "rotina com falha" : "rotinas com falha"} nos últimos 7 dias.` : comFalta ? "" : "Nenhuma falha nos últimos 7 dias."}`.trim()}
         backHref="/admin/empresas"
       />
       <div className="overflow-x-auto rounded-lg border border-surface-border bg-white">
@@ -41,6 +43,7 @@ export default async function RotinasAdminPage() {
               <th className="px-3 py-2 font-medium w-[230px]">Rotina</th>
               <th className="px-3 py-2 font-medium w-[110px]">Horário</th>
               <th className="px-3 py-2 font-medium w-[230px]">Última vez</th>
+              <th className="px-3 py-2 font-medium w-[230px]">O que fez</th>
               <th className="px-3 py-2 font-medium">Falhas (7 dias)</th>
             </tr>
           </thead>
@@ -74,7 +77,9 @@ function Linha({ l }: { l: LinhaRotina }) {
         ) : (
           <span className="text-ink-muted">Sem registro</span>
         )}
+        {l.falta?.tipo === "NAO_RODOU" && <div className="mt-1 text-xs font-medium text-atrasado-texto">{l.falta.texto}</div>}
       </td>
+      <td className="px-3 py-2 text-ink">{l.ultima?.fez ?? ""}</td>
       <td className="px-3 py-2">
         {l.falhas.length ? (
           <ul className="space-y-1">

@@ -29,6 +29,10 @@ const venc = (atraso: number) => hojeDiaCivil(new Date(), -atraso);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 // O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/financeiro/dia-util-cobranca", async (real) => ({
+  ...(await real<typeof import("@/lib/financeiro/dia-util-cobranca")>()), ehDiaUtilDaCobranca: () => true, diaUtilAnterior: (d: string) => d, diaUtilSeguinte: (d: string) => d,
+  ultimoDiaSemJuros: (v: string) => v, passouDoPrazo: (v: string, hoje: string) => hoje > v, textoSemJuros: () => null,
+}));
 vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false, cair: 0, chaves: [] as (string | undefined)[] }));
@@ -133,7 +137,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
 
   it("a rotina: manda os lembretes de hoje, com o modelo certo, e registra tudo", async () => {
     const r = await srv.processarReguaCobranca();
-    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
+    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, pagasNoBanco: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
     const assuntos = Object.fromEntries(resend.enviados.map((m) => [m.subject.includes("atraso") ? "atraso" : "lembrete", true]));
     expect(assuntos).toEqual({ atraso: true, lembrete: true });
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
@@ -152,6 +156,22 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await eventos("crK3")).toHaveLength(0);
     // O log do e-mail, como os outros e-mails da parcela
     expect(await prisma.emailLog.count({ where: { referenciaId: "crA", status: "ENVIADO" } })).toBe(1);
+  });
+
+  it("o lembrete diz como pagar: com boleto, o botão; sem boleto, a chave Pix da empresa; nunca os dois", async () => {
+    await prisma.empresa.update({ where: { id: "e1" }, data: { pixChave: "financeiro@climatotal.com.br" } });
+    await prisma.contaReceber.createMany({ data: [
+      { id: "crPix", empresaId: "e1", clienteId: "k1", numero: "R-Pix", descricao: "Por Pix", valor: 80, status: "ATRASADO", dataVencimento: venc(3), formaPagamento: "PIX" },
+      { id: "crBol", empresaId: "e1", clienteId: "k1", numero: "R-Bol", descricao: "Por boleto", valor: 90, status: "ATRASADO", dataVencimento: venc(3), formaPagamento: "BOLETO", boletoStatus: "EMITIDO", boletoUrl: "https://banco.exemplo/b1" },
+    ] });
+    await srv.processarReguaCobranca();
+    const de = (d: string) => resend.enviados.find((m) => m.subject.includes(d))!.html as string;
+    expect(de("Por Pix")).toContain("financeiro@climatotal.com.br");
+    expect(de("Por Pix")).not.toContain("botão abaixo");
+    expect(de("Por boleto")).toContain("https://banco.exemplo/b1");
+    expect(de("Por boleto")).not.toContain("Chave PIX");
+    await prisma.contaReceber.deleteMany({ where: { id: { in: ["crPix", "crBol"] } } });
+    await prisma.empresa.update({ where: { id: "e1" }, data: { pixChave: null } });
   });
 
   it("rodar de novo no mesmo dia não repete nenhum lembrete", async () => {
@@ -278,6 +298,23 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await lembretes("crAnt")).toEqual([]);
     await srv.processarReguaCobranca({ agora: new Date(Date.now() + 3 * DIA_MS) }); // no dia do vencimento, sai
     expect(await lembretes("crAnt")).toEqual(["0 ENVIADO"]);
+  });
+
+  it("um lembrete só, com várias contas: o e-mail fica registrado em todas, e a régua não manda outro no mesmo dia; o que não saiu fica numa só", async () => {
+    const ids = ["crV1", "crV2", "crV3"];
+    await prisma.contaReceber.createMany({ data: ids.map((id, i) => ({ id, empresaId: "e1", clienteId: "k1", numero: `R-${id}`, descricao: id, valor: 90, status: "ATRASADO", dataVencimento: venc(3 + i) })) });
+    const { registrarLembreteCliente } = await import("@/lib/financeiro/inadimplentes-server");
+    const mandar = () => registrarLembreteCliente({ empresaId: "e1", clienteId: "k1", contas: ids, canal: "email", usuarioId: "u1", enviar: true });
+    const registros = async (status: string) => (await prisma.emailLog.findMany({ where: { referenciaId: { in: ids }, status }, orderBy: { referenciaId: "asc" } })).map((l: any) => [l.referenciaId, l.para, l.referenciaTipo]);
+    resend.falhar = true;
+    expect((await mandar()).registradas).toBe(0);
+    expect(await registros("ERRO")).toHaveLength(1);
+    resend.falhar = false; resend.enviados.length = 0;
+    expect((await mandar()).registradas).toBe(3);
+    expect(resend.enviados).toHaveLength(1);
+    expect(await registros("ENVIADO")).toEqual(ids.map((id) => [id, "financeiro@alfa.com, sindico@alfa.com", "ContaReceber"]));
+    await srv.processarReguaCobranca();
+    for (const id of ids) expect(await lembretes(id), id).toEqual([]);
   });
 
   describe("a mesma parcela não chega duas vezes", () => {

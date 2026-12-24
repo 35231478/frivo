@@ -203,7 +203,7 @@ describe("tela: importações na Implantação", () => {
     expect(dlg.textContent).toContain("Importação de clientes");
     expect($("[data-grupo='apagar']")!.dataset.n).toBe("2");
     expect($("[data-grupo='apagar']")!.textContent).toContain("Será apagado (2)");
-    expect($("[data-grupo='apagar']")!.textContent).toContain("1 unidade");
+    expect($("[data-grupo='apagar']")!.textContent).toContain("1 local");
     expect($("[data-grupo='apagar'] [data-item-lote='Clínica Alfa (fictícia)']")!.textContent).toContain("linha 2");
     expect($("[data-grupo='apagar'] [data-item-lote='Principal — Clínica Alfa (fictícia)']")!.textContent).toContain("criado pela importação");
     expect($("[data-grupo='ficam'] [data-item-lote='Mercado Beta (fictício)']")!.textContent).toContain("ordens de serviço: 2; orçamentos: 1");

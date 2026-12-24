@@ -133,6 +133,28 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — tipo do problema e urgência (Post
     expect((await chamar(() => import("@/app/api/tipos-problema/padrao/route"), "POST", null, {})).json).toEqual({ criados: 0 });
   });
 
+  it("excluir todos os tipos ou motivos deixa a lista vazia, na tela e no portal; a lista padrão só volta pelo botão", async () => {
+    const { tiposProblemaDaEmpresa, motivosUrgenciaDaEmpresa } = await import("@/lib/portal/chamado-urgencia-server");
+    await prisma.empresa.create({ data: { id: "e3", nome: "Terceira Fictícia", cnpj: "11.444.777/0001-61", email: "e3@ficticio.test" } });
+    await prisma.usuario.create({ data: { id: "u3", empresaId: "e3", nome: "Caio", email: "u3@ficticio.test", senha: "x", role: "ADMIN" } });
+    logar("e3", "u3");
+    for (const [entidade, ler, padrao] of [
+      ["tipos-problema", tiposProblemaDaEmpresa, TIPOS_PROBLEMA_PADRAO.length], ["motivos-urgencia", motivosUrgenciaDaEmpresa, MOTIVOS_URGENCIA_PADRAO.length],
+    ] as const) {
+      const itens = await ler("e3");
+      expect(itens).toHaveLength(padrao);
+      for (const { id } of itens) {
+        const r = await chamar(() => import("@/app/api/cadastros/[entidade]/[id]/excluir/route"), "POST", { entidade, id });
+        expect(r.status, JSON.stringify(r.json)).toBe(200);
+      }
+      expect((await cadastro(entidade)).status).toBe(200);
+      expect(await ler("e3")).toEqual([]);
+    }
+    expect(await prisma.tipoProblema.count({ where: { empresaId: "e3" } })).toBe(0);
+    expect(await prisma.motivoUrgencia.count({ where: { empresaId: "e3" } })).toBe(0);
+    expect((await chamar(() => import("@/app/api/tipos-problema/padrao/route"), "POST", null, {})).json).toEqual({ criados: TIPOS_PROBLEMA_PADRAO.length });
+  });
+
   it("o cadastro do tipo recusa tipo de OS de outra empresa; os motivos padrão nascem uma vez", async () => {
     logar("e1");
     const ruim = await cadastro("tipos-problema", "POST", { nome: "Ruído no dreno", tipoOsId: "to-e2", urgenciaSugerida: "NORMAL", ordem: 20 });

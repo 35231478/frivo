@@ -255,6 +255,38 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect(tela.json.resumo.concluidas.q).toBeGreaterThanOrEqual(1);
   });
 
+  it("a fatura da rotina foi cancelada: a rotina não refaz o mês, então o Faturar o mês libera o contrato; a geração do mês sozinha não", async () => {
+    const { aFaturarDoMes, gerarFaturasDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    const { faturarMesDaEmpresa } = await import("@/lib/faturamento/faturar-mes-auto-server");
+    const comp = { ano: 2026, mes: 11 };
+    const x = await criar({ clienteId: "c6", diaFaturamento: 25, faturamentoAutomatico: true, aprovacaoAutomatica: true });
+    const linha = async () => (await aFaturarDoMes("e1", comp)).clientes.flatMap((c) => c.linhas).find((l) => l.id === x.id);
+    em("2026-11-24T11:23:00.000Z");
+    expect((await linha())!.bloqueio).toMatch(/rotina diária cobra/);
+    em("2026-11-25T11:23:00.000Z");
+    await rodar();
+    expect(await linha()).toBeUndefined();
+    const [m] = await medicoesDo(x.id);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: m.id }, { acao: "CANCELAR" })).status).toBe(200);
+
+    // O valor certo entra na previsão que voltou, e a rotina não cobra o mês de novo
+    const conta = await prisma.contaReceber.findFirst({ where: { contratoId: x.id, refAno: 2026, refMes: 11 } });
+    expect([conta.status, conta.medicaoId]).toEqual(["PREVISTO", null]);
+    await prisma.contaReceber.update({ where: { id: conta.id }, data: { valor: 950 } });
+    await rodar();
+    expect((await medicoesDo(x.id)).filter((y: any) => y.status !== "CANCELADA")).toEqual([]);
+    expect(await linha()).toMatchObject({ bloqueio: null, valor: 950 });
+
+    const u = await prisma.usuario.findFirst({ where: { empresaId: "e1", role: "ADMIN" } });
+    await faturarMesDaEmpresa("e1", u.id, comp);
+    expect((await linha())!.bloqueio).toBeNull();
+    const r = await gerarFaturasDoMes({ empresaId: "e1", usuarioId: u.id, podeEmitirNota: false, competencia: comp, selecao: [{ clienteId: "c6", chaves: [`contrato:${x.id}`] }] });
+    expect([r.faturas.length, r.total]).toEqual([1, 950]);
+    expect(await linha()).toBeUndefined();
+    // Este contrato não entra nas contagens dos testes seguintes
+    await prisma.contrato.update({ where: { id: x.id }, data: { status: "ENCERRADO" } });
+  });
+
   it("domingo: a fatura fica pronta, sem e-mail; na segunda ela sai para o cliente aprovar", async () => {
     const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
     const d = await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true });
@@ -268,6 +300,34 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect(await doContrato()).toEqual(["AGUARDANDO_APROVACAO", 1]);
     // Este contrato não entra nas contagens dos testes seguintes
     await prisma.contrato.update({ where: { id: d.id }, data: { status: "ENCERRADO" } });
+  });
+
+  it("muitos contratos: para no prazo, a parte seguinte continua e não repete o que a rodada já tratou", async () => {
+    const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
+    const { comRelogio, relogioDaRodada } = await import("@/lib/rotinas/tempo");
+    const cts = [];
+    for (let i = 0; i < 3; i++) cts.push(await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true }));
+    const ids = cts.map((c) => c.id);
+    email.resposta = { ok: true };
+    const parte = async (n: number, desde: Date | null, semTempo = false) => {
+      const r = { ...relogioDaRodada("faturar-contratos", n, desde), ...(semTempo ? { prazo: 0 } : {}) };
+      return { ...(await comRelogio(r, () => rodarFaturamentoContratos())), faltam: r.faltam };
+    };
+    const faturas = () => prisma.medicao.count({ where: { contratoId: { in: ids } } });
+    const mensagens = async () => { const m = await prisma.medicao.findMany({ where: { contratoId: { in: ids } }, select: { id: true } }); return email.enviados.filter((x) => m.some((y: any) => y.id === x)).length; };
+    em("2026-11-17T11:23:00.000Z");
+    const desde = new Date();
+    const primeira = await parte(1, null, true);
+    expect([primeira.novas, primeira.processadas, primeira.faltam >= 3, await faturas()]).toEqual([3, 0, true, 0]);
+    em("2026-11-17T11:27:00.000Z");
+    const segunda = await parte(2, desde);
+    expect([segunda.novas, segunda.faltam, await faturas(), await mensagens()]).toEqual([0, 0, 3, 3]);
+    // Seguem abertas (esperam o cliente aprovar), mas não voltam nesta rodada; no dia seguinte, voltam
+    expect((await parte(3, desde)).processadas).toBe(0);
+    em("2026-11-18T11:23:00.000Z");
+    expect((await parte(1, null)).processadas).toBeGreaterThanOrEqual(3);
+    expect([await faturas(), await mensagens()]).toEqual([3, 3]);
+    await prisma.contrato.updateMany({ where: { id: { in: ids } }, data: { status: "ENCERRADO" } });
   });
 
   it("aprovação do cliente: manda por e-mail e espera; o cliente aprova pelo link; a rodada seguinte conclui. E-mail que não sai vira pendência no sino; medição cancelada encerra", async () => {

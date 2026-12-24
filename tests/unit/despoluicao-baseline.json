@@ -8,8 +8,8 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 0,
-  "tom": 10,
-  "fraseLonga": 13,
+  "tom": 9,
+  "fraseLonga": 10,
   "orientacao": 11
  },
  "totaisExcecoes": {
@@ -17,7 +17,7 @@
   "hex": 0,
   "informal": 1,
   "exclamacao": 0,
-  "titleCase": 9,
+  "titleCase": 3,
   "textoLongo": 9,
   "termo": 0,
   "tom": 0,
@@ -35,7 +35,6 @@
   "tom": {
    "lib/acesso/sem-sessao.ts": 1,
    "lib/admissao/admissao-server.ts": 1,
-   "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
@@ -46,12 +45,10 @@
   "fraseLonga": {
    "components/financeiro/campos-recorrencia.tsx": 1,
    "components/fiscal/iss-municipios.tsx": 1,
-   "components/forms/configuracoes-client.tsx": 4,
-   "components/implantacao/importar-fotos-equipamentos.tsx": 1,
+   "components/forms/configuracoes-client.tsx": 3,
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,
-   "lib/metricas-app/painel.ts": 1,
    "lib/pmoc-documento-pdf.ts": 1,
    "lib/pmoc.ts": 1
   },
@@ -86,10 +83,6 @@
    "components/forms/colaborador-form.tsx": {
     "n": 2,
     "motivo": "Especialidades sugeridas são gravadas como valor (tag/texto) no cadastro; mudar a caixa mudaria o dado salvo nas próximas escolhas. Os tipos de documento saíram daqui: viraram CATEGORIAS em lib/colaborador/documentos.ts, com id e rótulo separados."
-   },
-   "components/ui/endereco-autocomplete.tsx": {
-    "n": 6,
-    "motivo": "Nomes de estados (Minas Gerais, Rio de Janeiro…): nomes próprios, caixa alta é a grafia correta."
    }
   },
   "textoLongo": {

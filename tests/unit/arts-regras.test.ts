@@ -125,7 +125,7 @@ describe("o texto da renovação (e-mail e WhatsApp da mesma fonte)", () => {
     expect(htmlRenovacao(base)).toContain("Condomínio Aurora &lt;fictício&gt;");
     expect(htmlRenovacao(base)).not.toContain("<fictício>");
     const w = textoWhatsappRenovacao(base);
-    expect(w).toMatch(/^Olá, Eng\. Fictício! A ART SP-100 \(item de ART múltipla\) vence em 21 dias/);
+    expect(w).toMatch(/^Olá, Eng\. Fictício\. A ART SP-100 \(item de ART múltipla\) vence em 21 dias/);
     expect(w).toContain("https://exemplo.invalid/art/tok");
     expect(w).toContain("válido até 15/04/2027");
   });

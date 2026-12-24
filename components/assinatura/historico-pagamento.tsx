@@ -26,7 +26,7 @@ function motivoSemNota(c: CobrancaTela, notas: Notas): string | null {
   if (notas.links[c.id]) return null;
   if (c.situacao !== "PAGA") return "A nota sai depois do pagamento.";
   if (notas.estado === "consultando") return "Consultando a nota.";
-  if (notas.estado === "falhou") return "Não foi possível consultar a nota agora.";
+  if (notas.estado === "falhou") return "Não foi possível consultar a nota agora. Tente de novo.";
   if (notas.emEmissao.includes(c.id)) return "Nota em emissão.";
   return "Nota ainda não emitida.";
 }

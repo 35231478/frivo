@@ -9,7 +9,8 @@ import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/
 import { Modal } from "@/components/ui/modal";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { motivoSemCompartilhar } from "@/lib/orcamentos/painel";
-import { motivoCriarVenda, motivoEditarNaLista, type LinhaNegociacao } from "@/lib/orcamentos/acoes-da-lista";
+import { ItensMenuDesconto, useDecidirDesconto } from "@/components/orcamento/decidir-desconto";
+import { motivoCriarVenda, motivoEditarNaLista, travaDaLinha, type LinhaNegociacao } from "@/lib/orcamentos/acoes-da-lista";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,17 +23,20 @@ export function AcoesDaNegociacao({ linha: l, cartao = false }: { linha: LinhaNe
   const [enviando, setEnviando] = useState(false);
   const criar = pode("orcamentos", "criar"), editar = pode("orcamentos", "editar"), aprovar = pode("orcamentos", "aprovar");
   const oQue = l.venda ? "venda" : "orçamento";
-  const semEnvio = motivoSemCompartilhar(l.etapa, editar, l.venda);
+  const trava = travaDaLinha(l);
+  const semEnvio = motivoSemCompartilhar(l.etapa, editar, l.venda, trava);
+  const decidir = useDecidirDesconto(l);
   const semEditar = motivoEditarNaLista(l, { editar, aprovar });
   const semVenda = motivoCriarVenda(l, { editar, aprovar });
   const menu = (
     <MenuAcoes rotulo={`Ações do ${l.codigo}`} dadosGatilho={{ "data-acoes-negociacao": l.id }}>
       {(f) => (
         <>
+          <ItensMenuDesconto desconto={l.desconto ?? null} decidir={decidir} fechar={f} />
           <ItemMenu id="editar" icone={Pencil} href={`/orcamentos/${l.id}/editar`} onClick={f} desabilitado={!!semEditar} motivo={semEditar} dados={{ "data-editar-orcamento": l.id }}>Editar</ItemMenu>
           <ItemMenu id="enviar" icone={Send} onClick={() => { f(); setEnviando(true); }} desabilitado={!!semEnvio} motivo={semEnvio}>Enviar</ItemMenu>
-          <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(l.id)}`} onClick={f} desabilitado={!criar} motivo={criar ? null : "Sem permissão para criar orçamentos."}>Clonar</ItemMenu>
-          <ItemMenu id="imprimir" icone={Printer} href={`/orcamento/${l.tokenPublico}/imprimir`} novaAba onClick={f}>Imprimir</ItemMenu>
+          <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(l.id)}`} onClick={f} desabilitado={!criar} motivo={criar ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}>Clonar</ItemMenu>
+          <ItemMenu id="imprimir" icone={Printer} href={`/orcamento/${l.tokenPublico}/imprimir`} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Imprimir</ItemMenu>
           {!l.venda && (
             <ItemMenu id="criar-venda" icone={ShoppingCart} href={`/orcamentos/${l.id}/editar?venda=1`} onClick={f} desabilitado={!!semVenda} motivo={semVenda}>Criar venda</ItemMenu>
           )}
@@ -54,6 +58,7 @@ export function AcoesDaNegociacao({ linha: l, cartao = false }: { linha: LinhaNe
       <Modal aberto={enviando} onFechar={() => setEnviando(false)} titulo={`Enviar ${oQue} ${l.codigo}`} tamanho="lg">
         <AcoesEnvio orcamentoId={l.id} codigo={l.codigo} tokenPublico={l.tokenPublico} status={l.status} etapa={l.etapa} venda={l.venda} />
       </Modal>
+      {decidir.janela}
     </span>
   );
 }

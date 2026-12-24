@@ -303,7 +303,7 @@ describe("ações por status (menu ⋮)", () => {
     expect($('[data-item="xml"]', m)!.getAttribute("href")).toBe("/api/fiscal/notas/nA/arquivo?tipo=xml");
     expect(txt($('[data-item="origem"]', m))).toBe("Abrir a fatura 2026-0009");
     // sem a permissão Financeiro › Cancelar NFS-e: desabilitado, com o porquê
-    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e).");
+    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e). Fale com o administrador.");
     expect($('[data-item="cancelar"]', m)!.tagName).toBe("SPAN");
   });
 
@@ -506,7 +506,7 @@ describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
     expect([txt($('[data-item="detalhes"]', m)), txt($('[data-item="excluir"]', m))]).toEqual(["Visualizar NFS-e", "Excluir nota"]);
   });
 
-  it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais ações", async () => {
+  it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais opções", async () => {
     await tela(undefined, true);
     const th = (t: string) => $$("[data-tabela] th").find((h) => txt(h).startsWith(t))!;
     await clicar($("button", th("Valor (R$)")));
@@ -587,7 +587,7 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
-  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para o Mais ações", async () => {
+  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para Outras ações", async () => {
     await telaNota({ ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null });
     const classe = (k: string) => $(`[data-gaveta-acoes] [data-gaveta="${k}"]`, document.body)!.className.split(" ");
     expect(classe("pdf")).not.toContain("hidden");
@@ -799,6 +799,7 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
     const j = $("[data-cancelar-nfse]", document)!;
     expect(($('[data-opcao="venda"]', j) as HTMLInputElement).disabled).toBe(true);
     expect(txt($("[data-venda-bloqueada]", j))).toBe(bloqueio);
+    expect(txt($("[data-mudar-valor]", j))).toBe("A nota nova sai com o valor da fatura. Para mudar o valor, cancele a nota e a venda, corrija a cobrança e fature de novo.");
   });
 
   it("fora do prazo: explica, aponta a prefeitura e registra o cancelamento feito lá", async () => {

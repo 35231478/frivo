@@ -17,7 +17,7 @@ export interface ResultadoCobranca {
   ignoradas: { id: string; numero: string; motivo: string }[];
 }
 
-const NAO_ENCONTRADA = "Não encontrada (ou de outra empresa).";
+const NAO_ENCONTRADA = "Conta não encontrada. Atualize a página.";
 /** Quantos boletos pedir ao banco ao mesmo tempo (o banco limita as chamadas por minuto) */
 const EM_PARALELO = 4;
 

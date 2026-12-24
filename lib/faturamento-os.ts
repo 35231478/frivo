@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { emLotesDeIds } from "@/lib/lotes-ids";
 import { materialPeloContrato, type ContratoDoMaterial } from "@/lib/contratos/materiais-campo";
 import { precosAprovadosNaOs } from "@/lib/faturamento/fatura";
 
@@ -259,31 +260,48 @@ export async function travarOrigens(tx: Prisma.TransactionClient, o: { osIds?: (
   if (osIds.length) await tx.$queryRaw`SELECT id FROM ordens_servico WHERE id IN (${Prisma.join(osIds)}) ORDER BY id FOR UPDATE`;
 }
 
+/** De onde veio a fatura: o orçamento, a OS, ou os dois */
+export interface OrigemDaFatura { orcamentoId?: string | null; osId?: string | null }
+
 /**
  * Todas as medições VIVAS ligadas à origem (os mesmos três caminhos da trava: item do orçamento, item da OS,
  * relatório MEDICAO_COMPLETA, e o orçamento de origem ↔ OS gerada), sem repetição, da mais antiga à mais nova.
  */
-export async function medicoesDaOrigem(db: Db, origem: { orcamentoId?: string | null; osId?: string | null }, ignorar?: string): Promise<MedicaoFat[]> {
-  const orcIds = new Set<string>(); const osIds = new Set<string>();
-  if (origem.orcamentoId) {
-    orcIds.add(origem.orcamentoId);
-    const os = await db.ordemServico.findFirst({ where: { orcamentoOrigemId: origem.orcamentoId }, select: { id: true } });
-    if (os) osIds.add(os.id);
-  }
-  if (origem.osId) {
-    osIds.add(origem.osId);
-    const os = await db.ordemServico.findUnique({ where: { id: origem.osId }, select: { orcamentoOrigemId: true } });
-    if (os?.orcamentoOrigemId) orcIds.add(os.orcamentoOrigemId);
-  }
-  const v = viva(ignorar);
-  const [porOrc, porOs, porRel] = await Promise.all([
-    orcIds.size ? db.medicaoItem.findMany({ where: { orcamentoId: { in: [...orcIds] }, medicao: v }, select: { medicao: { select: SELECT_FAT } } }) : [],
-    osIds.size ? db.medicaoItem.findMany({ where: { ordemServicoId: { in: [...osIds] }, medicao: v }, select: { medicao: { select: SELECT_FAT } } }) : [],
-    osIds.size ? db.relatorioOs.findMany({ where: { ordemServicoId: { in: [...osIds] }, escopo: "MEDICAO_COMPLETA", medicao: { is: v } }, select: { medicao: { select: SELECT_FAT } } }) : [],
+export async function medicoesDaOrigem(db: Db, origem: OrigemDaFatura, ignorar?: string): Promise<MedicaoFat[]> {
+  return (await medicoesDasOrigens(db, [origem], ignorar))[0];
+}
+
+/** O mesmo, para muitas origens de uma vez (na ordem recebida): poucas consultas, em vez de cinco por venda */
+export async function medicoesDasOrigens(db: Db, origens: readonly OrigemDaFatura[], ignorar?: string): Promise<MedicaoFat[][]> {
+  const ids = (l: (string | null | undefined)[]) => [...new Set(l.filter((x): x is string => !!x))];
+  const [geradas, oss] = await Promise.all([
+    emLotesDeIds(ids(origens.map((o) => o.orcamentoId)), (lote) => db.ordemServico.findMany({ where: { orcamentoOrigemId: { in: lote } }, select: { id: true, orcamentoOrigemId: true } })),
+    emLotesDeIds(ids(origens.map((o) => o.osId)), (lote) => db.ordemServico.findMany({ where: { id: { in: lote } }, select: { id: true, orcamentoOrigemId: true } })),
   ]);
-  const porId = new Map<string, MedicaoFat>();
-  for (const x of [...porOrc, ...porOs, ...porRel]) if (x.medicao) porId.set(x.medicao.id, x.medicao as MedicaoFat);
-  return [...porId.values()].sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime() || a.numero.localeCompare(b.numero));
+  const osDoOrcamento = new Map(geradas.map((o) => [o.orcamentoOrigemId!, o.id])), orcamentoDaOs = new Map(oss.map((o) => [o.id, o.orcamentoOrigemId]));
+  const alvos = origens.map((o) => ({
+    orcs: ids([o.orcamentoId, o.osId && orcamentoDaOs.get(o.osId)]),
+    oss: ids([o.orcamentoId && osDoOrcamento.get(o.orcamentoId), o.osId]),
+  }));
+  const v = viva(ignorar), orcIds = ids(alvos.flatMap((a) => a.orcs)), osIds = ids(alvos.flatMap((a) => a.oss));
+  const [porOrc, porOs, porRel] = await Promise.all([
+    emLotesDeIds(orcIds, (lote) => db.medicaoItem.findMany({ where: { orcamentoId: { in: lote }, medicao: v }, select: { orcamentoId: true, medicao: { select: SELECT_FAT } } })),
+    emLotesDeIds(osIds, (lote) => db.medicaoItem.findMany({ where: { ordemServicoId: { in: lote }, medicao: v }, select: { ordemServicoId: true, medicao: { select: SELECT_FAT } } })),
+    emLotesDeIds(osIds, (lote) => db.relatorioOs.findMany({ where: { ordemServicoId: { in: lote }, escopo: "MEDICAO_COMPLETA", medicao: { is: v } }, select: { ordemServicoId: true, medicao: { select: SELECT_FAT } } })),
+  ]);
+  const doOrc = new Map<string, MedicaoFat[]>(), daOs = new Map<string, MedicaoFat[]>();
+  const guardar = (m: Map<string, MedicaoFat[]>, k: string | null, med: unknown) => {
+    if (!k || !med) return;
+    const l = m.get(k);
+    if (l) l.push(med as MedicaoFat); else m.set(k, [med as MedicaoFat]);
+  };
+  porOrc.forEach((x) => guardar(doOrc, x.orcamentoId, x.medicao));
+  [...porOs, ...porRel].forEach((x) => guardar(daOs, x.ordemServicoId, x.medicao));
+  return alvos.map((a) => {
+    const porId = new Map<string, MedicaoFat>();
+    for (const m of [...a.orcs.flatMap((o) => doOrc.get(o) ?? []), ...a.oss.flatMap((o) => daOs.get(o) ?? [])]) porId.set(m.id, m);
+    return [...porId.values()].sort((x, y) => x.criadoEm.getTime() - y.criadoEm.getTime() || x.numero.localeCompare(y.numero));
+  });
 }
 
 export interface FaturamentoDaOrigem {
@@ -303,8 +321,9 @@ export interface FaturamentoDaOrigem {
  * uma medição de contrato/manual viva, ou uma fatura avulsa CHEIA ("Faturar" sem parte antes — ex.: a OS gerada
  * faturou só os itens executados; o orçamento não fatura o resto por fora, como sempre foi).
  */
-export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string | null; osId?: string | null }, total: number, ignorar?: string): Promise<FaturamentoDaOrigem> {
-  const medicoes = await medicoesDaOrigem(db, origem, ignorar);
+export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string | null; osId?: string | null }, total: number, ignorar?: string, lidas?: MedicaoFat[]): Promise<FaturamentoDaOrigem> {
+  // `lidas`: as medições da origem que quem chama já leu (junto com as outras conferências dele)
+  const medicoes = lidas ?? await medicoesDaOrigem(db, origem, ignorar);
   const outra = medicoes.find((m) => !m.avulsa) ?? null;
   const avulsas = medicoes.filter((m) => m.avulsa);
   const somaAvulsas = Math.round(avulsas.reduce((s, m) => s + Number(m.valorLiquido), 0) * 100) / 100;

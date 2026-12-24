@@ -67,12 +67,28 @@ const pares = (ls: LinhaBanco[], cs: CandidatoFrivo[], prefs = { conciliarExata:
   paresAutomaticos(ls, todas, cs, prefs, poderes).map((p) => `${p.linha.id}>${p.par.chave}`);
 
 describe("conciliação automática: só o par sem dúvida", () => {
+  it("o nome de outra pessoa na linha do banco fica para conferir; sem nome nenhum, só na mesma data", () => {
+    const l = (descricao: string, dia = "2026-12-10") => ({ ...linha("a", dia, 230), descricao });
+    const loja = cand("cr:1", "2026-12-10", 230, { nome: "Loja Moda Centro", razaoSocial: "SILVA CONFECCOES LTDA", descricao: "Limpeza de split" });
+    const sozinho = (x: LinhaBanco, par = loja) => pares([x], [par]).length === 1;
+    expect(sozinho(l("PIX RECEBIDO JOAO PEREIRA"))).toBe(false);
+    expect(sozinho(l("PIX RECEBIDO LOJA MODA CENT"))).toBe(true);
+    expect(sozinho(l("TED SILVA CONFECCOES"))).toBe(true);
+    expect(sozinho(l("PIX LOJA MODA", "2026-12-12"))).toBe(true);
+    expect(sozinho(l("DEPOSITO EM DINHEIRO 0012"))).toBe(true);
+    expect(sozinho(l("DEPOSITO 0012", "2026-12-12"))).toBe(false);
+    // Um nome igual não basta; o nome inteiro do cliente, sim
+    expect(sozinho(l("PIX JOAO PEREIRA"), { ...loja, nome: "João Souza", razaoSocial: null })).toBe(false);
+    expect(sozinho(l("PIX JOAO PEREIRA ANDRADE"), { ...loja, nome: "João", razaoSocial: null })).toBe(true);
+    // A transferência já foi lançada entre as duas contas
+    expect(sozinho(l("PIX POLAR CLIMA", "2026-12-11"), { ...loja, chave: "t:1", origem: "TRANSFERENCIA", nome: "Caixa PJ", razaoSocial: null })).toBe(true);
+  });
   it("desligada, nada; exata pede a mesma data; aproximada aceita 5 dias; a exata ganha", () => {
-    const ls = [linha("a", "2026-12-10", 50)], cs = [cand("cr:1", "2026-12-12", 50)];
+    const ls = [{ ...linha("a", "2026-12-10", 50), descricao: "PIX RECEBIDO ACME" }], cs = [cand("cr:1", "2026-12-12", 50, { nome: "Acme" })];
     expect(pares(ls, cs, { conciliarExata: false, conciliarAproximada: false })).toEqual([]);
     expect(pares(ls, cs, { conciliarExata: true, conciliarAproximada: false })).toEqual([]);
     expect(pares(ls, cs)).toEqual(["a>cr:1"]);
-    expect(pares(ls, [cand("cr:1", "2026-12-12", 50), cand("cr:2", "2026-12-10", 50)])).toEqual(["a>cr:2"]);
+    expect(pares(ls, [cand("cr:1", "2026-12-12", 50), cand("cr:2", "2026-12-10", 50, { nome: "Acme" })])).toEqual(["a>cr:2"]);
   });
 
   it("dois lançamentos iguais, ou duas linhas para o mesmo lançamento: fica para a pessoa", () => {
@@ -90,6 +106,14 @@ describe("conciliação automática: só o par sem dúvida", () => {
     expect(pares(e, [cand("cr:1", "2026-12-10", 50)], undefined, { podeReceber: false, podePagar: true })).toEqual([]);
     expect(pares(e, [cand("r:1", "2026-12-10", 50, { origem: "RECEBIMENTO" })], undefined, { podeReceber: false, podePagar: true })).toEqual(["a>r:1"]);
     expect(pares(s, [cand("cp:1", "2026-12-10", -50)], undefined, { podeReceber: true, podePagar: false })).toEqual([]);
+  });
+
+  it("a linha com o nome de outro cliente fica para a pessoa, mesmo com um lançamento só daquele valor", () => {
+    const l = { ...linha("a", "2026-12-10", 480), descricao: "PIX RECEBIDO CLINICA HORIZONTE" };
+    const pessoas = ["Clínica Horizonte Ltda", "Condomínio das Palmeiras"].map((nome) => ({ tipo: "ENTRADA" as const, nome, nomes: [nome, null] }));
+    const sozinho = (nome: string) => paresAutomaticos([l], [l], [cand("cr:1", "2026-12-10", 480, { nome })], { conciliarExata: true, conciliarAproximada: true }, TUDO, pessoas).length;
+    // O lançamento sem cliente é sugerido, e uma pessoa confere: a linha traz um nome que ele não tem
+    expect([sozinho("Condomínio das Palmeiras"), sozinho("Clínica Horizonte Ltda"), sozinho("")]).toEqual([0, 1, 0]);
   });
 
   it("a regra só cria onde não há nada parecido (senão duplicaria)", () => {

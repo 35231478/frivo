@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/configuracoes", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 let root: Root, caixa: HTMLDivElement;
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -130,7 +130,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     expect(dica("Inscrição estadual")).toBe("Impressa no cabeçalho do orçamento. Em branco, não é exibida.");
     expect(dica("Dados bancários")).toBe("Exibidos no orçamento enviado ao cliente (link e impressão). Campos em branco não são exibidos.");
     // A seção do RT virou a lista de responsáveis técnicos (tests/unit/responsaveis-tecnicos-ui.test.ts)
-    expect(dica("Responsáveis técnicos")).toContain("O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos");
+    expect(dica("Responsáveis técnicos")).toContain("O principal já vem escolhido em orçamento, contrato, PMOC e ART novos");
     expect(dica("Endereço")).toBe("Usado no cálculo da distância até os clientes e na busca do município da NFS-e.");
     for (const longo of ["Saem no orçamento", "Usado para calcular distância", "O orçamento novo já vem", "Sai no cabeçalho"]) expect(txt(caixa)).not.toContain(longo);
   });
@@ -154,7 +154,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
   it("Orçamentos: ISS com o aviso curto visível e a regra no ⓘ (CF-07)", async () => {
     const { OrcamentoPadroesClient } = await import("@/components/config/orcamento-padroes-client");
     await montar(createElement(OrcamentoPadroesClient, { inicial: CONFIG, podeEditar: true }));
-    expect(txt(caixa)).toContain("Vale para os orçamentos criados a partir de agora.");
+    expect(txt(caixa)).toContain("Vale no orçamento novo, na NFS-e ainda não emitida e na retenção, sem alíquota própria no serviço.");
     expect(dica("Alíquota de ISS sobre serviços (%)")).toContain("No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços.");
   });
 });

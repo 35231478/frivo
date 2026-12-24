@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 /** `exata`: ativa só na própria rota (a aba "/estoque" não acende em "/estoque/veiculos") */
-export interface AbaDaTela { href: string; label: string; exata?: boolean }
+export interface AbaDaTela {
+  href: string; label: string; exata?: boolean;
+  /** A aba que é a mesma rota com um filtro: a página diz qual está aberta */
+  ativa?: boolean;
+}
 
 /**
  * Duas telas que o menu junta num item só (16/12): cada rota continua a mesma e vira uma aba. A página passa só as
@@ -17,7 +21,7 @@ export function AbasDaTela({ abas }: { abas: AbaDaTela[] }) {
   return (
     <nav aria-label="Abas da tela" className="flex gap-1 border-b border-surface-border" data-abas-da-tela>
       {abas.map((a) => {
-        const ativa = pathname === a.href || (!a.exata && pathname.startsWith(a.href + "/"));
+        const ativa = a.ativa ?? (pathname === a.href || (!a.exata && pathname.startsWith(a.href + "/")));
         return (
           <LinkMenu
             key={a.href}

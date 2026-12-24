@@ -146,7 +146,7 @@ export async function gravarFotoExternaEmCampo(ctx: ContextoExecucao, d: FotoExt
     where: { id: d.equipamentoId, empresaId, unidade: { clienteId: ctx.atividade.ordemServico.clienteId } },
     select: { id: true, nome: true, marca: true, modelo: true, localizacao: true },
   });
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado neste cliente." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado neste cliente. Atualize a tela." };
   const [{ n }] = await prisma.$queryRaw<{ n: number }[]>`SELECT COALESCE(cardinality(externa_fotos), 0)::int AS n FROM equipamentos WHERE id = ${eq.id} AND empresa_id = ${empresaId}`;
   if (n >= MAX_FOTOS_EXTERNA) return { ok: false, status: 409, erro: MSG_LIMITE_FOTOS_EXTERNA };
 

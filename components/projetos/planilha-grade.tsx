@@ -334,7 +334,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
         <div className="hidden md:flex items-center gap-2">
           {editavel && orcamento && <Button variant="secondary" onClick={() => setDialogo("orcamento")} data-trazer-do-orcamento><FileInput className="w-4 h-4" aria-hidden /> Trazer do orçamento</Button>}
           {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
-          <MenuAcoes rotulo="Mais ações da planilha" largura="min-w-72" dadosGatilho={{ "data-menu-planilha": "" }}
+          <MenuAcoes rotulo="Mais opções da planilha" largura="min-w-72" dadosGatilho={{ "data-menu-planilha": "" }}
             classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
             gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
             {(fechar) => (
@@ -410,7 +410,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                     {editavel && (
                       <td className="px-1 whitespace-nowrap text-right">
                         {custo && !mo && (
-                          <MenuAcoes rotulo={`Mais ações do capítulo ${ci + 1}`} largura="min-w-64" dadosGatilho={{ "data-menu-capitulo": String(ci) }}
+                          <MenuAcoes rotulo={`Mais opções do capítulo ${ci + 1}`} largura="min-w-64" dadosGatilho={{ "data-menu-capitulo": String(ci) }}
                             classeGatilho="p-1 rounded text-ink-muted hover:bg-surface-alt" gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
                             {(fechar) => (
                               <>
@@ -598,7 +598,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
 
       {dialogo === "importar" && <ImportarPlanilhaObra base={base} temItens={temItens} onFechar={() => setDialogo(null)}
         onAplicar={(novos, substituir) => { mudar((c) => (substituir ? doServidor(novos) : [...c, ...doServidor(novos)])); setDialogo(null); toast("Itens na planilha. Confira e salve.", "info"); }} />}
-      {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
+      {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} etapas={etapas} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)).map((i) => ({ ...i, capitulo: c.nome })))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
       {dialogo === "copiar" && <CopiarPlanilha base={base} planilha={planilha} temItens={temItens} onFechar={() => setDialogo(null)} onCopiado={() => { setDialogo(null); void carregar(); router.refresh(); }} />}
       {dialogo === "modelos" && <ModelosDeComposicao podeEditar={editavel} catalogo={apoio.dados?.catalogo ?? []} onFechar={() => { setDialogo(null); void apoio.recarregar(); }} />}
       {noCapitulo?.o === "catalogo" && capituloAlvo && (

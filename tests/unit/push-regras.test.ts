@@ -26,15 +26,15 @@ describe("quem pode receber cada tipo", () => {
   });
   it("administrador (sem técnico ligado): os do escritório, sem os 'para você'", () => {
     // WhatsApp PR 5: o alarme da conversa (o administrador atende o WhatsApp). A34: as ocorrências (trata todos os tipos)
-    expect(ids(ADMIN)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "WHATSAPP_ALARME", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
+    expect(ids(ADMIN)).toEqual(["IMPEDIMENTO", "VISITA_ASSUMIDA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "WHATSAPP_ALARME", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "ORCAMENTO_DESCONTO", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "IA_LIMITE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
   });
   it("financeiro: pela permissão de cada um (vê OS, orçamentos, estoque e fluxo de caixa)", () => {
-    expect(ids(FINANCEIRO)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "ESTOQUE_NEGATIVO"]);
+    expect(ids(FINANCEIRO)).toEqual(["IMPEDIMENTO", "VISITA_ASSUMIDA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "ORCAMENTO_DESCONTO", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "ESTOQUE_NEGATIVO"]);
     const soOrcamento: QuemRecebe = { permissoes: montarPermissoes({ orcamentos: ["visualizar"] }), role: "OPERADOR", restrito: false };
     expect(ids(soOrcamento)).toEqual(["ORCAMENTO_RESPOSTA"]);
     // só OS: nada de estoque nem de despesa (que pede Financeiro › Fluxo de caixa)
     const soOs: QuemRecebe = { permissoes: montarPermissoes({ ordens: ["visualizar"] }), role: "OPERADOR", restrito: false };
-    expect(ids(soOs)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "SOLICITACAO_PORTAL", "PEDIDO_CLIENTE"]);
+    expect(ids(soOs)).toEqual(["IMPEDIMENTO", "VISITA_ASSUMIDA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "SOLICITACAO_PORTAL", "PEDIDO_CLIENTE"]);
     const soEstoque: QuemRecebe = { permissoes: montarPermissoes({ estoque: ["visualizar"] }), role: "OPERADOR", restrito: false };
     expect(ids(soEstoque)).toEqual(["ESTOQUE_NEGATIVO"]);
   });
@@ -42,7 +42,7 @@ describe("quem pode receber cada tipo", () => {
     const t = ids(SUPERVISOR_TECNICO);
     expect(t).toContain("OS_NOVA");
     expect(t).toContain("SOLICITACAO_PORTAL");
-    expect(t).not.toContain("ORCAMENTO_RESPOSTA"); // o supervisor não vê orçamentos
+    expect(t).toContain("ORCAMENTO_DESCONTO"); // 24/12: o supervisor de fábrica vê orçamentos e aprova desconto
     expect(t).toContain("OCORRENCIA"); // A34: o perfil de fábrica do supervisor trata os quatro tipos
   });
   it("A34: ocorrências só para quem trata algum tipo (Ocorrências › Tratar …)", () => {

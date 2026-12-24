@@ -47,8 +47,9 @@ describe("Perfis de acesso: a lista do Field", () => {
     const tela = ler("components/cadastros/telas/perfis-acesso.tsx");
     expect(tela).toMatch(/\n\s+atualizar\n/);
     expect(tela).toContain('p.ativo ? "Ativo" : "Inativo"');
-    expect(tela).toContain("block truncate");
     const padrao = ler("components/cadastros/cadastro-padrao.tsx");
+    // a descrição é o detalhe embaixo do nome, numa linha só (lista de configurações padrão)
+    expect(padrao).toMatch(/block truncate[^>]*data-detalhe-cadastro/);
     expect(padrao).toContain("data-atualizar-cadastro");
     expect(padrao).toContain("if (fl.opcoes) return <FiltroSelect");
   });

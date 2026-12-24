@@ -1,7 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Percent, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,10 +15,11 @@ import { Bloco, PainelDetalhe, Recolhivel } from "@/components/financeiro/detalh
 import { BoletoAoReceber } from "@/components/financeiro/boleto-ao-receber";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { chaveHojeBR } from "@/lib/fuso";
-import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { motivoEncargosRecebimento, totalDoRecebimento, type Encargos, type TipoLancamento } from "@/lib/financeiro/detalhe-lancamento";
+import { lerFeriados, passouDoPrazo, ultimoDiaSemJuros, type FeriadosJson } from "@/lib/financeiro/dia-util-cobranca";
 import { ROTULO_MEIO_COBRANCA, sugestaoEncargos, type EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 
 /** O que o painel manda para quem grava (o POST de recebimentos / pagamentos) */
@@ -80,7 +81,7 @@ interface PropsInformar {
   /** Cobrança C1: o vencimento ("AAAA-MM-DD") e a multa e os juros padrão de cada meio (Multa e juros). Com os
    * dois, a receita paga depois do vencimento por boleto ou Pix mostra o que o padrão cobra e o botão de aplicar */
   vencimento?: string | null;
-  encargosPadrao?: EncargosPorMeio | null;
+  encargosPadrao?: (EncargosPorMeio & { feriados?: FeriadosJson }) | null;
   /** Desconto (R$) combinado para quem paga até o vencimento: já vem no campo e sai se a data passar dele */
   descontoAteVencer?: number | null;
   /** A conta tem boleto valendo no banco: avisa e oferece cancelar antes de lançar o recebimento */
@@ -135,9 +136,12 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
   const dataFutura = baixaFutura(data) ? msgBaixaFutura(R.data) : null;
   const campos = encargos ?? ENCARGOS_PADRAO[tipo];
   const naoRecibo = motivoRecibo ? motivoRecibo(quita) : null;
+  const feriados = useMemo(() => lerFeriados(encargosPadrao?.feriados), [encargosPadrao]);
   const sugestao = tipo === "receita" && campos.includes("multa") && campos.includes("juros")
-    ? sugestaoEncargos({ valor: v, vencimento, dataRecebimento: data, forma: forma || null, padrao: encargosPadrao })
+    ? sugestaoEncargos({ valor: v, vencimento, dataRecebimento: data, forma: forma || null, padrao: encargosPadrao, feriados })
     : null;
+  // O boleto que venceu em fim de semana ou feriado, pago até o dia útil seguinte: sem multa nem juros
+  const semEncargos = tipo === "receita" && forma === "BOLETO" && vencimento && data > vencimento && !passouDoPrazo(vencimento, data, true, feriados) ? ultimoDiaSemJuros(vencimento, true, feriados) : null;
   const aplicada = !!sugestao && Math.round(enc.multa * 100) === Math.round(sugestao.multa * 100) && Math.round(enc.juros * 100) === Math.round(sugestao.juros * 100);
 
   async function confirmar(emitirRecibo: boolean) {
@@ -184,7 +188,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
       <div ref={corpoRef} className="space-y-4">
       {antes}
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
-        <p className="text-sm text-ink-muted -mt-1">Você pode fazer o {R.movimento} total ou parcial do saldo da parcela. O valor restante ficará em aberto.</p>
+        <p className="text-sm text-ink-muted -mt-1">O {R.movimento} pode ser total ou parcial. O restante fica em aberto.</p>
         {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
           <FormField label="Valor da parcela">
@@ -203,6 +207,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
           </FormField>
           {campos.map((k) => <Fragment key={k}>{encargo(k, ROTULO_ENCARGO[k])}</Fragment>)}
         </div>
+        {semEncargos && <p className="text-sm text-ink-muted" data-sem-encargos>Vencimento em dia sem banco: boleto sem multa nem juros até {formatarData(semEncargos)}.</p>}
         {sugestao && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 rounded-lg bg-surface-alt border border-surface-border px-3 py-2.5" data-sugestao-encargos>
             <p className="flex items-start gap-2 text-sm text-ink min-w-0 flex-1">

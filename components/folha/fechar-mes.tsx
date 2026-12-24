@@ -83,7 +83,7 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
         {jaFechado ? "Refazer fechamento" : "Fechar mês"}
       </button>
       {semDados && <Dica rotulo="Fechar mês" texto={MOTIVO_SEM_DADOS} lado="esquerda" />}
-      <MenuAcoes rotulo="Mais ações do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
+      <MenuAcoes rotulo="Mais opções do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
         {(fecharMenu) => (
           <>
           {jaFechado && <ItemMenu id="reabrir-mes" icone={LockOpen} onClick={() => { fecharMenu(); setReabrindo(true); }}>Reabrir mês</ItemMenu>}
@@ -100,7 +100,7 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
   );
 }
 
-const ERRO_MESES = "Não foi possível conferir os meses já fechados.";
+const ERRO_MESES = "Não foi possível conferir os meses já fechados. Tente de novo.";
 
 /** Escolher o mês a fechar: o atual ou qualquer mês passado. Mês futuro fica recusado aqui e na rota. */
 function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar: () => void; aoFeito: () => void }) {
@@ -165,7 +165,7 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
           </FormField>
         </div>
         {motivo ? (
-          <p className="text-sm text-atrasado" role="alert" data-motivo-outro-mes>{motivo}.</p>
+          <p className="text-sm text-atrasado" role="alert" data-motivo-outro-mes>{motivo}</p>
         ) : jaFechado ? (
           <p className="text-sm text-atencao-texto" data-ja-fechado>Este mês já foi fechado. Fechar de novo substitui a foto anterior.{aviso}</p>
         ) : (

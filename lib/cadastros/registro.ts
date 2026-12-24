@@ -1,4 +1,5 @@
 import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
+import { PERMISSOES_GRAVAR_PRODUTOS } from "@/lib/estoque/produtos-acesso";
 import "@/lib/forms/zod-ptbr";
 import { MAX_CONVERSOES } from "@/lib/produtos/conversao-compra";
 import { CODIGOS_TIPO_ITEM, TIPOS_ITEM } from "@/lib/produtos/tipo-item";
@@ -280,6 +281,8 @@ export interface DefCadastro {
   situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
+  /** A coluna que vai embaixo do nome, na mesma célula, em vez de coluna própria (a descrição, nas listas de Configurações) */
+  detalhe?: string;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
   faixas?: readonly FaixaCadastro[];
   /** Edição em lote na própria lista (coluna → campo gravado): o lápis acima da tabela abre as células, com Salvar e Cancelar */
@@ -296,7 +299,7 @@ const vazio = (v: unknown) => v === undefined || v === null || (typeof v === "st
 
 /** Texto opcional: "" vira null (limpa o campo). */
 const textoOpcional = (max = 2000) => z.preprocess((v) => (vazio(v) ? null : v), z.string().trim().max(max).nullable());
-const nome = z.string().trim().min(1, "Nome é obrigatório.").max(200);
+const nome = z.string().trim().min(1, "Informe o nome.").max(200);
 
 /** Número opcional: "" vira null (não informado), aceita "12,5" e "1.234,56"; nunca erro 500. Sem `max`, vale o da menor coluna (Int4 ou Decimal 10,2; caçada PC5-8). */
 const MAX_INTEIRO = 2_147_483_647;
@@ -311,6 +314,10 @@ const numero = (o: { inteiro?: boolean; min?: number; max?: number } = {}) => z.
 }, (o.inteiro ? z.number({ invalid_type_error: "Informe um número." }).int("Use um número inteiro.") : z.number({ invalid_type_error: "Informe um número." }))
   .min(o.min ?? 0, "Não pode ser negativo.").max(o.max ?? (o.inteiro ? MAX_INTEIRO : MAX_DECIMAL), "Número alto demais: confira o que foi digitado.").nullable());
 
+/** De 0 a 100%, com até 2 casas; vazio = sem limite */
+const limitePercentual = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? numeroDigitado(v) ?? v : v),
+  z.number({ invalid_type_error: "Informe um percentual." }).min(0, "Não pode ser negativo.").max(100, "O limite vai até 100%.").transform((n) => Math.round(n * 100) / 100).nullable());
+
 /** Medida ou peso: vazio = não informado; o que passa das casas da coluna é arredondado */
 const medida = (max: number, casas: number) => numero().refine((n) => n == null || n < max, "Valor muito alto.").transform((n) => (n == null ? null : Math.round(n * 10 ** casas) / 10 ** casas));
 /** Unidade: vazia ("Selecione") vira "un" na criação. */
@@ -318,7 +325,7 @@ const unidade = z.preprocess((v) => (vazio(v) ? "un" : v), z.string().trim().min
 const cor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida (use #RRGGBB).");
 /** Ícone do tipo de equipamento: um do conjunto (lib/equipamento/icones.ts) ou vazio (null = automático pelo tipo base) */
 const iconeTipo = z.preprocess((v) => (vazio(v) ? null : v),
-  z.unknown().refine((v) => v === null || iconeValido(v) !== null, "Ícone inválido.").transform((v) => (v === null ? null : iconeValido(v))));
+  z.unknown().refine((v) => v === null || iconeValido(v) !== null, "Ícone inválido. Escolha outro.").transform((v) => (v === null ? null : iconeValido(v))));
 
 /**
  * Monta os dois schemas a partir dos campos:
@@ -356,6 +363,13 @@ const normalizado = (fn: (v: unknown) => { valor: string | null; erro?: string }
     if (r.erro) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: r.erro }); return z.NEVER; }
     return r.valor;
   });
+/** CBO com 6 números, gravado como sai no documento ("9112-05"); vazio = null */
+const cbo = normalizado((v) => {
+  const t = String(v).trim(), d = t.replace(/\D/g, "");
+  if (!t) return { valor: null };
+  if (d.length !== 6 || /[^\d\s.-]/.test(t)) return { valor: null, erro: "Use os 6 números (ex.: 9112-05)." };
+  return { valor: `${d.slice(0, 4)}-${d.slice(4)}` };
+});
 const lc116 = normalizado((v) => { const r = normalizarLc116(v); return { valor: r.codigo, erro: r.erro }; });
 const cnae = normalizado((v) => { const r = normalizarCnae(v); return { valor: r.cnae, erro: r.erro }; });
 /** Reforma tributária: só códigos da tabela oficial vigente para a NFS-e (lib/nfse/tabelas-ibscbs); vazio = o padrão da empresa */
@@ -375,10 +389,10 @@ const valorComSinal = z.preprocess((v) => {
   if (vazio(v)) return null;
   if (typeof v === "string") return numeroDigitado(v) ?? v;
   return v;
-}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
+}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido. Confira o campo.").max(1e10, "Valor inválido. Confira o campo.").nullable());
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine(diaIsoExiste, "Data inválida.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine(diaIsoExiste, "Data inválida. Confira o dia, o mês e o ano.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
 /** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
 const percentualRegra = z.preprocess((v) => {
   if (vazio(v)) return null;
@@ -390,7 +404,7 @@ const valorRegra = z.preprocess((v) => {
   if (vazio(v)) return null;
   if (typeof v === "string") return numeroDigitado(v.trim().replace("−", "-")) ?? v;
   return v;
-}, z.number({ invalid_type_error: "Informe o valor da regra em reais." }).min(-9_999_999, "Valor inválido.").max(9_999_999, "Valor inválido.").nullable());
+}, z.number({ invalid_type_error: "Informe o valor da regra em reais." }).min(-9_999_999, "Valor inválido. Confira o campo.").max(9_999_999, "Valor inválido. Confira o campo.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -405,7 +419,7 @@ const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof 
 const gravadoPorRotaPropria = z.unknown().transform(() => undefined);
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
-  z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
+  z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida. Escolha outra." }) }).nullable());
 
 export const GRUPO_NFSE = "Dados fiscais (NFS-e)";
 /** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do colaborador mostra */
@@ -428,10 +442,10 @@ export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
   { key: "aliquotaISS", label: "Alíquota de ISS (%)", tipo: "numero", placeholder: "Ex: 5,00", grupo: GRUPO_NFSE, permissao: FISCAL,
     ajuda: "Em branco, a nota usa a alíquota de ISS da empresa." },
   { key: "issRetido", label: "ISS retido pelo tomador", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: "Sim — o tomador retém e recolhe o ISS" }] },
+    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: "Sim: o tomador retém e recolhe o ISS" }] },
   // 17/12, item 2: exceção da LC 116, art. 3º (padrão: ISS devido no município do prestador)
   { key: "issDevidoNoLocal", label: "ISS devido no local da prestação", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não — no município do prestador (regra geral)" }, { value: "true", label: "Sim — exceção da LC 116, art. 3º" }] },
+    opcoes: [{ value: "false", label: "Não: no município do prestador (regra geral)" }, { value: "true", label: "Sim: exceção da LC 116, art. 3º" }] },
   // Reforma tributária (NT 009): vazio = o padrão da empresa, em Dados fiscais
   { key: "ibscbsClassTrib", label: "Classificação tributária do IBS/CBS", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
     opcoes: [{ value: "", label: "Padrão da empresa" }, ...CCLASSTRIB_NFSE.map((c) => ({ value: c.codigo, label: rotuloClassTrib(c.codigo) }))] },
@@ -456,7 +470,7 @@ export const RETENCOES_FEDERAIS_SERVICO = [
 ] as const;
 export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVICO.flatMap((r) => [
   { key: r.reter, label: `Reter ${r.rotulo}`, tipo: "select" as const, grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: `Sim — o tomador retém o ${r.rotulo}` }] },
+    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: `Sim: o tomador retém o ${r.rotulo}` }] },
   { key: r.aliquota, label: `Alíquota ${r.rotulo} (%)`, tipo: "numero" as const, placeholder: `Ex: ${r.exemplo}`, grupo: GRUPO_NFSE, permissao: FISCAL },
 ]);
 
@@ -521,6 +535,10 @@ const SO_MODELOS: Requisito = [["documentos", "gerenciar"]];
 const PERMISSOES_CONFIG: Record<AcaoCadastro, Requisito> = {
   listar: null, criar: SO_GESTOR, editar: SO_GESTOR, inativar: SO_GESTOR, reativar: SO_GESTOR,
 };
+/** Produtos e o que os organiza: ler, todo login (os seletores usam); gravar, lib/estoque/produtos-acesso */
+const PERMISSOES_PRODUTOS: Record<AcaoCadastro, Requisito> = {
+  listar: null, criar: PERMISSOES_GRAVAR_PRODUTOS, editar: PERMISSOES_GRAVAR_PRODUTOS, inativar: PERMISSOES_GRAVAR_PRODUTOS, reativar: PERMISSOES_GRAVAR_PRODUTOS,
+};
 /** NF-e de produto: naturezas e regras fiscais. Ler: qualquer usuário logado (a emissão escolhe); gravar: Financeiro › Fiscal */
 const SO_FISCAL: Requisito = [["financeiro", "fiscal"]];
 const PERMISSOES_FISCAL: Record<AcaoCadastro, Requisito> = {
@@ -530,7 +548,7 @@ const PERMISSOES_FISCAL: Record<AcaoCadastro, Requisito> = {
 const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") : v),
   z.string({ required_error: "Informe o CFOP." }).refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7."));
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
-  z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
+  z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido. Confira o código.`));
 
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
@@ -575,23 +593,23 @@ export const itemKitSchema = z.object({
   escalaComprimento: z.boolean().optional().default(false), arredondaCima: z.boolean().optional().default(false),
   // O preço do item dentro do kit; vazio = o valor de venda do produto
   valorUnitario: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.replace(",", ".")) : v),
-    z.number({ invalid_type_error: "Valor unitário inválido. Confira o campo." }).min(0, "O valor unitário não pode ser negativo.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
+    z.number({ invalid_type_error: "Valor unitário inválido. Confira o campo." }).min(0, "O valor unitário não pode ser negativo. Informe zero ou mais.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
 }).strict();
-export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
+export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos. Confira os campos e tente de novo." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
 export const conversoesCompraSchema = z.preprocess(listaOuJson, z.array(z.object({
   fornecedorId: z.preprocess((v) => (vazio(v) ? null : v), z.string().max(40).nullable()).optional().default(null),
   unidade: z.string({ required_error: "Informar a unidade da compra." }).trim().min(1, "Informar a unidade da compra.").max(20, "Unidade: até 20 caracteres."),
   fator: z.preprocess((v) => (typeof v === "string" ? numeroDigitado(v) ?? v : v),
     z.number({ invalid_type_error: "Informar a quantidade da conversão.", required_error: "Informar a quantidade da conversão." }).positive("A quantidade da conversão precisa ser maior que zero.").max(99_999_999, "Quantidade muito alta.")),
-}).strict(), { invalid_type_error: "Conversões inválidas." }).max(MAX_CONVERSOES, `Até ${MAX_CONVERSOES} conversões por produto.`));
+}).strict(), { invalid_type_error: "Conversões inválidas. Confira os campos e tente de novo." }).max(MAX_CONVERSOES, `Até ${MAX_CONVERSOES} conversões por produto.`));
 export const linhaComposicaoSchema = z.object({
   produtoId: idOpcional.optional(),
   kitId: idOpcional.optional(),
   quantidade: quantidadeMaterial,
   // Override pontual (só produto solto); vazio = o da categoria do produto
-  comportamento: z.preprocess((v) => (vazio(v) ? null : v), z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Comportamento de faturamento inválido." }) }).nullable()).optional(),
+  comportamento: z.preprocess((v) => (vazio(v) ? null : v), z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Comportamento de faturamento inválido. Escolha outro." }) }).nullable()).optional(),
 }).strict();
-export const materiaisSchema = z.preprocess(listaOuJson, z.array(linhaComposicaoSchema, { invalid_type_error: "Materiais padrão inválidos." }).max(500, "A composição vai até 500 linhas.").superRefine(comRegra(erroDasLinhas)));
+export const materiaisSchema = z.preprocess(listaOuJson, z.array(linhaComposicaoSchema, { invalid_type_error: "Materiais padrão inválidos. Confira os campos e tente de novo." }).max(500, "A composição vai até 500 linhas.").superRefine(comRegra(erroDasLinhas)));
 /* Leva campo (item 16): material padrão POR EQUIPAMENTO do serviço (o app sugere ao concluir), com faixa de capacidade opcional */
 const capacidadeBtuhCampo = z.preprocess((v) => {
   if (vazio(v)) return null;
@@ -607,13 +625,13 @@ export const linhaMaterialEquipamentoSchema = z.object({
   capacidadeMax: capacidadeBtuhCampo.optional().default(null),
 }).strict().refine((l) => faixaValida(l.capacidadeMin, l.capacidadeMax), { message: MSG_FAIXA_INVALIDA })
   .refine((l) => l.por !== "OS" || (l.capacidadeMin == null && l.capacidadeMax == null), { message: "Material por OS não tem faixa de capacidade." });
-export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido." })
+export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido. Escolha outro." })
   .max(MAX_LINHAS_MATERIAL_EQUIPAMENTO, `O material padrão por equipamento vai até ${MAX_LINHAS_MATERIAL_EQUIPAMENTO} linhas.`));
 
 export const etapaPrazoSchema = z.object({
   nome: z.string().trim().min(1, "Toda etapa precisa de um nome.").max(120),
   prazoHoras: z.preprocess((v) => (vazio(v) ? 24 : typeof v === "string" ? Number(v.replace(",", ".")) : v),
-    z.number({ invalid_type_error: "Prazo da etapa inválido." }).positive("O prazo da etapa precisa ser maior que zero.").max(24 * 365)),
+    z.number({ invalid_type_error: "Prazo da etapa inválido. Confira o campo." }).positive("O prazo da etapa precisa ser maior que zero.").max(24 * 365)),
   responsavel: z.enum(["COMPRADOR", "GESTOR", "TECNICO", "CLIENTE"]).default("COMPRADOR"),
   canal: z.enum(["WHATSAPP", "EMAIL", "SISTEMA"]).default("WHATSAPP"),
   mensagem: textoOpcional(2000).optional(),
@@ -627,7 +645,7 @@ export const documentoSchema = z.preprocess((v) => {
   return typeof v === "string" ? v.replace(/\D/g, "") : v;
 }, z.string().refine((d) => d.length === 11 || d.length === 14, "CNPJ/CPF inválido: use 14 dígitos (CNPJ) ou 11 (CPF).").nullable());
 const emailOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().toLowerCase() : v),
-  z.string().email("E-mail inválido.").max(160).nullable());
+  z.string().email("E-mail inválido: confira o endereço.").max(160).nullable());
 
 /* ───────── Registro ───────── */
 export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
@@ -638,7 +656,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
     clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "descricao", "variacaoAtributos", "fotos"], criarOutro: true, padraoContaAzul: true,
     editarNaLista: { nome: "nome", codigo: "sku", valorPadrao: "valorPadrao" }, agrupar: { campo: "produtoPaiId", pai: "produtoPai", contagem: "variacoes" },
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "sku", "gtin", "descricao", "codigoOrigem", "fabricante"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda", "custoMedio"],
@@ -708,8 +726,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "larguraCm", grupo: GRUPO_MEDIDAS, label: "Largura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "alturaCm", grupo: GRUPO_MEDIDAS, label: "Altura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "volumeM3", grupo: GRUPO_MEDIDAS, label: "Volume (m³)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000" },
+      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
+      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade, com a embalagem. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
       ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
@@ -755,7 +773,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
       ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
       sku: textoOpcional(SKU_MAX),
-      tipoItem: z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((c) => CODIGOS_TIPO_ITEM.includes(c), "Tipo de produto inválido.").nullable()),
+      tipoItem: z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((c) => CODIGOS_TIPO_ITEM.includes(c), "Tipo de produto inválido. Escolha outro.").nullable()),
       profundidadeCm: medida(99_999_999, 2), larguraCm: medida(99_999_999, 2), alturaCm: medida(99_999_999, 2),
       volumeM3: medida(999_999, 6), pesoLiquidoKg: medida(999_999_999, 3), pesoBrutoKg: medida(999_999_999, 3),
       conversoesCompra: conversoesCompraSchema.optional(),
@@ -846,10 +864,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     busca: ["nome", "descricao"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Técnico de Refrigeração" },
+      { key: "cbo", label: "CBO", placeholder: "Ex.: 9112-05", ajuda: "Código da ocupação. Sai na Ficha de Admissão e nos documentos com o campo CBO do cargo." },
       { key: "descricao", label: "Descrição", tipo: "textarea", placeholder: "Atribuições do cargo" },
     ],
     colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao" }],
-    ...schemas({ nome, descricao: textoOpcional() }, { descricao: null }),
+    ...schemas({ nome, cbo, descricao: textoOpcional() }, { cbo: null, descricao: null }),
   },
   "categorias-financeiras": {
     entidade: "categorias-financeiras", modelo: "categoriaFinanceira", massa: true, singular: "categoria", plural: "categorias", feminino: true,
@@ -892,7 +911,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
       exigirDoisFatores: z.boolean(),
-    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
+      // Vazio = sem limite. Duas casas, como a coluna
+      limiteDesconto: limitePercentual,
+    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false, limiteDesconto: null }),
   },
   "modelos-encargos": {
     clonavel: true, padraoContaAzul: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
@@ -931,7 +952,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => [{ role: dir }, { perfilAcesso: { nome: dir } }, { nome: "asc" }] }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
-      email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
+      email: z.string().trim().toLowerCase().email("E-mail inválido: confira o endereço.").max(160),
       perfilAcessoId: z.preprocess((v) => (vazio(v) ? null : v), z.string().max(40).nullable()),
     }, { perfilAcessoId: null }, { soCriar: ["email"] }),
   },
@@ -1082,7 +1103,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true, padraoContaAzul: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/categorias-produto", padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1101,7 +1122,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "unidades-medida": {
     entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true, padraoContaAzul: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/unidades", padraoContaAzul: true,
     busca: ["nome", "sigla"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
@@ -1120,7 +1141,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, padraoContaAzul: true, situacaoSempre: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", padraoContaAzul: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
@@ -1137,7 +1158,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", acoesComNome: true, padraoContaAzul: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/marcas", padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],
@@ -1243,7 +1264,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         // R5: a OS concluída com este tipo vira "Orçamento a fazer" para quem faz orçamento (lib/orcamentos/pendencia)
         key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "booleano",
-        ajuda: "Sim: ao concluir a OS, nasce o aviso “Orçamento a fazer” para quem faz orçamento (sino, Pendências e e-mail), como na vistoria e na visita técnica. Não: a OS conclui sem pedir orçamento; o técnico ainda pode marcar “Precisa de orçamento” no app.",
+        ajuda: "Sim: concluir a OS avisa quem faz orçamento, no sino, nas Pendências e por e-mail. Não: conclui sem aviso, e o técnico ainda pode marcar “Precisa de orçamento” no app.",
       },
       // Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (lib/os/perfil-tipo-os.ts). O grupo
       // tem seção própria (components/cadastros/telas/tipos-os.tsx): no tipo novo, sugere pelo nome
@@ -1261,6 +1282,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
       },
       {
+        // Fotos mínimas por equipamento (lib/tecnico/fotos-minimas): 0 desliga o lado; vazio = o padrão (1)
+        key: "fotosAntesMinimo", label: "Fotos de antes por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.antes),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
+        key: "fotosDepoisMinimo", label: "Fotos de depois por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.depois),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
         // A17: o passo "Materiais" do Concluir no app (lib/tecnico/materiais-concluir). Vazio = o padrão pela aba Materiais
         // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
         key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
@@ -1271,7 +1301,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         // Item 4 (2ª rodada do app): "Acompanhado por" no Concluir (lib/tecnico/acompanhante)
         key: "acompanhanteAoConcluir", label: "Acompanhado por, ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
         opcoes: MODOS_ACOMPANHANTE.map((v) => ({ value: v, label: ROTULO_MODO_ACOMPANHANTE[v] })),
-        ajuda: "Sugerido: no Concluir do app, o campo já vem com quem acompanhou a última visita na unidade (sem ela, o contato do cliente) e o técnico confirma com um toque ou troca. Em branco: o campo vem vazio. Não usa: o campo não aparece no app. O nome confirmado sai no relatório e já preenche a assinatura do cliente.",
+        ajuda: "Sugerido: no Concluir do app, o campo já vem com quem acompanhou a última visita no local (sem ela, o contato do cliente) e o técnico confirma com um toque ou troca. Em branco: o campo vem vazio. Não usa: o campo não aparece no app. O nome confirmado sai no relatório e já preenche a assinatura do cliente.",
       },
       {
         // Item 4: "Precisa de orçamento" já marcado pela situação dos equipamentos (lib/tecnico/orcamento-situacao)
@@ -1300,14 +1330,14 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       pedirOrcamento: booleano,
       etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
       // A17: vazio = null (o padrão pela aba Materiais é gravado ao salvar, em especificos.ts)
-      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir inválido." }) }).nullable()),
+      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir: opção inválida. Escolha outra." }) }).nullable()),
       // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
       acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
       // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
-      // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
+      // fábrica, 1)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
       descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,
@@ -1375,7 +1405,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       nome: nome.max(80),
       data: z.string({ required_error: "Informe a data." }).trim().min(1, "Informe a data.")
-        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida.")
+        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida. Confira o dia, o mês e o ano.")
         .transform((v) => new Date(`${v}T00:00:00Z`)),
       todoAno: booleano,
     }, { todoAno: false }),
@@ -1390,7 +1420,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Motivo", obrigatorio: true, placeholder: "Ex: Falta de peça, Cliente ausente" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: [{ value: "IMPEDIMENTO", label: "Impedimento (avisa o escritório)" }, { value: "INTERVALO", label: "Intervalo (almoço, pausa)" }],
-        ajuda: "Impedimento avisa o escritório (sino e push) e permite encerrar a visita como “Não concluída — precisa voltar”. Intervalo só para o relógio." },
+        ajuda: "Impedimento avisa o escritório e permite encerrar a visita sem concluir. Intervalo só para o relógio." },
       { key: "pedeTexto", label: "O técnico escreve o motivo", tipo: "booleano", ajuda: "Para o “Outro”: o técnico precisa escrever o que aconteceu." },
       { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
     ],
@@ -1476,7 +1506,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
-        ajuda: "Devolução sai com a finalidade de devolução e pede a nota de origem." },
+        ajuda: "Devolução não aparece na emissão. A nota de devolução sai em Notas fiscais, no menu da nota emitida." },
       { key: "destinatario", label: "Destinatário", tipo: "select", opcoes: [{ value: "", label: "Qualquer destinatário" }, ...DESTINATARIOS.map((d) => ({ value: d, label: ROTULO_DESTINATARIO[d] }))] },
       { key: "cfopDentroEstado", label: "CFOP dentro do estado", obrigatorio: true, placeholder: "Ex.: 5102" },
       { key: "cfopForaEstado", label: "CFOP para outro estado", obrigatorio: true, placeholder: "Ex.: 6102" },
@@ -1495,7 +1525,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       nome: nome.max(80),
       tipo: z.enum(TIPOS_NATUREZA, { errorMap: () => ({ message: "Tipo inválido: Venda, Remessa ou Devolução." }) }),
-      destinatario: opcaoDe(DESTINATARIOS, "Destinatário inválido."),
+      destinatario: opcaoDe(DESTINATARIOS, "Destinatário inválido. Escolha outro."),
       cfopDentroEstado: cfopSaida, cfopForaEstado: cfopSaida,
       consumidorFinal: booleano, informacoesComplementares: textoOpcional(2000),
       ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
@@ -1545,7 +1575,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       naturezaId: textoOpcional(40), produtoId: textoOpcional(40),
       ncm: normalizado(normalizarNcmRegra),
       prioridade: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number({ invalid_type_error: "Prioridade: um número inteiro." }).int("Prioridade: um número inteiro.").min(-999).max(999)),
-      csosn: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().refine((c) => CODIGOS_CSOSN.includes(c), "CSOSN inválido.")),
+      csosn: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().refine((c) => CODIGOS_CSOSN.includes(c), "CSOSN inválido. Escolha outro.")),
       aliquotaCreditoSn: aliquota("crédito de ICMS"),
       cfop: z.preprocess((v) => (vazio(v) ? null : String(v).replace(/\D/g, "")), z.string().refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7.").nullable()),
       cstPis: cstPisCofins("PIS"), cstCofins: cstPisCofins("COFINS"),
@@ -1625,6 +1655,15 @@ const EXCLUIVEIS: EntidadeCadastro[] = [
   "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
+
+/** Listas de Configurações: nome com o detalhe embaixo, Editar e Excluir na linha; o resto (Clonar, Inativar) no menu */
+export const LISTAS_DE_CONFIGURACAO: EntidadeCadastro[] = [
+  "cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "modelos-prazo", "feriados", "categorias-produto", "marcas", "unidades-medida",
+  "locais-estoque", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "os-marcadores", "classificacoes-atividade",
+  "naturezas-operacao", "regras-fiscais", "series-nfe",
+];
+for (const e of LISTAS_DE_CONFIGURACAO) CADASTROS[e].acoesComNome = true;
+for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "locais-estoque", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);

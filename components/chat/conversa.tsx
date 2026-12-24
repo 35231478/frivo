@@ -234,7 +234,7 @@ export function ConversaChat({
   // A27: o porquê do vínculo no (i) do chip (a frase saiu da tela); as sugestões do seletor; o QR lido no seletor
   const dicaDoEquipamento = [
     previa?.origem && previa.origem !== "ESCOLHA" ? MOTIVO_EQUIPAMENTO[previa.origem] : null,
-    qr && !qrResolvido ? "QR code lido na foto: o servidor confere." : null,
+    qr && !qrResolvido ? "QR code lido na foto: o escritório confere no envio." : null,
     qrResolvido && !qrResolvido.mesmoCliente ? `O QR code na foto é de outro cliente (${qrResolvido.titulo}): não será vinculada.` : null,
   ].filter(Boolean).join(" ") || null;
   const ultimoNoChat = osDaMensagem ? mensagens.findLast((m) => m.os?.id === osDaMensagem && m.foto?.equipamento)?.foto?.equipamento?.id ?? null : null;

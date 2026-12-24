@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { MSG_APROVACAO } from "@/lib/financeiro/aprovacao-pagamento";
+import { exigeAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -16,6 +18,7 @@ import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/pro
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
+import { destinoComPix, lerChavePix } from "@/lib/financeiro/chave-pix";
 import { chaveValida } from "@/lib/compras/nfe";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
 import { dadosDaNovaDespesa } from "@/lib/financeiro/nova-despesa-server";
@@ -119,7 +122,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
   if (d.cadastroClienteId && (d.fornecedorId || d.tecnicoId)) return erroNoCampo("fornecedorId", "Escolha um cadastro só.");
   const chaveNfe = d.chaveNfe?.replace(/\D/g, "") || null;
-  if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida (44 dígitos com dígito verificador).");
+  if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida: confira os 44 dígitos.");
   const parcelado = ehParcelado(d.parcelas);
   if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
   const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
@@ -134,6 +137,9 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
 
   const boleto = boletoParaGravar(d.boleto);
   if (!boleto.ok) return NextResponse.json({ erro: boleto.erro }, { status: 400 });
+  // A chave Pix é de cada conta; a repetição não a leva (a regra não guarda)
+  const pix = d.chavePix && !regra ? lerChavePix(d.chavePix) : null;
+  if (pix && !pix.ok) return erroNoCampo("chavePix", pix.erro);
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
@@ -175,6 +181,8 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (d.baixaEm) {
     const m = motivoBaixaAoLancar("pagar", { dia: d.baixaEm, contaBancariaId: contaPagamento.contaBancariaId, parcelado, repetindo: !!regra });
     if (m) return erroNoCampo(m.campo, m.erro);
+    // Aprovar pagamento: a despesa que já nasce paga pularia a aprovação
+    if (await exigeAprovacao(empresaId)) return erroNoCampo("baixaEm", MSG_APROVACAO.criarPaga, 409);
   }
 
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
@@ -214,7 +222,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
 
   const numero = await proximoNumeroContaPagar(empresaId);
   // Os mesmos campos da importação de despesas por planilha (lib/financeiro/nova-despesa-server)
-  const dados = { chaveNfe, ...dadosDaNovaDespesa(empresaId, numero, {
+  const dados = { chaveNfe, ...(pix?.ok && { pagamentoDestino: destinoComPix(pix, { nome: favorecido, documento: fornecedor.documento }) as unknown as Prisma.InputJsonValue }), ...dadosDaNovaDespesa(empresaId, numero, {
     fornecedorId: fornecedor.fornecedorId, favorecido, fornecedorCnpj: fornecedor.documento ?? null, tecnicoId,
     descricao: d.descricao, valor: d.valorTotal, dataVencimento: d.dataVencimento, dataCompetencia: d.dataCompetencia,
     formaPagamento: d.formaPagamento, banco: d.banco, contaBancariaId: contaPagamento.contaBancariaId ?? null,

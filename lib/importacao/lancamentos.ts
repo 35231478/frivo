@@ -194,7 +194,7 @@ export const ehVirtual = (id: unknown): id is string => typeof id === "string" &
 /** O que falta para poder criar a pessoa. O cliente precisa do CNPJ ou CPF; o fornecedor, só do nome */
 export function erroDaPessoa(tipo: TipoLancamento, nome: string | null | undefined, documento: string | null | undefined): string | null {
   if (!nome?.trim()) return "Falta o nome.";
-  if (documento && !tipoDocumento(documento)) return "CNPJ ou CPF inválido.";
+  if (documento && !tipoDocumento(documento)) return "CNPJ ou CPF inválido: confira os dígitos.";
   if (tipo === "RECEITA" && !documento) return "Falta o CNPJ ou CPF.";
   return null;
 }

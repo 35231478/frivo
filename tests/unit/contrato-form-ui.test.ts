@@ -236,6 +236,45 @@ describe("uma página só, na ordem da venda", () => {
     });
   });
 
+  it("licitação ganha: um serviço só vale para todas as linhas da planilha", async () => {
+    const linha = (descricao: string) => ({ servicoId: null, descricao, quantidade: 1, valorUnitario: 100 });
+    await montar(undefined, undefined, undefined, [], { daLicitacao: {
+      licitacaoId: "lic1", numeroLicitacao: "PE-10/2027", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19", descricaoServicos: "Manutenção",
+      itens: [linha("Preventiva"), linha("Corretiva")], meses: 12, porMes: true, precoFinal: true,
+    }, catalogoServicos: [{ id: "s1", codigo: "MANU01", nome: "Manutenção preventiva", valorPadrao: 1000 }] });
+    const sel = $<HTMLSelectElement>("[data-servico-da-licitacao] select")!;
+    const servico = [...sel.options].find((o) => o.value)!.value;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, servico);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    const corpo = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
+    expect(corpo.itens.map((i: { servicoId: string }) => i.servicoId)).toEqual([servico, servico]);
+  });
+
+  it("contrato comum não mostra o serviço da licitação", async () => {
+    await montar();
+    expect($("[data-servico-da-licitacao]")).toBeNull();
+  });
+
+  it("da licitação sem ata: as quantidades do edital são da vigência, e um clique divide pelas cobranças", async () => {
+    const da = (porMes: boolean) => ({ daLicitacao: {
+      licitacaoId: "lic1", numeroLicitacao: "PE-10/2027", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19", descricaoServicos: "Manutenção",
+      itens: [{ servicoId: null, descricao: "Preventiva", quantidade: 240, valorUnitario: 300 }], meses: 12, porMes, precoFinal: true,
+    } });
+    await montar(undefined, undefined, undefined, [], da(false));
+    expect($("[data-total-da-licitacao]")!.textContent).toContain("12 cobranças");
+    expect(sp($("[data-valor-cobranca]")!.textContent!)).toBe("R$ 72.000,00");
+    await act(async () => { $<HTMLButtonElement>("[data-dividir-total]")!.click(); });
+    await flush();
+    expect(sp($("[data-valor-cobranca]")!.textContent!)).toBe("R$ 6.000,00");
+    expect($("[data-total-da-licitacao]")).toBeNull();
+    await act(async () => root.unmount());
+    await montar(undefined, undefined, undefined, [], da(true));
+    expect($("[data-total-da-licitacao]")).toBeNull();
+  });
+
   it("o local da prestação sai do cadastro do cliente ou dos locais do contrato, sem digitar", async () => {
     await montar();
     expect($("[data-local-prestacao]")!.textContent).toContain("Belo Horizonte");
@@ -593,7 +632,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     await montar(permissoesTotais(), editarCt({ faturamentoAutomatico: true, emitirNfseAuto: true, emitirBoletoAuto: true }), undefined, ["fiscal"]);
     expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([true, false]);
     expect(sw("Emitir a NFS-e sozinha").getAttribute("aria-checked")).toBe("true");
-    expect($("[data-nfse-desligada]")!.textContent).toContain("O módulo NFS-e está desligado");
+    expect($("[data-nfse-desligada]")!.textContent).toContain("Módulo NFS-e desligado");
     expect($("[data-automacao-sem-permissao-etapa]")).toBeNull();
     const corpo = await salvar();
     expect([corpo.emitirNfseAuto, corpo.emitirBoletoAuto]).toEqual([true, true]);
@@ -613,7 +652,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     expect($("[data-nfse-quando-pago-aviso]")).toBeNull();
     await clicar(radios[1]);
-    expect($("[data-nfse-quando-pago-aviso]")!.textContent).toContain("a nota sai na rodada do dia seguinte ao pagamento");
+    expect($("[data-nfse-quando-pago-aviso]")!.textContent).toContain("A nota sai no dia seguinte ao pagamento");
     const dia = $<HTMLInputElement>('[data-email-detalhes] input[name="emailDetalhesDia"]')!;
     expect(dia.disabled).toBe(false);
     await digitar(dia, "5");
@@ -629,13 +668,13 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     // Só Medições: as duas chaves travadas, com o porquê
     await montar({ ...permissoesVazias(), contratos: { visualizar: true, editar: true }, clientes: { visualizar: true }, financeiro: { visualizar: true, medicoes: true } }, editarCt({ faturamentoAutomatico: true }));
     expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([true, true]);
-    expect($("[data-automacao-sem-permissao-etapa]")!.textContent).toBe("A NFS-e e o boleto automáticos pedem as permissões Financeiro › Fiscal e Contas a receber.");
+    expect($("[data-automacao-sem-permissao-etapa]")!.textContent).toBe("Faltam as permissões Financeiro › Fiscal e Contas a receber.");
     await act(async () => root.unmount());
     caixa.remove();
     // Medições + Fiscal: só o boleto travado
     await montar({ ...permissoesVazias(), contratos: { visualizar: true, editar: true }, clientes: { visualizar: true }, financeiro: { visualizar: true, medicoes: true, fiscal: true } }, editarCt({ faturamentoAutomatico: true, emitirNfseAuto: true, emitirBoletoAuto: true }));
     expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([false, true]);
-    expect($("[data-automacao-sem-permissao-etapa]")!.textContent).toBe("O boleto automático pede a permissão Financeiro › Contas a receber.");
+    expect($("[data-automacao-sem-permissao-etapa]")!.textContent).toBe("Falta a permissão Financeiro › Contas a receber.");
     // Desligar o automático desliga só o que esta pessoa pode mexer (o boleto fica como está: o servidor recusaria)
     chamadas.length = 0;
     await clicar(sw("Faturamento automático"));

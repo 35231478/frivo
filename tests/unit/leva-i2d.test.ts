@@ -101,8 +101,8 @@ describe("15. o sino leva ao item", () => {
     expect(hrefDocumentosVencendo(1, "v1")).toBe("/veiculos/v1/editar?aba=documentos");
     expect(hrefDocumentosVencendo(3, "v1")).toBe("/veiculos?aviso=documentos");
     expect(hrefDocumentosVencendo(1, null)).toBe("/veiculos?aviso=documentos");
-    expect(hrefChecklistsComAlertas(1, "v2")).toBe("/veiculos/v2/editar?aba=checklists");
-    expect(hrefChecklistsComAlertas(2, "v2")).toBe("/veiculos/checklist?aba=preenchidos&alertas=1");
+    expect(hrefChecklistsComAlertas(1, "v2")).toBe("/veiculos/v2/editar?aba=manutencoes");
+    expect(hrefChecklistsComAlertas(2, "v2")).toBe("/veiculos?aviso=avaria");
     expect(hrefLeadsSite(1, "o9")).toBe("/orcamentos/o9");
     expect(hrefLeadsSite(4, "o9")).toBe("/leads-site?status=novos");
     expect(umOuLista(0, "x", (id) => `/r/${id}`, "/l")).toBe("/l");

@@ -70,12 +70,12 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>{{pix_boleto}}`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
   { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de vencimento", assunto: "Vence {{prazo_vencimento}}: {{descricao}} · {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p>{{pix_empresa}}<p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
   { tipo: "CONFIRMACAO_PAGAMENTO", nome: "Confirmação de pagamento", assunto: "Pagamento confirmado: {{descricao}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Confirmamos o recebimento de <strong>{{valor}}</strong> referente a <strong>{{descricao}}</strong>.</p>` },
   { tipo: "COBRANCA_ATRASO", nome: "Cobrança em atraso", assunto: "Cobrança em atraso: {{descricao}} · {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto. O pagamento pode ser feito pelo botão abaixo.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto.</p>{{pix_empresa}}<p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
   // Prova das funções (68): o "Enviar por e-mail" dos Inadimplentes, uma mensagem só com as vencidas escolhidas
   { tipo: "LEMBRETE_CONTAS_VENCIDAS", nome: "Lembrete de contas vencidas (Inadimplentes)", assunto: "Cobranças em aberto · {{empresa_nome}}",
@@ -167,9 +167,17 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local · {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>`,
     botaoLabel: "Acompanhar no portal", botaoVar: "link_portal" },
+  // "Ninguém foi": as horas, o endereço e as fotos registradas da visita (lib/os/comprovante-visita), nas linhas do e-mail
+  { tipo: "COMPROVANTE_VISITA", nome: "Comprovante da visita", assunto: "Registro da visita da OS {{numero_os}} · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o registro da visita da ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
+    botaoLabel: "Ver o relatório e as fotos", botaoVar: "link_documento" },
   // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
   { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
+  // O dia que deu errado: a visita segue no mesmo dia e hora, com outro técnico (só com "Avisar os clientes" marcado)
+  { tipo: "VISITA_OUTRO_TECNICO", nome: "Outro técnico na visita", assunto: "Outro técnico na visita · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> será feita por outro técnico. O dia e a hora não mudam: <strong>{{data_visita}}</strong>.</p>`,
     botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
@@ -226,6 +234,15 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
  */
 export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATURA"]);
 
+/**
+ * Os modelos de ACESSO (senha, convite e código): sem eles ninguém entra. Não podem ser inativados, e o que já estava
+ * gravado como inativo vale como ativo (lib/relatorio-envio/modelo › modeloAtual). O texto continua editável.
+ */
+export const MODELOS_DE_ACESSO: ReadonlySet<string> = new Set([
+  "CONVITE_USUARIO", "RECUPERACAO_SENHA", "PORTAL_CONVITE", "PORTAL_RECUPERACAO_SENHA", "ADMISSAO_CONVITE", "ADMISSAO_CODIGO",
+]);
+export const MSG_MODELO_DE_ACESSO = "Modelo de acesso (senha, convite ou código): fica sempre ativo.";
+
 /** Os modelos que "Carregar modelos padrão" cria: os padrões menos os que nada envia */
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
@@ -241,9 +258,9 @@ export function blocoPixDoBoleto(copiaECola: string | null | undefined): string 
   return `<p>Ou pague por Pix, com o código copia e cola:</p><p style="font-family:monospace;font-size:12px;word-break:break-all">${escaparHtml(c)}</p>`;
 }
 
-/** As cobranças vencidas do lembrete, uma por linha, escapadas */
-export function listaDeCobrancas(itens: readonly { descricao: string; numero: string; valor: string; vencimento: string }[]): string {
-  return `<ul>${itens.map((i) => `<li>${escaparHtml(`${i.descricao.trim()} (${i.numero}): ${i.valor}, venceu em ${i.vencimento}`)}</li>`).join("")}</ul>`;
+/** As cobranças vencidas do lembrete, uma por linha, escapadas, com o link do boleto quando há */
+export function listaDeCobrancas(itens: readonly { descricao: string; numero: string; valor: string; vencimento: string; link?: string }[]): string {
+  return `<ul>${itens.map((i) => `<li>${escaparHtml(`${i.descricao.trim()} (${i.numero}): ${i.valor}, venceu em ${i.vencimento}`)}${i.link ? ` · <a href="${escaparHtml(i.link)}">Ver boleto</a>` : ""}</li>`).join("")}</ul>`;
 }
 
 /** A chave PIX da empresa no lembrete; sem chave cadastrada: nada */

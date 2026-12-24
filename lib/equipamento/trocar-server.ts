@@ -17,8 +17,8 @@ import { futurasComEquipamento, recolocarEquipamentoNasFuturas, retirarEquipamen
 
 /** O mesmo limite do cadastro (lib/validations) */
 const NOME_CADASTRO_MAX = 200;
-const texto = (max = NOME_CADASTRO_MAX) => z.string().trim().max(max, "Texto muito longo.");
-const dia = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Data inválida.").optional();
+const texto = (max = NOME_CADASTRO_MAX) => z.string().trim().max(max, "Texto muito longo. Encurte o texto.");
+const dia = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Data inválida. Confira o dia, o mês e o ano.").optional();
 export const trocaSchema = z.object({
   marca: texto().min(1, "Informe a marca."), modelo: texto().min(1, "Informe o modelo."),
   numeroSerie: texto().optional(), patrimonio: texto().optional(), capacidade: texto().optional(),

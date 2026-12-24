@@ -2,10 +2,11 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { enviarLembreteOrcamento, type ResultadoEmail } from "@/lib/email";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { TEXTO_LEMBRETE, lembreteDoEnviado, passouIntervalo, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
-import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
+import { responderRotina, soEmUso, type Contexto } from "@/lib/rotinas/servidor";
 
 /**
  * Processa os lembretes de orçamento (deve ser chamado 1x/dia por um cron).
@@ -32,7 +33,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
   // Rotinas: empresa inativa fica de fora; a falha de uma empresa não para as outras (fica registrada e o
   // administrador vê o aviso); falha passageira tenta de novo (o orçamento já lembrado hoje não repete: lembreteEnviadoEm)
   const porId = new Map(configs.map((c) => [c.empresaId, c]));
-  await ctx.porEmpresa(porId.keys(), async (empresaId) => {
+  await ctx.porEmpresa(await soEmUso(porId.keys(), agora), async (empresaId) => {
     const cfg = porId.get(empresaId)!;
     /** Reserva antes de mandar: duas rodadas ao mesmo tempo não mandam o mesmo lembrete. Se o envio falha, devolve */
     const mandar = async (o: OrcamentoDoLembrete & { id: string }, tipo: keyof typeof det) => {
@@ -56,10 +57,10 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
       where: { empresaId, status: "ENVIADO", cliente: { ativo: true } }, // cliente inativado não recebe lembrete
       select: { id: true, enviadoEm: true, validadeEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true },
     });
-    for (const o of enviados) {
+    const hoje = enviados.flatMap((o): { o: Parameters<typeof mandar>[0]; tipo: keyof typeof det }[] => {
       const tipo = podeLembrar(cfg, o, agora) ? lembreteDoEnviado(cfg, o, agora) : null;
-      if (tipo) await mandar(o, tipo);
-    }
+      return tipo ? [{ o, tipo }] : [];
+    });
 
     // Orçamentos APROVADOS sem OS vinculada
     if (cfg.lembreteOrcAprovadoSemOs) {
@@ -72,10 +73,11 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
         if (o._count.ordensServico > 0) continue;
         if (!podeLembrar(cfg, o, agora, true)) continue;
         if (!passouIntervalo(cfg.diasAposAprovacaoSemOs, o.assinadoEm ?? o.atualizadoEm, o.lembreteEnviadoEm, agora)) continue;
-        await mandar(o, "aprovado_sem_os");
+        hoje.push({ o, tipo: "aprovado_sem_os" });
       }
     }
-  });
+    await juntos(enquantoDerTempo(hoje), ENVIOS_JUNTOS, ({ o, tipo }) => mandar(o, tipo));
+  }, EMPRESAS_JUNTAS);
 
   const enviados = Object.values(det).reduce((a, b) => a + b, 0);
   return { enviados, detalhes: det };
@@ -85,10 +87,10 @@ export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  return responderRotina("email-lembretes", processar);
+  return responderRotina("email-lembretes", processar, req);
 }
 
 export async function POST(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  return responderRotina("email-lembretes", processar);
+  return responderRotina("email-lembretes", processar, req);
 }

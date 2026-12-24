@@ -29,8 +29,8 @@ const imprimir = () => window.print();
 const exportar = () => { window.location.href = `/api/fiscal/notas/exportar${window.location.search}`; };
 
 /**
- * Os botões do topo, na ordem do Conta Azul: Nova venda, Exportar, Imprimir (e Mais ações, ao lado). "Nova venda" abre a
- * nova fatura, para quem fatura (Financeiro › Faturas). No celular, Exportar e Imprimir vão para o Mais ações.
+ * Os botões do topo, na ordem do Conta Azul: Nova venda, Exportar, Imprimir (e Mais opções, ao lado). "Nova venda" abre a
+ * nova fatura, para quem fatura (Financeiro › Faturas). No celular, Exportar e Imprimir vão para o Mais opções.
  */
 export function BotoesTopoNotas() {
   const { pode } = usePermissoes();
@@ -48,7 +48,7 @@ export function BotoesTopoNotas() {
 const notas = (q: number) => (q === 1 ? "1 nota" : `${q} notas`);
 
 /**
- * Frente F, item 2: "Mais ações" da central de notas. "Baixar as NFS-e do período" baixa um zip com o PDF e o XML de
+ * Frente F, item 2: "Mais opções" da central de notas. "Baixar as NFS-e do período" baixa um zip com o PDF e o XML de
  * cada nota de produção autorizada ou cancelada do período da tela, e um resumo.csv (lib/nfse/lote-server). O
  * contador (somente leitura) também baixa; "Dados fiscais e certificado" não aparece para ele (a tela não abre).
  */
@@ -78,8 +78,8 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
 
   return (
     <div className="shrink-0 print:hidden">
-      <MenuAcoes rotulo="Mais ações" largura="min-w-64" ocupado={baixando}
-        gatilho={<><MoreHorizontal className="w-4 h-4 max-md:rotate-90" aria-hidden /><span className="max-md:sr-only">Mais ações</span></>}
+      <MenuAcoes rotulo="Mais opções" largura="min-w-64" ocupado={baixando}
+        gatilho={<><MoreHorizontal className="w-4 h-4 max-md:rotate-90" aria-hidden /><span className="max-md:sr-only">Mais opções</span></>}
         classeGatilho={cn(BOTAO_MAIS, "max-md:w-11 max-md:justify-center max-md:px-0 max-md:border-transparent max-md:bg-transparent")} dadosGatilho={{ "data-mais-acoes-notas": "" }}>
         {(fechar) => (
           <>

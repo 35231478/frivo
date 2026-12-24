@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { camposVeiculoDespesa, textoLitros } from "@/lib/execucao/veiculo-despesa";
 
 export const CATEGORIAS_DESPESA = [
   { id: "COMBUSTIVEL", nome: "Combustível" },
@@ -91,11 +92,13 @@ const camposDespesa = {
     .refine((n) => n <= VALOR_MAX, `No máximo R$ ${VALOR_MAX.toLocaleString("pt-BR")}.`)
     .refine(temAteDuasCasas, "Use no máximo 2 casas decimais."),
   /** O dia da despesa (Brasília), "AAAA-MM-DD" */
-  data: z.string().regex(DIA, "Data inválida."),
+  data: z.string().regex(DIA, "Data inválida. Confira o dia, o mês e o ano."),
   pagamento: z.enum(["PROPRIO", "EMPRESA"], { errorMap: () => ({ message: "Diga como foi paga." }) }),
   /** Paga pela empresa: dinheiro ou cartão (o app de antes não manda: o escritório escolhe a conta na aprovação) */
   meio: z.enum(MEIOS_DESPESA).optional(),
   descricao: z.string().trim().max(DESCRICAO_MAX).optional(),
+  /** Os litros (só no combustível) e o veículo da despesa: lib/execucao/veiculo-despesa */
+  ...camposVeiculoDespesa,
   foto: z.string().min(30, "Tire a foto do cupom.").startsWith("data:image/", "Tire a foto do cupom."),
 };
 /** REEMBOLSO: a foto é obrigatória por padrão; a empresa pode liberar (política "exige foto"). O servidor confere. */
@@ -127,15 +130,15 @@ export const despesaEscritorioSchema = z.object({
   categoria: camposDespesa.categoria, valor: camposDespesa.valor, data: camposDespesa.data, pagamento: camposDespesa.pagamento,
   /** "Quem pagou: Empresa" — a conta ou o cartão que pagou (vira a sugerida na aprovação) */
   contaBancariaId: z.string().min(1).max(64).optional(),
-  descricao: camposDespesa.descricao, foto: fotoOpcional,
+  descricao: camposDespesa.descricao, foto: fotoOpcional, ...camposVeiculoDespesa,
 }).strict().refine(outrosDescrita, MSG_OUTROS);
 export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
 
 /** O escritório lança o atrasado (o app para em DIAS_MAX_ATRAS), mas não o futuro nem um dia de mais de um ano atrás (erro de digitação). */
 export const DIAS_MAX_ATRAS_ESCRITORIO = 366;
 export function dataDespesaEscritorioValida(dia: string, hoje: string): string | null {
-  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
-  if (dia > hoje) return "A data não pode ser no futuro.";
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida. Confira o dia, o mês e o ano.";
+  if (dia > hoje) return "A data não pode ser no futuro. Informe hoje ou um dia anterior.";
   const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
   if (dias > DIAS_MAX_ATRAS_ESCRITORIO) return "A data passa de um ano atrás: confira o dia.";
   return null;
@@ -155,7 +158,8 @@ export const avisoDaExclusao = (semSinal: boolean) => (semSinal ? "Exclusão gua
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
-type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null };
+type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null;
+  litros?: number | null; /** A placa */ veiculo?: string | null };
 /** D7 — a trilha da correção: o que mudou, "campo: antes → depois" (a foto, só "trocada"). Nada mudou = []. */
 export function mudancasDaDespesa(antes: CamposComparados, depois: CamposComparados, fotoTrocada = false): string[] {
   const m: string[] = [];
@@ -166,12 +170,14 @@ export function mudancasDaDespesa(antes: CamposComparados, depois: CamposCompara
   if (pa !== pd) m.push(`Pagamento: ${pa} → ${pd}`);
   const da = (antes.descricao ?? "").trim(), dd = (depois.descricao ?? "").trim();
   if (da !== dd) m.push(`Descrição: ${da ? `“${da}”` : "(sem)"} → ${dd ? `“${dd}”` : "(sem)"}`);
+  if ((antes.litros ?? null) !== (depois.litros ?? null)) m.push(`Litros: ${antes.litros ? textoLitros(antes.litros) : "(sem)"} → ${depois.litros ? textoLitros(depois.litros) : "(sem)"}`);
+  if ((antes.veiculo ?? null) !== (depois.veiculo ?? null)) m.push(`Veículo: ${antes.veiculo ?? "(sem)"} → ${depois.veiculo ?? "(sem)"}`);
   if (fotoTrocada) m.push("Foto do cupom trocada");
   return m;
 }
 /** D7 — o que a despesa excluída era (fica na trilha) */
 export function resumoDaDespesa(d: CamposComparados): string {
-  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
+  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), d.litros ? textoLitros(d.litros) : null, d.veiculo ?? null, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
 }
 /**
  * D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar).
@@ -183,8 +189,8 @@ export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio
 
 /* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
 
-export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada.";
-export const MSG_REENVIO_APROVADA = "Despesa já aprovada pelo escritório: o reenvio não é possível.";
+export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada. Atualize a tela.";
+export const MSG_REENVIO_APROVADA = "Despesa já aprovada: não precisa enviar de novo.";
 export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
 /**
  * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma
@@ -204,8 +210,8 @@ export function detalhesDoReenvio(recusa: { motivo: string | null; por: string |
 
 /** O dia da despesa vale? Não pode ser no futuro nem mais antiga que DIAS_MAX_ATRAS (dias civis em Brasília). */
 export function dataDespesaValida(dia: string, hoje: string): string | null {
-  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
-  if (dia > hoje) return "A data não pode ser no futuro.";
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida. Confira o dia, o mês e o ano.";
+  if (dia > hoje) return "A data não pode ser no futuro. Informe hoje ou um dia anterior.";
   const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
   if (dias > DIAS_MAX_ATRAS) return `Despesa com mais de ${DIAS_MAX_ATRAS} dias: fale com o escritório.`;
   return null;
@@ -298,6 +304,8 @@ export interface DespesaTela {
   /** Paga pela empresa: dinheiro ou cartão (null: do bolso, ou de antes da escolha) */
   meio?: MeioDespesa | null;
   descricao: string | null; osNumero: string | null; situacao: SituacaoDespesa; motivoRecusa: string | null;
+  /** Os litros do combustível e o veículo da despesa (`veiculo` = a placa). Ausentes: a cópia guardada é de antes */
+  litros?: number | null; veiculoId?: string | null; veiculo?: string | null;
   /** Gravada no aparelho, ainda não enviada (a foto é a local) */
   pendente?: boolean; fotoLocal?: string;
   /** O servidor recusou o envio (fica no aparelho, com o motivo, até o técnico ver na fila) */
@@ -325,7 +333,7 @@ export function resumoDespesas(l: { status: string; pagamento: string; valor: nu
 
 export const MSG_DESPESAS_DESLIGADAS = "Lançar despesas pelo app está desligado na empresa.";
 /** N2: o lançamento desligado vale também para corrigir e excluir (a lista do app fica só para leitura) */
-export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Lançar despesas pelo app está desligado na empresa: a despesa não pode ser corrigida nem excluída pelo app.";
+export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Despesas pelo app desligadas na empresa. Para corrigir ou excluir, fale com o escritório.";
 /** N2: o rótulo discreto de "Minhas despesas" com o lançamento desligado */
 export const ROTULO_DESPESAS_SO_LEITURA = "Lançamento desligado pela empresa: só leitura";
 export const MSG_SEM_COLABORADOR = "Seu usuário não está ligado a um colaborador. Fale com o escritório.";

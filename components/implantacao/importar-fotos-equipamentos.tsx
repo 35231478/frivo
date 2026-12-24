@@ -24,7 +24,7 @@ const COR: Record<SituacaoFoto, string> = {
  * analisa de novo, baixa, reduz e prende; todos vão para a mesma importação, que se desfaz na lista de importações).
  * Parar no meio guarda o que já foi feito; enviar de novo a mesma planilha não duplica (as já importadas viram "repetido").
  */
-const DICA_COMO_ENTRA = "O sistema baixa cada imagem (até 5 MB), reduz para identificação e prende no equipamento desta empresa com a mesma chave (sem diferença de hífen, espaço ou maiúscula). No máximo 5 fotos por equipamento; as que ele já tem nunca saem."
+const DICA_COMO_ENTRA = "Cada imagem tem até 5 MB e entra no equipamento com o mesmo número de série ou patrimônio. Até 5 fotos por equipamento. A nova vira a capa e as antigas continuam."
 
 export function ImportarFotosEquipamentos({ rotulo = "Importar fotos", variante = "secondary" }: { rotulo?: string; variante?: "primary" | "secondary" }) {
   const [aberto, setAberto] = useState(false);
@@ -112,9 +112,8 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
       <section className="card-padded space-y-3">
         <h2 className="card-title">1. Baixe o modelo <Dica rotulo="Como as fotos entram" texto={DICA_COMO_ENTRA} /></h2>
         <p className="text-sm text-ink-muted">
-          Uma linha por foto: <strong>numero_serie</strong> (ou <strong>patrimonio</strong>) do equipamento já cadastrado e <strong>url_foto</strong>, o link https da imagem pública.
+          Uma linha por foto: <strong>numero_serie</strong> (ou <strong>patrimonio</strong>) e <strong>url_foto</strong>, o link público da imagem.
         </p>
-        <p className="text-xs text-ink-muted">Se o equipamento já tem foto, a nova vira a capa e a antiga continua.</p>
         <div className="flex flex-wrap gap-2">
           <a href="/api/importacao/fotos-equipamentos/modelo?formato=xlsx" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="baixar-modelo-fotos">
             <Download className="w-4 h-4" /> Modelo Excel (.xlsx)
@@ -137,7 +136,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
             {arquivo && <span className="flex items-center gap-1.5 text-sm text-ink min-w-0"><FileSpreadsheet className="w-4 h-4 text-ink-muted shrink-0" /><span className="truncate">{arquivo.name}</span></span>}
             {etapa === "analisando" && <span className="flex items-center gap-1.5 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Analisando…</span>}
           </div>
-          <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV. Nada é baixado nem gravado antes da sua confirmação.</p>
+          <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV. Nada é salvo antes da confirmação.</p>
         </section>
       )}
       {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
@@ -181,7 +180,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
             {lista.length > 500 && <p className="px-3 py-2 text-xs text-ink-muted">Mostrando 500 de {lista.length} linhas.</p>}
           </div>
           <div className="px-4 py-3 border-t border-surface-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
-            <p className="text-xs text-ink-muted">Só os <strong>achados</strong> são gravados. As outras linhas ficam de fora (corrija a planilha e envie de novo, se quiser).</p>
+            <p className="text-xs text-ink-muted">Só os <strong>achados</strong> são salvos. Para as outras linhas, corrija a planilha e envie de novo.</p>
             <Button type="button" variant="primary" onClick={gravar} disabled={total === 0} data-acao="gravar-fotos">
               {total === 0 ? "Nenhuma foto para importar" : `Importar ${total} ${total === 1 ? "foto" : "fotos"}`}
             </Button>
@@ -204,7 +203,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
           {etapa === "gravando" && (
             <Button type="button" variant="secondary" size="sm" onClick={() => { parar.current = true; }} data-acao="parar-fotos">Parar depois deste lote</Button>
           )}
-          {etapa === "feito" && feitas < total && <p className="text-xs text-ink-muted">Parou antes do fim. Para continuar, envie a mesma planilha: nada é duplicado.</p>}
+          {etapa === "feito" && feitas < total && <p className="text-xs text-ink-muted">Parou antes do fim. Envie a mesma planilha para continuar: nada se repete.</p>}
           {comErro.length > 0 && (
             <ul className="text-sm border border-surface-border rounded-lg divide-y divide-surface-border max-h-56 overflow-y-auto" data-erros-fotos>
               {comErro.map((r) => (
@@ -214,7 +213,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
               ))}
             </ul>
           )}
-          {etapa === "feito" && <p className="text-xs text-ink-muted">A importação aparece na lista desta etapa, onde pode ser desfeita (tira só as fotos que ela pôs).</p>}
+          {etapa === "feito" && <p className="text-xs text-ink-muted">A importação fica na lista desta etapa, onde pode ser desfeita.</p>}
         </section>
       )}
     </div>

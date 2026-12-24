@@ -30,29 +30,35 @@ export async function itensDoOrcamento(u: Usuario, projetoId: string, planilha: 
   const orc = await orcamentoDaObra(u, projetoId);
   if (!orc) throw new ErroProjeto(null, MSG_SEM_ORCAMENTO, 404);
   const linha = { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true } as const;
+  const naProposta = { ...linha, ordem: true, pavimento: true, ambiente: true } as const;
   const produto = { select: { codigo: true, sku: true, unidade: true } } as const;
   const o = await prisma.orcamento.findUniqueOrThrow({
     where: { id: orc.id },
     select: {
       totalGeral: true,
-      servicos: { orderBy: { ordem: "asc" }, select: { ...linha, servico: { select: { codigo: true, unidade: true } } } },
-      produtos: { orderBy: { ordem: "asc" }, select: { ...linha, produtoId: true, produto } },
+      servicos: { orderBy: { ordem: "asc" }, select: { ...naProposta, servico: { select: { codigo: true, unidade: true } } } },
+      produtos: { orderBy: { ordem: "asc" }, select: { ...naProposta, produtoId: true, produto } },
       despesas: { orderBy: { ordem: "asc" }, select: linha },
       // A peça vendida à parte já está nos produtos; aqui só o que vai dentro do serviço
-      materiais: { where: { comportamento: "INCLUSO_NO_SERVICO", linhaProduto: { is: null } }, orderBy: { ordem: "asc" }, select: { descricao: true, unidade: true, quantidade: true, custoUnit: true, produtoId: true, produto } },
+      materiais: { where: { comportamento: "INCLUSO_NO_SERVICO", linhaProduto: { is: null } }, orderBy: { ordem: "asc" }, select: { descricao: true, unidade: true, quantidade: true, custoUnit: true, produtoId: true, produto, orcamentoServico: { select: { pavimento: true } } } },
     },
   });
   const base = (l: { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown }): LinhaOrcamento =>
     ({ descricao: l.descricao, quantidade: n(l.quantidade), valorUnitario: n(l.valorUnitario), valorTotal: n(l.valorTotal) });
+  const grupo = (l: { ordem: number; pavimento: string | null; ambiente: string | null }) => ({ ordem: l.ordem, pavimento: l.pavimento, ambiente: l.ambiente });
   const cod = (p: { sku: string | null; codigo: number | null } | null) => { const c = codigoDoProduto(p); return c === null ? null : String(c); };
   const ids = [...o.produtos, ...o.materiais].map((x) => x.produtoId).filter((x): x is string => !!x);
-  const custos = planilha === "CUSTO" && ids.length ? await custosAtuais(u.empresaId, ids) : {};
+  // As etapas da obra só interessam ao custo: o material do pavimento vem ligado à etapa dele
+  const [custos, etapas] = await Promise.all([
+    planilha === "CUSTO" && ids.length ? custosAtuais(u.empresaId, ids) : {},
+    planilha === "CUSTO" ? prisma.projetoEtapa.findMany({ where: { projetoId, empresaId: u.empresaId }, orderBy: { ordem: "asc" }, select: { id: true, nome: true } }) : [],
+  ]);
   const grupos = gruposDoOrcamento(planilha, {
-    servicos: o.servicos.map((s) => ({ ...base(s), codigo: s.servico?.codigo ?? null, unidade: s.servico?.unidade ?? null })),
-    produtos: o.produtos.map((p) => ({ ...base(p), codigo: cod(p.produto), unidade: p.produto?.unidade ?? null, produtoId: p.produtoId })),
+    servicos: o.servicos.map((s) => ({ ...base(s), ...grupo(s), codigo: s.servico?.codigo ?? null, unidade: s.servico?.unidade ?? null })),
+    produtos: o.produtos.map((p) => ({ ...base(p), ...grupo(p), codigo: cod(p.produto), unidade: p.produto?.unidade ?? null, produtoId: p.produtoId })),
     despesas: o.despesas.map(base),
-    materiais: o.materiais.map((m) => ({ descricao: m.descricao, unidade: m.unidade, quantidade: n(m.quantidade), custoUnit: m.custoUnit === null ? null : n(m.custoUnit), produtoId: m.produtoId, codigo: cod(m.produto) })),
-  }, custos);
+    materiais: o.materiais.map((m) => ({ descricao: m.descricao, unidade: m.unidade, quantidade: n(m.quantidade), custoUnit: m.custoUnit === null ? null : n(m.custoUnit), produtoId: m.produtoId, codigo: cod(m.produto), pavimento: m.orcamentoServico.pavimento })),
+  }, custos, etapas);
   return { codigo: orc.codigo, grupos, total: totalDosGrupos(grupos), totalOrcamento: n(o.totalGeral) };
 }
 export type ItensDoOrcamento = Awaited<ReturnType<typeof itensDoOrcamento>>;

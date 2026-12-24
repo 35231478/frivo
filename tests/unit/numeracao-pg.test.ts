@@ -130,6 +130,27 @@ describe.skipIf(!URL_PG)("Numeração de documentos (PostgreSQL real)", () => {
     expect(await prisma.$transaction((tx: any) => n.proximoNumero(tx, "e1", "contrato"))).toBe("CT-81");
   });
 
+  it("o corte pelo contador dá o mesmo próximo que varrer tudo: virada de dígitos, formato antigo, zeros à esquerda e parcela", async () => {
+    // cada caso: o contador (null = sem linha) e os números gravados; o esperado é a conta de sempre
+    const casos: [number | null, string[]][] = [
+      [null, ["PCI-7", "PCI-2025-0012"]], [100, ["PCI-7", "PCI-99", "PCI-98"]], [100, ["PCI-100"]], [100, ["PCI-1000"]], [100, ["PCI-2026-0099"]],
+      [100, ["PCI-2026-0250"]], [9, ["PCI-000150"]], [150, ["PCI-000150"]], [151, ["PCI-000150"]], [2000, ["PCI-1999", "PCI-2026-1999"]],
+      [2000, ["PCI-2026-2000"]], [50, ["PCI-abc", "OUTRO-900", "PCI-60x", "PCI-49"]], [5, ["PCI-12/3"]], [1, []], [10, ["PCI-9", "PCI-10", "PCI-11"]],
+    ];
+    for (const [contador, numeros] of casos) {
+      await prisma.pedidoCompraInterno.deleteMany({ where: { empresaId: "e2" } });
+      await prisma.numeracao.deleteMany({ where: { empresaId: "e2", tipo: "pedido_compra" } });
+      if (contador !== null) await prisma.numeracao.create({ data: { empresaId: "e2", tipo: "pedido_compra", proximo: contador } });
+      if (numeros.length) await prisma.pedidoCompraInterno.createMany({ data: numeros.map((numero) => ({ empresaId: "e2", numero, solicitanteId: "u1" })) });
+      const esperado = Math.max(contador ?? 0, (await n.maiorUsado(prisma, "e2", "pedido_compra")) + 1);
+      const saiu = await prisma.$transaction((tx: any) => n.proximoNumero(tx, "e2", "pedido_compra"));
+      expect(saiu, `${contador} ${numeros}`).toBe(`PCI-${esperado}`);
+      expect((await prisma.numeracao.findUnique({ where: { empresaId_tipo: { empresaId: "e2", tipo: "pedido_compra" } } })).proximo).toBe(esperado + 1);
+    }
+    await prisma.pedidoCompraInterno.deleteMany({ where: { empresaId: "e2" } });
+    await prisma.numeracao.deleteMany({ where: { empresaId: "e2", tipo: "pedido_compra" } });
+  });
+
   it("Configurações: GET traz cada tipo com maior usado, próximo e exemplo; PUT define o próximo; a geração seguinte usa", async () => {
     logar();
     const g = await chamar("GET");

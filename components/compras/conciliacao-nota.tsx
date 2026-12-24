@@ -105,7 +105,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   pedidos: { id: string; numero: string }[];
   /** Pedidos que combinam com a NF e por quê; `automaticoId` = o idêntico, que vincula sozinho ao lançar */
   sugestoes?: SugestaoPedidoTela[]; automaticoId?: string | null;
-  /** Financeiro › fluxo de caixa: lança e mexe no financeiro */
+  /** Fluxo de caixa ou Compras › Lançar notas de compra: lança e mexe no financeiro */
   podeLancar: boolean; motivoSemLancar?: string | null; cancelada?: boolean;
   financeiro: FinanceiroNota;
   /** Configurações › gerenciar (cadastro de produtos): define o preço de venda na linha */
@@ -160,7 +160,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   async function enviar(acao: "salvar" | "lancar") {
     setMsg(null);
     const invalido = itens.find((i) => precos[i.id] === "invalido" && escolhas[i.id]);
-    if (invalido && podePrecificar) { setMsg({ tipo: "erro", texto: `Item ${invalido.numeroItem}: preço de venda inválido — corrija ou mantenha o preço atual.` }); return; }
+    if (invalido && podePrecificar) { setMsg({ tipo: "erro", texto: `Item ${invalido.numeroItem}: preço de venda inválido. Corrija ou mantenha o preço atual.` }); return; }
     const novoSemNome = itens.find((i) => { const e = escolhas[i.id]; return e?.modo === "novo" && e.nome.trim().length < 2; });
     if (novoSemNome) { setMsg({ tipo: "erro", texto: `Item ${novoSemNome.numeroItem}: dê um nome ao produto novo.` }); return; }
     let corpoFin: Record<string, unknown> | undefined;
@@ -302,7 +302,7 @@ function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: 
     return (
       <div className="rounded-lg border border-primary-200 bg-primary-50/50 px-3 py-2 space-y-2 self-start" data-vinculo="novo">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-primary-700 flex items-center gap-1"><PackagePlus className="w-3.5 h-3.5" /> Produto novo — confira o nome</p>
+          <p className="text-xs font-semibold text-primary-700 flex items-center gap-1"><PackagePlus className="w-3.5 h-3.5" /> Produto novo: confira o nome</p>
           <button type="button" onClick={() => onChange(null)} className="text-ink-muted hover:text-ink" aria-label="Cancelar produto novo"><X className="w-4 h-4" /></button>
         </div>
         <div className="grid grid-cols-[1fr_5.5rem] gap-2">

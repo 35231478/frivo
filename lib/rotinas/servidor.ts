@@ -8,17 +8,22 @@
  *  - registrarAviso: o mesmo estado para os avisos que chegam de fora (PlugNotas, WhatsApp, Itaú).
  * Nada daqui derruba a rotina: se o registro falhar, a rotina segue (o erro vai ao console).
  */
+import { chamarContinuacao, comRelogio, filaDoDia, juntos, lerParte, MAX_PARTES_DA_ROTINA, relogioDaRodada, temTempo } from "@/lib/rotinas/tempo";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
 import { defRotina, horarioDaRotina, MOTIVO_POR_TIPO, ROTINAS, tipoDaFalha, type DefRotina, type IdRotina } from "@/lib/rotinas/catalogo";
+import { quantoFez } from "@/lib/rotinas/quanto-fez";
 
 /** Prazo da trava: maior que o maxDuration das rotas (300 s), para a rodada que morreu não travar para sempre */
 export const PRAZO_TRAVA_MS = 15 * 60 * 1000;
 /** Quantas vezes tenta, no total, quando a falha é passageira; e a espera antes de cada nova tentativa */
 export const TENTATIVAS = 3;
 const ESPERAS_MS = process.env.NODE_ENV === "test" ? [0, 0] : [2000, 6000];
+/** O erro gravado na rodada que não chegou ao fim (a seguinte fecha a linha) */
+export const ERRO_CORTADA = "A rodada parou antes do fim.";
 /** Histórico guardado na tabela de rodadas */
 export const DIAS_HISTORICO = 90;
 /** O aviso ao administrador vale por estes dias (falha mais velha sem acerto depois some do aviso, mas fica na tela do dono) */
@@ -27,8 +32,8 @@ export const DIAS_AVISO = 7;
 export type FalhaEmpresa = { empresaId: string; erro: string; tentativas: number };
 
 export interface Contexto {
-  /** O laço por empresa (ver o topo do arquivo). Devolve o resultado de cada empresa que deu certo */
-  porEmpresa<T>(empresaIds: Iterable<string>, fn: (empresaId: string) => Promise<T>): Promise<Map<string, T>>;
+  /** O laço por empresa (ver o topo do arquivo), uma de cada vez ou `juntas`. Devolve o resultado de cada empresa que deu certo */
+  porEmpresa<T>(empresaIds: Iterable<string>, fn: (empresaId: string) => Promise<T>, juntas?: number): Promise<Map<string, T>>;
   /** Marca a falha de uma empresa (para laços que já isolam a empresa por conta própria) */
   falhou(empresaId: string, erro: unknown): Promise<void>;
   /** Marca o acerto de uma empresa (limpa o aviso dela) */
@@ -126,30 +131,47 @@ export async function soAtivas(empresaIds: Iterable<string>): Promise<string[]> 
   return ids.filter((id) => set.has(id));
 }
 
+/**
+ * As ativas que não estão em somente leitura (teste vencido, fatura do Frivo em atraso, assinatura cancelada). A tela
+ * recusa toda gravação delas (lib/assinatura/bloqueio); a rotina que cria cobrança, conta, pedido ou OS, ou que manda
+ * mensagem ao cliente, também para, e retoma quando a assinatura volta. Seguem para todas as ativas: a conferência do que
+ * já saiu (boleto, NFS-e, notas recebidas), os avisos internos e os relatórios.
+ */
+export async function soEmUso(empresaIds: Iterable<string>, agora: Date = new Date()): Promise<string[]> {
+  const ids = [...new Set(empresaIds)];
+  if (!ids.length) return [];
+  const empresas = await prisma.empresa.findMany({ where: { id: { in: ids }, ativo: true }, select: { id: true, assinaturaFrivo: ASSINATURA_DA_SESSAO } });
+  const set = new Set(empresas.filter((e) => !assinaturaBloqueadaDe(e.assinaturaFrivo, agora)).map((e) => e.id));
+  return ids.filter((id) => set.has(id));
+}
+
 function criarContexto(rotina: string, agora: () => Date): Contexto {
   const falhas: FalhaEmpresa[] = [];
   const ctx: Contexto = {
     falhas,
     async falhou(empresaId, erro) {
       const msg = mensagemDoErro(erro);
+      // Vários itens da mesma empresa com erro na mesma rodada: uma falha só ("falhou 3 vezes seguidas" são três rodadas)
+      if (falhas.some((f) => f.empresaId === empresaId)) return;
       falhas.push({ empresaId, erro: msg, tentativas: (erro as { tentativas?: number })?.tentativas ?? 1 });
       await marcarFalha(rotina, empresaId, msg, agora());
     },
     async deuCerto(empresaId) {
       await marcarAcerto(rotina, empresaId, agora());
     },
-    async porEmpresa(empresaIds, fn) {
+    async porEmpresa(empresaIds, fn, juntas = 1) {
       const saida = new Map();
-      for (const empresaId of await soAtivas(empresaIds)) {
+      await juntos(await filaDoDia(await soAtivas(empresaIds)), juntas, async (empresaId) => {
         try {
           const { valor } = await comNovaTentativa(() => fn(empresaId));
           saida.set(empresaId, valor);
-          await ctx.deuCerto(empresaId);
+          // O tempo da parte acabou no meio desta empresa: ela volta na parte seguinte
+          if (temTempo()) await ctx.deuCerto(empresaId);
         } catch (e) {
           console.error(`[rotinas] ${rotina} empresa ${empresaId}`, mensagemDoErro(e));
           await ctx.falhou(empresaId, e);
         }
-      }
+      });
       return saida;
     },
   };
@@ -193,6 +215,10 @@ export async function executarRotina<T>(id: IdRotina, fn: (ctx: Contexto) => Pro
   }
   let execId: string | null = null;
   await semDerrubar("início", async () => { execId = (await prisma.rotinaExecucao.create({ data: { rotina: id, situacao: "RODANDO", iniciadaEm: inicio }, select: { id: true } })).id; });
+  // Com a trava na mão, a linha que ficou "rodando" é de uma rodada cortada no meio (limite de tempo, servidor caiu)
+  if (execId) await semDerrubar("cortadas", () => prisma.rotinaExecucao.updateMany({
+    where: { rotina: id, situacao: "RODANDO", id: { not: execId! }, iniciadaEm: { lt: inicio } }, data: { situacao: "FALHOU", erro: ERRO_CORTADA },
+  }));
   const ctx = criarContexto(id, agora);
   let saida: ResultadoRodada<T>;
   try {
@@ -216,6 +242,12 @@ export async function executarRotina<T>(id: IdRotina, fn: (ctx: Contexto) => Pro
   });
   await semDerrubar("limpeza", () => prisma.rotinaExecucao.deleteMany({ where: { iniciadaEm: { lt: new Date(fim.getTime() - DIAS_HISTORICO * 86_400_000) } } }));
   await semDerrubar("soltar", () => soltarTrava(id, dono));
+  // Alguma rotina que não rodou, parou no meio ou deu erro: avisa quem administra o Frivo (lib/rotinas/vigia). Uma vez por
+  // hora em cada instância; a rodada que falhou inteira confere sempre
+  await semDerrubar("vigia", async () => {
+    const { vezDaVigia, vigiarRotinas } = await import("@/lib/rotinas/vigia");
+    if (vezDaVigia(fim.getTime()) || saida.situacao === "FALHOU") await vigiarRotinas(fim);
+  });
   return saida;
 }
 
@@ -295,10 +327,25 @@ export function textoDoAviso(a: Pick<AvisoRotina, "nome" | "vezes" | "motivo" | 
   return `${a.nome} falhou${a.vezes > 1 ? ` ${a.vezes} vezes seguidas` : ""}. ${a.motivo} ${a.acao}`;
 }
 
-/** A rota agendada inteira: roda a rotina com registro e trava, e responde (200, ou 500 quando a rodada falhou) */
-export async function responderRotina<T extends object>(id: IdRotina, fn: (ctx: Contexto) => Promise<T>) {
-  const { NextResponse } = await import("next/server");
-  const { status, corpo } = corpoDaRodada(await executarRotina(id, fn));
+/**
+ * A rota agendada inteira: roda a rotina com registro e trava, e responde (200, ou 500 quando a rodada falhou). Com `req`,
+ * o que não coube no tempo da função continua numa parte seguinte, chamada depois da resposta (lib/rotinas/tempo).
+ */
+export async function responderRotina<T extends object>(id: IdRotina, fn: (ctx: Contexto) => Promise<T>, req?: { url: string }) {
+  const { NextResponse, after } = await import("next/server");
+  const inicio = new Date();
+  const { parte, desde } = lerParte(req?.url);
+  const relogio = relogioDaRodada(id, parte, desde);
+  const rodada = await executarRotina(id, (ctx) => comRelogio(relogio, async () => {
+    const r = await fn(ctx);
+    // A rodada foi até o fim: a empresa que tinha falhado antes e não falhou agora sai do aviso, mesmo sem nada a fazer hoje
+    if (!relogio.faltam) await semDerrubar("recuperadas", () => prisma.rotinaEstado.updateMany({
+      where: { rotina: id, falhasSeguidas: { gt: 0 }, ultimaFalhaEm: { lt: desde ?? inicio } }, data: { ultimoOkEm: new Date(), falhasSeguidas: 0 },
+    }));
+    return relogio.faltam || parte > 1 ? { ...r, parte, faltam: relogio.faltam } : r;
+  }));
+  if (req && relogio.faltam && parte < MAX_PARTES_DA_ROTINA) after(() => chamarContinuacao(ROTINAS[id].caminho, parte + 1, desde ?? inicio));
+  const { status, corpo } = corpoDaRodada(rodada);
   return NextResponse.json(corpo, { status });
 }
 
@@ -311,7 +358,10 @@ export type LinhaRotina = {
   origem: "AGENDADA" | "AVISO";
   horario: string | null;
   observacao: string | null;
-  ultima: { situacao: string; quando: Date; duracaoMs: number | null; erro: string | null } | null;
+  /** `fez`: o que a rodada fez, em uma linha (lib/rotinas/quanto-fez) */
+  ultima: { situacao: string; quando: Date; duracaoMs: number | null; erro: string | null; fez: string | null } | null;
+  /** Não rodou no horário, parou no meio ou deu erro (lib/rotinas/vigia) */
+  falta: { tipo: string; texto: string } | null;
   falhas: { empresa: string; quando: Date; erro: string; vezes: number }[];
 };
 
@@ -319,10 +369,12 @@ export type LinhaRotina = {
 export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[]> {
   const desde = new Date(agora.getTime() - DIAS_AVISO * 24 * 60 * 60 * 1000);
   const ids = Object.keys(ROTINAS) as IdRotina[];
-  const [ultimas, estados, inter, bancos, okPorRotina, semEmpresa] = await Promise.all([
+  const { rotinasComFalta } = await import("@/lib/rotinas/vigia");
+  const [faltas, ultimas, estados, inter, bancos, okPorRotina, semEmpresa] = await Promise.all([
+    rotinasComFalta(agora).catch(() => []),
     Promise.all(ids.map((id) => prisma.rotinaExecucao.findFirst({
       where: { rotina: id, empresaId: null, origem: { not: "AVISO" } }, orderBy: { iniciadaEm: "desc" },
-      select: { situacao: true, iniciadaEm: true, duracaoMs: true, erro: true },
+      select: { situacao: true, iniciadaEm: true, duracaoMs: true, erro: true, resumo: true },
     }).catch(() => null))),
     prisma.rotinaEstado.findMany({
       where: { ultimaFalhaEm: { gte: desde } }, orderBy: { ultimaFalhaEm: "desc" }, take: 500,
@@ -353,11 +405,12 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
   return ids.map((id, i) => {
     const def = ROTINAS[id] as DefRotina;
     const u = ultimas[i];
+    const falta = faltas.find((f) => f.id === id);
     let falhas = estados
       .filter((e) => e.rotina === id && e.ultimaFalhaEm && (!e.ultimoOkEm || e.ultimoOkEm < e.ultimaFalhaEm))
       .map((e) => ({ empresa: nome(e.empresaId), quando: e.ultimaFalhaEm as Date, erro: e.ultimoErro ?? "", vezes: e.falhasSeguidas }));
     falhas = falhas.concat(semEmpresa.filter((x) => x.rotina === id).map((x) => ({ empresa: "Sem empresa", quando: x.iniciadaEm, erro: x.erro ?? "", vezes: 1 })));
-    // O caminho do Inter não grava no registro: o estado vem da integração (só leitura)
+    // O aviso do Inter não grava no registro e cada banco guarda a própria situação: vem da integração (só leitura)
     if (id === "aviso-inter" || id === "conferir-boletos") {
       falhas = falhas.concat(inter.filter((x) => x.ultimoErroEm && (!x.ultimoAvisoEm || x.ultimoAvisoEm < x.ultimoErroEm))
         .map((x) => ({ empresa: `${nome(x.empresaId)} (Inter)`, quando: x.ultimoErroEm as Date, erro: x.ultimoErro ?? "", vezes: 1 })));
@@ -365,10 +418,13 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
         falhas = falhas.concat(bancos.map((x) => ({ empresa: `${nome(x.empresaId)} (Itaú)`, quando: x.ultimoErroEm as Date, erro: x.ultimoErro ?? "", vezes: 1 })));
       }
     }
+    // A rodada que caiu inteira não tem empresa: sem esta linha, a tela dizia "Com falha" ao lado de "Nenhuma falha"
+    if (u?.situacao === "FALHOU" && u.iniciadaEm >= desde && !falhas.length) falhas = [{ empresa: "Rodada inteira", quando: u.iniciadaEm, erro: "", vezes: 1 }];
     return {
       id, nome: def.nome, origem: def.origem, horario: horarioDaRotina(def), observacao: def.observacao ?? null,
-      ultima: u ? { situacao: u.situacao, quando: u.iniciadaEm, duracaoMs: u.duracaoMs, erro: u.erro }
-        : def.origem === "AVISO" && okDe.get(id) ? { situacao: "OK", quando: okDe.get(id) as Date, duracaoMs: null, erro: null } : null,
+      falta: falta ? { tipo: falta.tipo, texto: falta.texto } : null,
+      ultima: u ? { situacao: falta?.tipo === "INTERROMPIDA" && u.situacao === "RODANDO" ? "INTERROMPIDA" : u.situacao, quando: u.iniciadaEm, duracaoMs: u.duracaoMs, erro: u.erro, fez: quantoFez(id, u.resumo) }
+        : def.origem === "AVISO" && okDe.get(id) ? { situacao: "OK", quando: okDe.get(id) as Date, duracaoMs: null, erro: null, fez: null } : null,
       falhas,
     };
   });

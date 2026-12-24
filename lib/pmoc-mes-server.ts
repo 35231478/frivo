@@ -11,6 +11,7 @@ import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { horaDeMinutos } from "@/lib/atendimento/prazo";
 import { avisarClienteRemarcacao } from "@/lib/despacho/aviso-cliente-server";
 import { moverAtividade } from "@/lib/despacho/mover-server";
+import { comEscopo } from "@/lib/escopo/proprios";
 import { horaBR } from "@/lib/fuso";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
@@ -32,7 +33,15 @@ import { plural } from "@/lib/texto/plural";
 
 type Tx = Prisma.TransactionClient;
 const travar = (tx: Tx, pmocId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${pmocId}`}))`;
-export interface AtorDoMes { empresaId: string; usuarioId: string; podeCancelarOs: boolean }
+/** `escopoOrdens`: "Ver só os próprios" em OS (lib/escopo/proprios › filtroOrdens); vazio = todas */
+export interface AtorDoMes { empresaId: string; usuarioId: string; podeCancelarOs: boolean; escopoOrdens?: Prisma.OrdemServicoWhereInput }
+
+/** Só as visitas cujas OS a pessoa alcança: o plano não é atalho para mudar a OS que ela não abre */
+async function doEscopo<V extends { osId: string }>(empresaId: string, visitas: V[], escopo?: Prisma.OrdemServicoWhereInput): Promise<V[]> {
+  if (!escopo || !Object.keys(escopo).length || !visitas.length) return visitas;
+  const minhas = new Set((await prisma.ordemServico.findMany({ where: comEscopo<Prisma.OrdemServicoWhereInput>({ empresaId, id: { in: visitas.map((v) => v.osId) } }, escopo), select: { id: true } })).map((o) => o.id));
+  return visitas.filter((v) => minhas.has(v.osId));
+}
 
 /** O plano e os outros planos publicados e ativos do mesmo cliente (null = não existe nesta empresa) */
 async function planosDoCliente(pmocId: string, empresaId: string): Promise<PlanoCarregado[] | null> {
@@ -45,12 +54,12 @@ async function planosDoCliente(pmocId: string, empresaId: string): Promise<Plano
 }
 
 /** As visitas sem fazer do cliente, com o que a tela mostra */
-export async function lerMeses(pmocId: string, empresaId: string, agora = new Date()): Promise<VisitaNaTela[] | null> {
+export async function lerMeses(pmocId: string, empresaId: string, escopoOrdens?: Prisma.OrdemServicoWhereInput, agora = new Date()): Promise<VisitaNaTela[] | null> {
   const planos = await planosDoCliente(pmocId, empresaId);
   if (!planos) return null;
   const hoje = hojeISO(agora), plano = new Map(planos.map((c) => [c.id, c]));
   const servico = new Map(planos.flatMap((c) => c.linhas.map((l) => [l.id, l.tipoOs.nome] as const)));
-  const visitas = planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hoje)).sort(porMesEDia);
+  const visitas = await doEscopo(empresaId, planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hoje)).sort(porMesEDia), escopoOrdens);
   const [ordens, equipamentos] = await Promise.all([
     prisma.ordemServico.findMany({
       where: { id: { in: visitas.map((v) => v.osId) }, empresaId },
@@ -88,7 +97,7 @@ export async function remarcarMes(pmocId: string, ator: AtorDoMes, d: Pedido<"re
   if (d.visitas.some((v) => v.dia < hoje)) return recusa(400, "Escolha hoje ou um dia à frente.");
   const planos = await planosDoCliente(pmocId, ator.empresaId);
   if (!planos) return NAO_EXISTE;
-  const daqui = new Map(planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hoje)).map((v) => [v.osId, v]));
+  const daqui = new Map((await doEscopo(ator.empresaId, planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hoje)), ator.escopoOrdens)).map((v) => [v.osId, v]));
   const horaPadrao = await horaPadraoDaEmpresa(ator.empresaId);
   const resultados: ResultadoDaVisita[] = [], feitas: VisitaDoMes[] = [], para = new Map<string, string>(), avisar: { r: ResultadoDaVisita; quando: Date }[] = [];
   for (const { osId, dia } of d.visitas) {
@@ -111,7 +120,7 @@ export async function justificarMes(pmocId: string, ator: AtorDoMes, d: Pedido<"
   if (d.cancelar && !ator.podeCancelarOs) return recusa(403, "Cancelar OS exige a permissão Ordens de serviço › Excluir.");
   const planos = await planosDoCliente(pmocId, ator.empresaId);
   if (!planos) return NAO_EXISTE;
-  const daqui = new Map(planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hojeISO(agora))).map((v) => [v.osId, v]));
+  const daqui = new Map((await doEscopo(ator.empresaId, planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hojeISO(agora))), ator.escopoOrdens)).map((v) => [v.osId, v]));
   const j = { motivo: d.motivo, observacao: d.observacao }, porque = [d.motivo, d.observacao].filter(Boolean).join(": ");
   const resultados: ResultadoDaVisita[] = [], feitas: VisitaDoMes[] = [], avisos: (() => Promise<unknown>)[] = [];
   for (const osId of new Set(d.osIds)) {
@@ -144,7 +153,7 @@ export async function justificarMes(pmocId: string, ator: AtorDoMes, d: Pedido<"
 export async function retirarJustificativa(pmocId: string, ator: AtorDoMes, d: Pedido<"retirar">, agora = new Date()): Promise<RespostaDoMes> {
   const planos = await planosDoCliente(pmocId, ator.empresaId);
   if (!planos) return NAO_EXISTE;
-  const v = planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hojeISO(agora))).find((x) => x.osId === d.osId);
+  const [v] = await doEscopo(ator.empresaId, planos.flatMap((c) => visitasSemFazer(c.id, c.estado, hojeISO(agora))).filter((x) => x.osId === d.osId), ator.escopoOrdens);
   if (!v?.justificativa) return recusa(409, "Esta visita não tem justificativa.");
   await anotarPorMes(ator, [v], ACAO_RETIROU_JUSTIFICATIVA, (titulo) => detalheDaJustificativa(titulo, [v.numero], null));
   await prisma.osHistorico.create({ data: { ordemServicoId: v.osId, usuarioId: ator.usuarioId, acao: "Visita não feita: justificativa retirada", detalhes: v.justificativa.motivo } });
@@ -162,7 +171,7 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
   const planos = await planosDoCliente(pmocId, ator.empresaId);
   if (!planos) return NAO_EXISTE;
   const dono = planos.find((c) => c.estado.execucoes.some((x) => x.os?.id === d.osId));
-  if (!dono) return recusa(404, SEM_VISITA);
+  if (!dono || !(await doEscopo(ator.empresaId, [{ osId: d.osId }], ator.escopoOrdens)).length) return recusa(404, SEM_VISITA);
   const avisos: (() => Promise<unknown>)[] = [];
   const feito = await prisma.$transaction(async (tx) => {
     await travar(tx, dono.id);

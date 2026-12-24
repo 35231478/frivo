@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, Loader2, MoreVertical } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { posicaoFlutuante, rolagemMoveAncora, type PosicaoFlutuante } from "@/lib/ui/flutuante";
@@ -40,7 +41,7 @@ const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounde
  * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
  * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho, desabilitado, motivo, semIcones = false }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais opções", gatilho, classeGatilho, dadosGatilho, desabilitado, motivo, semIcones = false }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;
@@ -84,6 +85,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
     return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
+  useMenuTeclado(menu, botao, aberto && !!pos, fechar);
   // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
   // captura da janela, antes de todos: fecha SÓ o menu (a gaveta, a janela e o painel da OS de trás ficam abertos,
   // e o foco volta ao ⋮). Com uma dica (ⓘ) aberta por cima, o 1º Esc é dela (components/ui/dica)

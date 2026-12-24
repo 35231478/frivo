@@ -20,8 +20,8 @@ describe("C2/C3 — o servidor respondeu com erro: o motivo dele, não 'Sem sina
   it("motivoDaRespostaLista: o `erro` (ou `error`) do servidor; sem corpo, o código", async () => {
     expect(await motivoDaRespostaLista(resposta(403, { erro: "Você não está mais nesta equipe." }))).toBe("Você não está mais nesta equipe.");
     expect(await motivoDaRespostaLista(resposta(400, { error: "Pedido inválido. Atualize a página e tente de novo." }))).toBe("Pedido inválido. Atualize a página e tente de novo.");
-    expect(await motivoDaRespostaLista(resposta(500, undefined))).toBe("O servidor não respondeu (erro 500).");
-    expect(await motivoDaRespostaLista(resposta(502, { erro: "  " }))).toBe("O servidor não respondeu (erro 502).");
+    expect(await motivoDaRespostaLista(resposta(500, undefined))).toBe("Sem resposta do escritório.");
+    expect(await motivoDaRespostaLista(resposta(502, { erro: "  " }))).toBe("Sem resposta do escritório.");
   });
 
   it("Chat (C3): com o motivo do servidor, o aviso diz o motivo (e que mostra a conversa guardada); 'Sem sinal' só sem sinal", () => {
@@ -31,21 +31,21 @@ describe("C2/C3 — o servidor respondeu com erro: o motivo dele, não 'Sem sina
     expect(recusa).toContain("Você não está mais nesta equipe.");
     expect(recusa).toContain("Mostrando a conversa da última sincronização");
     expect(recusa).not.toMatch(/sem sinal/i);
-    expect(textoDaCarga({ dados: null, baixadoEm: null, erro: "O servidor não respondeu (erro 500)." }, false))
-      .toBe("O servidor não respondeu (erro 500). Toque em Atualizar para tentar de novo.");
+    expect(textoDaCarga({ dados: null, baixadoEm: null, erro: "Sem resposta do escritório." }, false))
+      .toBe("Sem resposta do escritório. Toque em Atualizar para tentar de novo.");
     // sem sinal de verdade: como antes
     expect(textoDaCarga(guardada, true)).toMatch(/^Sem sinal: conversa da última sincronização \(às \d{2}:\d{2}\)\.$/);
     expect(textoDaCarga({ dados: null, baixadoEm: null }, true)).toBe(MSG_CONVERSA_SEM_SINAL);
   });
 
   it("Meu dia (C2): sem nada guardado — com o motivo do servidor, ele; sem sinal, o texto de sempre; com sinal e sem motivo, nunca 'Sem sinal'", () => {
-    expect(textoSemDadosDoDia("O servidor não respondeu (erro 500).", false)).toEqual({ causa: "erro", titulo: "Não foi possível baixar o seu dia", texto: "O servidor não respondeu (erro 500). Toque em Tentar de novo." });
+    expect(textoSemDadosDoDia("Sem resposta do escritório.", false)).toEqual({ causa: "erro", titulo: "Não foi possível baixar o seu dia", texto: "Sem resposta do escritório. Toque em Tentar de novo." });
     expect(textoSemDadosDoDia(undefined, true)).toEqual({ causa: "sem-sinal", titulo: "Sem sinal e nada guardado ainda", texto: "Abra o app com internet uma vez para baixar o seu dia." });
     const comSinal = textoSemDadosDoDia(undefined, false);
     expect(comSinal.causa).toBe("erro");
     expect(`${comSinal.titulo} ${comSinal.texto}`).not.toMatch(/sem sinal/i);
     // A Agenda usa o mesmo cartão (A9): a mesma regra, com o nome dela
-    expect(textoSemDadosDoDia("O servidor não respondeu (erro 502).", false, "a sua agenda").titulo).toBe("Não foi possível baixar a sua agenda");
+    expect(textoSemDadosDoDia("Sem resposta do escritório.", false, "a sua agenda").titulo).toBe("Não foi possível baixar a sua agenda");
     expect(textoSemDadosDoDia(undefined, true, "a sua agenda").texto).toBe("Abra o app com internet uma vez para baixar a sua agenda.");
   });
 });

@@ -18,6 +18,10 @@ import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 /**
  * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
@@ -109,7 +113,7 @@ export async function GET(req: NextRequest) {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   await registrarExportacao(session.user!, "Contas a receber", { linhas: contas.length, formato: "csv" });
-  return new NextResponse("﻿" + csv, {
+  return new NextResponse(corpoDoTexto("﻿" + csv), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

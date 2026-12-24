@@ -227,7 +227,7 @@ describe.skipIf(!URL_PG)("PMOC — renovação anual (PostgreSQL real)", () => {
     const doAntigo = await historicoDaTela(id);
     expect(doAntigo[0]).toMatchObject({
       acao: "Renovação gerada: PMOC 2028 — Hospital", usuario: "Ana Souza", plano: { id: novoId, nome: "PMOC 2028 — Hospital" },
-      detalhes: "Nova vigência: 12/11/2027 a 11/11/2028. O plano novo nasce em rascunho.",
+      detalhes: "Nova vigência: 12/11/2027 a 11/11/2028. O plano novo fica em rascunho.",
     });
     // as linhas comuns continuam sem link
     expect(doAntigo.slice(1).map((h) => [h.acao, h.detalhes, h.plano])).toEqual([["Documento enviado por WhatsApp", "Maria · (11) 97777-1234", null], ["Plano publicado", null, null]]);

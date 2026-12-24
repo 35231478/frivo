@@ -29,10 +29,10 @@ export function resultadoEmail(d: RespostaEnvio): { tipo: "ok" | "erro"; msg: st
   if (d.emailEnviado) return { tipo: "ok", msg: `E-mail enviado para ${d.para}.`, abrirMailto: false };
   if (d.erroEmail) return { tipo: "erro", msg: `${d.erroEmail}${d.mailtoUrl ? " Abrimos o seu e-mail para enviar manualmente." : ""}`, abrirMailto: !!d.mailtoUrl };
   if (!d.mailtoUrl) return { tipo: "erro", msg: "Cliente sem e-mail cadastrado (nem no contato A/C).", abrirMailto: false };
-  return { tipo: "ok", msg: "E-mail da empresa não configurado: abrimos o seu e-mail com a proposta.", abrirMailto: true };
+  return { tipo: "ok", msg: "E-mail da empresa não configurado: a proposta abre no e-mail deste computador.", abrirMailto: true };
 }
 
-export const SEM_WHATSAPP = "Cliente sem telefone/WhatsApp cadastrado (nem no contato A/C).";
+export const SEM_WHATSAPP = "Cliente sem telefone nem WhatsApp. Complete o cadastro.";
 
 /**
  * Abre a aba do WhatsApp JÁ no clique (antes de esperar o servidor), senão o navegador bloqueia o

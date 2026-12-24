@@ -2,7 +2,7 @@
 
 /**
  * A MOLDURA da tela da OS no app do técnico: o topo enxuto, a faixa de aviso (uma só), o rodapé com UM botão
- * principal (muda conforme o momento) e o menu "Mais ações". O corpo (equipamentos, materiais, fotos, extras)
+ * principal (muda conforme o momento) e o menu "Mais opções". O corpo (equipamentos, materiais, fotos, extras)
  * fica entre eles. As regras do botão e da faixa estão em lib/tecnico/acao-os.
  */
 import { useEffect, useState } from "react";
@@ -27,6 +27,7 @@ import { localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { PerguntarDaOs } from "@/components/tecnico/perguntar";
 import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -103,7 +104,7 @@ export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", 
 export function TopoOs({ r, x, agora, previa, acoes }: {
   /** `registrar` ficou sem uso no topo (P-09: o "Comentários" abre o Chat, que grava pela fila dele) */
   r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar?: Registrar; previa: boolean;
-  /** A18: a câmera rápida e o "Mais ações" na barra fina (o rodapé fica com o botão principal na largura toda) */
+  /** A18: a câmera rápida e o "Mais opções" na barra fina (o rodapé fica com o botão principal na largura toda) */
   acoes?: React.ReactNode;
 }) {
   const { config } = useTecnico();
@@ -386,12 +387,12 @@ export function PartesDoEquipamento({ l, semBloco, classeTag, qr }: { l: LinhaEq
 }
 
 /**
- * A18: a câmera rápida e o "Mais ações" (⋯) na barra fina da OS, ao lado do chat — o rodapé fica só com o botão
- * principal, na largura toda. A folha do "Mais ações" vai para o `body` (fora do cabeçalho fixo, como antes fora do
+ * A18: a câmera rápida e o "Mais opções" (⋯) na barra fina da OS, ao lado do chat — o rodapé fica só com o botão
+ * principal, na largura toda. A folha do "Mais opções" vai para o `body` (fora do cabeçalho fixo, como antes fora do
  * rodapé — B1, auditoria 05/12: os modais que ela abre, Pausar e despesa, não ficam presos).
  */
 export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
-  /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
+  /** Conteúdo do "Mais opções"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
   /** A câmera rápida; ausente = sem câmera (antes de chegar, OS encerrada) */ camera?: () => void;
   /**
    * T2 (20): na aba Fotos, a mesma câmera tira as fotos gerais da OS (um botão de câmera só na tela); no limite fica
@@ -415,13 +416,13 @@ export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
         </button>
       )}
       {menu && (
-        <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" title="Mais ações" data-mais-acoes className={cn(ICONE_BARRA, rotulos && COM_ROTULO, "text-ink")}>
+        <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais opções" title="Mais opções" data-mais-acoes className={cn(ICONE_BARRA, rotulos && COM_ROTULO, "text-ink")}>
           <MoreHorizontal className="w-6 h-6" aria-hidden />
           <RotuloDaBarra texto="Mais" />
         </button>
       )}
       {maisAberto && menu && typeof document !== "undefined" && createPortal(
-        <Modal aberto folha titulo="Mais ações" onFechar={fechar}>
+        <Modal aberto folha titulo="Mais opções" onFechar={fechar}>
           <div className={LISTA_MENU_OS} data-menu-os>{menu(fechar)}</div>
         </Modal>,
         document.body,
@@ -493,7 +494,7 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
 }
 
 /**
- * Uma linha do menu "Mais ações": alvo grande, ícone à esquerda. g2-28: linha de lista simples (a caixa com divisórias
+ * Uma linha do menu "Mais opções": alvo grande, ícone à esquerda. g2-28: linha de lista simples (a caixa com divisórias
  * é a LISTA_MENU_OS), não um cartão com borda por item
  */
 export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-none border-0 bg-white px-4 py-3 text-base font-semibold text-ink inline-flex items-center justify-start gap-3 active:bg-surface-alt touch-target";
@@ -501,7 +502,7 @@ export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-none border-0 bg-white 
 export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white overflow-hidden divide-y divide-surface-border [&>*]:w-full";
 
 /**
- * O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
+ * O conteúdo do "Mais opções": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
  * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
  * algo faltando, ele abre a folha "Antes de concluir" (P-07, components/tecnico/faltam-ao-concluir).
  */
@@ -515,6 +516,7 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false, p
     <>
       {pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      <PerguntarDaOs atividadeId={x.atividade.id} className={ITEM_MENU_OS} aoFechar={fechar} />
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
       {concluir && (
         <button type="button" onClick={() => { fechar(); concluir(); }} data-concluir-atividade data-ultimo-do-menu className={ITEM_MENU_OS}>

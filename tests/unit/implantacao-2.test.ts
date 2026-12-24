@@ -87,7 +87,7 @@ describe("equipamentos (motor)", () => {
     expect(linha({ cnpj_cpf: CNPJ, unidade: "Filial", marca: "LG", modelo: "S4" })).toMatchObject({ ok: false, erros: [expect.stringMatching(/unidade: “Filial” não existe neste cliente/)] });
     // cliente sem principal
     expect(E.validar(Object.fromEntries(COLS.map((k) => [k, ({ cnpj_cpf: CNPJ2, marca: "LG", modelo: "S4" } as any)[k] ?? null])), ctx()))
-      .toMatchObject({ ok: false, erros: [expect.stringMatching(/não tem unidade principal/)] });
+      .toMatchObject({ ok: false, erros: [expect.stringMatching(/não tem local principal/)] });
   });
 
   it("chaves: id → série → TAG; série repetida sem id = erro; com id, a repetida não é chave; série de outro cliente = erro com o valor digitado", () => {
@@ -105,7 +105,7 @@ describe("equipamentos (motor)", () => {
     expect(r.dados).toMatchObject({ semChave: true, tipoRef: "e:PISO_TETO", capacidade: "5 TR" });
     expect(r.avisos).toEqual([
       "Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento.",
-      "Possível duplicado — já cadastrado nesta unidade: Midea MPT-60 5 TR (Auditório), sem série.",
+      "Possível repetido, já cadastrado neste local: Midea MPT-60 5 TR (Auditório), sem série.",
     ]);
     expect((linha({ cnpj_cpf: CNPJ, marca: "LG", modelo: "S4", numero_serie: "N9" }) as any).avisos).toEqual(["tipo vazio: se o equipamento for novo, entra como “Outro”."]);
     expect((linha({ cnpj_cpf: CNPJ, marca: "LG", modelo: "S4", numero_serie: "N9", tipo: "split" }) as any).avisos).toEqual([]);
@@ -116,7 +116,7 @@ describe("equipamentos (motor)", () => {
     const cab = ["cnpj_cpf", "tipo", "marca", "modelo", "capacidade", "numero_serie"];
     const a = analisar([cab, [CNPJ, "split", "LG", "S4", "9000", ""], [CNPJ, "split", "lg", "s4", "9.000 btu", ""], [CNPJ, "split", "LG", "S4", "9000", "SER-1"], [CNPJ, "split", "LG", "S4", "", ""]], E, ctx());
     expect(a.resumo).toMatchObject({ criar: 4, erros: 0, avisos: 3 });
-    expect(a.linhas[1].avisos).toContain("Igual à linha 2 (mesmo cliente, unidade, marca, modelo e capacidade): confira se não é o mesmo equipamento.");
+    expect(a.linhas[1].avisos).toContain("Igual à linha 2 (mesmo cliente, local, marca, modelo e capacidade): confira se não é o mesmo equipamento.");
     expect(a.linhas[2].avisos).toBeUndefined();
     expect(a.linhas[3].avisos).toEqual(["Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento."]);
   });
@@ -188,7 +188,7 @@ describe("tela: equipamentos", () => {
     await clicar("[data-filtro='aviso']");
     expect($$("[data-linha-status]").length).toBe(1);
     await clicar("[data-acao='confirmar-importacao']");
-    expect($("[data-avisos-resultado]")!.textContent).toMatch(/1 linha gravada com aviso — revise:.*linha 2 \(LG S4\): Sem nº de série/);
+    expect($("[data-avisos-resultado]")!.textContent).toMatch(/1 linha gravada com aviso\. Revise:.*linha 2 \(LG S4\): Sem nº de série/);
     await clicar("[data-acao='baixar-avisos']");
     const pedido = enviados.find((e) => e.url.endsWith("/erros"))!;
     expect(JSON.parse(String(pedido.body))).toEqual({ tipo: "avisos", erros: [{ linha: 2, erros: [AVISO], valores: { marca: "LG" } }] });

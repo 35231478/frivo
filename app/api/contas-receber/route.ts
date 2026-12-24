@@ -19,6 +19,7 @@ import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 const schema = z.object({
   /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
@@ -70,6 +71,17 @@ async function lancar(req: NextRequest) {
   return comDocumento(req, "RECEITA", guard.session.user, () => criarConta(req, guard));
 }
 
+/** A categoria, o centro e a conta bancária (ou o rateio) são da empresa e estão ativos? Lança a recusa de cada um */
+async function conferirReferencias(empresaId: string, d: z.infer<typeof schema>) {
+  const rateio: RateioConferido | null = d.rateio ? await conferirRateio(empresaId, d.valor, d.rateio) : null;
+  const [categoria, centro, contaBancaria] = await Promise.all([
+    rateio ? { categoriaId: rateio.categoriaId, nome: rateio.categoria } : categoriaParaGravar(d.categoriaId, empresaId, null, "RECEITA"),
+    rateio ? { centroCustoId: rateio.centroCustoId } : centroCustoParaGravar(d.centroCustoId, empresaId),
+    contaBancariaParaGravar(d.contaBancariaId, empresaId),
+  ]);
+  return { rateio, categoria, centro, contaBancaria };
+}
+
 async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
@@ -90,9 +102,11 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
-  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Cliente é obrigatório");
+  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Escolha o cliente.");
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
+  // As outras conferências (só leitura) saem junto com a do cliente; o que elas recusarem é respondido depois da dele
+  const referencias = conferirReferencias(empresaId, d).then((ok) => ({ ok }), (erro: unknown) => ({ erro }));
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
   let cliente = !d.clienteId ? null : escolha.paraConferir || !escolha.marca
@@ -100,24 +114,13 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
     : { cpfCnpj: null };
   if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
-  let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
-  let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
-  let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
-  let rateio: RateioConferido | null = null;
-  try {
-    if (d.rateio) {
-      rateio = await conferirRateio(empresaId, d.valor, d.rateio);
-      categoria = { categoriaId: rateio.categoriaId, nome: rateio.categoria };
-      centro = { centroCustoId: rateio.centroCustoId };
-    } else {
-      categoria = await categoriaParaGravar(d.categoriaId, empresaId, null, "RECEITA");
-      centro = await centroCustoParaGravar(d.centroCustoId, empresaId);
-    }
-    contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId);
-  } catch (e) {
+  const conferidas = await referencias;
+  if ("erro" in conferidas) {
+    const e = conferidas.erro;
     if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
   }
+  const { rateio, categoria, centro, contaBancaria } = conferidas.ok;
   // Tudo conferido: o cadastro ganha a etiqueta Cliente (com a linha no Histórico) e a conta grava o cliente dele
   if (escolha.marca) {
     const g = await escolha.gravar();
@@ -138,9 +141,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   });
   /** O mesmo aviso ao cliente do Informar recebimento */
   const avisarRecebida = async (contaId: string) => {
-    if (!d.baixaEm) return;
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    await enviarConfirmacaoPagamento(contaId).catch(() => {});
+    if (d.baixaEm) await confirmarQuitadas([contaId]);
   };
 
   if (regra) {

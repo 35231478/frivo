@@ -12,6 +12,7 @@ import {
   type DadosDoColaborador,
 } from "@/lib/reembolso/pagamento";
 import { dentroDaJornada, distanciaAteOs, momentoNaAtividade, semSinalDeAtencao, sinaisDaDespesa, textoMomento, type EntradaSinais } from "@/lib/reembolso/sinais";
+import { vencimentoDoItem } from "@/lib/folha/financeiro";
 import { montarPermissoes, pode } from "@/lib/permissoes";
 
 const cfg = (j: Record<string, unknown> = {}) => lerReembolsoConfig(j);
@@ -60,6 +61,23 @@ describe("o dia do reembolso", () => {
     // virada do ano
     expect(diaDoReembolso(c, "2026-12-30")).toBe("2027-01-07"); // 1º/01 é sexta: o 5º dia útil é 07/01 (feriado não entra, como nas comissões)
   });
+  it("com a Folha no financeiro configurada, vale o dia do salário dela, com sábado, feriado e mês trabalhado; o dia próprio não conta", () => {
+    const cfg = { ...REEMBOLSO_PADRAO, salario: { tipo: "DIA_FIXO" as const, dia: 25 } };
+    const quinto = { mes: "SEGUINTE" as const, tipo: "UTIL" as const, dia: 5 };
+    // 5/12/2026 é sábado: conta no prazo do salário e o banco antecipa para a sexta
+    expect(diaDoReembolso(cfg, "2026-11-20", quinto)).toBe("2026-12-04");
+    expect(diaDoReembolso(cfg, "2026-11-20", quinto)).toBe(vencimentoDoItem("2026-11", quinto));
+    // a menos de 3 dias do pagamento, vai para o mês seguinte
+    expect(diaDoReembolso(cfg, "2026-12-03", quinto)).toBe(vencimentoDoItem("2026-12", quinto));
+    // salário pago no próprio mês trabalhado
+    const noMes = { mes: "MESMO" as const, tipo: "DIA" as const, dia: 30 };
+    expect(diaDoReembolso(cfg, "2026-11-20", noMes)).toBe("2026-11-30");
+    expect(diaDoReembolso(cfg, "2026-11-29", noMes)).toBe("2026-12-30");
+    expect(descricaoQuando(cfg, quinto)).toBe("Junto com o salário: 5º dia útil do mês seguinte");
+    // sem a folha, segue o dia informado
+    expect(diaDoReembolso(cfg, "2026-11-20", null)).toBe("2026-11-25");
+  });
+
   it("dia da semana: o próximo, respeitando a antecedência", () => {
     const c = cfg({ quando: "DIA_SEMANA", diaSemana: 5, antecedenciaDias: 0 }); // sexta
     expect(diaDoReembolso(c, "2026-11-25")).toBe("2026-11-27"); // qua → sex
@@ -129,12 +147,12 @@ describe("os dados de pagamento", () => {
     expect(erro({ pixTipo: "CPF", pixChave: "529.982.247-25" })).toEqual([]);
     expect(erro({ pixTipo: "CPF" })).toEqual(["pixChave: Informe a chave PIX."]);
     expect(erro({ pixChave: "x@y.com" })).toEqual(["pixTipo: Escolha o tipo da chave."]);
-    expect(erro({ pixTipo: "CPF", pixChave: "123" })).toEqual(["pixChave: CPF inválido."]);
+    expect(erro({ pixTipo: "CPF", pixChave: "123" })).toEqual(["pixChave: CPF inválido: confira os dígitos."]);
     expect(erro({ banco: "341" })).toEqual(["agencia: Banco, agência e conta vão juntos.", "conta: Banco, agência e conta vão juntos."]);
     expect(erro({ banco: "341", agencia: "1234", conta: "12345-6", contaTipo: "CORRENTE" })).toEqual([]);
     expect(erro({ banco: "341", agencia: "12a", conta: "12345-6" })[0]).toMatch(/^agencia/);
     expect(erro({ titularNome: "Pai" })).toEqual(["titularDocumento: O titular vai com o nome e o CPF/CNPJ."]);
-    expect(erro({ titularNome: "Pai", titularDocumento: "123" })).toEqual(["titularDocumento: CPF ou CNPJ do titular inválido."]);
+    expect(erro({ titularNome: "Pai", titularDocumento: "123" })).toEqual(["titularDocumento: CPF ou CNPJ do titular inválido: confira os dígitos."]);
   });
   it("o destino: PIX primeiro (o padrão), a conta sem PIX; a transferência primeiro quando a empresa prefere; sem nada = null", () => {
     expect(destinoDoColaborador(colab())).toBeNull();

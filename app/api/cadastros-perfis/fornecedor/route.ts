@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
-    return NextResponse.json({ erro: "Sem permissão para cadastrar fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para cadastrar fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const r = await dadosFornecedorAvulso(u.empresaId, await req.json().catch(() => null));
   if ("resposta" in r) return r.resposta;
   const criado = await prisma.$transaction(async (tx) => {

@@ -159,7 +159,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     const temAlgo = podeVerDetalhe || podePadrao || podeEditar;
     if (!temAlgo) return null;
     return (
-      <MenuAcoes rotulo={`Mais ações de ${c.nome}`} dadosGatilho={{ "data-mais-acoes-conta": c.id }}>
+      <MenuAcoes rotulo={`Mais opções de ${c.nome}`} dadosGatilho={{ "data-mais-acoes-conta": c.id }}>
         {(fechar) => (
           <>
             {podeVerDetalhe && (

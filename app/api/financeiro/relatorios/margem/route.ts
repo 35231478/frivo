@@ -9,6 +9,9 @@ import { podeVerFolha } from "@/lib/financeiro/sigilo-folha";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da Margem de lucro (lib/financeiro/margem.ts): a tabela da visão e o mês a mês, em PDF (abre
  * no navegador), planilha ou CSV, com o período, a visão e o item da tela. A permissão é a da tela (por técnico, também

@@ -6,6 +6,7 @@ import { validadePadrao } from "@/lib/orcamentos/calculo";
 import { diasValidadeValidos } from "@/lib/orcamentos/proposta";
 import { opcoesDoDocumento } from "@/lib/orcamentos/documento-opcoes";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
+import { camposCondicoes } from "@/lib/orcamento-helpers";
 
 /**
  * Padrões do orçamento NOVO (Configurações › Orçamento + RT padrão do cadastro da empresa). A tela
@@ -51,6 +52,20 @@ export function validadeDoPadrao(dias: number): Date {
 }
 
 /**
+ * Os campos com que nasce o orçamento que o sistema cria sozinho (ocorrência do PMOC, lead do site): os mesmos padrões
+ * de Configurações que o POST /api/orcamentos usa quando o campo não vem no corpo.
+ */
+export function camposDosPadroes(p: PadroesOrcamento) {
+  return {
+    validadeEm: validadeDoPadrao(p.validadeDias),
+    ...camposCondicoes({}, p),
+    mostrarMateriais: p.mostrarMateriais,
+    cobrancaMateriais: p.cobrancaMateriais,
+    responsavelTecnicoId: p.responsavelTecnicoId,
+  };
+}
+
+/**
  * Destinatário do orçamento ("Para:"): a unidade e o contato A/C precisam ser DO CLIENTE do
  * orçamento (e da empresa da sessão). Id de outro cliente/empresa = 400, sem dizer se existe.
  */
@@ -61,7 +76,7 @@ export async function validarDestinatario(
     unidadeId ? prisma.unidade.count({ where: { id: unidadeId, empresaId, clienteId } }) : Promise.resolve(1),
     contatoClienteId ? prisma.contatoCliente.count({ where: { id: contatoClienteId, empresaId, clienteId } }) : Promise.resolve(1),
   ]);
-  if (!u) throw new ErroRefEmpresa("Unidade inválida: escolha uma unidade deste cliente.");
+  if (!u) throw new ErroRefEmpresa("Local inválido. Escolha um local deste cliente.");
   if (!c) throw new ErroRefEmpresa("Contato inválido: escolha um contato deste cliente.");
 }
 

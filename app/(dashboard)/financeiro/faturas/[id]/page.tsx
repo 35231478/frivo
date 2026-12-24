@@ -4,6 +4,7 @@ import { adaptadorItau } from "@/lib/bancos/itau";
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
+import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { situacaoEmissaoDaEmpresa } from "@/lib/nfse/situacao-emissao-server";
@@ -39,6 +40,10 @@ import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } f
 import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
+import { documentosDaFatura } from "@/lib/faturamento/documentos-fatura-server";
+import { EmpenhoDaFatura } from "@/components/faturamento/empenho-da-fatura";
+import { empenhoNaFatura } from "@/lib/contratos/empenhos-server";
+import { DocumentosDaFatura } from "@/components/medicao/documentos-da-fatura";
 import { temModulo } from "@/lib/modulos/servidor";
 import { aguardandoResposta } from "@/lib/nfse/nota";
 
@@ -62,7 +67,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, exigePcAntesNf: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },
@@ -98,6 +103,13 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const pendenciaEmissao = emiteNota && !nfeDaVenda ? (await situacaoEmissaoDaEmpresa(empresaId)).pendencias.find((p) => p.id === "emissao-nfse" && p.estado === "DESCONFIGURADO") : null;
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
+
+  // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
+  const orgao = await orgaoDaFatura(empresaId, medicao.contratoId);
+  const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
+
+  // De qual empenho a fatura sai e, com glosa, o motivo
+  const empenho = medicao.status === "CANCELADA" ? null : await empenhoNaFatura(empresaId, medicao);
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
   const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;
@@ -159,6 +171,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const { recebido, falta } = recebidoDaFatura(liquido, cobrancas.map((c) => ({ ...c, valorRecebido: Number(c.valorRecebido) + (renegociado.get(c.id)?.recebido ?? 0) })));
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
+  // Fatura de contrato de cliente que exige o pedido, liberada sem o número: ainda dá para informar antes da nota
+  const semPedido = medicao.cliente.exigePcAntesNf && !medicao.pcNumero && !medicao.itens.some((i) => i.ordemServicoId || i.orcamentoId)
+    && !medicao.notasFiscais.some((n) => aguardandoResposta(n.status));
+
   const obra = obras.get(medicao.id) ?? null;
   const verObra = !!obra && pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
 
@@ -209,11 +225,12 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
+          semPedido={semPedido}
           desfazer={await desfazerDaFatura(medicao)}
         />
       </FaturaSituacao>
 
-      <FaturaConteudo itens={conteudo} />
+      <FaturaConteudo itens={conteudo} pedido={medicao.pcNumero} />
 
       <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
@@ -223,6 +240,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           ? <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: nfeDaVenda }} abrirEmissao={abrirEmissao} daFatura />
           : <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />}
       </div>
+
+      {empenho && <EmpenhoDaFatura medicaoId={medicao.id} dados={empenho} travada={medicao.status === "CANCELADA"} />}
+
+      {documentos && <DocumentosDaFatura medicaoId={medicao.id} documentos={documentos} />}
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção. Na cancelada não há líquido a receber */}
       {medicao.status !== "CANCELADA" && <div className="card-padded py-3">
@@ -247,7 +268,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       </div>}
 
       <div className="card-padded">
-        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />
+        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} orgao={orgao} />
       </div>
 
       {contas && (

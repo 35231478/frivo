@@ -56,7 +56,7 @@ describe.skipIf(!URL_PG)("caçada do portal P4-1: aprovar pelo link segue a perm
     contato(SO_VE);
     const r = await chamarRota("publico/medicoes/[token]/aprovar", "POST", ASSINATURA, { token: "tok-fatura-p4" });
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para aprovar faturas.");
+    expect(r.json.erro).toBe("Sem permissão para aprovar faturas. Fale com a empresa.");
     expect(await statusFatura()).toBe("AGUARDANDO_APROVACAO");
   });
 

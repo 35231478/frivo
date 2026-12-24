@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const semApp = await exigirModuloNaApi(user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const parsed = envioMedicoesSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Medições inválidas" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Medições inválidas. Atualize a tela." }, { status: 400 });
   const resultado = await gravarMedicoes(user.empresaId, user.id, parsed.data.medicoes);
   return NextResponse.json(resultado, { headers: { "Cache-Control": "private, no-store" } });
 }

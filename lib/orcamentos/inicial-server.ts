@@ -57,6 +57,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     tipoDescontoServicos: orcamento.tipoDescontoServicos,
     descontoProdutos: Number(orcamento.descontoProdutos),
     tipoDescontoProdutos: orcamento.tipoDescontoProdutos,
+    descontosPavimento: orcamento.descontosPavimento,
     issAliquota: Number(orcamento.issAliquota),
     proposta: {
       valorMensal: orcamento.valorMensal ? Number(orcamento.valorMensal) : null,

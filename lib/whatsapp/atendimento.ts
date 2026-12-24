@@ -86,7 +86,7 @@ export function motivoSemResposta(p: PapelAtendimento, c: ConversaDono & { atend
   if (!p.atender) return "Acompanha as conversas, mas não atende: falta a permissão Atendimento pelo WhatsApp › Atender.";
   if (c.situacao !== "ABERTA") return "Conversa encerrada. Reabra para responder.";
   if (c.atendenteId && c.atendenteId !== p.usuarioId) return `Em atendimento por ${c.atendenteNome ?? "outra pessoa"}: só quem atende responde.`;
-  return "Sem permissão para responder esta conversa.";
+  return "Sem permissão para responder esta conversa. Fale com o administrador.";
 }
 
 /* ───────── lido / não lido (por pessoa) ───────── */

@@ -94,8 +94,8 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
     // MAP-02: o porquê fica no (i) do título, sem nota fixa no rodapé
     const dica = sem.querySelector("h2 [data-dica]")!;
     expect(dica.getAttribute("aria-label")).toBe("Ajuda: Sem localização");
-    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.");
-    expect(texto(sem)).not.toContain("Ainda não enviaram posição");
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("No expediente, sem nenhuma posição guardada.");
+    expect(texto(sem)).not.toContain("sem nenhuma posição guardada");
     // quem está sem posição, mas numa OS, mostra a OS
     expect(texto($('[data-tecnico-sem-posicao="tZe"] [data-os-do-tecnico]'))).toBe("No local: OS-0102 · Hospital Santa Luzia");
     expect($('[data-tecnico-sem-posicao="tAna"] [data-os-do-tecnico]')).toBeNull();
@@ -325,8 +325,8 @@ describe("só a gestão acessa o Mapa", () => {
     }
   });
 
-  it("a rota /mapa é do módulo Equipes (o middleware barra quem não o tem) e a página exige 'gerenciar'", () => {
-    expect(moduloDaRota("/mapa")).toBe("equipes");
+  it("a rota /mapa se guarda sozinha: a página e a API pedem Gerenciar ou Ver o mapa", () => {
+    expect(moduloDaRota("/mapa")).toBeNull();
     expect(pode(PRESETS.TECNICO, "equipes", "gerenciar", "TECNICO")).toBe(false);
     expect(pode(PRESETS.SUPERVISOR, "equipes", "gerenciar", "OPERADOR")).toBe(true);
     expect(pode(montarPermissoes({ equipes: ["visualizar"] }), "equipes", "gerenciar", "OPERADOR")).toBe(false);

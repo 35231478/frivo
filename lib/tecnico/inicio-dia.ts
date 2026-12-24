@@ -50,6 +50,19 @@ export function atravessouMeiaNoite(comecou: string | null | undefined, agora: n
   return chaveDiaBR(comecou) >= diaMais(chaveDiaBR(agora), -1);
 }
 
+/**
+ * A linha discreta das OS que ninguém iniciou (24/12): "OS-1329, não iniciada ontem", "2 OS não iniciadas ontem"; de
+ * antes de ontem (na segunda-feira, as de sexta), com o dia: "OS-1329, não iniciada em 08/01", "3 OS não iniciadas desde 08/01".
+ */
+export function textoNaoIniciadas(lista: readonly { osNumero: string; dia?: string | null }[], hoje: string): string | null {
+  if (!lista.length) return null;
+  const dias = [...new Set(lista.map((c) => c.dia ?? ""))].sort();
+  const ontem = dias.length === 1 && dias[0] === diaMais(hoje, -1);
+  const data = dias[0].split("-").reverse().slice(0, 2).join("/");
+  if (lista.length === 1) return `${lista[0].osNumero}, não iniciada ${ontem ? "ontem" : `em ${data}`}`;
+  return `${lista.length} OS não iniciadas ${ontem ? "ontem" : `${dias.length > 1 ? "desde" : "em"} ${data}`}`;
+}
+
 /** O próximo equipamento da OS: o primeiro da ordem do app ainda não resolvido (atendido e completo, ou não atendido) */
 export function proximoEquipamento<E extends { resolvido?: boolean }>(lista: readonly E[] | null | undefined): E | null {
   return lista?.find((e) => !e.resolvido) ?? null;
@@ -101,6 +114,8 @@ export function textoPausada(motivo: string | null | undefined, escrito?: string
   }
   const minuscula = comecoMinusculo(m);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;
+  // "Retirado para a oficina": o que aconteceu com o aparelho, não a causa
+  if (/^(retirad|levad)[oa]s?\b/i.test(m)) return `Pausada: ${minuscula}`;
   return `Pausada por ${minuscula}`;
 }
 

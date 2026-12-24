@@ -11,6 +11,7 @@ import { rotuloDocumento } from "@/lib/documento";
 import { enderecoEmLinha, quantidadesAlinhadas, valorSemMoeda } from "@/lib/orcamentos/proposta";
 import { aPagarDaFatura, textoAliquota, type CampoRetencao } from "@/lib/financeiro/retencoes";
 import { detalharRetencoes, type ItemComRetencao } from "@/lib/financeiro/retencao-por-servico";
+import type { OrgaoNoDocumento } from "@/lib/contratos/publico";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 interface ItemDoc {
@@ -41,6 +42,8 @@ export interface MedicaoDocumentoProps {
     valorTotal: unknown;
     descontoValor: unknown;
     descontoPercent: unknown;
+    /** Contrato público: por que o órgão descontou (a glosa) */
+    glosaMotivo?: string | null;
     /** O valor da nota (bruto − desconto), antes das retenções na fonte */
     valorLiquido: unknown;
     /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
@@ -85,6 +88,8 @@ export interface MedicaoDocumentoProps {
   };
   /** PC2-12: aberta pelo portal, o cabeçalho diz Fatura com o número sem o prefixo do escritório */
   fatura?: boolean;
+  /** Contrato com órgão público: o número e o processo de lá e o fiscal que confere. null/ausente = particular */
+  orgao?: OrgaoNoDocumento | null;
 }
 
 /** Só o que o documento mostra da empresa e do cliente (a ficha não lê a linha inteira) */
@@ -96,7 +101,7 @@ function n(v: unknown): number {
   return typeof v === "number" ? v : Number(v ?? 0);
 }
 
-export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
+export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, orgao }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
   // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
@@ -118,6 +123,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
           <>
             <LinhaTotal rotulo="Valor bruto" valor={formatarMoeda(n(medicao.valorTotal))} />
             <LinhaTotal rotulo="Desconto" valor={`− ${formatarMoeda(desconto)}`} desconto />
+            {medicao.glosaMotivo && <p className="pl-3 text-xs text-ink-muted [overflow-wrap:anywhere]" data-glosa-documento>Motivo da glosa: {medicao.glosaMotivo}</p>}
           </>
         )}
         {pagar && (
@@ -166,10 +172,13 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
             ["Referência", medicao.mes ? `${nomeMes(medicao.mes)}/${medicao.ano}` : null],
             ["Vencimento", medicao.dataVencimento ? formatarData(medicao.dataVencimento) : null],
             ["Nota fiscal", medicao.nfNumero],
+            ["Contrato", orgao?.numero],
+            ["Processo", orgao?.processo],
+            ["Fiscal", orgao?.fiscal],
           ] as [string, string | null | undefined][]).filter((l) => l[1]).map(([rotulo, valor]) => (
             <div key={rotulo} className="flex justify-between gap-3">
               <dt className="text-ink-muted">{rotulo}</dt>
-              <dd className="font-medium text-ink text-right">{valor}</dd>
+              <dd className="min-w-0 font-medium text-ink text-right [overflow-wrap:anywhere]">{valor}</dd>
             </div>
           ))}
         </dl>

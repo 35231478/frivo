@@ -16,7 +16,7 @@ import {
   enderecoAnexoComentario, enderecoAnexoComentarioNoPortal, erroDoComentario, linhaDosAnexos, textoTamanho,
 } from "@/lib/os/ficha/comentarios-externos";
 import {
-  ALVO_OS, atividadesComRegistro, diaNoHistorico, filtrarPorAlvo, lerAlteracoes, mudancasEntre, porDia, tituloDoDia,
+  ALVO_OS, atividadesComRegistro, diaNoHistorico, filtrarPorAlvo, lerAlteracoes, mudancasDeQuemExecuta, mudancasEntre, porDia, tituloDoDia,
 } from "@/lib/os/ficha/historico-field";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,6 +60,17 @@ describe("Comunicação externa: para quem vai e o que impede o envio", () => {
     expect(lista.map((o) => o.email)).toEqual(["ana@cliente.exemplo", "contato@cliente.exemplo", "bruno@cliente.exemplo"]);
     expect(lista[0].rotulo).toBe("Ana (ana@cliente.exemplo)");
     expect(destinatariosDoCliente({ cliente: { nome: "X" }, contatos: [] })).toEqual([]);
+  });
+
+  it("quem saiu não entra, nem quando foi quem abriu a OS; o e-mail igual ao do cadastro segue pelo cadastro", () => {
+    const comSaida = [
+      { id: "c1", nome: "Ana", email: "ana@cliente.exemplo", saiu: true },
+      { id: "c2", nome: "Bruno", email: "bruno@cliente.exemplo", principal: true, saiu: false },
+      { id: "c5", nome: "Repetido", email: "CONTATO@cliente.exemplo", saiu: true },
+    ];
+    const opcoes = destinatariosDoCliente({ cliente, contatos: comSaida, contatoOrigemId: "c1" });
+    expect(opcoes.map((o) => o.email)).toEqual(["contato@cliente.exemplo", "bruno@cliente.exemplo"]);
+    expect(destinatariosEscolhidos(opcoes, "ana@cliente.exemplo")).toEqual([]);
   });
 
   it("\"Comentar para\": todos, um da lista ou ninguém de fora dela", () => {
@@ -218,6 +229,19 @@ const HIST = [
   { id: "h2", acao: "OS editada", detalhes: "Prioridade", criadoEm: "2026-12-10T14:00:00.000Z", usuario: { nome: "Marina" }, alteracoes: { mudancas: [{ campo: "Prioridade", antes: "Média", depois: "Alta" }] } },
   { id: "h1", acao: "OS criada", detalhes: null, criadoEm: "2026-12-09T12:00:00.000Z", usuario: null },
 ];
+
+describe("Histórico: quem executa a visita", () => {
+  const p = (id: string, nome: string) => ({ id, nome });
+  const visita = (resp: string | null, outros: string[], equipe: string | null = null) => ({
+    tecnico: resp ? p(resp, resp) : null, tecnicosEquipe: outros.map((o) => ({ tecnico: p(o, o) })), equipe: equipe ? p(equipe, equipe) : null, equipes: equipe ? [{ equipe: p(equipe, equipe) }] : [],
+  });
+  it("mostra quem saiu e quem entrou; o responsável não repete nos outros e a ordem não conta como mudança", () => {
+    expect(mudancasDeQuemExecuta(visita("Ana", ["Ana", "Rui", "Bia"]), visita("Ana", ["Bia", "Ana", "Rui"]))).toEqual([]);
+    expect(mudancasDeQuemExecuta(visita("Ana", ["Ana"], "Instalação"), visita("Rui", ["Rui", "Bia"]))).toEqual([
+      { campo: "Responsável", antes: "Ana", depois: "Rui" }, { campo: "Outros colaboradores", antes: "vazio", depois: "Bia" }, { campo: "Equipe", antes: "Instalação", depois: "vazio" },
+    ]);
+  });
+});
 
 describe("Histórico igual ao Field: a tela", () => {
   it("por padrão, por dia: quem, a ação, a hora, o antes e o depois, para quem foi", async () => {

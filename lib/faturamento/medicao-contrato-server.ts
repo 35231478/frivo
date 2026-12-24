@@ -9,13 +9,15 @@
  */
 import { Prisma, type Cliente, type Contrato, type ContratoItem } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { emLotesDeIds } from "@/lib/lotes-ids";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
-import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { addDays } from "date-fns";
+import { ajustarDiaNaoUtil, camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas, servicosDasLinhas } from "@/lib/financeiro/retencoes-server";
 import { gruposPorRetencao } from "@/lib/faturamento/separar-por-retencao";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -24,6 +26,7 @@ import { linhaDoMaterial } from "@/lib/contratos/materiais-campo";
 import { OBRA_QUE_COBRA } from "@/lib/projetos/obra-que-cobra-server";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { diasDoAteste } from "@/lib/contratos/publico";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
@@ -75,6 +78,28 @@ export async function cobrancaDoContrato(db: Db, contratoId: string, ano: number
     select: { medicao: { select: { id: true, numero: true, status: true, contratoId: true } } },
   });
   return previsao?.medicao ?? null;
+}
+
+/** O mesmo, de muitos contratos de uma vez: a fatura viva que cobra cada mês, por "contrato|ano|mês" */
+export async function cobrancasDosContratos(db: Db, contratoIds: readonly string[]): Promise<(contratoId: string, ano: number, mes: number) => string | null> {
+  const [diretas, previsoes] = await Promise.all([
+    // sem-empresa: os contratos vêm de quem chama, lidos com a empresa
+    emLotesDeIds(contratoIds, (lote) => db.medicao.findMany({
+      where: { contratoId: { in: lote }, mes: { not: null }, ano: { not: null }, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" } },
+      select: { id: true, contratoId: true, ano: true, mes: true }, orderBy: { criadoEm: "asc" },
+    })),
+    // sem-empresa: os contratos vêm de quem chama, lidos com a empresa
+    emLotesDeIds(contratoIds, (lote) => db.contaReceber.findMany({
+      where: { contratoId: { in: lote }, refAno: { not: null }, refMes: { not: null }, medicaoId: { not: null }, medicao: { status: { not: "CANCELADA" } } },
+      select: { medicaoId: true, contratoId: true, refAno: true, refMes: true },
+    })),
+  ]);
+  const porMes = new Map<string, string>();
+  const guardar = (id: string, contratoId: string | null, ano: number | null, mes: number | null) => { const k = `${contratoId}|${ano}|${mes}`; if (!porMes.has(k)) porMes.set(k, id); };
+  // A direta vale antes da que chega pela previsão
+  diretas.forEach((m) => guardar(m.id, m.contratoId, m.ano, m.mes));
+  previsoes.forEach((p) => guardar(p.medicaoId!, p.contratoId, p.refAno, p.refMes));
+  return (contratoId, ano, mes) => porMes.get(`${contratoId}|${ano}|${mes}`) ?? null;
 }
 
 /**
@@ -163,9 +188,11 @@ export async function itensDosContratos(contratoIds: string[]): Promise<Map<stri
  * a vencer antes do que vencia. Sem contrato: o dia do cliente. Nunca antes de hoje.
  */
 export function vencimentoDosContratos(
-  contratos: Parameters<typeof vencimentoDaCompetencia>[0][], ano: number | null, mes: number | null, diaCliente: number, agora: Date = new Date(),
+  contratos: (Parameters<typeof vencimentoDaCompetencia>[0] & { vencimentoDoAteste?: boolean })[], ano: number | null, mes: number | null, diaCliente: number, agora: Date = new Date(),
 ): Date {
-  const datas = ano && mes ? contratos.map((c) => vencimentoDaCompetencia(c, ano, mes, diaCliente).getTime()) : [];
+  // Contrato público com o prazo contado do ateste: vence tantos dias depois de hoje (esta conta é refeita ao aprovar)
+  const doAteste = (c: (typeof contratos)[number]) => ajustarDiaNaoUtil(addDays(hojeDiaCivil(agora), diasDoAteste(c.diasAposVencimento)), c.ajusteFinsDeSemana);
+  const datas = ano && mes ? contratos.map((c) => (c.vencimentoDoAteste ? doAteste(c) : vencimentoDaCompetencia(c, ano, mes, diaCliente)).getTime()) : [];
   const vencimento = datas.length ? new Date(Math.max(...datas)) : calcularVencimento(diaCliente, mes, ano);
   return naoAntesDeHoje(vencimento, agora);
 }

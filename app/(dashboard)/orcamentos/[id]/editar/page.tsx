@@ -19,6 +19,7 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { limiteAoEditar } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { conferirEdicaoDaVenda } from "@/lib/orcamentos/editar-venda-server";
 import { VendaSemEdicao } from "@/components/orcamento/venda-sem-edicao";
 import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
@@ -118,6 +119,7 @@ export default async function EditarOrcamentoPage({
       itensDosDocumentos={itensDosDocumentos}
       padroes={padroes}
       emailAtivo={await emailConfigAtiva(empresaId)}
+      limiteDesconto={await limiteAoEditar(id, session.user)}
     /></ProtegerSaida>
   );
 }

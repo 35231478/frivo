@@ -37,8 +37,8 @@ describe("atalhos da linha do cliente", () => {
     expect(atalhosDaLinha("c1", true, todos, (m) => m !== "financeiro").map((a) => a.id)).toEqual(["orcar", "vender"]);
   });
 
-  // Tela única (22/12, decisão do Edione): na linha fica só Editar; Orçar e Vender vão para Mais ações do cadastro aberto
-  it("Orçar e Vender ficam em Mais ações do cadastro aberto e, desde 23/12 (como no Conta Azul), em Ações da linha", () => {
+  // Tela única (22/12, decisão do Edione): na linha fica só Editar; Orçar e Vender vão para Mais opções do cadastro aberto
+  it("Orçar e Vender ficam em Mais opções do cadastro aberto e, desde 23/12 (como no Conta Azul), em Ações da linha", () => {
     const mais = readFileSync("components/clientes/mais-acoes-cliente.tsx", "utf8");
     expect(mais).toContain("atalhosDaLinha(id, ativo, pode, tem)");
     expect(mais).toContain('"data-atalho-cliente": a.id');

@@ -21,7 +21,7 @@ import { enderecoDoCep } from "@/lib/cep";
 import { CampoNumero } from "@/components/ui/campo-numero";
 import { AvisosDaConsulta } from "@/components/clientes/avisos-consulta";
 import { avisoDaSituacao, mudancasDaConsulta, type MudancasDaConsulta } from "@/lib/clientes/consulta-cnpj";
-import { cnpjValido } from "@/lib/documento";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
@@ -36,7 +36,7 @@ import { EmailsInput } from "@/components/ui/emails-input";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
-import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
+import { camposExigidos, faltandoNoCliente, MSG_EXIGIR_ENDERECO } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
@@ -163,8 +163,19 @@ const CAMPOS_DA_SECAO: Record<string, string[]> = {
   endereco: ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"],
   cobranca: ["emailsFaturamento", "whatsappFaturamento", "comprasNome", "comprasEmail", "comprasTelefone"],
   observacoes: ["observacoes"],
+  comunicacao: ["emailsCopia"],
 };
 const CAMPO_SECAO: Record<string, string> = Object.fromEntries(Object.entries(CAMPOS_DA_SECAO).flatMap(([secao, campos]) => campos.map((c) => [c, secao])));
+
+/** O que o cliente recebe por e-mail; desligada, o e-mail não sai para nenhum contato dele */
+const EMAILS_DO_CLIENTE = [
+  { campo: "emailReceberBoletos", rotulo: "Boletos", dica: "O boleto na emissão e a segunda via." },
+  { campo: "emailReceberLembretes", rotulo: "Lembretes de cobrança", dica: "Os lembretes de vencimento e as cobranças em atraso." },
+  { campo: "emailReceberConfirmacoes", rotulo: "Confirmação de pagamento", dica: "O aviso de que o pagamento foi recebido." },
+  { campo: "emailReceberOrcamentos", rotulo: "Orçamentos", dica: "O orçamento enviado e os lembretes dele." },
+  { campo: "emailReceberOs", rotulo: "Avisos de OS", dica: "Os avisos da visita e da OS." },
+  { campo: "emailReceberRelatorios", rotulo: "Relatórios e faturas", dica: "O relatório do serviço e a fatura do mês." },
+] as const;
 
 /** A data gravada (DATE) como aaaa-mm-dd para o campo */
 const diaDoCampo = (v: Date | string | null | undefined) => (v ? (v instanceof Date ? v.toISOString() : v).slice(0, 10) : "");
@@ -274,7 +285,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
   // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
-  const [prefsEmail] = useState({
+  // O que o cliente recebe por e-mail (aba Comunicação): cada chave é conferida no envio (lib/email)
+  const [prefsEmail, setPrefsEmail] = useState({
     emailReceberBoletos: initialData?.emailReceberBoletos ?? true,
     emailReceberRelatorios: initialData?.emailReceberRelatorios ?? true,
     emailReceberLembretes: initialData?.emailReceberLembretes ?? true,
@@ -282,7 +294,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     emailReceberOrcamentos: initialData?.emailReceberOrcamentos ?? true,
     emailReceberOs: initialData?.emailReceberOs ?? true,
   });
-  const [emailsCopia] = useState<string[]>(initialData?.emailsCopia ?? []);
+  const [emailsCopia, setEmailsCopia] = useState<string[]>(initialData?.emailsCopia ?? []);
   // Cobrança e faturamento (reaproveita colunas já existentes; sem schema novo). Salvos no create e edit.
   // "Boleto único mensal" e "Reembolsa as despesas de campo" saíram da tela (decisão de 07/12): as colunas ficam
   // e a edição não as envia, então o valor gravado continua como está.
@@ -308,7 +320,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData), cpfCnpj: initialData.cpfCnpj ?? "",
+          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData),
+          // Gravado só com os números (planilha, integração): a edição mostra com a pontuação; o do estrangeiro fica como está
+          cpfCnpj: initialData.tipoPessoa === "ESTRANGEIRA" ? initialData.cpfCnpj ?? "" : formatarDocumento(initialData.cpfCnpj ?? ""),
           codigo: initialData.codigo ?? "", rg: initialData.rg ?? "", dataNascimento: diaDoCampo(initialData.dataNascimento) as any,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
@@ -391,7 +405,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     setBuscandoCnpj(true); erros.limpar("cpfCnpj"); setAvisosConsulta(null);
     try {
       const res = await fetch(`/api/cnpj/${cnpj}`);
-      if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Erro ao consultar CNPJ."); return; }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
       const data = await res.json();
       setAvisosConsulta({
         situacao: avisoDaSituacao(data),
@@ -432,8 +446,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   function validarConfigDinamica(): ErrosDeCampo {
     const e = faltandoNoCliente(config, { email: watch("email"), celular: watch("celular"), telefone: watch("telefone"), cep: watch("cep") });
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
-    if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      e.endereco = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+    const locais = isEditing ? enderecosLocais ?? initialData!.unidades ?? [] : unidadesNovas;
+    if (config.clienteExigirUnidade && locais.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
+      e.endereco = MSG_EXIGIR_ENDERECO;
     return e;
   }
   // CF-01: os campos que a empresa exige aparecem como obrigatórios
@@ -730,7 +745,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
                   {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
-                  <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                  <ContatosManager comMatricula={orgaoPublicoVal} clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
                     titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
                     onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                 </aside>
@@ -974,7 +989,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         <div id="contatos" className="scroll-mt-24" data-secao-contatos>
         <SecaoCadastro {...secao("contatos")} titulo="Contatos" icone={<Users className="w-4 h-4" />} selo={isEditing ? contatosAtivos.length : contatosNovos.length}>
           {isEditing ? (
-            <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+            <ContatosManager comMatricula={orgaoPublicoVal} clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
               sugestao={sugestaoContato ? { nome: watch("nome"), email: sugestaoContato.email, telefone: sugestaoContato.telefone } : null}
               prefillNonce={consultaNonce} />
           ) : (
@@ -1014,10 +1029,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         {/* Cobrança e faturamento: para onde vão as faturas/cobranças (sem e-mail/WhatsApp, vai ao contato principal) */}
         <SecaoCadastro {...secao("cobranca")} titulo="Cobrança e faturamento" icone={<Wallet className="w-4 h-4" />} resumo={emailsFaturamento.join(", ")}>
           <FormGrid>
-            <FormField label="E-mails de cobrança" name="emailsFaturamento" dica="Pode informar mais de um e-mail. Sem nenhum, a cobrança vai para o e-mail do contato principal do cliente.">
+            <FormField label="E-mails de cobrança" name="emailsFaturamento" dica="Pode informar mais de um e-mail. Sem nenhum, a cobrança vai aos contatos marcados em Notas Fiscais e Boletos, na aba Comunicação; sem eles, ao principal.">
               <EmailsInput value={emailsFaturamento} onChange={setEmailsFaturamento} />
             </FormField>
-            <FormField label="WhatsApp de cobrança" name="whatsappFaturamento" formato="telefone" dica="Sem este número, a cobrança por WhatsApp vai para o WhatsApp do contato principal do cliente.">
+            <FormField label="WhatsApp de cobrança" name="whatsappFaturamento" formato="telefone" dica="Sem este número, vai ao contato marcado em Notas Fiscais e Boletos por WhatsApp; sem ele, ao contato principal.">
               <WhatsAppInput {...register("whatsappFaturamento")} placeholder="(00) 00000-0000" />
             </FormField>
           </FormGrid>
@@ -1157,6 +1172,19 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (consulta || perfis.cliente) && (
         <SecaoCadastro {...secao("comunicacao")} titulo="Preferências de comunicação" icone={<Send className="w-4 h-4" />}
           dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam em ${consulta ? "Geral" : "Contatos"}.`}>
+          <fieldset disabled={consulta || !podeCliente} className="min-w-0 mb-6 space-y-3" data-emails-do-cliente>
+            <h4 className="text-sm font-semibold text-ink">E-mails que o cliente recebe</h4>
+            <div className="grid sm:grid-cols-2 gap-x-8">
+              {EMAILS_DO_CLIENTE.map((e) => (
+                <ToggleSwitch key={e.campo} checked={prefsEmail[e.campo]} onChange={(v) => setPrefsEmail((p) => ({ ...p, [e.campo]: v }))}
+                  label={e.rotulo} dica={e.dica} disabled={consulta || !podeCliente} />
+              ))}
+            </div>
+            <FormField label="E-mails em cópia" name="emailsCopia" dica="Recebem cópia dos boletos, cobranças, notas, orçamentos e avisos de OS enviados ao cliente.">
+              <EmailsInput value={emailsCopia} onChange={setEmailsCopia} />
+            </FormField>
+            {!consulta && podeCliente && <p className="text-xs text-ink-muted">Vale depois de salvar o cadastro. Os contatos abaixo são salvos na hora.</p>}
+          </fieldset>
           <fieldset disabled={consulta || !podeCliente} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={naTela("comunicacao")} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
         </SecaoCadastro>
       )}

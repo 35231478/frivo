@@ -4,6 +4,7 @@
  *  - os argumentos citam a empresa (empresaId, empresa: {…}), direto ou nas variáveis e funções do arquivo que usam; ou
  *  - o registro foi conferido antes, na mesma função: uma chamada anterior com o mesmo id e a empresa, a sessão ou a guarda;
  *  - é o registro da própria pessoa logada.
+ * Na leitura por partes (`lerPorPartes(filtro, (a) => prisma.x.findFirst(a))`), vale o filtro passado a ela.
  * Pedir a coluna de volta (select: { empresaId: true }) não é conferir.
  * Conferida em outro lugar (quem chama já trouxe o registro da empresa): `// sem-empresa: onde foi conferida`, na linha da
  * consulta ou na de cima. Vale só para aquela consulta, e quem revisa o PR lê o motivo.
@@ -76,13 +77,21 @@ export function consultasSemEmpresa(arquivo: string, fonte: string): Consulta[] 
     return "?";
   };
 
+  /** `lerPorPartes(filtro, (a) => prisma.x.findFirst(a))`: a consulta recebe só o `a`, e o filtro é o 1º argumento de fora */
+  const filtroPorPartes = (n: ts.CallExpression): string | null => {
+    const [a] = n.arguments, fn = n.parent, fora = fn?.parent;
+    if (n.arguments.length !== 1 || !ts.isIdentifier(a) || !ts.isArrowFunction(fn) || !ts.isCallExpression(fora)) return null;
+    if (fora.expression.getText(sf) !== "lerPorPartes" || fora.arguments[1] !== fn || fn.parameters[0]?.name.getText(sf) !== a.text) return null;
+    return fora.arguments[0].getText(sf);
+  };
+
   const linhas = fonte.split("\n");
   const achadas: Consulta[] = [];
   const procurar = (n: ts.Node) => {
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isPropertyAccessExpression(n.expression.expression)) {
       const operacao = n.expression.name.text, tabela = n.expression.expression.name.text;
       if (OPERACAO.test(operacao) && MODELOS.has(tabela)) {
-        const texto = n.arguments.map((a) => a.getText(sf)).join(",");
+        const texto = filtroPorPartes(n) ?? n.arguments.map((a) => a.getText(sf)).join(",");
         const linha = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
         const declarada = DECLARADA.test(linhas[linha]) || DECLARADA.test(linhas[linha - 1] ?? "");
         if (!declarada && !citaEmpresa(texto) && !conferidoAntes(n, texto)) {

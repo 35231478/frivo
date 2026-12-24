@@ -6,7 +6,7 @@
  *  4. o orçamento da empresa da sessão (de outra empresa: 404).
  * Empresa, usuário e orçamento saem daqui, nunca do corpo da requisição.
  */
-import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +16,7 @@ import { MSG_MODULO_DESLIGADO, empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroIA } from "@/lib/ia/assistente";
 import { ErroDocumentoIA } from "@/lib/ia/orcamento/documentos-server";
-import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { veCustoNaListaDaIa } from "@/lib/orcamentos/estoque-margem-server";
 
 export const MSG_CANCELADO = "Orçamento cancelado. Reabra para enviar documentos ou perguntar.";
 
@@ -37,10 +37,10 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)) {
     return { erro: NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 }) };
   }
-  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (ler a conversa continua)
+  // Os pedidos do teste grátis e o limite de gasto do mês (ler a conversa continua)
   if (acao === "editar") {
-    const limiteDoTeste = await conferirIaNoTeste(empresaId);
-    if (limiteDoTeste) return { erro: NextResponse.json({ erro: limiteDoTeste }, { status: 429 }) };
+    const limite = await conferirLimiteIa(empresaId);
+    if (limite) return { erro: NextResponse.json({ erro: limite }, { status: 429 }) };
   }
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
@@ -50,14 +50,14 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
       unidade: { select: { nome: true, cidade: true, estado: true } },
     },
   });
-  if (!o) return { erro: NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 }) };
+  if (!o) return { erro: NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 }) };
   // Excluído (cancelado): as cópias na Anthropic já foram apagadas; nada sobe de novo até reabrir. Ler continua.
   if (acao === "editar" && o.status === "CANCELADO") return { erro: NextResponse.json({ erro: MSG_CANCELADO }, { status: 409 }) };
   const local = o.unidade ? [o.unidade.nome, o.unidade.cidade && `${o.unidade.cidade}${o.unidade.estado ? `/${o.unidade.estado}` : ""}`].filter(Boolean).join(", ") : null;
   return {
     empresaId, usuarioId: u.id,
-    // Entrega C: o custo e o preço pelo custo só para quem pode ver custo de compra (lib/estoque/custo-acesso)
-    veCusto: usuarioVeCustoDeCompra(u),
+    // Entrega C: o custo e o preço pelo custo só para quem tem Orçamentos › Ver custo e margem
+    veCusto: veCustoNaListaDaIa(u),
     orcamento: { id: o.id, codigo: o.codigo, nome: o.nome, status: o.status, cliente: o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null, local },
   };
 }

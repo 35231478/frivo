@@ -15,7 +15,7 @@ export const NOTAS_NO_PORTAL = 24;
 
 export const TITULO_NOTAS = "Notas fiscais";
 export const VAZIO_NOTAS = "Nenhuma nota fiscal emitida.";
-export const MSG_NOTA_SEM_PERMISSAO = "Sem permissão para ver as notas fiscais.";
+export const MSG_NOTA_SEM_PERMISSAO = "Sem permissão para ver as notas fiscais. Fale com a empresa.";
 export const MSG_NOTA_NAO_ENCONTRADA = "Nota fiscal não encontrada. Atualize a página.";
 export const MSG_NOTA_SEM_RESPOSTA = "Não foi possível carregar o arquivo da nota agora. Tente de novo em instantes.";
 

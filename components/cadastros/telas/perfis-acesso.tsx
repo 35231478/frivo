@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, ShieldPlus } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { CadastroPadrao, salvarCadastro } from "@/components/cadastros/cadastro-padrao";
+import { PerfisProntos } from "@/components/cadastros/perfis-prontos";
 import { EditorPerfil } from "@/components/cadastros/editores/editor-perfil";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu } from "@/components/ui/menu-acoes";
@@ -24,12 +25,15 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
   const [erro, setErro] = useState("");
   const [duplicando, setDuplicando] = useState(false);
   const gravando = useRef(false);
-  return (
+  // Guarda o recarregar da lista: a janela dos perfis prontos fica fora do cadastro
+  const [prontos, setProntos] = useState<{ recarregar: () => void } | null>(null);
+  return (<>
     <CadastroPadrao
       entidade="perfis-acesso"
       titulo={titulo}
       Editor={EditorPerfil}
       atualizar
+      opcoesDoNovo={(recarregar) => [{ id: "perfil-pronto", rotulo: "Adicionar perfil pronto", icone: ShieldPlus, onClick: () => setProntos({ recarregar }), dados: { "data-acao": "perfil-pronto" } }]}
       ajuda="Permissões de cada perfil. Inativar um perfil remove o acesso de quem o utiliza; os afetados são listados antes da confirmação."
       aviso={erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       celula={(col, p) => {
@@ -42,7 +46,6 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
           </span>
         );
         if (col === "tipo") return TIPOS_PERFIL_LABEL[p.tipo] ?? p.tipo;
-        if (col === "descricao") return p.descricao ? <span className="block truncate" title={p.descricao}>{p.descricao}</span> : "—";
         if (col === "situacao") return (
           <StatusPill tom={p.ativo ? "ok" : "previsto"} tamanho="sm" data-situacao-perfil={p.ativo ? "ativo" : "inativo"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
         );
@@ -62,7 +65,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
               if (gravando.current) return;
               gravando.current = true; setDuplicando(true); setErro(""); fechar();
               try {
-                const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
+                const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {}, exigirDoisFatores: p.exigirDoisFatores === true, limiteDesconto: p.limiteDesconto == null ? null : Number(p.limiteDesconto) });
                 if (r.ok) { toast(`Perfil clonado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
               } finally { gravando.current = false; setDuplicando(false); }
             }}>
@@ -71,5 +74,6 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
         ),
       })}
     />
-  );
+    <PerfisProntos aberto={!!prontos} onFechar={() => setProntos(null)} onCriado={() => prontos?.recarregar()} />
+  </>);
 }

@@ -41,6 +41,7 @@ import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
 import { instrucoesNosDados } from "@/lib/ia/falhas";
 import { AVISO_TEXTO_SUSPEITO_DOCUMENTO } from "@/lib/ia/falhas-mensagens";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, MAX_LOTE_LINHAS, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
@@ -50,7 +51,9 @@ import {
   automacaoDoDocumento, contraparteDaLeitura, lerArquivoDaFila, leituraReceitaDe, motivoNaoGravarSozinha, tipoSugerido,
   type FiltroTipo, type TipoLancamentoFila,
 } from "@/lib/importacoes/lancamentos";
-import { observacaoDaConta } from "@/lib/importacoes/pagina-lancamento";
+import { boletoLido } from "@/lib/importacoes/boleto-lido";
+import { boletosDoTexto } from "@/lib/importacoes/boleto-no-pdf";
+import { observacaoDaConta, textosDoPdf } from "@/lib/importacoes/pagina-lancamento";
 import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
 import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -130,14 +133,36 @@ export async function receberArquivos(
 /** O que a tela mostra para cada falha do leitor de imagem (sem falar de IA: regra "sem cara de IA") */
 const MSG_LEITURA: Record<number, string> = {
   400: "Não foi possível abrir este arquivo. Tente de novo.",
-  413: "Arquivo grande demais para ler.",
+  413: "Arquivo grande demais para ler. Envie um menor ou preencha à mão.",
   422: "Não foi possível ler este documento. Preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
-  503: "A leitura de foto e PDF está indisponível agora.",
+  503: "Leitura de foto e PDF indisponível.",
   504: "A leitura demorou demais.",
 };
 export const MSG_SEM_LEITURA = "Leitura de foto e PDF desligada nesta empresa. Preencha à mão.";
 export const MSG_LER_NA_FILA = "Chegou por e-mail e ainda não foi lido. Use Ler de novo ou preencha à mão.";
+
+export const MSG_SEM_FORNECEDOR = "O fornecedor não foi lido. Use Ler de novo ou escolha em Criar despesa.";
+
+/**
+ * O boleto em PDF pelo texto do arquivo (lib/importacoes/boleto-no-pdf), com o fornecedor do cadastro que está na página.
+ * Vazio: o PDF não tem texto ou não é boleto.
+ */
+async function boletosDoPdf(empresaId: string, bytes: Uint8Array): Promise<LeituraDocumento[]> {
+  const achados = boletosDoTexto((await textosDoPdf(bytes)).textos);
+  if (!achados.length) return [];
+  const cnpjs = [...new Set(achados.flatMap((a) => a.cnpjs))].slice(0, 200);
+  const [cadastrados, empresa] = await Promise.all([
+    cnpjs.length ? prisma.fornecedor.findMany({ where: { empresaId, documento: { in: cnpjs.flatMap((c) => [c, formatarCpfCnpj(c)]) } }, select: { nome: true, documento: true } }) : [],
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } }),
+  ]);
+  const nomes = new Map(cadastrados.map((f) => [f.documento!.replace(/\D/g, ""), f.nome]));
+  return achados.map(({ leitura, cnpjs: daPagina }) => {
+    const dele = daPagina.filter((c) => nomes.has(c) && c !== empresa?.cnpj?.replace(/\D/g, ""));
+    // Dois fornecedores na mesma página: não dá para saber quem recebe
+    return dele.length === 1 ? { ...leitura, fornecedorDocumento: dele[0], fornecedorNome: nomes.get(dele[0])! } : leitura;
+  });
+}
 
 export interface ResultadoLeitura {
   lido: boolean;
@@ -159,7 +184,7 @@ export async function arquivoDaLinha(empresaId: string, id: string, db: Prisma.T
 
 /**
  * Lê o arquivo e grava a leitura (ou o motivo de não ter lido). `comIa` = a empresa tem o módulo Frivo IA: só aí PDF e
- * foto são lidos. Um arquivo com vários lançamentos vira uma linha por lançamento. Ler de novo refaz as linhas, e só
+ * foto são lidos; sem ela, e no que chega por e-mail, o boleto em PDF é lido pelo código de barras escrito nele. Um arquivo com vários lançamentos vira uma linha por lançamento. Ler de novo refaz as linhas, e só
  * vale enquanto nenhuma virou conta. Nunca lança erro de leitura: ele fica na linha, e a pessoa preenche à mão.
  */
 export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<ResultadoLeitura> {
@@ -203,10 +228,17 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
   const r = lerArquivoDaFila(bytes);
   if (r.ok) return gravar([r.leitura], null);
   if (!r.precisaIa) return gravar([], r.erro);
+  // Sem a leitura de PDF, ou sem uma pessoa pedindo (e-mail): o boleto ainda é lido pelo código de barras escrito nele
+  if (r.tipo === "pdf" && (!o.comIa || !usuarioId)) {
+    const boletos = await boletosDoPdf(empresaId, bytes);
+    if (boletos.length) return gravar(boletos, o.comIa && boletos.some((b) => !b.fornecedorDocumento) ? MSG_SEM_FORNECEDOR : null);
+  }
   if (!o.comIa) return gravar([], MSG_SEM_LEITURA);
   // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
   if (!usuarioId) return gravar([], MSG_LER_NA_FILA);
   if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar([], "Foto maior que 5 MB. Preencha à mão.");
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) return gravar([], limite);
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar([], "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[importações] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
@@ -218,8 +250,8 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
     const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
     if (!conhecido) console.error("[importacoes] leitura falhou:", e);
     const status = conhecido ? e.status : 502;
-    await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", duracaoMs: Date.now() - inicio });
-    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
+    await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", gasto: e instanceof ErroOcr || e instanceof ErroDocumento ? e.gasto : undefined, duracaoMs: Date.now() - inicio });
+    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? `Não foi possível ler o documento agora.${status >= 500 ? "" : " Tente de novo."}`;
     return gravar([], status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
   }
   await registrarUso({
@@ -437,6 +469,7 @@ export async function detalheDoDocumento(empresaId: string, id: string, o: { reg
   const contaPagar = despesaLida?.duplicadas ?? [];
   const encontrados = !pendente || !leitura ? [] : await parecidos(empresaId, {
     tipo: tipoLancamento, contraparteId: fornecedor?.id ?? cliente?.id ?? regra?.contraparteId ?? null, valor: leitura.valor, vencimento: leitura.vencimento,
+    boleto: leitura.linhaDigitavel ? { numero: leitura.numeroDocumento } : null,
     certos: receita ? (receitaLida?.duplicadas ?? []).map((x) => ({ id: x.id, motivo: "numero" as const }))
       : contaPagar.filter((x) => x.tipo === "conta").map((x) => ({ id: x.id, motivo: x.motivo })),
   });
@@ -550,6 +583,8 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   if (!receita && o.semFolha && categoriaId && (await categoriasDeFolha(empresaId)).includes(categoriaId)) throw new ErroFila(MSG_FOLHA, 403);
   const cliente = receita ? await prisma.cliente.findFirst({ where: { id: det.cliente?.id ?? regra?.contraparteId ?? "", empresaId }, select: { id: true, cpfCnpj: true } }) : null;
   if (receita && !cliente) throw new ErroFila(MSG_SEM_CLIENTE, 409);
+  // O boleto lido fica na conta, para copiar na hora de pagar e para o mesmo boleto ser reconhecido se chegar de novo
+  const boleto = receita ? null : boletoLido(det.leitura, dados.valor);
   const varios = det.leitura?.pagina ? await temVariosLancamentos(empresaId, id) : false;
   const observacao = observacaoDaConta(det.nome, det.leitura?.pagina, varios), competencia = det.leitura?.dataEmissao ?? dados.vencimento;
   return prisma.$transaction(async (tx) => {
@@ -571,7 +606,8 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
       entrada: {
         fornecedorId: f?.id ?? null, favorecido: f?.nome ?? det.leitura?.fornecedorNome?.trim() ?? "", fornecedorCnpj: f?.documento ?? det.leitura?.fornecedorDocumento ?? null,
         descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: competencia,
-        contaBancariaId, categoriaId, centroCustoId, observacao, criadoPorId: usuarioId,
+        contaBancariaId, categoriaId, centroCustoId, observacao, criadoPorId: usuarioId, codigoReferencia: det.leitura?.numeroDocumento ?? null,
+        boleto, chaveNfe: det.leitura?.chaveNfe ?? null, formaPagamento: boleto ? "BOLETO" : null,
       },
     });
     await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: conta.id, tipo: det.tipoLancamento } });
@@ -604,7 +640,7 @@ export async function lancarEmLote(empresaId: string, usuarioId: string | null, 
       r.push(feito);
     } catch (e) {
       if (!(e instanceof ErroFila)) console.error("[importacoes] lançar em lote", e instanceof Error ? e.message : e);
-      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora.", ...(e instanceof ErroParecido && { parecido: true }) });
+      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora. Tente de novo.", ...(e instanceof ErroParecido && { parecido: true }) });
     }
   }
   return r;

@@ -92,7 +92,7 @@ export interface PapeisDaPessoa { vendedor: boolean; executor: boolean }
  * equipamento; quem tem de Vendedor aprova orçamento; os dois (ou nenhum conhecido), o texto que serve aos dois.
  */
 export function textoSemComissao(p: PapeisDaPessoa | null | undefined): string {
-  if (p?.executor && !p.vendedor) return "Nenhuma comissão ainda. Ela nasce quando você conclui um equipamento com o relatório completo.";
-  if (p?.vendedor && !p.executor) return "Nenhuma comissão ainda. Ela nasce quando um orçamento seu é aprovado.";
-  return "Nenhuma comissão ainda. Ela nasce do seu trabalho: orçamento seu aprovado ou equipamento concluído com o relatório completo.";
+  if (p?.executor && !p.vendedor) return "Nenhuma comissão ainda. Ela entra ao concluir um equipamento com o relatório completo.";
+  if (p?.vendedor && !p.executor) return "Nenhuma comissão ainda. Ela entra quando o orçamento vendido é aprovado.";
+  return "Nenhuma comissão ainda. Ela entra com orçamento aprovado ou equipamento concluído com o relatório completo.";
 }

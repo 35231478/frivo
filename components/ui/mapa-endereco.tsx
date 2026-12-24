@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MapPinOff } from "lucide-react";
+import { buscarEndereco, textoSemPosicao, type SemPosicaoNoMapa } from "@/lib/geocode";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((m) => m.MapContainer),
@@ -26,7 +27,10 @@ interface MapaEnderecoProps {
   numero?: string;
   cidade?: string;
   estado?: string;
-  cep?: string;
+  /** A posição que o cadastro já tem: é ela que aparece, sem consulta. No formulário, quem consulta é o useAutoGeocode. */
+  posicao?: { lat?: number | null; lng?: number | null };
+  /** Por que o endereço ficou sem posição (do useAutoGeocode) */
+  problema?: SemPosicaoNoMapa | null;
 }
 
 interface Coords {
@@ -34,23 +38,23 @@ interface Coords {
   lng: number;
 }
 
-function montarQuery(p: MapaEnderecoProps): string {
-  const parts = [p.logradouro, p.numero, p.cidade, p.estado, "Brasil"].filter(Boolean);
-  return parts.join(", ");
-}
-
-function googleMapsUrl(coords: Coords, endereco: string): string {
+function googleMapsUrl(coords: Coords): string {
   return `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
 }
 
 export function MapaEndereco(props: MapaEnderecoProps) {
-  const [coords, setCoords] = useState<Coords | null>(null);
+  const [achada, setAchada] = useState<Coords | null>(null);
+  const [semResposta, setSemResposta] = useState<SemPosicaoNoMapa | null>(null);
   const [loading, setLoading] = useState(false);
   const [leafletReady, setLeafletReady] = useState(false);
   const [icon, setIcon] = useState<any>(null);
 
   const temEndereco = !!(props.logradouro && props.cidade && props.estado);
-  const query = montarQuery(props);
+  const { logradouro, numero, cidade, estado } = props;
+  const doFormulario = !!props.posicao;
+  const { lat, lng } = props.posicao ?? {};
+  const coords = typeof lat === "number" && typeof lng === "number" ? { lat, lng } : doFormulario ? null : achada;
+  const problema = props.problema ?? semResposta;
 
   useEffect(() => {
     import("leaflet").then((L) => {
@@ -66,31 +70,18 @@ export function MapaEndereco(props: MapaEnderecoProps) {
     });
   }, []);
 
-  const geocode = useCallback(async () => {
-    if (!temEndereco) { setCoords(null); return; }
-    setLoading(true);
-    try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Frivo/1.0", "Accept-Language": "pt-BR" },
-      });
-      const data = await res.json();
-      if (data.length > 0) {
-        setCoords({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
-      } else {
-        setCoords(null);
-      }
-    } catch {
-      setCoords(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [query, temEndereco]);
-
+  const consultar = !doFormulario && temEndereco;
   useEffect(() => {
-    const timer = setTimeout(geocode, 800);
-    return () => clearTimeout(timer);
-  }, [geocode]);
+    if (!consultar) return;
+    let vale = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      const r = await buscarEndereco({ logradouro: logradouro!, numero, cidade: cidade!, estado: estado! });
+      if (!vale) return;
+      setAchada(r.status === "ACHOU" ? r : null); setSemResposta(r.status === "ACHOU" ? null : r); setLoading(false);
+    }, 800);
+    return () => { vale = false; clearTimeout(timer); };
+  }, [consultar, logradouro, numero, cidade, estado]);
 
   if (!temEndereco) return null;
 
@@ -102,6 +93,13 @@ export function MapaEndereco(props: MapaEnderecoProps) {
     );
   }
 
+  if (!coords && problema) {
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-atrasado-texto" role="status" data-endereco-sem-posicao={problema.status}>
+        <MapPinOff className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden /> {textoSemPosicao(problema)}
+      </p>
+    );
+  }
   if (!coords || !leafletReady || !icon) return null;
 
   return (
@@ -129,7 +127,7 @@ export function MapaEndereco(props: MapaEnderecoProps) {
                 <p className="font-medium">{props.logradouro}{props.numero ? `, ${props.numero}` : ""}</p>
                 <p className="text-ink-muted">{props.cidade} — {props.estado}</p>
                 <a
-                  href={googleMapsUrl(coords, query)}
+                  href={googleMapsUrl(coords)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-acento hover:underline mt-1"

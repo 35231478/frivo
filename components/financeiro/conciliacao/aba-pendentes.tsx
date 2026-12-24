@@ -10,7 +10,10 @@ import { toast } from "@/components/ui/avisos";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import { ComJuros } from "@/components/financeiro/conciliacao/aviso-com-juros";
+import { MSG_COM_JUROS, type SugestaoComJuros } from "@/lib/financeiro/conciliacao-juros";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
+import { RegraDaLinha } from "@/components/financeiro/conciliacao/configurar-conciliacao";
 import { EditarEmLote } from "@/components/financeiro/conciliacao/editar-em-lote";
 import { EditarEncontrado, NovoLancamentoNoPainel } from "@/components/financeiro/conciliacao/lancamento-no-painel";
 import { enviar, ParConciliacao, type ContaOpcao, type ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
@@ -22,11 +25,12 @@ import { CadastrosCompartilhados } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
-  ehAberto, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, tipoDaLinha,
+  ehAberto, filtrarPendentes, ordenarPendentes, resumoDasPendentes, ROTULO_ORDEM, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { linhasComDevolucao, MSG_DEVOLUCAO, paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
 import {
-  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
+  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -55,11 +59,37 @@ export interface AbaPendentesProps {
   sugestoes?: Record<string, SugestaoLancamento>;
   /** As abas da conta, no alto do cartão como no Conta Azul */
   abas?: ReactNode;
+  /** O débito sem par que parece uma conta vencida paga com juros: a pessoa revisa e confirma, um a um */
+  comJuros?: Record<string, SugestaoComJuros>;
 }
 
 const SEM_SUGESTOES: Record<string, SugestaoLancamento> = {};
+const SEM_JUROS: Record<string, SugestaoComJuros> = {};
 /** O lugar do ícone no item de Ordenar que não está escolhido (os textos ficam alinhados) */
 const Vazio = ({ className }: { className?: string }) => <span className={className} aria-hidden />;
+
+/**
+ * O que o servidor já confirmou (conciliado ou arquivado) sai da lista e dos contadores na hora, enquanto a página é
+ * relida. Vale por uma releitura: a que já estava a caminho ainda pode trazer a linha; a seguinte é a verdade (se a
+ * conciliação foi desfeita, a linha volta).
+ */
+function useResolvidas(recebidos: ParTela[], recebido: AbaPendentesProps["resumo"]) {
+  const [leitura, setLeitura] = useState({ pares: recebidos, n: 0 });
+  if (leitura.pares !== recebidos) setLeitura({ pares: recebidos, n: leitura.n + 1 });
+  const [foram, setForam] = useState<ReadonlyMap<string, number>>(new Map());
+  const n = leitura.n;
+  const resolver = useCallback((ids: string[]) => setForam((f) => new Map([...f, ...ids.map((id) => [id, n] as const)])), [n]);
+  return useMemo(() => {
+    const saiu = (p: ParTela) => { const em = foram.get(p.linha.id); return em !== undefined && n - em <= 1; };
+    const fora = recebidos.filter(saiu);
+    if (!fora.length) return { pares: recebidos, resumo: recebido, resolver };
+    const r = resumoDasPendentes(fora.map((p) => p.linha));
+    return {
+      pares: recebidos.filter((p) => !saiu(p)), resolver,
+      resumo: { todos: recebido.todos - r.todos, recebimentos: recebido.recebimentos - r.recebimentos, pagamentos: recebido.pagamentos - r.pagamentos },
+    };
+  }, [recebidos, recebido, foram, n, resolver]);
+}
 
 /**
  * A aba Conciliações pendentes do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 7), na ordem do Conta
@@ -71,7 +101,7 @@ const Vazio = ({ className }: { className?: string }) => <span className={classN
  * as linhas de lançamento novo já preenchidas, e o Editar preenche várias de uma vez. O que cada linha tem preenchido
  * (`rascunhos`) fica aqui, e não no cartão, para o lote e o cartão verem a mesma coisa.
  */
-export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES, abas }: AbaPendentesProps) {
+export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES, abas, comJuros = SEM_JUROS }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
   // Conciliação PR5: sem "Conciliar extrato", a tela é só para ver (o servidor recusa do mesmo jeito)
   const permissoes = usePermissoes();
@@ -82,6 +112,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const onImportar = () => janelas?.abrir("importar");
   const onArquivados = () => janelas?.abrir("arquivados");
   const router = useRouter();
+  const { pares, resumo, resolver } = useResolvidas(recebidos, recebido);
   const pathname = usePathname();
   const sp = useSearchParams();
   const [q, setQ] = useState("");
@@ -91,10 +122,13 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const centros = useCadastro("centros-custo");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dispensados, setDispensados] = useState<Set<string>>(new Set());
-  const [buscando, setBuscando] = useState<{ linha: LinhaBanco; escolher: string | null } | null>(null);
+  const [buscando, setBuscando] = useState<{ linha: LinhaBanco; escolher: string | null; revisar?: CandidatoFrivo } | null>(null);
   const [editando, setEditando] = useState<CandidatoFrivo | null>(null);
   const [completando, setCompletando] = useState<LinhaBanco | null>(null);
+  const [comRegra, setComRegra] = useState<LinhaBanco | null>(null);
   const [editarLote, setEditarLote] = useState(false);
+  // A mesma lista em todo desenho: uma nova faria todas as linhas serem redesenhadas
+  const outras = useMemo(() => contas.filter((c) => c.id !== conta.id && c.ativo), [contas, conta.id]);
   // Só o que a pessoa mexeu; o resto é o rascunho inicial (a descrição do banco e a sugestão)
   const [rascunhos, setRascunhos] = useState<Record<string, RascunhoLinha>>({});
   const [lote, setLote] = useState<"" | "conciliar" | "arquivar">("");
@@ -103,15 +137,22 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
+  const devolucoes = useMemo(() => paresDeDevolucao(pares.map((p) => p.linha)), [pares]);
+  // Nem o Encontramos nem o Conciliar da barra levam estas (a mesma regra da conciliação automática)
+  const devolvidas = useMemo(() => linhasComDevolucao(pares.map((p) => p.linha)), [pares]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
-  const iniciais = useMemo(() => new Map(pares.map((p) => [p.linha.id, rascunhoInicial(p.linha, sugestoes[p.linha.id])])), [pares, sugestoes]);
+  // De tudo que o servidor mandou: a linha que sai da tela não troca o rascunho das outras (só ela é redesenhada)
+  const iniciais = useMemo(() => new Map(recebidos.map((p) => [p.linha.id, rascunhoInicial(p.linha, sugestoes[p.linha.id])])), [recebidos, sugestoes]);
   const mudarRascunho = useCallback((id: string, m: Partial<RascunhoLinha>) => setRascunhos((r) => ({ ...r, [id]: { ...(r[id] ?? iniciais.get(id)!), ...m } })), [iniciais]);
   const alternar = useCallback((id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const desvincular = useCallback((id: string) => setDispensados((d) => new Set(d).add(id)), []);
   const buscar = useCallback((linha: LinhaBanco) => setBuscando({ linha, escolher: null }), []);
+  const juros = useMemo(() => ({ sugestoes: comJuros, onRevisar: (linha: LinhaBanco, conta: CandidatoFrivo) => setBuscando({ linha, escolher: null, revisar: conta }) }), [comJuros]);
   const atualizar = useCallback(() => { setSel(new Set()); router.refresh(); }, [router]);
+  const resolvidas = useCallback((ids: string[]) => { resolver(ids); atualizar(); }, [resolver, atualizar]);
+  const resolvida = useCallback((...ids: string[]) => resolvidas(ids), [resolvidas]);
 
   const hrefAviso = (mes: string) => {
     const p = new URLSearchParams(sp.toString());
@@ -137,7 +178,6 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     { chave: "RECEBIMENTOS", rotulo: "Recebimentos", n: resumo.recebimentos, cor: "text-ok-texto" },
     { chave: "PAGAMENTOS", rotulo: "Pagamentos", n: resumo.pagamentos, cor: "text-atrasado" },
   ];
-  const outras = contas.filter((c) => c.id !== conta.id && c.ativo);
   // O par que vale na tela: o encontrado, se ninguém desvinculou
   const parDe = (p: ParTela) => (p.par && !dispensados.has(p.linha.id) ? p.par : null);
   const marcados = visiveis.filter((p) => sel.has(p.linha.id));
@@ -145,20 +185,25 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const semPar = marcados.filter((p) => !parDe(p));
   const rascunhoDe = (p: ParTela) => rascunhos[p.linha.id] ?? iniciais.get(p.linha.id)!;
   const lancaNa = (l: LinhaBanco) => (tipoDaLinha(l) === "ENTRADA" ? podeLancar.entrada : podeLancar.saida);
+  // Parece conta paga com juros e ninguém mexeu na linha: o lote lançaria a despesa de novo
+  const esperaRevisar = (p: ParTela) => !parDe(p) && !!comJuros[p.linha.id] && !rascunhos[p.linha.id];
   // O que o Conciliar da barra leva: os pares e as linhas novas já preenchidas (o que a pessoa não pode lançar fica)
   const prontos = marcados.filter((p) => {
+    if (devolvidas.has(p.linha.id)) return false;
     const par = parDe(p);
     if (par) return !ehAberto(par) || lancaNa(p.linha);
+    if (esperaRevisar(p)) return false;
     const r = rascunhoDe(p);
     return rascunhoPronto(r) && (r.aba === "transferencia" || lancaNa(p.linha));
   });
-  const itensSelecao = visiveis.map((p) => { const par = parDe(p); return { id: p.linha.id, grau: par && grauDoPar(p.linha, par), sugestao: !!sugestoes[p.linha.id] }; });
+  const itensSelecao = visiveis.map((p) => { const par = parDe(p); return { id: p.linha.id, grau: par && grauDoPar(p.linha, par), sugestao: !!sugestoes[p.linha.id], devolvida: devolvidas.has(p.linha.id) }; });
   const selecionar = (s: SelecaoPendentes) => setSel(new Set(idsDaSelecao(itensSelecao, s)));
   const todosMarcados = visiveis.length > 0 && marcados.length === visiveis.length;
 
   async function conciliarLote() {
     if (!prontos.length || lote) return;
-    const fora = marcados.length - prontos.length;
+    const comVolta = marcados.filter((p) => devolvidas.has(p.linha.id)).length;
+    const fora = marcados.length - prontos.length - comVolta;
     setLote("conciliar");
     try {
       const r = await fetch("/api/financeiro/conciliacao/lote", {
@@ -176,8 +221,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       const n = d.feitos.length, f = d.falhas.length;
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
-      if (fora) toast(`${plural(fora, "lançamento ficou", "lançamentos ficaram")} de fora: ${marcados.some((p) => !prontos.includes(p) && !lancaNa(p.linha)) ? "falta permissão ou preenchimento" : "falta preencher a descrição ou a categoria"}.`, "info");
-      atualizar();
+      if (comVolta) toast(MSG_DEVOLUCAO.lote, "info");
+      if (fora) toast(`${plural(fora, "lançamento ficou", "lançamentos ficaram")} de fora: ${marcados.some((p) => !devolvidas.has(p.linha.id) && esperaRevisar(p)) ? MSG_COM_JUROS.foraDoLote : marcados.some((p) => !prontos.includes(p) && !devolvidas.has(p.linha.id) && !lancaNa(p.linha)) ? "falta permissão ou preenchimento" : "falta preencher a descrição ou a categoria"}.`, "info");
+      resolvidas(d.feitos);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setLote(""); }
   }
   function aplicarEmLote(e: EdicaoEmLote) {
@@ -190,7 +236,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const chave = `${tipoDaLinha(linha) === "ENTRADA" ? "cr" : "cp"}:${id}`;
     setCompletando(null);
     const r = await enviar(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, { chave });
-    if (r.ok) { toast("Lançamento conciliado."); atualizar(); return; }
+    if (r.ok) { toast("Lançamento conciliado."); resolvida(linha.id); return; }
     // O valor mudou no formulário: a conta fica criada, e o Pesquisar abre com ela marcada para fechar a diferença
     toast(r.erro ?? "Não foi possível conciliar. Tente de novo.", "erro");
     setBuscando({ linha, escolher: chave });
@@ -206,9 +252,10 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     setLote("");
     if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast(marcados.length === 1 ? "Lançamento do banco arquivado." : `${marcados.length} lançamentos do banco arquivados.`);
-    atualizar();
+    resolvidas(marcados.map((p) => p.linha.id));
   }
 
+  const regra = comRegra && regraDaLinha(comRegra, rascunhos[comRegra.id] ?? iniciais.get(comRegra.id)!);
   // Celular: sem lançamento marcado, os botões do lote saem (o primeiro par da conciliação sobe)
   const semMarcados = marcados.length ? undefined : "max-md:hidden";
   return (
@@ -225,7 +272,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
-              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
             {/* Sempre à vista, apagado sem filtro, como no Conta Azul */}
             <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} disabled={!q && tipo === "TODOS"} data-limpar-pendentes
@@ -266,7 +313,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               </>}
             </MenuAcoes>
             <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
-            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
+            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : !prontos.length && marcados.some((p) => devolvidas.has(p.linha.id)) ? MSG_DEVOLUCAO.lote : undefined} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={() => setEditarLote(true)} disabled={!semPar.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-editar><Pencil className="w-4 h-4" />Editar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
@@ -290,22 +337,23 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
-            <CadastrosCompartilhados>
+            <CadastrosCompartilhados><ComJuros.Provider value={juros}>
             {visiveis.slice(0, desenhar).map((p) => (
-              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
+              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} outroLado={devolucoes.get(p.linha.id)} achado={parDe(p)} hoje={hoje} outras={outras}
                 categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
-                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} aoMudar={atualizar} />
+                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} onRegra={setComRegra} aoMudar={atualizar} onResolvida={resolvida} />
             ))}
-            </CadastrosCompartilhados>
+            </ComJuros.Provider></CadastrosCompartilhados>
             {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
           </div>
         )}
       </div>
-      <BuscarLancamento linha={buscando?.linha ?? null} escolher={buscando?.escolher} conta={conta} contas={contas} hoje={hoje} podeLancar={podeLancar}
-        onFechar={() => { setBuscando(null); if (buscando?.escolher) router.refresh(); }} onConciliado={() => { setBuscando(null); atualizar(); }} />
+      <BuscarLancamento linha={buscando?.linha ?? null} escolher={buscando?.escolher} revisar={buscando?.revisar} conta={conta} contas={contas} hoje={hoje} podeLancar={podeLancar}
+        onFechar={() => { setBuscando(null); if (buscando?.escolher) router.refresh(); }} onConciliado={() => { const feita = buscando?.linha.id; setBuscando(null); if (feita) resolvida(feita); else atualizar(); }} />
       <EditarEmLote aberto={editarLote} entradas={semPar.filter((p) => tipoDaLinha(p.linha) === "ENTRADA").length} saidas={semPar.filter((p) => tipoDaLinha(p.linha) === "SAIDA").length} comPar={comPar.length}
         categorias={categorias.itens} centros={centros.itens} onFechar={() => setEditarLote(false)} onAplicar={aplicarEmLote} />
+      <RegraDaLinha inicial={regra} onFechar={() => setComRegra(null)} onSalva={() => { setComRegra(null); router.refresh(); }} />
       <EditarEncontrado candidato={editando} onFechar={() => setEditando(null)} onAlterada={() => router.refresh()} />
       <NovoLancamentoNoPainel entrada={!!completando && tipoDaLinha(completando) === "ENTRADA"} campos={completando && camposDoRascunho(completando, rascunhos[completando.id] ?? iniciais.get(completando.id)!, conta.id)}
         onVoltar={() => setCompletando(null)} onCriada={(id) => { if (completando) void conciliarCriada(completando, id); }} />

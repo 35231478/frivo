@@ -8,6 +8,9 @@ import { situacaoOrcamentosDaEmpresa } from "@/lib/financeiro/situacao-orcamento
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da Situação dos orçamentos (lib/financeiro/situacao-orcamentos.ts) em PDF, planilha ou CSV, com o período e
  * a etapa da tela. Orçamentos › Visualizar, com o mesmo "Ver só os próprios" da tela; só a empresa de quem chama.

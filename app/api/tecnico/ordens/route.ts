@@ -19,7 +19,7 @@ async function guarda() {
   const nao = (erro: string) => ({ erro: true as const, resposta: NextResponse.json({ erro }, { status: 403 }) });
   const [tecnico, config] = await Promise.all([tecnicoDaSessao(guard.session), carregarConfigApp(empresaId)]);
   if (!tecnico) return nao(MSG_SEM_TECNICO);
-  if (!config.exibirDadosCliente) return nao("Nova OS indisponível: a empresa não exibe os dados do cliente no app.");
+  if (!config.exibirDadosCliente) return nao("Nova OS indisponível no app. Fale com o escritório.");
   return { erro: false as const, quem: { empresaId, usuarioId: guard.session.user.id, tecnicoId: tecnico.id } };
 }
 

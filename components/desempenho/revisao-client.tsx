@@ -28,7 +28,7 @@ const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atenca
 const TOM_TIPO: Record<TipoPenalidade, TomStatus> = { RETORNO: "acento", RESSALVA: "atencao", RECLAMACAO: "previsto" };
 type Filtro = SituacaoPenalidade | "";
 
-const AJUDA_REVISAO = "Retorno e ressalva do cliente entram nesta lista sozinhos; reclamação por telefone ou WhatsApp é registrada à mão. Nada pesa no escore antes de alguém marcar \"Conta\", com motivo — e \"Não conta\" também pede motivo. Dá para rever a decisão enquanto o mês estiver aberto.";
+const AJUDA_REVISAO = "Retorno e ressalva do cliente entram sozinhos; reclamação por telefone ou WhatsApp é registrada à mão. Só pesa no escore o que for marcado como \"Conta\", com o motivo. A decisão pode mudar enquanto o mês estiver aberto.";
 
 /**
  * Lista "A revisar": retorno, ressalva do cliente e reclamação. Nada pesa no escore sozinho — só

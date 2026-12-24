@@ -21,7 +21,7 @@ describe("D1: o aviso do chat", () => {
 
 describe("D3: o que marca o início da atividade agendada", () => {
   it("a mensagem, o equipamento da foto do chat e o A caminho/Cheguei, não; o checklist e a foto do serviço, sim", () => {
-    expect([...NAO_INICIAM].sort()).toEqual(["avisoCliente", "comentario", "fotoChatEquipamento", "presentes"]);
+    expect([...NAO_INICIAM].sort()).toEqual(["assumirVisita", "avisoCliente", "comentario", "devolverVisita", "fotoChatEquipamento", "presentes"]);
     expect(iniciaAtividade([{ tipo: "comentario" }])).toBe(false);
     expect(iniciaAtividade([{ tipo: "fotoChatEquipamento" }, { tipo: "avisoCliente" }])).toBe(false);
     expect(iniciaAtividade([{ tipo: "resposta" }])).toBe(true);

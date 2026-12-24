@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
+import { InputNumero } from "@/components/ui/input-numero";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
@@ -73,6 +74,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const [descricao, setDescricao] = useState("");
   const [permissoes, setPermissoes] = useState<Permissoes>(permissoesVazias());
   const [exigirDoisFatores, setExigirDoisFatores] = useState(false);
+  const [limiteDesconto, setLimiteDesconto] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const erros = useErrosDoFormulario();
@@ -85,6 +87,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     setNome(item?.nome ?? ""); setTipo(item?.tipo ?? "PERSONALIZADO"); setCor(item?.cor ?? COR_PADRAO); setDescricao(item?.descricao ?? "");
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
     setExigirDoisFatores(item?.exigirDoisFatores === true);
+    setLimiteDesconto(item?.limiteDesconto == null ? null : Number(item.limiteDesconto));
   }, [aberto, item]);
 
   async function aplicarPreset(novo: string) {
@@ -104,7 +107,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   async function salvar() {
     if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome do perfil." })) return;
     setSalvando(true);
-    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores }, item);
+    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores, limiteDesconto }, item);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);
@@ -163,6 +166,13 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           <FormField label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Resumo do perfil" /></FormField>
         </FormGrid>
 
+        <FormGrid>
+          <FormField label="Limite de desconto (%)" name="limiteDesconto" valor={limiteDesconto}
+            dica="Vale no orçamento: soma o desconto e o preço digitado abaixo da tabela. Acima do limite, o orçamento espera quem tem Aprovar desconto. Vazio: sem limite.">
+            <InputNumero valor={limiteDesconto} onChange={setLimiteDesconto} placeholder="Sem limite" data-limite-desconto />
+          </FormField>
+        </FormGrid>
+
         {/* Acesso e contador, PR 2: o perfil pode exigir o código do celular no login (lib/acesso/dois-fatores-obrigatorio) */}
         <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer" data-exigir-2fa>
           <input type="checkbox" className={cn(CAIXA, "mt-0.5")} checked={exigirDoisFatores} onChange={(e) => setExigirDoisFatores(e.target.checked)} />
@@ -194,7 +204,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
         {perfilSomenteLeitura(tipo) && (
           <p className="flex items-center gap-1.5 text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-aviso-perfil-somente-leitura>
             Somente leitura: consulta o financeiro e o fiscal, sem alterar nada.
-            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões na matriz não libera nada além do modelo Contador. O servidor recusa qualquer alteração de quem tem este perfil, menos os dados da própria conta." />
+            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões não libera nada além do modelo Contador. Este perfil só altera os dados da própria conta." />
           </p>
         )}
 

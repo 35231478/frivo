@@ -56,7 +56,7 @@ export function PortalEsqueciSenhaForm() {
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={enviar} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={enviar} className="space-y-5" noValidate>
       <div>
         <h2 className="text-lg font-semibold text-ink">Esqueci minha senha</h2>
         <p className="text-sm text-ink-muted mt-1">O link para criar uma nova senha vai para o e-mail de acesso.</p>

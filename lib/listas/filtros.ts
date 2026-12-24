@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import { STATUS_A_APROVAR, situacaoDaUrl } from "@/lib/financeiro/aprovacao-pagamento";
 import type { Prisma } from "@prisma/client";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
@@ -15,7 +16,7 @@ import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstant
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
-import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
+import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, lerSemResposta, whereEtapa, whereOrcamentoVencendo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
@@ -349,6 +350,9 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   if (sp.resposta === "nova") e.push({ status: { in: ["APROVADO", "REPROVADO"] }, respostaVistaEm: null });
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
+  // Sem resposta do cliente há 7 ou 15 dias
+  const semResposta = lerSemResposta(sp.semResposta);
+  if (semResposta) e.push(whereSemResposta(semResposta, agora));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
@@ -421,7 +425,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (Number.isInteger(mes) && mes >= 1 && mes <= 12) {
     const ano = anoBR(agora), [antes, depois] = ANOS_DE_CONTRATO;
     const inicios = Array.from({ length: antes + depois + 1 }, (_, i) => periodoDiaCivil(...diasDoMes(`${ano - antes + i}-${String(mes).padStart(2, "0")}`)!)!);
-    e.push({ OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] });
+    e.push({ OR: [
+      { reajusteDataBase: null, OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] },
+      { OR: inicios.map((reajusteDataBase) => ({ reajusteDataBase })) }, // contrato público: o mês da data-base
+    ] });
   }
   if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
@@ -889,6 +896,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   const porRateio: any[] = condClassificacao(sp);
   if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
+  // Aprovar pagamento: só o que ainda falta pagar tem o que aprovar; sem decisão gravada = aguardando
+  const aprovacao = situacaoDaUrl(sp.aprovacao);
+  if (aprovacao) porRateio.push({ status: { in: [...STATUS_A_APROVAR] }, aprovacao: aprovacao === "AGUARDANDO" ? null : aprovacao });
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);

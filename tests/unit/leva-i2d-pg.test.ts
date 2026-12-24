@@ -140,11 +140,12 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo D (PostgreSQL real)", () => {
       { id: "v2", empresaId: "e1", placa: "FRV1A02", modelo: "Strada", seguroVencimento: hojeDiaCivil(new Date(), 10) },
       { id: "v3", empresaId: "e1", placa: "FRV1A03", modelo: "Saveiro" },
     ] });
-    await prisma.checklistTemplate.create({ data: { id: "ck", empresaId: "e1", nome: "Diário" } });
+    await prisma.checklistTemplate.create({ data: { id: "ck", empresaId: "e1", nome: "Diário", itens: { create: { id: "ckp", categoria: "Segurança", descricao: "Pneus", opcoes: ["OK", "NOK"] } } } });
     await prisma.checklistPreenchido.createMany({ data: [
       { id: "c1", empresaId: "e1", veiculoId: "v1", templateId: "ck", status: "CONCLUIDO" },
       { id: "c2", empresaId: "e1", veiculoId: "v3", templateId: "ck", status: "COM_ALERTAS" },
     ] });
+    await prisma.checklistItemPreenchido.create({ data: { checklistId: "c2", itemTemplateId: "ckp", valor: "NOK", alerta: true } });
     let a = await contarAlertasVeiculos("e1");
     expect([a.documentosVencendo, a.documentoVencendoVeiculoId, a.checklistsComAlertas, a.checklistAlertaVeiculoId, a.checklistAlertaId]).toEqual([1, "v2", 1, "v3", "c2"]);
     // um documento vencido de outro veículo: são 2 (o id não serve mais para o link) — e o filtro da frota conta os mesmos 2

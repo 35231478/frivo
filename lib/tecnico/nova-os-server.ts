@@ -82,7 +82,7 @@ export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; us
       },
       select: { id: true, numero: true },
     });
-    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
+    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, { ...prep.execucao, tecnicos: { ...prep.execucao.tecnicos, autor: tecnicoId } });
     await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `${numero} criada pelo app do colaborador.` } });
     return { ...criada, atividadeId };
   }).catch((e) => {

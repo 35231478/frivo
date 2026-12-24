@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { comLocalDaEpoca } from "@/lib/equipamento/local-na-data-server";
+import { SELECT_RESPONSAVEL_LOCAL } from "@/lib/localizacoes/responsavel";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { conformeEspecialidades } from "@/lib/atividade-equipe";
@@ -20,9 +21,11 @@ const SELECT_HORAS = {
   // o mesmo select das pausas do relatório da OS (o cliente nunca vê as pausas: aqui só descontam da duração)
   pausas: { orderBy: { inicio: "asc" }, select: { motivo: true, impedimento: true, inicio: true, fim: true, naoConcluida: true, observacao: true } },
 } as const;
-import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
+import { adicionaisDe, assinaturasDaAtividade, blocosAtendidos, formulariosDaAtividade, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
 import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { secoesNoPdf, telaJaSalva } from "@/lib/relatorio-os/config";
+import { checklistDosFormularios, fotosDosFormularios } from "@/lib/relatorio-os/formulario-lido";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
@@ -59,6 +62,14 @@ const includeAtendimento = (carga: CargaFotos) => ({
  * tempo (o app e a sincronização, por exemplo) esperam uma pela outra e a segunda já encontra o relatório da primeira.
  */
 export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
+  // Chamada a cada mudança da OS: quase sempre o relatório já existe ou ainda não há nada feito. Isso se vê numa leitura,
+  // sem abrir transação nem pegar a trava; só quando ele vai nascer é que se confere de novo, com a trava na mão
+  const [ja, feita] = await Promise.all([
+    // sem-empresa: só diz se o relatório já existe; a OS e a empresa são conferidas na leitura de baixo
+    prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, escopo: "GERAL" }, select: { id: true } }),
+    prisma.ordemServico.findFirst({ where: { id: osId, empresaId, OR: [{ status: "CONCLUIDA" }, { atividades: { some: { status: "CONCLUIDA" } } }] }, select: { id: true } }),
+  ]);
+  if (ja || !feita) return { criados: 0 };
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`relatorios_os:${osId}`}))`;
     const os = await tx.ordemServico.findFirst({
@@ -187,7 +198,9 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
       equipe: { select: { id: true, nome: true } },
       tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
       tipoOs: { select: { nome: true, cor: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true } },
-      respostas: { include: { campo: { select: { label: true, tipo: true } } } },
+      // A ordem e o nome do formulário: a seção "Formulário geral da atividade" do PDF, como na página
+      respostas: { include: { campo: { select: { label: true, tipo: true, ordem: true } }, formulario: { select: { nome: true } } } },
+      veiculo: { select: { placa: true, marca: true, modelo: true } },
       ...SELECT_HORAS,
       ...includeAtendimento(carga),
       ordemServico: {
@@ -195,7 +208,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
           empresa: true,
           cliente: true,
           // R4: a LOCALIZAÇÃO atendida com o endereço dela (antes saía o endereço principal do cliente)
-          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: SELECT_RESPONSAVEL_LOCAL } },
           contrato: {
             select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } },
           },
@@ -239,7 +252,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     }),
     // R4: as seções (Configurações › Impressão da OS), o padrão da higienização e o escopo da localização
     getConfigRelatorio(empresaId),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true, relatorioOsConfig: true } }),
     os.unidade ? prisma.equipamento.count({ where: { empresaId, unidadeId: os.unidade.id, ativo: true } }) : Promise.resolve(null),
     // A entrada para o portal do cliente: só com o módulo ligado e o portal liberado para este cliente
     os.cliente.portalAtivo ? temModulo(empresaId, "portal") : Promise.resolve(false),
@@ -252,9 +265,17 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     materiaisLancados: materiais.flatMap((m) => (m.produto ? [m.produto] : [])),
   });
 
+  const formularios = formulariosDaAtividade(atividade);
   return {
     empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: os.numero, // relatório único (d): o número é sempre o da OS (o REL-n fica só no banco)
     conteudo,
+    /** As seções ligadas em Configurações › Impressão da OS: o PDF esconde a desligada, como a página */
+    secoes: secoesNoPdf(config, cfgHigienizacao?.relatorioOsConfig),
+    /** Nunca salvou a tela: o PDF segue como sempre saiu, sem o veículo, o formulário e as assinaturas dele */
+    telaSalva: telaJaSalva(cfgHigienizacao?.relatorioOsConfig),
+    /** O formulário da atividade (sem equipamento) e as assinaturas colhidas nos formulários, como na seção da página */
+    geral: { checklist: checklistDosFormularios(formularios, atividade.titulo), fotos: fotosDosFormularios(formularios) },
+    assinaturasColetadas: assinaturasDaAtividade(atividade).filter((a, i, todas) => todas.findIndex((x) => x.url === a.url) === i),
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },
     portal: !!portal,

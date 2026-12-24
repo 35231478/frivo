@@ -374,8 +374,8 @@ describe("QR Codes (impressão)", () => {
 // IN-20 (decisão do Edione, 17/12): na linha, como na ficha, nos locais e nos contatos: Inativar e Reativar,
 // com o texto do filtro Inativos.
 // 23/12 (pedido do Edione, como no Conta Azul): a linha da lista tem o menu Ações (Editar, Inativar, Vender, Orçar e
-// Excluir); o cadastro aberto continua com Mais ações. A confirmação é a mesma nos dois (InativarRegistro).
-describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
+// Excluir); o cadastro aberto continua com Mais opções. A confirmação é a mesma nos dois (InativarRegistro).
+describe("Clientes: ações da linha e Mais opções do cadastro aberto", () => {
   let daLinha: [string, string | null][] = [];
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
@@ -808,7 +808,7 @@ describe("CNPJ no cadastro rápido de cliente — na tela", () => {
     const corpos = gravacoes().filter((c) => c.url === "/api/clientes").map((c) => c.corpo);
     expect(corpos[0]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10", email: "contato@padaria.com.br" });
     expect(corpos[1]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10" });
-    expect(CLIENTE.campos.map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "documento", "pais", "nome", "nomeFantasia", "telefone", "email", "cep", "logradouro", "numero", "bairro", "cidade", "estado"]);
+    expect(CLIENTE.campos.map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "documento", "pais", "nome", "nomeFantasia", "telefone", "celular", "email", "cep", "logradouro", "numero", "bairro", "cidade", "estado"]);
     expect(CLIENTE.campos.filter((c) => c.obrigatorio).map((c) => c.nome)).toEqual(["tipoPessoa", "nome"]);
     // Empresa nova: o endereço vai junto e vira o local do cliente (a OS não nasce "Sem local")
     await CLIENTE.criar({ tipoPessoa: "JURIDICA", cpfCnpj: "45723174000110", nome: "Padaria Ltda", cep: "74083-010", logradouro: "Rua 10", numero: "45", cidade: "Goiânia", estado: "GO" });
