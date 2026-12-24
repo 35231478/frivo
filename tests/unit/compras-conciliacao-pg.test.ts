@@ -172,6 +172,22 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(sem).not.toContain("data-pedido=");
   });
 
+  it("produtos escolhidos na tela, sem salvar: as sugestões mudam, nada é gravado; de outra empresa não vale", async () => {
+    const id = await nota([{ produtoId: null, descricao: "ROLO 991", quantidade: 5, valorUnitario: 25 }]);
+    const item = (await prisma.notaCompraItem.findFirst({ where: { notaId: id } })).id;
+    const pedir = (produtoId: string | null) => chamar("compras/notas/[id]/sugestoes", "POST", { itens: [{ itemId: item, produtoId, fator: 1 }] }, { id });
+    expect((await pedir(null)).json.sugestoes).toEqual([]);
+    const r = await pedir("pFil");
+    expect(r.json.sugestoes.map((s: any) => s.numero)).toEqual(["PCI-2026-0002", "PCI-2026-0001"]);
+    expect(r.json.sugestoes[0].divergencias).toEqual(["Filtro secador: a NF traz 5 un e o pedido espera 4 un"]);
+    expect((await prisma.notaCompraItem.findUnique({ where: { id: item } })).produtoId).toBeNull();
+    logar(undefined, "uOutra", "e2");
+    expect((await pedir("pFil")).status).toBe(404);
+    logar();
+    await prisma.notaCompra.delete({ where: { id } });
+    seq--; // os números das notas seguintes são conferidos no histórico
+  });
+
   it("lançar: o idêntico vincula sozinho item a item — valor real, Concluída, histórico, conta ligada e e-mail ao solicitante", async () => {
     logar(ESTOQUE_FIN, "uAdm"); // nem precisa de Compras: o vínculo idêntico é do sistema
     const r = await lancar(n1);

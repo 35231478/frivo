@@ -18,10 +18,11 @@ import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/esto
 import { COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { ConciliacaoNota, type ItemConciliacao } from "@/components/compras/conciliacao-nota";
 import type { FinanceiroNota } from "@/components/compras/financeiro-nota";
-import { PedidoDaNota, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
+import { PedidoDaNota } from "@/components/compras/pedido-da-nota";
 import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
-import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
+import { PEDIDO_ABERTO_PARA_NF, sugestoesParaTela } from "@/lib/compras/conciliacao";
+import { produtosParecidos } from "@/lib/compras/produtos-da-nota-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
@@ -107,13 +108,13 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
 
       {lancada ? (
         <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
-          vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
+          vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={sugestoesParaTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
           notaId={nota.id} fornecedorId={nota.fornecedorId}
           itens={await itensParaConciliar(u.empresaId, nota)}
           pedidos={financeiro && compras ? await pedidosAbertos(u.empresaId) : []}
-          sugestoes={paraTela(conc?.sugestoes ?? [])}
+          sugestoes={sugestoesParaTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
           podeLancar={financeiro && !cancelada}
           cancelada={financeiro && cancelada}
@@ -177,6 +178,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const comConversao = await prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])))] } }, select: { id: true, conversoesCompra: SELECT_CONVERSOES } });
   const conversoes = new Map(comConversao.map((p) => [p.id, conversoesDe(p)]));
   const custosNota = custosUnitariosDaNota(nota.xml);
+  const parecidos = await produtosParecidos(empresaId, nota.itens.filter((i) => !i.produtoId).map((i) => ({ id: i.id, descricao: i.descricaoFornecedor, gtin: i.gtin })));
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
     const p = i.produto;
@@ -192,14 +194,12 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
         margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null, conversoes: conversoes.get(p.id),
         fiscal: { ncm: p.ncm, cest: p.cest, gtin: p.gtin, origemMercadoria: p.origemMercadoria, unidadeTributavel: p.unidadeTributavel },
       } : null,
+      parecido: parecidos.get(i.id) ?? null,
       aprendido: !!i.produtoId && dp?.produtoId === i.produtoId,
       precoRascunho: precoRascunho(i),
     };
   });
 }
-
-const paraTela = (as: Avaliacao[]): SugestaoPedidoTela[] =>
-  as.map((a) => ({ pedidoId: a.pedidoId, numero: a.numero, pontos: a.pontos, identico: a.identico, motivos: a.motivos }));
 
 /** Pedidos que ainda podem receber NF: Solicitado, Em cotação ou Parcial (entrega parcial recebe a próxima NF) */
 async function pedidosAbertos(empresaId: string) {
