@@ -97,6 +97,76 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
     await prisma.preferenciaUsuario.deleteMany({});
   });
 
+  describe("sino (24/12): o aviso some quando o assunto foi visto ou resolvido", () => {
+    const aviso = (usuarioId: string, chave: string, url: string, extra = {}) => ({ empresaId: usuarioId === "uOutra" ? "e2" : "e1", usuarioId, tipo: "OS_NOVA", chave, titulo: "Aviso", corpo: "texto", url, ...extra });
+    const porLer = async (usuarioId: string) => (await prisma.pushEnvio.findMany({ where: { usuarioId, lidoEm: null }, orderBy: { chave: "asc" }, select: { chave: true } })).map((x: any) => x.chave);
+
+    it("abrir a OS por qualquer caminho baixa os avisos dela, só os da pessoa; abrir a lista não baixa nada", async () => {
+      await prisma.pushEnvio.createMany({ data: [
+        aviso("uAna", "a", "/ordens/abc"), aviso("uAna", "b", "/ordens/abc?aba=comentarios"), aviso("uAna", "c", "/ordens/abcd"), aviso("uAna", "d", "/ocorrencias?id=p1"),
+        aviso("uRosa", "e", "/ordens/abc"), aviso("uOutra", "f", "/ordens/abc"),
+      ] });
+      logarAna();
+      for (const lista of ["/ordens", "/ordens/nova", "/ocorrencias", "/ordens?busca=x"]) expect((await rota("api/notificacoes", "POST", { aberto: lista })).status, lista).toBe(400);
+      expect((await rota("api/notificacoes", "POST", { aberto: "/ordens/abc" })).json).toEqual({ ok: true, marcadas: 2 });
+      expect(await porLer("uAna")).toEqual(["c", "d"]);
+      expect((await rota("api/notificacoes", "POST", { aberto: "/ocorrencias?id=p1" })).json.marcadas).toBe(1);
+      expect([await porLer("uRosa"), await porLer("uOutra")]).toEqual([["e"], ["f"]]);
+    });
+
+    it("o que outra pessoa resolveu sai do número de todos: impedimento retomado e solicitação triada; o que está de pé fica", async () => {
+      const os = await novaOs(["tCarlos", "tRosa"]);
+      const pausa = (id: string, atividadeId: string, fim: Date | null) => prisma.atividadePausa.create({ data: { id, empresaId: "e1", atividadeId, motivo: "Falta de peça/material", impedimento: true, inicio: dia(1), fim, pausadoPorId: "uCarlos", clientId: id } });
+      await pausa("pausaFim", os.atividades[0], dia(2)); await pausa("pausaAberta", os.atividades[1], null);
+      const nova = await novaOs([], { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO" });
+      const { SOLICITACAO_PENDENTE } = await import("@/lib/solicitacoes");
+      const pendente = await prisma.ordemServico.count({ where: { id: nova.id, ...SOLICITACAO_PENDENTE } });
+      await prisma.pushEnvio.createMany({ data: [
+        aviso("uAna", "impedimento:pausaAberta", "/ordens/x"), aviso("uAna", "impedimento:pausaFim", "/ordens/x"), aviso("uRosa", "impedimento:pausaFim", "/ordens/x"),
+        aviso("uAna", `portal:${os.id}`, "/ordens/x"), aviso("uAna", `portal:${nova.id}`, "/ordens/x"), aviso("uAna", "z-outro", "/ordens/x"),
+      ] });
+      await ev.verificarEsquecidas("e1");
+      expect(await porLer("uAna")).toEqual(["impedimento:pausaAberta", ...(pendente ? [`portal:${nova.id}`] : []), "z-outro"]);
+      expect(pendente).toBe(1);
+      expect(await porLer("uRosa")).toEqual([]);
+      expect(await prisma.pushEnvio.count()).toBe(6); // a lista do sino continua com todos
+    });
+
+    it("atividade esquecida: a de ontem não avisa de madrugada, a de hoje entra no lugar dela, e concluir ou cancelar a OS dá baixa", async () => {
+      const os = await novaOs(["tCarlos"]);
+      const inicio = new Date("2027-01-18T14:00:00Z");
+      await prisma.atividadeOs.update({ where: { id: os.atividades[0] }, data: { status: "EM_ANDAMENTO", iniciadaEm: inicio } });
+      const as = (iso: string) => ev.verificarEsquecidas("e1", new Date(iso));
+      const deCarlos = async () => (await porLer("uCarlos")).filter((c: string) => c.startsWith(`esquecida:${os.atividades[0]}:`));
+      await as("2027-01-19T02:00:00Z"); // 23 h do mesmo dia
+      const primeira = await deCarlos();
+      expect(primeira).toHaveLength(1);
+      await as("2027-01-19T03:10:00Z"); // 0h10
+      expect(await deCarlos()).toEqual(primeira);
+      await as("2027-01-19T10:05:00Z"); // 7h05
+      const segunda = await deCarlos();
+      expect(segunda).toHaveLength(1);
+      expect(segunda[0]).toContain(":dia:2027-01-19");
+      const { contarPausasDoSino } = await import("@/lib/pausas/servidor");
+      const antes = await contarPausasDoSino("e1");
+      await prisma.atividadePausa.create({ data: { id: "pausaCanc", empresaId: "e1", atividadeId: os.atividades[0], motivo: "Sem acesso", impedimento: true, inicio, fim: null, pausadoPorId: "uCarlos", clientId: "pausaCanc" } });
+      expect((await contarPausasDoSino("e1")).impedimentosAbertos).toBe(antes.impedimentosAbertos + 1);
+      await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } });
+      expect((await contarPausasDoSino("e1")).impedimentosAbertos).toBe(antes.impedimentosAbertos);
+      await prisma.atividadePausa.delete({ where: { id: "pausaCanc" } });
+      await as("2027-01-20T12:00:00Z");
+      expect(await deCarlos()).toEqual([]);
+      expect(await prisma.pushEnvio.count({ where: { chave: { contains: ":dia:2027-01-20" }, url: `/ordens/${os.id}` } })).toBe(0);
+    });
+
+    it("quem registra a pendência técnica não recebe o próprio aviso; os outros responsáveis recebem", async () => {
+      await prisma.pmocOcorrencia.create({ data: { id: "oc1", empresaId: "e1", clienteId: "c1", tipo: "RECLAMACAO", descricao: "Reclamação fictícia", data: new Date(), gravidade: "MEDIA", responsaveis: ["uAna", "uCarlos"], criadoPorId: "uAna" } });
+      (await import("@/lib/ocorrencias/avisos-server")).avisarAbertura("oc1");
+      await depoisDaResposta();
+      expect((await prisma.pushEnvio.findMany({ where: { chave: "ocorrencia-aberta:oc1" }, select: { usuarioId: true } })).map((x: any) => x.usuarioId)).not.toContain("uAna");
+    });
+  });
+
   describe("push: a pessoa certa", () => {
     it("ex-colaborador (ficha inativa, login ainda aberto) não recebe; o colega recebe", async () => {
       const os = await novaOs(["tSaiu", "tCarlos"]);

@@ -20,9 +20,8 @@ export function TopoListaEnvios({ total, ajuda, situacoes, campoSituacao }: {
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const rotulo = situacoes.find((o) => o.value === sp.get("situacao"))?.label ?? sp.get("situacao") ?? "";
   const filtros: FiltroDef[] = [
-    { id: "situacao", label: "Situação do link", params: ["situacao"], etiqueta: () => rotulo, render: () => campoSituacao },
+    { id: "situacao", label: "Situação do link", params: ["situacao"], etiqueta: () => (situacoes.find((o) => o.value === sp.get("situacao"))?.label ?? null), render: () => campoSituacao },
   ];
   return (
     <>

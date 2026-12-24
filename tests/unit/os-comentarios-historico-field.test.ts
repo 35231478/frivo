@@ -62,6 +62,17 @@ describe("Comunicação externa: para quem vai e o que impede o envio", () => {
     expect(destinatariosDoCliente({ cliente: { nome: "X" }, contatos: [] })).toEqual([]);
   });
 
+  it("quem saiu não entra, nem quando foi quem abriu a OS; o e-mail igual ao do cadastro segue pelo cadastro", () => {
+    const comSaida = [
+      { id: "c1", nome: "Ana", email: "ana@cliente.exemplo", saiu: true },
+      { id: "c2", nome: "Bruno", email: "bruno@cliente.exemplo", principal: true, saiu: false },
+      { id: "c5", nome: "Repetido", email: "CONTATO@cliente.exemplo", saiu: true },
+    ];
+    const opcoes = destinatariosDoCliente({ cliente, contatos: comSaida, contatoOrigemId: "c1" });
+    expect(opcoes.map((o) => o.email)).toEqual(["contato@cliente.exemplo", "bruno@cliente.exemplo"]);
+    expect(destinatariosEscolhidos(opcoes, "ana@cliente.exemplo")).toEqual([]);
+  });
+
   it("\"Comentar para\": todos, um da lista ou ninguém de fora dela", () => {
     const opcoes = destinatariosDoCliente({ cliente, contatos });
     expect(destinatariosEscolhidos(opcoes, PARA_TODOS)).toHaveLength(3);

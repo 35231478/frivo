@@ -297,7 +297,9 @@ async function situacaoOrcamentos(i: z.infer<typeof entradaOrcamentos>, ctx: Con
   if (v && !("nome" in v)) return v;
   const doVendedor = v ? await orcamentosDoVendedor(ctx, v.id, p, etapa, agora) : null;
   const r = doVendedor ?? await situacaoOrcamentosDaEmpresa(ctx.empresaId, quemDe(ctx), { ...p, ...(etapa && { etapa }) }, agora);
-  const hrefDa = doVendedor?.hrefDa ?? ((e?: EtapaCiclo) => hrefSituacaoOrcamentos({ ...p, etapa: e }));
+  // O relatório fica em Financeiro: quem não abre o Financeiro recebe a lista de Orçamentos com o mesmo período
+  const hrefDa = doVendedor?.hrefDa ?? ((e?: EtapaCiclo) => (podeCtx(ctx, "financeiro") ? hrefSituacaoOrcamentos({ ...p, etapa: e })
+    : `/orcamentos?${new URLSearchParams({ ...(Object.keys(p).length ? p : { periodo: "ano" }), ...(e && { situacoes: e }) })}`));
   const de = v ? ` de ${v.nome}` : "";
   const rotulo = r.periodo.rotulo, href = hrefDa(etapa);
   const escolhida = etapa ? r.etapas.find((x) => x.etapa === etapa) : null;

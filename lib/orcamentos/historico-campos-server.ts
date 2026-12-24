@@ -3,6 +3,7 @@
  * grava um evento com o que mudou. O total continua no evento dele ("Valor alterado").
  */
 import type { Prisma } from "@prisma/client";
+import { lerDescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { formatarData, formatarMoeda, LABELS_PERFIL_FATURAMENTO } from "@/lib/utils";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
@@ -10,6 +11,7 @@ import { ROTULO_MODELO, modeloDoDocumento } from "@/lib/orcamentos/documento-opc
 import { NORMAS } from "@/lib/orcamentos/proposta";
 import { lerPlano } from "@/lib/orcamentos/venda";
 import { TIPO_CAMPOS, detalheDasMudancas, mudancasDoOrcamento, type ItemDoRetrato, type RetratoDoOrcamento } from "@/lib/orcamentos/historico-campos";
+import { rotuloDoGrupo } from "@/lib/orcamentos/grupos";
 import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
@@ -32,18 +34,18 @@ const INCLUIR = {
   contaBancaria: { select: { nome: true } },
   natureza: { select: { nome: true } },
   ordensServico: { select: { ordemServico: { select: { numero: true } } } },
-  servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, materiais: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, unidade: true } } } },
+  servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true, materiais: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, unidade: true } } } },
   // A peça que nasce do serviço já aparece nos materiais dele
-  produtos: { where: { materialId: null }, orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
+  produtos: { where: { materialId: null }, orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true } },
   despesas: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
 } satisfies Prisma.OrcamentoInclude;
 
-type LinhaGravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null };
+type LinhaGravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; pavimento?: string | null; ambiente?: string | null };
 function item(grupo: ItemDoRetrato["grupo"], l: LinhaGravada, materiais: string | null = null): ItemDoRetrato {
   const conta = Math.round(totalDaConta(n(l.quantidade), n(l.valorUnitario)) * 100), total = Math.round(n(l.valorTotal) * 100);
   // O total digitado à mão não é a conta da linha: aparece junto
   const valor = `${qtd(l.quantidade)} × ${formatarMoeda(n(l.valorUnitario))}${Math.abs(conta - total) > 1 ? ` (total ${formatarMoeda(n(l.valorTotal))})` : ""}`;
-  return { grupo, descricao: l.descricao, valor, observacao: l.observacao, materiais };
+  return { grupo, descricao: l.descricao, valor, observacao: l.observacao, materiais, pavimento: rotuloDoGrupo(l) || null };
 }
 
 /** Tudo o que a pessoa edita no orçamento, com o nome do campo na tela. Sem custo */
@@ -84,6 +86,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["ART", o.artNumero],
       ["Desconto nos serviços", desconto(o.descontoServicos, o.tipoDescontoServicos)],
       ["Desconto nos produtos", desconto(o.descontoProdutos, o.tipoDescontoProdutos)],
+      ["Desconto por pavimento", lerDescontosPorPavimento(o.descontosPavimento)?.pavimentos.map((p) => `${p.pavimento}: ${desconto(p.valor, p.tipo)}`).join("; ") ?? null],
       ["ISS", n(o.issAliquota) > 0 ? `${qtd(o.issAliquota)}%` : null],
       ["Ordens de serviço", o.ordensServico.map((v) => v.ordemServico.numero).sort().join(", ")],
       ["Modelo", ROTULO_MODELO[modeloDoDocumento(o)]],

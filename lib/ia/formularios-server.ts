@@ -21,8 +21,7 @@ import { perguntaDoChecklist, perguntaDoFormulario, TIPO_CHECKLIST } from "@/lib
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { formulariosDaOs } from "@/lib/os/formularios-server";
 import { GRANDEZA, grandezaDoItem } from "@/lib/checklist/faixas";
-import { atividadesDoTecnico, tecnicoDoUsuario } from "@/lib/tecnico/escopo";
-import { ehTecnico, escopoOs, type ContextoIA } from "@/lib/ia/base";
+import { escopoAtividades, escopoOs, type ContextoIA } from "@/lib/ia/base";
 import { normalizarFala, palavrasDaFala } from "@/lib/ia/entender";
 
 /** O que a tela marca: item em Atenção (checklist ou formulário) ou medição fora da faixa */
@@ -66,14 +65,6 @@ const MAX_OS_FORMULARIO = 40;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const br = (n: number) => String(n).replace(".", ",");
 const CANCELADA = { not: "CANCELADA" as const };
-
-/** O escopo de atividade de quem pergunta: o técnico vê só as dele (sem técnico ligado, nenhuma) */
-async function escopoDoTecnico(ctx: ContextoIA): Promise<Prisma.AtividadeOsWhereInput> {
-  if (!ehTecnico(ctx)) return {};
-  const u = await prisma.usuario.findFirst({ where: { id: ctx.usuarioId, empresaId: ctx.empresaId }, select: { email: true } });
-  const t = u ? await tecnicoDoUsuario(ctx.empresaId, u.email) : null;
-  return t ? atividadesDoTecnico(t.id) : { id: { in: [] } };
-}
 
 /** As atividades com resposta de checklist ou de formulário do equipamento no período (o primeiro corte) */
 async function atividadesComResposta(empresaId: string, f: FiltroAlertas): Promise<string[]> {
@@ -131,7 +122,7 @@ export async function alertasDosFormularios(ctx: ContextoIA, f: FiltroAlertas): 
   const candidatas = await atividadesComResposta(empresaId, f);
   if (!candidatas.length) return [];
   const escopo = escopoOs(ctx);
-  const tecnico = await escopoDoTecnico(ctx);
+  const tecnico = escopoAtividades(ctx);
   const atividades = await prisma.atividadeOs.findMany({
     where: {
       id: { in: candidatas }, empresaId, status: CANCELADA,

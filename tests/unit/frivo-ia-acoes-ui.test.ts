@@ -156,6 +156,92 @@ describe("Chat da Frivo IA: proposta com confirmação na tela", () => {
     expect(guardada[1].propostas[0].desfecho).toEqual({ situacao: "feita", feito: { texto: "OS-1260 aberta.", href: "/ordens/os1" } });
   });
 
+  describe("o que muda e o Desfazer", () => {
+    const VENCIMENTO = { ...PROPOSTA, tipo: "vencimento_pagar", titulo: "Alterar vencimento", linhas: ["Conta: CP-12, Enel", "Vencimento: 22/12/2026 (antes: 15/12/2026)"], avisos: [] };
+    const FEITO = { texto: "Vencimento da CP-12 alterado para 22/12/2026.", href: "/financeiro/contas-pagar?conta=p2" };
+    const comVolta = (ate = Date.now() + 30 * 60_000) => ({ status: 200, corpo: { feito: { ...FEITO, desfazer: { token: "selo.da.volta", texto: "A CP-12 volta ao vencimento 15/12/2026.", ate } } } });
+    const acoes = () => chamadas.filter((c) => c.url === "/api/ia/acoes").map((c) => c.corpo);
+    async function confirmada() {
+      proposta = VENCIMENTO;
+      await montar();
+      await perguntar("Muda o vencimento da Enel para dia 22");
+      await clicar("[data-confirmar-proposta]");
+    }
+
+    it("mostra o valor de antes riscado e o novo ao lado; a linha que não muda fica como era", async () => {
+      proposta = VENCIMENTO;
+      await montar();
+      await perguntar("Muda o vencimento da Enel para dia 22");
+      const m = $("[data-mudanca]")!;
+      expect(txt(m)).toBe("Vencimento: 15/12/202622/12/2026");
+      expect(txt(m.querySelector(".line-through"))).toBe("15/12/2026");
+      expect(m.querySelector("svg")!.getAttribute("aria-label")).toBe("para");
+      expect(caixa.querySelectorAll("[data-mudanca]")).toHaveLength(1);
+      expect(txt($("[data-proposta-ia]"))).toContain("Conta: CP-12, Enel");
+      expect($("[data-sem-desfazer]")).toBeNull();
+    });
+
+    it("sem volta: o cartão avisa antes do Confirmar, e nenhum Desfazer aparece depois", async () => {
+      proposta = { ...PROPOSTA, tipo: "enviar_boleto", titulo: "Enviar boleto por e-mail" };
+      await montar();
+      await perguntar("Manda o boleto");
+      expect(txt($("[data-sem-desfazer]"))).toBe("Sem Desfazer: e-mail enviado não volta.");
+      await clicar("[data-confirmar-proposta]");
+      expect($("[data-desfazer]")).toBeNull();
+    });
+
+    it("Desfazer pede confirmação com a frase do que volta, manda só o selo dele e fica no histórico", async () => {
+      acao = comVolta();
+      await confirmada();
+      expect(acoes()).toHaveLength(1);
+      await clicar("[data-desfazer]");
+      expect(txt($("[data-confirma-desfazer]"))).toContain("A CP-12 volta ao vencimento 15/12/2026.");
+      expect(acoes()).toHaveLength(1);
+      acao = { status: 200, corpo: { feito: { texto: "CP-12 de volta ao vencimento 15/12/2026.", href: FEITO.href } } };
+      await clicar("[data-confirmar-desfazer]");
+      expect(acoes()).toEqual([{ token: "selo.assinado" }, { token: "selo.da.volta" }]);
+      expect(txt($("[data-desfeito]"))).toBe("CP-12 de volta ao vencimento 15/12/2026.");
+      expect($("[data-desfazer]")).toBeNull();
+      await perguntar("E agora?");
+      const historico = chamadas.filter((c) => c.url === "/api/ia/chat").at(-1)!.corpo.historico;
+      expect(historico[1].texto).toContain("[Alterar vencimento: confirmado na tela. Vencimento da CP-12 alterado para 22/12/2026. Depois, desfeito: CP-12 de volta ao vencimento 15/12/2026.]");
+      expect(JSON.stringify(historico)).not.toContain("selo.da.volta");
+    });
+
+    it("Manter fecha sem chamar o servidor; o botão continua lá", async () => {
+      acao = comVolta();
+      await confirmada();
+      await clicar("[data-desfazer]");
+      await act(async () => { [...caixa.querySelectorAll<HTMLButtonElement>("[data-confirma-desfazer] button")].find((b) => txt(b) === "Manter")!.click(); });
+      expect($("[data-confirma-desfazer]")).toBeNull();
+      expect($("[data-desfazer]")).not.toBeNull();
+      expect(acoes()).toHaveLength(1);
+    });
+
+    it("o registro mudou depois: o motivo aparece e o botão sai; a queda da conexão deixa tentar de novo", async () => {
+      acao = comVolta();
+      await confirmada();
+      await clicar("[data-desfazer]");
+      acao = "falha";
+      await clicar("[data-confirmar-desfazer]");
+      expect(txt($("[data-erro-desfazer]"))).toContain("Sem conexão.");
+      expect($("[data-confirmar-desfazer]")).not.toBeNull();
+      acao = { status: 409, corpo: { erro: "O registro mudou depois da confirmação. Confira na tela antes de desfazer." } };
+      await clicar("[data-confirmar-desfazer]");
+      expect(txt($("[data-erro-desfazer]"))).toContain("O registro mudou depois");
+      expect($("[data-confirmar-desfazer]")).toBeNull();
+      expect($("[data-desfazer]")).toBeNull();
+      expect(txt($("[data-feito-texto]"))).toBe(FEITO.texto);
+    });
+
+    it("passou do prazo: o botão não aparece", async () => {
+      acao = comVolta(Date.now() - 1000);
+      await confirmada();
+      expect(txt($("[data-feito-texto]"))).toBe(FEITO.texto);
+      expect($("[data-desfazer]")).toBeNull();
+    });
+  });
+
   it("Cancelar não chama o servidor", async () => {
     await montar();
     await perguntar();

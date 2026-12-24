@@ -149,7 +149,7 @@ describe("Resumo de um inventário por planilha", () => {
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root!.render(createElement(Conferencia, { dados: DADOS as any, souQuemConta: false })); });
     await esperar();
-    expect(texto($("[data-conferencia]"))).toMatch(/Por planilha, importada por Gina/);
+    expect(texto($("[data-conferencia]"))).toMatch(/Importado por planilha\s*Gina/);
     expect($('[data-linha="i3"] input[type="checkbox"]')).toBeNull();
     await clicar($('[data-diferenca="i1"] input[type="checkbox"]'));
     expect($("[data-recontar]")).toBeNull();

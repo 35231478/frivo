@@ -5,6 +5,7 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -39,5 +40,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     urlBasePublica(req.nextUrl.origin),
   );
   if (!r.ok) return NextResponse.json({ erro: `Convite não enviado: ${r.erro}` }, { status: 502 });
+  await registrarNoAcesso({ empresaId, clienteId: id, contato }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "REENVIOU_CONVITE", detalhe: contato.email }]);
   return NextResponse.json({ ok: true, email: contato.email, validadeHoras: VALIDADE_CONVITE_PORTAL_HORAS });
 }

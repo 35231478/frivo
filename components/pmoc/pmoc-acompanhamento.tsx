@@ -9,6 +9,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import { progressoDaVigencia } from "@/lib/contratos/termino";
 import { resumoDoCumprimento, ROTULO_VISITA, type SituacaoVisita } from "@/lib/pmoc-cumprimento";
+import { VisitasSemFazer } from "@/components/pmoc/pmoc-mes";
 import type { AcompanhamentoPmoc } from "@/lib/pmoc-acompanhamento";
 import type { FiltroSituacao } from "@/lib/pmoc-ocorrencias";
 
@@ -85,6 +86,7 @@ export function PmocAcompanhamento({ pmocId, dataInicio, dataExpiracao, onAbrir 
   const visitas = (rotulo: string, filtro: "" | Exclude<SituacaoVisita, "CANCELADA">, cor?: string) =>
     <Numero rotulo={rotulo} n={filtro ? v[filtro] : v.total} cor={cor} chave={filtro || "VISITAS"} onAbrir={() => onAbrir({ aba: "cronograma", filtro })} />;
   return (
+    <div className="space-y-4">
     <div className="grid gap-4 lg:grid-cols-3 items-start" data-acompanhamento>
       <section className={cn(CARTAO, "p-4 space-y-4")} data-progresso-geral>
         <h2 className="font-semibold text-ink text-center">Progresso geral do plano</h2>
@@ -115,6 +117,8 @@ export function PmocAcompanhamento({ pmocId, dataInicio, dataExpiracao, onAbrir 
       <Quadro titulo="Prazos" dica="As visitas que faltam concluir. Atrasada é a que passou do dia agendado sem começar." data-quadro-prazos>
         {(["POR_VIR", "EM_ANDAMENTO", "ATRASADA"] as const).map((s) => <Numero key={s} rotulo={ROTULO_VISITA[s]} n={v[s]} cor={COR_PRAZO[s]} chave={s} onAbrir={() => onAbrir({ aba: "cronograma", filtro: s })} />)}
       </Quadro>
+    </div>
+      <VisitasSemFazer pmocId={pmocId} onMudou={() => void carregar()} />
     </div>
   );
 }
