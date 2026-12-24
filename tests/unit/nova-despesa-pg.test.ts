@@ -103,8 +103,8 @@ describe.skipIf(!URL_PG)("Nova despesa: fornecedor opcional, competência, códi
     expect((await put({ descricao: "Aluguel" })).status).toBe(200);
     expect((await destino(a.json.id)).pix.chave).toBe("11222333000181");
     expect((await put({ chavePix: "aluguel@centro.exemplo" })).status).toBe(200);
-    const ev = await prisma.contaPagarEvento.findFirst({ where: { contaPagarId: a.json.id, detalhe: { contains: "Chave Pix" } } });
-    expect(ev.detalhe).toBe("Chave Pix: **.222.333/****-** → al***@centro.exemplo");
+    const ev = await prisma.contaPagarEvento.findFirst({ where: { contaPagarId: a.json.id, detalhe: { contains: "Chave PIX" } } });
+    expect(ev.detalhe).toBe("Chave PIX: **.222.333/****-** → al***@centro.exemplo");
     expect((await put({ chavePix: "" })).status).toBe(200);
     expect(await destino(a.json.id)).toBeNull();
     const p = await nova({ fornecedorId: "f1", formaPagamento: "PIX", chavePix: "aluguel@centro.exemplo", parcelas: [{ vencimento: "2099-12-10", valor: 100 }, { vencimento: "2100-01-10", valor: 200 }] });

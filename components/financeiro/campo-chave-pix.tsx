@@ -30,7 +30,7 @@ export function CampoChavePix({ valor, onChange, fornecedorId }: { valor: string
   }, [fornecedorId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lida = valor.trim() ? lerChavePix(valor) : null;
   return (
-    <FormField label="Chave Pix" name="chavePix" error={lida && !lida.ok ? lida.erro : undefined}>
+    <FormField label="Chave PIX" name="chavePix" error={lida && !lida.ok ? lida.erro : undefined}>
       <Input value={valor} onChange={(e) => onChange(e.target.value)} name="chavePix" autoComplete="off" spellCheck={false} placeholder="CNPJ, CPF, celular, e-mail ou aleatória" />
       {lida?.ok && <p className="mt-1 text-xs text-ink-muted" data-tipo-chave>{lida.rotulo}{sugerida === valor && ", a última usada com o fornecedor"}</p>}
     </FormField>

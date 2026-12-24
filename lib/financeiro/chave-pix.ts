@@ -6,7 +6,7 @@
 import { deduzirTipo, normalizarChavePix, ROTULO_TIPO_CHAVE, type DestinoPagamento, type TipoChavePix } from "@/lib/reembolso/pagamento";
 import { digitos } from "@/lib/documento";
 
-export const MSG_CHAVE_PIX = "Chave Pix inválida. Use CNPJ, CPF, celular com DDD, e-mail ou a chave aleatória.";
+export const MSG_CHAVE_PIX = "Chave PIX inválida. Use CNPJ, CPF, celular com DDD, e-mail ou a chave aleatória.";
 
 export type ChavePixLida = { ok: true; tipo: TipoChavePix; chave: string; rotulo: string } | { ok: false; erro: string };
 

@@ -68,7 +68,7 @@ const camposDaConta = (c: Prisma.ContaPagarGetPayload<{ include: { categoriaFina
   codigoReferencia: { rotulo: "Código de referência", valor: c.codigoReferencia },
   previsaoPagamento: { rotulo: "Previsão de pagamento", valor: c.previsaoPagamento, tipo: "dia" },
   boleto: { rotulo: "Boleto", valor: c.linhaDigitavel },
-  chavePix: { rotulo: "Chave Pix", valor: chaveDoDestino(c.pagamentoDestino) },
+  chavePix: { rotulo: "Chave PIX", valor: chaveDoDestino(c.pagamentoDestino) },
   rateio: { rotulo: "Rateio", valor: temRateio(rateio) ? rateio : null, texto: temRateio(rateio) ? "alterado" : "sem rateio", tipo: "rateio" },
 });
 
@@ -309,7 +309,7 @@ async function editar(req: NextRequest, { params }: Params) {
     // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
     if (mudaPix) await registrarEventoCP({
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
-      detalhe: `Chave Pix: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`,
+      detalhe: `Chave PIX: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`,
     }, tx);
     // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
     await registrarEventoCP({
