@@ -12,6 +12,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { VerMaisLote, useLotes } from "@/components/ui/em-lotes";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ImpostosNotasViewProps {
@@ -39,6 +40,8 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
   const canceladas = p.situacao === "canceladas";
   const selectCls = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const t = p.total;
+  // A linha do total soma todas as notas, também as que ainda não aparecem
+  const lotes = useLotes(p.linhas.length, `${p.filtro ?? ""}|${p.situacao}|${p.cliente?.id ?? ""}|${p.periodo.rotulo}`, { tamanho: 100 });
 
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
@@ -104,7 +107,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {p.linhas.map((l) => (
+                {p.linhas.slice(0, lotes.mostrados).map((l) => (
                   <tr key={l.id} className="hover:bg-surface-alt/40" data-nota-impostos={l.id}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <Link href={`/financeiro/notas-fiscais?q=${encodeURIComponent(l.numero ?? "")}&periodo=todos`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-nota>
@@ -138,6 +141,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
               </tbody>
             </table>
           </div>
+          <VerMaisLote {...lotes} className="px-3 py-2 border-t border-surface-border" />
         </div>
       )}
     </div>
