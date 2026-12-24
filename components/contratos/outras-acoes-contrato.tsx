@@ -7,6 +7,7 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
+import { ItemDescontoMeses, JanelaDescontoMeses } from "@/components/contratos/desconto-meses";
 import { JanelaStatusContrato } from "@/components/contratos/status-contrato";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contratos";
@@ -26,6 +27,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
   fimParaRenovar?: string | null;
 }) {
   const { pode } = usePermissoes();
+  const [descontando, setDescontando] = useState(false);
   const [status, setStatus] = useState<"ENCERRADO" | "CANCELADO" | null>(null);
   const [atualizando, setAtualizando] = useState(false);
   const [recusando, setRecusando] = useState(false);
@@ -47,6 +49,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
           <>
             {podeEditar && (
               <>
+                {contrato.status === "ATIVO" && <ItemDescontoMeses onClick={() => { fechar(); setDescontando(true); }} />}
                 <ItemMenu id="atualizar" icone={TrendingUp} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setAtualizando(true); }}>Atualizar contrato</ItemMenu>
                 {fimParaRenovar && <ItemMenu id="recusa-renovacao" icone={CalendarX} onClick={() => { fechar(); setRecusando(true); }}>Cliente recusou a renovação</ItemMenu>}
                 <ItemMenu id="encerrar" icone={FileCheck} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setStatus("ENCERRADO"); }}>Encerrar contrato</ItemMenu>
@@ -69,6 +72,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
           </>
         )}
       </MenuAcoes>
+      {descontando && createPortal(<JanelaDescontoMeses contratoId={contrato.id} numero={contrato.numero} onFechar={() => setDescontando(false)} />, document.body)}
       {status && createPortal(
         <JanelaStatusContrato contratoId={contrato.id} alvo={status} onFechar={() => setStatus(null)}
           titulo={`${status === "ENCERRADO" ? "Encerrar" : "Cancelar"} o contrato ${contrato.numero}?`} confirmar={status === "ENCERRADO" ? "Encerrar contrato" : "Cancelar contrato"} />,

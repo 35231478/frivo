@@ -105,6 +105,7 @@ export function tituloDoHistoricoSemTroca(motivo: string | null | undefined): st
   if (ehRecusaDeRenovacao(m)) return "Cliente recusou a renovação";
   if (m.startsWith("Renovação")) return "Contrato renovado";
   if (m.startsWith(`${PREFIXO_HISTORICO_VALOR}:`) || m.startsWith(`${PREFIXO_HISTORICO_VALOR} só`)) return "Valor alterado";
+  if (m.startsWith("Desconto por meses")) return "Desconto por meses";
   if (m.startsWith("Vendedor")) return "Vendedor trocado";
   return "Contrato alterado";
 }
