@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
 import { useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { JANELA_MESES, notaDaSugestao } from "@/lib/os/sugestoes";
@@ -52,8 +54,8 @@ export function Sugestao({ oQue, nome, vezes, escondida, onUsar, atributo }: {
         {/* Dentro do texto: solta, a lâmpada ficava sozinha numa linha quando a sugestão quebra */}
         <Lightbulb className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-ink-subtle" aria-hidden />Sugestão: <span className="font-medium text-ink">{nome}</span>. {notaDaSugestao(vezes, oQue)}
       </span>
-      <button type="button" onClick={onUsar} className="font-semibold text-primary-600 hover:text-primary-700" data-usar-sugestao={atributo}>Usar</button>
-      <button type="button" onClick={() => setDispensada(true)} className="text-ink-subtle hover:text-ink-muted" data-dispensar-sugestao={atributo}>Dispensar</button>
+      <button type="button" onClick={onUsar} className={cn(ALVO_TOQUE_LG, "font-semibold text-primary-600 hover:text-primary-700")} data-usar-sugestao={atributo}>Usar</button>
+      <button type="button" onClick={() => setDispensada(true)} className={cn(ALVO_TOQUE_LG, "text-ink-subtle hover:text-ink-muted")} data-dispensar-sugestao={atributo}>Dispensar</button>
     </p>
   );
 }

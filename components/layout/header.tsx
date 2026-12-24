@@ -465,8 +465,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           </button>
 
           {sinoAberto && (
-            <div data-sino-menu className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
-              <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total}
+            <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-sm:max-h-[calc(100dvh-5.5rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
+              <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total} naoLidasAntes={naoLidas}
                 pendencias={!alertas ? (
                   sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
                     : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
@@ -523,7 +523,7 @@ function AlertaItem({
   return (
     <Link href={href} onClick={onClick} data-sino-item={lido ? "lido" : "novo"}
       title={lido ? "Lido hoje. Volta a contar se chegar um novo ou no dia seguinte, se ainda estiver pendente." : undefined}
-      className={`flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
+      className={`flex items-center justify-between gap-3 px-4 py-2.5 max-lg:min-h-11 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
       <span className={`flex items-center gap-2.5 text-sm ${lido ? "text-ink-muted" : "text-ink"}`}>
         <Icone className={`w-4 h-4 shrink-0 ${cor}`} />
         {detalhe ? <span className="min-w-0">{label}<span data-sino-detalhe className="block text-xs text-ink-muted tabular-nums">{detalhe}</span></span> : label}

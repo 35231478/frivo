@@ -224,7 +224,7 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
       </span>
       {comLupa && (
         <button type="button" onClick={() => { if (aoConfirmar) pesquisar(); else { onChange(valor); ref.current?.focus(); } }} title="Pesquisar" aria-label="Pesquisar" data-pesquisar={aoConfirmar || undefined} data-botao-lupa
-          className="absolute right-px inset-y-px w-10 inline-flex items-center justify-center rounded-r-[7px] border-l border-surface-border bg-white text-primary-600 hover:bg-primary-50">
+          className="absolute right-px inset-y-px w-10 max-lg:w-11 max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-inset-y-px max-lg:before:content-[''] inline-flex items-center justify-center rounded-r-[7px] border-l border-surface-border bg-white text-primary-600 hover:bg-primary-50">
           <Search className="w-4 h-4" aria-hidden />
         </button>
       )}

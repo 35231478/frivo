@@ -26,6 +26,44 @@ Foi uma medição
 de cada: diferença de poucos décimos não quer dizer nada. O que abre pelo sino leva cerca de 5 s na primeira vez, quase
 tudo do código da tela, que depois fica guardado no aparelho.
 
+## Segunda medição: o dono e o supervisor (24/12)
+
+Dezessete tarefas, em 390 × 844 e 360 × 800, com a barra do relógio e a de início do iPhone simuladas. Cada tarefa começa na
+Agenda. Rolagem é o que a pessoa precisa rolar para achar o próximo toque. O Conta Azul é a contagem do computador
+(`docs/financeiro/cliques-conta-azul.md`) ou, quando dito, a Central de Ajuda do aplicativo
+(`docs/financeiro/diferencas-aplicativo.md`). Não há print do aplicativo do Field no celular: fica "falta print".
+
+| Tarefa | Antes | Depois | Conta Azul | Field |
+|---|---|---|---|---|
+| Ver o painel | 2 | 2 | 0, é a tela inicial do aplicativo | falta print |
+| Saber quem está onde | 2 + 2 rolagens | 2 + 2 rolagens (360: 1), com o mapa já na primeira tela | não tem | falta print |
+| Abrir e despachar uma OS de emergência | 11 + 3 rolagens | 11 + 3 rolagens | não tem | falta print |
+| Trocar o técnico | 7 + 3 rolagens (360: 4) | 5 | não tem | falta print |
+| Responder o chat da equipe | 4 + 1 rolagem | 4 | não tem | falta print |
+| Responder o WhatsApp do cliente | 4 + 1 rolagem | 4 | não tem | falta print |
+
+O supervisor faz o painel, o mapa, a OS e o chat com os mesmos toques do dono. O perfil padrão dele não abre orçamento,
+despesa, compra, conversa de cliente nem faturamento.
+
+| Problema | Correção | Componente |
+|---|---|---|
+| O campo da resposta e o Enviar ficavam atrás da barra de baixo | A conversa ocupa o espaço livre entre o topo e a barra, com aviso no topo ou sem ele | `app/globals.css` (`data-cartao-conversa`) |
+| Assumir era só um ícone | Botão com o nome, em cima do campo da resposta | `components/atendimento/atendimento-tela.tsx` |
+| O painel do contato passava por baixo do relógio | Respeita as duas barras do iPhone | `components/atendimento/atendimento-tela.tsx` |
+| Trocar o técnico pedia abrir a OS, rolar até a atividade e editar | Trocar técnico na gaveta da visita, na Agenda | `components/os/central/editar-os.tsx` |
+| Equipe hoje era uma tabela espremida | Um cartão por técnico, que abre a OS atual | `components/dashboard/secoes.tsx` |
+| O mapa começava depois de três linhas de botões | Filtrar, três pontos e Nova na linha do título | `components/mapa/mapa-client.tsx` |
+| O botão Solicitações cobria o painel do sino | Fica abaixo do painel | `components/calendario/solicitacoes-gaveta.tsx` |
+| O sino abria em Todas, com as pendências a mais um toque | Sem notificação nova, abre em Pendências | `components/notificacoes/painel-notificacoes.tsx` |
+| Conta por foto só no menu Mais | Também no ⊕ do topo | `components/dashboard/novo-registro.tsx` |
+| Botões, abas, chips e campos com menos de 44 px | Regra única para o escritório, abaixo de 1024 px | `app/globals.css` (`data-escritorio`) |
+
+**Decisões para o dono**
+
+- O Supervisor não vê Conversas de clientes, Compras, Orçamentos, Despesas nem Faturar no perfil padrão.
+- Abrir uma OS de emergência tem 11 toques. O maior corte seria uma "OS rápida" só com cliente, técnico e descrição.
+- O aplicativo abre na Agenda. No Conta Azul, abre nos números. O Início fica a dois toques.
+
 ## O que mudou
 
 | Tarefa | Antes | Agora | Componente |
@@ -94,6 +132,22 @@ Antes à esquerda, depois à direita.
 **Trocar a visita de dia**
 
 ![Trocar a visita de dia, antes e depois](../prints/app-gestor-celular/58-visita-amanha-antes-depois-390.png)
+
+**Trocar o técnico**
+
+![Trocar o técnico, antes e depois](../prints/app-gestor-celular/60-trocar-tecnico-antes-depois-390.png)
+
+**Conversas e WhatsApp**
+
+![Conversas, antes e depois](../prints/app-gestor-celular/61-conversas-antes-depois-390.png)
+
+**Painel e mapa**
+
+![Painel e mapa, antes e depois](../prints/app-gestor-celular/62-painel-mapa-antes-depois-390.png)
+
+**Agenda e sino**
+
+![Agenda e sino, antes e depois](../prints/app-gestor-celular/63-agenda-sino-antes-depois-390.png)
 
 **Resumo de hoje**
 

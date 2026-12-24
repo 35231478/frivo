@@ -563,11 +563,11 @@ export default function NovaOrdemPage() {
                 <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
                   onChange={mudarAgenda} onProblema={aoProblemaHora} />
                 {agendarPara && (
-                  <button type="button" onClick={() => mudarAgenda("")} className="text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
+                  <button type="button" onClick={() => mudarAgenda("")} className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
                 )}
                 {!agendarPara && (
                   <button type="button" onClick={() => mudarAgenda(agendaDeHoje(new Date(), horaPadrao))}
-                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
                     Agendar para hoje
                   </button>
                 )}
