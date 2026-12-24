@@ -17,7 +17,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | dentro do PR do AW |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, quando o AU entrar na master |
 
-- **AU, AV e AW:** fechados para PR novo, salvo o ajuste de texto do #2329. O que chegar agora vai para o AX, a começar pelos PRs de Listas e de Paridade com o Conta Azul.
+- **AU, AV e AW:** fechados para PR novo. O que chegar agora vai para o AX, a começar pelos PRs de Listas e de Paridade com o Conta Azul.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -127,7 +127,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AW
 
-- **PRs, na ordem:** #2328 (empenhos do contrato público), #2329 (limite de desconto por perfil), os oito do AV e #2331 (termos aditivos e apostilas). O #2329 espera um ajuste de texto.
+- **PRs, na ordem:** #2328 (empenhos do contrato público), #2329 (limite de desconto por perfil), os oito do AV e #2331 (termos aditivos e apostilas).
 - **Consertos da operação já juntos:**
   - o km por litro conta só o abastecimento aprovado;
   - a visita assumida sem sinal tira o Nada mais agendado hoje;
