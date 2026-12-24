@@ -38,6 +38,7 @@ export async function abrirLinkDoPlano(token: string, localNoEndereco?: string |
   const m = FORMATO_LOCAL.exec(token);
   if (m) {
     const [, id, local, veio] = m;
+    // sem-empresa: link público; a empresa sai do plano, e o link só abre com a assinatura conferida abaixo
     const p = await prisma.pmoc.findFirst({ where: { id, ...PUBLICADO }, select: { empresaId: true, tokenPublico: true } });
     if (!p?.tokenPublico) return null;
     const esperado = Buffer.from(assinatura(id, local, p.tokenPublico)), recebido = Buffer.from(veio);
