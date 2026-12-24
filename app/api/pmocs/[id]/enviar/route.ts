@@ -4,9 +4,10 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { acaoEnvio, bloqueioEnvio, caminhoPublicoDocumento, caminhoPublicoRelatorio, envioSchema, mensagemEnvio, comLocal, mensagemRelatorioMensal, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
+import { acaoEnvio, bloqueioEnvio, caminhoPublicoDocumento, caminhoPublicoRelatorio, envioSchema, mensagemEnvio, mensagemRelatorioMensal, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
 import { competenciaValida, rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { destinoDoCliente, destinoDoLocal, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
+import { tokenDoLocal } from "@/lib/pmoc-link-publico";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { whatsappLink } from "@/lib/utils";
 
@@ -56,8 +57,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const encerradaEm = vigenciaEncerradaEm(p);
   const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}${encerradaEm ? " · vigência encerrada" : ""}`;
 
-  const token = await tokenDoPlano(id);
-  const publicUrl = `${new URL(req.url).origin}${comLocal(mes ? caminhoPublicoRelatorio(token, mes) : caminhoPublicoDocumento(token), local)}`;
+  // O responsável pelo local recebe um link assinado, que abre só o local dele
+  const chave = await tokenDoPlano(id), token = local ? tokenDoLocal(id, local, chave) : chave;
+  const publicUrl = `${new URL(req.url).origin}${mes ? caminhoPublicoRelatorio(token, mes) : caminhoPublicoDocumento(token)}`;
   const mensagem = mes
     ? mensagemRelatorioMensal({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, mes, encerradaEm, local: nomeLocal })
     : mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm, local: nomeLocal });

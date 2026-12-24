@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 import { cumpridoPorLocal, envioPorEmail, type LocalDoPlano } from "@/lib/pmoc-locais";
-import { comLocal, mensagemEnvio, mensagemRelatorioMensal } from "@/lib/pmoc-avisos";
+import { mensagemEnvio, mensagemRelatorioMensal } from "@/lib/pmoc-avisos";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
@@ -23,12 +23,11 @@ describe("os locais do plano", () => {
       [x("a", "2026-10", "CONCLUIDA"), x("b", "2026-10", "AGENDADA"), x("a", "2026-12", "AGENDADA"), x("b", "2026-12", "AGENDADA")], { dataInicio: "2026-09-01", dataExpiracao: "2026-12-31" }, "2026-11-12");
     expect(r.map((l) => [l.nome, l.equipamentos, l.realizadas, l.devidas, l.atrasadas, l.percentual, l.proxima])).toEqual([["Centro", 1, 1, 1, 0, 100, "2026-12-10"], ["Sul", 1, 0, 1, 1, 0, "2026-12-10"]]);
   });
-  it("a mensagem diz o local; o link leva só ele; sem local, o texto de sempre", () => {
+  it("a mensagem diz o local; sem local, o texto de sempre", () => {
     const d = { contato: "Jorge", nomePmoc: "PMOC 2026", empresa: "Clima", url: "https://x/y", vigencia: "01/01/2026 a 31/12/2026" };
     expect(mensagemEnvio({ ...d, local: "Unidade Leste" })).toContain("Segue o documento do PMOC 2026, Unidade Leste (vigência");
     expect(mensagemRelatorioMensal({ ...d, mes: "2026-10", local: "Unidade Leste" })).toContain("do PMOC 2026, Unidade Leste: as manutenções");
     expect(mensagemEnvio(d)).toContain("Segue o documento do PMOC 2026 (vigência");
-    expect([comLocal("/relatorio/pmoc/t", "u1"), comLocal("/relatorio/pmoc/t", null)]).toEqual(["/relatorio/pmoc/t?local=u1", "/relatorio/pmoc/t"]);
   });
 });
 
