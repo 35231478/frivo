@@ -243,6 +243,7 @@ Corrigido com a prova:
 
 ## O que o Edione precisa fazer
 
+0. Nota fiscal da mensalidade: aplicar `prisma/sql/2027-07-13_nota_da_mensalidade.sql` (aditivo, idempotente: 3 tabelas novas).
 1. Aplicar `prisma/sql/2027-07-04_assinatura_cancelamento_pela_empresa.sql` (aditivo, idempotente: 2 colunas
    novas em `assinaturas_frivo`, `cancelada_por` e `cancelamento_motivo`), antes do deploy.
    Os arquivos `2027-07-01_assinatura_frivo_asaas.sql` e `2027-07-03_assinatura_cancelamento.sql` já estão aplicados.
@@ -295,6 +296,9 @@ Configurações › Plano e faturamento, só para o administrador da empresa. Qu
 SQL: `prisma/sql/2027-07-05_assinatura_plano_e_faturamento.sql`, 5 colunas novas, antes do deploy.
 
 ## Prints
+
+Nota fiscal (`nota-dono-*`, `nota-empresa-*`) e percurso da empresa nova (`percurso-*`, relatório em
+`docs/varredura/percurso-assinatura.md`): servidor de produção local com um Asaas falso e dados fictícios.
 
 Em `prints/`, nas larguras de 390 e 1440. Os de "antes" foram tirados do master e os de "depois", do QA local com o
 Asaas simulado.
