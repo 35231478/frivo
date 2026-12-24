@@ -139,6 +139,29 @@ describe("Nova compra", () => {
     expect(rota.push).toEqual(["/compras/pedidos"]);
   });
 
+  it("desconto em R$ ou %, com o seletor antes do campo: o % acompanha os itens e vai em reais; acima de 100 não salva", async () => {
+    await abrir();
+    await preencher();
+    const campo = $("[data-desconto-compra]")!;
+    expect(texto(campo)).toBe("R$%");
+    expect(campo.firstElementChild!.querySelector("[data-desconto-tipo]")).toBeTruthy();
+    expect($("label[for='" + $('[data-custo="desconto"]')!.id + "']")?.textContent).toContain("Desconto");
+    await clicar($('[data-desconto-tipo="%"]'));
+    await digitar($('[data-custo="desconto"]'), "7,5");
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("92.5");
+    expect(texto($("[data-resumo-compra]"))).toContain("Desconto (7,5%)− R$ 7,50");
+    // Mudou a quantidade: o desconto acompanha
+    await digitar($('[data-campo="quantidade"]'), "8");
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("185");
+    await digitar($('[data-custo="desconto"]'), "120");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+    expect(document.body.textContent).toContain("O desconto em % vai de 0 a 100.");
+    await digitar($('[data-custo="desconto"]'), "7,5");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ desconto: 15 });
+  });
+
   it("o que falta aparece no campo e nada é enviado; a Cotação não pede fornecedor", async () => {
     await abrir();
     await digitar($('[data-campo="descricao"]'), "Filtro");
