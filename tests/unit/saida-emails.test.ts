@@ -60,7 +60,7 @@ describe("modelos de e-mail", () => {
   it("o rodapé leva o endereço inteiro, com a cidade uma vez", () => {
     const empresa = empresaDoEmail({ nome: "Ventura Ltda", nomeFantasia: "Ventura", telefone: "62900001001", endereco: "Rua A", numero: "12", bairro: "Centro", cidade: "Goiânia", estado: "GO", cep: null, complemento: null });
     const html = montarEmailHtml({ empresa, corpoHtml: "" });
-    expect(html).toContain("Rua A, 12 — Centro — Goiânia/GO");
+    expect(html).toContain("Rua A, 12 · Centro · Goiânia/GO");
     expect(html.split("Goiânia/GO")).toHaveLength(2);
     expect(html).toContain("(62) 90000-1001");
   });

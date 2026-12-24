@@ -20,7 +20,7 @@ import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
-import { motivoNaoUsarRemetente } from "@/lib/email-remetente";
+import { deQuem, motivoNaoUsarRemetente } from "@/lib/email-remetente";
 import { amostraParaLer } from "@/lib/email-variaveis";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
@@ -97,10 +97,10 @@ const anexoDoLogo = (logo: Buffer | null) => (logo ? [{ filename: "logo.png", co
  * De quem sai: o e-mail fixo do modelo, quando o domínio dele ainda é o verificado da empresa; senão, o de
  * Configurações › E-mail (o domínio pode ter mudado depois: o e-mail não deixa de sair por isso).
  */
-function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string | null }, fixo: string | null | undefined) {
+function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string | null }, fixo: string | null | undefined, empresa: string) {
   const usaFixo = !!fixo && !motivoNaoUsarRemetente(fixo, cfg.remetente);
   const endereco = usaFixo ? fixo : cfg.remetente!;
-  return { from: cfg.nomeRemetente ? `${cfg.nomeRemetente} <${endereco}>` : endereco, fixo: usaFixo ? fixo : null };
+  return { from: deQuem(cfg.nomeRemetente, endereco, empresa), fixo: usaFixo ? fixo : null };
 }
 
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
@@ -150,7 +150,7 @@ export async function enviarEmail(empresaId: string, p: {
   let ok = true, erro: string | undefined;
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail);
+    const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
     // ele, o de quem chama (ex.: o comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do
     // sistema (Varredura EML-02)
@@ -190,7 +190,7 @@ export async function enviarEmailInterno(
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
+    const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
     return { ok: true };
@@ -208,7 +208,7 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
+    const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
     return { ok: true };
@@ -227,7 +227,7 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   // Os dados da empresa são os dela; do exemplo, só os do cliente e do documento
   const exemplo = Object.fromEntries(Object.entries(amostraParaLer(m.tipo)).filter(([v]) => !v.startsWith("empresa_")));
   const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, { variaveis: exemplo });
-  const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail);
+  const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail, visual.dados.nome);
   try {
     const anexos = anexoDoLogo(logo);
     const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({

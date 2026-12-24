@@ -128,7 +128,7 @@ export function EmailConfigClient() {
           <FormField label="E-mail remetente"><Input value={c.remetente ?? ""} onChange={(e) => set("remetente", e.target.value)} placeholder="contato@suaempresa.com.br" /></FormField>
         </FormGrid>
         <FormGrid>
-          <FormField label="Nome remetente"><Input value={c.nomeRemetente ?? ""} onChange={(e) => set("nomeRemetente", e.target.value)} placeholder="Sua Empresa" /></FormField>
+          <FormField label="Nome remetente" dica="Quem o cliente vê como remetente. Em branco, vale o nome da empresa."><Input value={c.nomeRemetente ?? ""} onChange={(e) => set("nomeRemetente", e.target.value)} placeholder="Sua Empresa" /></FormField>
           <FormField label="E-mail de resposta"><Input value={c.replyTo ?? ""} onChange={(e) => set("replyTo", e.target.value)} placeholder="financeiro@suaempresa.com.br" /></FormField>
         </FormGrid>
         <details className="rounded-lg border border-surface-border px-4 py-3" open={!temApiKey || !!resultado || undefined} data-email-avancado>
