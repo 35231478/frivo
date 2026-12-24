@@ -269,6 +269,30 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toHaveLength(1);
   });
 
+  it("24/12, CLIENTE AUSENTE: fica no histórico com o nome de quem informou; o aceite segue pendente; dois toques, um registro", async () => {
+    const R = "ordens/[id]/aceite/ausente";
+    const aberta = await os();
+    comOs(["visualizar", "editar", "concluir"]);
+    expect((await chamar(R, "POST", { id: aberta.id }, {})).status, "a OS não concluiu").toBe(409);
+    const x = await concluida();
+    comOs(["visualizar", "editar", "concluir"]);
+    const r = await chamar(R, "POST", { id: x.id }, { observacao: "loja fechada" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await chamar(R, "POST", { id: x.id }, { observacao: "loja fechada" })).status).toBe(200);
+    expect(await prisma.osHistorico.findMany({ where: { ordemServicoId: x.id, detalhes: { startsWith: "Cliente ausente" } }, select: { detalhes: true, usuarioId: true } }))
+      .toEqual([{ detalhes: "Cliente ausente: loja fechada", usuarioId: "uA" }]);
+    expect(await aceite(x.id)).toMatchObject({ situacao: "PENDENTE", nome: null, assinatura: null });
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite.recusa).toMatchObject({ motivo: "Cliente ausente: loja fechada" });
+    // o cliente apareceu: assina, e a ausência sai da tela
+    expect((await chamar(R_ACEITE, "POST", { id: x.id }, { nome: "João Pereira", assinatura: ASSINATURA })).status).toBe(200);
+    expect((await chamar(R, "POST", { id: x.id }, {})).status, "já confirmado").toBe(409);
+    // quem só vê não registra; outra empresa não acha a OS
+    comOs(["visualizar"]);
+    expect((await chamar(R, "POST", { id: x.id }, {})).status).toBe(403);
+    comoEscritorio(permissoesTotais(), "e2");
+    expect((await chamar(R, "POST", { id: x.id }, {})).status).toBe(404);
+  });
+
   // N12 (ajustado): "de quem só conclui" saiu da lista do que a fila recusa — quem tem só "OS › Concluir" colhe o aceite
   it("o que a fila NÃO aceita: aceite antes de concluir, sem assinatura, sem nome, ou em atividade de outro técnico (quem só conclui colhe: N12)", async () => {
     const x = await os();

@@ -92,6 +92,12 @@ describe.skipIf(!URL_PG)("Calendário — a gaveta no servidor: PATCH com hora e
     expect(await historico(osId)).toEqual(["Movida para 19/11/2026 às 14:30"]);
   });
 
+  it("24/12: o motivo escolhido no celular entra no histórico, na mesma linha", async () => {
+    const r = await chamar("PATCH", osId, { data: "2026-11-19", hora: "14:30", atividadeId, motivo: "Cliente não estava no local" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(await historico(osId)).toEqual(["Movida para 19/11/2026 às 14:30. Motivo: Cliente não estava no local."]);
+  });
+
   it("só o dia (o arrastar, como sempre foi): mantém as 09:00 de Brasília", async () => {
     const r = await chamar("PATCH", osId, { data: "2026-11-19", atividadeId });
     expect(r.status).toBe(200);

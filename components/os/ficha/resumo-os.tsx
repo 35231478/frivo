@@ -84,15 +84,15 @@ export function ResumoDaOs({ os }: { os: any }) {
           Resumo da OS
         </h2>
         {podeEditar && !editando && (
-          <div className="absolute right-0 flex items-center gap-1">
+          <div className="absolute right-0 max-lg:-right-3 flex items-center gap-1 max-lg:gap-0">
             <button type="button" onClick={() => (editado ? setPerguntaRefazer(true) : void refazer())} disabled={gerando}
               title="Refazer o resumo" aria-label="Refazer o resumo" data-resumo-refazer
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white disabled:opacity-50">
+              className="w-8 h-8 max-lg:w-11 max-lg:h-11 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white disabled:opacity-50">
               <RotateCw className={cn("w-4 h-4", gerando && "animate-spin")} aria-hidden />
             </button>
             <button type="button" onClick={() => { setRascunho(resumo ?? texto ?? ""); setEditando(true); setErro(""); }}
               title="Editar o resumo" aria-label="Editar o resumo" data-resumo-editar
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white">
+              className="w-8 h-8 max-lg:w-11 max-lg:h-11 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white">
               <Pencil className="w-4 h-4" aria-hidden />
             </button>
           </div>
@@ -129,7 +129,7 @@ export function ResumoDaOs({ os }: { os: any }) {
             data-resumo-texto data-resumo-carregando={carregando || undefined}>{texto}</p>}
           {longo && (
             <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
-              className="mt-2 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
+              className="mt-2 max-lg:mt-0 max-lg:min-h-11 max-lg:px-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
               {aberto ? <>Mostrar menos <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Mostrar mais <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
             </button>
           )}

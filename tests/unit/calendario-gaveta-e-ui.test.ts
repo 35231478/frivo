@@ -157,6 +157,18 @@ describe("Visita sem horário — a sugestão de horário (nunca gravada sozinha
     expect(txt($('[data-dia="2026-11-19"] [data-hora-card]'))).toBe("sem horário");
   });
 
+  it("24/12, celular: mudar o dia oferece o motivo, que vai no mesmo PATCH; sem mudar o dia, o campo não aparece", async () => {
+    await abrirCalendario(SEM_HORARIO);
+    await clicar(cartao("2026-11-17"));
+    expect($("[data-motivo-reagendar]")).toBeNull();
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    const motivo = $<HTMLSelectElement>("[data-motivo-reagendar]")!;
+    expect(motivo.closest(".lg\\:hidden"), "o computador fica como está").toBeTruthy();
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(motivo, "Cliente não estava no local"); motivo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar($("[data-salvar-os]"));
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-19", atividadeId: "at-1", antes: { agenda: "2026-11-17 " }, motivo: "Cliente não estava no local" } }]);
+  });
+
   it("visita com hora marcada não mostra sugestão de horário", async () => {
     await abrirCalendario({ "2026-11-17": [card("a1", "2026-11-17", { hora: "09:00" })] });
     await clicar(cartao("2026-11-17"));
