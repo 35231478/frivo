@@ -203,9 +203,8 @@ export const SECOES: SecaoDef[] = [
       // colaborador (`veDadosPessoais`). Ligada só no Supervisor pronto; perfil gravado antes não a tem (nenhum UPDATE em
       // perfis) e continua vendo; o administrador vê sempre.
       // aprovarDespesas (24/12): ver, aprovar e recusar as despesas de campo sem o resto do financeiro
-      // (lib/despesas-campo/acesso). Do módulo Financeiro. O Supervisor pronto nasce com ela (decisão do Edione, 24/12);
-      // perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em Perfis de acesso. Quem aprova só por
-      // ela não aprova a própria despesa.
+      // (lib/despesas-campo/acesso). Do módulo Financeiro. O Supervisor pronto nasce com ela (24/12); no perfil gravado, o dono
+      // liga em Perfis de acesso. Quem aprova só por ela não aprova a própria despesa.
       { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "aprovarDespesas", "ocultarDadosPessoais"] },
       { id: "veiculos", label: "Veículos", icone: "Truck", acoes: ["visualizar", "checklist", "gerenciar", "excluir"] },
       // Desempenho (manutenção): ver = painel, ranking e fichas; revisar = decidir "conta / não conta" na
