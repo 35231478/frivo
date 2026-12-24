@@ -13,7 +13,8 @@
  *  2. Linha de serviço do catálogo SEM material lançado: vale a composição padrão ATUAL do serviço
  *     (kit aberto nos seus itens). Serviço sem composição → nada aparece para ele.
  *  3. Linha de PRODUTO (peça vendida na OS): entra na quantidade da linha — menos a que só espelha um
- *     material do serviço (já contada em 1).
+ *     material do serviço (já contada em 1). O KIT de produtos entra aberto, peça por peça: é a peça que está
+ *     no estoque, na separação e no uso em campo (o kit não tem saldo próprio e nem está no catálogo do app).
  *  4. Linha já marcada como EXECUTADA não entra: o material dela já foi usado.
  *
  * Nenhum VALOR (venda ou custo) passa por aqui: o app recebe descrição, quantidade e unidade.
@@ -42,7 +43,9 @@ export interface LinhaDaOs {
   /** Linha de produto que só espelha um material de serviço (peça vendida à parte) */
   materialId: string | null;
   produto: { id: string; nome: string; unidade: string | null } | null;
-  /** Materiais LANÇADOS nesta linha de serviço (retrato) */
+  /** Linha de produto que é um KIT: os itens de UM kit, como estão no cadastro (lib/produtos/kit-server) */
+  kit?: readonly { produtoId: string; nome: string; unidade: string; quantidade: number }[] | null;
+  /** Materiais LANÇADOS nesta linha (retrato) */
   materiais: MaterialDaLinha[];
   /** Composição padrão ATUAL do serviço do catálogo (só usada quando não há material lançado) */
   composicao: LinhaComposicao[] | null;
@@ -87,6 +90,13 @@ export function materiaisPrevistosDaOs(linhas: readonly LinhaDaOs[]): MaterialPr
     if (l.executado) continue; // serviço já feito: o material dele já foi usado
     if (l.tipo === "PRODUTO") {
       if (l.materialId) continue; // espelho de um material do serviço: já contado na linha do serviço
+      if (l.kit) {
+        // O material já lançado vale como está (quantidade ajustada, já levado); o item sem material (não controla estoque), pelo cadastro
+        const lancados = new Set(l.materiais.map((m) => m.produtoId));
+        for (const m of l.materiais) if (!(m.estadoSeparacao && JA_LEVADO.has(m.estadoSeparacao))) por(m.produtoId, m.descricao, m.unidade, qtd(m.quantidade));
+        for (const i of l.kit) if (!lancados.has(i.produtoId)) por(i.produtoId, i.nome, i.unidade, i.quantidade * qtd(l.quantidade));
+        continue;
+      }
       // QA-38: o produto avulso tem o próprio material; consumido ou devolvido, já foi levado
       if (l.materiais.some((m) => m.estadoSeparacao && JA_LEVADO.has(m.estadoSeparacao))) continue;
       por(l.produto?.id ?? null, l.produto?.nome ?? l.descricao, l.produto?.unidade, qtd(l.quantidade));

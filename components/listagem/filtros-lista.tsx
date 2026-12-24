@@ -74,7 +74,7 @@ export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, clas
             ? <button type="button" onClick={() => alternarCampoDoFiltro(e.id)} title="Editar este filtro" className="truncate hover:underline">{e.texto}</button>
             : <span className="truncate">{e.texto}</span>}
           <button type="button" onClick={e.remover} aria-label={`Tirar o filtro ${e.texto}`} title="Tirar este filtro" data-tirar-etiqueta={e.id}
-            className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+            className="alvo-44 p-0.5 rounded-full hover:bg-primary-100 shrink-0">
             <X className="w-3.5 h-3.5" aria-hidden />
           </button>
         </span>
@@ -114,7 +114,7 @@ export function ContadoresLista({ contadores, className }: { contadores: Contado
       {mostrados.map(({ id, rotulo, valor, ativo, onClick, icone: Icone, cor, dica }) => (
         <button
           key={id} type="button" onClick={onClick} aria-pressed={ativo} data-chip={id} data-contador={id} title={dica}
-          className={cn("shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs transition-colors whitespace-nowrap",
+          className={cn("max-lg:min-h-11 shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs transition-colors whitespace-nowrap",
             ativo ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200" : "text-ink-muted hover:bg-surface-alt hover:text-ink")}
         >
           {Icone && <Icone className={cn("w-3.5 h-3.5", cor)} aria-hidden />}

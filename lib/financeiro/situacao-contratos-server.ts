@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { LABELS_PERIODICIDADE } from "@/lib/utils";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { parcelasPorData } from "@/lib/financeiro/relacao-contas-server";
 import { montarSituacaoContratos, situacaoContratoDaUrl, type CobrancaContrato } from "@/lib/financeiro/situacao-contratos";
 
@@ -43,7 +43,7 @@ export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<s
   const ids = [...new Set(cobrancas.map((c) => c.contratoId))];
   const contratos = ids.length ? await prisma.contrato.findMany({
     where: { empresaId, id: { in: ids } },
-    select: { id: true, numero: true, status: true, valorMensal: true, periodicidade: true, dataInicio: true, dataFim: true, vendedor: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, numero: true, status: true, valorMensal: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true, vendedor: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
   }) : [];
   // A última baixa de cada contrato, em qualquer período
   const doContrato = { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }, { lancamento: { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }] } }] };
@@ -66,7 +66,7 @@ export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<s
   const s = montarSituacaoContratos({
     cobrancas, hoje: hojeBR(agora), situacao,
     contratos: contratos.map((c) => ({ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente(c.cliente), valorMensal: c.valorMensal == null ? null : Number(c.valorMensal),
-      vendedor: c.vendedor?.nome ?? null, recorrencia: LABELS_PERIODICIDADE[c.periodicidade] ?? c.periodicidade, inicio: chaveDiaCivil(c.dataInicio),
+      vendedor: c.vendedor?.nome ?? null, recorrencia: rotuloPeriodicidade(c), inicio: chaveDiaCivil(c.dataInicio),
       termino: c.dataFim ? chaveDiaCivil(c.dataFim) : null, ultimoPagamento: ultimo.get(c.id) ?? null })),
   });
   return { ...s, periodo: periodoTela(periodo) };

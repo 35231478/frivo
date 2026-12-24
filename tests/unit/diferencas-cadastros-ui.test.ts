@@ -69,7 +69,7 @@ describe("Seções do formulário", () => {
       expect([...saiu].sort(), def.entidade).toEqual(def.campos.map((c) => c.key).sort());
       expect(new Set(saiu).size, def.entidade).toBe(saiu.length);
     }
-    expect(secoesDoFormulario(CADASTROS.produtos.campos).map((s) => s.titulo).slice(0, 4)).toEqual(["Informações do produto", "Variações", "Produtos do kit", "Estoque"]);
+    expect(secoesDoFormulario(CADASTROS.produtos.campos).map((s) => s.titulo).slice(0, 5)).toEqual(["Informações do produto", "Variações", "Fotos", "Produtos do kit", "Estoque"]);
     const { camposRapidos } = await import("@/components/cadastros/seletor-cadastro");
     expect(camposRapidos(CADASTROS.produtos).map((c) => c.nome)).toEqual(expect.arrayContaining(["nome", "valorPadrao", "unidade"]));
   });
@@ -86,6 +86,8 @@ describe("Seções do formulário", () => {
   it("a coluna escondida por padrão está no registro e a lista abre com Disponível", () => {
     const visiveis = CADASTROS.produtos.colunas.filter((c) => !c.oculta).map((c) => c.key);
     expect(visiveis).toContain("saldo"); expect(visiveis).not.toContain("estoqueMinimo");
+    // A ordem do Conta Azul (linha 497): Produto, SKU, Formato, Valor e Estoque disponível; o custo médio, em Colunas
+    expect(visiveis).toEqual(["nome", "codigo", "formato", "valorPadrao", "saldo"]);
     expect(CADASTROS["centros-custo"].colunas.map((c) => c.key).slice(0, 3)).toEqual(["codigo", "nome", "situacao"]);
     for (const e of ["centros-custo", "servicos", "produtos", "cargos", "categorias-produto"] as const) expect(CADASTROS[e].criarOutro, e).toBe(true);
   });

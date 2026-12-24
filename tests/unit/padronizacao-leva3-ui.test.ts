@@ -126,12 +126,17 @@ describe("Formulários", () => {
     await montar(createElement(TelaFormularios), permissoes);
   }
   const linhas = () => $$("[data-formulario]").map((l) => l.getAttribute("data-formulario"));
+  /** As ações da linha ficam no botão Ações (o menu abre em portal) */
+  const noMenu = async (id: string, seletor: string) => {
+    await clicar($(`[data-formulario='${id}'] [data-menu-formulario]`));
+    await clicar($(`[role='menu'] ${seletor}`));
+  };
 
   it("quem só visualiza: vê a lista, sem 'Novo formulário' nem 'Inativar'; a gaveta abre travada, sem Salvar", async () => {
     await abrir(SO_VE);
     expect(linhas()).toEqual(["f1", "f2"]);
     expect($("[data-novo-formulario]")).toBeNull();
-    expect($$("[data-inativar-formulario]")).toEqual([]);
+    expect($$("[data-menu-formulario]")).toEqual([]);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
     // abrir é "Ver", não "Editar"
     expect($$("[data-formulario] [data-abrir-formulario]").map((b) => b.getAttribute("aria-label"))).toEqual(["Ver Checklist de instalação", "Ver Vistoria de entrega"]);
@@ -148,7 +153,10 @@ describe("Formulários", () => {
   it("quem gerencia: Novo, Editar e Inativar à vista; criar manda o POST, avisa (toast) e a linha entra na lista", async () => {
     await abrir(GERENCIA);
     expect($("[data-novo-formulario]")).not.toBeNull();
-    expect($$("[data-inativar-formulario]")).toHaveLength(4); // tabela + cartões do celular
+    expect($$("[data-menu-formulario]")).toHaveLength(4); // tabela + cartões do celular
+    await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Duplicar", "Arquivar", "Excluir"]);
+    await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
     expect(somenteLeitura()).toEqual([]);
     expect($$("[data-formulario] [data-abrir-formulario]").map((b) => b.getAttribute("aria-label"))).toEqual(["Editar Checklist de instalação", "Editar Vistoria de entrega"]);
     await clicar($("[data-novo-formulario]"));
@@ -186,14 +194,14 @@ describe("Formulários", () => {
   it("Arquivar (o Inativar com o nome do Field): mostra o impacto (onde é usado) antes; confirmado, manda o DELETE, avisa e a linha sai", async () => {
     await abrir(GERENCIA);
     respostas["GET /api/formularios/f1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Em uso em 2 combinações de equipamento e tipo de OS: sai das próximas OS; as respostas já dadas ficam."] } };
-    await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
+    await noMenu("f1", "[data-inativar-formulario]");
     expect(txt($("h3", modalInativar()!))).toBe("Arquivar formulário Checklist de instalação?");
     expect(txt($("[data-avisos]", modalInativar()!))).toContain("Em uso em 2 combinações de equipamento e tipo de OS");
     // voltar: nada vai para o servidor
     await clicar(botao("Voltar", modalInativar()!));
     expect(gravacoes()).toEqual([]);
     expect(linhas()).toEqual(["f1", "f2"]);
-    await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
+    await noMenu("f1", "[data-inativar-formulario]");
     await clicar(botao("Sim, arquivar", modalInativar()!));
     expect(gravacoes()).toEqual([{ url: "/api/formularios/f1", metodo: "DELETE", corpo: { motivo: "" } }]);
     // Leva 4B: o aviso diz onde o arquivado foi parar (a aba Arquivados, de onde se desarquiva)
@@ -205,7 +213,7 @@ describe("Formulários", () => {
     await abrir(GERENCIA);
     respostas["GET /api/formularios/f2/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     respostas["DELETE /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
-    await clicar($("[data-formulario='f2'] [data-inativar-formulario]"));
+    await noMenu("f2", "[data-inativar-formulario]");
     expect($("[data-avisos]", modalInativar()!)).toBeNull();
     await clicar(botao("Sim, arquivar", modalInativar()!));
     expect(txt(modalInativar())).toContain("Sem permissão para esta ação. Fale com o administrador.");
@@ -232,6 +240,7 @@ describe("Formulários", () => {
   it("sem nenhum formulário: estado vazio próprio (e o botão de criar para quem gerencia)", async () => {
     await abrir(GERENCIA, []);
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhum formulário cadastrado");
+    expect(txt($("[data-lista-vazia] [data-biblioteca-vazio]"))).toBe("Abrir a biblioteca");
     expect($("[data-novo-formulario]")).not.toBeNull();
   });
 
@@ -241,7 +250,7 @@ describe("Formulários", () => {
     expect(src).not.toContain('label="Tipo de OS vinculado"');
     // o vínculo por tipo de equipamento e de OS é feito na aba Vínculos do próprio formulário (passo 4)
     expect(fonte("components/config/formularios/vinculos-historico.tsx")).toContain("/api/tipos-equipamento/");
-    expect(src).toContain('<TelaCadastroApoio titulo="Formulários"');
+    expect(src).toContain('<CabecalhoLista titulo="Formulários"');
     expect(src).not.toMatch(/<table\b/);
   });
 });

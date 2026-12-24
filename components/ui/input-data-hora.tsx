@@ -134,7 +134,7 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
             if (completa) { setHora(completa); emitir(dia, completa); } else setSaiu(true);
           }}
           className={cn(
-            "w-full bg-white border rounded-lg pl-3 pr-7 py-2 text-sm text-ink tabular-nums focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
+            "w-full bg-white border rounded-lg pl-3 pr-7 py-2.5 text-sm text-ink tabular-nums focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
             horaInvalida ? "border-atrasado focus:border-atrasado focus:ring-atrasado/10" : "border-surface-campo focus:border-primary-500 focus:ring-primary-500/10",
           )}
         />

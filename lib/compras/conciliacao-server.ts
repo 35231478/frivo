@@ -15,8 +15,8 @@ import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import {
-  arred2, arred4, casarItens, PEDIDO_ABERTO_PARA_NF, statusPorCobertura, statusSemNota, sugerirPedidos, textoVinculo, valorRealDoItem,
-  type Avaliacao, type NotaConc, type PedidoConc,
+  arred2, arred4, casarItens, divergenciasDaNota, PEDIDO_ABERTO_PARA_NF, statusPorCobertura, statusSemNota, sugerirPedidos, textoVinculo, valorRealDoItem,
+  type Avaliacao, type LinhaConferida, type NotaConc, type PedidoConc,
 } from "@/lib/compras/conciliacao";
 
 type Tx = Prisma.TransactionClient;
@@ -28,8 +28,11 @@ export class ErroConciliacao extends Error {
 
 const DIA = 86_400_000;
 
+/** O produto já escolhido na tela da nota, antes de salvar */
+export interface EscolhaNaTela { itemId: string; produtoId: string | null; fator?: number | null }
+
 /** A NF como o casamento usa: quantidade e custo na unidade do produto; o que já foi para algum pedido */
-export async function notaParaConciliar(db: Db, empresaId: string, notaId: string) {
+export async function notaParaConciliar(db: Db, empresaId: string, notaId: string, naTela: readonly EscolhaNaTela[] = []) {
   const nota = await db.notaCompra.findFirst({
     where: { id: notaId, empresaId },
     select: {
@@ -44,13 +47,17 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
     },
   });
   if (!nota) return null;
+  const escolhido = new Map(naTela.map((e) => [e.itemId, e]));
+  const ids = [...new Set(naTela.flatMap((e) => (e.produtoId ? [e.produtoId] : [])))];
+  const nomes = new Map(ids.length ? (await db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((p) => [p.id, p.nome]) : []);
   const conc: NotaConc = {
     id: nota.id, numero: `${nota.numero}/${nota.serie}`, fornecedorId: nota.fornecedorId, dataEmissao: nota.dataEmissao,
     itens: nota.itens.map((i) => {
-      const fator = Number(i.fatorConversao) || 1;
+      const e = escolhido.get(i.id), produtoId = e ? (e.produtoId && nomes.has(e.produtoId) ? e.produtoId : null) : i.produtoId;
+      const fator = (e ? e.fator : Number(i.fatorConversao)) || 1;
       const quantidade = arred4(Number(i.quantidade) * fator);
       return {
-        id: i.id, numeroItem: i.numeroItem, produtoId: i.produtoId, produtoNome: i.produto?.nome ?? null, descricao: i.descricaoFornecedor,
+        id: i.id, numeroItem: i.numeroItem, produtoId, produtoNome: e ? nomes.get(produtoId ?? "") ?? null : i.produto?.nome ?? null, descricao: i.descricaoFornecedor,
         quantidade, valorUnitario: arred4(Number(i.valorUnitario) / fator),
         disponivel: arred4(quantidade - (i.vinculosPedido ?? []).reduce((s, v) => s + Number(v.quantidade), 0)),
       };
@@ -89,9 +96,9 @@ export async function pedidosCandidatos(db: Db, empresaId: string, nota: Pick<No
   return pedidos.map(paraConc);
 }
 
-/** Sugestões para a NF (e o idêntico que vincularia sozinho) — o que a tela mostra */
-export async function sugestoesDaNota(empresaId: string, notaId: string, db: Db = prisma): Promise<{ sugestoes: Avaliacao[]; automatico: Avaliacao | null } | null> {
-  const nota = await notaParaConciliar(db, empresaId, notaId);
+/** Sugestões para a NF (e o idêntico que vincularia sozinho) — o que a tela mostra. `naTela`: com os produtos ainda não salvos */
+export async function sugestoesDaNota(empresaId: string, notaId: string, db: Db = prisma, naTela: readonly EscolhaNaTela[] = []): Promise<{ sugestoes: Avaliacao[]; automatico: Avaliacao | null } | null> {
+  const nota = await notaParaConciliar(db, empresaId, notaId, naTela);
   if (!nota) return null;
   return sugerirPedidos(await pedidosCandidatos(db, empresaId, nota), nota);
 }
@@ -104,16 +111,19 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
     select: {
       quantidade: true, valorUnitario: true, automatico: true, criterio: true, criadoEm: true,
       pedido: { select: { id: true, numero: true, status: true } },
-      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
-      notaItem: { select: { numeroItem: true, descricaoFornecedor: true } },
+      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+      notaItem: { select: { id: true, numeroItem: true, descricaoFornecedor: true, quantidade: true, fatorConversao: true, vinculosPedido: { select: { quantidade: true } } } },
     },
   });
   const porPedido = new Map<string, {
     pedidoId: string; numero: string; status: string; automatico: boolean;
     itens: { descricao: string; unidade: string; quantidade: number; pedido: number; recebido: number; valorUnitario: number; notaItem: number; criterio: string }[];
+    divergencias: string[];
   }>();
+  const conferidas = new Map<string, LinhaConferida[]>();
+  const sobraContada = new Set<string>();
   for (const v of vs) {
-    const g = porPedido.get(v.pedido.id) ?? { pedidoId: v.pedido.id, numero: v.pedido.numero, status: v.pedido.status, automatico: v.automatico, itens: [] };
+    const g = porPedido.get(v.pedido.id) ?? { pedidoId: v.pedido.id, numero: v.pedido.numero, status: v.pedido.status, automatico: v.automatico, itens: [], divergencias: [] };
     g.automatico = g.automatico && v.automatico;
     g.itens.push({
       descricao: v.pedidoItem.descricao, unidade: v.pedidoItem.unidade, quantidade: Number(v.quantidade), pedido: Number(v.pedidoItem.quantidade),
@@ -122,7 +132,16 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
       valorUnitario: Number(v.valorUnitario), notaItem: v.notaItem.numeroItem, criterio: v.criterio,
     });
     porPedido.set(v.pedido.id, g);
+    // O que a NF trouxe além do que os pedidos esperavam aparece uma vez, no primeiro vínculo do item
+    const sobra = sobraContada.has(v.notaItem.id) ? 0
+      : Number(v.notaItem.quantidade) * (Number(v.notaItem.fatorConversao) || 1) - v.notaItem.vinculosPedido.reduce((s, x) => s + Number(x.quantidade), 0);
+    sobraContada.add(v.notaItem.id);
+    conferidas.set(v.pedido.id, [...(conferidas.get(v.pedido.id) ?? []), {
+      descricao: v.pedidoItem.descricao, unidade: v.pedidoItem.unidade, pedido: Number(v.quantidade), sobra: arred4(sobra),
+      precoNota: Number(v.valorUnitario), precoPedido: v.pedidoItem.valorEstimado == null ? null : Number(v.pedidoItem.valorEstimado),
+    }]);
   }
+  for (const g of porPedido.values()) g.divergencias = divergenciasDaNota(conferidas.get(g.pedidoId) ?? []);
   for (const g of porPedido.values()) g.itens.sort((a, b) => a.notaItem - b.notaItem);
   return [...porPedido.values()];
 }
@@ -243,6 +262,8 @@ export async function desvincularNota(tx: Tx, p: { empresaId: string; usuarioId:
   // A NF aponta para outro pedido que ainda tenha vínculo com ela (ou para nenhum)
   const outro = await tx.pedidoCompraVinculo.findFirst({ where: { notaId: p.notaId }, select: { pedidoId: true } });
   await tx.notaCompra.updateMany({ where: { id: p.notaId, pedidoCompraId: p.pedidoId }, data: { pedidoCompraId: outro?.pedidoId ?? null } });
+  // As contas da nota deixam de ser desta compra: a compra lançada pela nota se solta dela de vez
+  await tx.contaPagar.updateMany({ where: { empresaId: p.empresaId, notaCompraId: p.notaId, pedidoCompraId: p.pedidoId }, data: { pedidoCompraId: outro?.pedidoId ?? null } });
 
   const itens = [...anteriores.keys()].map((id) => {
     const doItem = vs.filter((v) => v.pedidoItemId === id);

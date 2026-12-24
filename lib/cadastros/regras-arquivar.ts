@@ -345,7 +345,7 @@ export interface NotaDescarte {
  */
 export function motivoNaoDescartarNota(n: NotaDescarte): string | null {
   if (n.status === "LANCADA" || n.contasPagar > 0) {
-    return "Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque.";
+    return "Nota já lançada não se descarta: use Devolver ao fornecedor, na nota.";
   }
   return null;
 }

@@ -22,7 +22,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { hrefComprar } from "@/lib/compras/sugestao-compra";
 import { LABEL_USO } from "@/lib/estoque/categoria";
-import { localPadrao, temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
+import { localPadrao, temMaisDeUmLocal, textoSaldoNoLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
 import type { AbaEstoque, LinhaEstoque } from "@/lib/estoque/servidor";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
@@ -71,7 +71,7 @@ function ondeEsta(p: LinhaEstoque, locais: readonly LocalDaEmpresa[]): { texto: 
   const [primeiro, ...resto] = p.locais;
   return {
     texto: resto.length ? `${primeiro.nome} e mais ${resto.length}` : primeiro.nome,
-    titulo: [...p.locais.map((l) => `${l.nome}: ${l.quantidade == null ? "sem contagem" : `${formatarQtd(l.quantidade)} ${p.unidade}`}`), ...(p.localEstoque ? [p.localEstoque] : [])].join("\n"),
+    titulo: [...p.locais.map((l) => `${l.nome}: ${textoSaldoNoLocal(l, p.unidade)}`), ...(p.localEstoque ? [p.localEstoque] : [])].join("\n"),
   };
 }
 

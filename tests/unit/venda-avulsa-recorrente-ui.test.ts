@@ -354,14 +354,14 @@ describe("Venda recorrente: configurações de recorrência (como no Conta Azul)
 
   it("calcula a primeira venda, o término e a vigência; indeterminado e vencer sempre no dia vão no POST", async () => {
     await montar({ vendaInicial: "RECORRENTE" });
-    // Repetir a cada: número e unidade (só os intervalos que a cobrança conhece)
-    expect($$<HTMLOptionElement>("[data-repetir-quantidade] option").map((o) => o.textContent)).toEqual(["1", "2", "3", "6"]);
+    // Repetir a cada: número e unidade livres (até 60 meses ou 5 anos)
+    expect([$<HTMLInputElement>("[data-repetir-quantidade]")!.value, $<HTMLInputElement>("[data-repetir-quantidade]")!.max]).toEqual(["1", "60"]);
     expect($$<HTMLOptionElement>("[data-repetir-a-cada] option").map((o) => o.textContent)).toEqual(["mês", "ano"]);
     const dias = $$<HTMLOptionElement>("[data-dia-geracao] option").map((o) => o.textContent);
     expect([dias.length, dias[1], dias[30], dias[31]]).toEqual([32, "1º dia do mês", "30º dia do mês", "Último dia do mês"]);
     expect($$<HTMLOptionElement>("[data-termino] option").map((o) => o.textContent)).toEqual(["Após 6 meses", "Após 12 meses", "Após 24 meses", "Após 36 meses", "Personalizar…", "Indeterminado"]);
 
-    const inicio = $("[data-recorrencia] input:not([type=hidden])") as HTMLInputElement;
+    const inicio = $("[data-recorrencia] input:not([type=hidden]):not([type=number])") as HTMLInputElement;
     await digitar(inicio, "20/01/2027");
     await escolher($("[data-dia-geracao]"), "31");
     expect($("[data-primeira-venda]")!.textContent).toBe("31/01/2027");
