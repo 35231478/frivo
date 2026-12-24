@@ -255,7 +255,7 @@ function Corpo(props: ListaComprasProps) {
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
               { id: "data", titulo: "Compra", largura: 100, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
               { id: "previsao", titulo: "Previsão", largura: 100 },
-              { id: "nf", titulo: "Nº da NF", largura: 130, classe: "truncate" },
+              { id: "nf", titulo: "Nº da NF", largura: 180, classe: "truncate" },
               { id: "fornecedor", titulo: "Fornecedor", minimo: 170, obrigatoria: true, classe: "truncate" },
               { id: "tipo", titulo: "Tipo", largura: 90 },
               { id: "valor", titulo: "Valor (R$)", largura: 120, alinhar: "direita", obrigatoria: true },
