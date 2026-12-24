@@ -44,7 +44,7 @@ export function destinoDaTelaCheia(lista: string, veioDe: string | null, atual: 
 /**
  * O Esc pode fechar a tela cheia? Não quando outra janela, menu ou lista aberta está na tela (o Esc é dela). A própria
  * tela cheia é um diálogo e não conta (o `escPodeSair` das páginas veria ela), nem a seção aberta de um formulário
- * (`data-secao-recolhe`): é conteúdo da tela, não uma janela.
+ * (`data-secao-recolhe`) ou o grupo aberto do menu lateral, que fica atrás dela: não são janela.
  */
 export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, "querySelectorAll"> = document): boolean {
   const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]:not([data-secao-recolhe])')]
