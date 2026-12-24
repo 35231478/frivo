@@ -45,7 +45,7 @@ export async function acaoEmLote(acao: AcaoLote, ids: string[], para?: TipoLanca
   if (!ids.length) return false;
   if (acao === "descartar" && !(await confirmar({ titulo: "Descartar", mensagem: `Descartar ${plural(ids.length, "lançamento", "lançamentos")}? Ficam em Descartados e podem voltar.`, confirmarTexto: "Descartar", perigo: true }))) return false;
   const { ok, d } = await postar("/api/contas-pagar/importacoes/lote", { acao, ids, ...(para && { para }), ...(mesmoAssim && { mesmoAssim }) });
-  if (!ok) { toast(d.erro ?? "Não foi possível agora.", "erro"); return false; }
+  if (!ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
   const n = d.alterados ?? 0;
   if (acao === "lancar") {
     let res = (d.resultados ?? []) as { id: string; ok: boolean; erro?: string; parecido?: boolean }[];
@@ -130,8 +130,8 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
     setOcupado(true);
     try {
       const { ok, d } = await postar(`/api/contas-pagar/importacoes/${arquivo.id}/ler`);
-      if (!ok) { toast(d.erro ?? "Não foi possível agora.", "erro"); return; }
-      toast(d.lido ? (d.lancamentos ? `${d.lancamentos} lançamentos lidos. Confira.` : "Documento lido. Confira os campos.") : d.erro ?? "Não deu para ler. Preencha à mão.", d.lido ? undefined : "erro");
+      if (!ok) { toast(d.erro ?? "Não foi possível ler o documento. Tente de novo.", "erro"); return; }
+      toast(d.lido ? (d.lancamentos ? `${d.lancamentos} lançamentos lidos. Confira.` : "Documento lido. Confira os campos.") : d.erro ?? "Não foi possível ler o documento. Preencha os campos.", d.lido ? undefined : "erro");
       router.refresh();
     } finally { setOcupado(false); }
   }
@@ -139,7 +139,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
     setOcupado(true);
     try {
       const { ok, d } = await postar(`/api/contas-pagar/importacoes/${doc.id}/anexar`, { contaId: l.id, tipo: l.tipo });
-      if (!ok) { toast(d.erro ?? "Não foi possível anexar.", "erro"); return; }
+      if (!ok) { toast(d.erro ?? "Não foi possível anexar. Tente de novo.", "erro"); return; }
       toast(`Arquivo anexado na conta ${l.numero}.`);
       setBuscando(null);
       if (editar) { router.push(enderecoComPainel(hrefDaConta(l.tipo, l.id), l.tipo === "RECEITA" ? "receber" : "pagar")); return; }

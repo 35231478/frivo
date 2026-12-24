@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const p = schema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos.", campo: p.error.issues[0]?.path[0] ?? null }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: p.error.issues[0]?.path[0] ?? null }, { status: 400 });
   try {
     const r = await salvarNumeracaoRps(guard.session.user!.empresaId, p.data);
     return "erro" in r ? NextResponse.json(r, { status: 422 }) : NextResponse.json(r);

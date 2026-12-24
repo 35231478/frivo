@@ -13,7 +13,7 @@ import { lerConfigPreco, salvarConfigPreco } from "@/lib/ia/orcamento/preco-serv
 
 // Uma resposta nova a cada negativa: o corpo de uma Response só se lê uma vez (a constante do módulo, devolvida
 // de novo, quebrava da segunda negativa em diante)
-const semCusto = () => NextResponse.json({ erro: "Sem permissão para ver custo." }, { status: 403 });
+const semCusto = () => NextResponse.json({ erro: "Sem permissão para ver custo. Fale com o administrador." }, { status: 403 });
 
 export async function GET() {
   const g = await exigirPermissao("configuracoes", "visualizar");
@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest) {
   if (g.erro) return g.resposta;
   if (!usuarioVeCustoDeCompra(g.session.user)) return semCusto();
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const erro = conferirConfigPreco(parsed.data);
   if (erro) return NextResponse.json({ erro }, { status: 400 });
   const u = g.session.user;

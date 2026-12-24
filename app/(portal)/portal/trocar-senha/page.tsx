@@ -5,7 +5,7 @@ import { PortalTrocarSenhaForm } from "@/components/portal/portal-trocar-senha-f
 import { getPortalSession } from "@/lib/auth-portal";
 import { ROTA_INICIO_PORTAL } from "@/lib/portal/senha-provisoria";
 
-export const metadata: Metadata = { title: "Portal do cliente — Criar senha" };
+export const metadata: Metadata = { title: "Portal do cliente · Criar senha" };
 export const dynamic = "force-dynamic";
 
 /**

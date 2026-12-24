@@ -29,11 +29,11 @@ type Resultado = { ok: true; marcadores: MarcadorDoCliente[] } | { ok: false; st
 export async function definirMarcadoresDoCliente(clienteId: string, pedidos: string[], quem: QuemAlterou): Promise<Resultado> {
   const { empresaId } = quem;
   const c = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { marcadores: { select: { marcador: { select: SELECT } }, orderBy: { criadoEm: "asc" } } } });
-  if (!c) return { ok: false, status: 404, erro: "Cliente não encontrado." };
+  if (!c) return { ok: false, status: 404, erro: "Cliente não encontrado. Atualize a página." };
   const ids = [...new Set(pedidos)];
   const antes = c.marcadores.map((v) => v.marcador);
   const validos = await prisma.osMarcador.findMany({ where: { empresaId, id: { in: ids }, OR: [{ ativo: true }, { id: { in: antes.map((m) => m.id) } }] }, select: SELECT });
-  if (validos.length !== ids.length) return { ok: false, status: 400, erro: "Marcador inválido." };
+  if (validos.length !== ids.length) return { ok: false, status: 400, erro: "Marcador inválido. Escolha outro." };
   const depois = ids.map((id) => validos.find((v) => v.id === id)!);
   const sai = antes.filter((m) => !ids.includes(m.id)).map((m) => m.id);
   const entra = ids.filter((id) => !antes.some((a) => a.id === id));

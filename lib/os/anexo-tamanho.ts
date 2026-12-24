@@ -23,7 +23,7 @@ export const MSG_VIDEO_OS_TIPO = "Formato de vídeo não aceito. Envie MP4, MOV,
 export const MSG_SEM_ARMAZENAMENTO = "Arquivo acima de 4 MB não pode ser enviado agora. Envie um menor.";
 /** Vídeo escolhido na janela da foto */
 export const MSG_VIDEO_NAO_E_FOTO = "vídeo entra em “Adicionar vídeo”.";
-export const MSG_ANEXO_VAZIO = "Arquivo vazio.";
+export const MSG_ANEXO_VAZIO = "Arquivo vazio. Envie outro.";
 /** A linha da aba Anexos */
 export const TEXTO_LIMITES = "Imagens e vídeos até 50 MB e documentos até 10 MB (PDF, DOC ou XLS).";
 

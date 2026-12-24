@@ -10,6 +10,7 @@ import { LABELS_STATUS_OS, cn, formatarData } from "@/lib/utils";
 import type { ProgressoVigencia } from "@/lib/contratos/termino";
 import { percentualConcluido, ROTULO_PRAZO_CONTRATO, type Acompanhamento, type ContagemOs, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
 import type { OsDaLista } from "@/lib/contratos/acompanhamento-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_PRAZO_CONTRATO: Record<SituacaoPrazoContrato, TomStatus> = { DENTRO: "ok", EM_RISCO: "atencao", VIOLADO: "atrasado" };
 
@@ -79,7 +80,7 @@ export function PainelAcompanhamento({ progresso, numeros, temPlano }: { progres
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-ink-muted">Nenhum chamado com prazo de atendimento.</p>}
+          ) : <PrimeiraVez compacto frase="Nenhum chamado com prazo de atendimento." />}
         </Cartao>
       </div>
     </FormSection>
@@ -148,7 +149,7 @@ export interface PlanoDoCronograma { id: string; nome: string; dataExpiracao: st
  */
 export function PainelCronograma({ planos }: { planos: PlanoDoCronograma[] }) {
   if (!planos.length) {
-    return <p className="text-sm text-ink-muted" data-sem-cronograma>Nenhum plano de manutenção ligado a este contrato.</p>;
+    return <PrimeiraVez compacto frase="Nenhum plano de manutenção ligado a este contrato." data-sem-cronograma />;
   }
   const editar = (id: string) => (
     <Link href={`/pmoc/${id}?aba=cronograma`} className="btn-secondary min-h-[44px]" data-editar-cronograma={id}>

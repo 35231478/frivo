@@ -42,7 +42,7 @@ beforeEach(() => {
     // A preferência da tabela (larguras/colunas) não entra na conta: ninguém tem uma guardada
     if (url.startsWith("/api/preferencias/")) return new Response(JSON.stringify({ valor: null }), { status: 200, headers: { "Content-Type": "application/json" } });
     chamadas.push({ url, metodo, ...(init.body ? { corpo: JSON.parse(String(init.body)) } : {}) });
-    const r = respostas[`${metodo} ${url}`] ?? { status: 404, corpo: { erro: "Nota não encontrada." } };
+    const r = respostas[`${metodo} ${url}`] ?? { status: 404, corpo: { erro: "Nota não encontrada. Atualize a página." } };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -238,12 +238,11 @@ describe("período, busca e filtros (na URL)", () => {
     expect(ultimaUrl()).toContain("negociacao=contrato");
   });
 
-  it("vazio: o cabeçalho da tabela continua, com a mensagem do período e 'Limpar busca'", async () => {
+  it("vazio: o cabeçalho da tabela continua, com o texto pesquisado e 'Limpar pesquisa'", async () => {
     await tela(DADOS({ notas: [], total: 0, filtros: { ...DADOS().filtros, q: "xyz" } }));
     expect($$("[data-tabela] th").map(txt)).toEqual(expect.arrayContaining(["Cliente", "Valor (R$)"]));
-    expect(txt($("[data-tabela-vazia]"))).toContain("Nenhuma nota em março de 2026");
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma nota em março de 2026");
-    await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar busca")!);
+    expect(txt($("[data-tabela-vazia]"))).toContain("Nenhum resultado para “xyz”.Escolha outro período.Limpar pesquisa");
+    await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar pesquisa")!);
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });
 });

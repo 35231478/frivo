@@ -15,6 +15,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { textoNumero } from "@/lib/projetos/planilha";
 import { CLIMAS, LABEL_CLIMA, miniaturaFotoDiario, type DiaDiario, type ItemDiario, type NotaDia } from "@/lib/projetos/diario";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const tituloDia = (dia: string) => `${DIAS_SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]}, ${dia.split("-").reverse().join("/")}`;
@@ -43,7 +44,7 @@ export function ProjetoDiario({ projeto, podeEditar }: { projeto: ProjetoTela; p
     const r = await fetch(`/api/projetos/${projeto.id}/diario?de=${de}&ate=${ate}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (r?.status === 400 && d?.campos) { errosRef.current.erroDaApi(d, "Período inválido."); setDias([]); return; }
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível carregar o diário."); setDias([]); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível carregar o diário. Tente de novo."); setDias([]); return; }
     setDias(d.dias);
   }, [projeto.id, de, ate]);
   useEffect(() => { if (de && ate) void carregar(); }, [carregar, de, ate]);
@@ -63,9 +64,9 @@ export function ProjetoDiario({ projeto, podeEditar }: { projeto: ProjetoTela; p
           </Button>
         )}
       </div>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-diario>{erro}</p>}
+      {erro && <div className="card"><ErroAoCarregar oque="o diário" motivo={erro} onTentar={() => void carregar()} data-erro-diario /></div>}
       {dias === null && <p className="text-sm text-ink-muted">Carregando…</p>}
-      {dias && !dias.length && !erro && <div className="card p-6 text-center text-sm text-ink-muted" data-diario-vazio>Nenhum registro no período.</div>}
+      {dias && !dias.length && !erro && <div className="card"><SemResultado periodo frase="Nenhum registro no período." data-diario-vazio /></div>}
       {dias?.map((d) => (
         <section key={d.dia} className="card p-4 space-y-3" data-dia={d.dia}>
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -152,7 +153,7 @@ function AnotarDia({ projetoId, dia: diaInicial, nota, escolherDia, onFechar, on
     try {
       const res = await fetch(`/api/projetos/${projetoId}/diario`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dia: diaInicial, clima: "", visitaCliente: "", observacao: "" }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível excluir."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível excluir. Tente de novo."); return; }
       toast("Anotação excluída."); onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }

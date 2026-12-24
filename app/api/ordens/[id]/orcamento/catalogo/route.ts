@@ -23,13 +23,13 @@ export async function GET(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true, contratoId: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const sp = req.nextUrl.searchParams;
   // Anotações 03/12: item exclusivo da tabela de preço de outro cliente não entra na OS (lib/precos/catalogo-cliente)
   try { await conferirCatalogoDoCliente(empresaId, os.clienteId, { servicoIds: [sp.get("servicoId")], produtoIds: [sp.get("produtoId")] }); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const r = await catalogoParaItemOs(empresaId, os.clienteId, { servicoId: sp.get("servicoId"), produtoId: sp.get("produtoId") }, os.contratoId);
-  if (!r) return NextResponse.json({ erro: "Item do catálogo não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Item do catálogo não encontrado. Atualize a página." }, { status: 404 });
   // Custo na OS: sem permissão de ver custo, os materiais vêm sem `custoUnit` (o salvar busca o custo no servidor)
   if (usuarioVeCustoDeCompra(guard.session.user)) return NextResponse.json(r);
   return NextResponse.json(r.tipo === "SERVICO" ? { ...r, materiais: semCustoNosMateriais(r.materiais) } : { ...r, material: semCustoNosMateriais([r.material])[0] });

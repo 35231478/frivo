@@ -402,7 +402,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             else {
               const r = await fetch("/api/cadastros/fornecedores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
               const d = await r.json().catch(() => null);
-              if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o fornecedor.");
+              if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o fornecedor. Tente de novo.");
               c = d;
             }
             const novo: OpcaoEscolha = { valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia ?? null, cpfCnpj: c.cpfCnpj ?? c.documento ?? null, tipo: ehCliente ? "Cliente" : "Fornecedor", falta: false, ...(ehCliente ? { telefones: telefonesDoCadastro(c) } : {}) };
@@ -451,7 +451,7 @@ function edicaoFornecedor(aoSalvar: (f: { id: string; nome: string; documento?: 
     valores: async (id) => {
       const r = await fetch(`/api/cadastros/fornecedores/${id}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível carregar o fornecedor.");
+      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível carregar o fornecedor. Tente de novo.");
       return valoresDoItem(def, d as ItemCadastro);
     },
     async salvar(id, v, alterados) {
@@ -459,7 +459,7 @@ function edicaoFornecedor(aoSalvar: (f: { id: string; nome: string; documento?: 
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(alterados.map((k) => [k, v[k]]))),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o fornecedor.");
+      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o fornecedor. Tente de novo.");
       aoSalvar(d);
       return { value: d.id, label: d.nome };
     },

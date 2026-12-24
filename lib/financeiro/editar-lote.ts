@@ -39,7 +39,7 @@ export async function editarContas(tipo: TipoLista, contas: readonly { id: strin
       const r = await fetch(url, init);
       if (r.ok) return null;
       const j = await r.json().catch(() => ({}));
-      return j.erro ?? "Não foi possível salvar.";
+      return j.erro ?? "Não foi possível salvar. Tente de novo.";
     } catch { return "Sem conexão."; }
   };
   const saida: ({ motivo: string | null; mudou: boolean })[] = [];

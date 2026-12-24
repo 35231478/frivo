@@ -20,7 +20,7 @@ describe("a leitura em lista", () => {
   });
   it("ilegível, vazio ou fora do formato: erro claro; no máximo 40 itens", () => {
     expect(() => sanearVarios(lista([], { legivel: false, problema_imagem: "foto escura" }), HOJE)).toThrow(/foto escura/);
-    expect(() => sanearVarios(lista([]), HOJE)).toThrow(/Não encontrei/);
+    expect(() => sanearVarios(lista([]), HOJE)).toThrow(/não tem os dados/);
     expect(() => sanearVarios({ legivel: true }, HOJE)).toThrow();
     expect(sanearVarios(lista(Array.from({ length: 60 }, () => item())), HOJE)).toHaveLength(40);
   });
