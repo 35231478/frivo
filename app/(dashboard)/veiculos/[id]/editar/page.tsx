@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { semCategoriaDeVeiculo } from "@/lib/veiculos/contas-veiculo-server";
+import { CategoriaDoVeiculo } from "@/components/veiculos/aviso-sem-categoria";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -59,6 +61,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
   const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await contasDaFicha(empresaId, [...veiculo.documentos, ...veiculo.manutencoes].map((d) => d.contaPagarId))
     : {};
+  const semCategoria = await semCategoriaDeVeiculo(empresaId, u);
   // D-44: lançar a manutenção é criar conta a pagar (a permissão da Nova despesa)
   const lancaManutencao = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role) && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
 
@@ -88,6 +91,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   return (
     <PainelSobreLista titulo={`Veículo ${veiculo.placa}`} rotaLista="/veiculos">
+    <CategoriaDoVeiculo falta={semCategoria}>
     <div>
       <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <CabecalhoVeiculo id={veiculo.id} placa={veiculo.placa} descricao={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} ativo={veiculo.status !== "INATIVO"} />
@@ -101,6 +105,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
         somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>
     </div>
+    </CategoriaDoVeiculo>
     </PainelSobreLista>
   );
 }
