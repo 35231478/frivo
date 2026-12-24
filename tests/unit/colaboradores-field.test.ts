@@ -24,8 +24,8 @@ describe("Colaboradores como no Field: Demitir", () => {
     const r = fonte("app/api/tecnicos/[id]/demitir/route.ts");
     expect(r).toMatch(/exigirPermissao\("equipes", "excluir"\)/);
     expect(r).toMatch(/empresaId: u\.empresaId/);
-    expect(r.indexOf("inativarColaborador(")).toBeGreaterThan(0);
-    expect(r.indexOf("inativarColaborador(")).toBeLessThan(r.indexOf("dataDemissao: lido.data"));
+    expect(r.indexOf("await desligarColaborador(")).toBeGreaterThan(0);
+    expect(r.indexOf("await desligarColaborador(")).toBeLessThan(r.indexOf("dataDemissao: lido.data"));
     expect(r).not.toMatch(/\.delete\(/);
   });
 
