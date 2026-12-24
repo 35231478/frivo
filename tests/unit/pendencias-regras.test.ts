@@ -79,7 +79,7 @@ describe("catálogo do painel", () => {
     const fora = (x: object) => ({ foraDoNumero: { contasPagarHoje: 0, contasReceberHoje: 0, ...x } });
     expect(h("relatorioSemContato", fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes/c1/editar?aba=comunicacao");
     expect(h("relatorioSemContato", fora({ relatoriosSemContato: 23, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes?relatorio=sem_contato&perfil=todos&inativos=todos");
-    expect(h("chamadosPortal", { chamadosPortal: 1 })).toBe("/ordens?origem=PORTAL_CLIENTE,WHATSAPP&status=AGUARDANDO_ATENDIMENTO&periodo=todos");
+    expect(h("chamadosPortal", { chamadosPortal: 1 })).toBe("/solicitacoes");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
     expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
@@ -125,7 +125,7 @@ describe("catálogo do painel", () => {
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
       artsVencidas: "arts", artsVencendo: "arts",
       // Proposta 5.4: os contratos vencendo, para quem decide o contrato (Contratos › Editar, o grupo dos reajustes)
-      contratosVencendo: "reajustes",
+      contratosVencendo: "reajustes", contratosVencidos: "reajustes",
       // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)
       documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
       // Licitações, PR C: as datas críticas para quem vê Licitações; o documento antes da sessão pede ver os dois módulos

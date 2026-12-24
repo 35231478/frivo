@@ -39,7 +39,7 @@ interface MedicaoAcoesProps {
   motivoNaoExcluir?: string | null;
   /** O banco (Inter) está ligado: a fatura emite o boleto de verdade */
   bancoAtivo?: boolean;
-  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
+  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto com o banco ligado, senão Pix */
   formaSugerida?: string | null;
   /** FX-20: a conta de recebimento que o painel já traz (a das cobranças, senão a padrão da empresa) */
   contaSugerida?: string | null;
@@ -52,6 +52,8 @@ interface MedicaoAcoesProps {
   desfazer?: { acao: AcaoDesfazer; motivo: string | null } | null;
   /** Boletos ainda válidos no banco: receber por fora não cancela o boleto, e a tela avisa */
   boletosEmAberto?: number;
+  /** Todas as cobranças em aberto já têm boleto no banco (cobrancasComBoleto): não oferece outro */
+  comBoleto?: boolean;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
   emiteNota?: boolean;
 }
@@ -105,7 +107,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0 }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -126,7 +128,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
   const [boletoUrl, setBoletoUrl] = useState("");
   const [boletoCodigo, setBoletoCodigo] = useState("");
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
-  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : "BOLETO");
+  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : bancoAtivo ? "BOLETO" : "PIX");
 
   const [contaBancariaId, setContaBancariaId] = useState(contaSugerida ?? "");
 
@@ -288,11 +290,12 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
     }
     acoes.push({ id: "registrar-nf", passo: emiteNota ? undefined : "NOTA", rotulo: "Registrar NF emitida", icone: Receipt, dados: { "data-registrar-nf": "" }, onClick: () => setPainel(painel === "NF" ? null : "NF") });
   }
-  // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora
-  if (emiteNoBanco && status === "NF_EMITIDA") {
+  // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora. Com o boleto já emitido por
+  // Contas a receber, nenhum dos dois: o servidor recusa o segundo, e o passo é o recebimento
+  if (emiteNoBanco && status === "NF_EMITIDA" && !comBoleto) {
     acoes.push({ id: "emitir-boleto", passo: "BOLETO", rotulo: "Emitir boleto", icone: Receipt, dados: { "data-emitir-boleto-fatura": "" }, carregando: "EMITIR_BOLETO", onClick: emitirBoleto });
   }
-  if (podeMexer && status === "NF_EMITIDA") {
+  if (podeMexer && status === "NF_EMITIDA" && !comBoleto) {
     acoes.push({ id: "registrar-boleto", passo: emiteNoBanco ? undefined : "BOLETO", rotulo: "Registrar boleto gerado", icone: Receipt, dados: { "data-registrar-boleto": "" }, onClick: () => setPainel(painel === "BOLETO" ? null : "BOLETO") });
   }
   // Informar recebimento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível com o motivo
@@ -301,7 +304,9 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
       dados: motivoPagamento ? { "data-pagamento-indisponivel": "" } : { "data-registrar-pagamento": "" }, onClick: () => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO") });
   }
   // A página do cliente é leitura: fica fora da trava
-  if (status !== "RASCUNHO") acoes.push({ id: "pagina-cliente", rotulo: "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
+  // Com a cobrança em aberto, quem mexe vai até ela para enviar (os botões de e-mail e WhatsApp estão nela)
+  const envia = podeMexer && ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO"].includes(status);
+  if (status !== "RASCUNHO") acoes[envia ? "unshift" : "push"]({ id: "pagina-cliente", rotulo: envia ? "Enviar ao cliente" : "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
   if (podeMexer && desfazer) {
     acoes.push({ id: "desfazer", rotulo: ROTULO_DESFAZER[desfazer.acao], icone: Undo2, motivo: desfazer.motivo, dados: { "data-desfazer-passo": desfazer.acao }, carregando: desfazer.acao, onClick: () => desfazerPasso(desfazer.acao) });
   }

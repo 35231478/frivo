@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EVENTO_VENDA, MSG_CANCELAR } from "@/lib/nfse/cancelamento";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
-import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
+import { LABEL_STATUS_NOTA, whereFalhaResolvida, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
@@ -121,12 +121,12 @@ export type ResumoCentral = Record<GrupoSituacao | "aberto" | "total", CardResum
 
 /** Cards do período (e do ambiente escolhido): não dependem da busca nem da situação */
 async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltros>): Promise<ResumoCentral> {
-  const base = { empresaId, AND: [wherePeriodo(f.periodo), f.ambiente ? { ambiente: f.ambiente } : {}] };
+  const base = { empresaId, AND: [wherePeriodo(f.periodo), f.ambiente ? { ambiente: f.ambiente } : {}], NOT: whereFalhaResolvida() };
   const grupos = await prisma.notaFiscal.groupBy({ by: ["status"], where: base, _count: { _all: true }, _sum: { valorServicos: true } });
   const de = (status: readonly string[]): CardResumo => grupos
     .filter((g) => status.includes(g.status))
     .reduce((a, g) => ({ q: a.q + g._count._all, v: a.v + Number(g._sum.valorServicos ?? 0) }), { q: 0, v: 0 });
-  // Em aberto: medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e nem NF registrada
+  // Em aberto: medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e nem NF registrada; a recusada está em falha
   const criadoEm = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
   const aberto = await prisma.medicao.aggregate({
     where: { ...whereFaturaEmAberto(empresaId), ...(Object.keys(criadoEm).length ? { criadoEm } : {}) },

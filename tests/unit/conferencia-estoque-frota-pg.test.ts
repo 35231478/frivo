@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     await produto("zer", { estoqueMinimo: 5 });
     await produto("nvo"); await mover("nvo", "SAIDA", 1);
     await produto("inat", { ativo: false }); await produto("fora", { controlaEstoque: false });
-    const n = await est.contarAlertas("e1");
+    const n = (await est.listarEstoque("e1", {} as any)).contagemSituacao;
     for (const [s, v] of [["zerado", n.semEstoque], ["abaixo", n.abaixo], ["negativo", n.negativo]] as const)
       expect((await est.listarEstoque("e1", { situacao: s } as any)).total, s).toBe(v);
     expect(n).toEqual({ semEstoque: 1, abaixo: 1, negativo: 1 });

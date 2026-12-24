@@ -167,12 +167,22 @@ describe("conversão de unidade que aprende (gás em cilindro → kg)", () => {
 
   it("o fornecedor mudou a unidade (CX em vez de UN): o fator aprendido NÃO é usado e a tela avisa", async () => {
     await nota1Lancada();
-    const id2 = (await importar(XML2.replace("<uCom>UN</uCom>", "<uCom>CX</uCom>"))).json.nota.id;
+    const id2 = (await importar(XML2.replace("<uCom>UN</uCom>", "<uCom>CX</uCom>").replace(/<qTrib>[^<]*<\/qTrib>/, ""))).json.nota.id;
     expect(itensDa(id2)[0]).toMatchObject({ produtoId: "pGas", unidade: "CX", fatorConversao: 1 });
     const h = await detalhe(id2);
     expect(h).toContain("data-unidade-mudou");
     expect(texto(h)).toContain("Antes este item vinha em “UN” (1 UN = 13,6 kg); nesta nota veio em “CX”. Confira o fator.");
     expect(texto(h)).toContain("Informe quantos kg vêm em 1 CX.");
+  });
+
+  it("mudou a unidade e o XML diz quantos kg são: vem preenchido para conferir, sem gravar no item", async () => {
+    await nota1Lancada();
+    const id2 = (await importar(XML2.replace("<uCom>UN</uCom>", "<uCom>CX</uCom>"))).json.nota.id;
+    const h = await detalhe(id2);
+    expect(h).toContain("data-unidade-mudou");
+    expect(texto(h)).toContain("Veio do XML: confira");
+    expect(h).toContain('value="13,6"');
+    expect(itensDa(id2)[0].fatorConversao).toBe(1);
   });
 
   it("fator inválido (zero, negativo, texto, gigante) = 400 e nada muda", async () => {
@@ -423,5 +433,17 @@ describe("unidade tributável da nota → produto", () => {
     expect(unidadeTributavelDoProduto("KG", "UN", "kg")).toBe("KG");
     expect(unidadeTributavelDoProduto("PC", "PC", "PC")).toBe("PC");
     expect(unidadeTributavelDoProduto(null, "CX", "un")).toBeNull();
+  });
+});
+
+describe("a conversão que o XML traz (unidade comercial × tributável)", () => {
+  const xml = (nome: string) => readFileSync(path.resolve(__dirname, `fixtures/nfe/${nome}.xml`), "utf8");
+  it("a botija vendida em UN e tributada em KG sugere 13,6; a mesma unidade nos dois, nada; sem os campos ou ilegível, vazio", async () => {
+    const { fatoresDoXml } = await import("@/lib/compras/nfe");
+    expect([...fatoresDoXml(xml("nfe-4800-refrigas"))]).toEqual([[1, { unidade: "KG", fator: 13.6 }]]);
+    expect([...fatoresDoXml(xml("nfe-4855-refrigas"))][0]).toEqual([1, { unidade: "KG", fator: 13.6 }]);
+    expect(fatoresDoXml(xml("nfe-4521-frigelar")).size).toBe(0);
+    expect(fatoresDoXml(xml("nfe-4610-frigelar")).size).toBe(0);
+    expect(fatoresDoXml("<x/>").size).toBe(0);
   });
 });

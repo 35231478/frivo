@@ -47,9 +47,10 @@ const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hou
 // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
 const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
 /** Os parâmetros que a lista manda para a rota (o resto da URL é da tela) */
-const PARAMS_CONSULTA = ["colaborador", "os", "categoria", "sinal", "mes", "periodo", "de", "ate", "ref", "pagina", "por"];
+const PARAMS_CONSULTA = ["colaborador", "os", "categoria", "sinal", "reembolso", "mes", "periodo", "de", "ate", "ref", "pagina", "por"];
 const TOM: Record<StatusDespesa, TomStatus> = { PENDENTE: "atencao", APROVADA: "ok", RECUSADA: "atrasado" };
 const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA: "Aprovada", RECUSADA: "Recusada" };
+const ROTULO_REEMBOLSO: Record<string, string> = { "a-pagar": "A pagar", pago: "Pago" };
 const TIPO_REEMBOLSO: Record<string, string> = { AGRUPADO: "com as outras do colaborador", ANTECIPADO: "antecipado", AVULSO: "conta própria" };
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 interface Categorias { mapa: MapaCategorias; ativas: { id: string; nome: string }[]; efetivas: Record<CategoriaDespesa, string | null> }
@@ -75,6 +76,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const periodo = useMemo(() => periodoTela(lerPeriodo(paramsDe(sp), new Date(), { permitirTodos: true, padrao: "todos" })), [sp]);
   const { pagina, porPagina } = lerPaginacao(paramsDe(sp));
   const colaborador = sp.get("colaborador") ?? "";
+  const reembolso = sp.get("reembolso") ?? "";
   const categoria = sp.get("categoria") ?? "";
   const sinal = sp.get("sinal") ?? "";
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
@@ -156,7 +158,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmMassa(false); }
   }
 
-  const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || periodo.tipo !== "todos");
+  const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || reembolso || periodo.tipo !== "todos");
   // FIN-90: a barra das outras listas (período, número da OS, Mais filtros) e as situações como cards
   const filtrosMenu: FiltroDef[] = [
     { id: "colaborador", label: "Colaborador", params: ["colaborador"], etiqueta: () => textoEtiqueta("Colaborador", colaboradores.find((c) => c.id === colaborador)?.nome), render: () => (
@@ -175,6 +177,13 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         <option value="">Todas</option>
         <option value="com">Com alerta</option>
         <option value="sem">Sem alerta</option>
+      </select>
+    ) },
+    // Os dois lados dos Reembolsos do Field: "A pagar" e "Histórico de pagamentos". Só a aprovada tem reembolso
+    { id: "reembolso", label: "Reembolso", params: ["reembolso"], etiqueta: () => textoEtiqueta("Reembolso", ROTULO_REEMBOLSO[reembolso]), render: () => (
+      <select value={reembolso} onChange={(e) => navegar({ reembolso: e.target.value || null, ...(e.target.value && { situacao: "APROVADA" }) })} aria-label="Reembolso" className={inputFiltro(reembolso)} data-filtro="reembolso">
+        <option value="">Todos</option>
+        {Object.entries(ROTULO_REEMBOLSO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
   ];
@@ -259,7 +268,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       ) : <PrimeiraVez frase="Nenhuma despesa excluída nos últimos 90 dias." data-vazio />)}
       {lista && !lista.length && filtro !== "EXCLUIDAS" && (
         filtrosAtivos
-          ? <SemResultado frase="Nenhuma despesa com estes filtros." onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal"].map((k) => [k, null])))} data-vazio />
+          ? <SemResultado frase={filtro === "APROVADA" && reembolso === "a-pagar" ? "Nenhum reembolso a pagar." : filtro === "APROVADA" && reembolso === "pago" ? "Nenhum reembolso pago." : "Nenhuma despesa com estes filtros."} onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal", "reembolso"].map((k) => [k, null])))} data-vazio />
           : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (

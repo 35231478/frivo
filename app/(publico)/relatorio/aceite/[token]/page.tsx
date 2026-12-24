@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
@@ -18,6 +19,7 @@ import { osCancelada } from "@/lib/publico/cancelado";
 import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDaOs } from "@/lib/publico/previa-server";
 
@@ -38,12 +40,12 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await aceiteVencidoNoLink(token)) return <LinkVencido />;
+  if (await aceiteVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aceite", token)} />;
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
   // SEG-12: OS cancelada, o link do aceite mostra só "cancelado" (antes: o resumo e o relatório inteiro, sem o botão)
-  if (osCancelada(os.status)) return <DocumentoCancelado />;
+  if (osCancelada(os.status)) return <DocumentoCancelado empresa={await empresaDoToken("aceite", token)} />;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
@@ -86,7 +88,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
             </dl>
             {/* Jornada 20/12: "O que foi pedido" saiu daqui: o mesmo texto vem logo abaixo, em "Descrição do serviço" */}
             {confirmado ? (
-              <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
+              <ResultadoDaResposta className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />
                 {/* DOC-22: quem, quando, IP, ressalva e estrelas já estão em "Aceite do cliente", no documento abaixo */}
                 <div>
@@ -95,7 +97,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
                   </p>
                   {comRessalva && <p className="text-xs text-ink-muted" data-aceite-ressalva-registrada>{empresaNome} foi avisada.</p>}
                 </div>
-              </div>
+              </ResultadoDaResposta>
             ) : disponivel ? (
               <a href="#confirmar" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:underline" data-ir-confirmar>
                 Leia o relatório abaixo e confirme no fim da página <ChevronDown className="w-4 h-4" aria-hidden />

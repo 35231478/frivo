@@ -55,6 +55,8 @@ describe.skipIf(!URL_PG)("nota de compra no PostgreSQL real", () => {
     // item 3 com quantidade 0,0004: lida da NF, mas a entrada (3 casas) recusa — depois de 2 itens já lançados
     const xml = XML1.replace("<qCom>15.0000</qCom>", "<qCom>0.0004</qCom>");
     const { nota } = await lib.importarNota({ empresaId: "e1", usuarioId: "u1", xml });
+    // O aviso da tela diz "NF número/série importada"
+    expect([nota.numero, nota.serie].every((v) => typeof v === "string" && v.length > 0)).toBe(true);
     const itens = await prisma.notaCompraItem.findMany({ where: { notaId: nota.id }, orderBy: { numeroItem: "asc" } });
     const antes = await contagens();
     await expect(lib.lancarNota({

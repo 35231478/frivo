@@ -9,12 +9,13 @@ import { um, type ParamsUrl } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { movimentosDePerda, type PerdaDaConta } from "@/lib/financeiro/perdas-dre";
 import { perdasDoPeriodo } from "@/lib/financeiro/perdas-dre-server";
+import { posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
-import type { LinhaRateio } from "@/lib/financeiro/rateio";
+import { lerRateios } from "@/lib/financeiro/leitura-direta";
 import type { BaseDre, MovimentoDre } from "@/lib/financeiro/dre";
 import { PILULAS_DRE, SEM_FILTRO_DRE, TITULO_PILULA_DRE, filtrarMovimentosDre, opcoesDaDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
@@ -34,43 +35,8 @@ export interface DreCentrosDaEmpresa extends DreCentros {
   filtros: FiltroMontado[];
 }
 
-type LinhaRateioDb = {
-  categoriaId: string;
-  valor: unknown;
-  percentual: unknown;
-  centros: { centroCustoId: string; valor: unknown; percentual: unknown }[];
-};
-
-const paraLinhas = (rs: LinhaRateioDb[]): LinhaRateio[] => rs.map((r) => ({
-  categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual),
-  centros: r.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: Number(c.valor), percentual: Number(c.percentual) })),
-}));
-
-const SELECT_RATEIO = {
-  categoriaId: true, valor: true, percentual: true, ordem: true,
-  centros: { orderBy: { id: "asc" as const }, select: { centroCustoId: true, valor: true, percentual: true } },
-};
-
-/** Os rateios das contas, por conta (a ordem da tela: os centavos que sobram vão para a primeira linha) */
-async function rateiosDasContas(empresaId: string, receber: string[], pagar: string[], db: Db) {
-  const [rs, ps] = await Promise.all([
-    receber.length
-      ? db.contaReceberRateio.findMany({ where: { empresaId, contaReceberId: { in: receber } }, orderBy: [{ ordem: "asc" }, { id: "asc" }], select: { contaReceberId: true, ...SELECT_RATEIO } })
-      : Promise.resolve([]),
-    pagar.length
-      ? db.contaPagarRateio.findMany({ where: { empresaId, contaPagarId: { in: pagar } }, orderBy: [{ ordem: "asc" }, { id: "asc" }], select: { contaPagarId: true, ...SELECT_RATEIO } })
-      : Promise.resolve([]),
-  ]);
-  const agrupar = <T extends LinhaRateioDb>(xs: T[], chave: (x: T) => string) => {
-    const m = new Map<string, LinhaRateioDb[]>();
-    for (const x of xs) { const k = chave(x); if (!m.has(k)) m.set(k, []); m.get(k)!.push(x); }
-    return new Map([...m].map(([k, v]) => [k, paraLinhas(v)]));
-  };
-  return { receber: agrupar(rs, (x) => x.contaReceberId), pagar: agrupar(ps, (x) => x.contaPagarId) };
-}
-
 /** Um valor da DRE e a conta de onde veio (para achar o rateio); `soCentros`: retenção, divide só pelos centros */
-export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" | "pagar"; id: string } | null; soCentros?: boolean }
+export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" | "pagar"; id: string } | null; soCentros?: boolean; /** O valor é uma baixa ("r-id", "p-id") ou a perda: onde ele começa na conta */ baixa?: string; perda?: boolean }
 
 /**
  * A fonte ÚNICA da DRE, da Visão de caixa, do filtro de centro de custo e da DRE por centro: cada valor dividido pelo
@@ -80,19 +46,21 @@ export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" |
 export async function dividirPelosRateios(empresaId: string, itens: readonly MovimentoDaConta[], db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
   const receber = new Set<string>(), pagar = new Set<string>();
   for (const i of itens) if (i.conta) (i.conta.lista === "receber" ? receber : pagar).add(i.conta.id);
-  const rateios = await rateiosDasContas(empresaId, [...receber], [...pagar], db);
+  const [doReceber, doPagar] = await Promise.all([lerRateios(empresaId, "receber", [...receber], db), lerRateios(empresaId, "pagar", [...pagar], db)]);
+  const temRateioNaConta = (c: MovimentoDaConta["conta"]) => !!c && ((c.lista === "receber" ? doReceber : doPagar).get(c.id)?.length ?? 0) >= 2;
+  const posicoes = await posicoesNoRateio(empresaId, itens.flatMap((i) => ((i.baixa || i.perda) && temRateioNaConta(i.conta) ? [i.conta!] : [])), db);
   const movimentos: MovimentoDre[] = [];
   const divididas = new Set<string>();
   for (const i of itens) {
-    const linhas = i.conta ? (i.conta.lista === "receber" ? rateios.receber : rateios.pagar).get(i.conta.id) : undefined;
+    const linhas = i.conta ? (i.conta.lista === "receber" ? doReceber : doPagar).get(i.conta.id) : undefined;
     if (linhas && linhas.length >= 2 && !i.soCentros) divididas.add(`${i.conta!.lista}:${i.conta!.id}`);
-    movimentos.push(...dividirPeloRateio(i.m, linhas, i.soCentros));
+    movimentos.push(...dividirPeloRateio(i.m, linhas, i.soCentros, i.baixa ? posicoes.daBaixa(i.baixa) : i.perda ? posicoes.daPerda(i.conta!, Number(i.m.valor)) : 0));
   }
   return { movimentos, comRateio: divididas.size };
 }
 
 const origemDaPerda = (p: PerdaDaConta): OrigemLancamento => ({
-  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `Perda: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
+  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `${p.recuperada ? "Perda recuperada" : "Perda"}: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
 });
 
 /** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
@@ -123,7 +91,7 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
       conta: { lista: "receber" as const, id: r.contaId }, soCentros: true,
     }))),
     // D-13: a perda, como despesa em linha própria, dividida pelos centros da conta (a categoria é a da perda)
-    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m: { ...m, origem: origemDaPerda(p) } as MovimentoComOrigem, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
+    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m: { ...m, origem: origemDaPerda(p) } as MovimentoComOrigem, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true, perda: true }))),
   ];
   return dividirPelosRateios(empresaId, itens, db);
 }
@@ -132,9 +100,9 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
 export async function movimentosDoCaixa(empresaId: string, faixa: { de: string; ate: string }, agora: Date, db: Db = prisma) {
   // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
-  const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
+  const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { marcasDepois: true });
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
+    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l), baixa: l.id }));
   return dividirPelosRateios(empresaId, itens, db);
 }
 

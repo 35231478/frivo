@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { MOTIVO_SEM_LINK, lerCanal, linkDaOs, mensagemLinkDaOs, recadoDoCompartilhar } from "@/lib/os/ficha/compartilhar";
+import { MOTIVO_SEM_LINK, lerCanal, linkDaOs, mensagemLinkDaOs, recadoDoCompartilhar, textoParaQuemVai } from "@/lib/os/ficha/compartilhar";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { mudancasDoArquivo } from "@/components/os/ficha/arquivar-atividades";
 
@@ -27,6 +27,13 @@ describe("Compartilhar OS: qual é o Link da OS", () => {
     expect(recadoDoCompartilhar("email", { emailEnviado: true, emailPara: "a@b.c" })).toEqual({ texto: "Enviado por e-mail para a@b.c." });
     expect(recadoDoCompartilhar("email", { emailEnviado: false, erroEmail: "sem e-mail" })).toEqual({ texto: "O e-mail não saiu: sem e-mail", tipo: "erro" });
     expect(recadoDoCompartilhar("whatsapp", { whatsappUrl: null }).tipo).toBe("erro");
+    expect(recadoDoCompartilhar("email", { emailEnviado: true, emailPara: null })).toEqual({ texto: "Enviado por e-mail." }); // o técnico não vê o endereço
+  });
+
+  it("24/12: antes de enviar, para quem o e-mail vai", () => {
+    expect(textoParaQuemVai({ cliente: "Clínica", emails: ["a@b.c"], motivo: null })).toBe("E-mail para Clínica: a@b.c.");
+    expect(textoParaQuemVai({ cliente: "Clínica", emails: ["a@b.c", "d@e.f", "g@h.i"], motivo: null })).toBe("E-mail para Clínica: a@b.c e mais 2.");
+    expect(textoParaQuemVai({ cliente: "Clínica", emails: [], motivo: "o cliente não tem e-mail para avisos de OS" })).toBe("Sem e-mail para Clínica: o cliente não tem e-mail para avisos de OS.");
   });
 
   it("a rota confere a empresa, o \"Ver só os próprios\" e a permissão (ver para copiar, editar para enviar) e registra no histórico", () => {

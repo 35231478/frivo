@@ -54,7 +54,7 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
               celulas: {
                 placa: <span className={PLANILHA.codigo}>{l.placa}</span>, modelo: <span className={cn(PLANILHA.nome, "truncate")}>{l.modelo}</span>,
                 dias: abrir(l, n(l.dias), "Dias de uso"), tempo: abrir(l, textoHorasMin(l.horas), "Tempo percorrido"),
-                km: <span className={cn("tabular-nums", l.km == null && PLANILHA.apagado)}>{km(l.km)}</span>,
+                km: l.km == null ? <span className={cn("tabular-nums", PLANILHA.apagado)}>{km(l.km)}</span> : abrir(l, km(l.km), "Km rodados"),
               },
             }))}
             cartoes={

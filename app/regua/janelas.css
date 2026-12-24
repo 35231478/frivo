@@ -1,0 +1,42 @@
+/*
+ * A régua das janelas, gavetas, menus e avisos do financeiro e do comercial: as medidas do Conta Azul com folga de 2px
+ * (docs/financeiro/regua-conta-azul.md). Eles abrem fora do conteúdo, por isso `:root:has([data-regua])`. Só no
+ * computador: no celular valem o toque de 44px e a janela na largura toda.
+ */
+@media screen and (min-width: 1024px) {
+  /* Janela de confirmação: a 31px do alto, 710px de largura, cabeçalho e rodapé de 64px, 16px por dentro */
+  :root:has([data-regua]) :is([data-modal]:not([data-folha], [data-tela-cheia]), [data-confirmacao]) { padding-top: 31px; }
+  :root:has([data-regua]) [data-confirmacao] > div:last-child,
+  :root:has([data-regua]) [data-modal][data-tamanho-janela="media"]:not([data-tela-cheia]) > [data-painel-modal] { max-width: 710px; }
+  :root:has([data-regua]) :is([data-cabecalho-janela], [data-confirmacao] > div:last-child > div:first-child, [data-gaveta] [role="dialog"] > div:first-child) { height: 64px; padding-block: 0; }
+  :root:has([data-regua]) :is([data-modal]:not([data-tela-cheia]) [data-cabecalho-janela], [data-confirmacao] > div:last-child > div:first-child, [data-gaveta]:not([data-tamanho-janela="cheia"]) [role="dialog"] > div:first-child) { padding-inline: 16px; }
+  :root:has([data-regua]) :is([data-cabecalho-janela], [data-confirmacao] > div:last-child > div:first-child) h3 { font-size: 20px; line-height: 28px; }
+  :root:has([data-regua]) :is([data-modal]:not([data-tela-cheia]), [data-gaveta]:not([data-tamanho-janela="cheia"])) [data-corpo-janela] { padding: 16px; }
+  :root:has([data-regua]) :is([data-modal]:not([data-tela-cheia]), [data-gaveta]:not([data-tamanho-janela="cheia"])) [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
+  :root:has([data-regua]) :is([data-modal]:not([data-tela-cheia]), [data-gaveta]:not([data-tamanho-janela="cheia"])) [data-corpo-janela] [data-rodape-janela] { margin-inline: -16px; padding: 12px 16px; }
+  :root:has([data-regua]) [data-gaveta]:not([data-tamanho-janela="cheia"]) [data-rodape-acoes] { padding: 12px 16px; }
+  :root:has([data-regua]) [data-confirmacao] > div:last-child > :is(p, [data-rodape-janela]) { padding-inline: 16px; font-size: 13px; }
+  :root:has([data-regua]) [data-confirmacao] [data-rodape-janela] { padding-block: 12px; }
+  :root:has([data-regua]) [data-confirmacao] [data-rodape-janela] button { height: 40px; min-height: 0; padding-block: 0; font-size: 13px; }
+
+  /* Gavetas: 460px a pequena e 710px a média, título de 24 */
+  :root:has([data-regua]) [data-gaveta][data-tamanho-janela="pequena"] > [role="dialog"] { width: 460px; }
+  :root:has([data-regua]) [data-gaveta][data-tamanho-janela="media"] > [role="dialog"] { width: 710px; }
+  :root:has([data-regua]) [data-gaveta] [role="dialog"] > div:first-child h3 { font-size: 24px; line-height: 32px; }
+
+  /* Menus: item de 40px, letra de 13, 32px até o texto e 8px em cima e embaixo */
+  :root:has([data-regua]) :is([data-menu-acoes], [data-menu-lote], [data-menu-filtros]) { padding-block: 8px; }
+  :root:has([data-regua]) [data-menu-acoes] [role="menuitem"] { min-height: 40px; padding: 0 32px; font-size: 13px; }
+  :root:has([data-regua]) :is([data-menu-lote] [role="menuitem"], [data-menu-filtros] [data-filtro-opcao]) { min-height: 40px; padding: 0 16px; font-size: 13px; }
+
+  /* Aviso que aparece no canto: 300px, tarja de 8px, letra de 13 e a 16px da borda */
+  :root:has([data-regua]) [data-toasts] { top: 16px; right: 16px; }
+  :root:has([data-regua]) [data-toast] { width: 300px; border-left-width: 8px; font-size: 13px; line-height: 22px; }
+
+  /* Faixa de alerta dentro da tela: tarja de 8px na cor do aviso e letra de 13 */
+  :root:has([data-regua]) :is([data-regua], [data-painel-modal], [data-gaveta], [data-painel-detalhe]) :is(p, [role="alert"], [role="status"]).border:is(.bg-atrasado-claro, .bg-atencao-claro, .bg-acento-claro, .bg-ok-claro) { border-left-width: 8px; font-size: 13px; line-height: 22px; }
+  :root:has([data-regua]) :is(p, [role="alert"], [role="status"]).border.bg-atrasado-claro { border-left-color: theme("colors.atrasado.DEFAULT"); }
+  :root:has([data-regua]) :is(p, [role="alert"], [role="status"]).border.bg-atencao-claro { border-left-color: theme("colors.atencao.DEFAULT"); }
+  :root:has([data-regua]) :is(p, [role="alert"], [role="status"]).border.bg-acento-claro { border-left-color: theme("colors.acento.DEFAULT"); }
+  :root:has([data-regua]) :is(p, [role="alert"], [role="status"]).border.bg-ok-claro { border-left-color: theme("colors.ok.DEFAULT"); }
+}

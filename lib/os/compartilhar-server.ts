@@ -9,7 +9,7 @@ import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-clien
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
-import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, textoVisitaAoCliente, type CanalCompartilhar, type LinkDaOs } from "@/lib/os/ficha/compartilhar";
+import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, textoVisitaAoCliente, type CanalCompartilhar, type LinkDaOs, type ParaQuemVai } from "@/lib/os/ficha/compartilhar";
 
 export const TEMPLATE_LINK_OS = "OS_LINK";
 
@@ -43,6 +43,18 @@ export async function linkDaOsNoServidor(empresaId: string, osId: string): Promi
 /** O endereço completo: o relatório abre direto; o chamado do Portal passa pelo login do cliente */
 export const urlDoLink = (origem: string, l: Exclude<LinkDaOs, { tipo: "nenhum" }>) =>
   l.tipo === "portal" ? linkDoPortal(origem, l.caminho) : `${origem}${l.caminho}`;
+
+/**
+ * Para quem o "E-mail" da janela Compartilhar vai, antes do toque (24/12): ele sai na hora, e o endereço só aparecia
+ * depois de enviado. A mesma resolução do envio; o técnico (restrito) não vê o e-mail do cliente.
+ */
+export async function paraQuemVai(ator: { empresaId: string; restrito: boolean }, osId: string): Promise<ParaQuemVai | null> {
+  if (ator.restrito) return null;
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS });
+  if (!os) return null;
+  const dest = await destinatariosDaOs(os);
+  return { cliente: limpo(os.cliente.nomeFantasia) || os.cliente.nome, ...("motivo" in dest ? { emails: [], motivo: dest.motivo } : { emails: [dest.para, ...dest.cc], motivo: null }) };
+}
 
 export interface ResultadoCompartilhar {
   url: string; mensagem: string; whatsappUrl: string | null;

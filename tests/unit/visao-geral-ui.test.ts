@@ -418,17 +418,17 @@ describe("Topo", () => {
   it("o bloco A receber cria a venda, como no Conta Azul; sem Orçamentos no perfil ou no plano, cria a receita", () => {
     const pagina = ler("app/(dashboard)/financeiro/page.tsx");
     expect(pagina).toContain('novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")}');
-    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
+    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && podeVer("orcamentos", "aprovar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
     // a mesma permissão da tela de destino
     expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
   });
 
-  it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {
+  it("o título do gráfico de vendas fica só com o nome e o ⋮; a Nova fatura vai no menu, só para quem pode faturar", () => {
     const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
-    render(createElement(SecaoFaturamento, { d, novaFatura: { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } }));
-    expect(href('[data-link-secao="faturamento"]')).toBe("/financeiro/faturas/nova");
-    render(createElement(SecaoFaturamento, { d }));
+    render(createElement(SecaoFaturamento, { d, menu: [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] } as any));
     expect($('[data-link-secao="faturamento"]')).toBeNull();
+    expect(txt(caixa)).not.toContain("Nova fatura");
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toMatch(/podeVer\("financeiro", "medicoes"\) && gravaAqui \? \[\{ id: "nova-fatura"/);
   });
 
   it("a implantação é uma faixa fina, sem barra de progresso", () => {

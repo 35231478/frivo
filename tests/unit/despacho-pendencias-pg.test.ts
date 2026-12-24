@@ -122,9 +122,11 @@ describe.skipIf(!URL_PG)("Despacho nas Pendências (PostgreSQL real)", () => {
     const c = await contar();
     expect([c.chamadosPortal - antes.chamadosPortal, c.osSemTecnico - antes.osSemTecnico]).toEqual([2, 0]);
     const { itemPendencia } = await import("@/lib/alertas/pendencias");
-    const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
+    // O item abre a tela Solicitações (#1828), que mostra as pendentes: o número tem de ser o da lista dela
+    const { carregarSolicitacoes } = await import("@/lib/solicitacoes-server");
     const item = itemPendencia("chamadosPortal", c);
-    expect(await prisma.ordemServico.count({ where: await whereOrdensDaLista("e1", spDaUrl(item.href), agora) })).toBe(item.valor);
+    expect(item.href.split("?")[0]).toBe("/solicitacoes");
+    expect((await carregarSolicitacoes("e1", spDaUrl(item.href), sessao.atual.user)).total).toBe(item.valor);
     await prisma.ordemServico.deleteMany({ where: { id: { in: ["sol1", "sol2"] } } });
   });
 

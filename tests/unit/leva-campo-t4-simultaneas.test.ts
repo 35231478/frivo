@@ -114,9 +114,18 @@ describe("horas sem contar em dobro", () => {
       ({ id, iniciadaEm: new Date(ini), concluidaEm: new Date(fim), pausas: [], tecnicoId, tecnicosEquipe: equipe.map((t) => ({ tecnicoId: t })) });
     const A = at("A", t0, t0 + 4 * H, "t1", ["t2"]);
     const B = at("B", t0 + 2 * H, t0 + 6 * H, "t1");
-    const h = horasPartilhadas([A], [B], new Date(t0 + 7 * H));
+    const h = horasPartilhadas([A], [B]);
     expect(h.get("A|t1")).toBe(3);
     expect(h.get("A|t2")).toBe(4);
+  });
+
+  it("a visita em aberto (reaberta ou esquecida) não tira horas das outras; concluída, entra na divisão", () => {
+    const at = (id: string, ini: number, fim: number | null) => ({ id, iniciadaEm: new Date(ini), concluidaEm: fim === null ? null : new Date(fim), pausas: [], tecnicoId: "t1", tecnicosEquipe: [] });
+    const A = at("A", t0, t0 + 4 * H), depois = at("C", t0 + 30 * 24 * H, t0 + 30 * 24 * H + 2 * H);
+    // Duas esquecidas desde as 10h do primeiro dia: a de um mês depois continua com as 2 h dela
+    const h = horasPartilhadas([A, depois], [at("x", t0 + 2 * H, null), at("y", t0 + 2 * H, null)]);
+    expect([h.get("A|t1"), h.get("C|t1")]).toEqual([4, 2]);
+    expect(horasPartilhadas([A], [at("x", t0 + 2 * H, t0 + 6 * H)]).get("A|t1")).toBe(3);
   });
 });
 
