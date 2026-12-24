@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileSpreadsheet, QrCode } from "lucide-react";
+import { FileSpreadsheet, Merge, QrCode } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -14,6 +15,7 @@ import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao } from "@/lib/localizacoes/lista-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { JuntarLocais } from "@/components/localizacoes/juntar-locais";
 
 const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
@@ -23,6 +25,7 @@ function Topo({ total, pode }: { total: number; pode: Permissoes }) {
   const { selecionados, idsPagina } = useSelecaoLinhas();
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
+  const [juntando, setJuntando] = useState(false);
   const filtros: FiltroDef[] = [{
     id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Inativos",
     render: () => (
@@ -38,6 +41,7 @@ function Topo({ total, pode }: { total: number; pode: Permissoes }) {
     ...(pode.etiquetas && doQr.length ? [{ id: "qr", icone: QrCode, dados: { "data-etiquetas": true } as const, href: `/qrcodes/imprimir?unidades=${doQr.join(",")}&de=/localizacoes`,
       rotulo: selecionados.size ? `QR Code dos selecionados (${selecionados.size})` : "QR Code desta página" }] : []),
     ...(pode.exportar && total > 0 ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/unidades/exportar?${sp.toString()}`, download: true, dados: { "data-exportar": true } as const }] : []),
+    ...(pode.novo && total > 0 ? [{ id: "juntar", rotulo: "Juntar locais em dobro", icone: Merge, onClick: () => setJuntando(true), dados: { "data-abrir-juntar": true } as const }] : []),
   ];
   return (
     <>
@@ -46,6 +50,7 @@ function Topo({ total, pode }: { total: number; pode: Permissoes }) {
         filtros={<BotaoFiltros tela="localizacoes" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />} novo={pode.novo && <BotaoNovo rotulo="Nova localização" href="/localizacoes/nova" dados={{ "data-nova-localizacao": true }} />} />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      <JuntarLocais aberto={juntando} onFechar={() => setJuntando(false)} />
     </>
   );
 }
