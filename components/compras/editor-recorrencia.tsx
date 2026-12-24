@@ -67,15 +67,18 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     : [];
   const br = (d: string) => d.split("-").reverse().join("/");
 
+  /** O erro leva o foco ao campo dele */
+  const falha = (texto: string, id: string) => { setErro(texto); document.getElementById(id)?.focus(); };
+
   async function salvar() {
     setErro("");
     if (nome.trim().length < 2) return setErro("Dê um nome (ex.: Reposição mensal de fluido refrigerante).");
     const validos = itens.filter((i) => i.descricao.trim());
-    if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
+    if (!validos.length) return falha("Adicione ao menos um item com descrição.", `rec-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
-    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `rec-${validos[qtdRuim]._k}-qtd`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
-    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
+    if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `rec-${validos[valorRuim]._k}-valor`);
     if (!proximaEm) return setErro("Informe a próxima data.");
     if (fimEm && fimEm < proximaEm) return setErro("O fim não pode ser antes da próxima data.");
     const corpo = {

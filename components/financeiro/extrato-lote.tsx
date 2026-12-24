@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronUp, Layers, Loader2, RotateCcw, XCircle } from "lucide-react";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -37,6 +38,8 @@ export function ExtratoLote({ linhas, podeReceber, onConcluido, paraBaixo }: { l
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLoteExtrato | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  useMenuTeclado(caixa, botao, aberto, () => setAberto(false));
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
@@ -47,7 +50,7 @@ export function ExtratoLote({ linhas, podeReceber, onConcluido, paraBaixo }: { l
   const n = linhas.length;
   return (
     <div ref={caixa} className="relative">
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
+      <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
         disabled={n === 0} title={n === 0 ? "Selecione os lançamentos" : undefined}
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
         <Layers className="w-4 h-4" /> Ações em lote <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto !== !!paraBaixo && "rotate-180")} />

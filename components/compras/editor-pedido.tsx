@@ -145,14 +145,17 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
     });
   }
 
+  /** O erro leva o foco ao campo dele */
+  const falha = (texto: string, id: string) => { setErro(texto); document.getElementById(id)?.focus(); };
+
   async function salvar() {
     setErro("");
     const validos = itens.filter((i) => i.descricao.trim());
-    if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
+    if (!validos.length) return falha("Adicione ao menos um item com descrição.", `item-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
-    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `item-${validos[qtdRuim]._k}-quantidade`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
-    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
+    if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `item-${validos[valorRuim]._k}-estimado`);
     const corpo = {
       ...(editando ? { versao: pedido.versao } : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
       compradorId: compradorId || null,

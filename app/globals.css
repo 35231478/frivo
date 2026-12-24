@@ -37,6 +37,10 @@
     outline: 2px solid theme("colors.acento.DEFAULT");
     outline-offset: 2px;
   }
+  /* No menu, o contorno por dentro: por fora, a borda da lista o cortava */
+  [role="menuitem"]:focus-visible {
+    outline-offset: -2px;
+  }
 
   ::selection {
     background-color: theme("colors.acento.claro");
