@@ -1,6 +1,6 @@
 import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
-import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
