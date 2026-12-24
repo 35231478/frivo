@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const ola = saudacao(contato?.nome);
   const msgWhats =
     `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
-    (venda ? "" : `\n\nA aprovação ou a recusa pode ser feita digitalmente pelo link acima.`);
+    (venda ? "" : `\n\nPelo link acima é possível aprovar, recusar ou pedir ajuste.`);
   const whatsappUrl = telefone ? whatsappLink(telefone, msgWhats) : null;
   const evento = (tipo: string, detalhe: string | null) =>
     registrarEvento({ empresaId, orcamentoId: id, tipo, detalhe, usuarioId: session.user!.id });

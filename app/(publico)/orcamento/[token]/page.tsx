@@ -142,8 +142,40 @@ export default async function OrcamentoPublicoPage({
             </div>
           )}
 
+          {/* Varredura 23/12: o documento é longo no celular e a resposta fica no fim; daqui a pessoa vai direto */}
+          {podeAprovar && (
+            <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex flex-wrap items-center justify-between gap-3 print:hidden" data-aviso-responder>
+              <div>
+                <p className="font-bold text-ink">Aguardando resposta</p>
+                {orcamento.validadeEm && <p className="text-sm text-ink-muted">Válido até {formatarData(orcamento.validadeEm)}.</p>}
+              </div>
+              <a href="#responder" className="btn-primary min-h-[44px]" data-ir-responder>Responder</a>
+            </div>
+          )}
+          {/* A situação sempre no topo: quem pediu ajuste vê a confirmação sem descer o documento */}
+          {ajuste && (
+            <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
+              <MessageSquareText className="w-6 h-6 shrink-0 text-acento" aria-hidden />
+              <div className="min-w-0">
+                <p className="font-bold text-ink">Ajuste pedido em {formatarData(ajuste.em, "dd/MM/yyyy")}{ajuste.quem ? ` por ${ajuste.quem}` : ""}.</p>
+                <p className="text-sm text-ink-muted">A empresa vai revisar o orçamento e enviar de novo.</p>
+                <p className="text-sm text-ink mt-2 whitespace-pre-line" data-ajuste-comentario>“{ajuste.comentario}”</p>
+              </div>
+            </div>
+          )}
+          {orcamento.status === "RASCUNHO" && !ajuste && (
+            <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">
+              <span className={cn("inline-flex mb-2", CLASSE_STATUS_ORCAMENTO[orcamento.status])}>
+                {LABELS_STATUS_ORCAMENTO[orcamento.status]}
+              </span>
+              <p className="text-sm text-ink-muted">
+                Este orçamento ainda não foi enviado pela empresa.
+              </p>
+            </div>
+          )}
+
           {/* Documento */}
-          <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
+          <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" data-documento-orcamento>
             {proposta ? (
               <PropostaDocumento
                 orcamento={orcamento}
@@ -163,27 +195,7 @@ export default async function OrcamentoPublicoPage({
           </div>
 
           {/* Aprovação */}
-          {podeAprovar && <div className="print:hidden"><RespostaPublica token={token} /></div>}
-          {ajuste && (
-            <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
-              <MessageSquareText className="w-6 h-6 shrink-0 text-acento" aria-hidden />
-              <div className="min-w-0">
-                <p className="font-bold text-ink">Ajuste pedido em {formatarData(ajuste.em, "dd/MM/yyyy")}{ajuste.quem ? ` por ${ajuste.quem}` : ""}.</p>
-                <p className="text-sm text-ink-muted">A empresa vai revisar o orçamento e enviar de novo.</p>
-                <p className="text-sm text-ink mt-2 whitespace-pre-line" data-ajuste-comentario>“{ajuste.comentario}”</p>
-              </div>
-            </div>
-          )}
-          {orcamento.status === "RASCUNHO" && !ajuste && (
-            <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">
-              <span className={cn("inline-flex mb-2", CLASSE_STATUS_ORCAMENTO[orcamento.status])}>
-                {LABELS_STATUS_ORCAMENTO[orcamento.status]}
-              </span>
-              <p className="text-sm text-ink-muted">
-                Este orçamento ainda não foi formalmente enviado pela empresa.
-              </p>
-            </div>
-          )}
+          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} /></div>}
         </div>
       </main>
 
