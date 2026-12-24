@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteContasVencidas } from "@/lib/email";
+import { MSG_JA_PAGA, semAsPagasNoBanco } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -158,13 +159,16 @@ export type CanalLembrete = "whatsapp" | "email";
 export async function registrarLembreteCliente(p: {
   empresaId: string; clienteId: string; contas: string[]; canal: CanalLembrete; usuarioId: string; enviar?: boolean;
 }, db: typeof prisma = prisma): Promise<{ registradas: number; para?: string; erro?: string }> {
-  const abertas = await db.contaReceber.findMany({
+  let abertas = await db.contaReceber.findMany({
     where: { id: { in: p.contas }, empresaId: p.empresaId, clienteId: p.clienteId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } },
     select: { id: true },
   });
   if (!abertas.length) return { registradas: 0 };
   let para: string | undefined;
   if (p.enviar && p.canal === "email") {
+    const emAberto = new Set(await semAsPagasNoBanco(p.empresaId, abertas.map((c) => c.id)));
+    abertas = abertas.filter((c) => emAberto.has(c.id));
+    if (!abertas.length) return { registradas: 0, erro: MSG_JA_PAGA };
     const r = await enviarLembreteContasVencidas(p.empresaId, p.clienteId, abertas.map((c) => c.id));
     if (!r.ok) return { registradas: 0, erro: r.erro ?? "O e-mail não saiu." };
     para = [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ");

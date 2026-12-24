@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
 
   it("a rotina: manda os lembretes de hoje, com o modelo certo, e registra tudo", async () => {
     const r = await srv.processarReguaCobranca();
-    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
+    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, pagasNoBanco: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
     const assuntos = Object.fromEntries(resend.enviados.map((m) => [m.subject.includes("atraso") ? "atraso" : "lembrete", true]));
     expect(assuntos).toEqual({ atraso: true, lembrete: true });
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
