@@ -404,12 +404,12 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
   const ABERTA = linha({ id: "fatura:m2", status: "EM_ABERTO", medicaoId: "m2", medicaoNumero: "MED-2026-0010", contratoId: "ct9", valorServicos: 1200, ambiente: "" });
   const RASCUNHO = linha({ id: "fatura:m3", status: "EM_ABERTO", statusLabel: "Rascunho", medicaoId: "m3", medicaoNumero: "MED-2026-0011", ambiente: "", temRascunho: true });
 
-  it("Ações: emitir pela fatura, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
+  it("Ações: visualizar, emitir pela fatura, ver o contrato, abrir a fatura e excluir; sem PDF nem XML", async () => {
     await tela(DADOS({ notas: [ABERTA] }), true);
     expect(txt($("[data-situacao]", linhaTabela("fatura:m2")))).toBe("Em aberto");
     expect(txt($("[data-negociacao]", linhaTabela("fatura:m2")))).toBe("Contrato");
     const m = await abrirMenu("fatura:m2");
-    expect(itens(m)).toEqual([["emitir", false], ["contrato", false], ["origem", false]]);
+    expect(itens(m)).toEqual([["visualizar", false], ["emitir", false], ["contrato", false], ["origem", false], ["excluir-pronta", false]]);
     // A emissão da fatura abre na própria lista (cliques, tarefa 18)
     await clicar($('[data-item="emitir"]', m));
     expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
@@ -429,6 +429,35 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
     expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/rascunho?medicaoId=m3", metodo: "DELETE" }]);
     expect(avisos.toasts.at(-1)).toEqual(["Rascunho descartado.", "sucesso"]);
     expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Excluir nota da pronta para envio: confirma dizendo que a conta continua, chama o DELETE e recarrega", async () => {
+    respostas["DELETE /api/fiscal/notas/pronta?medicaoId=m2"] = { status: 200, corpo: { ok: true } };
+    await tela(DADOS({ notas: [ABERTA] }), true);
+    await clicar($('[data-item="excluir-pronta"]', await abrirMenu("fatura:m2")));
+    expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/pronta?medicaoId=m2", metodo: "DELETE" }]);
+    expect(avisos.toasts.at(-1)).toEqual(["Nota excluída. A conta a receber continua.", "sucesso"]);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Visualizar NFS-e: mostra a nota sem nada para editar nem enviar, e o botão que passa para a emissão", async () => {
+    const vazio = { cpfCnpj: "60701190000104", cep: "01310100", endereco: "Av. Paulista", numero: "1", bairro: "Centro", cidade: "São Paulo", estado: "SP" };
+    respostas["GET /api/fiscal/notas?medicaoId=m2&previa=1"] = { status: 200, corpo: { notas: [], rascunho: { discriminacoes: { g: "Texto guardado" }, emails: ["a@x.com"], atualizadoEm: "2026-10-20T12:00:00Z", por: "Ana" }, previa: {
+      medicao: { id: "m2", numero: "MED-2026-0010", status: "PC_RECEBIDO", rotulo: "Fatura 10" }, ambiente: "HOMOLOGACAO", ambienteLabel: "Homologação", tomador: { id: "c1", nome: "Hospital", emails: [], ...vazio },
+      pendencias: [], itensSemServico: [], jaEmNota: 0, produtos: { quantidade: 0, valor: 0 },
+      grupos: [{ chave: "g", rotulo: "14.01", codigoLc116: "14.01", codigoTributacao: "140101", aliquota: 3, retido: false, valorServicos: 1200, valorDesconto: 0, discriminacao: "Sugerido", itens: [{ id: "i1", descricao: "Limpeza", quantidade: 1, valorTotal: 1200, desconto: 0 }] }],
+    } } };
+    await tela(DADOS({ notas: [ABERTA] }), true);
+    await clicar($('[data-item="visualizar"]', await abrirMenu("fatura:m2")));
+    const janela = $("[data-ver-nfse]")!;
+    expect(janela).toBeTruthy();
+    const texto = $("[data-discriminacao]", janela) as HTMLTextAreaElement;
+    expect([texto.value, texto.readOnly]).toEqual(["Texto guardado", true]);
+    for (const s of ['[data-acao="confirmar-emissao"]', '[data-acao="salvar-rascunho"]', '[data-acao="descartar-rascunho"]']) expect($(s, janela)).toBeNull();
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([]);
+    await clicar($('[data-acao="ir-emitir"]', janela));
+    expect($("[data-ver-nfse]")).toBeNull();
+    expect($("[data-emitir-nfse]")).toBeTruthy();
   });
 
   it("marcada, libera Emitir notas fiscais, como a com falha", async () => {

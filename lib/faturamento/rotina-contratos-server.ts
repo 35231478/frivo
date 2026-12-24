@@ -29,7 +29,7 @@ import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 
 const ABERTAS = ["PENDENTE", "AGUARDANDO", "PENDENCIA"] as const;
-const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true, nfNumero: true } } } as const;
+const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true, nfNumero: true, nfseRascunho: { select: { excluidaEm: true } } } } } as const;
 
 type Execucao = NonNullable<Awaited<ReturnType<typeof carregar>>>;
 const carregar = (id: string) => prisma.faturamentoContratoExecucao.findUnique({ where: { id }, include: execucaoCompleta });
@@ -37,6 +37,8 @@ const carregar = (id: string) => prisma.faturamentoContratoExecucao.findUnique({
 async function gravar(id: string, data: Parameters<typeof prisma.faturamentoContratoExecucao.update>[0]["data"]) {
   await prisma.faturamentoContratoExecucao.update({ where: { id }, data });
 }
+const MSG_NOTA_EXCLUIDA = (numero: string) =>
+  `A nota da medição ${numero} foi excluída da lista. Emita a nota pela fatura ou o boleto pela conta a receber.`;
 /** Fim da linha: CONCLUIDA (etapa também) ou CANCELADA (com o motivo) */
 const encerrar = (id: string, situacao: "CONCLUIDA" | "CANCELADA", erro: string | null = null) =>
   gravar(id, { situacao, erro, proximaTentativa: null, concluidaEm: new Date(), ...(situacao === "CONCLUIDA" ? { etapa: "CONCLUIDA" } : {}) });
@@ -174,6 +176,8 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
     await gravar(ex.id, { etapa: proxima, situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null });
     return true;
   }
+  // "Excluir nota" da linha pronta (24/12): a pessoa tirou a nota; a rotina não emite de novo por conta própria
+  if (m.nfseRascunho?.excluidaEm) { await pendencia(ex, MSG_NOTA_EXCLUIDA(m.numero)); return false; }
   // Aprovada, mas o cliente exige o pedido de compra antes da NF: espera o PC
   if (m.status === "AGUARDANDO_PC") { await aguardar(ex); return false; }
   // NFS-e só quando pago: a cobrança já pode ser recebida (liberada sem a NF); a nota espera o pagamento (sem sino)

@@ -9587,6 +9587,10 @@ model NfseRascunho {
   emails           String[] @default([])
   /// Quem salvou por último (só o id: o nome é lido na hora)
   atualizadoPorId  String?  @map("atualizado_por_id")
+  /// "Excluir nota" da linha pronta para envio: a fatura saiu das notas a emitir (a conta a receber continua). Emitir ou
+  /// salvar o rascunho pela fatura limpa a marca. null = a linha segue na lista
+  excluidaEm       DateTime? @map("excluida_em")
+  excluidaPorId    String?   @map("excluida_por_id")
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
