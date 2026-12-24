@@ -132,8 +132,9 @@ interface Props {
   /** N6: o retrato e a fila desta atividade (desfazer o próprio cadastro em campo); ausentes = sem a ação */
   r?: RetratoAtividade;
   fila?: OperacaoFila[];
-  /** P-07: veio do atalho das fotos do "Antes de concluir": abre na etapa das fotos (lib/tecnico/etapas-equipamento) */
-  abrirNasFotos?: boolean;
+  /** P-07: veio do atalho das fotos do "Antes de concluir": abre na etapa das fotos (lib/tecnico/etapas-equipamento);
+   *  "camera" = do botão "Tirar as fotos": já com a câmera aberta nas fotos que faltam */
+  abrirNasFotos?: boolean | "camera";
 }
 
 /**
@@ -371,6 +372,21 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     const o = operacaoMoverFoto(atividadeId, f, para);
     if (o) void registrar([o]).then(() => toast(`Foto movida para ${ROTULO_GRUPO[para]}.`));
   };
+  // 24/12: "Tirar as fotos" (Antes de concluir) abre a câmera direto, um passo por lado que falta (faltando uma,
+  // a câmera segue sozinha e fecha no fim; faltando mais, fica até o "Pronto"). O endereço perde o
+  // pedido na hora: voltar ou reabrir o app não abre a câmera de novo. Sem câmera ao vivo, fica na etapa das fotos
+  const cameraPedida = useRef(abrirNasFotos === "camera" && !so);
+  useEffect(() => {
+    if (!cameraPedida.current) return;
+    cameraPedida.current = false;
+    irPara({ ver: "os", a: atividadeId, e: equipamentoId, fotos: true }, true);
+    const passos = (["ANTES", "DEPOIS"] as const).flatMap((m): PassoFoto[] => {
+      const lado = m === "ANTES" ? faltaAqui?.antes : faltaAqui?.depois;
+      const faltam = lado ? lado.minimo - lado.tem : 0;
+      return faltam > 0 ? [{ chave: m === "ANTES" ? "antes" : "depois", rotulo: ROTULO_PASSO_CAMERA[m], varias: faltam > 1, onFoto: (d) => foto(d, { momento: m }) }] : [];
+    });
+    if (passos.length && cameraAoVivoDisponivel()) setSequencia(passos);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A1: a câmera do equipamento (uma só): o passo de agora decide o grupo; fica aberta para quantas fotos quiser
   const passosCamera = (): PassoFoto[] => [{
     chave: momentoCamera === "ANTES" ? "antes" : "depois", rotulo: ROTULO_PASSO_CAMERA[momentoCamera], varias: true,

@@ -29,6 +29,7 @@ import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
+import { cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
@@ -166,7 +167,7 @@ export function ordemDaLista<T extends EquipamentoTela>(lista: readonly T[]): T[
 /** A OS no app: local, equipamentos (com o que falta), serviço extra e a conclusão (com a trava da Etapa 1). */
 export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, primeiro, fotos }: {
   atividadeId: string; equipamentoId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
-  /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos */ fotos?: boolean;
+  /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos ("camera" = com a câmera aberta) */ fotos?: boolean | "camera";
   /** QR lido no Meu dia: equipamento da unidade fora desta atividade — pergunta se inclui */ incluir?: string | null;
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
@@ -208,7 +209,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
-    daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={!!fotos} />;
+    daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={fotos} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -1262,7 +1263,11 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     { falta: faltaRevisao, nome: "conferir o resumo", onde: "[data-resumo-escritorio]" },
     { falta: quantidadeInvalida, nome: "quantidade executada", onde: "[data-quantidade-obra]" },
   ].find((f) => f.falta) ?? null;
-  const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
+  const irAoEquipamento = (id: string, nasFotos?: boolean | "camera") => {
+    // Foto em pé: o sensor de movimento é pedido ainda dentro do toque (o iOS só pergunta num gesto)
+    if (nasFotos === "camera" && cameraAoVivoDisponivel()) void pedirMovimento();
+    onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: nasFotos }) });
+  };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
       {naFolha ? (
