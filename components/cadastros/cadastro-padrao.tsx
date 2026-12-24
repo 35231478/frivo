@@ -37,7 +37,8 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
-import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { comoAbriu, salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
@@ -513,14 +514,14 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const mudadas = Object.entries(edicao ?? {}).flatMap(([id, campos]) => {
     const item = itens.find((x) => x.id === id);
     const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorDaCelula(def.campos.find((x) => x.key === k)!, item[k]));
-    return novos.length ? [{ id, corpo: Object.fromEntries(novos) }] : [];
+    return item && novos.length ? [{ id, corpo: Object.fromEntries(novos), item }] : [];
   });
   const sairDaEdicao = () => { setEdicao(null); setErrosEdicao({}); };
   async function salvarEdicao() {
     setSalvandoEdicao(true);
     const erros: Record<string, string> = {};
     for (const m of mudadas) {
-      const r = await fetch(`/api/cadastros/${entidade}/${m.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(m.corpo) }).catch(() => null);
+      const r = await gravarConferindoMudanca(`/api/cadastros/${entidade}/${m.id}`, { ...m.corpo, antes: comoAbriu(m.item, m.corpo) }, "PATCH").catch(() => null);
       if (!r?.ok) erros[m.id] = ((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Sem conexão: não foi salvo.";
     }
     setSalvandoEdicao(false);
@@ -1162,9 +1163,9 @@ export function FormularioCadastro({
     if (item && !Object.keys(corpo).length) { onFechar(); return; }
     setSalvando(true);
     try {
-      const res = await fetch(item ? `/api/cadastros/${def.entidade}/${item.id}` : `/api/cadastros/${def.entidade}`, {
-        method: item ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const res = item
+        ? await gravarConferindoMudanca(`/api/cadastros/${def.entidade}/${item.id}`, { ...corpo, antes: comoAbriu(item, corpo) }, "PATCH")
+        : await fetch(`/api/cadastros/${def.entidade}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
       if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }

@@ -609,6 +609,7 @@ describe("Configurações: Quando reembolsar e a política", () => {
     expect(posts("/politica")[0].corpo).toEqual({
       ...REEMBOLSO_PADRAO, quando: "A_CADA_N_DIAS", nDias: 14, centroCustoId: "cc1", exigeOs: true,
       limites: { COMBUSTIVEL: { porDespesa: 150.5, porDia: null }, ALIMENTACAO: { porDespesa: null, porDia: 80 } },
+      antes: REEMBOLSO_PADRAO,
     });
     expect(avisos.toast).toHaveBeenCalledWith("Salvo. Vale para as próximas despesas e aprovações.");
   });

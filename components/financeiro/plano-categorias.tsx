@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Download, FileUp, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -479,12 +480,11 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
     gravando.current = true;
     setSalvando(true);
     try {
+      const daEdicao = (x: Formulario) => ({ nome: x.nome.trim(), cor: x.cor, ...(x.grupo ? { codigo: x.codigo.trim() || null } : { grupoId: x.grupoId || null }) });
       const corpo = f.id
-        ? { nome: f.nome.trim(), cor: f.cor, ...(f.grupo ? { codigo: f.codigo.trim() || null } : { grupoId: f.grupoId || null }) }
+        ? { ...daEdicao(f), antes: daEdicao(inicial) }
         : { nome: f.nome.trim(), tipo: f.tipo, grupo: false, cor: f.cor, grupoId: f.grupoId || null };
-      const r = await fetch(f.id ? `/api/categorias-financeiras/plano/${f.id}` : "/api/categorias-financeiras/plano", {
-        method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const r = await gravarConferindoMudanca(f.id ? `/api/categorias-financeiras/plano/${f.id}` : "/api/categorias-financeiras/plano", corpo, f.id ? "PATCH" : "POST");
       const d = await r.json().catch(() => null);
       if (!r.ok) {
         if (d?.campos) setErros(d.campos);

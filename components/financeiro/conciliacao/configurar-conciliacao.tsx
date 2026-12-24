@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowDownUp, ArrowUp, Info, Pencil, Plus, Trash2 } from "lucide-react";
@@ -78,7 +79,7 @@ function Preferencias({ preferencias, onFechar }: { preferencias: PreferenciasCo
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await fetch("/api/financeiro/conciliacao/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const r = await gravarConferindoMudanca("/api/financeiro/conciliacao/preferencias", { ...p, antes: preferencias });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Preferências salvas.");

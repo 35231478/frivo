@@ -2,6 +2,7 @@
 
 import { aVista } from "@/components/ui/a-vista";
 import { fraseDoErro } from "@/lib/forms/erros";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
@@ -185,16 +186,17 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     setErro("");
   }
 
+  const doLocal = (u: UnidadeComLocal): UnidadeFormData => ({
+    cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
+    nome: u.nome, principal: u.principal,
+    logradouro: u.logradouro ?? "", numero: u.numero ?? "",
+    complemento: u.complemento ?? "", bairro: u.bairro ?? "",
+    cidade: u.cidade ?? "", estado: u.estado ?? "", cep: u.cep ?? "",
+    latitude: u.latitude, longitude: u.longitude,
+    telefone: u.telefone ?? "", observacoes: u.observacoes ?? "", exigePedido: (u as { exigePedido?: string | null }).exigePedido ?? "",
+  });
   function abrirEditar(u: UnidadeComLocal) {
-    setForm({
-      cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
-      nome: u.nome, principal: u.principal,
-      logradouro: u.logradouro ?? "", numero: u.numero ?? "",
-      complemento: u.complemento ?? "", bairro: u.bairro ?? "",
-      cidade: u.cidade ?? "", estado: u.estado ?? "", cep: u.cep ?? "",
-      latitude: u.latitude, longitude: u.longitude,
-      telefone: u.telefone ?? "", observacoes: u.observacoes ?? "", exigePedido: (u as { exigePedido?: string | null }).exigePedido ?? "",
-    });
+    setForm(doLocal(u));
     // o CNPJ que o local já tem não é consultado de novo ao abrir (só se mudar, ou pelo botão)
     cnpjConsultado.current = (u.cnpj ?? "").replace(/\D/g, "");
     setEditando(u.id);
@@ -280,10 +282,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         const antes = unidades.find((u) => u.id === editando);
         const junto = !!antes && !!enderecoCliente && perguntarAtualizarEnderecoPrincipal(antes, form, enderecoCliente)
           && await confirmar({ ...PERGUNTA_ENDERECO_PRINCIPAL });
-        const res = await fetch(`/api/unidades/${editando}`, {
-          method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
-        });
+        const res = await gravarConferindoMudanca(`/api/unidades/${editando}`, { ...payload, ...(junto && { atualizarEnderecoCliente: true }), ...(antes && { antes: { ...doLocal(antes), clienteId } }) });
         if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));

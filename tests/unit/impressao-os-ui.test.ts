@@ -66,6 +66,7 @@ describe("tela Impressão da OS", () => {
       tempos: { ativo: true, cliente: true }, equipe: { ativo: false, cliente: false },
       // Leva J: "Mostrar especialidades do técnico" vai junto (padrão ligado)
       mostrarEspecialidadesTecnico: true,
+      antes: { ...CONFIG_RELATORIO_PADRAO, mostrarEspecialidadesTecnico: true },
     } }]);
     // Leva 3 da padronização: a confirmação do salvar é o toast (não mais o texto verde na tela)
     const { toast } = await import("@/components/ui/avisos");

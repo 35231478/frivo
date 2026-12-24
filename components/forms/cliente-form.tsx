@@ -564,7 +564,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
       const mexidas = Object.fromEntries(Object.entries(partes).filter(([k, lista]) => JSON.stringify(lista) !== JSON.stringify(abertas?.[k as keyof typeof partes])));
       const res = await gravarConferindoMudanca(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor",
-        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: fornecedorAoAbrir.current } : partes) }, avulso ? "PUT" : "POST");
+        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: { ...fornecedorAoAbrir.current, ...abertas } } : partes) }, avulso ? "PUT" : "POST");
       const r = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (r?.existente) setAchado(r.existente);

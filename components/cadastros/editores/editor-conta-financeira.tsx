@@ -181,7 +181,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     if (Object.keys(e).length) { setAberto1(e.saldoInicial || e.saldoInicialEm ? 3 : 2); return; }
     setSalvando(true); setErro("");
     const corpo = limparParaTipo(tipo, { ...dados(), saldoInicial, saldoInicialEm });
-    const r = await salvarCadastro("contas-bancarias", item?.id ?? null, corpo);
+    const r = await salvarCadastro("contas-bancarias", item?.id ?? null, corpo, item);
     if (r.ok && escolheForma && forma === "IMPORTAR" && extrato) {
       // A conta já existe: se o extrato não entrar, a pessoa cai na conta com a janela de importar aberta
       const envio = new FormData();
