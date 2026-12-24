@@ -63,16 +63,21 @@ export function LeitorQrDoDia({ atividadeIds, onFechar }: { atividadeIds: string
   return <ScannerQR titulo={ROTULO_ESCANEAR} onFechar={onFechar} onLer={ler} />;
 }
 
+/** O mesmo leitor, aberto da ficha: procura nas OS guardadas no aparelho (sem sinal também) */
+function LeitorDeNovo({ onFechar }: { onFechar: () => void }) {
+  const { motor } = useTecnico();
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => { void motor?.banco.retratos().then((rs) => setIds(rs.map((r) => r.atividadeId))).catch(() => {}); }, [motor]);
+  return <LeitorQrDoDia atividadeIds={ids} onFechar={onFechar} />;
+}
+
 type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } | { fase: "erro"; texto: string; semSinal?: boolean; tentar?: boolean };
 
 /** A FICHA do equipamento (fora das OS de hoje): identificação e histórico, só leitura, sem valores. */
 export function VistaFichaEquipamento({ valor }: { valor: string }) {
   const [e, setE] = useState<Estado>({ fase: "carregando" });
   const [tentativa, setTentativa] = useState(0);
-  const { motor } = useTecnico();
   const [lendo, setLendo] = useState(false);
-  const [guardadas, setGuardadas] = useState<string[]>([]);
-  useEffect(() => { void motor?.banco.retratos().then((rs) => setGuardadas(rs.map((r) => r.atividadeId))).catch(() => {}); }, [motor]);
   useEffect(() => {
     let vivo = true;
     setE({ fase: "carregando" });
@@ -110,7 +115,7 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
           <ScanLine className="w-5 h-5" aria-hidden /> {ROTULO_ESCANEAR}
         </button>
       )}
-      {lendo && <LeitorQrDoDia atividadeIds={guardadas} onFechar={() => setLendo(false)} />}
+      {lendo && <LeitorDeNovo onFechar={() => setLendo(false)} />}
       {e.fase === "ok" && <Ficha f={e.ficha} />}
     </div>
   );
