@@ -16,6 +16,7 @@ import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gr
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { semCamposForaDaFicha } from "@/lib/colaborador/ficha";
 import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
 import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
@@ -44,10 +45,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(semSigilo(tecnico, session));
 }
 
-/** Tira da resposta o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
+/** Tira da resposta o que tem tela própria (pagamento, admissão, posição), o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
 function semSigilo<T extends { salario?: unknown; cpf?: unknown; rg?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
-  const r: Partial<T> = { ...t };
-  if (!pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) delete r.salario;
+  const r = semCamposForaDaFicha(t, { salario: pode(session.user?.permissoes, "financeiro", "folha", session.user?.role) });
   if (!veDadosPessoais(session.user?.permissoes, session.user?.role)) { delete r.cpf; delete r.rg; }
   return r;
 }
