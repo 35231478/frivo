@@ -8,7 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MOTIVO_SEM_REAJUSTE, planoDeAtualizacao, type ReajusteAberto, type VigenciaDoContrato } from "@/lib/contratos/atualizar";
+import { indiceDosContratos, MOTIVO_SEM_REAJUSTE, planoDeAtualizacao, type BaseDoPercentual, type ReajusteAberto, type VigenciaDoContrato } from "@/lib/contratos/atualizar";
+import { valorNovoDe } from "@/lib/contratos/reajuste";
 import { spDaListaContratos, whereContratos } from "@/lib/listas/filtros";
 import { condContratoAtivo } from "@/lib/contratos/vigencia";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -91,6 +92,55 @@ const ct = (id: string) => ({ id, numero: `CT-${id}`, cliente: "Hotel Exemplo" }
 const reaj = (contratoId: string, x: Partial<ReajusteAberto> = {}) => ({ contratoId, situacao: "PENDENTE", aplicavel: true, falta: null, aniversario: { ano: 2027, mes: 1 }, valorAtual: 100, valorNovo: 105, percentual: 5, ...x }) as ReajusteAberto;
 const vig = (contratoId: string, fim: string | null = "2026-12-31", renovavel = true): VigenciaDoContrato => ({ contratoId, numero: `CT-${contratoId}`, cliente: "Hotel Exemplo", fim, renovavel });
 
+const base = (x: Partial<BaseDoPercentual> = {}): BaseDoPercentual => ({ valorMensal: 1000, itens: [], desconto: { tipo: null, valor: null }, indice: null, aniversario: null, impede: null, ...x });
+
+describe("Atualizar contratos: índice ou percentual informado (linha 370)", () => {
+  const plano = (vigencias: VigenciaDoContrato[], percentual = 4.5, o: Partial<Parameters<typeof planoDeAtualizacao>[1]> = {}) =>
+    planoDeAtualizacao(vigencias.map((v) => ct(v.contratoId)), { reajustes: [reaj("a")], vigencias, renovarMeses: null, reajustar: true, informado: { indice: "IPCA", percentual }, ...o });
+  const vb = (id: string, x: Partial<BaseDoPercentual> = {}, fim: string | null = "2026-12-31", renovavel = true) => ({ ...vig(id, fim, renovavel), base: base(x) });
+
+  it("a conta é a do contrato: em centavos, item a item, com o desconto; o negativo diminui", () => {
+    const itens = [{ descricao: "Manutenção", quantidade: 3, valorUnitario: 33.33 }] as unknown as BaseDoPercentual["itens"];
+    const valor = (x: Partial<BaseDoPercentual>, p: number) => plano([vb("a", x)], p).linhas[0].informado!.valorNovo;
+    expect(valor({}, 4.5)).toBe(1045);
+    expect(valor({}, -3.32)).toBe(966.8);
+    expect(valor({ valorMensal: 333.33 }, 3.333)).toBe(344.44);
+    // 3 x 33,33 = 99,99; com 10% o unitário vai a 36,66 (o centavo do unitário manda): 109,98, e não 109,99
+    expect(valor({ valorMensal: 99.99, itens }, 10)).toBe(valorNovoDe({ valorMensal: 99.99, itens, desconto: { tipo: null, valor: null } }, 10));
+    expect(Math.round(valor({ valorMensal: 99.99, itens }, 10) * 100) % 3).toBe(0);
+  });
+  it("entra no lugar do previsto, também em quem não tem reajuste anual; o aniversário que ele decide vai junto", () => {
+    const p = plano([vb("a", { aniversario: { ano: 2027, mes: 1 } }), vb("b", {}, null, false)], 10);
+    expect(p.linhas.map((l) => [l.contrato.id, l.reajuste, l.informado])).toEqual([
+      ["a", null, { indice: "IPCA", percentual: 10, valorAtual: 1000, valorNovo: 1100, aniversario: { ano: 2027, mes: 1 } }],
+      ["b", null, { indice: "IPCA", percentual: 10, valorAtual: 1000, valorNovo: 1100, aniversario: null }],
+    ]);
+    expect(p.fora).toEqual([]);
+  });
+  it("o que impede fica com o motivo; renovar junto resolve só o que termina antes e o que está em renovação", () => {
+    const todos = [vb("a", { impede: "TERMINA" }), vb("b", { impede: "INATIVO" }), vb("c", { impede: "ACEITE" }), vb("d", { impede: "SEM_VALOR", valorMensal: 0 })];
+    const so = plano(todos);
+    expect(so.linhas).toEqual([]);
+    expect(so.fora.map((f) => f.motivo)).toEqual([expect.stringContaining("renove junto"), "Só o contrato ativo se reajusta", expect.stringContaining("aceite do cliente"), "O contrato está sem valor"]);
+    const junto = plano(todos, 10, { renovarMeses: 12 });
+    expect(junto.linhas.map((l) => [l.contrato.id, l.renovacao?.fimNovo, l.informado?.valorNovo ?? null])).toEqual([["a", "2027-12-31", 1100], ["b", "2027-12-31", 1100], ["c", "2027-12-31", null], ["d", "2027-12-31", null]]);
+    expect(junto.linhas[2].aviso).toContain("aceite do cliente");
+    // O encerrado não renova: continua de fora
+    expect(plano([vb("a", { impede: "INATIVO" }, "2026-12-31", false)], 10, { renovarMeses: 12 }).linhas).toEqual([]);
+  });
+  it("quem combinou outro índice entra, com o aviso; o índice sugerido é o dos contratos quando é um só", () => {
+    const p = plano([vb("a", { indice: "IGPM" }), vb("b", { indice: "IPCA" }), vb("c")]);
+    expect(p.linhas.map((l) => l.aviso)).toEqual(["Índice do contrato: IGP-M", null, null]);
+    expect(plano([vb("a", { indice: "IGPM" })], 4, { informado: { indice: "PERCENTUAL_FIXO", percentual: 4 } }).linhas[0].aviso).toBeNull();
+    expect(indiceDosContratos([vb("a", { indice: "INPC" }), vb("b", { indice: "INPC" })])).toBe("INPC");
+    expect(indiceDosContratos([vb("a", { indice: "INPC" }), vb("b")])).toBe("PERCENTUAL_FIXO");
+  });
+  it("sem percentual informado, o reajuste anual previsto continua como antes; Reajustar desligado não reajusta", () => {
+    expect(plano([vb("a")], 10, { informado: null }).linhas.map((l) => [l.reajuste?.valorNovo, l.informado])).toEqual([[105, null]]);
+    expect(plano([vb("a")], 10, { reajustar: false, renovarMeses: 1 }).linhas.map((l) => [l.reajuste, l.informado])).toEqual([[null, null]]);
+  });
+});
+
 describe("Atualizar contratos: o plano de cada um", () => {
   const plano = (o: Partial<Parameters<typeof planoDeAtualizacao>[1]>, ids = ["a", "b", "c", "d"]) => {
     const p = planoDeAtualizacao(ids.map(ct), {
@@ -141,7 +191,7 @@ describe("Atualizar contratos: a janela", () => {
     vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
       const m = init?.method ?? "GET", caminho = String(u).split("?")[0];
       chamadas.push([m, caminho, init?.body ? JSON.parse(String(init.body)) : null]);
-      const r: any = m === "GET" ? { "/api/contratos/reajustes": [reaj("a")], "/api/contratos/renovacao": [vig("a"), vig("b", "2027-01-31")] }[caminho] : respostas[caminho] ?? { ok: true };
+      const r: any = m === "GET" ? { "/api/contratos/reajustes": [reaj("a")], "/api/contratos/renovacao": [{ ...vig("a"), base: base({ indice: "IPCA" }) }, { ...vig("b", "2027-01-31"), base: base({ indice: "IPCA", valorMensal: 500 }) }], "/api/contratos/reajustes/indice": { indice: "IPCA", percentual: 4.5, de: { ano: 2025, mes: 12 }, ate: { ano: 2026, mes: 11 } } }[caminho] : respostas[caminho] ?? { ok: true };
       return new Response(JSON.stringify(r), { status: r?.erro ? 409 : 200, headers: { "Content-Type": "application/json" } });
     }));
     const { JanelaAtualizarContratos } = await import("@/components/contratos/atualizar-contratos");
@@ -166,6 +216,35 @@ describe("Atualizar contratos: a janela", () => {
     ]);
     expect(avisos.toasts).toEqual(["2 contratos atualizados."]);
     expect(fechar).toHaveBeenCalledWith(true);
+  });
+  const escolher = async (sel: string, v: string) => { await act(async () => { const el = $(sel) as HTMLSelectElement; el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }); await esperar(); };
+  it("Reajustar com o índice informado: vem o acumulado, a pessoa troca o percentual, e cada contrato vai com o valor que ela viu", async () => {
+    const { chamadas } = await abrir({});
+    expect(($("[data-reajuste-tipo]") as HTMLSelectElement).value).toBe("PREVISTO");
+    expect($("[data-reajuste-percentual]")).toBeNull();
+    await escolher("[data-reajuste-tipo]", "INFORMADO");
+    expect(($("[data-reajuste-indice]") as HTMLSelectElement).value).toBe("IPCA");
+    expect(($("[data-reajuste-percentual]") as HTMLInputElement).value).toBe("4,5");
+    expect(txt($("[data-atualizar=b]"))).toMatch(/500,00 → R\$\s?522,50 4,5%/);
+    await digitar($("[data-reajuste-percentual]"), "0");
+    expect(($("[data-confirmar-atualizar]") as HTMLButtonElement).disabled).toBe(true);
+    expect($("[data-lista-atualizar]")).toBeNull();
+    await digitar($("[data-reajuste-percentual]"), "10");
+    await clicar($("[data-confirmar-atualizar]"));
+    expect(chamadas.filter((c) => c[0] === "POST")).toEqual([
+      ["POST", "/api/contratos/a/reajuste", { acao: "PERCENTUAL", indice: "IPCA", percentual: 10, valorEsperado: 1000 }],
+      ["POST", "/api/contratos/b/reajuste", { acao: "PERCENTUAL", indice: "IPCA", percentual: 10, valorEsperado: 500 }],
+    ]);
+  });
+  it("Renovar e reajustar com o percentual informado vão na mesma chamada", async () => {
+    const { chamadas } = await abrir({});
+    await clicar(chave("Renovar"));
+    await escolher("[data-reajuste-tipo]", "INFORMADO");
+    await escolher("[data-reajuste-indice]", "PERCENTUAL_FIXO");
+    await digitar($("[data-reajuste-percentual]"), "-2,5");
+    await clicar($("[data-confirmar-atualizar]"));
+    expect(chamadas.filter((c) => c[0] === "POST")[0]).toEqual(
+      ["POST", "/api/contratos/a/renovacao", { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: { indice: "PERCENTUAL_FIXO", percentual: -2.5, valorEsperado: 1000 } }]);
   });
   it("sem nenhuma chave ou com meses inválidos, não aplica; o que falha fica na janela com o motivo", async () => {
     const { chamadas, fechar } = await abrir({ "/api/contratos/a/renovacao": { ok: true, reajuste: { erro: "Já foi decidido." } }, "/api/contratos/b/renovacao": { erro: "O fim da vigência mudou." } });

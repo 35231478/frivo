@@ -5,6 +5,7 @@
  *    diante; o aniversário seguinte continua valendo; o Desfazer volta tudo;
  *  - com o aniversário em aberto, é ele que se decide com o percentual digitado (o ano não pede reajuste outra vez);
  *  - junto da renovação, na mesma chamada; o que já virou cobrança e a parcela com valor combinado não mudam;
+ *  - em lote (Atualizar contratos, linha 370): a prévia da janela é o valor que fica gravado, em cada contrato;
  *  - valor mudou no meio, contrato que pede aceite, sem permissão e outra empresa: recusa, sem gravar.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -161,6 +162,48 @@ describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (Pos
     expect(new Set(abertas.map((x: any) => Number(x.valor)))).toEqual(new Set([1100]));
     const hist = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: "ct3" } });
     expect(hist.motivo).toContain("Reajuste de 10% aplicado");
+  });
+
+  it("370, em lote: a prévia de cada contrato é o valor gravado, no contrato e nas previsões; quem não pode fica de fora, com o motivo", async () => {
+    await criar("l1");
+    await criar("l2", { reajusteAtivo: true, reajusteIndice: "IGPM", dataInicio: mesesAtras(12) }); // o aniversário é este mês
+    await criar("l3", { valorMensal: 99.99, dataFim: null, itens: { create: [{ descricao: "Visita", quantidade: 3, valorUnitario: 33.33, ordem: 0 }] } });
+    await criar("l4", { reajusteExigeAceite: true });
+    await criar("l5", { dataFim: fim(-1) }); // a vigência já terminou
+    await previsao("l1c", "l1", 0, { status: "A_RECEBER" }); await previsao("l1p", "l1", 1); await previsao("l2p", "l2", 1); await previsao("l3p", "l3", 1, { valor: 99.99 });
+    const ids = ["l1", "l2", "l3", "l4", "l5"];
+    const rota = await import("@/app/api/contratos/renovacao/route");
+    const { planoDeAtualizacao } = await import("@/lib/contratos/atualizar");
+    const ler = async () => (await (await rota.GET(new NextRequest(`http://localhost/api/contratos/renovacao?ids=${ids.join(",")}`))).json()) as any[];
+    const vigencias = await ler();
+    const informado = { indice: "IPCA", percentual: 4.5 };
+    const plano = (renovarMeses: number | null) => planoDeAtualizacao(ids.map((id) => ({ id, numero: "", cliente: "" })), { reajustes: [], vigencias, renovarMeses, reajustar: true, informado });
+    const { linhas, fora } = plano(null);
+    expect(linhas.map((l) => l.contrato.id)).toEqual(["l1", "l2", "l3"]);
+    expect(linhas[1].informado!.aniversario).toEqual({ ano: agora.ano, mes: agora.mes + 1 });
+    expect(linhas[1].aviso).toBe("Índice do contrato: IGP-M");
+    expect(fora.map((f) => [f.contrato.id, f.motivo])).toEqual([["l4", expect.stringContaining("aceite do cliente")], ["l5", expect.stringContaining("renove junto")]]);
+
+    for (const l of linhas) {
+      const x = l.informado!;
+      const r = await reajuste(l.contrato.id, { acao: "PERCENTUAL", indice: x.indice, percentual: x.percentual, valorEsperado: x.valorAtual });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(await valorDe(l.contrato.id), l.contrato.id).toBe(x.valorNovo);
+    }
+    expect([await conta("l1c"), await conta("l1p"), await conta("l2p"), await conta("l3p")]).toEqual([1000, 1045, 1045, linhas[2].informado!.valorNovo]);
+    // Repetir o mesmo pedido (outra aba, clique dobrado) não reajusta duas vezes
+    expect((await reajuste("l1", { acao: "PERCENTUAL", ...informado, valorEsperado: 1000 })).status).toBe(409);
+    expect(await valorDe("l1")).toBe(1045);
+    expect([await valorDe("l4"), await valorDe("l5")]).toEqual([1000, 1000]);
+
+    // O que terminava antes entra quando renova junto
+    const l5 = plano(12).linhas.find((l) => l.contrato.id === "l5")!;
+    const r5 = await renovar("l5", { fimNovo: l5.renovacao!.fimNovo, fimEsperado: l5.renovacao!.fim, reajuste: { ...informado, valorEsperado: l5.informado!.valorAtual } });
+    expect([r5.status, r5.json.reajuste.erro]).toEqual([200, undefined]);
+    expect(await valorDe("l5")).toBe(l5.informado!.valorNovo);
+    // Outra empresa não lê a base de ninguém
+    como(EDITA, "e2");
+    expect(await ler()).toEqual([]);
   });
 
   it("recusas: o valor mudou, pede aceite, encerrado, percentual inválido, sem permissão e outra empresa; nada gravado", async () => {
