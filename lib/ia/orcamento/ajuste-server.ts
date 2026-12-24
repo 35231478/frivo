@@ -11,6 +11,7 @@
  * Nada disso envia o orçamento ao cliente: ele continua em rascunho até a pessoa enviar pelo caminho de sempre.
  * Empresa, usuário e orçamento vêm da rota (portaIaOrcamento); toda leitura e escrita é filtrada pela empresa.
  */
+import { temGrupos } from "@/lib/orcamentos/grupos";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -70,6 +71,8 @@ async function lerOrcamento(empresaId: string, orcamentoId: string, db: Prisma.T
 
 /** As linhas gravadas como o formulário as mandaria (o mesmo do "Editar este item": lib/orcamentos/editar-linha-server) */
 export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
+  const agrupado = temGrupos([...o.servicos, ...o.produtos]);
+  const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number }) => (agrupado ? { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem } : {});
   return {
     servicos: o.servicos.map((s) => {
       const comMateriais = s.materiais.length > 0;
@@ -78,7 +81,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
         // Com materiais, o unitário é o BASE (antes do ajuste dos inclusos): a conta refaz o ajuste
         valorUnitario: comMateriais && s.valorBase != null ? round2(n(s.valorBase) / (n(s.quantidade) || 1)) : n(s.valorUnitario),
         ...(s.valorManual ? { valorTotal: n(s.valorTotal) } : {}),
-        observacao: s.observacao, valorManual: s.valorManual,
+        observacao: s.observacao, valorManual: s.valorManual, ...grupo(s),
         metrosLinha: nOuNulo(s.metrosLinha), metrosPadrao: nOuNulo(s.metrosPadrao), valorMetroAdicional: nOuNulo(s.valorMetroAdicional),
         ...(comMateriais ? {
           materiais: s.materiais.map((x): MaterialRetrato => ({
@@ -91,7 +94,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
       };
     }),
     produtos: o.produtos.filter((p) => !p.materialId).map((p) => ({
-      catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), observacao: p.observacao,
+      catalogoId: p.produtoId, descricao: p.descricao, quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), observacao: p.observacao, ...grupo(p),
     })),
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos,
     descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
