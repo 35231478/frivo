@@ -40,6 +40,8 @@ export interface PedidoLote {
   formaPagamento?: FormaPagamento | null;
   contaBancariaId?: string | null;
   banco?: string | null;
+  /** "baixar" no pagar: os juros e a multa de cada conta (id → R$), somados ao saldo dela, como no pagamento da linha */
+  encargos?: Record<string, number> | null;
   /** "vencimento" (no receber, `vencimento.campo` = "previsao" muda a previsão de recebimento) */
   vencimento?: ParamsVencimento | null;
   /**
@@ -57,7 +59,7 @@ export interface ItemFeito { id: string; numero: string; detalhe: string }
 export interface ResultadoLote {
   feitas: ItemFeito[];
   ignoradas: { id: string; numero: string; motivo: string }[];
-  /** "baixar": o que foi baixado (soma dos saldos) */
+  /** "baixar": o que foi baixado (soma dos saldos e, no pagar, dos juros) */
   total: number;
   /** Contas quitadas na baixa (para a confirmação por e-mail, depois do commit) */
   quitadas: string[];
@@ -260,16 +262,19 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
       if (p.acao === "baixar") {
         const data = diaCivilDeChave(p.data!)!;
         const saida = p.contaBancariaId ?? c.contaBancariaId ?? null;
+        const juros = Math.round(Number(p.encargos?.[c.id] ?? 0) * 100) / 100, pago = Math.round((item.saldo + juros) * 100) / 100;
         await tx.pagamentoContaPagar.create({
           data: {
-            contaPagarId: c.id, valor: item.saldo, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,
+            contaPagarId: c.id, valor: pago, jurosMulta: juros > 0 ? juros : null, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,
             contaBancariaId: saida, banco: (saida && nomeDaConta.get(saida)) || p.banco?.trim() || null, observacao: "Baixa em lote",
             usuarioId: p.usuarioId ?? null,
           },
         });
+        // Os juros entram no total da conta, como no pagamento da linha (D11): o estorno tira
+        if (juros > 0) await tx.contaPagar.update({ where: { id: c.id }, data: { valorTotal: Math.round((Number(c.valorTotal) + juros) * 100) / 100 } });
         await recalcularContaPagar(c.id, tx);
-        total = Math.round((total + item.saldo) * 100) / 100;
-        feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(item.saldo)} em ${formatarData(data)}` });
+        total = Math.round((total + pago) * 100) / 100;
+        feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(pago)} em ${formatarData(data)}${juros > 0 ? `, com ${formatarMoeda(juros)} de juros ou multa` : ""}` });
       } else if (p.acao === "emAberto") {
         // O MESMO estorno da linha ("Estornar pagamento"), para cada pagamento que vale: fica riscado no histórico
         if (!c.pagamentos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum pagamento para estornar." }); return; }

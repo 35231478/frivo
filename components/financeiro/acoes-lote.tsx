@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, FileText, Handshake, Landmark, Layers, Loader2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
-import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { BoletoAoReceber } from "@/components/financeiro/boleto-ao-receber";
 import { boletoAindaVale, cancelarBoletoAntes } from "@/lib/financeiro/boleto-ao-receber";
+import { ultimoDiaSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import {
   ACOES_DA_LISTA, avisoDoLote, CAMPOS_DA_LISTA, motivoAcaoApagada, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloCampoData, rotuloLote, textoIgnoradas,
@@ -38,7 +39,7 @@ import {
  */
 type Lista =
   | { tipo: "receber"; contas: (ContaReceberLote & { id: string; numero: string })[] }
-  | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string })[] };
+  | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string; /** Quem recebe: o nome na linha dos juros */ fornecedor?: { nome: string } })[] };
 
 const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = {
   boletos: Barcode, cobranca: Download, baixar: CheckCircle2, emAberto: Undo2, agendar: CalendarCheck, desagendar: CalendarX, vencimento: CalendarClock, valor: CircleDollarSign, conta: Landmark, cancelar: Ban, excluir: Trash2,
@@ -207,6 +208,8 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
   const extra = { valor };
   const pedido = { data, vencimento: acao === "vencimento" ? vencimento : null, motivo, valor, contaBancariaId: contaBancariaId || null };
   const invalido = motivoPedidoInvalido(acao, pedido, tipo);
+  /** Definir como pago: os juros e a multa digitados em cada conta que vai ser paga depois do prazo */
+  const [encargos, setEncargos] = useState<Record<string, number | null>>({});
   const erroCampo = tentou ? invalido ?? undefined : undefined;
   // O resumo segue as mesmas regras do servidor; recalcula com o que muda a regra (modo, campo, conta, valor)
   const resumo = useMemo(
@@ -220,6 +223,14 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
     const vai = new Set(resumo.elegiveis.map((e) => e.id));
     return lista.contas.filter((c) => vai.has(c.id) && boletoAindaVale(c)).map((c) => ({ id: c.id, numero: c.numero }));
   }, [lista, acao, resumo]);
+  // Depois do vencimento (no fim de semana ou feriado, depois do dia útil seguinte), o banco cobra juros: o campo aparece
+  const atrasadas = useMemo(() => {
+    if (lista.tipo !== "pagar" || acao !== "baixar" || !data) return [];
+    const vai = new Set(resumo.elegiveis.map((e) => e.id));
+    return lista.contas.filter((c) => vai.has(c.id) && c.dataVencimento && ultimoDiaSemJuros(String(c.dataVencimento).slice(0, 10)) < data);
+  }, [lista, acao, resumo, data]);
+  const comJuros = atrasadas.flatMap((c) => (encargos[c.id] ? [[c.id, encargos[c.id]!] as const] : []));
+  const totalLote = (Math.round(resumo.total * 100) + comJuros.reduce((s, [, v]) => s + Math.round(v * 100), 0)) / 100;
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
   const verbo = (k: number) => (k === 1 ? rot.feito[0] : rot.feito[1]);
 
@@ -273,7 +284,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           acao, ids,
-          ...(acao === "baixar" && { data, formaPagamento: forma || null, contaBancariaId: contaBancariaId || null }),
+          ...(acao === "baixar" && { data, formaPagamento: forma || null, contaBancariaId: contaBancariaId || null, ...(comJuros.length && { encargos: Object.fromEntries(comJuros) }) }),
           ...(acao === "vencimento" && { vencimento }),
           ...(acao === "cancelar" && { motivo: motivo.trim() }),
           ...(acao === "valor" && { valor }),
@@ -357,6 +368,24 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
           </FormGrid>
           {/* Sem escolha, cada baixa usa a conta bancária da sua conta; a que não tem fica de fora, com o motivo */}
           <CampoContaBancaria lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId} vazio="A de cada conta" />
+          {atrasadas.length > 0 && (
+            <fieldset className="rounded-lg border border-surface-border" data-juros-lote>
+              <legend className="ml-2 px-1 text-sm font-medium text-ink">Juros ou multa{" "}
+                <Dica rotulo="Juros ou multa" texto="Só nas pagas depois do prazo. O valor soma ao que sai da conta e ao total da despesa. Vazio, nada muda." />
+              </legend>
+              <ul className="divide-y divide-surface-border max-h-60 overflow-y-auto">
+                {atrasadas.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 px-3 py-2" data-juros-conta={c.id}>
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="block truncate text-ink">{c.fornecedor?.nome ?? c.numero}</span>
+                      <span className="block text-xs text-ink-muted tabular-nums">{formatarMoeda(Number(c.saldoRestante))}, venceu {formatarData(String(c.dataVencimento))}</span>
+                    </span>
+                    <span className="w-32 shrink-0"><InputDinheiro valor={encargos[c.id] ?? null} onChange={(v) => setEncargos((x) => ({ ...x, [c.id]: v }))} aria-label={`Juros ou multa de ${c.numero}`} /></span>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
           {comBoleto.length > 0 && <BoletoAoReceber lote quantos={comBoleto.length} cancelar={cancelarBoletos} onCancelar={setCancelarBoletos} desabilitado={etapa === "enviando"} />}
           {cancelando > 0 && <p className="text-sm text-ink-muted tabular-nums" role="status" data-cancelando-boletos>Cancelando os boletos no banco: {cancelando} de {comBoleto.length}.</p>}
         </>
@@ -467,7 +496,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       {/* Resumo antes de confirmar: quem entra e quem fica de fora, com o porquê */}
       <div className={cn("rounded-lg p-3 text-sm space-y-2", nE ? "bg-surface-alt" : "bg-atencao-claro")} data-resumo-lote>
         <p className="text-ink">
-          <strong data-resumo-elegiveis>{nE}</strong> {nE === 1 ? "será" : "serão"} {verbo(nE)}{acao === "baixar" && nE > 0 && <> (<strong className="tabular-nums" data-resumo-total>{formatarMoeda(resumo.total)}</strong>)</>}
+          <strong data-resumo-elegiveis>{nE}</strong> {nE === 1 ? "será" : "serão"} {verbo(nE)}{acao === "baixar" && nE > 0 && <> (<strong className="tabular-nums" data-resumo-total>{formatarMoeda(totalLote)}</strong>)</>}
           {nI > 0 && <>, <strong data-resumo-ignoradas>{nI}</strong> {nI === 1 ? "ignorada" : "ignoradas"} ({textoIgnoradas(resumo.porMotivo)})</>}
           {nI === 0 && "."}
         </p>
