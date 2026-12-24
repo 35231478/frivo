@@ -25,6 +25,8 @@ import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/fina
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
+import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
+import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -463,8 +465,45 @@ export function condCardReceber(card: string, agora = new Date()) {
  * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte
  * filtrada da conta (lib/financeiro/rateio-parte), e em linhas diferentes não há parte que seja dos dois.
  */
-export const condMesmaLinhaDoRateio = (categoriaId: string, centroCustoId: string) =>
-  ({ OR: [{ rateios: { none: {} } }, { rateios: { some: { categoriaId, centros: { some: { centroCustoId } } } } }] });
+export const condMesmaLinhaDoRateio = (categorias: string, centros: string) => ({
+  OR: [{ rateios: { none: {} } }, { rateios: { some: { ...condIds("categoriaId", idsDoFiltro(categorias).filter((c) => c !== SEM_CLASSIFICACAO)), ...condCentrosDoRateio(centros) } } }],
+});
+const condIds = (campo: string, ids: readonly string[]) => ({ [campo]: ids.length === 1 ? ids[0] : { in: [...ids] } });
+/** A linha do rateio com um dos centros; "sem" = a linha sem centro */
+function condCentrosDoRateio(centros: string): object {
+  const pedidos = idsDoFiltro(centros), ids = pedidos.filter((c) => c !== SEM_CLASSIFICACAO), sem = pedidos.length > ids.length;
+  const com = { centros: { some: condIds("centroCustoId", ids) } };
+  return !sem ? com : { OR: [{ centros: { none: {} } }, ...(ids.length ? [com] : [])] };
+}
+
+/**
+ * O filtro de categoria e de centro de custo das duas listas: a conta aparece por QUALQUER linha do rateio, não só pela
+ * maior (a que a conta guarda nos campos dela). Um id ou vários, separados por vírgula; "sem" = sem categoria ou sem
+ * centro. `textos`: os textos antigos de Contas a receber que a tela mostra como uma das categorias pedidas
+ */
+function condClassificacao(sp: SP, textos?: readonly string[]): object[] {
+  const and: object[] = [];
+  if (sp.categoria) {
+    const pedidas = idsDoFiltro(sp.categoria), ids = pedidas.filter((c) => c !== SEM_CLASSIFICACAO && !c.startsWith("texto:"));
+    and.push({ OR: [
+      ...(ids.length ? [condIds("categoriaId", ids), { rateios: { some: condIds("categoriaId", ids) } }] : []),
+      ...(textos?.length ? [{ categoriaId: null, categoria: { in: [...textos] } }] : []),
+      ...(pedidas.includes(SEM_CLASSIFICACAO) ? [{ categoriaId: null, rateios: { none: {} }, ...(textos && { OR: [{ categoria: null }, { categoria: "" }] }) }] : []),
+    ] });
+  }
+  if (sp.centro) {
+    const pedidos = idsDoFiltro(sp.centro), ids = pedidos.filter((c) => c !== SEM_CLASSIFICACAO);
+    and.push({ OR: [
+      ...(ids.length ? [condIds("centroCustoId", ids), { rateios: { some: { centros: { some: condIds("centroCustoId", ids) } } } }] : []),
+      ...(pedidos.length > ids.length ? [{ centroCustoId: null, rateios: { none: {} } }, { rateios: { some: { centros: { none: {} } } } }] : []),
+    ] });
+  }
+  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  return and;
+}
+
+/** `previsto=1`: só o que forma o Previsto do Fluxo de caixa mensal (o valor de lá abre a lista com este filtro) */
+export const soPrevisto = (sp: SP) => sp.previsto === "1";
 
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
 /** A busca pelos números da origem da conta a receber: contrato, OS, venda (orçamento), fatura (medição) e nota fiscal */
@@ -478,7 +517,10 @@ export function buscaPelaOrigemReceber(q: string): object[] {
   ];
 }
 
-export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
+/** `textosCategoria`: os textos antigos que valem pelas categorias do filtro (lista-receber-server › textosDaCategoria) */
+export interface ExtrasReceber { textosCategoria?: string[] }
+
+export function whereContasReceber(empresaId: string, sp: SP, agora = new Date(), extras: ExtrasReceber = {}) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
   // (o lançamento) também não — as cobranças dela são as parcelas, que aparecem cada uma na sua linha
   const where: any = { empresaId, excluidaEm: null };
@@ -505,11 +547,9 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
     });
   }
   if (sp.clienteId) where.clienteId = sp.clienteId;
-  // Por id: renomear não tira do filtro. Rateio (PR 3): a conta aparece por QUALQUER linha do rateio, não só pela
-  // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
-  if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
-  if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
-  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  // Por id: renomear não tira do filtro
+  and.push(...condClassificacao(sp, extras.textosCategoria));
+  if (soPrevisto(sp)) and.push({ status: { in: [...RECEBER_NO_PREVISTO] } });
   const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
   if (forma) where.formaPagamento = forma;
   // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
@@ -654,6 +694,19 @@ export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerd
   VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "total",
 };
 
+/**
+ * O período dos cards das duas listas. Aberta pelo Previsto do Fluxo de caixa (`previsto=1`), a data de previsão escolhida
+ * também limita os cards: eles somam o mesmo mês do valor clicado.
+ */
+export function condPeriodoDosCards(p: Periodo, sp: SP, lado: "receber" | "pagar"): object[] {
+  const previsao = soPrevisto(sp) ? periodoDiaCivil(sp.prevDe, sp.prevAte) : null;
+  const campo = lado === "receber" ? "previsaoRecebimento" : "previsaoPagamento";
+  return [
+    condPeriodoVencimento(p) ?? {},
+    ...(previsao ? [{ OR: [{ [campo]: previsao }, { [campo]: null, dataVencimento: previsao }] }, { status: { in: [...(lado === "receber" ? RECEBER_NO_PREVISTO : PAGAR_NO_PREVISTO)] } }] : []),
+  ];
+}
+
 /** Condição do período sobre o VENCIMENTO (dia civil); todo o período = sem condição */
 export function condPeriodoVencimento(p: Periodo) {
   const faixa = faixaDiaCivil(p);
@@ -664,8 +717,8 @@ export function condPeriodoVencimento(p: Periodo) {
  * where da LISTA de Contas a Receber (tela e exportação): os filtros da URL (whereContasReceber,
  * sem o card antigo) + o período pelo vencimento + o card do período clicado.
  */
-export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, agora = new Date()) {
-  const base = whereContasReceber(empresaId, { ...sp, card: undefined }, agora);
+export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), extras: ExtrasReceber = {}) {
+  const base = whereContasReceber(empresaId, { ...sp, card: undefined }, agora, extras);
   const and: object[] = [...(base.AND ?? [])];
   const per = condPeriodoVencimento(periodo);
   if (per) and.push(per);
@@ -808,19 +861,16 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
     { banco: { contains: buscaFornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
-  // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
-  // que é o que a conta guarda nos campos de sempre
-  const porRateio: any[] = [];
-  if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
-  if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
-  if (sp.categoria && sp.centro) porRateio.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  const porRateio: any[] = condClassificacao(sp);
+  if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);
   if (contas) {
     const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
     porRateio.push({ OR: [
-      ...(ids.length ? [{ contaBancariaId: { in: ids } }, { pagamentos: { some: { contaBancariaId: { in: ids } } } }] : []),
+      // O previsto é pela conta da despesa, como no Fluxo de caixa: a do pagamento é do realizado
+      ...(ids.length ? [{ contaBancariaId: { in: ids } }, ...(soPrevisto(sp) ? [] : [{ pagamentos: { some: { contaBancariaId: { in: ids } } } }])] : []),
       ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []),
       ...(contas.length ? [] : [{ id: { in: [] } }]),
     ] });
