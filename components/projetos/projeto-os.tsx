@@ -169,7 +169,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
   })));
   const [sabado, setSabado] = useState(projeto.incluiSabado);
   const [domingo, setDomingo] = useState(projeto.incluiDomingo);
-  const [previa, setPrevia] = useState<{ previa: PreviaEtapa[]; total: number } | null>(null);
+  const [previa, setPrevia] = useState<{ previa: PreviaEtapa[]; total: number; feriados?: string[] } | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const mudar = (id: string, p: Partial<LinhaGerar>) => { setLinhas((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x))); setPrevia(null); };
@@ -185,7 +185,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
       const res = await fetch(`/api/projetos/${projeto.id}/os/gerar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
       if (!res.ok) { setErro(d?.erro ?? "Não foi possível gerar as OS. Tente de novo."); return; }
-      if (!confirmarGerar) { setPrevia({ previa: d.previa, total: d.total }); return; }
+      if (!confirmarGerar) { setPrevia({ previa: d.previa, total: d.total, feriados: d.feriados }); return; }
       toast(d.criadas.length ? `${d.criadas.length} ${d.criadas.length === 1 ? "OS gerada" : "OS geradas"}.` : "Nenhuma OS nova: as etapas já estão na agenda.");
       onFechar(); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
@@ -201,6 +201,9 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
           <label className="inline-flex items-center gap-2 text-sm text-ink min-h-[40px]"><input type="checkbox" checked={sabado} onChange={(e) => { setSabado(e.target.checked); setPrevia(null); }} className="w-4 h-4 rounded border-surface-border" data-gerar-sabado /> Sábado</label>
           <label className="inline-flex items-center gap-2 text-sm text-ink min-h-[40px]"><input type="checkbox" checked={domingo} onChange={(e) => { setDomingo(e.target.checked); setPrevia(null); }} className="w-4 h-4 rounded border-surface-border" data-gerar-domingo /> Domingo</label>
         </fieldset>
+        {!!previa?.feriados?.length && (
+          <p className="text-xs text-ink-muted" data-previa-feriados>{previa.feriados.length === 1 ? "Feriado sem OS" : "Feriados sem OS"}: {previa.feriados.map((d) => dataBR(d)).join(", ")}</p>
+        )}
         {!linhas.length ? <PrimeiraVez compacto frase="Nenhuma etapa nesta obra." data-sem-etapas /> : (
           <ul className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
             {linhas.map((l) => {
