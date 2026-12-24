@@ -39,7 +39,7 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
     const q = arred(Number(m.quantidade));
     return {
       id: m.id, onde: "deposito", data: m.data.toISOString(), produto: m.produto.nome, codigo: m.produto.codigo ?? null, unidade: m.produto.unidade,
-      quantidade: q, acao: acaoDoMovimento(m.tipo as TipoMov, q),
+      quantidade: q, acao: acaoDoMovimento(m.tipo as TipoMov, q, m.observacao),
       // o uso em campo com o veículo guarda a placa no local_id: diz de onde saiu
       local: m.localId ? `Estoque da empresa · ${local.get(m.localId) ?? rotuloDoVeiculo(veiculo.get(m.localId))}` : "Estoque da empresa",
       usuario: m.usuario?.nome ?? null, observacao: m.observacao,

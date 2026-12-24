@@ -11,6 +11,8 @@ import {
   type FiltroMovimentacao, type LinhaMovimentacao,
 } from "@/lib/os/movimentacoes";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { Paginacao } from "@/components/listagem/listagem-ui";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 /**
  * OS IGUAL AO FIELD: a aba MOVIMENTAÇÕES. No alto, "Filtrar por" (Depósito ou Inventário) e a busca; embaixo, uma linha
@@ -32,6 +34,8 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
   const [filtro, setFiltro] = useState<FiltroMovimentacao | null>(null);
   const [busca, setBusca] = useState("");
   const [tentativa, setTentativa] = useState(0);
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState<number>(TAMANHO_OPERACIONAL);
 
   useEffect(() => {
     let vivo = true;
@@ -50,20 +54,23 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
   const atual = filtro ?? "deposito";
   const contagem = useMemo(() => contarPorFiltro(linhas ?? []), [linhas]);
   const visiveis = useMemo(() => filtrarMovimentacoes(linhas ?? [], atual, busca), [linhas, atual, busca]);
+  // Mudou o filtro, a busca ou a lista encurtou: a página nunca passa da última
+  const naPagina = Math.min(pagina, Math.max(1, Math.ceil(visiveis.length / porPagina)));
+  const daPagina = visiveis.slice((naPagina - 1) * porPagina, naPagina * porPagina);
 
   return (
     <section className="space-y-4" data-aba-movimentacoes>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm text-ink-muted min-w-0">
           <span className="shrink-0">Filtrar por:</span>
-          <select value={atual} onChange={(e) => setFiltro(e.target.value as FiltroMovimentacao)} aria-label="Filtrar movimentações" data-filtro-movimentacoes
+          <select value={atual} onChange={(e) => { setFiltro(e.target.value as FiltroMovimentacao); setPagina(1); }} aria-label="Filtrar movimentações" data-filtro-movimentacoes
             className="min-w-0 bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer">
             {FILTROS_MOVIMENTACAO.map((f) => <option key={f} value={f}>{ROTULO_FILTRO_MOVIMENTACAO[f]} ({contagem[f]})</option>)}
           </select>
         </label>
         <div className="relative w-full sm:w-64 sm:ml-2 order-last sm:order-none">
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar produto" aria-label="Pesquisar nas movimentações" className="pl-9" data-busca-movimentacoes />
+          <Input value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} placeholder="Pesquisar produto" aria-label="Pesquisar nas movimentações" className="pl-9" data-busca-movimentacoes />
         </div>
         {/* Frivo: no lugar dos botões do alto; cada um abre o bloco dele, logo abaixo */}
         <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -89,8 +96,9 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
           ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); setFiltro(filtroInicial(linhas)); }} data-movimentacoes-vazio />
           : <PrimeiraVez zero frase="Nenhuma movimentação registrada." data-movimentacoes-vazio />
       ) : (
+        <>
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-movimentacoes>
-          {visiveis.map((l) => {
+          {daPagina.map((l) => {
             const Icone = l.onde === "inventario" ? Truck : l.quantidade > 0 ? ArrowDownLeft : ArrowUpRight;
             return (
               <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 bg-white text-sm" data-movimentacao={l.onde}>
@@ -111,6 +119,11 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
             );
           })}
         </ul>
+        <Paginacao estilo="field" total={visiveis.length} pagina={naPagina} porPagina={porPagina} padrao={TAMANHO_OPERACIONAL}
+          onNavegar={(m) => {
+            if ("por" in m) { setPorPagina(Number(m.por) || TAMANHO_OPERACIONAL); setPagina(1); } else setPagina(Number(m.pagina) || 1);
+          }} />
+        </>
       )}
     </section>
   );

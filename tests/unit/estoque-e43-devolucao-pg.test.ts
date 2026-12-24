@@ -104,6 +104,31 @@ describe.skipIf(!URL_PG)("Devolução da sobra + Portões 2/3 (PostgreSQL real)"
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  it("cancelar a OS avisa do material separado e do usado; devolvido tudo e sem uso, não avisa", async () => {
+    const avisos = async (id: string) => (await chamar("ordens/[id]/impacto", "GET", undefined, { id })).json.avisos;
+    const os = await novaOs({ status: "EM_ANDAMENTO" });
+    const { materiais } = await itemComMateriais(os.id, [["tubo", "Tubo de cobre 1/4", "m", 2], ["cap", "Capacitor 35uF", "un", 1]]);
+    expect(await avisos(os.id)).toEqual([]);
+    const antes = { tubo: await saldo("tubo"), cap: await saldo("cap") };
+    await separarMateriais("e1", os.id, "u1", [{ id: materiais.tubo, quantidade: 2 }, { id: materiais.cap, quantidade: 1 }]);
+    expect(await avisos(os.id)).toEqual(["2 materiais separados continuam reservados até a devolução em Estoque › A devolver."]);
+    await consumirMateriais("e1", os.id, "u4", [{ id: materiais.tubo, quantidade: 1 }]);
+    expect(await avisos(os.id)).toEqual([
+      "2 materiais separados continuam reservados até a devolução em Estoque › A devolver.",
+      "1 material usado continua baixado do estoque até o estorno na OS.",
+    ]);
+    // Sem o módulo ou de outra empresa, nada vaza
+    logar(permissoesTotais(), "e2", "u2");
+    expect((await chamar("ordens/[id]/impacto", "GET", undefined, { id: os.id })).status).toBe(404);
+    logar();
+    // devolve o que ficou, para não mexer nos saldos dos outros casos
+    const { desfazerConsumo } = await import("@/lib/estoque/consumo-server");
+    await desfazerConsumo("e1", os.id, "u1", materiais.tubo);
+    await separarMateriais("e1", os.id, "u1", [{ id: materiais.tubo, quantidade: 0 }, { id: materiais.cap, quantidade: 0 }]);
+    expect(await avisos(os.id)).toEqual([]);
+    expect({ tubo: await saldo("tubo"), cap: await saldo("cap") }).toEqual(antes);
+  });
+
   it("devolver a sobra: DEVOLUCAO (+) vinculada à OS, saldo volta (final = inicial − consumido), razão só cresce; estado DEVOLVIDO com quem/quando; histórico; 'material prestado contas'; sai da fila e do sino", async () => {
     const os = await novaOs();
     const { materiais } = await itemComMateriais(os.id, [["tubo", "Tubo de cobre 1/4", "m", 5], ["cap", "Capacitor 35uF", "un", 1]]);

@@ -94,6 +94,12 @@ export function aDevolver(m: MaterialSeparavel, osCancelada: boolean): number {
   return 0;
 }
 
+/** De onde veio o material: o serviço (ou o kit) da OS. O produto lançado sozinho tem o próprio nome no item: não se repete */
+export function origemDoMaterial(m: { descricao: string; item: string; kitNome?: string | null }): string {
+  const igual = m.item.split("\n")[0].trim().toLowerCase() === m.descricao.trim().toLowerCase();
+  return [igual ? "" : m.item, m.kitNome ? (/^kit\b/i.test(m.kitNome) ? m.kitNome : `Kit ${m.kitNome}`) : ""].filter(Boolean).join(" · ");
+}
+
 export type SituacaoMaterial = "sem-produto" | "pendente" | "parcial" | "separado" | "consumido" | "devolvido";
 export const LABEL_SITUACAO_MATERIAL: Record<SituacaoMaterial, string> = {
   "sem-produto": "Sem produto no cadastro", pendente: "A separar", parcial: "Separado em parte", separado: "Separado", consumido: "Consumido", devolvido: "Devolvido",

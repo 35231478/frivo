@@ -34,11 +34,16 @@ export interface LinhaMovimentacao {
   observacao: string | null;
 }
 
-/** O que a linha do razão quer dizer para a OS: a separação, o uso e a devolução, e o estorno de cada um (sinal +/−) */
-export function acaoDoMovimento(tipo: TipoMov, quantidade: number): string {
+/**
+ * O que a linha do razão quer dizer para a OS: a separação, o uso e a devolução, e o estorno de cada um (sinal +/−).
+ * No uso do material separado, o razão tem duas linhas: a reserva que se encerra e a saída. A primeira não é separação
+ * desfeita: quem diz qual é o caso é a observação gravada com o lançamento ("Separação desfeita — …" ou "Consumo — …").
+ */
+export function acaoDoMovimento(tipo: TipoMov, quantidade: number, observacao?: string | null): string {
   const entra = quantidade > 0;
+  const daSeparacao = !observacao || observacao.startsWith("Separação");
   switch (tipo) {
-    case "RESERVA": return entra ? "Separação desfeita" : "Separado para a OS";
+    case "RESERVA": return entra ? (daSeparacao ? "Separação desfeita" : "Baixa da separação") : daSeparacao ? "Separado para a OS" : "Volta à separação";
     case "SAIDA": return entra ? "Uso desfeito" : "Usado na OS";
     case "DEVOLUCAO": return entra ? "Devolvido ao estoque" : "Devolução desfeita";
     case "ENTRADA": return "Entrada no estoque";
