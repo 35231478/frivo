@@ -144,15 +144,15 @@ describe("topo e faixa", () => {
     expect($("[data-botoes-topo] [data-importar]")).not.toBeNull();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
   });
 
-  it("faixa: 5 partes em (R$), sem ícones, valor na cor do significado, ⓘ só no Total; clicar filtra e a escolhida fica marcada", async () => {
+  it("faixa: 5 quadros em (R$), sem ícones, valor na cor do significado, quantidade no ⓘ, Total marcado sem filtro; clicar filtra e a escolhida fica marcada", async () => {
     await tela();
     const faixa = $("[data-faixa-resumo]")!;
     expect(faixa.className).toContain("overflow-x-auto"); // no celular, rola para o lado
-    expect($$("[data-card]").map((c) => txt(c.querySelector("span, p") ?? c).split(/\d/)[0].trim())).toEqual([
+    expect($$("[data-card]").map((c) => txt(c.querySelector("[data-card-rotulo]")).split(/\d/)[0].trim())).toEqual([
       "Vencidos (R$)", "Vencem hoje (R$)", "A vencer (R$)", "Recebidos (R$)", "Total do período (R$)",
     ]);
     expect($$("[data-card] svg")).toHaveLength(0);
@@ -161,10 +161,13 @@ describe("topo e faixa", () => {
     expect(cor("VENCE_HOJE")).toContain("text-atencao-texto");
     expect(cor("A_VENCER")).toContain("text-acento");
     expect(cor("RECEBIDO")).toContain("text-ok-texto");
-    expect(cor("TOTAL")).toContain("text-ink");
+    expect(cor("TOTAL")).toContain("text-acento");
+    // Sem filtro, o Total já vem marcado: é o que a lista mostra
+    expect($("[data-card=TOTAL]")!.getAttribute("aria-pressed")).toBe("true");
     expect(txt($("[data-card=A_VENCER] [data-card-valor]"))).toBe("1.234,56");
-    expect(txt($("[data-card=A_VENCER] [data-card-qtd]"))).toBe("1 conta");
-    expect($$("[data-faixa-resumo] [data-dica]")).toHaveLength(1);
+    // A quantidade saiu da faixa: fica no ⓘ de cada quadro
+    expect($("[data-card=A_VENCER]")!.getAttribute("data-quantidade")).toBe("1"); expect($("[data-faixa-resumo] [data-card-qtd]")).toBeNull();
+    expect($$("[data-faixa-resumo] [data-dica]")).toHaveLength(5);
     expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
     await clicar($("[data-card=VENCIDO]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?card=VENCIDO");
@@ -316,9 +319,9 @@ describe("menu ⋮ e detalhes", () => {
     await menu({ ...base });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     expect(ids).not.toContain("detalhes-lancamento");
-    expect(txt($('[data-menu-acoes] [data-item="editar"]'))).toBe("Editar");
-    expect(txt($('[data-menu-acoes] [data-item="detalhes"]'))).toBe("Ver detalhes");
-    expect(txt($('[data-menu-acoes] [data-item="excluir"]'))).toBe("Excluir");
+    expect(txt($('[data-menu-acoes] [data-item="editar"]'))).toBe("Editar lançamento");
+    expect(txt($('[data-menu-acoes] [data-item="detalhes"]'))).toBe("Ver detalhes do lançamento");
+    expect(txt($('[data-menu-acoes] [data-item="excluir"]'))).toBe("Excluir lançamento");
   });
 
   const DETALHE = {

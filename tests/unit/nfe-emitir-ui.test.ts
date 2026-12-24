@@ -104,6 +104,15 @@ describe("emitir a partir do orçamento", () => {
     expect($("[data-acao=consultar-nfe]")).toBeNull();
   });
 
+  it("o desconto da venda chega preenchido e segue na emissão", async () => {
+    rotas["POST /api/fiscal/nfe/proposta"].corpo = { ...PROPOSTA, valores: { ...PROPOSTA.valores, valorDesconto: 79.56, valorTotal: 1720.44 } };
+    rotas["POST /api/fiscal/nfe"] = { status: 201, corpo: { nota: NOTA } };
+    await montar();
+    expect(propostas()[0].corpo).not.toHaveProperty("valorDesconto");
+    await clicar($("[data-acao=emitir-nfe]"));
+    expect(pedidos.find((p) => p.url === "/api/fiscal/nfe")!.corpo.valorDesconto).toBe(79.56);
+  });
+
   it("com pendência: não emite e cada uma traz o atalho para corrigir", async () => {
     rotas["POST /api/fiscal/nfe/proposta"] = { status: 200, corpo: { ...PROPOSTA, pendencias: [
       { area: "tomador", texto: "Endereço do cliente: CEP.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" },

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, CirclePlus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
@@ -12,7 +13,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, sobraParaQuemCorta, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -64,6 +65,8 @@ const PRESA_TH = "sticky z-[2] bg-surface-alt";
 const BARRA_DESENHADA = "[scrollbar-width:thin] [scrollbar-color:rgb(0_0_0/0.3)_transparent] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface-alt [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/30 hover:[&::-webkit-scrollbar-thumb]:bg-ink/50";
 /** O cabeçalho preso no alto (`cabecalhoPreso`): a distância vem da barra presa da lista (lib/listagem/barra-presa) */
 const TH_NO_ALTO = "sticky z-[4] top-[var(--topo-preso,0px)] bg-surface-alt shadow-[inset_0_-1px_0_rgb(0_0_0/0.1)] print:static print:shadow-none";
+/** O título das colunas nas listas do financeiro e do comercial: letra normal, como no Conta Azul (as operacionais, em maiúsculas) */
+const TH_CONTA_AZUL = "text-xs normal-case tracking-normal py-1.5";
 const PRESA_SOMBRA = "shadow-[6px_0_6px_-6px_rgb(0_0_0/0.18)]";
 
 export interface ColunaPro {
@@ -72,6 +75,8 @@ export interface ColunaPro {
   titulo: string;
   /** O que a coluna é, quando o título curto não diz tudo (dica ao passar o mouse no cabeçalho e no menu "Colunas") */
   dica?: string;
+  /** A `dica` também fica num ⓘ ao lado do título (as colunas que têm a ajuda no Conta Azul) */
+  dicaVisivel?: boolean;
   /** Conteúdo do cabeçalho no lugar do título (ex.: o checkbox de selecionar a página); o título vai para o leitor de tela */
   cabecalho?: ReactNode;
   /** Cabeçalho visualmente vazio (coluna de ações): o título fica só para o leitor de tela */
@@ -195,7 +200,8 @@ export interface TabelaProProps {
   cabecalhoPreso?: boolean;
   /**
    * Como no Conta Azul: escolher as colunas é um ⊕ no fim do cabeçalho da tabela (na última coluna de serviço, a de
-   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, o botão continua na faixa.
+   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, entra uma estreita só para ele.
+   * É o padrão das listas do financeiro e do comercial; as operacionais (OS, equipamentos…) seguem o Field, sem isto.
    */
   colunasNoCabecalho?: boolean;
 }
@@ -305,6 +311,9 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** A coluna estreita do ⊕, quando a tabela não termina numa coluna de serviço (`colunasNoCabecalho`) */
+const COLUNA_ESCOLHER: ColunaPro = { id: "escolher-colunas", titulo: "Escolher colunas", fixa: true, semTitulo: true, largura: 44, alinhar: "direita" };
+
 export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false, colunasNoCabecalho, cabecalhoPreso, vazia, fechoImpresso }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
@@ -352,7 +361,12 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   // A ordem do usuário (as fixas não se movem); durante o arraste no menu, a ordem prevista
   const [arrasteColuna, setArrasteColuna] = useState<{ id: string; ordem: string[] } | null>(null);
-  const ordenadas = useMemo(() => ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem), [colunas, pref.ordem, arrasteColuna]);
+  const ordenadas = useMemo(() => {
+    const lista = ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem);
+    const fim = lista.at(-1);
+    const semLugar = !!colunasNoCabecalho && !slotColunas && !(fim?.fixa && fim.cabecalho === undefined);
+    return semLugar ? [...lista, COLUNA_ESCOLHER] : lista;
+  }, [colunas, pref.ordem, arrasteColuna, colunasNoCabecalho, slotColunas]);
   // A largura da área da tabela (medida na rolagem, abaixo): para a tabela caber sem rolar (lib/listagem/caber)
   const [larguraCaixa, setLarguraCaixa] = useState(0);
   // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir nem encolher no meio do gesto
@@ -388,15 +402,51 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c) ?? c.reserva, piso: pisoDe(c) }));
       if (!larguraReal) return largurasQueCabem(medidas, larguraCaixa);
       // Largura real: ninguém encolhe; o que sobra vai para uma coluna só (a que a pessoa ajustou fica como ela deixou)
-      const quem = visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
-      return larguraQueSobra(medidas, quem?.id, larguraCaixa);
+      return larguraQueSobra(medidas, quemCresce(visiveis, pref.larguras)?.id, larguraCaixa);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
+  // A coluna com folga cede para a que corta (lib/listagem/caber, folgaParaQuemCorta), pelo conteúdo desta página
+  const [{ conteudo, titulos }, setMedidas] = useState<MedidasDasColunas>(SEM_MEDIDAS);
+  const comFolga = useMemo(() => {
+    if (!conteudo.size || !(larguraCaixa > 0)) return SEM_MEDIDA;
+    const fixada = (c: ColunaPro) => encolhidas.get(c.id) ?? larguraDesenho(c);
+    if (larguraReal) {
+      // Largura real: ninguém encolhe. O que sobra na tela larga vai antes para a que corta ou quebra linha (Equipe)
+      return sobraParaQuemCorta(visiveis.map((c) => ({
+        id: c.id, largura: larguraDesenho(c) ?? c.reserva ?? LARGURA_ELASTICA, natural: conteudo.get(c.id) ?? 0,
+        parada: !!c.fixa || pref.larguras[c.id] !== undefined,
+      })), quemCresce(visiveis, pref.larguras)?.id, larguraCaixa);
+    }
+    const elasticas = visiveis.filter((c) => fixada(c) === undefined);
+    // A coluna de ações (sem título) cede o que sobra ao lado do botão, mas nunca recebe; a de marcar não muda
+    const deServico = (c: ColunaPro) => !!c.fixa && (c.cabecalho !== undefined || (conteudo.get(c.id) ?? 0) >= (fixada(c) ?? 0));
+    const titulo = (c: ColunaPro) => {
+      const t = titulos.get(c.id);
+      return t ? pisoMedidoDoTitulo(c.titulo, t.linha, t.palavra) : pisoDoTitulo(c.titulo, !!(c.ordenar && ordenacao));
+    };
+    const resto = larguraCaixa - visiveis.reduce((s, c) => s + (fixada(c) ?? 0), 0);
+    const novas = folgaParaQuemCorta(visiveis.map((c) => ({
+      id: c.id, largura: fixada(c) ?? Math.max(c.reserva ?? LARGURA_ELASTICA, Math.floor(resto / elasticas.length)),
+      // O título partido no meio da palavra também é corte
+      natural: Math.max(conteudo.get(c.id) ?? 0, c.fixa ? 0 : titulo(c)),
+      // O conteúdo já está medido: de resto, basta o título caber (a elástica guarda a reserva dela)
+      piso: fixada(c) === undefined ? c.reserva ?? LARGURA_ELASTICA : Math.max(c.minimo ?? 0, c.fixa && c.semTitulo ? LARGURA_MIN : titulo(c)),
+      // A que a pessoa ajustou e a que a lista não deixa encolher ficam como estão
+      parada: !conteudo.has(c.id) || deServico(c) || pref.larguras[c.id] !== undefined || (c.encolhe === false && fixada(c) !== undefined),
+    })));
+    // Uma elástica fica sem largura, com o que as outras deixam: a maior. Com duas, o navegador daria metade a cada uma,
+    // e a que corta (o Veículo do Histórico de viagens) não receberia o que sobra na outra
+    const maior = elasticas.reduce<ColunaPro | undefined>((m, c) => (!m || (novas.get(c.id) ?? 0) > (novas.get(m.id) ?? 0) ? c : m), undefined);
+    if (novas.size) for (const c of elasticas) if (c !== maior) novas.set(c.id, novas.get(c.id) ?? Math.max(c.reserva ?? LARGURA_ELASTICA, Math.floor(resto / elasticas.length)));
+    if (maior) novas.delete(maior.id);
+    return novas;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiveis, encolhidas, conteudo, titulos, pref.larguras, larguraCaixa, larguraReal]);
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
-    return encolhidas.get(c.id) ?? larguraDesenho(c);
+    return comFolga.get(c.id) ?? encolhidas.get(c.id) ?? larguraDesenho(c);
   };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
@@ -509,6 +559,21 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const cabecalhoRef = useCabecalhoPreso(!!cabecalhoPreso && transborda);
   // A largura medida volta para o cálculo das colunas que cabem (antes de pintar, sem piscar a rolagem)
   useLayoutEffect(() => { if (larguraVisivel && larguraVisivel !== larguraCaixa) setLarguraCaixa(larguraVisivel); }, [larguraVisivel, larguraCaixa]);
+  // O conteúdo de cada coluna, medido quando as linhas, as colunas ou a letra mudam (e não a cada desenho)
+  const medido = useRef("");
+  const [letra, setLetra] = useState(0);
+  useEffect(() => { let vivo = true; void document.fonts?.ready.then(() => { if (vivo) setLetra(1); }); return () => { vivo = false; }; }, []);
+  useLayoutEffect(() => {
+    const tabela = rolagemRef.current?.querySelector<HTMLTableElement>(":scope > table");
+    if (!tabela || !(larguraCaixa > 0)) return;
+    // Largura real: só há o que repartir quando sobra espaço
+    if (larguraReal && visiveis.reduce((s, c) => s + (larguraDesenho(c) ?? c.reserva ?? LARGURA_ELASTICA), 0) >= larguraCaixa) return;
+    const chave = `${letra}|${visiveis.map((c) => c.id).join()}|${tabela.tBodies[0]?.textContent ?? ""}`;
+    if (chave === medido.current) return;
+    medido.current = chave;
+    setMedidas(medirColunas(tabela));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linhas, visiveis, pref.larguras, larguraCaixa, larguraReal, letra, rolagemRef]);
   const presas = useMemo(
     () => (transborda ? colunasPresas(visiveis, (c) => largura(c as ColunaPro), larguraVisivel) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -531,7 +596,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
               aria-label={noCabecalho ? "Colunas" : undefined}
-              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700 bg-primary-50" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
                 slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
                 menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
@@ -653,10 +718,10 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     <th
                       key={c.id} scope="col" data-coluna={c.id} data-titulo-papel={ordenavel && c.cabecalho === undefined && !c.semTitulo ? c.titulo : undefined}
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
-                      className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
+                      className={cn(PLANILHA.th, !!colunasNoCabecalho && TH_CONTA_AZUL, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
-                      title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
+                      title={c.dicaVisivel ? undefined : c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (
@@ -665,16 +730,16 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                         <span className="flex justify-end normal-case tracking-normal print:hidden"><span className="sr-only">{c.titulo}</span>{controleColunas}</span>
                       ) : c.semTitulo ? (
                         <span className="sr-only">{c.titulo}</span>
-                      ) : ordenavel ? (
+                      ) : (<span className={c.dica && c.dicaVisivel ? cn("flex items-center gap-1", c.alinhar === "direita" && "justify-end") : "contents"}>{ordenavel ? (
                         // a célula inteira ordena (não só o título): clicar no meio do cabeçalho não pode ficar sem efeito
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
-                          className={cn("flex w-full items-center gap-1 uppercase hover:text-ink transition-colors", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
+                          className={cn("flex items-center gap-1 hover:text-ink transition-colors", al, c.dicaVisivel ? "min-w-0" : "w-full", !colunasNoCabecalho && "uppercase", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
                           <span className="line-clamp-2 break-words text-balance">{c.titulo}</span>
                           {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
                       ) : (
                         <span className="block line-clamp-2 break-words text-balance">{c.titulo}</span>
-                      )}
+                      )}{c.dica && c.dicaVisivel && <Dica texto={c.dica} rotulo={c.titulo} className="shrink-0 print:hidden" />}</span>)}
                       {!c.fixa && (
                         <span
                           role="separator" aria-orientation="vertical" aria-label={`Redimensionar a coluna ${c.titulo}`} data-redimensionar={c.id}
@@ -783,6 +848,45 @@ function useCabecalhoPreso(ligado: boolean) {
     };
   }, [ligado]);
   return ref;
+}
+
+const SEM_MEDIDA: Map<string, number> = new Map();
+interface MedidasDasColunas { conteudo: Map<string, number>; titulos: Map<string, { linha: number; palavra: number }> }
+const SEM_MEDIDAS: MedidasDasColunas = { conteudo: SEM_MEDIDA, titulos: new Map() };
+/**
+ * A largura que cada coluna pede para mostrar o conteúdo inteiro numa linha, e a do título: uma cópia das linhas e do
+ * cabeçalho, fora da vista e sem largura fixa (app/globals.css, [data-medindo-colunas]), medida e tirada antes de a tela
+ * ser desenhada. Medir o título, em vez de contar letras, acompanha a letra, a seta e o ⓘ que ele tiver.
+ */
+/** Com `larguraReal`, a coluna que fica com o espaço que sobra (a que a pessoa ajustou fica como ela deixou) */
+const quemCresce = (visiveis: ColunaPro[], larguras: Record<string, number>) =>
+  visiveis.find((c) => c.cresce && larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
+
+function medirColunas(tabela: HTMLTableElement): MedidasDasColunas {
+  const pai = tabela.parentElement, corpo = tabela.tBodies[0]?.cloneNode(true) as HTMLElement | undefined;
+  if (!pai || !corpo) return SEM_MEDIDAS;
+  // Só as linhas de dados
+  corpo.querySelectorAll("tr:not([data-linha])").forEach((e) => e.remove());
+  const caixa = document.createElement("div");
+  caixa.setAttribute("data-medindo-colunas", ""); caixa.setAttribute("aria-hidden", "true"); caixa.inert = true;
+  const copiar = (parte: Node | null | undefined, porPalavra = false) => {
+    const copia = document.createElement("table"); copia.className = PLANILHA.tabela;
+    if (porPalavra) copia.setAttribute("data-por-palavra", "");
+    if (parte) copia.append(parte);
+    // Sem ids nem nomes repetidos na página
+    copia.querySelectorAll("[id], [name]").forEach((e) => { e.removeAttribute("id"); e.removeAttribute("name"); });
+    copia.querySelectorAll<HTMLElement>("th").forEach((e) => e.removeAttribute("style"));
+    caixa.append(copia);
+    return copia;
+  };
+  const linhas = copiar(corpo), titulo = copiar(tabela.tHead?.cloneNode(true)), palavra = copiar(tabela.tHead?.cloneNode(true), true);
+  pai.append(caixa);
+  const px = (e: Element) => Math.ceil(e.getBoundingClientRect().width);
+  const conteudo = new Map([...(linhas.rows[0]?.cells ?? [])].map((td) => [td.dataset.celula!, px(td)]));
+  const porPalavra = [...(palavra.rows[0]?.cells ?? [])].map(px);
+  const titulos = new Map([...(titulo.rows[0]?.cells ?? [])].map((th, i) => [th.dataset.coluna!, { linha: px(th), palavra: porPalavra[i] }]));
+  caixa.remove();
+  return { conteudo, titulos };
 }
 
 /**

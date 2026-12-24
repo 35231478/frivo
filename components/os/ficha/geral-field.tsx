@@ -9,7 +9,7 @@
  * (vale com a OS fechada), e o lápis do topo abre "Editar a OS" (descrição, prazo, identificador).
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin, Users } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin, Pencil, Users } from "lucide-react";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
@@ -80,7 +80,7 @@ function LapisQuadrado({ children }: { children: ReactNode }) {
 export { ResumoDaOs } from "@/components/os/ficha/resumo-os";
 
 /** Dados do cliente: Cliente *, o quadro com o CPF/CNPJ e "Ver mais detalhes", Localização do cliente * e o Endereço da OS */
-export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (parcial: any) => void }) {
+export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any; onAtualizado?: (parcial: any) => void; onEscolherLocal?: () => void }) {
   const cli = os.cliente ?? {};
   const nome = nomeExibido(cli);
   const endCliente = enderecoPorExtenso(cli);
@@ -129,6 +129,16 @@ export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (
         </button>
       </div>
 
+      {/* OS aberta sem local: o campo aparece vazio, com o lápis que abre "Editar a OS" */}
+      {!un && (
+        <>
+          <Rotulo className="mt-5">Localização do cliente *</Rotulo>
+          <div className="flex items-stretch gap-2">
+            <Campo className="flex-1"><MapPin className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden /><span className="text-ink-muted truncate" data-sem-local-os>Sem local</span></Campo>
+            {onEscolherLocal && <BotaoQuadrado titulo="Escolher o local" onClick={onEscolherLocal} dados={{ "data-escolher-local": "" }}><Pencil className="w-4 h-4" aria-hidden /></BotaoQuadrado>}
+          </div>
+        </>
+      )}
       {un && (
         <>
           <Rotulo className="mt-5">Localização do cliente *</Rotulo>

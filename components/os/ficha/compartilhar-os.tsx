@@ -10,10 +10,10 @@ import { Copy, FileText, Mail, MessageCircle, PenLine } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
-import { recadoDoCompartilhar, type CanalCompartilhar } from "@/lib/os/ficha/compartilhar";
+import { recadoDoCompartilhar, textoParaQuemVai, type CanalCompartilhar, type ParaQuemVai } from "@/lib/os/ficha/compartilhar";
 import type { ControleAceite } from "@/components/os/os-aceite";
 
-interface LinkDaOsResposta { link: string | null; tipo: "relatorio" | "portal" | null; motivo: string | null }
+interface LinkDaOsResposta { link: string | null; tipo: "relatorio" | "portal" | null; motivo: string | null; para?: ParaQuemVai | null }
 
 export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceite, onRelatorios }: {
   osId: string;
@@ -69,6 +69,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
             <>
               <p className="truncate rounded-md border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink-muted" data-link-os-texto title={link.link}>{link.link}</p>
               {link.tipo === "portal" && <p className="text-xs text-ink-muted">Abre no Portal, com o login do cliente.</p>}
+              {podeEnviar && link.para && <p className="text-xs text-ink-muted break-words" title={link.para.emails.join(", ") || undefined} data-para-quem-vai>{textoParaQuemVai(link.para)}</p>}
               <Botoes>
                 {podeEnviar && <Acao icone={Mail} onClick={() => enviarLink("email")} ocupado={enviando === "email"} dados="link-os-email">E-mail</Acao>}
                 {podeEnviar && <Acao icone={MessageCircle} onClick={() => enviarLink("whatsapp")} ocupado={enviando === "whatsapp"} dados="link-os-whatsapp">WhatsApp</Acao>}

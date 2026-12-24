@@ -8,9 +8,13 @@ import { DevolverFornecedor } from "@/components/compras/receber-compra";
 import type { DevolucaoDaNota } from "@/lib/compras/devolucao-nota-server";
 
 /** Devolver ao fornecedor, na nota lançada: o mesmo diálogo da compra sem NF */
-export function DevolverNota({ notaId, devolucao, contas }: { notaId: string; devolucao: DevolucaoDaNota; contas: { status: string }[] }) {
+export function DevolverNota({ notaId, devolucao, contas, jaAberto = false }: {
+  notaId: string; devolucao: DevolucaoDaNota; contas: { status: string }[];
+  /** Veio do Devolver da lista Compras (?devolver=1): o diálogo já abre */
+  jaAberto?: boolean;
+}) {
   const router = useRouter();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(jaAberto);
   if (!devolucao.itens.some((i) => i.quantidade - i.devolvido > 1e-6)) return null;
   return (
     <>

@@ -70,7 +70,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
   return (
     <div className="space-y-6">
-      <CabecalhoRelatorio id="custo-pessoal" icone={<BadgeDollarSign className="w-5 h-5 text-ink-muted" />} titulo="Custo de pessoal" ajuda={AJUDA}
+      <CabecalhoRelatorio id="custo-pessoal" titulo="Custo de pessoal" ajuda={AJUDA}
         sub={<span className="inline-block first-letter:uppercase">{rotuloCompetencia(competencia, true)} · folha estimada com encargos e benefícios</span>}
         acoes={<>
           {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
@@ -169,7 +169,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
       {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular; busca no padrão das listas */}
       <ListaUrl chave="custo-pessoal" paramBusca="q" qAtual={busca}>
       <div className="space-y-3">
-      <BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" />
+      <div className="sm:max-w-sm" data-busca-custo-pessoal><BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" /></div>
       <ConteudoUrl>
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-colaboradores">
         <h2 id="titulo-colaboradores" className="sr-only">Por colaborador</h2>
@@ -177,7 +177,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           busca ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum colaborador ativo." texto="O cadastro fica em Equipes › Colaboradores; a planilha entra em Importar." />
         ) : (
           <TabelaPro
-            tela="custo-pessoal"
+            tela="custo-pessoal" colunasNoCabecalho
             atributos={{ "data-tabela-custo-pessoal": true }}
             barra={
               <p className="text-xs text-ink-muted" data-resumo-folha>
@@ -205,7 +205,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                             <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block">
                               <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
                             </Link>
-                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
+                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}{l.admitidoNoMes ? " · admitido neste mês" : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn(PLANILHA.numero, "text-sm font-semibold text-ink")}>{l.semDados ? "—" : formatarMoeda(l.custo.total)}</p>

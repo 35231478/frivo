@@ -6,7 +6,9 @@
  * por e-mail para cada contador com acesso; até o limite do anexo vai anexado, acima dele vai como link com validade.
  */
 
+import { empresaNoArquivo } from "@/lib/exportacao/arquivos";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
+import { formatarDataHora } from "@/lib/utils";
 
 /** Acima disto o ZIP vai como link (muitos servidores de e-mail recusam anexo grande; o Resend aceita até 40 MB) */
 export const LIMITE_ANEXO_BYTES = 10 * 1024 * 1024;
@@ -67,7 +69,16 @@ export function conferirMes(mes: unknown, hoje: string): string | null {
   return null;
 }
 
-export const nomeDoZip = (mes: string) => `pacote-contador-${mes}.zip`;
+/** "pacote-contador-vento-norte-2026-11.zip": quem atende várias empresas recebe um arquivo com nome diferente de cada */
+export const nomeDoZip = (mes: string, empresa: string) => `pacote-contador-${empresaNoArquivo(empresa)}-${mes}.zip`;
+
+/** A situação do mês no LEIA-ME: o arquivo de um mês reaberto pode não ser o que vale no fim */
+export function linhaDaSituacao(s: { mes: string; fechado: boolean; historico: readonly { em: string }[] }, o: { mesDeHoje: string; enviando?: boolean }): string {
+  if (s.mes >= o.mesDeHoje) return "Situação: mês em andamento, os números ainda mudam.";
+  if (s.fechado) return `Situação: mês fechado em ${formatarDataHora(s.historico[0].em)}.`;
+  if (o.enviando) return "Situação: mês fechado por este envio.";
+  return `Situação: mês ${s.historico.length ? `reaberto em ${formatarDataHora(s.historico[0].em)}` : "aberto"}, os números ainda podem mudar.`;
+}
 
 /** "1,2 MB", "830 KB" */
 export function tamanhoLegivel(bytes: number): string {
@@ -80,6 +91,10 @@ export const vaiComoLink = (bytes: number) => bytes > LIMITE_ANEXO_BYTES;
 export interface ResumoPacote {
   mes: string;
   nfseEmitidas: number;
+  /** NF-e de produto emitidas (autorizadas ou canceladas) */
+  nfeEmitidas?: number;
+  /** Notas de meses anteriores canceladas neste mês */
+  canceladasNoMes?: number;
   nfseRecebidas: number;
   nfeRecebidas: number;
   /** Os arquivos dentro do ZIP (com o LEIA-ME) */
@@ -95,22 +110,23 @@ export interface ResumoPacote {
 }
 
 /** O LEIA-ME.txt do ZIP: o que tem em cada pasta e o que ficou de fora */
-export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string }): string {
+export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string; situacao?: string }): string {
   const linhas = [
     `Pacote do contador - ${o.empresa}`,
     `Mês: ${rotuloMes(r.mes)}`,
+    ...(o.situacao ? [o.situacao] : []),
     `Gerado em ${o.geradoEm} pelo Frivo.`,
     "",
     "Pastas:",
     `  notas-emitidas/nfse     XML e PDF das NFS-e emitidas no mês (${r.nfseEmitidas}), canceladas com "-cancelada" no nome`,
+    `  notas-emitidas/nfe      XML e DANFE das NF-e de produto emitidas no mês (${r.nfeEmitidas ?? 0}); a cancelada leva o XML do cancelamento`,
+    ...(r.canceladasNoMes ? [`  notas-emitidas/canceladas-no-mes   notas de meses anteriores canceladas neste mês (${r.canceladasNoMes})`] : []),
     `  notas-recebidas/nfse    XML e PDF das NFS-e recebidas no mês (${r.nfseRecebidas})`,
     `  notas-recebidas/nfe     XML (e DANFE simplificada, quando importada em Compras) das NF-e recebidas no mês (${r.nfeRecebidas})`,
     "  relatorios              DRE do mês (pela competência), relação de contas a receber e a pagar (pela competência) e das contas",
     "                          pagas e recebidas no mês (pela data da baixa), em PDF e planilha",
     `  extratos                o extrato do mês de cada conta financeira, com o saldo inicial e o final, em PDF e planilha (${r.extratos ?? 0})`,
     `  comprovantes            comprovantes dos pagamentos e anexos das contas pagas e recebidas no mês (${r.comprovantes ?? 0})`,
-    "",
-    "A NF-e de produto emitida ainda não é feita pelo Frivo; quando for, entra em notas-emitidas/nfe.",
   ];
   if (r.avisos?.length) {
     linhas.push("", "Confira antes de fechar:", ...r.avisos.map((a) => `  - ${a}`));
@@ -123,13 +139,17 @@ export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string }
 
 /** O trecho do e-mail (HTML montado pelo sistema): o que tem no pacote e se vai anexo ou pelo link */
 export function mensagemDoPacote(r: ResumoPacote, o: { comoLink: boolean; validade?: string; tamanho: string }): string {
-  const notas = r.nfseEmitidas + r.nfseRecebidas + r.nfeRecebidas;
+  const nfe = r.nfeEmitidas ?? 0;
+  const notas = r.nfseEmitidas + nfe + r.nfseRecebidas + r.nfeRecebidas;
   const partes = [
-    `<p>${notas === 0 ? "Nenhuma nota no mês." : `${notas} ${notas === 1 ? "nota" : "notas"}: ${r.nfseEmitidas} NFS-e emitidas, ${r.nfseRecebidas} NFS-e recebidas e ${r.nfeRecebidas} NF-e recebidas.`}</p>`,
+    `<p>${notas === 0 ? "Nenhuma nota no mês." : `${notas} ${notas === 1 ? "nota" : "notas"}: ${r.nfseEmitidas} NFS-e emitidas, ${nfe ? `${nfe} NF-e emitidas, ` : ""}${r.nfseRecebidas} NFS-e recebidas e ${r.nfeRecebidas} NF-e recebidas.`}</p>`,
     o.comoLink
       ? `<p>O arquivo tem ${o.tamanho} e por isso vai pelo botão abaixo, que vale até ${o.validade}.</p>`
       : `<p>O arquivo segue em anexo (${o.tamanho}).</p>`,
   ];
+  if (r.canceladasNoMes) {
+    partes.push(`<p>${r.canceladasNoMes === 1 ? "Uma nota de mês anterior foi cancelada" : `${r.canceladasNoMes} notas de meses anteriores foram canceladas`} neste mês: pasta canceladas-no-mes.</p>`);
+  }
   if (r.avisos?.length) {
     partes.push(`<p>${r.avisos.length === 1 ? "Um ponto" : `${r.avisos.length} pontos`} a conferir antes de fechar; a lista está no LEIA-ME do pacote.</p>`);
   }

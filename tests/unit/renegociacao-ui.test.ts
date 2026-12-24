@@ -275,6 +275,20 @@ describe("janela Renegociar (tela toda, quatro passos)", () => {
     expect($<HTMLInputElement>('input[aria-label="Juros"]')!.value).toBe("40,00");
   });
 
+  it("linha 733: o Enter no Total renegociado aplica o total e fica na Forma de pagamento", async () => {
+    await abrir();
+    const total = $('input[aria-label="Total renegociado"]')!;
+    await act(async () => { (total as HTMLElement).focus(); });
+    await digitar(total, "550");
+    await act(async () => { total.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    expect($<HTMLInputElement>('input[aria-label="Desconto"]')?.value).toBe("50,00");
+    expect($('input[aria-label="Total renegociado"]')).toBeTruthy();
+    expect($("[data-passo-anterior]")).toBeNull();
+    // Ctrl+Enter segue confirmando de qualquer campo
+    await act(async () => { total.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })); });
+    expect($("[data-passo-anterior]")).toBeTruthy();
+  });
+
   it("à vista: um vencimento com o total; desconto que zera trava; a recusa do servidor aparece", async () => {
     respostas["POST /api/contas-receber/renegociar"] = { status: 409, corpo: { erro: "CR-2026-0042: Esta conta já foi renegociada." } };
     await abrir();

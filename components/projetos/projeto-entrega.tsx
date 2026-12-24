@@ -4,7 +4,7 @@ import { paraEscolher } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardList, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Pencil, Plus, Repeat, RotateCcw, ShieldCheck, Trash2, Unlink, Upload, Wrench } from "lucide-react";
+import { Check, ClipboardList, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Pencil, Plus, QrCode, Repeat, RotateCcw, ShieldCheck, Trash2, Unlink, Upload, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -112,9 +112,14 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
       <section className="card p-4 space-y-3" data-bloco-equipamentos-obra>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-ink">Equipamentos da obra</h2>
-          {podeCadastrar && !cadastrando && (
-            <Button size="sm" variant="secondary" onClick={() => setCadastrando(true)} data-cadastrar-equipamentos><Plus className="w-4 h-4" aria-hidden /> Cadastrar equipamentos</Button>
-          )}
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {dados.equipamentos.length > 0 && pode("qrcodes") && (
+              <Link href={`/qrcodes/imprimir?obra=${projeto.id}&de=${encodeURIComponent(`/projetos/${projeto.id}?aba=entrega`)}`} className="btn-secondary px-3 py-1.5 text-xs" data-imprimir-etiquetas-obra><QrCode className="w-4 h-4" aria-hidden /> Imprimir etiquetas</Link>
+            )}
+            {podeCadastrar && !cadastrando && (
+              <Button size="sm" variant="secondary" onClick={() => setCadastrando(true)} data-cadastrar-equipamentos><Plus className="w-4 h-4" aria-hidden /> Cadastrar equipamentos</Button>
+            )}
+          </div>
         </div>
         {dados.equipamentos.length ? <ListaEquipamentos equipamentos={dados.equipamentos} aoRemover={podeEditar ? removerEquipamento : null} /> : !cadastrando && (
           <PrimeiraVez compacto frase="Nenhum equipamento na obra." texto={dados.doCampo.length ? `${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : undefined} data-sem-equipamentos />
@@ -362,7 +367,7 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
                     </div>
                   ))}
                   <div className="col-span-2 md:col-span-1 flex items-center gap-1 justify-end md:pt-1">
-                    {i < linhas.length - 1 && (
+                    {linhas.some((x, j) => j > i && x.descricaoItem === l.descricaoItem) && (
                       <Button size="sm" variant="ghost" onClick={() => setLinhas((x) => repetirAbaixo(x, i))} aria-label="Repetir para as linhas abaixo" title="Repetir para as linhas abaixo" data-repetir={i}>
                         <Repeat className="w-4 h-4" aria-hidden /><span className="md:hidden">Repetir para as linhas abaixo</span>
                       </Button>

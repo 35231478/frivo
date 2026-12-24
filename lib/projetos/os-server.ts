@@ -23,10 +23,12 @@ import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { dataBR, dataISO, hojeISO, LIMITE_OS_DA_OBRA, paraData, SITUACOES_EM_ANDAMENTO, type Frequencia } from "@/lib/projetos/regras";
 import {
   descricaoDaOs, futurasNaoIniciadas, MAX_OS_POR_GERACAO, MSG_OS_EM_OUTRA_OBRA, MSG_OS_NAO_ENCONTRADA, MSG_OS_OUTRO_CLIENTE, MSG_SO_VINCULADA,
-  planoDeGeracao, planoReagendar, type DiasDaObra, type EtapaParaGerar, type OsExistente, type OsPlanejada,
+  feriadosNasEtapas, planoDeGeracao, planoReagendar, type DiasDaObra, type EtapaParaGerar, type OsExistente, type OsPlanejada,
 } from "@/lib/projetos/geracao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, validarVinculosEtapa, type QuemFez } from "@/lib/projetos/servidor";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { ehFeriado } from "@/lib/atendimento/prazo";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -65,6 +67,7 @@ export async function carregarObra(db: Db, empresaId: string, projetoId: string)
     },
   });
   if (!p) return null;
+  const feriados = await feriadosDaEmpresa(db, empresaId);
   const existentes: OsExistente[] = p.ordens.map((x) => {
     const os = x.ordemServico; const a = os?.atividades[0];
     return {
@@ -75,7 +78,7 @@ export async function carregarObra(db: Db, empresaId: string, projetoId: string)
   const etapas: (EtapaParaGerar & { tecnicoId: string | null; equipeId: string | null })[] = p.etapas.map((e) => ({
     id: e.id, nome: e.nome, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim), frequenciaOs: e.frequenciaOs, tipoOsId: e.tipoOsId, tecnicoId: e.tecnicoId, equipeId: e.equipeId,
   }));
-  return { ...p, etapasGerar: etapas, existentes, dias: { incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo } as DiasDaObra };
+  return { ...p, etapasGerar: etapas, existentes, dias: { incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo, ehFeriado: (dia: string) => ehFeriado(dia, feriados) } as DiasDaObra };
 }
 type Obra = NonNullable<Awaited<ReturnType<typeof carregarObra>>>;
 
@@ -141,10 +144,11 @@ export async function gerarOs(projetoId: string, ator: AtorObra, d: { etapas: Aj
     if (d.etapas.some((a) => !o.etapasGerar.some((e) => e.id === a.id))) throw new ErroProjeto(null, "Etapa não encontrada. Atualize a página.", 404);
     // A prévia já com os ajustes da tela
     const etapas = o.etapasGerar.filter((e) => pedidas.has(e.id)).map((e) => ({ ...e, ...pedidas.get(e.id)! }));
-    const dias: DiasDaObra = { incluiSabado: d.incluiSabado, incluiDomingo: d.incluiDomingo };
+    const dias: DiasDaObra = { ...o.dias, incluiSabado: d.incluiSabado, incluiDomingo: d.incluiDomingo };
     const { criar, previa } = planoDeGeracao(etapas, dias, o.existentes, hojeISO(agora));
     if (criar.length > MAX_OS_POR_GERACAO) throw new ErroProjeto(null, `São ${criar.length} OS de uma vez; o limite é ${MAX_OS_POR_GERACAO}. Gere por etapa.`, 409);
-    if (!d.confirmar) return { previa, total: criar.length, criadas: [] as { id: string; numero: string }[] };
+    const feriados = feriadosNasEtapas(etapas, dias, hojeISO(agora));
+    if (!d.confirmar) return { previa, total: criar.length, feriados, criadas: [] as { id: string; numero: string }[] };
     // Os ajustes feitos na tela ficam na etapa e na obra (com a trilha)
     for (const a of d.etapas) {
       const atual = o.etapasGerar.find((e) => e.id === a.id)!;
@@ -160,7 +164,7 @@ export async function gerarOs(projetoId: string, ator: AtorObra, d: { etapas: Aj
     const o2 = { ...o, etapasGerar: o.etapasGerar.map((e) => ({ ...e, ...(pedidas.get(e.id) ?? {}) })) };
     const criadas = await criarOs(tx, o2, criar, ator);
     if (criadas.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_GERADAS", `${criadas.length} OS: ${previa.filter((p) => p.novas).map((p) => `${p.nome} (${p.novas})`).join("; ")}`);
-    return { previa, total: criar.length, criadas };
+    return { previa, total: criar.length, feriados, criadas };
   }, { timeout: 120_000, maxWait: 20_000 });
 }
 

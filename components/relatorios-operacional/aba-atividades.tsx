@@ -5,12 +5,17 @@ import type { ComponentType } from "react";
 import type { ParamsUrl } from "@/lib/listagem";
 import { avaliacoesTexto } from "@/lib/clientes/satisfacao";
 import { CARTOES_ATIVIDADES, hrefLista, ROTULO_CARTAO, textoMedia, type CartaoAtividades } from "@/lib/relatorios-operacional/abas";
+import { COR_SITUACAO, type Situacao } from "@/lib/operacao/situacao";
 import type { PainelAtividades } from "@/lib/relatorios-operacional/servidor";
 import { BarrasDistribuicao, Bloco, CartaoNumero } from "./pecas";
 import { GraficoPontos } from "./grafico-pontos";
 
 const ICONE: Record<CartaoAtividades, ComponentType<{ className?: string }>> = {
   pendentes: Hourglass, agendadas: CalendarClock, deslocamento: Truck, andamento: Play, pausadas: CirclePause, impedidas: Ban, concluidas: CheckCircle2, canceladas: XCircle,
+};
+/** A cor é a da Linha do tempo e do Mapa */
+const SITUACAO: Record<CartaoAtividades, Situacao> = {
+  pendentes: "PENDENTE", agendadas: "AGENDADA", deslocamento: "EM_DESLOCAMENTO", andamento: "EM_ANDAMENTO", pausadas: "PAUSADA", impedidas: "IMPEDIDA", concluidas: "CONCLUIDA", canceladas: "CANCELADA",
 };
 const DICA: Partial<Record<CartaoAtividades, string>> = {
   pendentes: "Sem colaborador definido, em todo o período.",
@@ -23,14 +28,14 @@ const DICA: Partial<Record<CartaoAtividades, string>> = {
   canceladas: "Canceladas ou de OS cancelada, pelo dia do agendamento.",
 };
 
-export function AbaAtividades({ painel, sp }: { painel: PainelAtividades; sp: ParamsUrl }) {
+export function AbaAtividades({ painel, sp, periodo }: { painel: PainelAtividades; sp: ParamsUrl; /** O período da tela, por extenso */ periodo: string }) {
   const total = painel.porTipo.reduce((s, t) => s + t.quantas, 0);
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-cartoes-relatorio>
         {CARTOES_ATIVIDADES.map((c) => (
           <CartaoNumero key={c} id={c} rotulo={ROTULO_CARTAO[c]} valor={painel.cartoes[c].toLocaleString("pt-BR")} icone={ICONE[c]} dica={DICA[c]}
-            sub={c === "pendentes" ? "Todo o período" : undefined} href={hrefLista("atividades", sp, { lista: c })} />
+            cor={COR_SITUACAO[SITUACAO[c]].borda} sub={c === "pendentes" ? "Todo o período" : periodo} href={hrefLista("atividades", sp, { lista: c })} />
         ))}
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">

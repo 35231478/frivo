@@ -11,7 +11,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 import type { FormularioDaOs } from "@/lib/os/ficha/formularios-field";
 import type { Galeria } from "@/lib/os/galeria";
 
@@ -40,6 +40,7 @@ beforeEach(() => {
       const atual = lista.find((f) => f.chave === corpo.chave)!;
       return new Response(JSON.stringify({ chave: corpo.chave, privado: corpo.privado ?? atual.privado, arquivado: corpo.arquivar ?? atual.arquivado }), { status: 200 });
     }
+    if (url.startsWith("/api/ordens/os1/reabrir")) return new Response(JSON.stringify({ atividade: { id: "a1", titulo: "Preventiva" }, concluidas: [], impedimentos: [] }), { status: 200 });
     return new Response("{}", { status: 200 });
   }));
   lista = [
@@ -78,11 +79,12 @@ async function digitar(el: Element | null, v: string) {
 
 const FOTOS = [{ chave: "EXECUCAO:f1", origem: "EXECUCAO", id: "f1", src: "/f1", baixar: "/b1", legenda: "Filtro antes", equipamentoId: "e1", atividade: null, item: "Filtro limpo", momento: null, enviadoPor: "Thiago", enviadoEm: "2026-12-04T18:40:00.000Z" }] as Galeria["fotos"];
 
-async function montarFormularios(podeEditar = true) {
+async function montarFormularios(podeEditar = true, permissoes = permissoesTotais()) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { FormulariosAba } = await import("@/components/os/ficha/formularios-aba");
   const onVerVisita = vi.fn(); const onContagem = vi.fn();
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(FormulariosAba, { osId: "os1", fotos: FOTOS, podeEditar, onVerVisita, onContagem })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(FormulariosAba, { osId: "os1", fotos: FOTOS, podeEditar, onVerVisita, onContagem }) })); });
   await esperar();
   return { onVerVisita, onContagem };
 }
@@ -221,6 +223,17 @@ describe("aba Formulários (igual ao Field)", () => {
     expect($("[data-excluir-imagem]")).toBeNull();
     await clicar($("[data-ver-atividade]"));
     expect(onVerVisita).toHaveBeenCalledWith("a1");
+    // 24/12: "Reabrir" ali mesmo, com a janela do motivo desta atividade
+    await clicar($("[data-reabrir-do-formulario]"));
+    expect(chamadas.some((c) => c.url === "/api/ordens/os1/reabrir?atividadeId=a1")).toBe(true);
+    expect(document.body.textContent).toContain("Reabrir a atividade");
+  });
+
+  it("atividade concluída, perfil sem Reabrir: só o motivo e o caminho para a atividade", async () => {
+    comEditor({ editavel: false, motivoTravado: "Atividade concluída." });
+    await montarFormularios(true, montarPermissoes({ ordens: ["visualizar", "editar"] }));
+    expect($("[data-ver-atividade]")).not.toBeNull();
+    expect($("[data-reabrir-do-formulario]")).toBeNull();
   });
 
   it("sem editar: só olha (sem Responder, Arquivar e Salvar)", async () => {
@@ -276,7 +289,13 @@ describe("aba Anexos (igual ao Field)", () => {
     await montarAnexos();
     await clicar($("[data-adicionar-anexo]"));
     expect($$("[data-menu-adicionar-anexo] [role='menuitem']").map(txt)).toEqual(["Foto do serviço", "Documento (PDF, DOC, XLS)", "Vídeo"]);
+    // 24/12: abre direto a escolha do arquivo; a janela vem depois, com a foto
+    const input = $<HTMLInputElement>("[data-escolher-foto]")!;
+    const clique = vi.spyOn(input, "click").mockImplementation(() => {});
     await clicar($("[data-menu-adicionar-anexo] [data-adicionar-foto]"));
-    expect(document.body.textContent).toContain("Adicionar foto do serviço");
+    expect(clique).toHaveBeenCalledTimes(1);
+    const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff])], "IMG_1.jpg", { type: "image/jpeg" });
+    await act(async () => { Object.defineProperty(input, "files", { value: [jpg], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Adicionar foto do serviço"));
   });
 });

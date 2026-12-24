@@ -46,6 +46,7 @@ describe.skipIf(!URL_PG)("o contrato não gera OS periódica: ela vem do plano d
   const salvar = async (dados: Record<string, unknown> = {}) => {
     const b = {
       clienteId: "c1", numero: `CT-O${String(++seq).padStart(2, "0")}`, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO",
+      itens: [{ descricao: "Manutenção mensal", quantidade: 1, valorUnitario: 500 }],
       dataInicio: "2026-09-01", recorrencia: true, frequenciaRecorrencia: "MENSAL", diaRecorrencia: 20, unidadeIds: ["un1"],
       recorrenciasLocais: [{ unidadeId: "un1", ativa: true, frequencia: "MENSAL", tipoOsId: null, tecnicoId: null, dataPrimeiraOs: "2026-12-10" }],
       ...dados,

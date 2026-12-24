@@ -196,7 +196,7 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     const r = await movimentacoesDaEmpresa("e1", { mes: "2026-03" }, { comCusto: true }, AGORA);
     expect(r.total).toBe(7);
     expect(r.linhas[0]).toMatchObject({ produto: "1 · Gás R-410A", tipo: "ENTRADA", quantidade: 40, saldoApos: 100, custoUnitario: 10, valor: 400, usuario: "Ana Lima" });
-    expect(r.resumo.map((x) => [x.tipo, x.movimentos, x.valor])).toEqual([["ENTRADA", 2, 500], ["SAIDA", 2, 0], ["RESERVA", 2, 0], ["DEVOLUCAO", 1, 0], ["AJUSTE", 0, 0]]);
+    expect(r.resumo.map((x) => [x.tipo, x.movimentos, x.valor])).toEqual([["ENTRADA", 2, 500], ["SAIDA", 2, 0], ["TRANSFERENCIA", 0, 0], ["RESERVA", 2, 0], ["DEVOLUCAO", 1, 0], ["AJUSTE", 0, 0]]);
     const saidas = await movimentacoesDaEmpresa("e1", { mes: "2026-03", tipo: "SAIDA" }, { comCusto: false }, AGORA);
     expect(saidas.linhas.map((l) => [l.produto, l.origem, l.quantidade, l.custoUnitario])).toEqual([["2 · Capacitor 35uF", "AJUSTE", -50, null], ["1 · Gás R-410A", "OS", -30, null]]);
     const pag = await movimentacoesDaEmpresa("e1", { mes: "2026-03", por: "25", pagina: "9" }, { comCusto: true }, AGORA);
