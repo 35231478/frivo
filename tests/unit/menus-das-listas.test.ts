@@ -1,4 +1,4 @@
-/** Nomes do menu Ações, botão Conciliar e traço nos campos vazios, como no Conta Azul (auditoria, linhas 714, 715 e 720) */
+/** Nomes do menu Ações, botão Conciliar e traço nos campos vazios, como no Conta Azul (auditoria, linhas 712, 714, 715, 716, 719 e 720) */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -22,5 +22,20 @@ describe("listas do financeiro e de Clientes", () => {
     expect(pagina).toMatch(/telefone: fone \? <LinkTelefone [^\n]*: VAZIO,/);
     expect(pagina).toMatch(/documento: c\.cpfCnpj\?\.trim\(\) \? [^\n]*: VAZIO,/);
     expect(pagina).not.toMatch(/telefone: [^\n]*: null,/);
+  });
+  it("Histórico: data e hora sem o \"às\"", () => {
+    const h = ler("components/historico/historico-view.tsx");
+    expect(h.match(/formatarData\(l\.quando, "dd\/MM\/yyyy HH:mm"\)/g)).toHaveLength(2);
+    expect(h).not.toContain("formatarDataHora");
+  });
+  it("grupo e categoria na mesma gaveta, com o mesmo campo Descrição", () => {
+    const plano = ler("components/financeiro/plano-categorias.tsx");
+    const gaveta = plano.slice(plano.indexOf("data-form-categoria"));
+    expect(gaveta.match(/label="Descrição"/g)).toHaveLength(1);
+    expect(gaveta).not.toContain('<FormField label="Nome do grupo"');
+    expect(plano).toContain("? \"Editar\" : \"Nova\"} categoria ${deTipo(f.tipo)}");
+  });
+  it("Ações da conta › Editar abre a página com os dois cartões fechados", () => {
+    expect(ler("components/financeiro/conta-financeira-topo.tsx")).toMatch(/id="editar-conta" icone=\{Pencil\} href=\{`\/financeiro\/contas-financeiras\/\$\{encodeURIComponent\(conta\.id\)\}\/editar`\}/);
   });
 });

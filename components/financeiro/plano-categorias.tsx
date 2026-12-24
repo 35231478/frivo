@@ -440,7 +440,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
   const [novoGrupo, setNovoGrupo] = useState(false);
   const grupos = itens.filter((c) => c.grupo && c.tipo === f.tipo && (c.ativo !== false || c.id === f.grupoId))
     .sort((a, b) => (a.codigo ?? "").localeCompare(b.codigo ?? "", "pt-BR", { numeric: true }));
-  const titulo = `${f.id ? "Editar" : "Nova"} ${f.grupo ? "grupo" : "categoria"} ${deTipo(f.tipo)}`;
+  const titulo = `${f.id ? "Editar" : "Nova"} categoria ${deTipo(f.tipo)}`;
 
   // O Enter do formulário não passa pelo `loading` do botão: sem esta trava, Enter repetido gravava várias (caçada C-4)
   const gravando = useRef(false);
@@ -500,34 +500,25 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
       }
     >
       <form className="space-y-4" data-form-categoria onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-        {f.grupo ? (
-          <div className="grid grid-cols-[110px_1fr] gap-3">
-            <FormField label="Número" error={erros.codigo} hint={f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01"}>
-              <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
-            </FormField>
-            <FormField label="Nome do grupo" required error={erros.nome}>
-              <div className="relative">
-                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
-                {cor}
-              </div>
-            </FormField>
+        {/* Grupo e categoria na mesma gaveta, com o mesmo campo Descrição, como no Conta Azul (auditoria, linha 712) */}
+        <FormField label="Descrição" required error={erros.nome}>
+          <div className="relative">
+            <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
+            {cor}
           </div>
+        </FormField>
+        {f.grupo ? (
+          <FormField label="Número" error={erros.codigo} hint={f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01"} dica="Ordena os grupos e, na DRE automática, define a linha em que entram.">
+            <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
+          </FormField>
         ) : (
-          <>
-            <FormField label="Descrição" required error={erros.nome}>
-              <div className="relative">
-                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
-                {cor}
-              </div>
-            </FormField>
-            <FormField label="Aparecer dentro da categoria" error={erros.grupoId} dica="O grupo em que ela fica na lista e nos relatórios. Mudar de grupo não muda os lançamentos.">
-              <BuscaSelect
-                value={f.grupoId} onChange={(v) => setF((x) => ({ ...x, grupoId: v }))} placeholder="Sem grupo" rotulo="Aparecer dentro da categoria"
-                options={grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))} atributos={{ "data-campo": "grupoId" }}
-                acao={{ rotulo: "Novo grupo…", onClick: () => setNovoGrupo(true) }}
-              />
-            </FormField>
-          </>
+          <FormField label="Aparecer dentro da categoria" error={erros.grupoId} dica="O grupo em que ela fica na lista e nos relatórios. Mudar de grupo não muda os lançamentos.">
+            <BuscaSelect
+              value={f.grupoId} onChange={(v) => setF((x) => ({ ...x, grupoId: v }))} placeholder="Sem grupo" rotulo="Aparecer dentro da categoria"
+              options={grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))} atributos={{ "data-campo": "grupoId" }}
+              acao={{ rotulo: "Novo grupo…", onClick: () => setNovoGrupo(true) }}
+            />
+          </FormField>
         )}
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>

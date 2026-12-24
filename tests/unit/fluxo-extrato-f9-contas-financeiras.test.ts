@@ -177,7 +177,7 @@ describe("As telas", () => {
     expect(t).toMatch(/Editar saldo da conta/);
     expect(t).toMatch(/Saldo atual no Frivo/);
     expect(t).toMatch(/<BarraPeriodo periodo=\{periodo\} navegar=\{navegar\} somenteMes rotulo="Mês" \/>/);
-    expect(t).toMatch(/foco=\{editando === "saldo" \? "saldo" : undefined\}/);
+    expect(t).toMatch(/foco="saldo"/);
   });
 
   it("o cadastro: os três passos, Salvar só no fim, os rótulos do Conta Azul com o nome do Frivo", () => {
