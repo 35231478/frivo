@@ -40,7 +40,8 @@
     "robo:app-gestor": "node tests/robo/app-gestor.mjs",
     "robo:app-gestor-fluxos": "node tests/robo/app-gestor-fluxos.mjs",
     "robo:volume": "vite-node --config vitest.config.ts tests/robo/seed-volume.ts",
-    "volume:semear": "vite-node --config vitest.config.ts tests/volume/semear.ts"
+    "volume:semear": "vite-node --config vitest.config.ts tests/volume/semear.ts",
+    "volume:cliente-grande": "vite-node --config vitest.config.ts tests/volume/semear-cliente-grande.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

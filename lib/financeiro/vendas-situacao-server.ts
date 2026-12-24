@@ -26,11 +26,11 @@ function situacaoDaConta(c: ContaSituacao, hoje: string) {
   const recebido = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   const aberto = cent(saldoDaConta(c));
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
-  const atrasada = !!venc && venc < hoje && aberto > 0;
+  // A previsão de contrato ainda não é cobrança: fica só no em aberto, como na Relação e na Posição de contas
+  const atrasada = !!venc && venc < hoje && aberto > 0 && c.status !== "PREVISTO";
   return {
     recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
-    // A previsão de contrato ainda não é cobrança: não entra na média de dias em atraso
-    diasAtraso: atrasada && c.status !== "PREVISTO" ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada && c.status !== "PREVISTO" ? 1 : 0,
+    diasAtraso: atrasada ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada ? 1 : 0,
   };
 }
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);

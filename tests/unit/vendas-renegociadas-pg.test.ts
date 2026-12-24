@@ -53,6 +53,19 @@ describe.skipIf(!URL_PG)("as vendas renegociadas", () => {
     expect(await venda(l.id)).toEqual([1000, 500, 500, 0, "aberto"]);
   });
 
+  it("a previsão de contrato que passou da data fica em aberto, sem virar vencida, como na Posição de contas", async () => {
+    const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
+    const out = { de: "2026-10-01", ate: "2026-10-31" };
+    const prevista = await conta({ status: "PREVISTO", valor: 700, dataCompetencia: dia("2026-10-05"), dataVencimento: dia("2026-10-10") });
+    const cobrada = await conta({ valor: 300, dataCompetencia: dia("2026-10-06"), dataVencimento: dia("2026-10-11") });
+    expect(await venda(prevista.id, out)).toEqual([700, 0, 700, 0, "aberto"]);
+    expect(await venda(cobrada.id, out)).toEqual([300, 0, 300, 300, "vencida"]);
+    const { total } = await relacao(E, out, { exportar: true }, AGORA);
+    const posicao = await posicaoDaEmpresa(E, { ...out, lado: "receber" }, ["receber", "pagar"], AGORA);
+    expect([total.aberto, total.vencido]).toEqual([1000, 300]);
+    expect([posicao.total.emAberto, posicao.total.vencido]).toEqual([1000, 300]);
+  });
+
   it("juntada com outra de fora do período: cada uma com a parte dela, pelo saldo renegociado", async () => {
     const dez = await conta({ valor: 1000, valorRecebido: 700 });
     await db.contaReceberRecebimento.create({ data: { empresaId: E, contaReceberId: dez.id, valor: 700, data: dia("2026-12-11") } });
