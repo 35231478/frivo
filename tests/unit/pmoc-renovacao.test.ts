@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { execucoesDesejadas, type EstadoCronograma, type ItemCronograma } from "@/lib/pmoc-cronograma";
 import {
   acaoRenovacaoGerada, acaoRenovadoDe, avisosDaVigencia, comReferencia, deslocarInicioDoItem, lerReferencia, mesesDeDeslocamento, nomeDaRenovacao, planejarRenovacao,
-  renovacaoSchema, resumoDoQueFoi, somarDias, somarMeses, umAnoDepois, vigenciaProposta, PREFIXO_RENOVACAO_GERADA, TEXTO_MOTIVO_FORA,
+  renovacaoSchema, executoresFora, resumoDoQueFoi, somarDias, somarMeses, umAnoDepois, vigenciaProposta, PREFIXO_RENOVACAO_GERADA, TEXTO_MOTIVO_FORA,
   type ItemDeOrigem, type OrigemRenovacao,
 } from "@/lib/pmoc-renovacao";
 
@@ -206,6 +206,12 @@ describe("renovação do PMOC: nome, pedido e histórico", () => {
     expect(resumoDoQueFoi(planejarRenovacao(origem(), NOVA))).toBe("Levou 2 equipamentos e 2 itens do cronograma. A ART não é levada.");
     const comFora = planejarRenovacao(origem({ equipamentos: [{ id: "q1", ativo: true }, { id: "q2", ativo: false }], itens: [LEVE, item("iSoQ2", { equipamentoId: "q2" })] }), NOVA);
     expect(resumoDoQueFoi(comFora)).toBe("Levou 1 equipamento e 1 item do cronograma. Ficaram de fora: 1 equipamento inativo e 1 item do cronograma. A ART não é levada.");
+    // Quem executa e os ambientes: o que vai entra na conta; o inativo é dito pelo nome, com onde estava
+    const executores = [{ rotulo: "Carlos Lima", ativo: true }, { rotulo: "Bruno Dias", ativo: false, servico: "Limpeza Química" }, { rotulo: "Bruno Dias", ativo: false, servico: "Limpeza Química" }];
+    expect(executoresFora(executores)).toEqual(["Bruno Dias (Limpeza Química)"]);
+    expect(executoresFora([{ rotulo: "Equipe Sul", ativo: false }])).toEqual(["Equipe Sul (plano)"]);
+    expect(resumoDoQueFoi(planejarRenovacao(origem(), NOVA), { ambientes: 3, executores })).toBe(
+      "Levou 2 equipamentos, 2 itens do cronograma e 3 ambientes. Ficaram de fora: Bruno Dias (Limpeza Química), inativo. A ART não é levada.");
     const soEquip = planejarRenovacao(origem({ equipamentos: [{ id: "q1", ativo: false }, { id: "q2", ativo: false }], itens: [] }), NOVA);
     expect(resumoDoQueFoi(soEquip)).toBe("Levou 0 equipamentos e 0 itens do cronograma. Ficaram de fora: 2 equipamentos inativos. A ART não é levada.");
   });

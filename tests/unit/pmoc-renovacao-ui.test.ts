@@ -78,7 +78,7 @@ const PREVIA: PreviaRenovacao = {
     itemDaPrevia("iQuimica", { tipoOsId: "toQuimica", tipoEquipamentoId: "teSplit", dataInicio: "2027-04-01", intervaloMeses: 6, criadoEm: "2026-11-02T12:00:00.000Z", servico: "Limpeza Química", aplicaA: "Split" }),
     itemDaPrevia("iQ3", { equipamentoId: "q3", intervaloMeses: 3, diaExecucao: 5, criadoEm: "2026-11-03T12:00:00.000Z", aplicaA: "AC-003 · Split do almoxarifado" }),
   ] as PreviaRenovacao["itens"],
-  renovacoes: [],
+  executores: [], ambientes: 0, renovacoes: [],
 };
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
@@ -140,6 +140,18 @@ describe("PMOC › Renovar: o botão", () => {
 });
 
 describe("PMOC › Renovar: o diálogo", () => {
+  it("diz quem executa e os ambientes que vão; o técnico inativo fica de fora, pelo nome", async () => {
+    await abrirDialogo({ ...PREVIA, ambientes: 12, executores: [
+      { rotulo: "Carlos Lima", ativo: true }, { rotulo: "Equipe Sul", ativo: true, servico: "Limpeza Química" }, { rotulo: "Bruno Dias", ativo: false, servico: "Revisão Anual" },
+    ] });
+    expect(texto($("[data-executor-vai]"))).toBe("Quem executa: Carlos Lima, Equipe Sul (Limpeza Química).");
+    expect(texto($("[data-ambientes-vao]"))).toBe("12 ambientes climatizados.");
+    expect(texto($("[data-executor-fora]"))).toBe("Quem executa, inativo: Bruno Dias (Revisão Anual). Escolha outro antes de publicar.");
+    // Plano sem executor e sem ambientes: nenhuma das linhas
+    await abrirDialogo();
+    expect([$("[data-executor-vai]"), $("[data-ambientes-vao]"), $("[data-executor-fora]")]).toEqual([null, null, null]);
+  });
+
   it("propõe o nome e a vigência (dia seguinte à expiração + 1 ano), em dd/mm/aaaa, e diz que nasce em rascunho sem gerar OS", async () => {
     await abrirDialogo();
     expect(pedidos.filter((p) => p.url === URL_R).map((p) => p.metodo)).toEqual(["GET"]);
