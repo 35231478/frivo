@@ -1,23 +1,25 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 15 novas da OS do começo ao fim)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 55 novas)
 
-- **168 linhas** na lista de diferenças do Field.
-- **119 corrigidas, já no master**, e mais 17 em PR.
+- **208 linhas** na lista de diferenças do Field.
+- **132 corrigidas, já no master**, e mais 31 em PR.
 - **Nenhuma por corrigir.**
-- As outras 32 ficam como estão: 31 por decisão do Edione ou regra já adotada (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
+- 2 esperam um print do Field.
+- As outras 43 ficam como estão: 42 por decisão ou regra já adotada (93 e 115 ficam para depois da virada; a 196, Recorrências, espera o Edione) e 1 sem solução gratuita (imagem de satélite).
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 119 |
-| Corrigidas, em PR esperando aprovação | 17 |
+| Corrigidas, já no master | 132 |
+| Corrigidas, em PR esperando aprovação | 31 |
 | Falta corrigir | 0 |
-| Ficam diferentes, por decisão ou regra já adotada | 31 |
+| Falta print do Field | 2 |
+| Ficam diferentes, por decisão ou regra já adotada | 42 |
 | Fora, com o motivo na linha | 1 |
-| **Total** | **168** |
+| **Total** | **208** |
 
-Por peso, corrigidas: muda o trabalho, 23 de 25; incomoda, 78 de 85; detalhe, 30 de 58. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 27 de 30; incomoda, 92 de 97; detalhe, 44 de 81. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
@@ -298,7 +300,7 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 
 ## Lista de diferenças: decisões de 23/12 e quem corrige
 
-A lista completa está em `docs/os-field/diferencas-field.csv` (168 linhas). Regra do Edione: operacional como o Field,
+A lista completa está em `docs/os-field/diferencas-field.csv` (208 linhas). Regra do Edione: operacional como o Field,
 financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
 
 - **20**: a lista de OS abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (decisão corrigida em 23/12). **76**: Orçamentos e vendas abre no mês atual.
@@ -393,6 +395,24 @@ foi comparado com os prints do Field.
 
 Decisão de negócio anotada: no Field, a atividade pode nascer sem responsável; no Frivo, a equipe ou o colaborador é obrigatório (157).
 
+### Depois do Pacote W (24/12, linhas 169 a 177)
+
+O que o Pacote W trouxe foi comparado com o Field em OS, equipamentos, colaboradores, veículos e contratos. As nove diferenças
+estão corrigidas no #1772.
+
+### As telas que faltavam (24/12, linhas 178 a 208)
+
+Comparadas com sete prints do Field, só no computador. Os prints não entram no repositório.
+
+| Tela | Linhas | Resultado |
+|---|---|---|
+| Atividades do dia | 178 a 185 | Era só o resumo do dia. Virou a lista do Field, com filtros, seleção e a OS por cima da lista |
+| Solicitações | 186 a 195 | Não existia no menu. Virou tela própria, com aceitar, recusar e o motivo da recusa |
+| Recorrências | 196 | Não existe no Frivo. Decisão de negócio; a recomendação é fazer depois da virada |
+| Mapa | 197 a 200 | Já seguia o Field; o zoom foi para baixo, à direita |
+| Reembolsos | 201 a 203 | É Despesas de campo, no financeiro. Ganhou o filtro A pagar e Pago |
+| Clientes | 204 a 208 | A lista segue o Conta Azul por decisão de 23/12. O X do cliente aberto no celular já está certo pelo Pacote X |
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
@@ -419,3 +439,8 @@ seguinte.
 19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
 20. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
 21. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
+22. **Mapa**: o que abre em Opções, na barra do dia.
+23. **Solicitações**: a solicitação aberta, a visão Quadro, Gerenciar, Insights e as ações ao marcar várias.
+24. **Recorrências**: o formulário de Nova recorrência e os filtros.
+25. **Atividades do dia**: a gaveta de filtros até o fim, e o alto da lista sem a gaveta por cima.
+26. **Reembolsos**: um reembolso a pagar aberto e a aba Histórico de pagamentos com itens.
