@@ -264,7 +264,7 @@ export function MedicaoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          <FormGrid cols={2}>
+          <FormGrid cols={3}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
                 options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
@@ -290,8 +290,6 @@ export function MedicaoForm({
                 </p>
               )}
             </FormField>
-          </FormGrid>
-          <FormGrid cols={2}>
             <FormField label="Mês de referência">
               <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))}>
                 {MESES_PT.map((m, i) => (
