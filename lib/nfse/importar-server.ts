@@ -39,7 +39,7 @@ const whereFaturaParaImportada = (empresaId: string) => ({ empresaId, status: "P
 /** Faturas do cliente que esta nota cobre inteira: sem nenhum serviço em outra nota e com o mesmo total */
 async function faturasPossiveis(empresaId: string, clienteId: string, valor: number) {
   const faturas = await prisma.medicao.findMany({
-    where: { ...whereFaturaParaImportada(empresaId), clienteId }, orderBy: { criadoEm: "desc" }, take: 100,
+    where: { ...whereFaturaParaImportada(empresaId), clienteId }, orderBy: { criadoEm: "desc" },
     select: { id: true, numero: true, avulsa: true, itens: { where: { tipo: "SERVICO", valorTotal: { gt: 0 } }, select: { valorTotal: true } } },
   });
   return faturas.filter((f) => f.itens.length && f.itens.reduce((s, i) => s + cent(i.valorTotal), 0) === cent(valor)).map((f) => ({ id: f.id, rotulo: rotuloMedicao(f) }));
