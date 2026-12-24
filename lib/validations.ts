@@ -498,12 +498,12 @@ export const especialidadesSchema = z.array(z.string().trim().max(60, "Cada espe
 
 export const tecnicoSchema = z.object({
   // Dados pessoais
-  nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaNome),
-  cpf: z.string().min(11, "CPF inválido"),
+  nome: z.string().trim().min(1, "Informe o nome.").min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaNome),
+  cpf: z.string().trim().min(1, "Informe o CPF.").min(11, "CPF inválido"),
   rg: z.string().optional(),
   dataNascimento: z.string().optional().nullable(),
   email: z.string().trim().email("E-mail inválido").optional().or(z.literal("")).transform(caixaEmail),
-  telefone: z.string().min(8, "Telefone inválido"),
+  telefone: z.string().trim().min(1, "Informe o telefone.").min(8, "Telefone inválido"),
   celular: z.string().optional(),
   whatsapp: z.string().optional(),
   avatar: z.string().optional(),
