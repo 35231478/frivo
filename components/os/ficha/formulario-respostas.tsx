@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
+import { ReabrirOs } from "@/components/os/reabrir-os";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn } from "@/lib/utils";
 import { LEGENDA_MAX, LEGENDA_MIN, legendaExecucao, type FotoGaleria } from "@/lib/os/galeria";
 import { MAX_IMAGENS_PERGUNTA, imagensDaResposta, textoQuantasImagens } from "@/lib/formularios/perguntas";
@@ -45,6 +47,9 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
   const [ocupado, setOcupado] = useState<"salvar" | "arquivar" | "foto" | null>(null);
   const [lightbox, setLightbox] = useState<{ itens: ItemLightbox[]; indice: number } | null>(null);
   const listaRef = useRef<HTMLOListElement>(null);
+  // Concluída: "Reabrir" fica no próprio aviso (24/12: ele mandava mudar a situação, que está travada)
+  const podeReabrir = usePermissoes().pode("ordens", "reabrir");
+  const [reabrindo, setReabrindo] = useState(false);
 
   const porId = useMemo(() => new Map(fotos.filter((x) => x.origem === "EXECUCAO").map((x) => [x.id, x])), [fotos]);
   const edita = podeEditar && !!f.editavel;
@@ -180,7 +185,11 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
           <Lock className="w-4 h-4 shrink-0" aria-hidden />
           <span className="flex-1 min-w-[12rem]">{f.motivoTravado}</span>
           {f.motivoTravado.startsWith("Atividade concluída") && (
-            <button type="button" onClick={onVerAtividade} className="font-semibold text-acento hover:underline" data-ver-atividade>Ver a atividade</button>
+            <>
+              <button type="button" onClick={onVerAtividade} className="font-semibold text-acento hover:underline" data-ver-atividade>Ver a atividade</button>
+              {podeReabrir && <button type="button" onClick={() => setReabrindo(true)} className="font-semibold text-acento hover:underline" data-reabrir-do-formulario>Reabrir</button>}
+              <ReabrirOs osId={osId} atividadeId={f.atividade.id} aberto={reabrindo} onFechar={() => setReabrindo(false)} onReaberto={() => void onGravou()} />
+            </>
           )}
         </div>
       )}

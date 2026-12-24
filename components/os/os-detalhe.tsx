@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -33,7 +34,7 @@ import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
-import { situacaoDaOs } from "@/lib/edicao-contexto";
+import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import {
   TITULO_ABA, abasComPendencia, faltaNaAba, abasVisiveis, conversaDaAncora, destinoDoLink, destinoPermitido, linkDaAba, numeroDaAba,
   type AbaOs, type ConversaOs, type DestinoDoLink,
@@ -42,6 +43,7 @@ import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 /**
  * As abas fora da Geral (e o "Previsto e executado", recolhido) vêm em arquivos à parte, baixados quando a aba abre
@@ -85,6 +87,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [os, setOs] = useState(initialOs);
   // router.refresh() traz a OS de novo do servidor (status automático, histórico): a central acompanha
   useEffect(() => { setOs(initialOs); }, [initialOs]);
+  /** "Escolher o local" na Geral abre o mesmo "Editar a OS" do lápis do topo */
+  const [pedidoDeEdicao, setPedidoDeEdicao] = useState(0);
   const { pode } = usePermissoes();
   const modulos = useModulos();
   // Loja de Módulos: com o Financeiro desligado a OS não fatura nem gera medição (o histórico fica na aba Cobrança)
@@ -103,7 +107,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [abrirRelatorios, setAbrirRelatorios] = useState(abaInicial === "relatorios" ? 1 : 0);
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
-  const [gerandoMedicao, setGerandoMedicao] = useState(false);
+  const { salvando: gerandoMedicao, comecar: comecarMedicao, terminar: terminarMedicao, vaiSair } = useSalvarUmaVez();
   const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
   // O selo da aba Formulários: o que a página contou, e depois o que a aba trouxe
   const [formulariosQtd, setFormulariosQtd] = useState<number>(typeof os.formulariosQtd === "number" ? os.formulariosQtd : 0);
@@ -206,13 +210,14 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   }
 
   async function gerarMedicao() {
-    setGerandoMedicao(true); setErroAcao("");
+    if (!comecarMedicao()) return;
+    setErroAcao("");
     try {
       const res = await fetch(`/api/ordens/${os.id}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) router.push(`/financeiro/faturas/${data.id}`);
+      if (res.ok) { vaiSair(); router.push(`/financeiro/faturas/${data.id}`); }
       else setErroAcao(data.erro ?? "Não foi possível gerar a medição. Tente de novo.");
-    } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { setGerandoMedicao(false); }
+    } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { terminarMedicao(); }
   }
 
   function abrirConferir() {
@@ -375,7 +380,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   return (
     <PainelOs titulo={`Ordem de serviço ${os.chamadoNumero ?? os.numero}`}>
-    <div className="space-y-5" data-os-central>
+    <div className={cn("space-y-5", ABAIXO_DO_CABECALHO)} data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
         os={os} central={central} onIr={irAoDestino}
@@ -383,7 +388,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("cobranca"); } }}
-        pedidoAceite={pedidoAceite}
+        pedidoAceite={pedidoAceite} pedidoDeEdicao={pedidoDeEdicao}
       />
 
       {erroAcao && (
@@ -416,7 +421,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           )}
           {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
           <ResumoDaOs os={os} />
-          <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+          <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
+            onEscolherLocal={pode("ordens", "editar") && os.status !== "CANCELADA" && !motivoDaTrava(situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })) ? () => setPedidoDeEdicao((n) => n + 1) : undefined} />
           <DadosDaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}
           <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos.texto} dados="mais-informacoes" abertoInicial={prazosAberto}>

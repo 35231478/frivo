@@ -1,7 +1,8 @@
 import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { MSG_JA_COMECOU, conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
+import { MSG_JA_COMECOU, conflitosNoHorario, type VisitaMarcada } from "@/lib/linha-do-tempo/regras";
+import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
 import { mudouDaTela, travarVisitaNoDia } from "@/lib/despacho/mover-server";
 import { MSG_AGENDA_MUDOU } from "@/lib/despacho/regras";
@@ -11,6 +12,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
+import { ErroTrocaDeCliente, motivoNaoTrocarCliente, soltarDoClienteAntigo } from "@/lib/os/trocar-cliente-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 import { orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -31,7 +34,7 @@ import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
-import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
+import { agendarPush, notificarOsCancelada, notificarTrocaDeLocal } from "@/lib/push/eventos";
 import { notificarVisitaVoltou } from "@/lib/push/visita-cancelada";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
@@ -120,10 +123,18 @@ export async function GET(_: NextRequest, { params }: Params) {
 // Body: { data: "YYYY-MM-DD", hora?: "HH:mm", atividadeId?: string, naTela?: { dia, hora } }
 const nomeDoUsuario = async (uid: string | null) => (uid ? (await prisma.usuario.findUnique({ where: { id: uid }, select: { nome: true } }))?.nome ?? null : null);
 
+const nomeDoCliente = async (id: string) => { const c = await prisma.cliente.findUnique({ where: { id }, select: { nome: true, nomeFantasia: true } }); return c ? nomeExibido(c) : null; };
+const nomeDoLocal = async (id: string | null) => (id ? (await prisma.unidade.findUnique({ where: { id }, select: { nome: true } }))?.nome ?? null : null);
+const numeroDoContrato = async (id: string | null) => (id ? (await prisma.contrato.findUnique({ where: { id }, select: { numero: true } }))?.numero ?? null : null);
+
 /** O que a gaveta "Editar a OS" grava, como está agora (lib/ao-mesmo-tempo/edicao) */
-async function camposDaOs(os: { responsavelId: string | null; prazoExecucao: Date | null; prioridade: string; descricao: string; observacoes: string | null; quantidadePrevista: number | null; tipoOsId: string | null }): Promise<Record<string, CampoAtual>> {
+async function camposDaOs(os: { clienteId: string; unidadeId: string | null; contratoId: string | null; responsavelId: string | null; prazoExecucao: Date | null; prioridade: string; descricao: string; observacoes: string | null; quantidadePrevista: number | null; tipoOsId: string | null }): Promise<Record<string, CampoAtual>> {
   const tipo = os.tipoOsId ? await prisma.tipoOs.findUnique({ where: { id: os.tipoOsId }, select: { nome: true } }) : null;
+  const [cliente, local, contrato] = await Promise.all([nomeDoCliente(os.clienteId), nomeDoLocal(os.unidadeId), numeroDoContrato(os.contratoId)]);
   return {
+    clienteId: { rotulo: "Cliente", valor: os.clienteId, texto: cliente },
+    unidadeId: { rotulo: "Local", valor: os.unidadeId, texto: local },
+    contratoId: { rotulo: "Contrato", valor: os.contratoId, texto: contrato },
     responsavelId: { rotulo: "Responsável", valor: os.responsavelId, texto: await nomeDoUsuario(os.responsavelId) },
     prazoExecucao: { rotulo: "Prazo para concluir", valor: os.prazoExecucao, tipo: "dia" },
     prioridade: { rotulo: "Prioridade", valor: os.prioridade, texto: LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade },
@@ -216,7 +227,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return { conflitos: [], count };
     });
     if (gravacao.conflitos.length) {
-      return NextResponse.json({ erro: `Conflito de horário: ${gravacao.conflitos.join(", ")}.`, conflitos: gravacao.conflitos }, { status: 409 });
+      const conflitos = semRepetir(await textosDosConflitos(empresaId, gravacao.conflitos));
+      return NextResponse.json({ erro: `Conflito de horário: ${conflitos.join(", ")}.`, conflitos }, { status: 409 });
     }
     if (!gravacao.count) return NextResponse.json(naTela ? { erro: MSG_AGENDA_MUDOU, codigo: "MUDOU" } : corpoMudou(null), { status: 409 });
     // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
@@ -274,11 +286,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Registro fechado (OS assinada pelo cliente, já faturada ou com nota emitida): os CAMPOS da OS
   // não mudam mais — a mesma trava das linhas, agora também para a gaveta "Editar OS". O status
   // continua livre (reabrir, concluir e o ajuste manual têm regra própria logo abaixo).
-  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista", "tipoOsId"] as const;
+  const CAMPOS_TRAVAVEIS = ["clienteId", "prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista", "tipoOsId"] as const;
   if (CAMPOS_TRAVAVEIS.some((c) => body[c] !== undefined)) {
     const trava = await travaDasLinhasDaOs(id);
     if (trava) return NextResponse.json({ erro: trava }, { status: 409 });
   }
+
+  // 24/12: a OS aberta no cliente errado se corrige aqui (lib/os/trocar-cliente-server). O cliente é da empresa
+  if (body.clienteId !== undefined && (typeof body.clienteId !== "string" || !body.clienteId)) return erroNoCampo("clienteId", "Selecione o cliente da OS.");
+  const clienteNovo: string | null = body.clienteId !== undefined && body.clienteId !== existente.clienteId ? body.clienteId : null;
+  if (clienteNovo) {
+    if (!(await prisma.cliente.count({ where: { id: clienteNovo, empresaId } }))) return erroNoCampo("clienteId", "Cliente inválido. Escolha outro.");
+    const motivo = await motivoNaoTrocarCliente(empresaId, id);
+    if (motivo) return erroNoCampo("clienteId", motivo, 409);
+  }
+  const clienteDaOs = clienteNovo ?? existente.clienteId;
 
   // OS igual ao Field (parte 7): o Tipo de OS da própria OS ("" ou null tira). Só um tipo da empresa
   const tipoOsId: string | null | undefined = body.tipoOsId === undefined ? undefined : (body.tipoOsId || null);
@@ -348,14 +370,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (descricao !== undefined) data.descricao = descricao;
   if (observacoes !== undefined) data.observacoes = observacoes;
   // SEG-07: o local é do cliente da OS e o responsável é usuário ativo da empresa (o que a OS já tem continua aceito)
-  const erroLocal = await erroDoLocalDaOs(empresaId, existente.clienteId, unidadeId, existente.unidadeId);
+  const erroLocal = await erroDoLocalDaOs(empresaId, clienteDaOs, unidadeId, clienteNovo ? null : existente.unidadeId);
   if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
   const erroResponsavel = await erroDoResponsavelDaOs(empresaId, responsavelId, existente.responsavelId);
   if (erroResponsavel) return erroNoCampo("responsavelId", erroResponsavel);
   if (unidadeId !== undefined) data.unidadeId = unidadeId || null;
   const contrato = await contratoDaOs(empresaId, contratoId);
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
+  // O contrato é do cliente da OS (o que a OS já tem continua aceito)
+  if (contrato.contratoId && (clienteNovo || contrato.contratoId !== existente.contratoId) && !(await prisma.contrato.count({ where: { id: contrato.contratoId, empresaId, clienteId: clienteDaOs } })))
+    return erroNoCampo("contratoId", "Contrato inválido: escolha um contrato deste cliente.");
   if (contrato.contratoId !== undefined) data.contratoId = contrato.contratoId;
+  // Do cliente antigo nada fica: local, contrato, contato, pedido e equipamento saem se não vieram os do novo
+  if (clienteNovo) Object.assign(data, {
+    clienteId: clienteNovo, unidadeId: unidadeId || null, contratoId: contrato.contratoId ?? null, contatoOrigemId: null, equipamentoId: null,
+    pedidoClienteId: null, pedidoLiberadoEm: null, pedidoLiberadoPorId: null, pedidoLiberadoMotivo: null,
+  });
   if (responsavelId !== undefined) data.responsavelId = responsavelId || null;
   if (tipoOsId !== undefined) data.tipoOsId = tipoOsId;
   if (previsaoConclusao !== undefined) data.previsaoConclusao = previsaoConclusao ? new Date(previsaoConclusao) : null;
@@ -371,6 +401,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status === "EM_ANDAMENTO" && !existente.dataInicio) data.dataInicio = new Date();
   if (status === "CONCLUIDA" && !existente.dataConclusao) data.dataConclusao = new Date();
 
+  let equipamentosTirados = 0;
   const gravar = () => prisma.$transaction(async (tx) => {
     if (conferir) {
       // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
@@ -378,6 +409,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       const agora = await tx.ordemServico.findUniqueOrThrow({ where: { id }, select: { atualizadoEm: true } });
       if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
     }
+    if (clienteNovo) equipamentosTirados = await soltarDoClienteAntigo(tx, { empresaId, usuarioId, osId: id, contratoId: data.contratoId });
     const o = await tx.ordemServico.update({ where: { id }, data });
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
     // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
@@ -390,12 +422,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let atualizado: Awaited<ReturnType<typeof gravar>>;
   try { atualizado = await gravar(); } catch (e) {
     if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouOs(id, { desde: existente.atualizadoEm })), { status: 409 });
+    if (e instanceof ErroTrocaDeCliente) return erroNoCampo("clienteId", e.message, 409);
     throw e;
   }
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
   // mudou a prioridade ou o contrato NA OS, os limites acompanham (mudar o contrato em si não mexe em
   // OS nenhuma). A hora da abertura não se edita: é a que o sistema gravou quando o chamado nasceu.
-  if (prioridade !== undefined || contrato.contratoId !== undefined) {
+  if (prioridade !== undefined || contrato.contratoId !== undefined || clienteNovo) {
     await fixarLimitesDaOs(prisma, id);
     atualizado = await prisma.ordemServico.findUniqueOrThrow({ where: { id } });
   }
@@ -416,6 +449,23 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const nome = (tid: string | null) => tipos.find((t) => t.id === tid)?.nome ?? "vazio";
     mudancas.push({ campo: "Tipo de OS", antes: nome(existente.tipoOsId), depois: nome(tipoOsId) });
   }
+  // O cliente, o local e o contrato, pelo nome
+  const localMudou = atualizado.unidadeId !== existente.unidadeId;
+  if (clienteNovo) {
+    const [antes, depois] = await Promise.all([existente.clienteId, clienteNovo].map(nomeDoCliente));
+    mudancas.unshift({ campo: "Cliente", antes: antes ?? "vazio", depois: depois ?? "vazio" });
+  }
+  if (localMudou) {
+    const [antes, depois] = await Promise.all([existente.unidadeId, atualizado.unidadeId].map(nomeDoLocal));
+    mudancas.push({ campo: "Local", antes: antes ?? "vazio", depois: depois ?? "vazio" });
+  }
+  if (atualizado.contratoId !== existente.contratoId) {
+    const [antes, depois] = await Promise.all([existente.contratoId, atualizado.contratoId].map(numeroDoContrato));
+    mudancas.push({ campo: "Contrato", antes: antes ?? "vazio", depois: depois ?? "vazio" });
+  }
+  if (equipamentosTirados) mudancas.push({ campo: "Equipamentos", antes: String(equipamentosTirados), depois: "0" });
+  // Quem vai atender recebe o endereço novo na hora
+  if (clienteNovo || localMudou) agendarPush(() => notificarTrocaDeLocal(empresaId, id));
   if (data.responsavelId !== undefined && data.responsavelId !== existente.responsavelId) {
     const [antes, depois] = await Promise.all([existente.responsavelId, data.responsavelId as string | null].map(nomeDoUsuario));
     mudancas.push({ campo: "Responsável", antes: antes ?? "vazio", depois: depois ?? "vazio" });
@@ -463,6 +513,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await sincronizarStatusOs(id, empresaId, usuarioId);
     return NextResponse.json(await prisma.ordemServico.findUniqueOrThrow({ where: { id } }));
   }
+  // A tela troca o cliente e o local na hora, sem esperar a página recarregar
+  if (clienteNovo || localMudou) {
+    const partes = await prisma.ordemServico.findUniqueOrThrow({ where: { id }, select: {
+      cliente: { select: { id: true, nome: true, nomeFantasia: true } }, unidade: { select: { id: true, nome: true, cidade: true, estado: true } }, contrato: { select: { id: true, numero: true } },
+    } });
+    return NextResponse.json({ ...atualizado, ...partes });
+  }
   return NextResponse.json(atualizado);
 }
 
@@ -502,14 +559,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
 /**
  * VO-39: as outras visitas marcadas, no mesmo dia, de quem executa esta (o responsável e a equipe) que se sobrepõem ao
- * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover). Texto pronto: "OS-1234 às 09:00".
+ * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover).
  */
 async function conflitosDaVisita(
   db: Parameters<typeof visitasDosTecnicosNoDia>[0],
   empresaId: string,
   ativ: { id: string; tecnicoId: string | null; duracaoMin: number | null; tecnicosEquipe: { tecnicoId: string }[] },
   quando: Date,
-): Promise<string[]> {
+): Promise<VisitaMarcada[]> {
   const executores = [...new Set([ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
   if (!executores.length) return [];
   const outras = await visitasDosTecnicosNoDia(db, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
@@ -517,5 +574,5 @@ async function conflitosDaVisita(
   return conflitosNoHorario(
     outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
     p.hora * 60 + p.minuto, ativ.duracaoMin,
-  ).map(textoDoConflito);
+  );
 }

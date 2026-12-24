@@ -241,7 +241,7 @@ describe("F2: filtros da lista e seletor de conta", () => {
     // As duas páginas recebem os filtros pela mesma lista da URL (PARAMS_FILTRO_EXTRATO) e marcam as linhas que mostram
     for (const f of ["app/(dashboard)/financeiro/extrato/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx"]) {
       expect(ler(f), f).toContain("filtros={filtrosDaTela(sp)}");
-      expect(ler(f), f).toContain("await marcarDadosDoLancamento(empresaId, linhas)");
+      expect(ler(f), f).toContain("await Promise.all([marcarDadosDoLancamento(empresaId, linhas), e.marcadas ? undefined : marcarLinhas(empresaId, linhas, e.filtros)]);");
       expect(ler(f), f).toContain("lancamento: l.lancamento");
     }
     const sp = Object.fromEntries([...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO].map((k) => [k, `v-${k}`]));
