@@ -21,7 +21,8 @@ import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { visitasParadas } from "@/lib/contratos/locais";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -134,6 +135,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
 
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
+  const valorTotal = await valorTotalDoContrato(prisma, contrato);
   const num = (v: unknown) => (v == null ? null : Number(v));
   // O preparo do reajuste (Decimal) só serve à conta da renovação, no servidor
   const { reajustesPreparo: _preparo, ...paraVer } = contrato;
@@ -142,8 +144,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       contrato={{
         ...paraVer,
         valorMensal: num(contrato.valorMensal), 
-        // D1: o total da vigência segue o valor de agora; o gravado ficava com o de antes do reajuste
-        valorTotal: valorTotalDaVigencia(num(contrato.valorMensal), chaveDiaCivil(contrato.dataInicio), contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, contrato.periodicidade),
+        // A soma das cobranças reais, e não o gravado nem os meses pelo valor novo
+        valorTotal,
         reajustePercentual: num(contrato.reajustePercentual),
         desconto: num(contrato.desconto), multaRescisao: num(contrato.multaRescisao),
         itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),

@@ -10,6 +10,7 @@
  *    e-mail ao RT diz "aguardando renovação do contrato".
  *  - WhatsApp: o mesmo texto pronto, com o link, pelo botão da tela (wa.me) — também fica no histórico.
  */
+import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -57,7 +58,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
           unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
           contrato: {
             select: {
-              id: true, numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, valorTotal: true, descricaoServicos: true,
+              id: true, empresaId: true, numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, intervaloMeses: true, descricaoServicos: true,
               responsavelTecnico: { select: { ativo: true, nome: true, email: true, whatsapp: true, celular: true } },
               unidades: { select: { unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } } } },
               anexos: { where: { categoria: "ASSINADO" }, orderBy: { criadoEm: "desc" }, take: 1, select: { nome: true, conteudo: true, tipo: true } },
@@ -97,12 +98,8 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
   // Contrato sem vigência confirmada: parado, vencido, ou terminando antes (ou no dia) do término da ART
   const aguardandoContrato = !!contrato && (STATUS_PARADO.includes(contrato.status) || (contrato.dataFim != null && (
     (diasAteDiaCivil(contrato.dataFim, agora) ?? 0) < 0 || (termino != null && contrato.dataFim.getTime() <= termino.getTime()))));
-  let valorPeriodo: string | null = null;
-  if (contrato?.valorTotal != null) valorPeriodo = formatarMoeda(Number(contrato.valorTotal));
-  else if (contrato?.valorMensal != null && contrato.dataFim) {
-    const meses = Math.max(1, Math.round((contrato.dataFim.getTime() - contrato.dataInicio.getTime()) / (30.44 * DIA_MS)));
-    valorPeriodo = `${formatarMoeda(Number(contrato.valorMensal) * meses)} (${meses} meses)`;
-  }
+  const totalContrato = contrato ? await valorTotalDoContrato(prisma, contrato, agora) : null;
+  const valorPeriodo = totalContrato != null ? formatarMoeda(totalContrato) : null;
 
   const base: Omit<DadosRenovacao, "link" | "validadeLink"> = {
     empresaNome: empresa ? nomeExibido(empresa) : "",
