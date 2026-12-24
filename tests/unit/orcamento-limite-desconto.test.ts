@@ -1,7 +1,7 @@
 /** Limite de desconto do perfil (24/12): a conta, o que passa do limite, o que acontece ao salvar e quem decide */
 import { describe, expect, it } from "vitest";
 import {
-  abaixoDaTabela, contaDoDesconto, decisaoAoSalvar, motivoNaoDecide, passaDoPercentual, pctBR, travaDoDesconto,
+  abaixoDaTabela, contaDoDesconto, decisaoAoSalvar, motivoNaoDecide, passaDoPercentual, pctBR, travaDoDesconto, ROTULO_DESCONTO,
 } from "@/lib/orcamentos/aprovacao-desconto";
 import { contaDaTela } from "@/components/orcamento/aviso-limite-desconto";
 import { bloqueioEnvio } from "@/lib/orcamentos/ciclo";
@@ -66,6 +66,9 @@ describe("quem decide e o que fica travado", () => {
     expect(motivoNaoDecide(o, { id: "u2", podeAprovar: true, administrador: false })).toBeNull();
     expect(motivoNaoDecide(o, { id: "u2", podeAprovar: false, administrador: false })).toContain("Sem permissão");
     expect(motivoNaoDecide({ ...o, situacao: "APROVADO" }, { id: "u2", podeAprovar: true, administrador: true })).toContain("não está aguardando");
+  });
+  it("o rótulo diz que falta aprovar o desconto, e não que falta o cliente aprovar", () => {
+    expect(ROTULO_DESCONTO).toEqual({ AGUARDANDO: "Desconto a aprovar", APROVADO: "Desconto aprovado", RECUSADO: "Desconto recusado" });
   });
   it("aguardando ou recusado não envia, não aprova e não vira venda", () => {
     for (const descontoAprovacao of ["AGUARDANDO", "RECUSADO"] as const) {

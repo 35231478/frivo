@@ -108,7 +108,7 @@ export function FaixaDesconto({ situacao, percentual, por, em, motivo, observaca
   situacao: SituacaoDesconto; percentual: number | null; por: string | null; em: Date | string | null; motivo?: string | null; observacao?: string | null;
 }) {
   const quem = [por && `por ${por}`, em && `em ${formatarData(em, "dd/MM/yyyy 'às' HH:mm")}`].filter(Boolean).join(" ");
-  const quanto = percentual == null ? "" : `desconto de ${pctBR(percentual)}`;
+  const quanto = percentual == null ? "" : pctBR(percentual);
   return (
     <p className={cn("rounded-lg px-3 py-2 text-sm [overflow-wrap:anywhere]", CLASSE_DESCONTO[situacao])} data-faixa-desconto={situacao}>
       <strong className="font-semibold">{ROTULO_DESCONTO[situacao]}</strong>

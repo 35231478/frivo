@@ -54,7 +54,7 @@ export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, desco
           ativo: vendoVistorias, onClick: () => navegar({ vistorias: vendoVistorias ? null : "sem-orcamento" }),
         }] : []),
         ...(descontos != null && !vendoVistorias ? [{
-          id: "desconto", rotulo: "Aguardando aprovação", valor: descontos, icone: ShieldCheck, dica: "Orçamentos com desconto acima do limite do perfil, de qualquer período.",
+          id: "desconto", rotulo: "Desconto a aprovar", valor: descontos, icone: ShieldCheck, dica: "Orçamentos com desconto acima do limite do perfil, de qualquer período.",
           ativo: desconto, onClick: () => navegar(desconto ? { desconto: null } : { desconto: "AGUARDANDO", mes: null, de: null, ate: null, periodo: "todos" }),
         }] : []),
         ...(semResposta && !vendoVistorias ? PRAZOS_SEM_RESPOSTA.map((dias) => ({ dias, ativo: sp.get("semResposta") === String(dias) }))
