@@ -11,7 +11,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { PRESETS, moduloDaRota, permissoesTotais } from "@/lib/permissoes";
+import { PRESETS, moduloDaRota, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { DESTINO_NO_CADASTRO, MSG_DESPESA_PROPRIA, podeAprovarDespesasCampo, podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { TIPOS_PUSH } from "@/lib/push/tipos";
@@ -26,7 +26,7 @@ vi.mock("@/lib/push/servidor", async (orig) => ({ ...(await orig<typeof import("
 vi.setConfig({ testTimeout: 60_000 });
 
 const PRONTO = PRESETS.SUPERVISOR;
-const SUP = { ...PRONTO, equipes: { ...PRONTO.equipes, aprovarDespesas: true } };
+const SUP: Permissoes = { ...PRONTO, equipes: { ...PRONTO.equipes, aprovarDespesas: true } };
 const entrar = (permissoes: any, role = "OPERADOR") => { sessao.atual = { user: { id: "uSup", name: "Paula", email: "paula@clima.ficticio", empresaId: "e1", role, permissoes, tecnicoId: null } }; };
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, qs = "") {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);

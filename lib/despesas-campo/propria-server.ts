@@ -1,8 +1,7 @@
-import type { Session } from "next-auth";
-import { pode } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 
-type Usuario = Pick<Session["user"], "id" | "empresaId" | "role" | "permissoes"> & { tecnicoId?: string | null };
+type Usuario = { id: string; empresaId: string; role?: string; permissoes?: Permissoes | null; tecnicoId?: string | null };
 
 /**
  * Os colaboradores cujas despesas esta pessoa NÃO aprova: ela mesma, quando aprova só por "Equipes › Aprovar despesas de
