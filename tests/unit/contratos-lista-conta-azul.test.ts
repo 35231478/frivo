@@ -50,6 +50,11 @@ describe("filtros da lista", () => {
     // quem chama direto (pesquisa do topo, Frivo IA) continua olhando todas
     expect(whereContratos("e1", { busca: "x" }, AGORA).status).toEqual({ not: "CANCELADO" });
   });
+  it("Data de término: soma com a situação, que também olha a data de término (Vencido)", () => {
+    const w = whereContratos("e1", { status: "VENCIDO", terminoDe: "2026-01-01", terminoAte: "2026-03-31" }, AGORA);
+    expect(w.dataFim).toHaveProperty("lt");
+    expect(w.AND).toEqual([{ dataFim: { gte: new Date("2026-01-01T00:00:00Z"), lt: new Date("2026-04-01T00:00:00Z") } }]);
+  });
   it("serviço, forma de pagamento e conta de recebimento; valor inventado na URL não vira filtro", () => {
     const w = whereContratos("e1", { servicoId: "s1", formaPagamento: "BOLETO", contaBancariaId: "b1" }, AGORA);
     expect(w.AND).toEqual([{ OR: [{ servicoId: "s1" }, { itens: { some: { servicoId: "s1" } } }] }]);

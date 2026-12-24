@@ -458,6 +458,16 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
       ),
     },
     {
+      id: "termino", label: "Data de término", params: ["terminoDe", "terminoAte"],
+      etiqueta: () => `Data de término: ${faixa(get("terminoDe"), get("terminoAte"), (v) => formatarData(v))}`,
+      render: () => (
+        <div className="grid grid-cols-2 gap-2" data-filtro-termino>
+          <InputData value={get("terminoDe")} onChange={(v) => navegar({ terminoDe: v || null })} aria-label="Data de término: de" title="De" />
+          <InputData value={get("terminoAte")} onChange={(v) => navegar({ terminoAte: v || null })} aria-label="Data de término: até" title="Até" />
+        </div>
+      ),
+    },
+    {
       id: "valor", label: "Valor da cobrança", params: ["valorMin", "valorMax"],
       etiqueta: () => `Valor: ${faixa(get("valorMin"), get("valorMax"), reais)}`,
       render: () => (
