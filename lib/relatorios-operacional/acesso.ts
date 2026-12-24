@@ -27,6 +27,8 @@ export function podeAbrir(acesso: AcessoRelatorio, aba: AbaRelatorio, r: Recorte
   if (!acesso.abas.includes(aba)) return false;
   if (!r) return true;
   if (r.lista === "pmoc") return acesso.pmoc;
+  // O custo do veículo é do Financeiro também
+  if (r.lista === "vei-custos") return acesso.abas.includes("veiculos") && acesso.abas.includes("despesas");
   const daLista = ehListaOrcamento(r.lista) ? "orcamentos" : ehListaVeiculo(r.lista) ? "veiculos" : ehListaDespesa(r.lista) ? "despesas" : null;
   return !daLista || acesso.abas.includes(daLista);
 }
