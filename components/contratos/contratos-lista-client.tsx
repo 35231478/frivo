@@ -55,6 +55,8 @@ interface Resumo {
   ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number; diasAviso: number;
   /** Os cartões do alto: quantidade e soma (equivalente por mês) de cada situação, da empresa inteira */
   cartoes?: Record<CartaoContrato, { q: number; v: number }>;
+  /** Ativos que só começam depois deste mês: fora da soma do quadro Ativos */
+  porComecar?: { q: number; v: number };
 }
 type CartaoContrato = "encerrados" | "vencidos" | "vencendo" | "ativos" | "todos";
 /** Os quadros do alto, como no Conta Azul, e a situação da URL que cada um liga (sem situação, a lista abre em Ativos) */
@@ -140,7 +142,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     },
     {
       id: "ativos", rotulo: "Ativos", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
-      dica: `Contratos com a situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
+      dica: dicaDosAtivos(resumo, c.vencidos.q),
     },
     { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-acento", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
@@ -192,8 +194,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
       {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
       {c.vencidos.q > 0 && status !== "VENCIDO" && (
-        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
+        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-left text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
           {c.vencidos.q === 1 ? "1 contrato ativo com a vigência vencida" : `${c.vencidos.q} contratos ativos com a vigência vencida`}
+          {c.vencidos.v > 0 && <span className="font-normal" data-soma-vencidos>: {formatarMoeda(c.vencidos.v)} por mês, fora da soma</span>}
         </button>
       )}
 
@@ -306,6 +309,13 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       </PainelDaLista>
     </div>
   );
+}
+
+/** O que a soma do quadro Ativos conta, e o que fica fora dela */
+function dicaDosAtivos(r: Resumo, vencidos: number): string {
+  const futuros = r.porComecar?.q ? ` ${r.porComecar.q === 1 ? "1 começa" : `${r.porComecar.q} começam`} depois deste mês (${formatarMoeda(r.porComecar.v)} por mês).` : "";
+  const fora = vencidos || futuros ? " Fora da soma, porque não cobram neste mês:" : "";
+  return `Contratos com a situação Ativo ou Em renovação. Cobram ${formatarMoeda(r.valorMensalTotal)} por mês, ${formatarMoeda(r.valorAnualTotal)} por ano.${fora}${vencidos ? ` ${vencidos} com a vigência vencida.` : ""}${futuros}`;
 }
 
 const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, editar: Pencil, atualizar: TrendingUp, encerrar: FileCheck };
