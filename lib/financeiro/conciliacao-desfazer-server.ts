@@ -10,6 +10,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { desfazerLinha } from "@/lib/financeiro/conciliacao-guarda";
+import { tarifasDaLinha } from "@/lib/financeiro/conciliacao-tarifa-server";
 import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
@@ -118,6 +119,7 @@ async function montarPrevia(db: Db, empresaId: string, itemId: string, podeReceb
     lancamentos,
     bloqueio: bloqueiosDoDesfazer(lancamentos),
     outrasLinhas,
+    tarifa: (await tarifasDaLinha(db, empresaId, item.id)).reduce((s, r) => s + cent(r.tarifa), 0) / 100,
   };
 }
 
@@ -145,7 +147,7 @@ export async function previaDesfazer(p: { empresaId: string; itemId: string; pod
   const r = await montarPrevia(db, p.empresaId, p.itemId, p.podeReceber);
   if (!r) return falha(404, MSG.itemNaoEncontrado);
   if (r.situacao !== "CONCILIADO") return falha(409, MSG_F11.naoConciliado);
-  return { ok: true, previa: { linha: r.linha, lancamentos: r.lancamentos, bloqueio: r.bloqueio, outrasLinhas: r.outrasLinhas } };
+  return { ok: true, previa: { linha: r.linha, lancamentos: r.lancamentos, bloqueio: r.bloqueio, outrasLinhas: r.outrasLinhas, tarifa: r.tarifa } };
 }
 
 export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estornados: number; excluidos: number; outrasLinhas: number }

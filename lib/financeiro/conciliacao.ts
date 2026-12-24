@@ -83,6 +83,8 @@ export interface CandidatoFrivo {
   categoria?: string | null;
   jurosMulta?: number;
   desconto?: number;
+  /** A tarifa já lançada no recebimento (com ela, o Revisar valores não põe outra) */
+  tarifa?: number;
   /** O id da conta a receber ou a pagar (o Editar do cartão encontrado abre o painel dela); null = sem painel */
   lancamentoId?: string | null;
 }
@@ -443,7 +445,7 @@ export function revisaoDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pic
 export const MSG_REVISAR = {
   umaAberta: "Para revisar valores, escolha uma conta em aberto (a diferença vai para ela).",
   ajusteInvalido: "Este ajuste não fecha a diferença entre o banco e a conta.",
-  soAberta: "Só a conta em aberto se revisa: o que já foi baixado entra pelo valor que tem.",
+  soAberta: "Só a conta em aberto se revisa; o recebimento já lançado aceita só a tarifa do banco.",
   semDiferenca: "Os outros lançamentos escolhidos já passam do valor do banco.",
   dica: "Para fechar a diferença com juros, desconto, tarifa ou baixa parcial, escolha uma conta em aberto.",
 } as const;

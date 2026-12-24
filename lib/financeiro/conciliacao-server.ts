@@ -30,7 +30,7 @@ import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
-import { baixaRevisada, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
+import { baixaRevisada, MSG_DIFERENCA, recebidoComTarifa, revisaoMexida, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
 import { type FiltroBusca, MSG_TRAZER, servirNaBusca, TETO_BUSCA, DIAS_ANTECIPADA, DIAS_ATRASADA, foraDoPeriodo, foraPelaPesquisa } from "@/lib/financeiro/conciliacao-buscar";
 import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
@@ -50,6 +50,7 @@ import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, 
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { lancarTarifa } from "@/lib/financeiro/conciliacao-tarifa-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -277,7 +278,7 @@ export async function candidatosDaConta(
     const c = r.contaReceber;
     lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: r.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(r.data), categoria: c.categoriaFinanceira?.nome ?? null,
-      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), lancamentoId: c.id });
+      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), tarifa: Number(r.tarifa ?? 0), lancamentoId: c.id });
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
@@ -500,8 +501,17 @@ async function ligarChave(
       await tx.contaReceberRecebimento.update({ where: { id: r.id }, data: { contaBancariaId: conta } });
       await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: r.contaReceberId, tipo: "EDITADA", detalhe: mudouDeConta(r.contaBancaria?.nome, item, "recebimento", r.data), usuarioId: p.usuarioId }, tx);
     }
+    // O boleto baixado pelo valor cheio que o banco creditou líquido: a tarifa entra no recebimento (o Desfazer a tira)
+    let dinheiro = dinheiroDoRecebimento(r);
+    if (revisar && "chave" in revisar && revisaoMexida(revisar)) {
+      if (cent(r.tarifa)) throw new ErroConta(409, MSG_DIFERENCA.comTarifa);
+      const t = recebidoComTarifa(dinheiro, revisar);
+      if ("erro" in t) throw new ErroConta(409, t.erro);
+      await lancarTarifa(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, recebimento: r, tarifa: t.tarifa });
+      dinheiro = t.dinheiro;
+    }
     await ligar(tx, p, item, { recebimentoId: r.id });
-    return cent(dinheiroDoRecebimento(r));
+    return cent(dinheiro);
   }
   if (alvo.origem === "PAGAMENTO") {
     const pg = await tx.pagamentoContaPagar.findFirst({
@@ -599,7 +609,10 @@ export async function conciliar(
   const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
   if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
   const revisoes = new Map((p.revisoes ?? []).map((r) => [r.chave, r]));
-  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || !abertas.some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  // A conta em aberto se revisa inteira; o recebimento já lançado, só com a tarifa, que é mexer nele: pede o poder de lançar
+  const recebidos = alvos.filter((a) => a!.origem === "RECEBIMENTO");
+  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || ![...abertas, ...recebidos].some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  if (p.podeReceber === false && recebidos.some((a) => revisoes.has(`r:${a!.id}`))) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
   const trazer = p.trazerDeOutraConta ? { podeReceber: p.podeReceber !== false, podePagar: p.podePagar !== false } : undefined;
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);

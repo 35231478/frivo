@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, textoSelecionados, type ItemSelecao,
 } from "@/lib/financeiro/conciliacao-selecao";
-import { baixaRevisada, contaDaRevisao, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
+import { baixaRevisada, contaDaRevisao, formaEscolhida, formasDaDiferenca, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
 import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, foraPelaPesquisa, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
 import type { CandidatoFrivo, LinhaBanco } from "@/lib/financeiro/conciliacao";
 
@@ -65,6 +65,37 @@ describe("Revisar valores", () => {
   it("com uma conta só, a diferença já vem preenchida", () => {
     expect(revisaoInicial(linha(105), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, juros: 5 });
     expect(revisaoInicial(linha(90), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, parcial: 90 });
+  });
+  it("o boleto creditado líquido abre na tarifa; faltando centavos, no desconto", () => {
+    const tarifa = { ...REVISAO_VAZIA, tarifa: 2 };
+    expect(revisaoInicial(linha(98, { descricao: "LIQ COBRANCA FARMACIA" }), [cand({})])["cr:c1"]).toEqual(tarifa);
+    expect(revisaoInicial(linha(98), [cand({ boletoEmitidoContaId: "c1" })])["cr:c1"]).toEqual(tarifa);
+    expect(revisaoInicial(linha(98), [cand({ chave: "r:1", origem: "RECEBIMENTO" })])).toEqual({ "r:1": tarifa });
+    expect(revisaoInicial(linha(99.98), [cand({})])["cr:c1"]).toEqual({ ...REVISAO_VAZIA, desconto: 0.02 });
+    expect(revisaoInicial(linha(-98, { descricao: "PAG BOLETO" }), [cand({ chave: "cp:1", origem: "PAGAR_ABERTA", tipo: "SAIDA" })])["cp:1"]).toEqual({ ...REVISAO_VAZIA, parcial: 98 });
+  });
+  it("as formas de lançar a diferença: cada uma fecha a conta sozinha", () => {
+    const campos = (l: LinhaBanco, e: CandidatoFrivo[]) => {
+      const f = formasDaDiferenca(l, e);
+      for (const x of f) { expect(contaDaRevisao(l, e, x.revisoes)).toMatchObject({ diferenca: 0, fecha: true }); expect(formaEscolhida(f, x.revisoes)).toBe(x.campo); }
+      return f.map((x) => x.campo);
+    };
+    const recebido = cand({ chave: "r:1", origem: "RECEBIMENTO" }), aPagar = cand({ chave: "cp:1", origem: "PAGAR_ABERTA", tipo: "SAIDA" });
+    expect(campos(linha(98), [cand({})])).toEqual(["tarifa", "desconto", "parcial"]);
+    expect(campos(linha(98), [cand({ boletoEmitidoContaId: "c1" })])).toEqual(["tarifa", "desconto"]);
+    expect(campos(linha(105), [cand({})])).toEqual(["juros", "multa"]);
+    expect(campos(linha(98), [recebido])).toEqual(["tarifa"]);
+    expect(campos(linha(98), [{ ...recebido, tarifa: 1 }])).toEqual([]);
+    expect(campos(linha(105), [recebido])).toEqual([]);
+    expect(campos(linha(-98), [aPagar])).toEqual(["desconto", "parcial"]);
+    expect(campos(linha(100), [cand({})])).toEqual([]);
+    expect(formaEscolhida(formasDaDiferenca(linha(98), [cand({})]), { "cr:c1": { ...REVISAO_VAZIA, tarifa: 1, desconto: 1 } })).toBeNull();
+  });
+  it("um crédito de vários boletos divide a tarifa por igual, no centavo", () => {
+    const tres = [cand({}), cand({ chave: "cr:c2" }), cand({ chave: "r:3", origem: "RECEBIMENTO" })];
+    const [f] = formasDaDiferenca(linha(292.99), tres);
+    expect(tres.map((c) => f.revisoes[c.chave].tarifa)).toEqual([2.34, 2.34, 2.33]);
+    expect(formasDaDiferenca(linha(1), [cand({ valor: 2 }), cand({ chave: "cr:c2", valor: 200 })])).toEqual([]);
   });
 });
 
