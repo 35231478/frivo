@@ -37,17 +37,17 @@ interface Def {
   leva?: (r: Linha, tx: Tx) => Promise<string | null>;
 }
 
-const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
-
-/** A compra tem recebimento sem NF valendo (nada disso muda se já foi devolvido) */
-const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
-  recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
-
 /** A OS gerada pelo orçamento tem duas ligações com ele, e a fatura uma por item: na tela, uma OS e uma fatura */
 const USOS_DO_ORCAMENTO: readonly ConsultaVinculo[] = [
   { modelo: "OrdemServico", where: (id) => ({ orcamentoOrigemId: id, orcamentos: { none: { orcamentoId: id } } }) },
   { modelo: "Medicao", where: (id) => ({ itens: { some: { orcamentoId: id } } }) },
 ];
+
+const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
+
+/** A compra tem recebimento sem NF valendo (nada disso muda se já foi devolvido) */
+const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
+  recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
 
 const DEFS: Record<TipoExcluivel, Def> = {
   contrato: {
