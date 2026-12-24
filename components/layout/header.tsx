@@ -236,8 +236,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   for (const seg of segs) {
     acc += "/" + seg;
     const label =
-      // Uma página com dois relatórios (recebimentos e pagamentos): o nome do que está aberto vem dela
-      (seg === "baixas" ? nomes.get(seg) : undefined) ??
+      // Uma página com vários relatórios (recebimentos e pagamentos, as compras, o estoque, os montados): o nome do que está aberto vem dela
+      (RELATORIOS_NA_PAGINA.has(seg) ? nomes.get(seg) : undefined) ??
       ROTULOS_ROTA[seg] ??
       // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
       (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
@@ -249,6 +249,9 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   if (itens.length && ROTULOS_TELA[acc]) itens[itens.length - 1].label = ROTULOS_TELA[acc];
   return itens;
 }
+
+/** As páginas de relatório que abrem mais de um relatório pelo endereço */
+const RELATORIOS_NA_PAGINA: ReadonlySet<string> = new Set(["baixas", "compras-categorias", "giro-abc", "consulta"]);
 
 export function Header({ session, avatarUrl, frivoIA = false, planoAparece = false }: HeaderProps) {
   const usuario = session.user;
