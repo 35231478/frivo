@@ -7,7 +7,7 @@
 - **132 corrigidas, já no master**, e mais 31 em PR.
 - **Nenhuma por corrigir.**
 - 2 esperam um print do Field.
-- As outras 43 ficam como estão: 42 por decisão ou regra já adotada (93, 115 e 196 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
+- As outras 43 ficam como estão: 42 por decisão ou regra já adotada (93 e 115 ficam para depois da virada; a 196, Recorrências, espera o Edione) e 1 sem solução gratuita (imagem de satélite).
 
 | Situação | Linhas |
 |---|---:|
