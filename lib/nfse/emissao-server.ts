@@ -28,6 +28,7 @@ import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss }
 import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
+import { clienteRetem } from "@/lib/financeiro/regra-retencao";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
@@ -163,7 +164,8 @@ type ServicoDoItem = NonNullable<ItemEmissao["servico"]>;
 function issDaFatura(c: Carga, retencoes: Detalhamento, k: number, s: ServicoDoItem): ServicoDoItem {
   const linha = retencoes.linhas.find((l) => l.chave === "iss");
   const mudadaAMao = c.medicao.contasReceber.some((cr) => cr.eventos.length > 0);
-  if (!linha?.porItem && !mudadaAMao) return s;
+  // Pessoa física e estrangeiro não retêm (lib/financeiro/regra-retencao): a marca do serviço não vale, só a fatura
+  if (!linha?.porItem && !mudadaAMao && clienteRetem(c.medicao.cliente)) return s;
   const aliquota = linha?.porItem ? linha.porItem[k]?.aliquota ?? null : linha?.aliquota ?? null;
   return { ...s, issRetido: aliquota != null, aliquotaISS: aliquota ?? s.aliquotaISS };
 }

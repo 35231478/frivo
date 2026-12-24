@@ -57,7 +57,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, tipoFaturamento: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },

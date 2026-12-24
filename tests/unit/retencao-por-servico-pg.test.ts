@@ -37,10 +37,10 @@ describe.skipIf(!URL_PG)("cada serviço com a sua retenção, da venda ao relat�
   let prisma: any, n = 0;
   const servicos = [["sManu", 850.33], ["sInst", 420.17], ["sObra", 2000]] as const;
 
-  async function vender(itens: readonly (readonly [string, number])[] = servicos) {
+  async function vender(itens: readonly (readonly [string, number])[] = servicos, clienteId = "c1") {
     const total = itens.reduce((s, [, v]) => s + cent(v), 0) / 100;
     const orc = await prisma.orcamento.create({ data: {
-      empresaId: "e1", codigo: `ORC-${++n}`, nome: "Venda", clienteId: "c1", criadoPorId: "uA", status: "APROVADO", tokenPublico: `tok-${n}`, issAliquota: 0, totalGeral: total, totalServicos: total,
+      empresaId: "e1", codigo: `ORC-${++n}`, nome: "Venda", clienteId, criadoPorId: "uA", status: "APROVADO", tokenPublico: `tok-${n}`, issAliquota: 0, totalGeral: total, totalServicos: total,
       servicos: { create: itens.map(([servicoId, v], ordem) => ({ servicoId, descricao: servicoId, quantidade: 1, valorUnitario: v, valorTotal: v, ordem })) },
     } });
     const r = await chamar("orcamentos/[id]/faturar", "POST", orc.id);
@@ -75,6 +75,10 @@ describe.skipIf(!URL_PG)("cada serviço com a sua retenção, da venda ao relat�
     await prisma.cliente.create({ data: {
       id: "c1", empresaId: "e1", nome: "Prefeitura Exemplo", cpfCnpj: "11.222.333/0001-81", email: "fin@exemplo.com", diaFaturamento: 10,
       endereco: "Rua das Flores", numero: "10", bairro: "Centro", cidade: "Senador Canedo", estado: "GO", cep: "75250-000",
+    } });
+    await prisma.cliente.create({ data: {
+      id: "cPF", empresaId: "e1", nome: "Joana Exemplo", tipoPessoa: "FISICA", cpfCnpj: "111.444.777-35", email: "joana@exemplo.com", diaFaturamento: 10,
+      endereco: "Rua das Flores", numero: "12", bairro: "Centro", cidade: "Senador Canedo", estado: "GO", cep: "75250-000",
     } });
     await prisma.servico.createMany({ data: [
       { id: "sManu", empresaId: "e1", nome: "Manutenção", codigo: "MANU01", codigoLc116: "14.01", issRetido: true, aliquotaISS: 5, retIr: true, aliquotaIR: 1.5 },
@@ -138,5 +142,15 @@ describe.skipIf(!URL_PG)("cada serviço com a sua retenção, da venda ao relat�
     expect(editada.status).toBe(200);
     m = await fatura(id);
     expect([Number(m.valorRetencoes), m.itens.map((i: any) => Number(i.aliquotaISS))]).toEqual([160, [5, 3]]);
+  });
+
+  it("pessoa física não retém: a fatura, a conta e a nota saem cheias, mesmo com o serviço marcado; à mão, a nota segue a fatura", async () => {
+    const id = await vender(servicos, "cPF");
+    const m = await fatura(id);
+    expect([Number(m.valorRetencoes), Number(m.contasReceber[0].valor)]).toEqual([0, 3270.5]);
+    const srv = await import("@/lib/nfse/emissao-server");
+    expect((await srv.previaEmissao("e1", id)).grupos.map((g: any) => [g.aliquota, g.retido, g.retencoes.length])).toEqual([[5, false, 0], [3, false, 0], [2, false, 0]]);
+    expect(await chamar("medicoes/[id]/retencoes", "PUT", id, { iss: 5 })).toMatchObject({ status: 200, json: { total: 163.53 } });
+    expect((await srv.previaEmissao("e1", id)).grupos.every((g: any) => g.retido)).toBe(true);
   });
 });

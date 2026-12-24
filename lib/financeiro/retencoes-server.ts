@@ -53,12 +53,15 @@ export async function retencoesHerdadas(
     servicosDasLinhas(empresaId, m.linhas, ctx, memo),
     lembrar(memo, chaveDoRegime(empresaId, ctx.clienteId), () => clienteDoRegime(empresaId, ctx.clienteId)),
   ]);
+  const regime = regimeDoCliente(cliente);
   const itens = m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicos[k] }));
   const doServico = retencoesDosServicos(itens, issPadrao);
   const base = baseRetencoes({ valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas });
   // 17/12, item 3: a regra automática da empresa pelo regime do cliente; o "reter" do serviço vale por cima
-  const { automaticas } = sugestaoComRegra(doServico, base, regimeDoCliente(cliente), lerRegra(regraRetencao));
+  const { automaticas } = sugestaoComRegra(doServico, base, regime, lerRegra(regraRetencao));
   const fatura = { valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas };
+  // Pessoa física e estrangeiro não retêm: a marca do serviço vale para os clientes empresa
+  if (regime === "NAO_RETEM") return montarRetencoes(fatura, itens.map(() => ({})));
   const r = montarRetencoes(fatura, comRegraAutomatica(retencaoDeCadaServico(itens, issPadrao), automaticas), servicos.map(notaDoServico));
   if (r.detalhe.liquido < 0 || motivoRetencaoInvalida(base, {}) || r.detalhe.linhas.some((l) => l.aliquota > 100)) return montarRetencoes(fatura, itens.map(() => ({})));
   return r;
@@ -120,11 +123,11 @@ async function regraDoContratoNovo(empresaId: string, local: { clienteId?: strin
 const chaveDoRegime = (empresaId: string, clienteId: string) => `regimeCliente:${empresaId}:${clienteId}`;
 
 /** Quem já tem o cliente lido (da empresa) deixa o regime dele na memória: o mesmo que clienteDoRegime leria */
-export function lembrarRegimeDoCliente(memo: MemoLeituras, empresaId: string, c: { id: string; empresaId: string; optanteSimples: boolean | null; orgaoPublico: boolean }) {
+export function lembrarRegimeDoCliente(memo: MemoLeituras, empresaId: string, c: { id: string; empresaId: string; tipoPessoa: string; optanteSimples: boolean | null; orgaoPublico: boolean }) {
   if (c.empresaId !== empresaId) return;
-  memo.set(chaveDoRegime(empresaId, c.id), Promise.resolve({ optanteSimples: c.optanteSimples, orgaoPublico: c.orgaoPublico }));
+  memo.set(chaveDoRegime(empresaId, c.id), Promise.resolve({ tipoPessoa: c.tipoPessoa, optanteSimples: c.optanteSimples, orgaoPublico: c.orgaoPublico }));
 }
 
 export async function clienteDoRegime(empresaId: string, clienteId: string) {
-  return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { optanteSimples: true, orgaoPublico: true } });
+  return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tipoPessoa: true, optanteSimples: true, orgaoPublico: true } });
 }
