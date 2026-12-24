@@ -20,6 +20,7 @@ import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situ
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
+import { CaixasEscolhas } from "@/components/listagem/filtro-escolhas";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -260,18 +261,7 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
       etiqueta: () => `Tipo: ${f.tipos.map((t) => rotuloDe(opcoes.tipos, t)).join(", ")}`,
-      render: () => (
-        <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto" data-multiselect="Tipo">
-          {opcoes.tipos.map((o) => (
-            <label key={o.value} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-surface-alt cursor-pointer text-sm">
-              <input type="checkbox" className="accent-primary-600" checked={f.tipos.includes(o.value)}
-                onChange={() => navegar({ tipos: (f.tipos.includes(o.value) ? f.tipos.filter((t) => t !== o.value) : [...f.tipos, o.value]).join(",") || null })} />
-              <TipoIcone tipo={o.value} tamanho="sm" className="w-6 h-6" />
-              <span className="truncate">{o.label}</span>
-            </label>
-          ))}
-        </div>
-      ),
+      render: () => <CaixasEscolhas rotulo="Tipo" opcoes={opcoes.tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} icone={(v) => <TipoIcone tipo={v} tamanho="sm" className="w-6 h-6" />} />,
     },
     {
       id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,

@@ -1,7 +1,6 @@
 "use client";
 
 import { Dica } from "@/components/ui/dica";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FileSpreadsheet } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
@@ -20,6 +19,7 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/l
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { SelectFiltro } from "@/components/listagem/listagem-ui";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
@@ -74,7 +74,7 @@ export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, cola
                 <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
                   {viagens.map((v) => (
                     <li key={v.id}>
-                      <Link prefetch={false} href={`/ordens/${v.osId}`} className="block px-4 py-3" data-cartao={v.id}>
+                      <LinkSePode prefetch={false} href={`/ordens/${v.osId}`} className="block px-4 py-3" data-cartao={v.id}>
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="font-semibold text-ink truncate">{v.veiculo ?? "Sem veículo"}</span>
                           <span className="text-xs text-ink-muted tabular-nums shrink-0">{formatarData(v.saida)}</span>
@@ -83,7 +83,7 @@ export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, cola
                         <span className="block text-xs text-ink-muted">
                           {[v.tecnico, `${horaBR(v.saida)} às ${v.chegada ? horaBR(v.chegada) : "—"}`, v.minutos !== null ? textoDuracao(v.minutos) : null].filter(Boolean).join(" · ")}
                         </span>
-                      </Link>
+                      </LinkSePode>
                     </li>
                   ))}
                 </ul>
@@ -104,7 +104,7 @@ export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, cola
                     celulas: {
                       veiculo: v.veiculo ? <span className={cn(PLANILHA.nome, "truncate")}>{v.veiculo}</span> : <span className="text-ink-subtle">Sem veículo</span>,
                       tecnico: v.tecnico ? <span className={PLANILHA.apagado}>{v.tecnico}</span> : <Traco />,
-                      os: <Link prefetch={false} href={`/ordens/${v.osId}`} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")}>{v.os}</Link>,
+                      os: <LinkSePode prefetch={false} href={`/ordens/${v.osId}`} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")}>{v.os}</LinkSePode>,
                       cliente: <span className={PLANILHA.apagado}>{v.cliente}</span>,
                       destino: v.destino ? <span className={PLANILHA.apagado}>{v.destino}</span> : <Traco />,
                       data: <span className={PLANILHA.data}>{formatarData(v.saida)}</span>,

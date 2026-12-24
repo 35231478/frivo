@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, PackageMinus, PackageOpen, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, PackageMinus, PackageOpen, Plus, Undo2, X } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
@@ -137,13 +137,15 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
   }
 
   const semConsumo = resumo.consumoPendente;
+  // O bloco recolhido já se chama "Materiais da OS": aqui, o que esta parte faz
+  const tituloDoBloco = temEstoque ? "Separação e consumo" : "Consumo";
 
   return (
     <section data-os-separacao data-situacao-separacao={resumo.situacao} data-prestacao-pendente={resumo.prestacaoPendente ? "true" : undefined} data-consumo-pendente={semConsumo || undefined} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-2">
-          <PackageOpen className="w-4 h-4 text-primary-600" /> Material da OS
-          <Dica rotulo="Material da OS" texto={temEstoque ? AJUDA_COM_ESTOQUE : AJUDA_SEM_ESTOQUE} />
+          <PackageOpen className="w-4 h-4 text-primary-600" /> {tituloDoBloco}
+          <Dica rotulo={tituloDoBloco} texto={temEstoque ? AJUDA_COM_ESTOQUE : AJUDA_SEM_ESTOQUE} />
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           {temEstoque && (
@@ -196,7 +198,8 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
       {temEstoque && <ProdutosForaSeparacao produtos={produtosFora} onIrComercial={onIrComercial} />}
 
       {materiais.length === 0 ? (
-        <PrimeiraVez compacto frase="Nenhum material nos itens desta OS." texto="Nada a separar." data-sem-materiais />
+        <PrimeiraVez compacto frase="Nenhum material nos itens desta OS." texto={cancelada || finalizada ? undefined : "O material entra pela aba Produtos ou pela composição do serviço."} data-sem-materiais
+          acao={onIrComercial && !cancelada && !finalizada ? <Button size="sm" variant="outline" onClick={onIrComercial} data-acao="ir-produtos"><Plus className="w-4 h-4" /> Registrar uso do produto</Button> : undefined} />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-separacao>
           {materiais.map((m) => {
@@ -209,7 +212,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
               <li key={m.id} data-material-estado={m.id} data-situacao-material={sit} data-pendente-devolucao={sobra > 0 ? sobra : undefined} className={cn("px-3 py-2 text-sm sm:flex sm:flex-wrap sm:items-center sm:gap-3", aMais && "bg-atencao-claro/40")}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink truncate">{m.descricao}</p>
-                  <p className="text-xs text-ink-subtle truncate">{origemDoMaterial(m.item, m.kitNome)}</p>
+                  {origemDoMaterial(m.item, m.kitNome, m.descricao) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m.item, m.kitNome, m.descricao)}</p>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 shrink-0">
                   {temEstoque ? (
@@ -233,7 +236,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
                     </label>
                   ) : (
                     <>
-                      {sit === "consumido" && (
+                      {(sit === "consumido" || (sit === "devolvido" && m.consumoInformado)) && (
                         <span className="tabular-nums text-ink" data-consumido>
                           <span className="text-[10px] uppercase text-ink-subtle mr-1">Consumido</span>{" "}
                           {formatarQtd(m.quantidadeConsumida ?? 0)} {m.unidade}

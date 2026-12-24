@@ -264,6 +264,7 @@ describe("documento do PMOC: planejamento das atividades", () => {
     const m = montarDocumento(dados());
     expect(m.planejamento).toEqual([{
       tipo: "Split", equipamentos: 2,
+      servicos: ["Manutenção Preventiva (mensal)", "Limpeza Química (semestral)"],
       atividades: ["Limpar os filtros de ar", "Verificar o dreno e a bandeja de condensado", "Medir a corrente do compressor"],
       formularios: [{ servico: "Limpeza Química", nome: "Laudo de limpeza química", campos: ["Produto utilizado", "Diluição"] }], // o de outro serviço não entra
     }]);
@@ -435,5 +436,62 @@ describe("RNP e UF do responsável técnico no documento do PMOC (17/12)", () =>
     // Plano sem RT ligado (nome digitado à mão): só o registro gravado, como antes
     const sem = montarDocumento(dados());
     expect(linhasAssinaturaRt(sem)[1]).toBe("Responsável Técnico · CREA 5012345-D/SP");
+  });
+});
+
+describe("Portaria 3.523, Anexo I: proprietário, periodicidade e registro das execuções", () => {
+  const os = (id: string, numero: string, dataAgendada: string, equipamentoIds: string[], extra: Record<string, unknown> = {}) =>
+    ({ id, numero, status: "CONCLUIDA", atividadeId: `a-${id}`, atividadeStatus: "CONCLUIDA", dataAgendada, equipamentoIds, feitos: equipamentoIds, ...extra });
+  const x = (periodo: string, equipamentoId: string, o: ReturnType<typeof os>) => ({ id: `${periodo}-${equipamentoId}`, cronogramaId: "iLeve", equipamentoId, periodo, dataPrevista: `${periodo}-25T15:00:00.000Z`, os: o });
+  function comExecucoes() {
+    const d = dados();
+    const nov = os("nov", "OS-9", "2026-11-25T15:00:00.000Z", ["q1", "q2"]), dez = os("dez", "OS-10", "2026-12-25T15:00:00.000Z", ["q1"]), jan = os("jan", "OS-11", "2027-01-25T15:00:00.000Z", ["q1"]);
+    d.estado.execucoes = [x("2026-11", "q1", nov), x("2026-11", "q2", nov), x("2026-12", "q1", dez), x("2027-01", "q1", jan), x("2027-02", "q1", os("fev", "OS-12", "2027-02-25T15:00:00.000Z", ["q1"], { status: "AGENDADA", atividadeStatus: "AGENDADA", feitos: [] }))] as any;
+    d.geradoEm = new Date("2027-03-15T15:00:00.000Z");
+    d.linksOs = { nov: "https://app.exemplo/relatorio/os/tok_nov" };
+    d.atendimentos = [
+      { osId: "nov", equipamentoId: "q1", feitoEm: "2026-11-30T18:00:00.000Z", tecnico: "Bruno" }, { osId: "nov", equipamentoId: "q2", feitoEm: "2026-12-02T01:30:00.000Z", tecnico: "Ana" }, // 01/12 às 22h30 em Brasília
+      { osId: "dez", equipamentoId: "q1", feitoEm: "2026-12-28T18:00:00.000Z", tecnico: "Bruno" },
+    ];
+    d.aprovacoes = [{ mes: "2026-11", rtNome: "Eng. Rita", em: "2026-12-05", alterada: false }, { mes: "2026-12", rtNome: "Eng. Rita", em: "2027-01-04", alterada: true }];
+    return d;
+  }
+
+  it("uma linha por OS realizada: a data do atendimento, os técnicos e a aprovação do mês; a aberta não entra", async () => {
+    const m = montarDocumento(comExecucoes());
+    expect(m.cumprimento!.execucoes).toEqual([
+      { mes: "nov/26", data: "30/11 a 01/12/2026", os: "OS-9", osHref: "https://app.exemplo/relatorio/os/tok_nov", servico: "Manutenção Preventiva", equipamentos: 2, executadoPor: "Ana, Bruno", aprovadoPor: "Eng. Rita, 05/12/2026" },
+      { mes: "dez/26", data: "28/12/2026", os: "OS-10", osHref: null, servico: "Manutenção Preventiva", equipamentos: 1, executadoPor: "Bruno", aprovadoPor: "Alterado depois da aprovação de 04/01/2027" },
+      { mes: "jan/27", data: "25/01/2027", os: "OS-11", osHref: null, servico: "Manutenção Preventiva", equipamentos: 1, executadoPor: "—", aprovadoPor: "—" }, // sem atendimento registrado: a data da agenda
+    ]);
+    const texto = await textoDoPdf((await gerarPdfDocumento(m)).bytes);
+    for (const t of ["Registro das execuções", "Executado por", "Aprovado por", "Ana, Bruno"]) expect(texto).toContain(t);
+  });
+
+  it("sem execução realizada, sem a tabela", async () => {
+    const d = comExecucoes(); d.estado.execucoes = d.estado.execucoes.slice(-1);
+    const m = montarDocumento(d);
+    expect(m.cumprimento!.execucoes).toEqual([]);
+    expect(await textoDoPdf((await gerarPdfDocumento(m)).bytes)).not.toContain("Registro das execuções");
+  });
+
+  it("a periodicidade de cada tipo é a dos itens do cronograma que valem para ele", async () => {
+    const m = montarDocumento(dados({ itens0: [LEVE, { ...QUIMICA, tipoEquipamentoId: "teChiller" }], equipamentos: [equip("q1"), equip("q2", { tipoEquipamentoId: "teChiller", tipo: "CHILLER", tipoNome: "Chiller" })] }));
+    expect(m.planejamento.map((p) => [p.tipo, p.servicos])).toEqual([["Chiller", ["Manutenção Preventiva (mensal)", "Limpeza Química (semestral)"]], ["Split", ["Manutenção Preventiva (mensal)"]]]);
+    expect(await textoDoPdf((await gerarPdfDocumento(m)).bytes)).toContain("Periodicidade: Manutenção Preventiva (mensal).");
+  });
+
+  it("o endereço do cliente só quando não é o do local; contato e telefone só quando há", () => {
+    const antes = montarDocumento(dados());
+    for (const r of ["Endereço do cliente", "Contato do cliente", "Telefone do local"]) expect(campo(antes, r), r).toBeUndefined();
+    const d = dados(); d.unidade = { ...d.unidade, telefone: "(11) 3000-0003" };
+    d.cliente = { ...d.cliente, endereco: enderecoDoc(d.unidade), contato: "(11) 3000-0002 · contato@santaclara.exemplo" };
+    const m = montarDocumento(d);
+    expect(campo(m, "Endereço do cliente")).toBeUndefined();
+    expect(campo(m, "Contato do cliente")).toBe("(11) 3000-0002 · contato@santaclara.exemplo");
+    expect(campo(m, "Telefone do local")).toBe("(11) 3000-0003");
+    expect(campo(montarDocumento({ ...d, cliente: { ...d.cliente, endereco: "Rua Central, 10" } }), "Endereço do cliente")).toBe("Rua Central, 10");
+    const dois = montarDocumento({ ...d, locais: [d.unidade, { ...d.unidade, nome: "Anexo", telefone: null }, { ...d.unidade, nome: "Filial", telefone: "(11) 3000-0004" }] });
+    expect(campo(dois, "Telefones dos locais")).toBe("Matriz: (11) 3000-0003\nFilial: (11) 3000-0004");
   });
 });

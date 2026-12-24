@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
+  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -41,6 +41,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
+import { PmocProrrogar } from "@/components/pmoc/pmoc-prorrogar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
@@ -50,7 +51,7 @@ import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-a
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
-import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -278,7 +279,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
-  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "inativar" | null>(null);
+  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "inativar" | null>(null);
 
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
@@ -439,6 +440,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
                     <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
                   )}
+                  {!somenteLeitura && pmoc.ativo && pmoc.status === "PUBLICADO" && (
+                    <ItemMenu id="prorrogar" icone={CalendarPlus} onClick={() => { fechar(); setAcaoMenu("prorrogar"); }}>Prorrogar</ItemMenu>
+                  )}
                   {pode("pmoc", "criar") && (
                     <>
                       <SeparadorMenu />
@@ -461,12 +465,21 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             </MenuAcoes>
             {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "prorrogar" && (
+              <PmocProrrogar pmocId={pmoc.id} dataExpiracao={dataISO(pmoc.dataExpiracao)!} onFechar={() => setAcaoMenu(null)}
+                onProrrogado={(nova) => {
+                  setPmoc((p) => (p ? { ...p, dataExpiracao: nova } : p)); set("dataExpiracao", nova);
+                  setAcaoMenu(null); setCiente(null); setHistoricoVersao((v) => v + 1); router.refresh();
+                }} />
+            )}
             {acaoMenu === "inativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
                 ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => {
-                  setPmoc((p) => (p ? { ...p, ativo } : p)); setAcaoMenu(null); router.refresh();
-                  if (!ativo) setFuturas({ contexto: "inativado" }); // B2: as OS futuras que sobraram
+                  setPmoc((p) => (p ? { ...p, ativo } : p)); setAcaoMenu(null);
+                  // B2: as OS futuras que sobraram. A página só relê depois dessa pergunta: reler troca o editor inteiro
+                  // (a `key` leva o ativo) e a pergunta sumia antes de aparecer
+                  if (ativo) router.refresh(); else setFuturas({ contexto: "inativado" });
                 }} />
             )}
           </div>
@@ -730,7 +743,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {pmoc && futuras && (
         <PmocCancelarFuturas pmocId={pmoc.id} nomePlano={pmoc.nome} contexto={futuras.contexto} apos={futuras.apos}
-          onFechar={(n) => { setFuturas(null); if (n) { setHistoricoVersao((v) => v + 1); router.refresh(); } }} />
+          onFechar={(n) => { const inativou = futuras.contexto === "inativado"; setFuturas(null); if (n) setHistoricoVersao((v) => v + 1); if (n || inativou) router.refresh(); }} />
       )}
     </div>
     </ErrosDoFormulario>

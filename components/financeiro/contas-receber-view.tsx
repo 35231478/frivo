@@ -4,9 +4,11 @@ import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-
 import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
 import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { Tabs } from "@/components/ui/tabs";
+import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter } from "next/navigation";
@@ -261,16 +263,12 @@ function ContasReceberCorpo({
   const caixa = (c: ContaView) => <CheckboxSelecao id={c.id} rotulo={c.numero} data-escolher-conta={c.id} />;
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const totaisSelecao = useMemo(() => totaisReceber(selecionadas.map(naLista)), [selecionadas]);
-  const statusChips = useMemo(() => new Set(filtros.status.split(",").filter(Boolean)), [filtros.status]);
+  const { marcados: statusMarcados, alternar: toggleStatus } = useEscolhasNaHora(filtros.status, (status) => navegar({ status }));
+  const statusChips = new Set(statusMarcados);
   const card = filtros.card as CardKey | "";
   const centroPorId = useMemo(() => new Map(centros.map((c) => [c.id, c.nome])), [centros]);
 
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento)) })), [contas]);
-  function toggleStatus(chave: string) {
-    const s = new Set(statusChips);
-    s.has(chave) ? s.delete(chave) : s.add(chave);
-    navegar({ status: [...s].join(",") || null });
-  }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
     baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
@@ -760,7 +758,7 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
         {/* Ajustes do Faturar o mês (ponto 6): sem categoria, nada antes do cliente (o "—" ficava solto) */}
         {contaTemCategoria(c, categorias) && <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>}
         <span className="min-w-0 truncate text-[12px] text-ink-muted" title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome} data-cliente-conta>{c.clienteNome}</span>
-        {origem && <Link prefetch={false} href={origem.href} title={origem.rotulo} className="ml-auto shrink-0 max-w-[40%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</Link>}
+        {origem && <LinkSePode prefetch={false} href={origem.href} title={origem.rotulo} className="ml-auto shrink-0 max-w-[40%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</LinkSePode>}
         {/* "NF N", como o "Venda N / NF" das parcelas do Conta Azul (prova 22/12): abre a nota na central (sem o módulo
             fiscal, só o número). A central abre em todos os períodos, como o link do detalhe */}
         {nf && (comFiscal

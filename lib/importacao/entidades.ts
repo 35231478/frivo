@@ -33,8 +33,8 @@ import {
   OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
-import { anoBR, chaveHojeBR } from "@/lib/fuso";
-import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, type ContratoNoFrivo } from "@/lib/importacao/comparar";
+import { anoBR, chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, msgMudouNaPlanilha, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
@@ -1375,6 +1375,17 @@ export const AVISO_CONTRATO_SUSPENSO =
   "Nada é cobrado nem agendado até alguém revisar o contrato e ativá-lo pela tela.";
 const chaveNumeroContrato = (t: string) => `num:${t.trim().toUpperCase()}`;
 
+/** Situação do contrato nas três opções da planilha (o "ativo" entra Suspenso ao importar) */
+export function situacaoContratoImportacao(status: string): string {
+  if (status === "CANCELADO") return "Cancelado";
+  if (status === "ENCERRADO" || status === "VENCIDO") return "Encerrado";
+  return "Ativo";
+}
+const rotuloOpcao = (opcoes: OpcaoRef[], v: unknown) => opcoes.find((o) => o.valor === v)?.rotulo ?? (v == null ? "" : String(v));
+/** Data gravada → "dd/mm/aaaa", o formato que a planilha lê */
+const diaExportado = (v: unknown) => (v instanceof Date ? chaveDiaCivil(v).split("-").reverse().join("/") : "");
+const valorExportado = (v: unknown) => (v == null ? "" : Number(v).toFixed(2).replace(".", ","));
+
 const contratos: DefImportacao = {
   entidade: "contratos", singular: "contrato", plural: "contratos", chaveDescricao: "número do contrato",
   soCadastra: "A planilha só cadastra contratos novos. O que já existe (mesmo número) fica de fora se está igual; se mudou, a prévia diz o quê, e a alteração se faz na tela do contrato.",
@@ -1397,8 +1408,16 @@ const contratos: DefImportacao = {
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART do contrato", exemplo: "", apelidos: ["art"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
   ],
-  exportar: () => ({}),
-  validar(v, ctx) {
+  exportar: (c) => ({
+    numero: txt(c.numero), cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente as { cpfCnpj?: string; nome?: string }), tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo),
+    situacao: situacaoContratoImportacao(String(c.status)), data_inicio: diaExportado(c.dataInicio), data_fim: diaExportado(c.dataFim), valor_mensal: valorExportado(c.valorMensal),
+    periodicidade: rotuloPeriodicidade(c as unknown as Parameters<typeof rotuloPeriodicidade>[0]), dia_vencimento: txt(c.diaVencimento), dia_geracao: txt(c.diaFaturamento),
+    servico: txt((c.servico as { nome?: string } | null)?.nome), forma_pagamento: rotuloOpcao(OPCOES_FORMA_RECEITA, c.formaPagamento),
+    unidades: ((c.unidades ?? []) as { unidade: { nome: string } }[]).map((u) => u.unidade.nome).join("; "),
+    descricao_servicos: txt(c.descricaoServicos), art_numero: txt(c.artNumero), observacoes: txt(c.observacoes),
+  }),
+  chaveExportada: (v) => { const n = texto(v.numero); return n ? chaveNumeroContrato(n) : undefined; },
+  validar(v, ctx, _atual, mudou) {
     const erros: string[] = [];
     const numeroTxt = texto(v.numero);
     const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
@@ -1437,19 +1456,29 @@ const contratos: DefImportacao = {
     if (clienteId) {
       for (const n of nomes) {
         const u = ctx.mapas?.unidades?.get(`${clienteId}|${chaveNome(n)}`);
-        if (u) { if (!unidadeIds.includes(u)) unidadeIds.push(u); } else erros.push(`unidades: “${n}” não é uma unidade ativa deste cliente.`);
+        if (u) { if (!unidadeIds.includes(u)) unidadeIds.push(u); }
+        // Linha exportada com um local inativado depois: não é erro da planilha
+        else if (!mudou || mudou.includes("unidades")) erros.push(`unidades: “${n}” não é uma unidade ativa deste cliente.`);
       }
       if (!nomes.length) { const pr = ctx.mapas?.unidades?.get(`${clienteId}|*principal`); if (pr) unidadeIds.push(pr); }
     }
     const descricao = livre(v.descricao_servicos);
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
     if (noFrivo && !erros.length) {
-      const ds = diferencasDoContrato(JSON.parse(noFrivo) as ContratoNoFrivo, {
+      const f = JSON.parse(noFrivo) as ContratoNoFrivo;
+      const ds = diferencasDoContrato(f, {
         clienteId, tipo: tipo.valor, situacao: situacao.valor, repeticao: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
       }, {
         tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: rotuloPeriodicidade,
         situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
       });
+      // Texto, locais, serviço e dias também contam: a mudança não some calada
+      // As colunas já comparadas pelo valor não contam pela escrita ("Manutenção preventiva" é a mesma opção)
+      const mesmoValor = new Set(["numero", "cnpj_cpf", "tipo", "situacao", "data_inicio", "data_fim", "valor_mensal", "periodicidade", "dia_vencimento",
+        ...(forma.valor === f.formaPagamento ? ["forma_pagamento"] : []), ...(servico.valor === f.servicoId ? ["servico"] : []),
+        ...(unidadeIds.length === nomes.length && unidadeIds.length === f.unidadeIds?.length && unidadeIds.every((u) => f.unidadeIds!.includes(u)) ? ["unidades"] : [])]);
+      const outras = mudou?.filter((c) => !mesmoValor.has(c)) ?? [];
+      if (!ds.length && outras.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, outras, "do contrato")], rotulo };
       return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
     }
     if (erros.length) return { ok: false, erros, rotulo };
@@ -1479,7 +1508,7 @@ const contratos: DefImportacao = {
  */
 const pmocs: DefImportacao = {
   entidade: "pmocs", singular: "plano PMOC", plural: "planos PMOC", chaveDescricao: "nome do plano na unidade",
-  soCadastra: "A planilha só cadastra planos novos: o mesmo nome na mesma unidade vira erro na prévia. Para alterar um plano, use a tela do PMOC.",
+  soCadastra: "A planilha só cadastra planos novos. O que já existe (mesmo nome na mesma unidade) fica de fora se está igual; se mudou, vira erro na prévia, e a alteração se faz na tela do PMOC.",
   avisoPrevia: "Cada plano entra como RASCUNHO: não gera cronograma, OS nem aviso ao cliente até alguém revisar e publicar pela tela.",
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
@@ -1493,8 +1522,20 @@ const pmocs: DefImportacao = {
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART", exemplo: "", apelidos: ["art"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição do plano", exemplo: "", apelidos: ["observacoes", "obs"] },
   ],
-  exportar: () => ({}),
-  validar(v, ctx) {
+  exportar: (p) => {
+    const u = p.unidade as { nome?: string; principal?: boolean } | null;
+    return {
+      cnpj_cpf: chaveDoClienteNaPlanilha(p.cliente as { cpfCnpj?: string; nome?: string }), unidade: u?.principal ? "" : txt(u?.nome), nome: txt(p.nome),
+      data_inicio: diaExportado(p.dataInicio), data_expiracao: diaExportado(p.dataExpiracao),
+      equipamentos: ((p.equipamentos ?? []) as { equipamento: { numeroSerie: string | null } }[]).map((e) => e.equipamento.numeroSerie?.trim()).filter(Boolean).join("; "),
+      rt_nome: txt(p.rtNome), rt_crea: txt(p.rtCrea), art_numero: txt(p.artNumero), descricao: txt(p.descricao),
+    };
+  },
+  chaveExportada: (v) => {
+    const cliente = texto(v.cnpj_cpf), nome = texto(v.nome);
+    return cliente && nome ? [digitos(cliente).length >= 11 ? digitos(cliente) : chaveNome(cliente), chaveNome(texto(v.unidade) ?? ""), chaveNome(nome)].join("|") : undefined;
+  },
+  validar(v, ctx, _atual, mudou) {
     const erros: string[] = [];
     const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
     const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
@@ -1511,7 +1552,7 @@ const pmocs: DefImportacao = {
       if (!unidadeId) erros.push(unidadeTxt ? `unidade: “${unidadeTxt}” não é uma unidade ativa deste cliente.` : "unidade: o cliente não tem unidade Principal; informe a unidade.");
     }
     if (unidadeId && nome && ctx.existentes.has(`pmoc:${unidadeId}|${chaveNome(nome)}`))
-      erros.push(`nome: já existe um plano “${nome}” nesta unidade. A planilha só cadastra planos novos — para alterar, use a tela do PMOC.`);
+      erros.push(mudou?.length ? msgMudouNaPlanilha(`O plano “${nome}”`, mudou, "do PMOC") : `nome: já existe um plano “${nome}” nesta unidade. A planilha só cadastra planos novos — para alterar, use a tela do PMOC.`);
     const inicio = lerData(v.data_inicio, "data_inicio", erros);
     if (!texto(v.data_inicio)) erros.push("data_inicio: obrigatória.");
     const expiracaoInformada = lerData(v.data_expiracao, "data_expiracao", erros);
@@ -1824,6 +1865,10 @@ const categoriasFinanceiras: DefImportacao = {
     const rotulo = nome ?? "";
     if (tipoTxt && /^transfer/.test(chaveNome(tipoTxt)))
       return { ok: false, rotulo: rotulo || tipoTxt, erros: ["Transferência entre contas não é categoria no Frivo: use Transferir entre contas, no extrato."], fora: true };
+    // A categoria a classificar sai sem tipo na exportação: a linha intocada fica de fora e não barra as outras
+    const semTipo = (lado: string) => !!nome && !!ctx.mapas?.categoriasSemTipo?.has(ctx.existentes.get(`cat:${lado}|${chaveNome(nome)}`) ?? "");
+    if (!tipoTxt && (semTipo("RECEITA") || semTipo("DESPESA")))
+      return { ok: false, rotulo, erros: ["A classificar no Frivo: preencha o tipo (Receita ou Despesa) na planilha ou classifique em Financeiro › Categorias."], fora: true };
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > MAX_NOME_CATEGORIA) erros.push(`nome: no máximo ${MAX_NOME_CATEGORIA} caracteres.`);
     if (!tipoTxt) erros.push("tipo: obrigatório (Receita ou Despesa).");
@@ -1848,7 +1893,22 @@ const categoriasFinanceiras: DefImportacao = {
     if (!grupoTxt && tipo.valor && k && !ctx.existentes.has(`cat:${tipo.valor}|${k}`))
       avisos.push("Sem grupo: na DRE, a categoria aparece em Outras não operacionais. Preencha a coluna grupo ou organize em Financeiro › Categorias.");
     if (erros.length) return { ok: false, erros, rotulo };
-    return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId }, ...(avisos.length && { avisos }) };
+    const classificar = semTipo(tipo.valor!);
+    if (classificar) avisos.push(`Estava a classificar: passa a ser categoria de ${tipo.valor === "RECEITA" ? "receita" : "despesa"}.`);
+    return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId, ...(classificar && { classificar }) }, ...(avisos.length && { avisos }) };
+  },
+  // A mesma categoria a classificar nos dois lados: a planilha não decidiu
+  conferirPlanilha(linhas) {
+    const erros = new Map<number, string>();
+    const vista = new Map<string, number>();
+    for (const l of linhas) {
+      if (!l.dados?.classificar) continue;
+      const k = chaveNome(String(l.dados.nome));
+      const antes = vista.get(k);
+      if (antes) erros.set(l.linha, `tipo: a linha ${antes} já classifica “${l.dados.nome}” do outro lado. Deixe uma das duas.`);
+      else vista.set(k, l.linha);
+    }
+    return erros;
   },
 };
 
@@ -1866,15 +1926,22 @@ const centrosCusto: DefImportacao = {
     const nome = texto(v.nome);
     const rotulo = nome ?? "";
     const ativo = opcao(v.ativo, [...SIM_NAO, { valor: "sim", rotulo: "Ativo", aceitos: ["ativa"] }, { valor: "nao", rotulo: "Inativo", aceitos: ["inativa"] }], "ativo");
+    const noFrivo = nome ? ctx.existentes.get(`nome:${chaveNome(nome)}`) : undefined;
+    const inativo = !!noFrivo && !!ctx.mapas?.centrosInativos?.has(noFrivo);
+    if (ativo.valor === "nao" && noFrivo) return { ok: false, rotulo, fora: true, erros: [inativo ? "Já está inativo no Frivo: nada muda." : "A planilha não inativa. Para inativar, use a tela de Centros de custo."] };
     if (ativo.valor === "nao") return { ok: false, rotulo, erros: ["Inativo no sistema anterior: não entra. Se há lançamentos antigos com ele, mude para Sim e importe de novo."], fora: true };
     if (ativo.erro) erros.push(ativo.erro);
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > 120) erros.push("nome: no máximo 120 caracteres.");
     const codigo = texto(v.codigo);
     if (codigo && codigo.length > 20) erros.push("codigo: no máximo 20 caracteres.");
+    // O código é único: trocar o nome na planilha criaria outro centro com o mesmo código
+    const dono = codigo ? ctx.mapas?.centrosPorCodigo?.get(codigo) : undefined;
+    if (dono && dono !== chaveNome(nome ?? "")) erros.push(`codigo: “${codigo}” já é de outro centro de custo. O nome é a chave da planilha: para renomear, use a tela de Centros de custo.`);
     if (erros.length) return { ok: false, erros, rotulo };
-    void ctx;
-    return { ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`], dados: { nome, ...(codigo && { codigo }) } };
+    // O inativo com "Sim" escrito na linha volta a ficar ativo
+    const reativar = inativo && !!ativo.valor;
+    return { ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`], dados: { nome, ...(codigo && { codigo }), ...(reativar && { reativar }) }, ...(reativar && { avisos: ["Está inativo no Frivo: volta a ficar ativo."] }) };
   },
 };
 

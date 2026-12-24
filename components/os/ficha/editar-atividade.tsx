@@ -24,6 +24,7 @@ import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { SeletorExecucao, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
+import { EDICAO_COM_ALTERACOES, sairDaEdicao } from "@/components/os/ficha/edicao-aberta";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
@@ -43,13 +44,17 @@ const SITUACOES = [
 /** O horário que foge do previsto: a borda laranja nos campos e a orientação embaixo */
 const FORA_DO_PREVISTO = "[&_input]:border-atencao [&_p]:text-atencao-texto";
 
+type CampoHora = "agendamento" | "inicio" | "conclusao";
+const NOME_DA_HORA: Record<CampoHora, string> = { agendamento: "Agendamento", inicio: "Início", conclusao: "Conclusão" };
+const MSG_HORA_CURTA = "informe um horário válido (hh:mm).";
+
 const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString() : "");
 
 /** A trilha que fica no lugar das abas: "‹ Geral › Editar atividade" */
 export function TrilhaEditarAtividade({ onVoltar }: { onVoltar: () => void }) {
   return (
     <nav className="flex items-center gap-1.5 text-sm border-b border-surface-linha pb-3" aria-label="Caminho" data-trilha-editar-atividade>
-      <button type="button" onClick={onVoltar} className="inline-flex items-center gap-1 font-medium text-acento hover:underline" data-voltar-geral>
+      <button type="button" onClick={() => sairDaEdicao(onVoltar)} className="inline-flex items-center gap-1 font-medium text-acento hover:underline" data-voltar-geral>
         <ChevronLeft className="w-4 h-4" aria-hidden /> Geral
       </button>
       <ChevronRight className="w-3.5 h-3.5 text-ink-subtle" aria-hidden />
@@ -97,7 +102,10 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   const [inicialF] = useState(() => f);
   const [inicialExecucao] = useState(() => JSON.stringify(corpoExecucao(valorExecucaoDaAtividade(a))));
   const [maisCampos, setMaisCampos] = useState(false);
-  const [horaRuim, setHoraRuim] = useState<string | null>(null);
+  // Um problema por campo: acertar a hora de um não libera o outro que continua errado
+  const [horasRuins, setHorasRuins] = useState<Record<CampoHora, string | null>>({ agendamento: null, inicio: null, conclusao: null });
+  const problemaDe = (campo: CampoHora) => (p: string | null) => setHorasRuins((h) => (h[campo] === p ? h : { ...h, [campo]: p }));
+  const campoRuim = (Object.keys(NOME_DA_HORA) as CampoHora[]).find((c) => horasRuins[c]);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -118,6 +126,14 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   }
   const opcoesClassificacao = [...classificacoes, ...(a.classificacao && !classificacoes.some((c) => c.id === a.classificacao.id) ? [a.classificacao] : [])];
 
+  const alterada = JSON.stringify(f) !== JSON.stringify(inicialF) || JSON.stringify(corpoExecucao(execucao)) !== inicialExecucao;
+  useEffect(() => {
+    if (!alterada) return;
+    const fechando = (ev: BeforeUnloadEvent) => { ev.preventDefault(); ev.returnValue = ""; };
+    window.addEventListener("beforeunload", fechando);
+    return () => window.removeEventListener("beforeunload", fechando);
+  }, [alterada]);
+
   const iniciada = f.status === "EM_ANDAMENTO" || f.status === "CONCLUIDA";
   const concluida = f.status === "CONCLUIDA";
   const situacao = SITUACOES.find((s) => s.valor === f.status) ?? SITUACOES[0];
@@ -127,7 +143,9 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   async function salvar() {
     if (!f.titulo.trim()) { setMaisCampos(true); setErro("O título é obrigatório."); return; }
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
-    if (horaRuim) { setErro(horaRuim); return; }
+    if (campoRuim) { setErro(`${NOME_DA_HORA[campoRuim]}: ${MSG_HORA_CURTA}`); return; }
+    // Como no Field, a data é obrigatória: tirar a que existia faria a atividade sumir do app do colaborador
+    if (inicialF.dataAgendada && !f.dataAgendada) { setErro("Informe a data e a hora do agendamento."); return; }
     setSalvando(true); setErro("");
     try {
       // VO-40: só os campos que mudaram nesta tela. A equipe vai também quando o tipo de OS muda (a competência dos
@@ -157,7 +175,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   }
 
   return (
-    <>
+    <div {...(alterada ? { [EDICAO_COM_ALTERACOES]: "" } : {})}>
     <div className="os-editar-atividade" data-editar-atividade-pagina={a.id}>
       <Cartao titulo="Informações gerais" dados="informacoes">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -193,7 +211,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
             <Input type="number" min={0} value={f.duracaoMin} onChange={(e) => mudar({ duracaoMin: e.target.value })} aria-label="Duração estimada" />
           </FormField>
           <FormField label="Data e hora do agendamento" required>
-            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={problemaDe("agendamento")} />
           </FormField>
         </div>
         <FormField label="Observação da atividade">
@@ -203,11 +221,11 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
         {iniciada && (
           <div className="grid gap-4 sm:grid-cols-2" data-horarios-atividade>
             <FormField label="Data e hora de início" hint={fora.inicio ? "Ajuste se necessário" : undefined} className={fora.inicio ? FORA_DO_PREVISTO : undefined}>
-              <InputDataHora value={f.iniciadaEm} onChange={(v) => mudar({ iniciadaEm: v })} aria-label="Data e hora de início" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+              <InputDataHora value={f.iniciadaEm} onChange={(v) => mudar({ iniciadaEm: v })} aria-label="Data e hora de início" horaPadrao={horaPadrao} onProblema={problemaDe("inicio")} />
             </FormField>
             {concluida && (
               <FormField label="Data e hora de conclusão" hint={fora.conclusao ? "Ajuste se necessário" : undefined} className={fora.conclusao ? FORA_DO_PREVISTO : undefined}>
-                <InputDataHora value={f.concluidaEm} onChange={(v) => mudar({ concluidaEm: v })} aria-label="Data e hora de conclusão" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+                <InputDataHora value={f.concluidaEm} onChange={(v) => mudar({ concluidaEm: v })} aria-label="Data e hora de conclusão" horaPadrao={horaPadrao} onProblema={problemaDe("conclusao")} />
               </FormField>
             )}
           </div>
@@ -269,6 +287,6 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
       )}
       <Button type="button" className="sm:ml-auto shrink-0" loading={salvando} onClick={salvar} disabled={!podeEditar} data-salvar-atividade>Salvar e continuar</Button>
     </div>
-    </>
+    </div>
   );
 }

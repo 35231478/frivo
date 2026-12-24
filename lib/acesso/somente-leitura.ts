@@ -23,9 +23,10 @@ const METODOS_DE_LEITURA = new Set(["GET", "HEAD", "OPTIONS"]);
 /**
  * O que a própria pessoa muda mesmo em somente leitura: a conta dela (Meu perfil: dados, foto, senha e a verificação em
  * duas etapas), os avisos que ela já leu, o push do aparelho dela e as preferências da tela dela.
+ * Também o relatório pedido por escrito: só procura no catálogo o que o perfil já abre e devolve o endereço.
  * Sair é /api/auth, que o middleware nem intercepta.
  */
-export const LIBERADOS_SOMENTE_LEITURA = ["/api/perfil", "/api/alertas/lidos", "/api/notificacoes", "/api/recentes", "/api/push", "/api/preferencias", "/api/ia/alertas"] as const;
+export const LIBERADOS_SOMENTE_LEITURA = ["/api/perfil", "/api/alertas/lidos", "/api/notificacoes", "/api/recentes", "/api/push", "/api/preferencias", "/api/ia/alertas", "/api/ia/relatorio"] as const;
 
 /** Telas de configuração: não abrem em somente leitura (a página manda para /sem-permissao). */
 export const CONFIGURACAO_FORA_DA_LEITURA = ["/configuracoes", "/perfis-acesso", "/financeiro/fiscal"] as const;

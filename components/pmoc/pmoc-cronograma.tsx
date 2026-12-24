@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, Check, Info, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
@@ -479,7 +480,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   return (
     <Modal aberto onFechar={onFechar} titulo={item ? "Editar item do cronograma" : "Novo item do cronograma"} tamanho="lg">
       <div className="space-y-4" data-form-item>
-        {erro && <p role="alert" data-erro-item className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
+        {erro && <p ref={aVista} role="alert" data-erro-item className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
         <FormGrid>
           <FormField label="Aplica-se a" required>
             <Select aria-label="Aplica-se a" value={f.escopo} onChange={(e) => set("escopo", e.target.value as EscopoItem)}>
@@ -580,7 +581,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
     <Modal aberto onFechar={onFechar} titulo="Reagendar atividades" tamanho="sm">
       <div className="space-y-4" data-modal-reagendar>
         <p className="text-sm text-ink">A agenda fica igual ao cronograma. Só muda a OS que ainda não começou; nada é criado em dobro.</p>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
         {linhas.length ? (
           <ul data-previa className="text-sm text-ink bg-surface-alt rounded-lg px-3 py-2 space-y-1 list-disc list-inside">
             {linhas.map((l) => <li key={l}>{l}</li>)}

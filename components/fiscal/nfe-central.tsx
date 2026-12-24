@@ -10,7 +10,6 @@
  * Emitidas e Total do período, colunas Série - NF, Emissão, Cliente/Fornecedor, Tipo, Situação e Valor e, por nota,
  * DANFE (ou a prévia, antes de emitir), XML, carta de correção, devolução e cancelar. Os orçamentos aprovados sem NF-e ficam em "Em aberto" (Nova › Venda).
  */
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
@@ -40,11 +39,12 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { toast } from "@/components/ui/avisos";
-import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
+import { arquivoDisponivel, atalhoNoCampo, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
 import { ORIGEM_DEVOLUCAO, podeDevolverNfe } from "@/lib/nfe/devolucao-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** O filtro "Situação" (Mais filtros): os grupos dos cartões e os de dentro de Pendentes */
 const SITUACOES: { id: GrupoNfe; rotulo: string }[] = [
@@ -124,7 +124,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <p>
             {dados.semNcm === 1 ? "1 produto dos orçamentos sem NF-e está sem NCM." : `${dados.semNcm} produtos dos orçamentos sem NF-e estão sem NCM.`}{" "}
-            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
+            <LinkSePode semAcesso={null} href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</LinkSePode>
           </p>
         </div>
       )}
@@ -195,7 +195,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                     ),
                     situacao: <Situacao n={n} />,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{valorSemMoeda(n.valorTotal)}</span>,
-                    origem: n.origem ? <Link href={n.origem.link} className="text-acento hover:underline whitespace-nowrap">{n.origem.rotulo}</Link> : <span className="text-ink-subtle">—</span>,
+                    origem: n.origem ? <LinkSePode href={n.origem.link} className="text-acento hover:underline whitespace-nowrap">{n.origem.rotulo}</LinkSePode> : <span className="text-ink-subtle">—</span>,
                     acoes: acoesDa(n),
                   },
                 }))}
@@ -216,7 +216,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                     <span>{rotuloSerieNf(n.serie, n.numero)} · {formatarData(n.autorizadaEm ?? n.criadoEm)} · {n.tipo}{n.devolve ? ` · ${natureza(n)}` : ""}</span>
                     <span className="font-semibold text-sm text-ink tabular-nums">{formatarMoeda(n.valorTotal)}</span>
                   </div>
-                  {n.origem && <Link href={n.origem.link} className="text-xs text-acento hover:underline">{n.origem.rotulo}</Link>}
+                  {n.origem && <LinkSePode href={n.origem.link} className="text-xs text-acento hover:underline">{n.origem.rotulo}</LinkSePode>}
                 </li>
               ))}
             </ul>
@@ -312,7 +312,7 @@ function ConfiguracaoNfe({ passos }: { passos: PassoConfigNfe[] }) {
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-medium text-ink">{i + 1}. {p.titulo}</p>
                 <p className={cn("text-xs", p.ok ? "text-ink-muted" : "text-atencao-texto")}>{p.texto}</p>
-                <Link href={p.link} className="text-xs text-acento hover:underline">{p.ok ? "Ver" : p.rotuloLink}</Link>
+                <LinkSePode semAcesso={null} href={p.link} className="text-xs text-acento hover:underline">{p.ok ? "Ver" : p.rotuloLink}</LinkSePode>
               </div>
             </li>
           ))}
@@ -328,13 +328,14 @@ function ConfiguracaoNfe({ passos }: { passos: PassoConfigNfe[] }) {
 /** A situação, com o motivo da falha legível e o atalho para corrigir; a carta e o cancelamento pendentes */
 function Situacao({ n }: { n: NfeLinha }) {
   const falhou = n.status === "REJEITADO" || n.status === "DENEGADO";
+  const atalho = n.atalho && atalhoNoCampo(n.atalho, n.motivo);
   return (
     <div className="space-y-1 max-w-[250px]" data-situacao-nfe={n.status}>
       <StatusPill tom={TOM[n.status] ?? "previsto"} tamanho="sm">{n.statusLabel}</StatusPill>
       {falhou && n.motivo && (
-        <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
+        <p className="text-xs text-atrasado-texto line-clamp-4 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
-      {n.atalho && <Link href={n.atalho.link} className="text-xs text-acento hover:underline" data-atalho>{n.atalho.rotulo}</Link>}
+      {atalho && <LinkSePode semAcesso={null} href={atalho.link} className="text-xs text-acento hover:underline" data-atalho>{atalho.rotulo}</LinkSePode>}
       {n.cancelamentoStatus === "PENDENTE" && <p className="text-xs text-atencao-texto">Cancelamento aguardando a SEFAZ</p>}
       {n.status === "CONCLUIDO" && n.cancelamentoStatus === "REJEITADO" && <p className="text-xs text-atrasado-texto line-clamp-2" title={n.cancelamentoMotivo ?? ""}>Cancelamento recusado</p>}
       {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-3" title={n.vendaMantida} data-venda-mantida>{n.vendaMantida}</p>}
@@ -413,7 +414,7 @@ function ListaEmAberto({ dados, onVoltar }: { dados: DadosCentralNfe; onVoltar: 
               <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(o.valorProdutos)}</span>
                 <a href={`/api/fiscal/nfe/previa?orcamento=${encodeURIComponent(o.id)}`} target="_blank" rel="noopener" className="text-sm text-acento hover:underline" data-previa-pendente>Pré-visualizar</a>
-                <Link href={o.link} className="text-sm text-acento hover:underline" data-emitir-pendente>Emitir NF-e</Link>
+                <LinkSePode semAcesso={null} href={o.link} className="text-sm text-acento hover:underline" data-emitir-pendente>Emitir NF-e</LinkSePode>
               </div>
             </li>
           ))}

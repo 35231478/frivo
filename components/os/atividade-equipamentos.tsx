@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { EQUIPAMENTO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { Plus, Search, X, Check, Trash2, HardDrive, AlertTriangle, Camera, ListChecks } from "lucide-react";
-import Link from "next/link";
 import { cn, formatarData } from "@/lib/utils";
 import { GarantiaSelo } from "@/components/equipamentos/selos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -23,6 +22,7 @@ import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } f
 import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
 import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 interface Props {
   osId: string;
@@ -245,7 +245,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
               {/* Projetos O-5 (PR C): o equipamento instalado por uma obra mostra a obra e a garantia */}
               {e.equipamento.obra && (
                 <div className="flex items-center gap-2 flex-wrap text-[11px] text-ink-muted mt-1" data-obra-equipamento={e.equipamento.obra.numero}>
-                  <Link href={`/projetos/${e.equipamento.obra.id}`} className="text-acento hover:underline">Obra {e.equipamento.obra.numero}</Link>
+                  <LinkSePode href={`/projetos/${e.equipamento.obra.id}`} className="text-acento hover:underline">Obra {e.equipamento.obra.numero}</LinkSePode>
                   {e.equipamento.garantiaAte && <span>garantia até {formatarData(e.equipamento.garantiaAte)}</span>}
                   <GarantiaSelo fim={e.equipamento.garantiaAte} avisoDias={execucao?.avisoGarantiaDias} />
                 </div>

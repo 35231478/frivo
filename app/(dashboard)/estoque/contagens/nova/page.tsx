@@ -11,11 +11,12 @@ import { TelaCheia } from "@/components/ui/tela-cheia";
 
 export const metadata: Metadata = { title: "Novo inventário" };
 
-/** NOVO INVENTÁRIO em tela cheia, em etapas (Estoque › Aprovar contagem). `?via=planilha`: as quantidades vêm de uma planilha */
-export default async function NovoInventarioPage({ searchParams }: { searchParams: Promise<{ via?: string }> }) {
+/** NOVO INVENTÁRIO em tela cheia, em etapas (Estoque › Aprovar contagem). `?via=planilha`: as quantidades vêm de uma planilha; `?veiculo=`: o local já vem escolhido */
+export default async function NovoInventarioPage({ searchParams }: { searchParams: Promise<{ via?: string; veiculo?: string }> }) {
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   if (!pode(u.permissoes, "estoque", "aprovarContagem", u.role)) redirect("/sem-permissao");
-  const planilha = (await searchParams).via === "planilha";
+  const sp = await searchParams;
+  const planilha = sp.via === "planilha";
   await garantirLocalPrincipal(u.empresaId);
   // Os veículos entram mesmo com "Controlar estoque do veículo" desligado: a primeira contagem vem antes de ligar
   const [locais, veiculos, categorias, pessoas] = await Promise.all([
@@ -30,7 +31,7 @@ export default async function NovoInventarioPage({ searchParams }: { searchParam
   ];
   return (
     <TelaCheia titulo={planilha ? "Novo inventário via planilha" : "Novo inventário"} lista="/estoque/contagens">
-      <ProtegerSaida><FormInventario planilha={planilha} locais={opcoes} categorias={categorias} pessoas={pessoas} usuarioId={u.id} /></ProtegerSaida>
+      <ProtegerSaida><FormInventario planilha={planilha} veiculoInicial={sp.veiculo} locais={opcoes} categorias={categorias} pessoas={pessoas} usuarioId={u.id} /></ProtegerSaida>
     </TelaCheia>
   );
 }

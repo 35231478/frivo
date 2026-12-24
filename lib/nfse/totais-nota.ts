@@ -24,7 +24,7 @@ export interface TotaisNota {
 const centavos = (v: number) => Math.round(v * 100);
 
 export function totaisDaNota(n: {
-  valorServicos: number; valorDesconto: number; aliquotaIss: number | null; issRetido: boolean; retencoes?: readonly RetencaoTotal[];
+  valorServicos: number; valorDesconto: number; aliquotaIss: number | null; issRetido: boolean; retencoes?: readonly (Pick<RetencaoTotal, "chave" | "valor"> & Partial<RetencaoTotal>)[];
 }): TotaisNota {
   const base = (centavos(n.valorServicos) - centavos(n.valorDesconto)) / 100;
   const iss = round2((centavos(base) * (n.aliquotaIss ?? 0)) / 10_000);

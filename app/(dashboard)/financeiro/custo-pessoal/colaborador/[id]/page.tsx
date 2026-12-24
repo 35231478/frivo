@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { notFound, redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -44,7 +44,7 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
         description={`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : ` · ${linha?.demitidoNoMes ? DEMITIDO_NO_MES : "inativo"}`}`}
         dica={AJUDA}
         backHref="/financeiro/custo-pessoal"
-        actions={podeCadastro ? <Link href={`/colaboradores/${c.id}/editar`} className="btn-secondary text-sm">Cadastro completo</Link> : undefined}
+        actions={podeCadastro ? <LinkSePode href={`/colaboradores/${c.id}/editar`} className="btn-secondary text-sm">Cadastro completo</LinkSePode> : undefined}
       />
       <div className="bg-white rounded-2xl shadow-card border border-surface-border p-5 sm:p-6 lg:p-8">
         <FolhaColaborador colaboradorId={c.id} />

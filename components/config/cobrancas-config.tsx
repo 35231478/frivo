@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ENCARGOS } from "@/lib/config/padroes";
 import { useEffect, useState, type ComponentProps } from "react";
@@ -132,7 +133,7 @@ function CamposCobrancas({ podeEditar, textos, mudar, leitura, lerDeNovo, erro }
         <Scale className="w-4 h-4 mt-0.5 shrink-0" /> {MSG_COBRANCAS.limites}
       </p>
       {leitura === "falhou" && <ErroAoCarregar compacto oque="a multa e os juros" onTentar={lerDeNovo} data-encargos-falha-leitura />}
-      {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
     </div>
   );
 }

@@ -49,10 +49,12 @@ export const FILTRO_SEM_NOTA = "sem";
  * Medição ainda sem nota: sem NF registrada à mão, sem NF ligada e sem NFS-e viva. A mesma condição conta o card
  * "Em aberto" da central de notas e filtra a lista de medições do link dele (auditoria 05/12, F10).
  * A linha que a pessoa excluiu ("Excluir nota" da pronta para envio) sai de todos esses lugares: não é mais pendência.
+ * A fatura só de produtos não espera NFS-e: a nota dela é a NF-e (lib/nfe/fatura-da-nfe-server).
  */
 export const whereMedicaoSemNota = () => ({
   nfNumero: null, nfs: { none: {} }, notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
   nfseRascunho: { isNot: { excluidaEm: { not: null } } },
+  OR: [{ itens: { some: { tipo: "SERVICO" as const } } }, { itens: { none: {} } }],
 });
 /** Nota que a prefeitura não aceitou (rejeitada) ou cujo envio parou no caminho (interrompida) */
 export const STATUS_FALHA: readonly StatusNota[] = ["REJEITADO", "INTERROMPIDO"];
@@ -155,18 +157,34 @@ export interface TomadorEmissao {
   tipoPessoa?: string | null;
   endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
   cidade?: string | null; estado?: string | null; cep?: string | null;
+  /** Órgão público no cadastro: a nota avisa a prefeitura */
+  orgaoPublico?: boolean | null;
+  /** Só a da cidade da empresa: a prefeitura não conhece a inscrição de outro município */
+  inscricaoMunicipal?: string | null;
   /** Código IBGE da cidade (resolvido pelo servidor a partir do CEP/cidade); null = não achado */
   codigoCidade: string | null;
 }
 
-export function pendenciasTomador(t: TomadorEmissao): Pendencia[] {
+/**
+ * Cliente do exterior: a nota dele pede país, documento de lá e a tributação da exportação, que mudam com a cidade. O
+ * Frivo ainda não envia; diz isso numa frase, em vez de cobrar CPF, UF e CEP que o cliente não tem. Estrangeiro com CPF
+ * ou CNPJ (mora ou tem empresa aqui) segue o caminho de todos.
+ */
+const docBrasileiro = (d: string) => (d.length === 11 ? cpfValido(d) : d.length === 14 ? cnpjValido(d) : false);
+export const tomadorDoExterior = (t: { tipoPessoa?: string | null; cpfCnpj?: string | null }) => t.tipoPessoa === "ESTRANGEIRA" && !docBrasileiro(digitos(t.cpfCnpj ?? ""));
+export const PENDENCIA_ESTRANGEIRO = "Cliente estrangeiro: emita a nota no site da prefeitura e registre o número dela na fatura.";
+
+export function pendenciasTomador(t: TomadorEmissao, faturaId?: string): Pendencia[] {
+  if (tomadorDoExterior(t)) {
+    return [{ area: "tomador", texto: PENDENCIA_ESTRANGEIRO, ...(faturaId ? { link: `/financeiro/faturas/${faturaId}`, rotuloLink: "Abrir a fatura" } : {}) }];
+  }
   const link = `/clientes/${t.id}/editar`;
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "tomador", texto, link, rotuloLink: "Editar o cliente" });
   const doc = digitos(t.cpfCnpj ?? "");
   // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): a nota pede na hora de emitir
   if (!doc) add("CPF/CNPJ do cliente: informe para emitir a nota.");
-  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  else if (!docBrasileiro(doc)) add("CPF/CNPJ do cliente inválido.");
   if (!t.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[t.endereco, "logradouro"], [t.numero, "número"], [t.bairro, "bairro"], [t.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);
@@ -255,6 +273,8 @@ export interface GrupoNota {
   aliquota: number;
   retido: boolean;
   itens: { item: ItemEmissao; desconto: number }[];
+  /** Fatura em que cada serviço retém o seu: os impostos que esta nota retém e outra da mesma fatura não (ou com outra alíquota) */
+  retem?: string[];
   /** IR, PIS, COFINS, CSLL e INSS retidos nesta nota (a parte dela nos valores da fatura) */
   retencoes: RetencaoNota[];
   valorServicos: number;
@@ -311,6 +331,8 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
   // A parte de cada item de serviço nas retenções federais da fatura (base = o valor do item com o desconto)
   const bases = itens.map((i, k) => (i.tipo === "SERVICO" && i.valorTotal > 0 ? Math.max(Math.round((i.valorTotal - descontos[k]) * 100), 0) / 100 : 0));
   const retencoesItem = retencoesPorItem(bases, o.retencoes ?? { linhas: [] });
+  // Fatura em que cada serviço retém o seu: uma nota por retenção (a prefeitura confere base × alíquota da nota)
+  const mistas = (o.retencoes?.linhas ?? []).filter((l) => l.chave !== "iss" && l.porItem);
   const retencoesGrupo = new Map<string, RetencaoNota[][]>();
   const grupos = new Map<string, GrupoNota>();
   itens.forEach((item, idx) => {
@@ -327,12 +349,14 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     // classificação a chave é a de sempre (as notas já gravadas guardam a chave do grupo)
     const ibscbs = classificacaoDoServico(item.servico, o.ibscbsPadrao);
     const classificacao = ibscbs ? [`ibscbs:${ibscbs.classTrib}:${ibscbs.indOp ?? ""}`] : [];
-    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal, ...classificacao]);
+    const retem = mistas.map((l) => ({ rotulo: l.rotulo, aliquota: l.porItem![idx]?.aliquota ?? null }));
+    const retencao = mistas.length ? [`retencao:${retem.map((r) => r.aliquota ?? "").join(":")}`] : [];
+    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal, ...classificacao, ...retencao]);
     let g = grupos.get(chave);
     if (!g) {
       g = {
         chave, rotulo: "", municipio, incidencia, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
-        itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "", ibscbs,
+        retem: retem.filter((r) => r.aliquota != null).map((r) => r.rotulo), itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "", ibscbs,
       };
       grupos.set(chave, g);
       retencoesGrupo.set(chave, []);
@@ -350,7 +374,8 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     const lc = g.codigoTributacao !== g.codigoLc116 ? ` (LC 116 ${g.codigoLc116})` : "";
     const iss = (porCodigo.get(g.codigoTributacao) ?? 0) > 1 ? ` · ISS ${String(g.aliquota).replace(".", ",")}%${g.retido ? " retido" : ""}` : "";
     const cidade = g.municipio ? ` · ISS de ${g.municipio}` : "";
-    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}${cidade}`;
+    const retencao = mistas.length ? (g.retem?.length ? ` · com ${g.retem.join(", ")}` : " · sem retenção federal") : "";
+    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}${cidade}${retencao}`;
     g.discriminacao = discriminacaoPadrao(g, ctx);
   }
   return lista;
@@ -434,6 +459,8 @@ export function corpoNotaPlugNotas(n: DadosNota) {
     tomador: {
       cpfCnpj: digitos(t.cpfCnpj ?? ""),
       razaoSocial: t.nome.trim(),
+      ...(t.inscricaoMunicipal?.trim() ? { inscricaoMunicipal: t.inscricaoMunicipal.trim() } : {}),
+      ...(t.orgaoPublico ? { orgaoPublico: true } : {}),
       ...(email ? { email } : {}),
       endereco: {
         descricaoCidade: (t.cidade ?? "").trim(),

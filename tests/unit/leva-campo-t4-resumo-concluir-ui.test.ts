@@ -45,14 +45,14 @@ const vinculo = (e: Eq) => {
     itens: ITENS, respostas, fotos, formulario: null, faltas: vazio, completo: true,
   };
 };
-const retrato = (eqs: Eq[]): RetratoAtividade => ({
+const retrato = (eqs: Eq[], atividade: object = {}): RetratoAtividade => ({
   cartao: {
     atividadeId: "aA", osId: "osA", osNumero: "OS-1", titulo: "Preventiva", tipoOs: null, status: "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
     duracaoMin: 60, iniciadaEm: "2026-11-12T13:00:00.000Z", cliente: "Cliente Exemplo", telefone: null, unidade: "Matriz", endereco: "Rua Exemplo, 1", rota: null, descricao: "Preventiva",
     equipamentos: eqs.length, atendidos: 0, adicionais: 0, avisos: {},
   },
   execucao: {
-    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null, ...atividade }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
     bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [],
     equipamentos: eqs.map(vinculo),
     conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: eqs.filter((e) => e.feito !== false).length, naoAtendidos: eqs.filter((e) => e.feito === false).length, mensagem: null, dispensa: null },
@@ -106,8 +106,8 @@ async function escrever(el: HTMLTextAreaElement, v: string) {
 }
 const concluidas = async () => (await banco.fila()).filter((o) => o.tipo === "concluir").map((o: any) => o.dados);
 
-async function abrir(eqs: Eq[] = OS, config = CONFIG_APP_PADRAO) {
-  await banco.guardarRetrato(retrato(eqs), Date.now());
+async function abrir(eqs: Eq[] = OS, config = CONFIG_APP_PADRAO, atividade: object = {}) {
+  await banco.guardarRetrato(retrato(eqs, atividade), Date.now());
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   function Vistas() { const v = useVista(); return v?.ver === "os" ? createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, fim: v.fim }) : null; }
@@ -198,5 +198,30 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     expect(texto($("[data-ver-tudo-resumo]"))).toBe("Recolher");
     await clicar($("[data-ver-tudo-resumo]"));
     expect(Number(area().rows)).toBe(LINHAS_RESUMO_RECOLHIDO);
+  });
+
+  // Mês do almoxarifado: reaberta e concluída de novo, a OS perdia o que o técnico tinha escrito na 1ª conclusão
+  it("OS reaberta: começa pelo resumo que o técnico escreveu, diz de onde veio e troca pelo automático num toque", async () => {
+    const escrito = "Troca da contatora e limpeza do dreno.\n4 equipamentos atendidos no local Bloco A.";
+    await abrir(OS, CONFIG_APP_PADRAO, { resumoAnterior: escrito });
+    expect(area().value).toBe(escrito);
+    expect($("[data-resumo-escritorio]")!.getAttribute("data-resumo-origem")).toBe("anterior");
+    expect(texto($("[data-resumo-anterior]"))).toBe("Resumo da conclusão anteriorUsar o automático");
+    await clicar($("[data-trocar-resumo]"));
+    expect(area().value).toBe(NOVO_FORMATO);
+    expect($("[data-resumo-anterior]")).toBeNull();
+  });
+
+  it("OS reaberta sem mexer no resumo: vai o escrito antes", async () => {
+    await abrir(OS, CONFIG_APP_PADRAO, { resumoAnterior: "Cliente pediu orçamento do dreno." });
+    await clicar($("[data-confirmar-conclusao]"));
+    expect(await concluidas()).toEqual([{ resumo: "Cliente pediu orçamento do dreno." }]);
+  });
+
+  it("OS reaberta cujo resumo era só o montado pelo app: vale o de agora, não o antigo", async () => {
+    const antigo = NOVO_FORMATO.replace("3 equipamentos atendidos", "2 equipamentos atendidos");
+    await abrir(OS, CONFIG_APP_PADRAO, { resumoAnterior: antigo });
+    expect(area().value).toBe(NOVO_FORMATO);
+    expect($("[data-resumo-anterior]")).toBeNull();
   });
 });

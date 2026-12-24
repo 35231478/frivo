@@ -54,6 +54,30 @@ afterEach(async () => {
 });
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T | null;
+
+describe("Ações do veículo, na lista", () => {
+  const itens = async (p: { podeTransferir: boolean; podeInventario: boolean }) => {
+    const { AcoesVeiculoEstoque } = await import("@/components/estoque/acoes-veiculo");
+    await act(async () => { root.render(createElement(AcoesVeiculoEstoque, { id: "v1", rotulo: "TST1A01", comBotao: true, ...p })); });
+    await clicar($("[data-acoes-veiculo=v1]"));
+    return [...document.querySelectorAll("[role=menuitem]")].map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
+  };
+  it("ver, transferir e inventariar; quem só vê tem só o estoque do veículo", async () => {
+    expect(await itens({ podeTransferir: true, podeInventario: true })).toEqual([
+      ["Ver estoque do veículo", "/estoque/veiculos?veiculo=v1"], ["Transferir", "/estoque/veiculos?veiculo=v1&transferir=1"], ["Novo inventário", "/estoque/contagens/nova?veiculo=v1"],
+    ]);
+  });
+  it("sem permissão de gerenciar", async () => {
+    expect(await itens({ podeTransferir: false, podeInventario: false })).toEqual([["Ver estoque do veículo", "/estoque/veiculos?veiculo=v1"]]);
+  });
+  it("vindo de Transferir, a janela já abre, e recarregar não abre de novo", async () => {
+    window.history.replaceState(null, "", "/estoque/veiculos?veiculo=v1&transferir=1");
+    const { TransferirVeiculo } = await import("@/components/estoque/transferir-veiculo");
+    await act(async () => { root.render(createElement("div", null, createElement(TransferirVeiculo, { veiculoId: "v1", rotuloVeiculo: "TST1A01", produtosIda: IDA, produtosVolta: VOLTA, abertoAoEntrar: true }))); });
+    expect($("[data-form-transferencia]")).toBeTruthy();
+    expect(window.location.search).toBe("?veiculo=v1");
+  });
+});
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); };
 async function digitar(sel: string, valor: string) {
   const el = $<HTMLInputElement>(sel)!;

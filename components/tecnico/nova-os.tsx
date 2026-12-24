@@ -6,6 +6,7 @@
  * executor, e abre em seguida. Só com sinal: a busca de cliente e o número da OS são do servidor.
  */
 import { useEffect, useState } from "react";
+import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { Check, Loader2, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -22,7 +23,7 @@ const ROTA = "/api/tecnico/ordens";
 export const MSG_NOVA_OS_SEM_SINAL = "Sem internet. A Nova OS precisa de sinal.";
 const OPCAO = "w-full min-h-[48px] flex items-center gap-2 rounded-card border-2 bg-white px-3 py-2 text-left text-base text-ink touch-target";
 
-export function NovaOs({ onFechar }: { onFechar: () => void }) {
+export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
   const [busca, setBusca] = useState("");
   const [achados, setAchados] = useState<{ q: string; lista: ClienteNovaOs[] } | null>(null);
   const [cliente, setCliente] = useState<ClienteNovaOs | null>(null);
@@ -34,6 +35,11 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const q = busca.trim();
+  const guardado = useRascunhoGuardado({
+    chave: "nova-os", campos: { cliente, localId, tipoId, descricao }, preenchido: !!cliente || !!descricao.trim(),
+    restaurar: (c) => { setCliente(c.cliente); setLocalId(c.localId); setTipoId(c.tipoId); setDescricao(c.descricao); },
+  });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
 
   useEffect(() => {
     let vivo = true;
@@ -91,6 +97,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
       </button>
     }>
       <div className="space-y-5" data-nova-os-app>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setCliente(null); setLocalId(""); setTipoId(""); setDescricao(""); guardado.dispensar(); }} />
         {erro && <p role="alert" className="rounded-card bg-atrasado-claro p-3 text-sm text-atrasado-texto" data-erro-nova-os>{erro}</p>}
         <div className="space-y-2">
           <FormField label="Cliente" required name="clienteId" error={erros.clienteId}>

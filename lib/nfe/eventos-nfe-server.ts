@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { aplicarCancelamentoDaVenda, EFEITO_VENDA, vendaParaCancelar, type PodeCancelar } from "@/lib/nfe/venda-da-nota-server";
+import { reabrirFaturaDaNfe } from "@/lib/nfe/fatura-da-nfe-server";
 import { cancelarNfe, corrigirNfe, situacaoCancelamentoNfe, situacaoCorrecaoNfe } from "@/lib/nfe/plugnotas-nfe";
 import {
   CORRECAO_MAX, CORRECAO_MIN, dataDoResumo, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf, textoDoEvento,
@@ -139,6 +140,9 @@ export async function corrigirNfeProduto(empresaId: string, notaId: string, usua
 const parecido = (a: string | null, b: string) => !!a && textoDoEvento(a).toLowerCase() === textoDoEvento(b).toLowerCase();
 const velho = (d: Date | null | undefined) => !!d && Date.now() - d.getTime() > ESPERA_NAO_CHEGOU_MS;
 
+/** O nº da nota cancelada sai da fatura dela (lib/nfe/fatura-da-nfe-server). Falha aqui não derruba o cancelamento */
+const soltarFatura = (id: string) => reabrirFaturaDaNfe(id).catch((e) => console.error("[nfe] tirar a nota da fatura", id, e));
+
 /**
  * Pergunta ao PlugNotas a situação do cancelamento e da carta de correção pendentes e grava. Devolve se mudou algo.
  * A falha de rede aqui não muda nada (a próxima consulta tenta de novo).
@@ -150,6 +154,7 @@ export async function atualizarEventosPendentes(n: NotaEvento, usuarioId: string
   // A nota já saiu e a venda ficou para trás (o servidor caiu no meio): aplica agora
   if (n.status === "CANCELADO" && n.cancelamentoEfeitos?.length && !n.cancelamentoEfeitosEm) {
     await aplicarCancelamentoDaVenda(n.id, usuarioId);
+    await soltarFatura(n.id);
     mudou = true;
   }
 
@@ -165,6 +170,7 @@ export async function atualizarEventosPendentes(n: NotaEvento, usuarioId: string
         },
       });
       await aplicarCancelamentoDaVenda(n.id, usuarioId);
+      await soltarFatura(n.id);
       mudou = true;
     } else if (s?.status === "REJEITADO" || (s === null && velho(n.cancelamentoPedidoEm))) {
       const motivo = s ? mensagemLimpa(s.motivo ?? "") || "A SEFAZ recusou o cancelamento, sem dizer o motivo." : "O PlugNotas não recebeu o pedido. Peça o cancelamento de novo.";
