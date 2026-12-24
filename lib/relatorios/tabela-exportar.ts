@@ -136,7 +136,7 @@ export function planilhaDaTabela(r: RelatorioTabela, geradoEm: string): Buffer {
       // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF; o dia na coluna de texto vai como data
       formatos: s.colunas.map((c) => {
         if (!c.tipo || c.tipo === "texto") return "data";
-        const codigo = c.tipo && c.tipo !== "texto" ? codigoDaPlanilha(c.tipo, c.formato) : null;
+        const codigo = codigoDaPlanilha(c.tipo, c.formato);
         return codigo ? { codigo } : c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined;
       }),
     })),
