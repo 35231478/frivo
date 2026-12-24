@@ -69,7 +69,6 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   /** O endereço da tela não é o do catálogo (Cumprimento de prazos): sem o Salvar filtros, que não teria o que guardar */
   semSalvar?: boolean;
 }) {
-  const volta = useVoltaDosRelatorios();
   const topo = useRef<HTMLDivElement>(null);
   const volta = useVoltaDoRelatorio();
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
