@@ -97,14 +97,17 @@ export function avisoDoEscritorio(lista: readonly MaterialDoEscritorio[] | null 
 }
 
 /** O previsto sem o que o escritório já baixou (a quantidade desce; a linha zerada sai) */
-export function semOJaBaixado<T extends { produtoId: string | null; quantidade: number }>(linhas: readonly T[], lista: readonly MaterialDoEscritorio[] | null | undefined): T[] {
+export function semOJaBaixado<T extends { produtoId?: string | null; quantidade: number }>(
+  linhas: readonly T[], lista: readonly MaterialDoEscritorio[] | null | undefined, produtoDe: (l: T) => string | null | undefined = (l) => l.produtoId,
+): T[] {
   const resta = new Map<string, number>();
   for (const m of lista ?? []) if (m.produtoId && m.usado > 0) resta.set(m.produtoId, arred((resta.get(m.produtoId) ?? 0) + m.usado));
   if (!resta.size) return [...linhas];
   return linhas.flatMap((l) => {
-    const ja = l.produtoId ? Math.min(resta.get(l.produtoId) ?? 0, l.quantidade) : 0;
+    const produto = produtoDe(l);
+    const ja = produto ? Math.min(resta.get(produto) ?? 0, l.quantidade) : 0;
     if (!(ja > 0)) return [l];
-    resta.set(l.produtoId!, arred(resta.get(l.produtoId!)! - ja));
+    resta.set(produto!, arred(resta.get(produto!)! - ja));
     const quantidade = arred(l.quantidade - ja);
     return quantidade > 0 ? [{ ...l, quantidade }] : [];
   });

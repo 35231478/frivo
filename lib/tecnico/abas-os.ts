@@ -69,5 +69,5 @@ export function produtoDoPrevisto(m: MaterialPrevisto): string | null {
  */
 export function previstosALancar(previstos: readonly MaterialPrevisto[] | null | undefined, lancados: readonly MaterialTela[] | null | undefined, doEscritorio?: readonly MaterialDoEscritorio[] | null): MaterialPrevisto[] {
   const ja = new Set((lancados ?? []).map((m) => chaveDoMaterial(m.produtoId, m.descricao, m.unidade)));
-  return semOJaBaixado((previstos ?? []).filter((m) => m.quantidade > 0 && !ja.has(m.chave)).map((m) => ({ ...m, produtoId: produtoDoPrevisto(m) })), doEscritorio);
+  return semOJaBaixado((previstos ?? []).filter((m) => m.quantidade > 0 && !ja.has(m.chave)), doEscritorio, produtoDoPrevisto);
 }
