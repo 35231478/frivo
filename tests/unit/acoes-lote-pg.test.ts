@@ -113,7 +113,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
         expect(g.formaPagamento).toBe("PIX");
         const rec = g.recebimentos.at(-1);
         expect(rec).toMatchObject({ contaBancariaId: "cb1", formaPagamento: "PIX", origem: "MANUAL", observacao: "Baixa em lote", usuarioId: "u1" });
-        expect((await eventos(c.id)).at(-1)[0]).toBe("RECEBIDA");
+        expect((await eventos(c.id)).map((e: any) => e[0]).filter((t: string) => t !== "CONFIRMACAO_ENVIADA").at(-1)).toBe("RECEBIDA");
       }
       expect(Number((await prisma.contaReceber.findUnique({ where: { id: parcial.id }, include: { recebimentos: true } })).recebimentos.at(-1).valor)).toBe(500);
       expect(email.enviarConfirmacaoPagamento.mock.calls.flatMap((c) => c[0]).sort()).toEqual([a.id, b.id, parcial.id, atrasada.id].sort());
