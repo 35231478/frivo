@@ -7,6 +7,7 @@ import { CAIXA_CARTAO, ListaPorBloco, MioloEquipamento } from "@/components/tecn
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
+import { textoFaltaDaEtiqueta } from "@/lib/tecnico/cadastro-equipamento";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff } from "lucide-react";
@@ -405,14 +406,17 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
               const com = comissoes.get(e.equipamento.id);
               const garantia = !!e.equipamento.garantiaAte;
+              // A ficha que o escritório abriu só com o tipo: a visita completa a marca e o modelo
+              const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento);
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
               // Direção A: o próximo equipamento (o mesmo do botão do rodapé) fica destacado na lista
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega || faltaCadastro) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                        {faltaCadastro && <span className="basis-full text-atencao-texto" data-falta-cadastro>{faltaCadastro}</span>}
                         {feito && <SeloFeito f={feito} />}
                         {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
                         {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}

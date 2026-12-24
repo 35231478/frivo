@@ -298,7 +298,7 @@ export const equipamentoSchema = z.object({
   /** Tipo personalizado (TipoEquipamentoCustom). Quando enviado, prevalece sobre `tipo`. */
   tipoEquipamentoId: z.string().optional(),
   nome: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
-  /** Marca e modelo podem esperar a visita (o app do técnico já cadastra sem eles): sem a informação, a ficha guarda "" */
+  /** Marca e modelo podem esperar a visita (no app do técnico são obrigatórios): sem a informação, a ficha guarda "" */
   marca: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   modelo: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   numeroSerie: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
