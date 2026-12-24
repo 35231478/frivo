@@ -110,7 +110,7 @@ describe("toque de 44 px só no escritório", () => {
     for (const m of medias.slice(0, 3)) expect(m).toBe("(max-width: 1023.98px), (pointer: coarse)");
     // o botão pequeno da lista ganha área invisível, e não altura: a linha fica como está
     expect(bloco).toMatch(/:is\(\.h-7, [^{]*::before \{\s+content: "";\s+position: absolute;/);
-    expect(bloco).not.toMatch(/(tr|td)[^{]*\{[^}]*height/);
+    expect(bloco).not.toMatch(/^.*\b(tr|td)\b[^{\n]*\{[^}]*height/m);
   });
   it("só a casca do escritório tem a marca", () => {
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toContain("data-escritorio");
