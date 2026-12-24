@@ -53,3 +53,10 @@ export function formaPagamentoDoDocumento(formaPagamento: string | null | undefi
   const rotulo = e.opcao === OPCAO_OUTRO ? e.outro : FORMAS_PAGAMENTO.find((o) => o.valor === e.opcao)?.rotulo ?? texto;
   return `${rotulo} · ${condicao}`;
 }
+
+/** A forma que já diz um prazo: "Faturado 30 dias", "30/60/90 dias", "Entrada + saldo", parcelado, texto livre com dias */
+const DIZ_PRAZO = /\d\s*dias?\b|\d\s*\/\s*\d|\bentrada\b|\bsaldo\b|parcelad|\bcontrato\b|\b\d{1,2}\s*x\b/i;
+
+/** Uma cobrança só e nenhuma palavra de prazo na forma: a venda é à vista e vence no dia dela */
+export const vendaAVista = (formaPagamento: string | null | undefined, parcelas: unknown): boolean =>
+  parcelasDaVenda(parcelas) === 1 && !DIZ_PRAZO.test(formaPagamento ?? "");
