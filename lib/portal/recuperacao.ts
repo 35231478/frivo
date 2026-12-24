@@ -49,11 +49,14 @@ export function gerarTokenSenhaPortal(c: { id: string; senha: string; email: str
   return `${corpo}.${assinar(corpo)}`;
 }
 
-export type ErroTokenPortal = "invalido" | "expirado" | "convite_expirado" | "usado";
+export type ErroTokenPortal = "invalido" | "expirado" | "convite_expirado" | "convite_trocado" | "usado";
+/** O link é de um convite ainda não aceito: a tela oferece "Pedir novo convite" */
+export const aceitaNovoConvite = (e: ErroTokenPortal | undefined) => e === "convite_expirado" || e === "convite_trocado";
 export const MENSAGEM_ERRO_TOKEN_PORTAL: Record<ErroTokenPortal, string> = {
   invalido: "Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal.",
   expirado: `Este link expirou (vale ${VALIDADE_RECUPERACAO_PORTAL_MIN} minutos). Peça um novo em “Esqueci minha senha”.`,
-  convite_expirado: `Este convite expirou (vale ${VALIDADE_CONVITE_PORTAL_HORAS} horas). Peça um link novo em “Esqueci minha senha”, na tela de entrada do portal.`,
+  convite_expirado: `Este convite expirou (vale ${VALIDADE_CONVITE_PORTAL_HORAS} horas).`,
+  convite_trocado: "Este convite foi trocado por outro mais novo. Abra o último e-mail recebido.",
   usado: "Este link já foi usado. Se precisar, peça um novo em “Esqueci minha senha”.",
 };
 
@@ -91,17 +94,21 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   const erro = (e: ErroTokenPortal) => ({ ok: false as const, erro: e });
   const dados = lerTokenPortal(token);
   if (!dados) return erro("invalido");
-  if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
+  if (agora > dados.e && dados.c !== 1) return erro("expirado");
   const c = await prisma.contatoCliente.findFirst({
     // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia). Caçada PC3-2: nem com a
     // empresa desativada (o envio do link já pedia; o link emitido antes da desativação ainda gravava a senha)
     where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } } },
-    select: { id: true, nome: true, email: true, senha: true },
+    select: { id: true, nome: true, email: true, senha: true, trocarSenha: true },
   });
-  if (!c?.email) return erro("invalido");
+  // Convite vencido: o prazo vem antes, para a tela dizer o motivo certo também a quem perdeu o acesso
+  const vencido = agora > dados.e;
+  if (!c?.email) return erro(vencido ? "convite_expirado" : "invalido");
   // SEG-28: o link é do e-mail para onde foi. Link emitido antes desta marca (sem `m`) vale até expirar, como antes
   if (dados.m !== undefined && dados.m !== impressaoDoEmail(c.email)) return erro("invalido");
-  if (impressaoDaSenha(c.senha!) !== dados.f) return erro("usado");
+  // Convite reenviado (ou senha provisória nova) antes de a pessoa criar a dela: este link morreu, mas não foi usado
+  if (vencido) return erro("convite_expirado");
+  if (impressaoDaSenha(c.senha!) !== dados.f) return erro(dados.c === 1 && c.trocarSenha ? "convite_trocado" : "usado");
   return { ok: true, contato: { id: c.id, nome: c.nome, email: c.email }, convite: dados.c === 1 };
 }
 
@@ -181,4 +188,30 @@ export async function enviarConvitePortal(
   const erro = r.erro || "Erro no envio.";
   console.warn(`[portal] convite não enviado (contato ${c.id}): ${erro}`);
   return { ok: false, erro, link };
+}
+
+/**
+ * "Pedir novo convite" (#607, item c), no link vencido ou trocado: quem abriu tem o link que o Frivo assinou, e o convite
+ * novo vai para o e-mail do contato. Só para quem ainda não criou a senha e segue com o acesso liberado; inativado ou
+ * bloqueado, a resposta manda falar com a empresa. `liberado`: o limite de pedidos (a mensagem, ou null para seguir).
+ */
+export async function pedirNovoConvite(token: string, baseUrl: string, liberado: (email: string) => Promise<string | null>): Promise<
+  { ok: true; mensagem: string } | { ok: false; erro: string; status: 400 | 409 | 429 | 502 }
+> {
+  const dados = lerTokenPortal(token);
+  if (!dados || dados.c !== 1) return { ok: false, erro: MENSAGEM_ERRO_TOKEN_PORTAL.invalido, status: 400 };
+  const c = await prisma.contatoCliente.findFirst({
+    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } } },
+    select: { id: true, nome: true, email: true, senha: true, trocarSenha: true, empresaId: true },
+  });
+  // SEG-28: o link é do e-mail para onde foi. E-mail trocado na ficha: quem tem o link antigo não pede nada
+  if (!c?.email || (dados.m !== undefined && dados.m !== impressaoDoEmail(c.email)) || !(await temModulo(c.empresaId, "portal"))) {
+    return { ok: false, erro: "Este acesso não está liberado. Fale com quem enviou o convite.", status: 409 };
+  }
+  if (!c.trocarSenha) return { ok: false, erro: "A senha deste acesso já foi criada. Entre com ela ou use “Esqueci minha senha”.", status: 409 };
+  const bloqueio = await liberado(c.email);
+  if (bloqueio) return { ok: false, erro: bloqueio, status: 429 };
+  const r = await enviarConvitePortal({ id: c.id, nome: c.nome, email: c.email, senha: c.senha!, empresaId: c.empresaId }, baseUrl);
+  if (!r.ok) return { ok: false, erro: "Convite não enviado. Fale com quem enviou o convite.", status: 502 };
+  return { ok: true, mensagem: `Novo convite enviado ao mesmo e-mail. O link vale ${VALIDADE_CONVITE_PORTAL_HORAS} horas.` };
 }
