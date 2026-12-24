@@ -125,4 +125,28 @@ describe("editores dos cadastros: erro no campo", () => {
     await clicar(botao("Salvar"));
     expect(gravou.length).toBe(1);
   });
+
+  it("kit sem produto na empresa: o seletor oferece criar o produto, e o criado fica escolhido na linha", async () => {
+    const { ItensDoKitSecao } = await import("@/components/produtos/itens-do-kit");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { permissoesTotais } = await import("@/lib/permissoes");
+    const mudou: Record<string, string> = {};
+    const caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => {
+      root!.render(createElement(PermissoesProvider, {
+        role: "ADMIN", permissoes: permissoesTotais(),
+        children: createElement(ItensDoKitSecao as any, { item: null, valores: {}, mudar: (k: string, v: string) => { mudou[k] = v; }, bloqueado: () => false, campos: [] }),
+      } as any));
+    });
+    await esperar();
+    await clicar(document.querySelector<HTMLElement>("[data-item-kit] button")!);
+    const novo = [...document.querySelectorAll<HTMLElement>("button, [role=option]")].find((b) => txt(b).includes("Novo produto"))!;
+    await clicar(novo);
+    resposta = { status: 201, corpo: { id: "p9", nome: "Tubo de cobre", ativo: true, valorPadrao: 12, unidade: "m" } };
+    await digitar([...document.querySelectorAll('[role="dialog"]')].at(-1)!.querySelector("input")!, "Tubo de cobre");
+    await clicar([...document.querySelectorAll("button")].filter((b) => /^(Salvar|Cadastrar|Criar)/.test(txt(b))).at(-1)!);
+    expect(gravou.map((g) => g.url)).toEqual(["/api/cadastros/produtos"]);
+    expect(JSON.parse(mudou.itensKit)[0].produtoId).toBe("p9");
+    expect(txt(document.querySelector("[data-total-item]"))).toContain("12,00");
+  });
 });

@@ -95,7 +95,11 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
         return (
           <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px_auto] gap-x-3 gap-y-2 items-start" data-item-kit>
             <FormField label="Produto" name={k === 0 ? "itensKit" : undefined} valor={it.produtoId} required className="col-span-2 sm:col-span-1">
-              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={it.produtoId} onChange={(v) => patch(it._id, { produtoId: v })} nome="produtoId" disabled={somenteLeitura} semCriar />
+              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={it.produtoId} onChange={(v, p) => {
+                // O produto criado aqui entra na lista da seção: preço, unidade e as outras linhas passam a conhecê-lo
+                if (p && !produtos.itens.some((x) => x.id === p.id)) produtos.setItens((l) => [...l, p as ProdutoLista]);
+                patch(it._id, { produtoId: v });
+              }} nome="produtoId" disabled={somenteLeitura} />
             </FormField>
             <FormField label={`${it.escalaComprimento && comprimentoNum ? "Por metro" : "Quantidade"}${usoDoProduto(p) ? ` (${usoDoProduto(p)!.unidadeUso})` : p?.unidade ? ` (${p.unidade})` : ""}`} required>
               <QuantidadeUso produto={p} valor={it.quantidade} onValor={(q) => patch(it._id, { quantidade: q })} placeholder="1" disabled={somenteLeitura} data-quantidade-item />
