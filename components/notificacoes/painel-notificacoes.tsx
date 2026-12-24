@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ListaNotificacoes } from "@/components/notificacoes/lista-notificacoes";
 import { useNotificacoes } from "@/components/notificacoes/use-notificacoes";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 type AbaDoSino = "todas" | "favoritas" | "pendencias";
 
@@ -66,10 +67,13 @@ export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes 
         {aba === "pendencias" ? pendencias : (
           <>
             {erro && (
-              <p className="px-4 py-3 text-sm text-atrasado" role="alert">{erro} <button type="button" onClick={() => void recarregar()} className="text-acento font-medium hover:underline">Tentar de novo</button></p>
+              pagina
+                // Já tem a lista na tela: o que falhou foi gravar (lida, favorita)
+                ? <p className="px-4 py-3 text-sm text-atrasado" role="alert">{erro} <button type="button" onClick={() => void recarregar()} className="text-acento font-medium hover:underline">Tentar de novo</button></p>
+                : <ErroAoCarregar compacto oque="as notificações" motivo={erro} onTentar={() => void recarregar()} />
             )}
             {!pagina ? (!erro && <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>)
-              : itens.length === 0 ? <p className="text-sm text-ink-muted text-center py-6" data-sem-notificacoes>{aba === "favoritas" ? "Nenhuma notificação favorita." : "Nenhuma notificação."}</p>
+              : itens.length === 0 ? <PrimeiraVez compacto frase={aba === "favoritas" ? "Nenhuma notificação favorita." : "Nenhuma notificação."} data-sem-notificacoes />
               : <ListaNotificacoes itens={itens} onMarcar={marcar} onAbrir={onFechar} />}
           </>
         )}

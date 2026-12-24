@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     const primeira = parsed.error.issues[0];
     const campos: Record<string, string> = {};
     for (const i of parsed.error.issues) { const k = i.path.join("."); if (k && !campos[k]) campos[k] = i.message; }
-    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos.", campo: primeira?.path.join(".") ?? null, campos }, { status: 400 });
+    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: primeira?.path.join(".") ?? null, campos }, { status: 400 });
   }
   const r = await criarEmpresa(parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

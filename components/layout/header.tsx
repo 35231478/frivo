@@ -30,6 +30,7 @@ import { BuscaGlobal } from "@/components/layout/busca-global";
 import { NovoDoTopo } from "@/components/dashboard/novo-registro";
 import { MenuPessoa } from "@/components/layout/menu-pessoa";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -182,7 +183,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   email: "E-mail",
   "formularios-por-tipo": "Formulários por tipo",
   portal: "Portal",
-  "sem-permissao": "Sem permissão",
+  "sem-permissao": "Sem permissão para esta ação. Fale com o administrador.",
   pendencias: "Pendências",
   notificacoes: "Notificações",
   // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
@@ -248,6 +249,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   const breadcrumb = useMemo(() => gerarBreadcrumb(pathname, nomesTrilha), [pathname, nomesTrilha, nomesTrilha.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [alertas, setAlertas] = useState<Alertas | null>(null);
+  const [sinoFalhou, setSinoFalhou] = useState(false);
   const [sinoAberto, setSinoAberto] = useState(false);
   const sinoRef = useRef<HTMLDivElement>(null);
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
@@ -287,9 +289,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
     let ativo = true;
     const carregar = () =>
       marcando.current.then(() => fetch("/api/alertas"))
-        .then((r) => r.json())
-        .then((d) => { if (ativo) setAlertas(d); })
-        .catch(() => {});
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); } })
+        .catch(() => { if (ativo) setSinoFalhou(true); });
     carregar();
     const intervalo = setInterval(carregar, 120000);
     // Uma tela acabou de dar um aviso por visto (ex.: abriu a OS que o cliente confirmou): o sino relê já
@@ -465,9 +467,10 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
             <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-sm:max-h-[calc(100dvh-5.5rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
               <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total} naoLidasAntes={naoLidas}
                 pendencias={!alertas ? (
-                  <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>
+                  sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
+                    : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
                 ) : itensDoSino.length === 0 ? (
-                  <p className="text-sm text-ink-muted text-center py-6" data-sino-nada>Nada pendente.</p>
+                  <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
                 ) : (
                   <div className="divide-y divide-surface-linha">{itensDoSino}</div>
                 )} />

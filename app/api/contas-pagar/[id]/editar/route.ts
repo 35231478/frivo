@@ -21,7 +21,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const r = await dadosDoEditarPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
   if ("erro" in r) {
     return r.erro === "nao-encontrada"
-      ? NextResponse.json({ erro: "Não encontrada" }, { status: 404 })
+      ? NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 })
       : NextResponse.json({ erro: r.motivo }, { status: 409 });
   }
   return NextResponse.json(r);

@@ -36,7 +36,7 @@ export async function executarCobranca(c: ConteudoProposta, ctx: ContextoIA, a: 
   if (c.tipo === "gerar_boleto") {
     const id = String(d.contaId), href = hrefContaReceber(id);
     const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null }, select: { valor: true, valorRecebido: true, status: true } });
-    if (!conta) return { ok: false, erro: "Conta não encontrada.", status: 404 };
+    if (!conta) return { ok: false, erro: "Conta não encontrada. Atualize a página.", status: 404 };
     if (cent(saldoDaConta(conta)) !== cent(Number(d.saldo))) return mudou(`O valor da ${d.numero}`);
     const inicio = new Date();
     const r = await emitirBoleto(a.pedido(`/api/contas-receber/${id}/boleto`, { vencimento: d.vencimento }), comId(id));
@@ -87,7 +87,7 @@ export async function executarCobranca(c: ConteudoProposta, ctx: ContextoIA, a: 
     const r = await pacoteRota(a.pedido("/api/contador/pacote", { mes: d.mes }));
     if (!r.ok) return falhou(r);
     const { envio } = await r.json() as { envio: { id: string; situacao: string; erro?: string | null; destinatarios?: string[] } };
-    if (envio.situacao === "FALHOU") return { ok: false, erro: envio.erro ?? "Não foi possível enviar o pacote.", status: 502 };
+    if (envio.situacao === "FALHOU") return { ok: false, erro: envio.erro ?? "Não foi possível enviar o pacote. Tente de novo.", status: 502 };
     const texto = `Pacote de ${mesPorExtenso(String(d.mes))} enviado${envio.destinatarios?.length ? ` para ${envio.destinatarios.slice(0, 3).join(", ")}` : ""}.${envio.situacao === "PARCIAL" && envio.erro ? ` Não chegou a todos: ${envio.erro}` : ""}`;
     return { ok: true, feito: { texto, href: `/financeiro/fechamento?mes=${d.mes}` }, registro: envio.id };
   }

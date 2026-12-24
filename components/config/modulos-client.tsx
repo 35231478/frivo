@@ -96,7 +96,7 @@ export function ModulosClient({ inicial, podeEditar }: { inicial: ModuloLinha[];
         body: JSON.stringify({ modulo: m.id, ativo: ligar }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro || "Não foi possível mudar o módulo.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro || "Não foi possível mudar o módulo. Tente de novo.", "erro"); return; }
       const novos: ModuloLinha[] = d.modulos;
       setModulos(novos);
       if (ligar) {

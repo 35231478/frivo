@@ -24,7 +24,7 @@ export async function avisarClienteRemarcacao(
       contatoOrigem: { select: { email: true, ativo: true } },
     },
   });
-  if (!os) return { ok: false, motivo: "OS não encontrada." };
+  if (!os) return { ok: false, motivo: "OS não encontrada. Atualize a página." };
   const data = textoDataVisita(visita.quando);
   const dest = await destinatariosDaOs(os);
   let resultado: { ok: true; para: string } | { ok: false; motivo: string };

@@ -33,7 +33,7 @@ const nomeJpg = (nome: string) => `${nome.replace(/\.[a-z0-9]{1,5}$/i, "") || "f
 
 export async function prepararArquivo(f: File, op: OpcoesPreparar = {}): Promise<Preparado> {
   const tipos = op.tipos ?? TIPOS_ANEXO, limite = op.limite ?? LIMITE_ENVIO_ANEXO, msgTipo = op.mensagemTipo ?? MSG_TIPO_NAO_PERMITIDO;
-  if (!f.size) return { ok: false, erro: "Arquivo vazio." };
+  if (!f.size) return { ok: false, erro: "Arquivo vazio. Envie outro." };
   let inicio: Uint8Array;
   try { inicio = await cabecalho(f); } catch { return { ok: false, erro: "Não foi possível ler o arquivo. Escolha de novo." }; }
   const tipo = identificarTipo(inicio, nomeSeguro(f.name));
@@ -88,5 +88,5 @@ export async function enviarArquivo<T = any>(url: string, f: File, campos: Recor
   // A hospedagem recusa pelo tamanho com uma página, não com a resposta da rota
   if (res.status === 413) return { ok: false, erro: msgArquivoGrande(f.size), tentarDeNovo: false };
   const erro = j?.campos?.anexos ?? j?.erro;
-  return { ok: false, erro: typeof erro === "string" ? erro : "Não foi enviado.", tentarDeNovo: res.ok || res.status >= 500 };
+  return { ok: false, erro: typeof erro === "string" ? erro : "O arquivo não foi enviado. Tente de novo.", tentarDeNovo: res.ok || res.status >= 500 };
 }

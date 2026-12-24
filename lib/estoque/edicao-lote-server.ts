@@ -22,7 +22,7 @@ export async function editarEmLote(ator: AtorManual, d: EdicaoLote): Promise<{ p
       if (!p.controlaEstoque) throw new ErroEstoque(`${p.nome} não controla estoque.`);
       const ha = d.localId ? await saldoNoLocal(ator.empresaId, p.id, local.id, tx) : arred(Number(p.saldo));
       if (ha == null) throw new ErroEstoque(`${p.nome}: ${local.nome} ainda não tem contagem deste produto.`);
-      if (arred(i.visto) !== ha) throw new ErroEstoque(`${p.nome}: o saldo mudou para ${formatarQtd(ha)} ${p.unidade}. Conferir a lista e editar de novo.`);
+      if (arred(i.visto) !== ha) throw new ErroEstoque(`${p.nome}: o saldo mudou para ${formatarQtd(ha)} ${p.unidade}. Confira a lista e edite de novo.`);
       const comum = { empresaId: ator.empresaId, produtoId: p.id, usuarioId: ator.id };
       try {
         const delta = i.saldo === undefined ? 0 : arred(i.saldo - ha);

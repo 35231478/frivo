@@ -31,7 +31,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       },
     },
   });
-  if (!eq) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!eq) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(eq);
 }
 
@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.equipamento.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   // VO-41: a tela manda a versão que abriu (`versao`, o atualizadoEm de então). Se outra pessoa salvou depois (trocou o
@@ -57,7 +57,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const unidade = await prisma.unidade.findFirst({ where: { id: parsed.data.unidadeId, empresaId } });
-  if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
+  if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada. Atualize a página." }, { status: 404 });
 
 
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;
@@ -117,14 +117,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.equipamento.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
   // Edição no contexto (de dentro da OS): identificação do equipamento, e só o que mudou. Mesma permissão
   // da edição completa (conferida acima); tipo, unidade, fotos e dados técnicos seguem no cadastro.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
     const parsed = equipamentoContextoSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (typeof dados.numeroSerie === "string") dados.numeroSerie = dados.numeroSerie.trim() || (null as unknown as string);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
@@ -140,7 +140,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Informe se o cadastro fica ativo." }, { status: 400 });
   }
   if (body.ativo === false && !pode(session.user!.permissoes, "equipamentos", "excluir", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const r = await definirAtivoEquipamento(id, body.ativo, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", role: session.user!.role, permissoes: session.user!.permissoes as Permissoes });
   // PMOC B-1: o que saiu das OS futuras dos planos (o aviso; o histórico do plano guarda a trilha)
@@ -155,7 +155,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.equipamento.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const r = await definirAtivoEquipamento(id, false, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", role: session.user!.role, permissoes: session.user!.permissoes as Permissoes });
   return NextResponse.json({ ok: true, pmoc: (r.ok && r.detalhe) || null });

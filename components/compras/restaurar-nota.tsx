@@ -23,7 +23,7 @@ export function RestaurarNota({ descarteId, numero, serie }: { descarteId: strin
     const r = await fetch(`/api/compras/notas/descartes/${descarteId}/restaurar`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => ({}));
     setEnviando(false);
-    if (!r?.ok) { setErro({ texto: j?.erro ?? "Não foi possível restaurar a nota.", notaId: j?.notaId }); return; }
+    if (!r?.ok) { setErro({ texto: j?.erro ?? "Não foi possível restaurar a nota. Tente de novo.", notaId: j?.notaId }); return; }
     toast(`NF ${numero}/${serie} restaurada.`);
     router.push(`/estoque/notas/${j.nota.id}`);
     router.refresh();

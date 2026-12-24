@@ -474,7 +474,7 @@ export function EdicaoNoContextoModal(props: {
     if (!aberto || !carregar || travado) return;
     let vivo = true;
     setBuscados(null); setErroBusca("");
-    carregar().then((v) => { if (vivo) setBuscados(v); }).catch((e) => { if (vivo) setErroBusca(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cadastro."); });
+    carregar().then((v) => { if (vivo) setBuscados(v); }).catch((e) => { if (vivo) setErroBusca(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cadastro. Tente de novo."); });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);

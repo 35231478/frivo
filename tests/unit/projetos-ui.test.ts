@@ -174,7 +174,7 @@ describe("as etapas", () => {
     expect($("[data-etapas-vazio]")).toBeTruthy();
     await abrir(PROJETO({ etapas: [] }), montarPermissoes({ projetos: ["visualizar"] }), "etapas");
     expect($("[data-nova-etapa]")).toBeNull();
-    expect(texto($("[data-etapas-vazio]"))).toBe("Nenhuma etapa");
+    expect(texto($("[data-etapas-vazio]"))).toBe("Nenhuma etapa cadastrada.");
   });
   it("descer manda a ordem inteira ao servidor", async () => {
     await abrir(PROJETO(), permissoesTotais(), "etapas");
