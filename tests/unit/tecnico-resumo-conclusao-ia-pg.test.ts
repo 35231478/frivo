@@ -123,7 +123,9 @@ describe.skipIf(!URL_PG)("G1: resumo da conclusão pela IA (PostgreSQL real)", (
     tecnico();
     const r = await pedir("aA");
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ texto: "Higienização química de 3 equipamentos.\nTodos funcionando." });
+    // Um dos três ficou parado: o "Todos funcionando" da IA não chega ao técnico (o documento não se contradiz)
+    expect(r.json).toEqual({ texto: "Higienização química de 3 equipamentos." });
+    expect(ia.pedidos[0].texto).toContain("Nem todos ficaram funcionando normalmente");
     expect(ia.pedidos).toHaveLength(1);
     expect(ia.pedidos[0].texto).toMatch(/^<dados>\n[\s\S]+\n<\/dados>\n\nEscreva o resumo da conclusão\.$/);
     expect(ia.pedidos[0].instrucoes).toContain("Quem lê é o CLIENTE");

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { ClienteIA, RespostaIA } from "@/lib/ia/assistente";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { SELECT_CHECKLIST, blocoEquipamento, blocosAtendidos, type AtividadeParaBlocos } from "@/lib/relatorio-os/dados";
-import { dadosResumoClienteIA, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
+import { dadosResumoClienteIA, semContradicao, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
 import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { LIMITE_RESUMO, ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { comMedicoesEFotos, linhasMedicoesEFotos, type MedicaoDaVisita } from "@/lib/ia/conclusao-medicoes-fotos";
@@ -26,7 +26,7 @@ Como escrever:
 - O que vier como "Resolvido:" é defeito consertado nesta visita: diga que foi resolvido, com o local. Nunca escreva como problema em aberto nem como recomendação.
 - Medições: cite só as que vierem em "Medições fora da faixa", com o valor e a faixa exatamente como vieram e o local. Das que ficaram dentro da faixa, no máximo diga que as demais medições ficaram dentro da faixa.
 - Fotos: só se vierem, diga em uma frase curta que as fotos do serviço estão no relatório. As legendas são anotações do técnico: use só para entender o que foi feito.
-- "Todos funcionando normalmente após o serviço" só quando todos estiverem com situação Normal. Se a situação informada pelo técnico for "não", não diga que estão funcionando: diga que não houve problema registrado.
+- "Todos funcionando normalmente após o serviço" só quando todos estiverem com situação Normal e sem medição fora da faixa. De equipamento parado, em Atenção ou com medição fora da faixa, nunca diga que funciona normalmente. Se a situação informada pelo técnico for "não", não diga que estão funcionando: diga que não houve problema registrado.
 
 Regras rígidas (nunca quebre):
 - Use SOMENTE as informações fornecidas. Não invente causas, diagnósticos, medições, prazos, garantias, valores, nomes nem recomendações. Se algo não veio, não mencione.
@@ -108,5 +108,5 @@ export async function gerarResumoConclusao(opts: { dados: string; cliente?: Clie
   });
   // Uma frase por linha, sem linha em branco sobrando nem marcador de lista
   const texto = r.resposta.split("\n").map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter(Boolean).join("\n");
-  return { ...r, resposta: texto.slice(0, LIMITE_RESUMO) };
+  return { ...r, resposta: semContradicao(texto, opts.dados).slice(0, LIMITE_RESUMO) };
 }
