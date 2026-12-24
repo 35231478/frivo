@@ -8,6 +8,7 @@
  * guardada passa a ser a da versão nova.
  */
 import { useEffect } from "react";
+import { marcarPaginaNova } from "@/lib/tecnico/versao-nova";
 
 /** O cache da página do app (o mesmo nome da regra do service worker no next.config) */
 export const CACHE_PAGINA_APP = "frivo-tecnico";
@@ -36,7 +37,7 @@ export async function renovarPaginaGuardada(
 export function useRenovarPaginaAoAtualizar(sw: ServiceWorkerContainer | undefined = typeof navigator === "undefined" ? undefined : navigator.serviceWorker) {
   useEffect(() => {
     if (!sw?.addEventListener) return;
-    const aoTrocar = () => { void renovarPaginaGuardada(); };
+    const aoTrocar = () => { void renovarPaginaGuardada().then((ok) => { if (ok) marcarPaginaNova(); }); };
     sw.addEventListener("controllerchange", aoTrocar);
     return () => sw.removeEventListener("controllerchange", aoTrocar);
   }, [sw]);

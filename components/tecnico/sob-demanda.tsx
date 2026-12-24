@@ -4,10 +4,12 @@
  * instalado guardar todos os arquivos (perto de 800, minutos no 3G), uma tela ainda não aberta não abria sem sinal — o
  * erro trocava a página inteira ou prendia o técnico em "Não foi possível carregar", mesmo depois de o sinal voltar.
  *  - `adiantar`: baixa a tela antes de alguém abrir (enquanto há sinal);
- *  - sem conseguir baixar, a tela diz o que falta e tenta sozinha: quando o sinal volta e de tempos em tempos.
+ *  - sem conseguir baixar, a tela diz o que falta e tenta sozinha: quando o sinal volta e de tempos em tempos;
+ *  - 24/12: se o arquivo saiu do ar com a versão nova, o app abre de novo na mesma tela (lib/tecnico/versao-nova.ts).
  */
 import { useEffect, useState, type ComponentType } from "react";
 import { CloudOff, Loader2 } from "lucide-react";
+import { reabrirNaVersaoNova } from "@/lib/tecnico/versao-nova";
 
 export const TENTAR_TELA_MS = 10_000;
 export const MSG_TELA_SEM_SINAL = "Esta tela ainda não está no celular. Abre sozinha quando o sinal voltar.";
@@ -37,9 +39,10 @@ export interface TelaSobDemanda<P extends object> {
 export function telaSobDemanda<P extends object>(carregar: () => Promise<ComponentType<P>>): TelaSobDemanda<P> {
   let pronta: ComponentType<P> | null = null;
   let emCurso: Promise<boolean> | null = null;
+  let falha: unknown = null;
   const adiantar = (): Promise<boolean> => {
     if (pronta) return Promise.resolve(true);
-    emCurso ??= carregar().then((c) => { pronta = c; return true; }, () => false).finally(() => { emCurso = null; });
+    emCurso ??= carregar().then((c) => { pronta = c; return true; }, (e) => { falha = e; return false; }).finally(() => { emCurso = null; });
     return emCurso;
   };
   const useSituacao = (ligada: boolean): SituacaoDaTela => {
@@ -47,7 +50,7 @@ export function telaSobDemanda<P extends object>(carregar: () => Promise<Compone
     useEffect(() => {
       if (!ligada || s === "pronta") return;
       let vivo = true;
-      const tentar = () => void adiantar().then((ok) => { if (vivo) setS(ok ? "pronta" : "falhou"); });
+      const tentar = () => void adiantar().then((ok) => { if (!vivo) return; setS(ok ? "pronta" : "falhou"); if (!ok) void reabrirNaVersaoNova(falha); });
       tentar();
       window.addEventListener("online", tentar);
       const t = window.setInterval(tentar, TENTAR_TELA_MS);
