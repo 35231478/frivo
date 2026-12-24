@@ -307,7 +307,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             {rota && <BarraDaRota nome={nomes[rotaDe!] ?? ""} rota={rota} ordem={ordemRota} onOrdem={setOrdemRota} onFechar={() => verRota(null)} />}
             <div className="relative flex-1 min-h-0">
               <MapaLeaflet foraDaCidade={foraDaCidade} rota={linhas} tecnicos={rota ? noMapa.filter((t) => t.id === rotaDe) : noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
-              <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
+              <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-mapa-tela-cheia aria-pressed={telaCheia}>
                 {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
               </button>
             </div>
