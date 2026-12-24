@@ -8,6 +8,8 @@ import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } fr
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useForm, Controller } from "react-hook-form";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { InputNumero } from "@/components/ui/input-numero";
 import { SelectCadastroRapido, CadastroRapidoModal, EditarNoContexto, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
@@ -1137,7 +1139,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               </FormField>
               {reajusteIndiceVal === "PERCENTUAL_FIXO" && (
                 <FormField label="Percentual ao ano (%)">
-                  <Input {...register("reajustePercentual")} type="number" step="0.001" min={0} placeholder="0,00" />
+                  {/* Não é type="number": nele "10,5" num navegador em inglês virava 105, e "5.000,00" virava 5 */}
+                  <Controller name="reajustePercentual" control={control} render={({ field }) => <InputNumero valor={field.value ?? null} onChange={field.onChange} placeholder="0,00" />} />
                 </FormField>
               )}
               <FormField label="Mês de aniversário" hint="Vazio: o mês do início.">
@@ -1173,12 +1176,12 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
           {multaTipoVal === "PERCENTUAL" && (
             <FormField label="Percentual (%)" name="multaRescisao" hint="Sobre as cobranças que o encerramento cancela.">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="20" data-multa-rescisao />
+              <Controller name="multaRescisao" control={control} render={({ field }) => <InputNumero valor={field.value ?? null} onChange={field.onChange} placeholder="20" data-multa-rescisao />} />
             </FormField>
           )}
           {multaTipoVal === "VALOR" && (
             <FormField label="Valor (R$)" name="multaRescisao">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="0,00" data-multa-rescisao />
+              <Controller name="multaRescisao" control={control} render={({ field }) => <InputDinheiro valor={field.value ?? null} onChange={field.onChange} data-multa-rescisao />} />
             </FormField>
           )}
         </FormGrid>

@@ -7,6 +7,7 @@ import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { numeroDigitado } from "@/lib/forms/erros";
 import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
@@ -148,16 +149,8 @@ function novoId() {
   return Math.random().toString(36).slice(2);
 }
 
-/** "1.234,56" / "1234.56" / "33,3" → número (vazio/ruim = 0) */
-export function lerNumeroBR(texto: string): number {
-  const t = texto.trim();
-  if (!t) return 0;
-  const normal = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-  const n = Number(normal);
-  return Number.isFinite(n) ? n : 0;
-}
-/** Com casas fixas o campo mostra o milhar ("1.450,00"); por isso "1.450" digitado nele é mil quatrocentos e cinquenta */
-export const lerComMilhar = (texto: string) => lerNumeroBR(/^\d{1,3}(\.\d{3})+$/.test(texto.trim()) ? texto.replace(/\./g, "") : texto);
+/** A regra única de lib/forms/erros ("1.500" é mil e quinhentos, também na quantidade: era 1,5); vazio/ruim = 0 */
+export const lerNumeroBR = (texto: string): number => numeroDigitado(texto) ?? 0;
 const mostrarNumero = (v: number, casas?: number) =>
   !Number.isFinite(v) ? "" : casas != null
     ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })
@@ -185,7 +178,7 @@ export function CampoNumero({ valor, onValor, casas, className, ...props }: {
       onChange={(e) => {
         const t = e.target.value.replace(/[^\d.,]/g, "");
         setTexto(t);
-        onValor(casas != null ? lerComMilhar(t) : lerNumeroBR(t));
+        onValor(lerNumeroBR(t));
       }}
       className={cn(
         "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-2 py-1.5 sm:py-0.5",
