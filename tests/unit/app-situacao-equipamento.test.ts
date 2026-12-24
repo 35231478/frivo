@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_NECESSIDADE, MSG_ESCRITORIO_CORRIGIU, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoEquipamentoSchema,
-  situacaoNaTela, situacaoSugerida,
+  situacaoNaTela, situacaoSugerida, trocaComDefeito,
 } from "@/lib/tecnico/situacao-equipamento";
 import { ROTULO_SITUACAO } from "@/lib/relatorio-os/situacao";
 import { resumoDoAparelho } from "@/lib/tecnico/conclusao-os";
@@ -167,5 +167,26 @@ describe("no aparelho: aplicada na tela na hora (sem sinal), pela mesma regra", 
     expect(e.situacao ?? null).toBeNull();
     // ela própria espera uma recusa anterior da atividade (como a observação): não sobe por cima de uma resposta recusada
     expect(esperaRecusada("situacaoEquipamento")).toBe(true);
+  });
+});
+
+describe("o defeito resolvido na visita (corretiva, 24/12)", () => {
+  const e = (x: Partial<EquipamentoTela>) => equip("q1", { iFiltro: resp("OK") }, x);
+  it("de Parado para Normal: o defeito passa para a observação como resolvido e deixa de ser o que o equipamento precisa", () => {
+    expect(trocaComDefeito(e({ situacao: "PARADO", necessidade: "compressor em curto" }), "FUNCIONANDO")).toEqual({ necessidade: null, observacao: "Resolvido: compressor em curto" });
+    // a observação já escrita continua, embaixo
+    expect(trocaComDefeito(e({ situacao: "COM_RESTRICAO", necessidade: "dreno entupido", observacao: "Cliente avisado" }), "FUNCIONANDO")!.observacao).toBe("Resolvido: dreno entupido\nCliente avisado");
+    // a observação que já existia (P-10) fica como está: pode não ser o defeito
+    expect(trocaComDefeito(e({ situacao: "PARADO", observacao: "fusível queimado" }), "FUNCIONANDO")).toBeNull();
+  });
+  it("toque errado: voltar para Parado devolve o texto; sem defeito escrito, só a situação muda", () => {
+    expect(trocaComDefeito(e({ situacao: "FUNCIONANDO", observacao: "Resolvido: dreno entupido\nCliente avisado" }), "PARADO")).toEqual({ necessidade: "dreno entupido", observacao: "Cliente avisado" });
+    expect(trocaComDefeito(e({ situacao: "FUNCIONANDO", observacao: "Cliente avisado" }), "PARADO")).toBeNull();
+    expect(trocaComDefeito(e({ situacao: "PARADO" }), "FUNCIONANDO")).toBeNull();
+    expect(trocaComDefeito(e({ necessidade: "do escritório" }), "FUNCIONANDO")).toBeNull();
+  });
+  it("a gravação leva os dois juntos: ou valem os dois, ou o escritório já corrigiu", () => {
+    const d = dadosDaSituacao(e({ situacao: "PARADO", necessidade: "compressor em curto" }), { situacao: "FUNCIONANDO", necessidade: null });
+    expect(situacaoEquipamentoSchema.parse(d)).toEqual({ situacao: "FUNCIONANDO", necessidade: null, antes: { situacao: "PARADO", necessidade: "compressor em curto" } });
   });
 });

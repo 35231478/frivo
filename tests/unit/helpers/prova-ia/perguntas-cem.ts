@@ -125,8 +125,9 @@ const TECNICO: Linha[] = [
   ["qual o modelo do self do mercado", "Equipamento", [c("buscar_equipamento", { termo: "Self mercearia" })], ["Trane", "Self 10TR"]],
   ["número de série do split da sala 5", "Equipamento", [c("buscar_equipamento", { termo: "Split sala 5" })], ["SPR-9000-55"]],
   ["o cassete ainda está na garantia", "Equipamento", [c("buscar_equipamento", { termo: "Cassete salão" })], ["01/03/2027"]],
-  ["o que fizeram na OS 102", "App: OS", [c("consultar_os", (p) => ({ numero: p.os ?? "102" }))], ["OS-102"], ["R$"]],
-  ["quem vai na OS 109", "App: OS", [c("consultar_os", (p) => ({ numero: p.os ?? "109" }))], ["Rafaela Souza", "Ana Costa"]],
+  // O técnico só consulta as OS com atividade dele (#2122): a 101 é dele, e a 110 é dele e da Ana
+  ["o que fizeram na OS 101", "App: OS", [c("consultar_os", (p) => ({ numero: p.os ?? "101" }))], ["OS-101"], ["R$"]],
+  ["quem vai na OS 110", "App: OS", [c("consultar_os", (p) => ({ numero: p.os ?? "110" }))], ["Rafael Lima", "Ana Costa"]],
   ["qual o endereço da OS 106", "App: OS", [c("consultar_os", (p) => ({ numero: p.os ?? "106" }))], ["Rua das Palmeiras, 120"], ["R$"]],
   ["quantas visitas eu tenho essa semana", "App: agenda", [c("listar_os", (p) => ({ tecnico: p.eu ?? "Rafael Lima", de: p.de, ate: p.ate }))], [2, "OS-103", "OS-106"]],
 ];

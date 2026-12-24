@@ -17,7 +17,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
-import { FILTRO_AVISO_CHEGADA, ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { rotuloDoAvisoOs } from "@/lib/listas/avisos-os";
 import { DICA_MATERIAIS_A_CONFERIR, FILTRO_MATERIAIS_A_CONFERIR, ROTULO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { DICA_OS_A_FATURAR, FILTRO_A_FATURAR, ROTULO_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { cn, formatarData, formatarMoeda, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
@@ -27,7 +27,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, ContadoresLista, FiltrosAplicados, type Contador, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
-import { urlDoAtalho, urlVizinho, type Periodo } from "@/lib/periodo";
+import { PARAMS_PERIODO, urlDoAtalho, urlVizinho, type Periodo } from "@/lib/periodo";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -50,7 +50,10 @@ import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { duracaoCurta } from "@/lib/pausas/regras";
 import { ROTULO_SITUACAO_ATIVIDADE, type SituacaoAtividadeLista } from "@/lib/atividades/lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { EtapaDaObra } from "@/components/projetos/etapa-da-obra";
+import type { ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeCadastro, etiquetaDeOpcao, nomesDosCadastros } from "@/lib/listagem/etiqueta-filtro";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -73,7 +76,7 @@ interface OrdemView {
   /** O pedido do cliente (etiqueta "Aguardando pedido" / "Pedido nº X"); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
   /** Projetos (O-1, PR B): a obra da OS (o selo ao lado do número) */
-  obra?: { id: string; numero: string; titulo: string } | null;
+  obra?: ObraDaVisita | null;
   /** Colunas que vieram do Field: o endereço do local (a unidade), a descrição e os marcadores (etiquetas) */
   endereco?: string | null;
   descricao?: string | null;
@@ -187,7 +190,7 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
 
 /** A etiqueta do filtro Origem: o nome de cada origem, também quando vêm várias (o link das Solicitações traz duas) */
 export function rotuloDasOrigens(valor: string): string {
-  return valor.split(",").filter(Boolean).map((o) => LABELS_ORIGEM_OS[o] ?? o).join(", ");
+  return nomesDosCadastros(valor, LABELS_ORIGEM_OS);
 }
 
 export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null, osAFaturar = null }: {
@@ -306,8 +309,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     ligado ? "bg-acento-claro border-acento/40 text-acento font-semibold" : "bg-white border-surface-border text-ink-muted hover:border-acento/40 hover:text-ink");
 
   // Os filtros da gaveta Filtros (como no Field): primeiro os que o Field tem, depois os do Frivo
-  const rotuloDe = (ops: OpcaoBusca[] | undefined, v: string) => ops?.find((o) => o.value === v)?.label ?? v;
-  const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
   const dataCurta = (v: string) => (v ? formatarDiaCivil(v) : "");
   // Como no Field, a gaveta mostra a data do recorte com que a lista abriu; apagar a data mostra todas
   const abertaDe = get("criadoDe") || (periodo.tipo === "criadas" ? periodo.dias?.de ?? "" : "");
@@ -325,7 +326,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const filtrosSemOrdem: FiltroDef[] = [
           { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
-          { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${get("tipoOsId").split(",").filter(Boolean).map((v) => rotuloDe(opcoes.tiposOs, v)).join(", ")}`, render: () => (
+          { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => etiquetaDeCadastro("Tipo de OS", get("tipoOsId"), opcoes.tiposOs), render: () => (
             <FiltroEscolhas opcoes={opcoes.tiposOs} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" />
           ) },
           // As etiquetas da OS (Marcadores, na ficha): mais de uma vale "qualquer uma delas". Sem marcador cadastrado, o
@@ -350,17 +351,17 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               </div>
             ) : <p className="text-xs text-ink-muted">Nenhum local com o estado preenchido.</p>
           ) },
-          { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} escolhidos={opcoes.clientes} /> },
+          { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => etiquetaDeCadastro("Cliente", get("clienteId"), opcoes.clientes), render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} escolhidos={opcoes.clientes} /> },
           { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={(m) => setParams(m)} placeholder="O nome do local" rotulo="Localização" /> },
-          { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => `CEP: ${get("cep")}`, render: () => <FiltroTextoUrl param="cep" navegar={(m) => setParams(m)} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
+          { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => /\d/.test(get("cep")) ? `CEP: ${get("cep")}` : null, render: () => <FiltroTextoUrl param="cep" navegar={(m) => setParams(m)} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
           { id: "bairro", label: "Bairro", params: ["bairro"], etiqueta: () => `Bairro: ${get("bairro")}`, render: () => <FiltroTextoUrl param="bairro" navegar={(m) => setParams(m)} placeholder="O nome do bairro ou parte dele" rotulo="Bairro" /> },
           { id: "cidade", label: "Cidade", params: ["cidade"], etiqueta: () => `Cidade: ${get("cidade")}`, render: () => <FiltroTextoUrl param="cidade" navegar={(m) => setParams(m)} placeholder="O nome da cidade ou parte dele" rotulo="Cidade" /> },
           faixaDeDatas("solicitacao", "Data de abertura da solicitação", "Solicitação", "chamadoDe", "chamadoAte"),
           faixaDeDatas("prazoData", "Prazo", "Prazo", "prazoDe", "prazoAte"),
-          { id: "criadorId", label: "Criador", params: ["criadorId"], etiqueta: () => `Criador: ${get("criadorId").split(",").filter(Boolean).map((v) => rotuloDe(opcoes.usuarios, v)).join(", ")}`, render: () => <FiltroEscolhas opcoes={opcoes.usuarios} valor={get("criadorId")} onChange={(v) => setParams({ criadorId: v })} rotulo="Criador" /> },
+          { id: "criadorId", label: "Criador", params: ["criadorId"], etiqueta: () => etiquetaDeCadastro("Criador", get("criadorId"), opcoes.usuarios), render: () => <FiltroEscolhas opcoes={opcoes.usuarios} valor={get("criadorId")} onChange={(v) => setParams({ criadorId: v })} rotulo="Criador" /> },
           // Quem executa as visitas (o Responsável, abaixo, é o do escritório)
-          { id: "colaboradorId", label: "Colaborador da atividade", params: ["colaboradorId"], etiqueta: () => `Colaborador: ${get("colaboradorId").split(",").filter(Boolean).map((v) => rotuloDe(opcoes.colaboradores, v)).join(", ")}`, render: () => <FiltroEscolhas opcoes={opcoes.colaboradores ?? []} valor={get("colaboradorId")} onChange={(v) => setParams({ colaboradorId: v })} rotulo="Colaborador da atividade" /> },
-          { id: "status", label: "Status", params: ["status"], largo: true, etiqueta: () => `Status: ${rotulosDe("status", LABELS_STATUS_OS)}`, render: () => (
+          { id: "colaboradorId", label: "Colaborador da atividade", params: ["colaboradorId"], etiqueta: () => etiquetaDeCadastro("Colaborador", get("colaboradorId"), opcoes.colaboradores), render: () => <FiltroEscolhas opcoes={opcoes.colaboradores ?? []} valor={get("colaboradorId")} onChange={(v) => setParams({ colaboradorId: v })} rotulo="Colaborador da atividade" /> },
+          { id: "status", label: "Status", params: ["status"], largo: true, etiqueta: () => etiquetaDeOpcao("Status", get("status"), LABELS_STATUS_OS), render: () => (
             <div className="flex flex-wrap items-center gap-1.5">
               {Object.entries(LABELS_STATUS_OS).map(([v, l]) => (
                 <button key={v} type="button" onClick={() => toggleLista("status", v)} aria-pressed={naLista("status", v)}
@@ -373,7 +374,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               )}
             </div>
           ) },
-          { id: "prioridade", label: "Prioridade", params: ["prioridade"], largo: true, etiqueta: () => `Prioridade: ${rotulosDe("prioridade", LABELS_PRIORIDADE)}`, render: () => (
+          { id: "prioridade", label: "Prioridade", params: ["prioridade"], largo: true, etiqueta: () => etiquetaDeOpcao("Prioridade", get("prioridade"), LABELS_PRIORIDADE), render: () => (
             <div className="flex flex-wrap items-center gap-1.5">
               {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => (
                 <button key={v} type="button" onClick={() => toggleLista("prioridade", v)} aria-pressed={naLista("prioridade", v)}
@@ -381,7 +382,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               ))}
             </div>
           ) },
-          { id: "prazo", label: "Prazo de execução", params: ["prazo"], etiqueta: () => `Prazo de execução: ${rotulosDe("prazo", ROTULO_FILTRO_PRAZO)}`, render: () => (
+          { id: "prazo", label: "Prazo de execução", params: ["prazo"], etiqueta: () => etiquetaDeOpcao("Prazo de execução", get("prazo"), ROTULO_FILTRO_PRAZO), render: () => (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Prazo de execução">
               {FILTROS_PRAZO.map((f) => (
                 <button key={f} type="button" onClick={() => toggleLista("prazo", f)} aria-pressed={naLista("prazo", f)} className={chip(naLista("prazo", f))} data-filtro-prazo={f}>{ROTULO_FILTRO_PRAZO[f]}</button>
@@ -389,32 +390,32 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             </div>
           ) },
           // O que o contrato prometeu ao cliente (comparecer / resolver) — outro prazo, outro filtro
-          { id: "atendimento", label: "Prazo de atendimento", params: ["atendimento"], etiqueta: () => `Prazo de atendimento: ${rotulosDe("atendimento", ROTULO_FILTRO_ATENDIMENTO)}`, render: () => (
+          { id: "atendimento", label: "Prazo de atendimento", params: ["atendimento"], etiqueta: () => etiquetaDeOpcao("Prazo de atendimento", get("atendimento"), ROTULO_FILTRO_ATENDIMENTO), render: () => (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Prazo de atendimento">
               {ALERTAS_ATENDIMENTO.map((f) => (
                 <button key={f} type="button" onClick={() => toggleLista("atendimento", f)} aria-pressed={naLista("atendimento", f)} className={chip(naLista("atendimento", f))} data-filtro-atendimento={f}>{ROTULO_FILTRO_ATENDIMENTO[f]}</button>
               ))}
             </div>
           ) },
-          { id: "responsavelId", label: "Responsável", params: ["responsavelId"], etiqueta: () => `Responsável: ${rotuloDe(opcoes.usuarios, get("responsavelId"))}`, render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.usuarios} placeholder="Todos" /> },
+          { id: "responsavelId", label: "Responsável", params: ["responsavelId"], etiqueta: () => etiquetaDeCadastro("Responsável", get("responsavelId"), opcoes.usuarios), render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.usuarios} placeholder="Todos" /> },
           // Sem técnico (painel de pendências): OS em aberto que alguém precisa atribuir (lib/os/sem-tecnico.ts)
-          { id: "tecnico", label: "Atribuição", params: ["tecnico"], etiqueta: () => (get("tecnico") === FILTRO_SEM_TECNICO ? "Sem técnico" : `Atribuição: ${get("tecnico")}`), render: () => (
+          { id: "tecnico", label: "Atribuição", params: ["tecnico"], etiqueta: () => (get("tecnico") === FILTRO_SEM_TECNICO ? "Sem técnico" : null), render: () => (
             <select value={get("tecnico")} onChange={(e) => setParams({ tecnico: e.target.value || null })} className={inputFiltro(get("tecnico"))} aria-label="Atribuição">
               <option value="">Todas</option>
               <option value={FILTRO_SEM_TECNICO}>Sem técnico</option>
             </select>
           ) },
-          // Só pelo link das Pendências: aparece para dar para tirar
-          ...(get("aviso") === FILTRO_AVISO_CHEGADA ? [{ id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => ROTULO_PENDENCIA_AVISO_CHEGADA, render: () => <span className="text-sm text-ink-muted">{ROTULO_PENDENCIA_AVISO_CHEGADA}</span> }] : []),
+          // Só pelo link do sino ou das Pendências: aparece para dar para tirar
+          ...(rotuloDoAvisoOs(get("aviso")) ? [{ id: "aviso", label: "Aviso", params: ["aviso"], etiqueta: () => rotuloDoAvisoOs(get("aviso")) ?? "", render: () => <span className="text-sm text-ink-muted">{rotuloDoAvisoOs(get("aviso"))}</span> }] : []),
           { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDasOrigens(get("origem"))}`, render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
               {Object.entries(LABELS_ORIGEM_OS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           ) },
-          { id: "contratoId", label: "Contrato", params: ["contratoId"], etiqueta: () => `Contrato: ${rotuloDe(opcoes.contratos, get("contratoId"))}`, render: () => <BuscaSelect value={get("contratoId")} onChange={(v) => setParams({ contratoId: v || null })} options={opcoes.contratos} placeholder="Todos" /> },
+          { id: "contratoId", label: "Contrato", params: ["contratoId"], etiqueta: () => etiquetaDeCadastro("Contrato", get("contratoId"), opcoes.contratos), render: () => <BuscaSelect value={get("contratoId")} onChange={(v) => setParams({ contratoId: v || null })} options={opcoes.contratos} placeholder="Todos" /> },
           // Projetos (O-1, PR B): as OS de uma obra
-          ...(opcoes.projetos?.length ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], etiqueta: () => `Obra: ${rotuloDe(opcoes.projetos, get("projetoId"))}`, render: () => <BuscaSelect value={get("projetoId")} onChange={(v) => setParams({ projetoId: v || null })} options={opcoes.projetos!} placeholder="Todas" rotulo="Obra" /> }] : []),
+          ...(opcoes.projetos?.length ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], etiqueta: () => etiquetaDeCadastro("Obra", get("projetoId"), opcoes.projetos), render: () => <BuscaSelect value={get("projetoId")} onChange={(v) => setParams({ projetoId: v || null })} options={opcoes.projetos!} placeholder="Todas" rotulo="Obra" /> }] : []),
   ];
 
   const posicao = (f: FiltroDef) => { const i = ORDEM_FILTROS_OS.indexOf(f.id); return i < 0 ? ORDEM_FILTROS_OS.length : i; };
@@ -474,7 +475,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]}
+          paramsPeriodo={Object.keys(PARAMS_PERIODO)} abreCom />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />
@@ -513,6 +515,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <p className="text-sm font-medium text-ink truncate">{os.cliente}</p>
                 </div>
                 <p className="text-xs text-ink-muted truncate mt-1">{os.unidade ?? "—"}{os.responsavel ? ` · ${os.responsavel}` : ""}</p>
+                {os.obra?.etapa && <EtapaDaObra obra={os.obra} soEtapa />}
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <StatusDaOs os={os} />
                   <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>
@@ -587,7 +590,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 cliente: (
                   <div className="flex items-center gap-2 min-w-0">
                     <AvatarCliente nome={os.cliente} logoUrl={os.clienteLogo} size={24} />
-                    <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{os.cliente}</span>
+                    <span className="block min-w-0"><span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{os.cliente}</span>{os.obra?.etapa && <EtapaDaObra obra={os.obra} soEtapa />}</span>
                   </div>
                 ),
                 tipo: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")} data-tipo-os-lista>{os.tipos?.join(", ") || "—"}</span>,

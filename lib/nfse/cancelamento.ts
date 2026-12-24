@@ -122,8 +122,14 @@ export function situacaoDoCancelamento(
   if (n.cancelamentoStatus === "PENDENTE" || n.cancelamentoStatus === "EM_ANALISE") return nao("O cancelamento já foi pedido. Aguarde a prefeitura.");
   if (n.cancelamentoStatus === "SUBSTITUINDO") return nao("A nota está sendo substituída. Emita a nota nova na fatura ou desista da substituição.");
 
+  if (!n.plugnotasId) {
+    return {
+      pode: true, via: "PREFEITURA", substituir: false, prazoAte, foraDoPrazo, ...base,
+      motivo: "A nota não saiu pelo emissor do Frivo: o cancelamento é feito no portal de NFS-e da prefeitura.",
+    };
+  }
   const semEmissor = o.padraoNacional ? cidade?.padraoNacional?.cancelamento === false : cidade?.cancelamento === false;
-  if (semEmissor || !n.plugnotasId) {
+  if (semEmissor) {
     return {
       pode: true, via: "PREFEITURA", substituir: false, prazoAte, foraDoPrazo, ...base,
       motivo: `${nomeCidade ? `A prefeitura de ${nomeCidade}` : "Esta prefeitura"} não permite cancelar pelo emissor: o cancelamento é feito no portal de NFS-e dela.`,

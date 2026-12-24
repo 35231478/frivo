@@ -193,6 +193,11 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
   it("D9: por que saiu; o que o próprio técnico mudou não é aviso", () => {
     const base = { status: "AGENDADA", osStatus: "ABERTA", noMeuDia: false, doTecnico: true, diaAgendado: "2027-01-12", hoje: "2027-01-10", mudouPorMim: false };
     expect(m.motivoDaSaida(base)).toBe("reagendada");
+    // 24/12: concluída ontem (pelo colega) não é "reagendada para ontem"
+    expect(m.motivoDaSaida({ ...base, status: "CONCLUIDA" })).toBeNull();
+    // a de ontem, com a lista de ontem ainda no celular: ninguém reagendou
+    expect(m.motivoDaSaida({ ...base, diaAgendado: "2027-01-09" })).toBeNull();
+    expect(m.motivoDaSaida({ ...base, diaAgendado: null })).toBe("reagendada");
     expect(m.motivoDaSaida({ ...base, status: "CANCELADA" })).toBe("cancelada");
     expect(m.motivoDaSaida({ ...base, osStatus: "CANCELADA" })).toBe("cancelada");
     expect(m.motivoDaSaida({ ...base, doTecnico: false })).toBe("outro-tecnico");

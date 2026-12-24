@@ -33,6 +33,9 @@ import {
   type LinhaAtividade, type SituacaoAtividadeLista,
 } from "@/lib/atividades/lista";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { EtapaDaObra } from "@/components/projetos/etapa-da-obra";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
+import { soAtivos } from "@/lib/listagem/ativo-ou-escolhido";
 
 /** O endereço da lista (debaixo do painel da OS o endereço é o da OS: a lista navega sempre para cá) */
 const ROTA_ATIVIDADES = "/atividades";
@@ -54,9 +57,6 @@ function Situacao({ a }: { a: LinhaAtividade }) {
   );
 }
 
-const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
-/** Os nomes de um filtro de várias escolhas (os valores vêm separados por vírgula) */
-const rotulosDe = (opcoes: OpcaoBusca[], valor: string) => valor.split(",").filter(Boolean).map((v) => rotuloDe(opcoes, v)).join(", ");
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 const etiquetaPeriodo = (de: string, ate: string) =>
   de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
@@ -112,7 +112,7 @@ function PassouHorario({ ligado, onClick }: { ligado: boolean; onClick: () => vo
 
 export function AtividadesListaClient({ atividades, total, pagina, porPagina, opcoes }: {
   atividades: LinhaAtividade[]; total: number; pagina: number; porPagina: number;
-  opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs?: OpcaoBusca[] };
+  opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs?: OpcaoBusca[]; projetos?: OpcaoBusca[] };
 }) {
   const router = useRouter();
   const { sp, pendente, mudar } = useEnderecoNaHora(ROTA_ATIVIDADES);
@@ -137,11 +137,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const filtros: FiltroDef[] = [
     { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="O número da OS ou parte dele" rotulo="Identificador" /> },
     { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Um trecho da descrição da OS" rotulo="Descrição" /> },
-    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotulosDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`,
+    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => etiquetaDeCadastro("Tipo de OS", get("tipoOsId"), opcoes.tiposOs ?? []),
       render: () => <FiltroEscolhas opcoes={opcoes.tiposOs ?? []} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
-    { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
-    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => etiquetaDeCadastro("Cliente", get("clienteId"), opcoes.clientes), render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
+    // D-58: as visitas de uma obra
+    ...(opcoes.projetos?.length || get("projetoId") ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], etiqueta: () => etiquetaDeCadastro("Obra", get("projetoId"), opcoes.projetos ?? []), render: () => <BuscaSelect value={get("projetoId")} onChange={(v) => setParams({ projetoId: v || null })} options={opcoes.projetos ?? []} placeholder="Todas" /> }] : []),
+    { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => etiquetaDeCadastro("Colaborador", get("tecnicoId"), opcoes.colaboradores), render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
+    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => etiquetaDeOpcao("Situação", situacoes, ROTULO_SITUACAO_ATIVIDADE), render: () => (
       <div className="flex flex-wrap items-center gap-1.5">
         {SITUACOES_ATIVIDADE.map((s) => (
           <button key={s} type="button" onClick={() => setParams({ situacao: situacoes === s ? null : s })} aria-pressed={situacoes === s} className={chip(situacoes === s)} data-filtro-situacao={s}>
@@ -222,7 +224,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   return (
     <SelecaoLinhasProvider idsPagina={comLote ? atividades.map((a) => a.id) : []}>
     <div className="space-y-3">
-      {comLote && <LoteAtividades linhas={atividades} colaboradores={opcoes.colaboradores} tecnicoDoFiltro={get("tecnicoId")} />}
+      {comLote && <LoteAtividades linhas={atividades} colaboradores={soAtivos(opcoes.colaboradores)} tecnicoDoFiltro={get("tecnicoId")} />}
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaAtividades navegar={(m) => setParams(m)} />}
@@ -231,7 +233,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={(m) => setParams(m)} extras={etiquetasExtras} onLimpar={limparFiltros} />
-      <OtimizadorRotas colaboradores={opcoes.colaboradores} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia ?? undefined} />
+      <OtimizadorRotas colaboradores={soAtivos(opcoes.colaboradores)} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia ?? undefined} />
 
       <div className="card overflow-hidden">
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
@@ -262,6 +264,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                           <p className="font-display font-semibold tabular-nums text-acento">{a.identificador}</p>
                           <p className="text-sm font-medium text-ink truncate">{a.cliente}</p>
                           <p className="text-xs text-ink-muted truncate">{a.localizacao ?? "—"}</p>
+                          {a.obra && <EtapaDaObra obra={a.obra} />}
                           {dia && a.endereco && <p className="text-xs text-ink-muted break-words" data-endereco-dia>{a.endereco}</p>}
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -308,7 +311,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                   sel: <CheckboxSelecao id={a.id} rotulo={`a visita da OS ${a.identificador}`} />,
                   identificador: <span className={cn(PLANILHA.codigo, "text-acento")}>{a.identificador}</span>,
                   agendamento: <span className={cn(PLANILHA.data, !a.agendada && PLANILHA.apagado, "whitespace-nowrap")} data-agendamento>{textoAgendamento(a.agendada, a.semHorario, formatar, a.duracaoMin)}</span>,
-                  cliente: <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{a.cliente}</span>,
+                  cliente: <span className="block min-w-0"><span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{a.cliente}</span>{a.obra && <EtapaDaObra obra={a.obra} />}</span>,
                   localizacao: (
                     <span className={cn(PLANILHA.apagado, "block")}>
                       <span className="line-clamp-2 break-words">{a.localizacao ?? "—"}</span>

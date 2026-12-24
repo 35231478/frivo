@@ -61,6 +61,51 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("Portal › Pessoas", () => {
+  describe("rede com 40 locais", () => {
+    const REDE = Array.from({ length: 40 }, (_, i) => ({ id: `u${i + 1}`, nome: i === 3 ? "Unidade Alto da Glória" : `Unidade ${String(i + 1).padStart(2, "0")}` }));
+    const GENTE = REDE.map((l, i) => ({ id: `ct${i + 1}`, nome: i === 3 ? "Rita Campos" : `Pessoa ${String(i + 1).padStart(2, "0")}`, email: `p${i + 1}@x.test`, whatsapp: null,
+      situacao: i < 5 ? "CONVITE" : "ATIVO", locais: [{ ...l, padrao: true }] }));
+    const linhas = () => caixa.querySelectorAll("[data-pessoa]").length;
+    const selecionar = async (el: HTMLElement | null, v: string) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLSelectElement).value = v; el!.dispatchEvent(new Event("change", { bubbles: true })); }); await esperar(); };
+
+    it("acha a pessoa pelo nome, pelo e-mail ou pelo local, sem acento, e filtra pela situação", async () => {
+      await montar({ inicial: GENTE, locais: REDE, limite: { limite: 44, usados: 40 } });
+      expect(linhas()).toBe(25);
+      expect(texto($("[data-ver-mais-lote]"))).toContain("25 de 40");
+      for (const busca of ["rita", "p4@", "alto da gloria"]) {
+        await digitar($("[data-busca-pessoas] input"), busca);
+        await esperar();
+        expect(linhas(), busca).toBe(1);
+        expect(pessoa("ct4")).toBeTruthy();
+      }
+      await digitar($("[data-busca-pessoas] input"), "ninguem");
+      await esperar();
+      expect(linhas()).toBe(0);
+      await digitar($("[data-busca-pessoas] input"), "");
+      await selecionar($('[data-filtro-pessoas] select'), "CONVITE");
+      expect(linhas()).toBe(5);
+    });
+
+    it("convidar: a busca acha o local, e o marcado continua à vista quando a busca muda", async () => {
+      await montar({ inicial: GENTE, locais: REDE, limite: { limite: 44, usados: 40 } });
+      await clicar($("[data-convidar]"));
+      await digitar($("[data-busca-locais] input"), "gloria");
+      await esperar();
+      expect(caixa.querySelectorAll("[data-escolha-locais] [data-local]")).toHaveLength(1);
+      await clicar($('[data-local="u4"]'));
+      await digitar($("[data-busca-locais] input"), "10");
+      await esperar();
+      expect($('[data-local="u4"]')).toBeNull();
+      expect(texto($("[data-locais-marcados]"))).toBe("Unidade Alto da Glória");
+    });
+  });
+
+  it("com poucas pessoas e poucos locais, a tela é a de antes: sem busca nem filtro", async () => {
+    await montar();
+    await clicar($("[data-convidar]"));
+    for (const s of ["[data-filtro-pessoas]", "[data-busca-locais]", "[data-ver-mais-lote]"]) expect($(s)).toBeNull();
+  });
+
   it("a lista: nome, e-mail, locais e situação; o uso do limite", async () => {
     await montar();
     expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos e os convites enviados. Inativo e bloqueado não contam.");

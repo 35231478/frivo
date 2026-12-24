@@ -47,6 +47,7 @@ export async function avisosDaMudanca(empresaId: string, equipamentoId: string, 
 /** Depois de gravar o local novo. Devolve o aviso de quem salvou (null = nada a dizer) */
 export async function aplicarMudanca(equipamentoId: string, ator: Ator & { usuarioNome?: string | null }, de: string, para: { unidadeId: string; clienteId: string }): Promise<string | null> {
   if (de === para.unidadeId) return null;
+  // sem-empresa: é o local de antes do equipamento, lido com a empresa por quem chama
   const clienteAntes = (await prisma.unidade.findUnique({ where: { id: de }, select: { clienteId: true } }))?.clienteId;
   if (!clienteAntes) return null;
   // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo

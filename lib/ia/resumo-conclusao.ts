@@ -3,6 +3,7 @@ import type { ClienteIA, RespostaIA } from "@/lib/ia/assistente";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { SELECT_CHECKLIST, blocoEquipamento, blocosAtendidos, type AtividadeParaBlocos } from "@/lib/relatorio-os/dados";
 import { dadosResumoClienteIA, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { LIMITE_RESUMO, ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { comMedicoesEFotos, linhasMedicoesEFotos, type MedicaoDaVisita } from "@/lib/ia/conclusao-medicoes-fotos";
 
@@ -22,6 +23,7 @@ Como escrever:
 - De 2 a 6 linhas, uma frase curta por linha, nesta ordem: o que foi feito e onde (o serviço, quantos equipamentos e os locais); os serviços extras, se houver; o resultado; os problemas encontrados, em linguagem simples, com o local; os não atendidos, com o motivo; a recomendação, só se vier nos dados.
 - Fale dos equipamentos pela quantidade e pelo local. Não liste equipamento por equipamento nem cite tipo, capacidade (BTU), marca, modelo, TAG ou número de série: essa lista já vai no relatório, em tabela.
 - Escreva os nomes de locais e do serviço exatamente como vieram nos dados: não acrescente nem tire acentos e não troque a grafia.
+- O que vier como "Resolvido:" é defeito consertado nesta visita: diga que foi resolvido, com o local. Nunca escreva como problema em aberto nem como recomendação.
 - Medições: cite só as que vierem em "Medições fora da faixa", com o valor e a faixa exatamente como vieram e o local. Das que ficaram dentro da faixa, no máximo diga que as demais medições ficaram dentro da faixa.
 - Fotos: só se vierem, diga em uma frase curta que as fotos do serviço estão no relatório. As legendas são anotações do técnico: use só para entender o que foi feito.
 - "Todos funcionando normalmente após o serviço" só quando todos estiverem com situação Normal. Se a situação informada pelo técnico for "não", não diga que estão funcionando: diga que não houve problema registrado.
@@ -40,7 +42,7 @@ export async function entradaDaConclusao(atividadeId: string, empresaId: string)
     where: { id: atividadeId, empresaId },
     select: {
       id: true, titulo: true, status: true, criadoEm: true, dataAgendada: true, duracaoMin: true, observacao: true, resumo: true,
-      tipoOs: { select: { nome: true } },
+      tipoOs: { select: { nome: true, modeloRelatorio: true } },
       equipamentos: {
         orderBy: { criadoEm: "asc" },
         select: {
@@ -63,6 +65,7 @@ export async function entradaDaConclusao(atividadeId: string, empresaId: string)
       .map((v) => ({ ...blocoEquipamento(v.equipamento as never, null), motivo: v.observacao }))
       .sort(ordemDosEquipamentos),
     extras: a.servicosAdicionais.map((s) => s.descricao),
+    semSituacao: !!modeloEmUso(a.tipoOs)?.semSituacao,
   };
 }
 

@@ -13,6 +13,8 @@ import { dataISO, hojeISO, situacaoNoPlano } from "@/lib/pmoc";
 import { registroCompletoRt } from "@/lib/rt/registro";
 
 export interface PmocDoQr {
+  /** O plano em vigor, para o link do documento de quem pode abrir */
+  pmocId: string;
   /** Vigente até (AAAA-MM-DD) */
   vigenteAte: string;
   rtNome: string | null;
@@ -53,6 +55,7 @@ export async function pmocDoEquipamento(
     }),
   ]);
   return {
+    pmocId: plano.id,
     vigenteAte: dataISO(plano.dataExpiracao)!,
     rtNome: plano.rtNome,
     rtRegistro: registroCompletoRt({ crea: plano.rtCrea, registroUf: plano.responsavelTecnico?.registroUf, rnp: plano.responsavelTecnico?.rnp }),

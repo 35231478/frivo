@@ -37,6 +37,7 @@ import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { osPronta } from "@/lib/os/os-antes-da-lista";
+import { versaoDaOs } from "@/lib/os/versao-server";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -56,7 +57,9 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const empresaId = session.user.empresaId;
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
-  await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
+  // A versão vem junto, sempre antes da OS: o que mudar no meio (até o acerto do status) aparece na próxima pergunta da tela
+  // (components/os/ficha/usar-os-viva)
+  const [versao] = await Promise.all([versaoDaOs(empresaId, id).then((v) => v ?? ""), sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null)]);
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
   const [os, comEspecialidades] = await Promise.all([prisma.ordemServico.findFirst({
@@ -261,7 +264,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

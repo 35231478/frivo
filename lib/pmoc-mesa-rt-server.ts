@@ -14,6 +14,7 @@ import { ACOES_DO_MES, devolucoesDoPlano, mesesDaMesa, resumoDoMes, situacaoDoMe
 /** As devoluções que valem, por plano e mês */
 export async function devolucoesDosPlanos(pmocIds: string[]): Promise<Map<string, Map<string, DevolucaoDoMes>>> {
   if (!pmocIds.length) return new Map();
+  // sem-empresa: quem chama passa os planos já lidos da empresa
   const linhas = await prisma.pmocHistorico.findMany({
     where: { pmocId: { in: pmocIds }, acao: { in: ACOES_DO_MES } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: { pmocId: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } },

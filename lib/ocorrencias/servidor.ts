@@ -17,7 +17,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import {
   GRAVIDADE_DO_TIPO, ROTULO_ETAPA, ROTULO_ORIGEM, ROTULO_TIPO, TIPOS_DO_EQUIPAMENTO, descricaoDaVisita, diasEntre, ehReincidencia, etapaAberta,
-  etapaDa, textoDaVisita, tipoDaSituacao, type EtapaOcorrencia, type EventoOcorrencia, type OrigemOcorrencia, type TipoOcorrencia,
+  etapaDa, textoDaVisita, tipoDaSituacao, type EtapaOcorrencia, type EventoOcorrencia, type OrigemOcorrencia, type TipoOcorrencia, abaDoTipo,
 } from "@/lib/ocorrencias/regras";
 import {
   configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa, type ConfigOcorrenciasServidor, type PessoaDaEmpresa,
@@ -517,8 +517,8 @@ export async function detalheOcorrencia(empresaId: string, id: string, tipos: Ti
 }
 
 /** O sino: as abertas que estão com a pessoa (responsável agora), dos tipos cuja regra avisa no sino */
-export interface ContagemOcorrenciasSino { ocorrenciasComigo: number; ocorrenciaComigoId: string | null }
-export const SEM_OCORRENCIAS_SINO: ContagemOcorrenciasSino = { ocorrenciasComigo: 0, ocorrenciaComigoId: null };
+export interface ContagemOcorrenciasSino { ocorrenciasComigo: number; ocorrenciaComigoId: string | null; /** A aba da mais nova: a lista do sino abre nela */ ocorrenciaComigoAba: string | null }
+export const SEM_OCORRENCIAS_SINO: ContagemOcorrenciasSino = { ocorrenciasComigo: 0, ocorrenciaComigoId: null, ocorrenciaComigoAba: null };
 
 export async function contarOcorrenciasDoSino(empresaId: string, usuarioId: string): Promise<ContagemOcorrenciasSino> {
   const config = await configOcorrencias(empresaId);
@@ -529,9 +529,9 @@ export async function contarOcorrenciasDoSino(empresaId: string, usuarioId: stri
   const where: Prisma.PmocOcorrenciaWhereInput = { empresaId, ...ABERTA, tipo: { in: tipos }, responsaveis: { has: usuarioId } };
   const [n, ultima] = await Promise.all([
     prisma.pmocOcorrencia.count({ where }),
-    prisma.pmocOcorrencia.findFirst({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true } }),
+    prisma.pmocOcorrencia.findFirst({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true } }),
   ]);
-  return { ocorrenciasComigo: n, ocorrenciaComigoId: ultima?.id ?? null };
+  return { ocorrenciasComigo: n, ocorrenciaComigoId: ultima?.id ?? null, ocorrenciaComigoAba: ultima?.tipo ? abaDoTipo(ultima.tipo as TipoOcorrencia)?.id ?? null : null };
 }
 
 /** O número do menu: as abertas dos tipos que a pessoa trata */
