@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { recebidaEmParte, recebidoDaConta, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
-import { boletoComAtraso, MSG_BOLETO_VENCIDO } from "@/lib/financeiro/boleto-vencido";
+import { MSG_BOLETO_VENCIDO } from "@/lib/financeiro/boleto-vencido";
+import { atrasoDosBoletos } from "@/lib/financeiro/boleto-vencido-server";
 import { paginaDoBoleto } from "@/lib/financeiro/boleto-link";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
@@ -105,6 +106,7 @@ export default async function PortalFinanceiro() {
   const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
   const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento)).length;
 
+  const emAtraso = await atrasoDosBoletos(user.empresaId);
   // As pagas inteiras e a parte paga das que seguem em aberto, da mais recente para trás
   const pagamentos = [
     ...pagos.map((p) => ({ id: p.id, data: p.dataRecebimento, principal: resumo(p), valor: valoresDoRecibo(p).total, parte: false })),
@@ -155,7 +157,7 @@ export default async function PortalFinanceiro() {
                         </p>
                       )}
                       {b.origens.length > 0 && <p className="text-xs text-ink-muted" data-faturas-reunidas>{b.origens.length === 1 ? "Fatura de origem" : "Faturas de origem"}: {faturasReunidas(b.origens)}</p>}
-                      {b.boletoStatus === "EMITIDO" && boletoComAtraso(b.boletoVencimento ?? b.dataVencimento) && <p className="text-xs text-ink-muted" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
+                      {b.boletoStatus === "EMITIDO" && emAtraso(b.boletoVencimento ?? b.dataVencimento) && <p className="text-xs text-ink-muted" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
                       {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
                       <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
                         boletoVencido={b.boletoStatus === "VENCIDO"}

@@ -71,7 +71,11 @@ describe("página pública do boleto", () => {
   it("em atraso só depois do dia útil que vale para o banco", () => {
     const em = (d: string) => new Date(`${d}T15:00:00Z`);
     // 10/04/2027 é sábado: segunda, 12, ainda paga sem juros
-    expect([boletoComAtraso("2027-04-10", em("2027-04-12")), boletoComAtraso("2027-04-10", em("2027-04-13"))]).toEqual([false, true]);
-    expect([boletoComAtraso("2027-04-08", em("2027-04-08")), boletoComAtraso("2027-04-08", em("2027-04-09")), boletoComAtraso(null)]).toEqual([false, true, false]);
+    expect([boletoComAtraso("2027-04-10", undefined, em("2027-04-12")), boletoComAtraso("2027-04-10", undefined, em("2027-04-13"))]).toEqual([false, true]);
+    expect([boletoComAtraso("2027-04-08", undefined, em("2027-04-08")), boletoComAtraso("2027-04-08", undefined, em("2027-04-09")), boletoComAtraso(null)]).toEqual([false, true, false]);
+    // Feriado da empresa (15/04, quinta) e terça de Carnaval (09/02): vale o dia útil seguinte
+    const f = { datas: new Set<string>(), todoAno: new Set(["04-15"]) };
+    expect([boletoComAtraso("2027-04-15", f, em("2027-04-16")), boletoComAtraso("2027-04-15", undefined, em("2027-04-16"))]).toEqual([false, true]);
+    expect([boletoComAtraso("2027-02-09", f, em("2027-02-10")), boletoComAtraso("2027-02-09", f, em("2027-02-11"))]).toEqual([false, true]);
   });
 });

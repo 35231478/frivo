@@ -9,7 +9,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { STATUS_CONTA_PORTAL, getPortalBranding } from "@/lib/portal-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { boletoComAtraso } from "@/lib/financeiro/boleto-vencido";
+import { atrasoDosBoletos } from "@/lib/financeiro/boleto-vencido-server";
 
 export interface BoletoPublico {
   empresa: string;
@@ -54,7 +54,7 @@ export async function boletoDoLink(token: string): Promise<BoletoPublico | null>
     pix,
     qrPix,
     urlPdf: `/api/publico/boleto/${token}`,
-    vencido: boletoComAtraso(c.boletoVencimento ?? c.dataVencimento),
+    vencido: (await atrasoDosBoletos(c.empresaId))(c.boletoVencimento ?? c.dataVencimento),
   };
 }
 
