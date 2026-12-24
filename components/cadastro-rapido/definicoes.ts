@@ -80,8 +80,10 @@ export const CLIENTE = {
     { nome: "documento", label: "Documento", colunas: 3, placeholder: "Opcional", maxLength: 40, visivel: estrangeira, dica: "Passaporte ou identificação fiscal do país." },
     { nome: "pais", label: "País", colunas: 3, maxLength: 60, placeholder: "Ex.: Paraguai", visivel: estrangeira },
     { nome: "nome", label: "Nome / Razão social", obrigatorio: true, placeholder: "Ex: Supermercado Bom Preço Ltda" },
-    { nome: "nomeFantasia", label: "Nome fantasia", colunas: 3 },
+    { nome: "nomeFantasia", label: "Nome fantasia" },
     { nome: "telefone", label: "Telefone", colunas: 3, inputMode: "tel" },
+    // Opcional, como o telefone e o e-mail: a empresa pode exigir (Configurações › Cadastro de clientes) e o servidor cobra
+    { nome: "celular", label: "Celular (WhatsApp)", colunas: 3, inputMode: "tel" },
     // Opcional. A consulta do CNPJ também sugere o e-mail (só se o campo estiver vazio)
     { nome: "email", label: "E-mail", inputMode: "email", placeholder: "contato@empresa.com.br" },
     // O endereço (opcional) vira o local principal do cliente: sem ele, a OS nasce "Sem local" e o app não traça rota
@@ -104,7 +106,10 @@ export const CLIENTE = {
       nomeFantasia: v.nomeFantasia || undefined,
       cpfCnpj: deFora ? v.documento || undefined : digitos ? formatarCpfCnpj(digitos) : undefined,
       ...(deFora && { pais: v.pais || undefined }),
+      // Licitação pela Lei 14.133: o comprador é órgão público (retenção e campos do contrato público)
+      ...(v.orgaoPublico === "SIM" ? { orgaoPublico: true } : {}),
       telefone: v.telefone || undefined,
+      celular: v.celular || undefined,
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
       bairro: v.bairro || undefined, cidade: v.cidade || undefined, estado: v.estado || undefined,

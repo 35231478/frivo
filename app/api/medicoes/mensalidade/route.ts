@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const ano = Number(sp.get("ano"));
   const mes = Number(sp.get("mes"));
-  if (!sp.get("contratoId") || !ano || !(mes >= 1 && mes <= 12)) return NextResponse.json({ erro: "Contrato e competência obrigatórios." }, { status: 400 });
+  if (!sp.get("contratoId") || !ano || !(mes >= 1 && mes <= 12)) return NextResponse.json({ erro: "Informe o contrato e a competência." }, { status: 400 });
 
   const ct = await prisma.contrato.findFirst({
     where: { id: sp.get("contratoId")!, empresaId },

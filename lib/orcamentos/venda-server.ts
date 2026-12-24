@@ -94,7 +94,7 @@ export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: s
       const cats = await prisma.categoriaFinanceira.findMany({ where: { id: { in: [padrao, produto].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } });
       const [categoriaPadrao, categoriaProduto] = [padrao, produto].map((id) => cats.find((c) => c.id === id) ?? null);
       return { financeiro: true, categoriaPadrao, categoriaProduto, naturezas: await prisma.naturezaOperacao.findMany({
-        where: { empresaId, ativo: true }, select: { id: true, nome: true, tipo: true, destinatario: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+        where: { empresaId, ativo: true, tipo: { not: "DEVOLUCAO" } }, select: { id: true, nome: true, tipo: true, destinatario: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
       }) };
     }),
   ]);

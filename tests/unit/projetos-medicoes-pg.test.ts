@@ -156,8 +156,8 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     // nada foi gravado
     expect(linhas(await ler(id))[0]).toEqual(["Duto galvanizado", 0, 48, 12000]);
     // quantidade negativa e fim antes do início: erro no campo
-    expect((await salvar(id, m, { "Duto galvanizado": "-1" })).json.campos).toEqual({ "linhas.0.quantidadePeriodo": "Quantidade inválida." });
-    expect((await salvar(id, m, {}, { periodoFim: "2026-12-31" })).json.campos).toEqual({ periodoFim: "O fim não pode ser antes do início." });
+    expect((await salvar(id, m, { "Duto galvanizado": "-1" })).json.campos).toEqual({ "linhas.0.quantidadePeriodo": "Quantidade inválida. Confira o campo." });
+    expect((await salvar(id, m, {}, { periodoFim: "2026-12-31" })).json.campos).toEqual({ periodoFim: "O fim não pode ser antes do início. Confira as datas." });
   });
 
   it("três medições fecham EXATAMENTE o contratado e a entrada (contas à mão)", async () => {
@@ -288,7 +288,7 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
   it("enviar: o rascunho vira Enviada ao cliente; WhatsApp, e-mail e link, cada um na trilha; nada medido não vai", async () => {
     await prisma.cliente.update({ where: { id: "c1" }, data: { celular: "11987654321", email: "obras@aurora.exemplo" } });
     const id = await nova("2027-01-01", "2027-01-31");
-    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "FAX" } })).json.erro).toBe("Canal de envio inválido.");
+    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "FAX" } })).json.erro).toBe("Canal de envio inválido. Atualize a página e tente de novo.");
     const r = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } });
     expect(r.status).toBe(200);
     expect(r.json.publicUrl).toBe(`http://localhost/obra/medicao/${await token(id)}`);

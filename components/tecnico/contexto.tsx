@@ -11,6 +11,7 @@ import { iniciaAtividade } from "@/lib/tecnico/offline/trava";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, marcarAvisado, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
+import { dentroNoAparelho, type ExpedienteNoAparelho } from "@/lib/colaborador/expediente";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
 import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { EntradaNecessaria } from "@/components/tecnico/entrada-necessaria";
@@ -45,10 +46,14 @@ export interface UsuarioApp {
    * lib/tecnico/permissao-equipamento › cadastroNoAparelho). Ausente = sim
    */
   podeCadastrarEquipamento?: boolean;
+  /** Frivo IA ligada na empresa: o "Perguntar" do Meu dia e da OS (components/tecnico/perguntar) */
+  perguntar?: boolean;
   /** Quem também trabalha no escritório (o dono que atende em campo): a volta para o sistema e a cobrança da OS concluída */
   escritorio?: { cobrar: boolean; ficha: string | null } | null;
   /** Quando este login entrou (ms): 7 dias sem contato com o servidor pedem um login mais novo (offline/contato) */
   entrouEm?: number | null;
+  /** A jornada, para o app só ler a localização dentro do expediente. Ausente (página de antes) = o servidor decide */
+  expediente?: ExpedienteNoAparelho | null;
 }
 
 interface Contexto {
@@ -126,12 +131,14 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   // e o que tinha ficado guardado no aparelho é apagado.
   const [rastreio, setRastreio] = useState<EstadoRastreio | null>(null);
   const rastreador = useRef<Rastreio | null>(null);
+  const expediente = useRef(usuario.expediente);
+  expediente.current = usuario.expediente;
   // P-01: só no "Acompanhar no mapa" (a página já desligou o rastrear sem o módulo Mapa)
   const acompanhar = modoNoAparelho(config) === "ACOMPANHAR";
   useEffect(() => {
     if (!motor || !conferido || travado) return;
     if (!acompanhar) { void Rastreio.esquecer(motor.banco); return; }
-    const r = criarRastreio ? criarRastreio(motor) : new Rastreio(motor.banco);
+    const r = criarRastreio ? criarRastreio(motor) : new Rastreio(motor.banco, { dentro: (t) => dentroNoAparelho(expediente.current, new Date(t)) });
     rastreador.current = r;
     const sair = r.assinar(setRastreio);
     // Momentos-chave: "Cheguei", iniciar e concluir a execução; e cada sincronização que subiu algo

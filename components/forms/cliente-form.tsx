@@ -21,7 +21,7 @@ import { enderecoDoCep } from "@/lib/cep";
 import { CampoNumero } from "@/components/ui/campo-numero";
 import { AvisosDaConsulta } from "@/components/clientes/avisos-consulta";
 import { avisoDaSituacao, mudancasDaConsulta, type MudancasDaConsulta } from "@/lib/clientes/consulta-cnpj";
-import { cnpjValido } from "@/lib/documento";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
@@ -36,7 +36,7 @@ import { EmailsInput } from "@/components/ui/emails-input";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
-import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
+import { camposExigidos, faltandoNoCliente, MSG_EXIGIR_ENDERECO } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
@@ -308,7 +308,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData), cpfCnpj: initialData.cpfCnpj ?? "",
+          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData),
+          // Gravado só com os números (planilha, integração): a edição mostra com a pontuação; o do estrangeiro fica como está
+          cpfCnpj: initialData.tipoPessoa === "ESTRANGEIRA" ? initialData.cpfCnpj ?? "" : formatarDocumento(initialData.cpfCnpj ?? ""),
           codigo: initialData.codigo ?? "", rg: initialData.rg ?? "", dataNascimento: diaDoCampo(initialData.dataNascimento) as any,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
@@ -432,8 +434,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   function validarConfigDinamica(): ErrosDeCampo {
     const e = faltandoNoCliente(config, { email: watch("email"), celular: watch("celular"), telefone: watch("telefone"), cep: watch("cep") });
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
-    if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      e.endereco = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+    const locais = isEditing ? enderecosLocais ?? initialData!.unidades ?? [] : unidadesNovas;
+    if (config.clienteExigirUnidade && locais.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
+      e.endereco = MSG_EXIGIR_ENDERECO;
     return e;
   }
   // CF-01: os campos que a empresa exige aparecem como obrigatórios

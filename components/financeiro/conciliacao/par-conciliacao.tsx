@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Pencil, Search, Unlink, Zap } from "lucide-react";
+import { ListPlus, Pencil, Search, Unlink, Zap } from "lucide-react";
 import Link from "next/link";
 import { focoDaConciliacao } from "@/components/listagem/teclas-da-lista";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -14,11 +14,13 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
+import { AvisoComJuros } from "@/components/financeiro/conciliacao/aviso-com-juros";
 import { SEM_PERMISSAO_CONCILIAR, SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
   avisoAoConciliar, ehAberto, MSG_BOLETO_AO_CONCILIAR, situacaoDoCandidato, temBoletoEmitido, tipoDaLinha,
   type CandidatoFrivo, type LinhaBanco, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { MSG_DEVOLUCAO, type OutroLado } from "@/lib/financeiro/conciliacao-devolucao";
 import { EXPLICA_GRAU, faltaNoRascunho, grauDoPar, ROTULO_GRAU, type RascunhoLinha } from "@/lib/financeiro/conciliacao-selecao";
 
 export interface ParTela { linha: LinhaBanco; par: CandidatoFrivo | null }
@@ -48,6 +50,7 @@ function Raio({ texto, dado, className }: { texto: string; dado?: string; classN
 const ORIGEM_DESCRICAO = { AUTOMACAO: "Sugerida pela automação", BANCO: "Descrição do banco" } as const;
 const ORIGEM_CATEGORIA = { AUTOMACAO: "Sugerida pela automação", HISTORICO: "Sugerida pela última conciliação deste lançamento do banco" } as const;
 
+const DICA_REGRA = "Nas próximas importações, a linha igual a esta entra sozinha.";
 const BORDA_GRAU = { ENCONTRAMOS: "border-ok", QUASE_LA: "border-atencao" } as const;
 const SELO_GRAU = { ENCONTRAMOS: "bg-ok-claro text-ok-texto", QUASE_LA: "bg-atencao-claro text-atencao-texto" } as const;
 
@@ -69,12 +72,16 @@ export interface ParConciliacaoProps {
   podeConc: boolean;
   podeLancar: { entrada: boolean; saida: boolean };
   selecionado: boolean;
+  /** A linha que devolveu esta, ou a que esta devolveu (o dinheiro que foi e voltou) */
+  outroLado?: OutroLado;
   onRascunho: (id: string, m: Partial<RascunhoLinha>) => void;
   onSelecionar: (id: string) => void;
   onBuscar: (linha: LinhaBanco) => void;
   onDesvincular: (id: string) => void;
   onEditar: (c: CandidatoFrivo) => void;
   onCompletar: (linha: LinhaBanco) => void;
+  /** Criar regra: a automação que nasce desta linha */
+  onRegra: (linha: LinhaBanco) => void;
   aoMudar: () => void;
 }
 
@@ -84,8 +91,9 @@ export interface ParConciliacaoProps {
  * rodapé) ou o Novo lançamento / Nova transferência (Completar informações no rodapé: o formulário inteiro).
  */
 export const ParConciliacao = memo(function ParConciliacao({
+  outroLado,
   conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
-  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar,
+  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, onRegra, aoMudar,
 }: ParConciliacaoProps) {
   const entrada = tipoDaLinha(linha) === "ENTRADA";
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -121,13 +129,13 @@ export const ParConciliacao = memo(function ParConciliacao({
     aoMudar();
   }
 
-  async function arquivar() {
+  async function arquivar(outroId?: string) {
     if (ocupado || !podeConc) return;
     setOcupado("arquivar");
-    const res = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: [linha.id] });
+    const res = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: outroId ? [linha.id, outroId] : [linha.id] });
     setOcupado("");
     if (!res.ok) { toast(res.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
-    toast("Lançamento do banco arquivado.");
+    toast(outroId ? MSG_DEVOLUCAO.feito : "Lançamento do banco arquivado.");
     aoMudar();
   }
 
@@ -155,10 +163,17 @@ export const ParConciliacao = memo(function ParConciliacao({
         <div className="p-4 space-y-1.5 flex-1">
           <p className="text-sm text-ink break-words">{linha.descricao}</p>
           {linha.documento && <p className="text-xs text-ink-muted">Documento {linha.documento}</p>}
+          {outroLado && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-atencao-texto" data-devolucao={outroLado.id}>
+              {outroLado.volta ? MSG_DEVOLUCAO.devolvido(br(outroLado.dia)) : MSG_DEVOLUCAO.devolucao(br(outroLado.dia))}
+              <button type="button" onClick={() => arquivar(outroLado.id)} disabled={!!ocupado || !podeConc} title={podeConc ? MSG_DEVOLUCAO.dica : SEM_PERMISSAO_CONCILIAR}
+                className="font-semibold text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-arquivar-dois>{MSG_DEVOLUCAO.botao}</button>
+            </p>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-surface-border px-4 py-2.5">
           <span className="rounded bg-surface-alt px-2 py-0.5 text-xs text-ink-muted">Arquivo OFX</span>
-          <Button variant="outline" size="sm" onClick={arquivar} loading={ocupado === "arquivar"} disabled={!!ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-arquivar>Arquivar</Button>
+          <Button variant="outline" size="sm" onClick={() => arquivar()} loading={ocupado === "arquivar"} disabled={!!ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-arquivar>Arquivar</Button>
         </div>
       </div>
 
@@ -219,6 +234,7 @@ export const ParConciliacao = memo(function ParConciliacao({
               </div>
               <button type="button" onClick={() => onBuscar(linha)} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
+            <AvisoComJuros linha={linha} travado={!podeConc || !lanca || !conta.ativo} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : lanca ? undefined : semLancar} />
             <div className="p-4 flex-1">
               {r.aba === "novo" && bloqueado ? (
                 <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
@@ -275,7 +291,8 @@ export const ParConciliacao = memo(function ParConciliacao({
               )}
             </div>
             {r.aba === "novo" && !bloqueado && (
-              <div className="flex items-center justify-end border-t border-surface-border px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5">
+                <Button variant="outline" size="sm" onClick={() => onRegra(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? DICA_REGRA : SEM_PERMISSAO_CONCILIAR} data-criar-regra><ListPlus className="w-3.5 h-3.5" />Criar regra</Button>
                 <Button variant="outline" size="sm" onClick={() => onCompletar(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-completar>Completar informações</Button>
               </div>
             )}

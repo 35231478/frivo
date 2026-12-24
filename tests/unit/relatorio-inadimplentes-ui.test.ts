@@ -134,4 +134,18 @@ describe("Análise de inadimplentes: a tela", () => {
     await clicar($("[data-exportar-relatorio]"));
     expect($$("[data-exportar]").map((e) => e.getAttribute("href"))).toEqual(["pdf", "xlsx", "csv"].map((f) => `/api/financeiro/relatorios/inadimplentes?aba=atrasadas&formato=${f}&faixa=ate90&busca=alfa`));
   });
+
+  it("com muitos clientes, a tela desenha 25 de cada vez e o total é sempre de todos", async () => {
+    // 60 clientes, de R$ 101,00 a R$ 160,00: 7.830,00
+    const analise = analisarInadimplentes(Array.from({ length: 60 }, (_, i) => conta(`m-${i}`, { clienteId: `k${i}`, clienteNome: `Cliente ${i}`, valor: 101 + i })), AGORA);
+    await montar({ analise });
+    expect(clientes()).toHaveLength(25);
+    expect(brl(txt($("[data-total-inadimplentes]")))).toContain("R$ 7.830,00");
+    expect(txt($("[data-ver-mais-lote]"))).toBe("Mostrando 25 de 60Ver mais 25");
+    await clicar($("[data-ver-mais]"));
+    await clicar($("[data-ver-mais]"));
+    expect(clientes()).toHaveLength(60);
+    expect($("[data-ver-mais-lote]")).toBeNull();
+    expect(brl(txt($("[data-total-inadimplentes]")))).toContain("R$ 7.830,00");
+  });
 });

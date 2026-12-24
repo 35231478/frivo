@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { codigoCidadeTomador, ufDoCodigoIbge } from "@/lib/nfse/cidade-tomador";
-import { contratoDaLicitacao, mesesDaVigencia, type LicitacaoParaContrato } from "@/lib/licitacoes/contrato";
+import { compradorEhOrgaoPublico, contratoDaLicitacao, mesesDaVigencia, porCobranca, type LicitacaoParaContrato } from "@/lib/licitacoes/contrato";
 import { PRAZO_PADRAO_DIAS, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { contextoDoUsuario, resolverTelaInicial, tecnicoSemFicha } from "@/lib/inicio/tela-inicial";
 import { PRESETS } from "@/lib/permissoes";
@@ -61,6 +61,9 @@ describe("O9: contrato preenchido com a licitação ganha", () => {
       { descricao: "Hora técnica", unidade: "h", quantidade: 120, precoFinal: 110, preco: 120 },
     ],
   };
+  it("órgão público só pela Lei 14.133 (o Sistema S compra por regulamento próprio)", () => {
+    expect(["LEI_14133", "SISTEMA_S", "OUTRO", null].map(compradorEhOrgaoPublico)).toEqual([true, false, false, false]);
+  });
   it("vigência da ata em meses inteiros", () => {
     expect(mesesDaVigencia("2027-02-20", "2028-02-19")).toBe(12);
     expect(mesesDaVigencia("2027-01-01", "2027-12-31")).toBe(12);
@@ -151,5 +154,13 @@ describe("O3: perfil de Técnico sem ficha de técnico", () => {
     expect(ler("lib/tecnico/sessao.ts")).toContain("não está ligado a um colaborador ativo");
     // o guia do primeiro acesso não cobre o aviso: só abre com a ficha ligada
     expect(ler("app/tecnico/page.tsx")).toContain("configApp.primeiroAcesso.ativo && tecnico");
+  });
+});
+
+describe("licitação sem ata: a quantidade do edital vira a de cada cobrança", () => {
+  it("divide a quantidade quando dá exato; senão, o preço; uma cobrança só não muda nada", () => {
+    const l = (quantidade: number, valorUnitario: number) => ({ quantidade, valorUnitario });
+    expect(porCobranca([l(240, 345.67), l(12, 3086.43), l(1, 120000), l(100, 50)], 12)).toEqual([l(20, 345.67), l(1, 3086.43), l(1, 10000), l(100, 4.17)]);
+    expect(porCobranca([l(240, 10)], 1)).toEqual([l(240, 10)]);
   });
 });

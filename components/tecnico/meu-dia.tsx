@@ -17,6 +17,7 @@ import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/co
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
+import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
@@ -493,6 +494,9 @@ export function MeuDia() {
           {g.parados.map((c) => <CartaoParado key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
+
+      {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
+      {d && d.tecnico && <PerguntarDoDia />}
 
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}

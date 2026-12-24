@@ -84,12 +84,15 @@ describe("o recorte do plano por local", () => {
     expect(campo(montarDocumento(d).identificacao, "Abrangência")).toBe("Unidade 2 e Unidade 3, 2 dos 3 locais do plano");
     expect(recortarPorLocal(tres, ["u1", "u2", "u3"])).toBe(tres); expect(recortarPorLocal(tres, [])).toBeNull();
   });
-  it("o responsável pelo local sai na identificação e na assinatura do documento e do registro do mês dele, e não no do plano", () => {
+  it("o contato responsável sai na identificação e na assinatura do documento do local; no do plano inteiro, só na identificação, por local", () => {
     const comResp = (ativo = true) => dados({ locais: dados().locais!.map((l) => ({ ...l, contatoResponsavel: { nome: `Resp. ${l.nome}`, cargo: "Gerente", ativo } })) });
     const d = recortarPorLocal(comResp(), "u2")!, m = montarDocumento(d);
-    expect([campo(m.identificacao, "Responsável pelo local"), m.responsavelLocal]).toEqual(["Resp. Unidade 2 · Gerente", "Resp. Unidade 2 · Gerente"]);
+    expect([campo(m.identificacao, "Contato responsável"), m.responsavelLocal]).toEqual(["Resp. Unidade 2 · Gerente", "Resp. Unidade 2 · Gerente"]);
     expect(montarRelatorioMensal(d, "2026-10").assinaturas.estabelecimento).toBe("Resp. Unidade 2 · Gerente\nRede");
-    for (const x of [comResp(), recortarPorLocal(comResp(false), "u2")!]) { const n = montarDocumento(x); expect([campo(n.identificacao, "Responsável pelo local"), n.responsavelLocal]).toEqual([undefined, undefined]); }
+    const inativo = montarDocumento(recortarPorLocal(comResp(false), "u2")!), plano = montarDocumento(comResp());
+    expect([campo(inativo.identificacao, "Contato responsável"), inativo.responsavelLocal]).toEqual([undefined, undefined]);
+    expect(campo(plano.identificacao, "Contatos responsáveis")).toContain("Unidade 2: Resp. Unidade 2 · Gerente");
+    expect(plano.responsavelLocal).toBeUndefined();
     expect(montarRelatorioMensal(comResp(), "2026-10").assinaturas.estabelecimento).toBe("Rede");
   });
   it("o ?local= vazio é o plano inteiro; o caminho do local volta do login do portal", () => {

@@ -136,8 +136,6 @@ export function metricasPorTecnico(atividades: AtividadeBase[], medicoes: Medica
 
 /* ───────── textos (um jeito só para os cartões, a tabela e a configuração) ───────── */
 
-export const DICA_MEDIR_USO =
-  "Ligado: o app mede o próprio uso (toques por equipamento, minutos de tela por OS, fotos corrigidas e o tempo do fim do serviço até a conclusão) e o painel Métricas do app mostra os números. Desligado: o app não mede, nada é enviado e o painel some. O técnico não vê as métricas.";
 export const DICA_PAINEL =
   "Como o app está sendo usado em campo. A base são as atividades concluídas no período; cada OS conta uma vez. Por técnico, vale o responsável da atividade.";
 

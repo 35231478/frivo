@@ -153,7 +153,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
     try {
       const r = await fetch(`/api/faturamento-contratos/${id}/tentar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível tentar de novo.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível repetir a cobrança. Tente de novo em instantes.", "erro"); return; }
       // Falhou de novo: volta para a fila (ou para FALHA/pendência) com o erro — mostra o erro
       const s = d.execucao?.situacao as string | undefined;
       if (d.execucao?.erro || (s && retentavel(s))) toast(d.execucao?.erro ?? "Ainda não deu certo.", "erro");

@@ -3,7 +3,7 @@
  * permissão, arquivo que não existe, erro ao gerar), a pessoa vê a RAZÃO na tela em vez de um "download falhou" do
  * navegador ou de uma página com um JSON de erro. `opcoes`: o que a rota pede além do endereço (ex.: POST com os marcados). O nome vem do Content-Disposition da resposta.
  */
-export async function baixarArquivo(url: string, nomePadrao: string, erroPadrao = "Não foi possível baixar o arquivo.", opcoes?: RequestInit):
+export async function baixarArquivo(url: string, nomePadrao: string, erroPadrao = "Não foi possível baixar o arquivo. Tente de novo.", opcoes?: RequestInit):
   Promise<{ ok: true } | { ok: false; erro: string }> {
   try {
     const r = await (opcoes ? fetch(url, opcoes) : fetch(url));

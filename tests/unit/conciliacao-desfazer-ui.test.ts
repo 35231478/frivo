@@ -27,7 +27,7 @@ const PREVIA: PreviaDesfazer = {
   linha: { itemId: "i5", dia: "2026-12-05", valor: 400, descricao: "TED FATURA", conta: "Itaú" },
   lancamentos: [lanc({ excluir: msgOrigemProtegida("fatura") })],
   bloqueio: { ESTORNAR: null, EXCLUIR: msgOrigemProtegida("fatura") },
-  outrasLinhas: 0,
+  outrasLinhas: 0, tarifa: 0,
 };
 
 let root: Root;
@@ -127,7 +127,7 @@ describe("janela Desfazer conciliação", () => {
   it("transferência conciliada nas duas contas: excluir avisa que a outra linha também volta", async () => {
     respostas["GET /api/financeiro/conciliacao/desfazer"] = { status: 200, corpo: {
       ...PREVIA, lancamentos: [lanc({ tipo: "TRANSFERENCIA", id: "t1", baixaId: null, numero: "", descricao: "Depósito do caixa", estornar: MSG_DESFAZER.transferenciaSemBaixa })],
-      bloqueio: { ESTORNAR: MSG_DESFAZER.transferenciaSemBaixa, EXCLUIR: null }, outrasLinhas: 1,
+      bloqueio: { ESTORNAR: MSG_DESFAZER.transferenciaSemBaixa, EXCLUIR: null }, outrasLinhas: 1, tarifa: 0,
     } };
     await abrir();
     expect(botao("ESTORNAR").disabled).toBe(true);

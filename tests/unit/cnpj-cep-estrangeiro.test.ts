@@ -46,7 +46,7 @@ describe("CEP e número", () => {
 describe("cliente estrangeiro", () => {
   it("no cadastro rápido, documento livre e país; sem CPF/CNPJ, CEP nem UF", async () => {
     const campos = (v: Record<string, string>) => CLIENTE.campos.filter((c) => c.visivel?.(v) !== false).map((c) => c.nome);
-    expect(campos({ tipoPessoa: "ESTRANGEIRA" })).toEqual(["tipoPessoa", "documento", "pais", "nome", "nomeFantasia", "telefone", "email", "logradouro", "numero", "bairro", "cidade"]);
+    expect(campos({ tipoPessoa: "ESTRANGEIRA" })).toEqual(["tipoPessoa", "documento", "pais", "nome", "nomeFantasia", "telefone", "celular", "email", "logradouro", "numero", "bairro", "cidade"]);
     expect(campos({ tipoPessoa: "JURIDICA" })).not.toContain("pais");
     const f = vi.fn(async (_u: string, _o?: RequestInit) => new Response(JSON.stringify({ id: "1" })));
     vi.stubGlobal("fetch", f);

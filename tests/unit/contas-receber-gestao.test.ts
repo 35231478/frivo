@@ -60,14 +60,14 @@ describe("receber, cancelar, recibo, trocar cliente", () => {
     expect(motivoNaoReceber(aberta)).toBeNull();
     expect(motivoNaoReceber({ status: "PREVISTO" })).toBeNull();
     expect(motivoNaoReceber({ status: "ATRASADO" })).toBeNull();
-    expect(motivoNaoReceber({ status: "RECEBIDO" })).toBe("Esta conta já foi recebida.");
+    expect(motivoNaoReceber({ status: "RECEBIDO" })).toBe("Esta conta já foi recebida. Atualize a página.");
     expect(motivoNaoReceber({ status: "CANCELADO" })).toBe("Conta cancelada não recebe baixa.");
     expect(motivoNaoReceber({ ...aberta, excluidaEm: "2026-11-01" })).toBe("Esta conta foi excluída.");
   });
   it("cancelar: aberta sim (mesmo com nota, de medição); recebida, cancelada, boleto ativo ou excluída não", () => {
     expect(motivoNaoCancelar({ ...aberta, medicaoId: "m", notas: [{ status: "CONCLUIDO" }] })).toBeNull();
     expect(motivoNaoCancelar({ ...aberta, boletoStatus: "CANCELADO" })).toBeNull();
-    expect(motivoNaoCancelar({ status: "RECEBIDO" })).toBe("Conta recebida não pode ser cancelada.");
+    expect(motivoNaoCancelar({ status: "RECEBIDO" })).toBe("Conta recebida: estorne o recebimento antes de cancelar.");
     expect(motivoNaoCancelar({ status: "CANCELADO" })).toBe("Esta conta já está cancelada.");
     expect(motivoNaoCancelar({ ...aberta, boletoStatus: "EMITIDO" })).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     expect(motivoNaoCancelar({ ...aberta, excluidaEm: new Date() })).toBe("Esta conta foi excluída.");

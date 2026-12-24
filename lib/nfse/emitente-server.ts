@@ -137,7 +137,7 @@ export async function salvarEmitente(p: {
 
   // 2) Ambiente: produção só com o servidor liberado; trocar de ambiente exige reenviar o certificado
   if (p.dados.ambiente === "PRODUCAO" && !ambienteDisponivel("PRODUCAO")) {
-    throw new ErroFiscal("Produção ainda não está liberada neste servidor. Mantenha em homologação.");
+    throw new ErroFiscal("Produção ainda não está liberada. Mantenha em homologação ou fale com o suporte do Frivo.");
   }
   if (!lido && fiscal?.certificadoId && fiscal.ambiente !== p.dados.ambiente) {
     throw new ErroFiscal(`Para mudar para ${LABEL_AMBIENTE[p.dados.ambiente].toLowerCase()}, envie o certificado de novo (cada ambiente do emissor de NFS-e tem o seu cadastro).`);
@@ -150,7 +150,7 @@ export async function salvarEmitente(p: {
     try {
       prefeituraCripto = criptografar(JSON.stringify(novaPrefeitura));
     } catch {
-      throw new ErroFiscal("O servidor não tem a chave de criptografia (ENCRYPTION_KEY) para guardar a senha da prefeitura.", 503);
+      throw new ErroFiscal("Não foi possível guardar a senha da prefeitura. Fale com o suporte do Frivo.", 503);
     }
   } else if (p.removerPrefeitura) prefeituraCripto = null;
   const credencialPrefeitura = novaPrefeitura ?? (p.removerPrefeitura ? null : lerPrefeitura(fiscal?.prefeituraCripto));

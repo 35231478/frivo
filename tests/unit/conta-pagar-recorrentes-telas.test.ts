@@ -119,7 +119,7 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect(com({}, { valor: 0 })).toBe("Informe o valor de cada ocorrência.");
     expect(com({}, { descricao: "  " })).toBe("Descreva a despesa (ex.: Aluguel do galpão).");
     // término antes do início (regra antiga por data)
-    expect(com({ termino: "DATA", fimAno: "2026", fimMes: "10" })).toBe("O término não pode ser antes do início.");
+    expect(com({ termino: "DATA", fimAno: "2026", fimMes: "10" })).toBe("O término não pode ser antes do início. Confira as datas.");
     // o mês do término sem o ano (meio preenchido) não passa
     expect(com({ termino: "DATA", fimMes: "12", fimAno: "" })).toBe("Término: de 2 a 120 ocorrências.");
     expect(com({ ocorrencias: "0" })).toBe("Término: de 2 a 120 ocorrências.");

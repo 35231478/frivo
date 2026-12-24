@@ -317,6 +317,26 @@ export function erroDoModelo(m: ModeloEntrada): string | null {
 export const categoriaDoModelo = (m: { categoria?: string | null; tipo: string }): string =>
   m.categoria?.trim() || tipoDe(m.tipo).categoria;
 
+/** As opções do modelo que valem para o papel: gravadas na emissão, a mudança do modelo só vale para os próximos */
+export interface OpcoesNaEmissao { exigeAssinatura: boolean; validadeDias: number | null; categoria: string }
+/** Onde ficam em `valores` (não é campo de tipo nenhum: o quadro e a tela não mostram) */
+export const CHAVE_OPCOES = "opcoesDoModelo";
+
+type ModeloDoPapel = { exigeAssinatura: boolean; validadeDias: number | null; categoria: string | null } | null;
+
+export const opcoesDoModelo = (tipo: string, m: ModeloDoPapel): OpcoesNaEmissao => ({
+  exigeAssinatura: m?.exigeAssinatura ?? true,
+  validadeDias: m?.validadeDias ?? null,
+  categoria: categoriaDoModelo({ categoria: m?.categoria, tipo }),
+});
+
+/** As opções deste papel: as da emissão; o papel antigo, emitido sem elas, segue o modelo atual (como sempre foi) */
+export function opcoesDoPapel(e: { tipo: string; valores: unknown; modelo: ModeloDoPapel }): OpcoesNaEmissao {
+  const g = (e.valores as Record<string, unknown> | null)?.[CHAVE_OPCOES] as Partial<OpcoesNaEmissao> | undefined;
+  if (!g || typeof g.exigeAssinatura !== "boolean") return opcoesDoModelo(e.tipo, e.modelo);
+  return { exigeAssinatura: g.exigeAssinatura, validadeDias: g.validadeDias ?? null, categoria: g.categoria || categoriaDoModelo({ tipo: e.tipo }) };
+}
+
 /** Se o tipo tem lista de itens por natureza, o modelo nasce com ela ligada. */
 export const temItensPadrao = (tipo: string): boolean => tipoDe(tipo).itens === "exige";
 

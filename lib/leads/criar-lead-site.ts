@@ -2,6 +2,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { enviarEmailInterno } from "@/lib/email";
 import { formatarData } from "@/lib/utils";
+import { calcularOrcamento } from "@/lib/orcamentos/calculo";
+import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
+import { camposDosPadroes, padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { comNumero } from "@/lib/numeracao-server";
 import { caixaNome, caixaEndereco, caixaEmail } from "@/lib/texto/zod";
 
@@ -200,8 +203,9 @@ export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de 
   const servicosCreate = data.ambientes.map((a, idx) => ({
     descricao: `Instalação e comissionamento — ${a.nome}`, quantidade: 1, valorUnitario: INSTALACAO_UNIT, valorTotal: INSTALACAO_UNIT, ordem: idx,
   }));
-  const totalProdutos = produtosCreate.reduce((s, p) => s + p.valorTotal, 0);
-  const totalServicos = servicosCreate.reduce((s, p) => s + p.valorTotal, 0);
+  // Os padrões de Configurações › Orçamentos e propostas e o ISS, como no orçamento novo da tela
+  const [padroes, iss] = await Promise.all([padroesOrcamento(empresaId), issDoOrcamentoNoBanco(empresaId, { clienteId: cliente.id })]);
+  const totais = calcularOrcamento({ servicos: servicosCreate, produtos: produtosCreate, issAliquota: iss.aliquota });
 
   const observacao = montarObservacao(data, fonte);
   // Orçamento numerado pelo contador da empresa, sob trava (nunca duplica)
@@ -210,7 +214,8 @@ export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de 
       data: {
         empresaId, codigo, nome: `Lead do site — ${data.nome}`, clienteId: cliente!.id, criadoPorId, vendedorId: criadoPorId,
         descricao: data.recomendacao ?? `Calculadora de BTU (${data.tipoUso})`, observacao, status: "RASCUNHO",
-        totalServicos, totalProdutos, totalGeral: totalProdutos + totalServicos,
+        ...camposDosPadroes(padroes), issAliquota: totais.issAliquota, valorIss: totais.valorIss,
+        totalServicos: totais.subtotalServicos, totalProdutos: totais.subtotalProdutos, totalGeral: totais.totalGeral,
         tokenPublico: crypto.randomUUID(),
         produtos: { create: produtosCreate }, servicos: { create: servicosCreate },
       },

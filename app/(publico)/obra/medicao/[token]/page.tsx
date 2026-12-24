@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
@@ -71,7 +72,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
             )}
             <div className="min-w-0">
               <p className="font-semibold text-ink truncate">{b.empresa.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[b.empresa.cnpj && `CNPJ ${b.empresa.cnpj}`, b.empresa.telefone, b.empresa.email].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-ink-muted truncate">{[b.empresa.cnpj && `CNPJ ${formatarDocumento(b.empresa.cnpj)}`, b.empresa.telefone, b.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <a href={`/obra/medicao/${token}/pdf${diario && o ? `?${new URLSearchParams({ o })}` : ""}`} target="_blank" rel="noopener noreferrer" data-baixar-boletim

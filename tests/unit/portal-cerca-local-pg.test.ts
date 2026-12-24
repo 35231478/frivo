@@ -163,7 +163,13 @@ describe.skipIf(!URL_PG)("cerca do local: o Usuário de local não vê nada de o
     expect(await pagina("equipamentos")).toContain("Split SUL");
     const docs = await pagina("documentos");
     expect(docs).toContain("CT-SUL");
-    expect(docs).not.toContain("CT-AMBAS");
+    // o contrato da rede só aparece no relatório mensal, preso no local dele: nem na lista de contratos, nem inteiro
+    expect(docs.match(/CT-AMBAS/g)).toHaveLength(1);
+    const daRede = docs.slice(docs.indexOf('data-relatorio-mensal-contrato="ctrAmbas"')).split("</form>")[0];
+    expect(daRede).toContain("CT-AMBAS");
+    expect(daRede).toMatch(/<input type="hidden"[^>]* name="local" value="uS"/);
+    expect(daRede).not.toContain("Todos os locais");
+    expect(docs).not.toContain("CT-NORTE");
     expect(docs).toContain("PMOC SUL");
     expect(await pagina("obras")).toContain("Obra da SUL");
   });
@@ -249,6 +255,12 @@ describe.skipIf(!URL_PG)("cerca do local: o Usuário de local não vê nada de o
     expect(await get(mensal, "/x?mes=2026-11", { id: "ctrN" })).toBe(404);
     expect(await get(mensal, "/x?mes=2026-11", { id: "ctrAmbas" })).toBe(404);
     expect(await get(mensal, "/x?mes=2026-11", { id: "ctrS" })).not.toBe(404);
+    // o gerente da loja, no contrato da rede: só o relatório do local dele; o da outra loja, o inteiro e o que não existe, 404
+    expect(await get(mensal, "/x?mes=2026-11&local=uS", { id: "ctrAmbas" })).toBe(200);
+    for (const l of ["&local=uN", "&local=", "&local=uX", "&local=uN&local=uS"]) expect(await get(mensal, `/x?mes=2026-11${l}`, { id: "ctrAmbas" }), l).toBe(404);
+    expect(await get(mensal, "/x?mes=2026-11&local=uN", { id: "ctrN" })).toBe(404);
+    expect(await get(mensal, "/x?mes=2026-11&local=uS", { id: "ctrN" })).toBe(404);
+    expect(await get(mensal, "/x?mes=2026-11&local=uN", { id: "ctrS" })).toBe(404);
     const obraRel = await import("@/app/api/portal/obras/[id]/relatorio/route");
     expect(await get(obraRel, "/x", { id: "obraN" })).toBe(404);
     const comentar = await import("@/app/api/portal/chamados/[id]/comentarios/route");

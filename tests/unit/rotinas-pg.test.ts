@@ -195,4 +195,14 @@ describe.skipIf(!URL_PG)("rotinas (PostgreSQL real)", () => {
     expect(arts.ultima?.situacao).toBe("FALHOU");
     expect(arts.falhas).toEqual([expect.objectContaining({ empresa: "Frio Bom", erro: "SMTP recusou" })]);
   });
+
+  it("a rodada que caiu inteira, sem empresa, conta como falha na tela do dono", async () => {
+    await expect(r.executarRotina("municipios", async () => { throw new Error("O IBGE não respondeu"); })).resolves.toMatchObject({ situacao: "FALHOU" });
+    const caiu = (await r.painelDasRotinas()).find((l) => l.id === "municipios")!;
+    expect([caiu.ultima?.situacao, caiu.ultima?.erro]).toEqual(["FALHOU", "O IBGE não respondeu"]);
+    expect(caiu.falhas).toEqual([expect.objectContaining({ empresa: "Rodada inteira", vezes: 1 })]);
+    // Deu certo depois: sai
+    await r.executarRotina("municipios", async () => ({ ok: true }));
+    expect((await r.painelDasRotinas()).find((l) => l.id === "municipios")!.falhas).toEqual([]);
+  });
 });

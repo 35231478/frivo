@@ -165,7 +165,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                   <span data-lote-dia><InputData value={dia} onChange={setDia} aria-label="Novo dia" /></span>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">
-                  <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem." rotulo="Hora" /></span>
+                  <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem; a visita sem hora continua sem hora." rotulo="Hora" /></span>
                   <span data-lote-hora><InputHora value={hora} onChange={setHora} onTexto={setHoraTexto} aria-label="Hora" /></span>
                 </label>
                 {proximoDia && dia !== proximoDia && (

@@ -48,7 +48,7 @@ export async function enviarParaFila(arquivos: File[], aoLer?: (feitos: number, 
   try {
     const r = await fetch("/api/contas-pagar/importacoes", { method: "POST", body: form });
     d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível enviar os arquivos.", "erro"); return null; }
+    if (!r.ok) { toast(d.erro ?? "Não foi possível enviar os arquivos. Tente de novo.", "erro"); return null; }
   } catch {
     toast("Sem conexão. Tente de novo.", "erro");
     return null;

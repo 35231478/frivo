@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
   let favorecidoNome = fornecedor?.nome ?? "";
   if (d.tecnicoId) {
     const colaborador = await prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId }, select: { nome: true } });
-    if (!colaborador) return NextResponse.json({ erro: "Colaborador não encontrado nesta empresa." }, { status: 400 });
+    if (!colaborador) return NextResponse.json({ erro: "Colaborador não encontrado nesta empresa. Atualize a página." }, { status: 400 });
     favorecidoNome = colaborador.nome;
   }
 

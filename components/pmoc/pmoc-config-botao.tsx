@@ -80,8 +80,8 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
             <Input aria-label="Dias de antecedência do aviso do laudo" type="number" inputMode="numeric" min={DIAS_AVISO_MIN} max={DIAS_AVISO_MAX} step={1}
               value={diasLaudo} onChange={(e) => setDiasLaudo(e.target.value)} className="max-w-[10rem]" data-dias-aviso-laudo />
           </FormField>
-          <FormField label="Texto técnico dos planos novos" hint="Entra na descrição de cada PMOC criado; o plano pode ajustar o dele."
-            dica="É o texto de apresentação e base normativa que sai no documento do plano.">
+          <FormField label="Texto técnico dos planos novos" hint="Ao mudar, o plano já criado sem descrição própria também passa a sair com este texto."
+            dica="É o texto de apresentação e base normativa que sai no documento. Entra na descrição de cada PMOC criado; o plano pode ajustar o dele.">
             <Textarea aria-label="Texto técnico padrão" value={texto} onChange={(e) => setTexto(e.target.value)} rows={12} className="text-[13px] leading-relaxed" />
           </FormField>
           {texto !== textoDoSistema && (

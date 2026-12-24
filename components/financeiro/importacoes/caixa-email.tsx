@@ -38,7 +38,7 @@ export function FormCaixaEmail({ inicial }: { inicial: TelaCaixaEmail }) {
         body: JSON.stringify({ ativa, remetentes: texto.split(/[\n,;]+/), trocarEndereco }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar agora."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setCaixa(d);
       setTexto((d.remetentes ?? []).join("\n"));
       toast(trocarEndereco ? "Endereço novo criado." : "Recebimento por e-mail salvo.");

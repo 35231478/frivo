@@ -77,7 +77,7 @@ export async function salvarRecorrencia(
     await validarRefEmpresa("fornecedor", d.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
   } catch (e) {
     const r = respostaRefEmpresa(e);
-    if (r) throw new ErroRecorrencia(r.status, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Referência inválida.");
+    if (r) throw new ErroRecorrencia(r.status, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Referência inválida. Atualize a página e tente de novo.");
     throw e;
   }
   if (!(await compradorValido(empresaId, d.compradorId))) throw new ErroRecorrencia(400, "O comprador precisa ser um usuário ativo com acesso a Compras.");
@@ -90,7 +90,7 @@ export async function salvarRecorrencia(
   return prisma.$transaction(async (tx) => {
     if (id) {
       const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true, proximaEm: true, diaBase: true } });
-      if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+      if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
       // a mesma data: a regra do dia 31 que está em 28/02 continua do dia 31; data trocada: vale o dia dela
       const diaBase = diaBaseDaRegra(d.proximaEm, dia(atual.proximaEm) === d.proximaEm ? atual.diaBase : null);
       await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
@@ -105,13 +105,13 @@ export async function salvarRecorrencia(
 /** Pausar ou retomar (nada é apagado) */
 export async function ativarRecorrencia(empresaId: string, id: string, ativo: boolean) {
   const r = await prisma.pedidoCompraRecorrencia.updateMany({ where: { id, empresaId }, data: { ativo } });
-  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
 }
 
 /** Excluir a regra: os itens saem junto; os pedidos que ela já gerou continuam na lista, como compras avulsas */
 export async function excluirRecorrencia(empresaId: string, id: string) {
   const r = await prisma.pedidoCompraRecorrencia.deleteMany({ where: { id, empresaId } });
-  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
 }
 
 type RegraParaGerar = Pick<RegraDb, "id" | "nome" | "fornecedorId" | "compradorId" | "solicitanteId" | "motivo" | "observacao" | "itens">;
@@ -169,7 +169,7 @@ export async function gerarAgora(empresaId: string, usuarioId: string, id: strin
     // Duas pessoas (ou dois cliques) em fila: a segunda vê o pedido que a primeira gerou
     await tx.$executeRaw`SELECT id FROM pedidos_compra_recorrencia WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
     const r = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
-    if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+    if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
     const recente = confirmarRepetida ? null : await tx.pedidoCompraInterno.findFirst({
       where: { empresaId, recorrenciaId: id, status: { not: "CANCELADO" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } },
       orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } } },

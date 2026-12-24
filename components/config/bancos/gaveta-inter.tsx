@@ -18,7 +18,7 @@ import { CODIGO_INTER } from "@/lib/financeiro/bancos";
 import { formatarData } from "@/lib/utils";
 import type { SituacaoBanco } from "@/lib/bancos/registro";
 
-const DICA_CREDENCIAIS = "No Internet Banking PJ do Inter, em Soluções para sua empresa › Nova integração, crie uma aplicação com Cobrança (boleto e Pix) e Webhook. Copie o Client ID e o Client Secret e baixe o certificado (.crt) e a chave (.key). Teste em Sandbox antes de Produção.";
+const DICA_CREDENCIAIS = "No Internet Banking PJ do Inter, em Soluções para sua empresa › Nova integração, crie uma aplicação com Cobrança (boleto e Pix) e Webhook. Copie o Client ID e o Client Secret e baixe o certificado (.crt) e a chave (.key). Use o ambiente Teste (Sandbox, no Inter) antes de Produção.";
 const DICA_CONTA_CORRENTE = "O número da conta PJ no Inter, só os dígitos. Vai em toda chamada ao banco.";
 const DICA_CONTA_FRIVO = "A conta de Contas financeiras em que o dinheiro do boleto entra quando o banco confirma o pagamento.";
 const DICA_AVISO = "O endereço para o banco avisar os pagamentos na hora. Fica registrado no banco ao salvar com a integração ligada. Se um aviso não chegar, a conferência diária dá a baixa.";
@@ -186,7 +186,7 @@ export function GavetaInter({ aberto, onFechar, onMudou }: { aberto: boolean; on
               <div className="flex items-center gap-2 shrink-0">
                 {ambiente === "SANDBOX" && (
                   <span className="inline-flex items-center gap-1 bg-atencao-claro text-atencao-texto text-xs font-semibold px-2.5 py-1 rounded-full" data-aviso-sandbox>
-                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden /> Sandbox
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden /> Teste
                   </span>
                 )}
                 {s && <StatusPill tom={s.tom} tamanho="sm">{s.texto}</StatusPill>}
@@ -205,7 +205,7 @@ export function GavetaInter({ aberto, onFechar, onMudou }: { aberto: boolean; on
                 <FormGrid>
                   <FormField label="Ambiente">
                     <Select value={ambiente} onChange={(e) => setAmbiente(e.target.value as "SANDBOX" | "PRODUCAO")} data-ambiente>
-                      <option value="SANDBOX">Sandbox (testes)</option>
+                      <option value="SANDBOX">Teste</option>
                       <option value="PRODUCAO">Produção</option>
                     </Select>
                   </FormField>

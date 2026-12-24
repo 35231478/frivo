@@ -43,7 +43,6 @@ export function TiposOsTela({ titulo }: { titulo?: string } = {}) {
       aviso={(recarregar) => <ModelosTiposOs onCriados={recarregar} />}
       ajuda="O tipo de cada atividade define a cor na agenda, os formulários, o que a conclusão exige, o prazo padrão e as abas do app. Inativar retira o tipo das novas escolhas; as OS lançadas não mudam."
       celula={(col, t) => {
-        if (col === "descricao") return t.descricao || "—";
         if (col === "exigeEquipamento") return t.exigeEquipamento === false
           ? <span data-exige-equipamento="nao" className="text-xs font-semibold text-atencao-texto bg-atencao-claro border border-atencao/20 px-2 py-0.5 rounded-full whitespace-nowrap">Não exige</span>
           : <span data-exige-equipamento="sim" className="text-xs font-medium text-ink-muted whitespace-nowrap">Exige para concluir</span>;

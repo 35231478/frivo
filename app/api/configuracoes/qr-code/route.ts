@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
-import { mesclarQrConfig } from "@/lib/qr-config";
+import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { mesclarQrConfig, MSG_WHATSAPP_QR, whatsappDoQrValido } from "@/lib/qr-config";
 import { z } from "zod";
 
 const qrConfigSchema = z.object({
@@ -17,7 +18,7 @@ const qrConfigSchema = z.object({
   botaoWhatsapp: z.boolean(),
   botaoOrcamento: z.boolean(),
   botaoChamado: z.boolean(),
-  whatsappNumero: z.string().max(20),
+  whatsappNumero: z.string().trim().max(20, MSG_WHATSAPP_QR).refine((v) => !v || whatsappDoQrValido(v), MSG_WHATSAPP_QR),
   linkSite: z.string().max(300),
   mensagemBoasVindas: z.string().max(500),
   chamadoSomenteLogado: z.boolean(),
@@ -50,7 +51,7 @@ export async function PUT(req: NextRequest) {
   const envio = await lerEnvioDaRota(req);
   const parsed = qrConfigSchema.safeParse(envio.corpo);
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
+    return erroDeValidacao(parsed.error, parsed.error.flatten().fieldErrors.whatsappNumero?.[0]);
   }
 
   const { dados, recusa } = conferirConfig(envio, parsed.data, mesclarQrConfig((await prisma.configuracao.findUnique({ where: { empresaId }, select: { qrConfig: true } }))?.qrConfig),

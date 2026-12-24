@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect(detalhe).toMatch(/^R\$\s?1\.234,56 em 18\/11\/2026 · PIX · Inter PJ · Comprovante no e-mail$/);
     const deNovo = await item("PUT", c.id, { status: "RECEBIDO" });
     expect(deNovo.status).toBe(409);
-    expect(deNovo.json.erro).toBe("Esta conta já foi recebida.");
+    expect(deNovo.json.erro).toBe("Esta conta já foi recebida. Atualize a página.");
   });
 
   // Mês dos enganos (rodada 11): a troca dizia "atualizada" e o dinheiro continuava na conta errada
@@ -246,7 +246,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const recebida = await conta({ status: "RECEBIDO" });
     const r = await item("PUT", recebida.id, { status: "CANCELADO", motivoCancelamento: "x x x" });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toBe("Conta recebida não pode ser cancelada.");
+    expect(r.json.erro).toBe("Conta recebida: estorne o recebimento antes de cancelar.");
   });
 
   it("excluir (lógico): manual some da lista e dos totais, registro e histórico ficam; 2× não duplica", async () => {

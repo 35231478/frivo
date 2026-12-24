@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
-import { ativarBusca, ErroRecebidas } from "@/lib/notas-recebidas/servidor";
+import { ativarBusca, desativarBusca, ErroRecebidas } from "@/lib/notas-recebidas/servidor";
 
 /** O PATCH no PlugNotas e a primeira busca (o mês atual e o anterior) */
 export const maxDuration = 120;
@@ -22,4 +22,12 @@ export async function POST() {
     if (e instanceof ErroRecebidas) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }
+}
+
+/** DELETE — desliga a busca. A mesma permissão de ligar; vale também com o módulo Fiscal (NFS-e) desligado. */
+export async function DELETE() {
+  const guard = await exigirPermissao("financeiro", "fiscal");
+  if (guard.erro) return guard.resposta;
+  await desativarBusca(guard.session.user!.empresaId);
+  return NextResponse.json({ ok: true });
 }

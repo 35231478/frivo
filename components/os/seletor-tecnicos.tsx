@@ -25,6 +25,8 @@ export interface EquipeOpcao { id: string; nome: string; cor: string; liderId: s
  */
 export interface ValorTecnicos { tecnicoIds: string[]; responsavelId: string | null; equipeId: string | null; equipeIds?: string[] }
 
+/** O Field mostra "Outros colaboradores (n/10)". Aqui o 10 é só referência: passar dele é aceito, e a contagem segue sem ele */
+const OUTROS_ESPERADOS = 10;
 export const VALOR_TECNICOS_VAZIO: ValorTecnicos = { tecnicoIds: [], responsavelId: null, equipeId: null };
 
 /** A9: as equipes escolhidas, a `equipeId` primeiro, sem repetir */
@@ -309,7 +311,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
 
         {resp && (
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-ink-muted" data-titulo-outros>Outros colaboradores ({outros.length})</p>
+            <p className="text-xs font-semibold text-ink-muted" data-titulo-outros>Outros colaboradores ({outros.length}{outros.length <= OUTROS_ESPERADOS ? `/${OUTROS_ESPERADOS}` : ""})</p>
             {outros.length > 0 && (
               <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border bg-white" data-outros-colaboradores>
                 {outros.map((id) => {

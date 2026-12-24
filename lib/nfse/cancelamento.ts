@@ -254,7 +254,7 @@ export const MSG_CANCELAR = {
   substituindo: "Emita a nota nova na fatura. Ela substitui esta quando for autorizada.",
   desistir: "Desistir da substituição",
   desistiu: "Substituição desfeita: a nota segue autorizada.",
-  semPermissao: "Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e).",
+  semPermissao: "Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e). Fale com o administrador.",
   historicoPedido: "Cancelamento pedido",
   historicoConcluido: "Cancelamento homologado pela prefeitura",
   historicoRecusado: "Cancelamento recusado",

@@ -6,7 +6,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { horaBR } from "@/lib/fuso";
 import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
-  localizacaoNoTopo, ROTULO_FAIXA_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO_BLOQUEADA,
+  localizacaoNoTopo, ROTULO_FAIXA_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO_BLOQUEADA, ROTULO_ICONE_LOCALIZACAO_FORA,
 } from "@/lib/tecnico/localizacao-topo";
 import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 
@@ -22,12 +22,12 @@ export function IndicadorLocalizacao() {
   const topo = localizacaoNoTopo(rastreio);
   if (!rastreio || !topo.icone) return null;
   const bloqueada = topo.faixa === "bloqueada";
-  const Icone = bloqueada ? MapPinOff : MapPin;
-  const rotulo = bloqueada ? ROTULO_ICONE_LOCALIZACAO_BLOQUEADA : ROTULO_ICONE_LOCALIZACAO;
+  const Icone = bloqueada || rastreio.fora ? MapPinOff : MapPin;
+  const rotulo = bloqueada ? ROTULO_ICONE_LOCALIZACAO_BLOQUEADA : rastreio.fora ? ROTULO_ICONE_LOCALIZACAO_FORA : ROTULO_ICONE_LOCALIZACAO;
   const rotulos = useRotulosNaBarra();
   return (
     <button type="button" onClick={abrirDetalhes} data-indicador-localizacao data-leitura={rastreio.leitura} aria-label={rotulo} title={rotulo}
-      className={cn("inline-flex items-center justify-center rounded-full touch-target", rotulos && COM_ROTULO, bloqueada ? "text-atrasado-texto" : "text-acento")}>
+      className={cn("inline-flex items-center justify-center rounded-full touch-target", rotulos && COM_ROTULO, bloqueada ? "text-atrasado-texto" : rastreio.fora ? "text-ink-muted" : "text-acento")}>
       <Icone className="w-5 h-5" aria-hidden />
       {/* G10: o rótulo curto na barra da OS */}
       <RotuloDaBarra texto="Local" />
@@ -65,8 +65,10 @@ export function DetalhesLocalizacao() {
   const hora = (ms: number | null) => (ms ? horaBR(ms) : null);
   return (
     <div className="space-y-3 text-sm text-ink" data-detalhes-localizacao>
-      <p>A empresa vê a última posição deste celular, com o horário e a bateria.</p>
-      <p className="text-ink-muted" data-quando-le>A leitura é só com o app aberto: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
+      <p>A empresa vê no mapa a última posição deste celular, com o horário e o nível da bateria.</p>
+      <p className="text-ink-muted">A leitura só acontece com o app aberto. Com o app fechado, nada é lido.</p>
+      <p className="text-ink-muted" data-fora-do-expediente={rastreio.fora ? "agora" : ""}>Fora do expediente, nada é lido nem aparece no mapa. Visita em andamento conta como expediente.</p>
+      <p className="text-ink-muted" data-quando-le>Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
       {/* Chegada pelo GPS (segunda rodada, item 5): o que mais a posição faz, dito aqui (e não no meio da tela) */}
       {raioNoAparelho(config) > 0 && (
         <p className="text-ink-muted" data-lgpd-chegada>

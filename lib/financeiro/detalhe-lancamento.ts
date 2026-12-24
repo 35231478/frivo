@@ -156,7 +156,7 @@ export function totalDoRecebimento(valor: number, e: Encargos): number {
  * (o total não fica negativo). A mesma regra na tela e no servidor.
  */
 export function motivoEncargosRecebimento(valor: number, e: Encargos): string | null {
-  if ([e.juros, e.multa, e.desconto, e.tarifa].some((v) => !Number.isFinite(v) || v < 0)) return "Juros, multa, desconto e tarifa não podem ser negativos.";
+  if ([e.juros, e.multa, e.desconto, e.tarifa].some((v) => !Number.isFinite(v) || v < 0)) return "Juros, multa, desconto e tarifa não podem ser negativos. Informe zero ou mais.";
   if (totalDoRecebimento(valor, e) < 0) return "Desconto e tarifa passam do valor recebido com juros e multa.";
   return null;
 }
@@ -175,7 +175,7 @@ export type EncargosPagar = Pick<Encargos, "juros" | "multa"> & { desconto?: num
  */
 export function motivoValorPagamento(valor: number, e: EncargosPagar, saldo: number): string | null {
   const desconto = e.desconto ?? 0;
-  if ([e.juros, e.multa, desconto].some((v) => !Number.isFinite(v) || v < 0)) return "Juros, multa e desconto não podem ser negativos.";
+  if ([e.juros, e.multa, desconto].some((v) => !Number.isFinite(v) || v < 0)) return "Juros, multa e desconto não podem ser negativos. Informe zero ou mais.";
   if (cent(valor) > cent(saldo)) return `O valor pago passa do saldo (${formatarMoeda(saldo)}). Lance a diferença em Juros ou Multa.`;
   if (cent(desconto) > 0 && cent(valor) < cent(saldo)) return `Juros, multa e desconto entram só no pagamento do saldo inteiro (${formatarMoeda(saldo)}).`;
   if ((cent(e.juros) + cent(e.multa)) > 0 && cent(valor) < cent(saldo)) return `Juros e multa entram só no pagamento do saldo inteiro (${formatarMoeda(saldo)}).`;

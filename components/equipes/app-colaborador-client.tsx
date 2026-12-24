@@ -3,10 +3,8 @@
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers, PencilLine, BarChart3, ChevronRight } from "lucide-react";
-import { DICA_MEDIR_USO } from "@/lib/metricas-app/painel";
+import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers, PencilLine, Gauge, UserCheck } from "lucide-react";
 import { DICA_MODO_CORRECAO, MODOS_CORRECAO, ROTULO_MODO_CORRECAO } from "@/lib/equipamento/alteracoes-campo";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
@@ -22,7 +20,13 @@ import { SetoresConfigSecao } from "@/components/equipes/setores-config";
 import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
 import { MODOS_LOCALIZACAO, ROTULO_MODO_LOCALIZACAO, TITULO_MODO_LOCALIZACAO, chavesDoModo, modoLocalizacao, type ModoLocalizacao } from "@/lib/tecnico/localizacao-modo";
 import { RAIO_CHEGADA_MAX, RAIO_CHEGADA_MIN, RAIO_CHEGADA_PADRAO, raioChegadaSchema } from "@/lib/tecnico/chegada-gps";
+import { ITENS_CONFIGURAVEIS, MODOS_ITEM, ROTULO_ITEM, ROTULO_MODO, type ItemConfiguravel, type ModoItem } from "@/lib/tecnico/primeiro-acesso";
+import { MODOS_SITUACAO, type ModoSituacao } from "@/lib/tecnico/regras-situacao";
+import { locaisExternaSchema } from "@/lib/tecnico/unidade-externa";
 import { DIAS_LEITURA_MAX, DIAS_LEITURA_PADRAO } from "@/lib/os/continuidade";
+
+const ROTULO_SITUACAO_EXIGIDA: Record<ModoSituacao, string> = { OBRIGATORIA: "Obrigatória", OPCIONAL: "Opcional", DESLIGADA: "Desligada" };
+const separarLocais = (texto: string) => texto.split(",").map((l) => l.trim()).filter(Boolean);
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
@@ -72,6 +76,10 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
     // "Exigir" é a chave de dentro do Acompanhar: escolher o modo não trava o app sozinho
     setCfg((c) => ({ ...c, ...chaves, exigirLocalizacao: m === "ACOMPANHAR" && c.exigirLocalizacao }));
   };
+  // As opções do Local ficam como texto, separadas por vírgula; vazio = o campo do app sem opções rápidas
+  const [locais, setLocais] = useState(() => inicial.locaisExterna.join(", "));
+  const erroLocais = locaisExternaSchema.safeParse(cfg.locaisExterna).error?.issues[0]?.message;
+  const setItemAcesso = (i: ItemConfiguravel, m: ModoItem) => setCfg((c) => ({ ...c, primeiroAcesso: { ...c.primeiroAcesso, itens: { ...c.primeiroAcesso.itens, [i]: m } } }));
   const setRegra = (t: TipoApp, r: RegraAviso) => setCfg((c) => ({ ...c, pushRegras: { ...c.pushRegras, [t]: r } }));
 
   async function salvar() {
@@ -117,7 +125,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 
       {!appLigado && (
         <p className="bg-surface-alt border border-surface-border text-sm text-ink rounded-lg px-4 py-3" data-app-desligado-config>
-          O App do colaborador está desligado em Configurações › Conta › Módulos. As opções dele ficam guardadas.
+          O App do colaborador está desligado em Configurações › Empresa › Módulos. As opções dele ficam guardadas.
         </p>
       )}
 
@@ -173,7 +181,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           )}
           <ToggleSwitch
             label="Foto somente pela câmera"
-            dica="Ligado: bloqueia enviar foto da galeria — só a câmera do aparelho (no celular)."
+            dica="Ligado: as fotos do equipamento, da ficha e da etiqueta só saem pela câmera. Fotos gerais da OS, cupom de despesa e chat continuam aceitando a galeria."
             checked={cfg.fotoSomenteCamera} onChange={set("fotoSomenteCamera")}
           />
           <div className="py-2" data-fotos-gerais-limite>
@@ -206,7 +214,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           />
           <ToggleSwitch
             label="Avisar o cliente (a caminho / cheguei)"
-            dica="Ligado: na OS, o colaborador avisa o cliente por e-mail ao sair e ao chegar. Desligado: os botões somem."
+            dica="Ligado: na OS, o colaborador avisa o cliente por e-mail ao sair e ao chegar. Desligado: “A caminho” some, “Cheguei” continua e o cliente não recebe o aviso."
             checked={cfg.avisarCliente} onChange={set("avisarCliente")}
           />
           <ToggleSwitch
@@ -224,6 +232,22 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             dica="Ligado: com duas pessoas ou mais, o app pergunta quem está junto, e horas, desempenho e comissão contam só os presentes. Desligado: contam todos da atividade."
             checked={cfg.perguntarPresentes} onChange={set("perguntarPresentes")}
           />
+          <ToggleSwitch
+            label="Mostrar o atendimento anterior de outra OS"
+            dica="Ligado: sem atendimento anterior na mesma OS, o app mostra o último do local, feito em outra OS. Desligado: só o da mesma OS."
+            checked={cfg.anteriorOutrasOs} onChange={set("anteriorOutrasOs")}
+          />
+          <div className="py-2" data-locais-externa>
+            <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+              <span className="font-medium inline-flex items-center gap-1.5">Opções do local da unidade externa
+                <Dica texto="Aparecem no app como toque rápido no campo Local da unidade externa. Separadas por vírgula. Sem nenhuma, o campo fica só para digitar." rotulo="Opções do local da unidade externa" />
+              </span>
+              <input type="text" value={locais} data-input-locais-externa aria-label="Opções do local da unidade externa, separadas por vírgula"
+                onChange={(e) => { const v = e.target.value; setLocais(v); setCfg((c) => ({ ...c, locaisExterna: separarLocais(v) })); }}
+                className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            </label>
+            {erroLocais && <p className="text-xs text-atrasado-texto mt-1" data-locais-externa-invalido>{erroLocais}</p>}
+          </div>
         </ToggleGroup>
       </section>
 
@@ -265,6 +289,34 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             </button>
           ))}
         </span>
+      </section>
+
+      {/* ========== Situação do equipamento (A22/A33) ========== */}
+      <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-situacao-equipamento>
+        <div className="flex items-center gap-2 mb-4">
+          <Gauge className="w-5 h-5 text-frivo-600" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Situação do equipamento
+            <Dica texto="Normal, Atenção ou Parado, em cada equipamento. Obrigatória: o app só dá o equipamento como pronto com a situação escolhida. Desligada: a pergunta some do app." rotulo="Situação do equipamento" lado="direita" />
+          </h2>
+        </div>
+        <span className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1" role="radiogroup" aria-label="Situação do equipamento">
+          {MODOS_SITUACAO.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={cfg.situacaoEquipamento.situacao === m} data-modo-situacao={m}
+              onClick={() => setCfg((c) => ({ ...c, situacaoEquipamento: { ...c.situacaoEquipamento, situacao: m } }))}
+              className={cn("min-h-[44px] rounded-md px-2 text-sm font-semibold transition-colors",
+                cfg.situacaoEquipamento.situacao === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+              {ROTULO_SITUACAO_EXIGIDA[m]}
+            </button>
+          ))}
+        </span>
+        {cfg.situacaoEquipamento.situacao !== "DESLIGADA" && (
+          <ToggleSwitch
+            label="Exigir a foto do problema"
+            dica="Ligado: em Atenção ou Parado, o equipamento só fica pronto com a foto do problema. Desligado: o app lembra uma vez."
+            checked={cfg.situacaoEquipamento.fotoProblema === "OBRIGATORIA"}
+            onChange={(v) => setCfg((c) => ({ ...c, situacaoEquipamento: { ...c.situacaoEquipamento, fotoProblema: v ? "OBRIGATORIA" : "OPCIONAL" } }))}
+          />
+        )}
       </section>
 
       {/* ========== Correção dos dados do equipamento (A24/A30) ========== */}
@@ -368,6 +420,39 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         </ul>
       </section>
 
+      {/* ========== Primeiro acesso guiado (A13) ========== */}
+      <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-primeiro-acesso>
+        <div className="flex items-center gap-2 mb-3">
+          <UserCheck className="w-5 h-5 text-frivo-600" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink">Primeiro acesso</h2>
+        </div>
+        <ToggleSwitch
+          label="Guiar o primeiro acesso"
+          dica="Ligado: o app mostra, passo a passo, o que falta para o colaborador começar. Item que passa a Obrigatório aparece também para quem já usa o app."
+          checked={cfg.primeiroAcesso.ativo} onChange={(v) => setCfg((c) => ({ ...c, primeiroAcesso: { ...c.primeiroAcesso, ativo: v } }))}
+        />
+        {cfg.primeiroAcesso.ativo && (
+          <ul className="divide-y divide-surface-border">
+            {ITENS_CONFIGURAVEIS.map((i) => (
+              <li key={i} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" data-item-acesso={i}>
+                <span className="text-sm font-medium text-ink inline-flex items-center gap-1.5">{ROTULO_ITEM[i]}
+                  {i === "localizacao" && <Dica rotulo={ROTULO_ITEM[i]} texto="Só é obrigatória com a localização em Acompanhar no mapa. Em Só na chegada, vale como recomendada; em Não usar, não aparece." />}
+                </span>
+                <span className="grid grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1 sm:w-[21rem] shrink-0" role="radiogroup" aria-label={ROTULO_ITEM[i]}>
+                  {MODOS_ITEM.map((m) => (
+                    <button key={m} type="button" role="radio" aria-checked={cfg.primeiroAcesso.itens[i] === m} data-modo-item={m} onClick={() => setItemAcesso(i, m)}
+                      className={cn("min-h-[44px] rounded-md px-1 text-sm font-semibold transition-colors",
+                        cfg.primeiroAcesso.itens[i] === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+                      {ROTULO_MODO[m]}
+                    </button>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       </>)}
 
       {/* ========== Conversas (CHAT-1.3) ========== */}
@@ -414,37 +499,18 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         </ToggleGroup>
       </section>}
 
-      {/* ========== Métricas do app (item 9) ========== */}
-      {appLigado && <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-metricas-app>
-        <div className="flex items-center gap-2 mb-4">
-          <BarChart3 className="w-5 h-5 text-frivo-600" />
-          <h2 className="text-lg font-semibold text-ink">Métricas do app</h2>
-        </div>
-        <ToggleGroup title="Uso do app">
-          <ToggleSwitch
-            label="Medir o uso do app"
-            dica={DICA_MEDIR_USO}
-            checked={cfg.medirUso} onChange={set("medirUso")}
-          />
-        </ToggleGroup>
-        {cfg.medirUso && (
-          <Link href="/equipes/app-colaborador/metricas" className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-acento hover:underline" data-link-metricas-app>
-            Ver métricas do app <ChevronRight className="w-4 h-4" aria-hidden />
-          </Link>
-        )}
-      </section>}
-
       <div className="flex flex-wrap justify-end gap-2">
         {appLigado && <VoltarAoPadrao fica="A conversa e os setores ficam como estão." aplicar={() => {
           // O que não tem opção nesta tela continua com o valor da empresa
           setCfg((c) => ({
-            ...CONFIG_APP_PADRAO, exibirContatosCliente: c.exibirContatosCliente, primeiroAcesso: c.primeiroAcesso, situacaoEquipamento: c.situacaoEquipamento, locaisExterna: c.locaisExterna,
-            politicaDespesas: c.politicaDespesas, anteriorOutrasOs: c.anteriorOutrasOs,
+            ...CONFIG_APP_PADRAO, exibirContatosCliente: c.exibirContatosCliente, politicaDespesas: c.politicaDespesas, medirUso: c.medirUso,
+            primeiroAcesso: { ...CONFIG_APP_PADRAO.primeiroAcesso, textoLgpd: c.primeiroAcesso.textoLgpd },
           }));
+          setLocais(CONFIG_APP_PADRAO.locaisExterna.join(", "));
           setModoLocal(modoLocalizacao(CONFIG_APP_PADRAO, mapaLigado)); setRaio(String(CONFIG_APP_PADRAO.raioChegadaM)); setErro("");
         }} />}
         <Button onClick={salvar} loading={salvando} data-salvar
-          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !raioValido || !diasValidos}>
+          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !raioValido || !diasValidos || !!erroLocais}>
           Salvar preferências
         </Button>
       </div>

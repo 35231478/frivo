@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/configuracoes", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 let root: Root, caixa: HTMLDivElement;
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -154,7 +154,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
   it("Orçamentos: ISS com o aviso curto visível e a regra no ⓘ (CF-07)", async () => {
     const { OrcamentoPadroesClient } = await import("@/components/config/orcamento-padroes-client");
     await montar(createElement(OrcamentoPadroesClient, { inicial: CONFIG, podeEditar: true }));
-    expect(txt(caixa)).toContain("Vale para os orçamentos criados a partir de agora.");
+    expect(txt(caixa)).toContain("Vale no orçamento novo, na NFS-e ainda não emitida e na retenção, sem alíquota própria no serviço.");
     expect(dica("Alíquota de ISS sobre serviços (%)")).toContain("No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços.");
   });
 });
