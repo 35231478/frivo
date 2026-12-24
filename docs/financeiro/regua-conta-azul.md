@@ -26,26 +26,30 @@ Onde fica no código: a marca `data-regua` no conteúdo (`lib/layout/largura-con
 | Barra de seleção: contagem e botões | 11 e 24 | 14 e 28 a 34 | 11 e 24 |
 | Cabeçalho da tabela: altura | 40 | 28 a 45 | 40 (45 em Estoque, com título em duas linhas) |
 | Cabeçalho da tabela: letra e peso | 13 e 600 | 12 e 600 | 12 e 600 |
-| Linha da tabela | 57 | 25 a 50 | 57 |
+| Linha da tabela | 57 | 25 a 50 | 25 a 50 (decisão em aberto) |
 | Letra do valor na linha | 13 | 13 | 13 |
 | Letra de apoio na linha | 11 | 11 | 11 |
 | Botão Ações da linha | 24 | 28 | 24 |
 | Selo de situação | 20 a 21 | 18 | 18 a 24 |
 
-### Linhas inteiras à vista, sem rolar (1536 × 791)
+### Linha da tabela: a decisão em aberto (24/12/2026)
 
-| Lista | Conta Azul | Frivo antes | Frivo depois |
-|---|---|---|---|
-| Extrato | 7 | 10 | 7 |
-| Orçamentos | 6 | 9 | 7 |
-| Competência | sem print | 9 | 7 |
-| Contas a receber | sem print em tamanho real | 6 | 4 |
-| Contas a pagar | sem print em tamanho real | 6 | 5 |
-| Clientes | sem print | 12 | 6 |
-| Histórico | sem print | 20 | 8 |
+A altura fica num ponto só: `--regua-linha`, em `app/regua/listas.css`. Com `auto`, valor atual, cada lista mantém a altura que
+já tinha. Com `57px`, todas passam para a medida do Conta Azul. O resto da régua não depende dessa escolha.
 
-A linha de 57 px mostra menos registros por tela que a anterior. Em Contas a receber e a pagar, as abas acima da lista ocupam
-o espaço de mais uma linha.
+Linhas inteiras à vista, sem rolar, em 1536 × 791:
+
+| Lista | Altura atual (px) | Conta Azul | Frivo, altura atual | Frivo, 57 px |
+|---|---|---|---|---|
+| Extrato | 45 | 7 | 10 | 7 |
+| Orçamentos | 43,5 | 6 | 9 | 7 |
+| Competência | 45 | sem print | 8 | 7 |
+| Contas a receber | 49,5 | sem print em tamanho real | 5 | 4 |
+| Contas a pagar | 49,5 | sem print em tamanho real | 6 | 5 |
+| Clientes | 33 | sem print | 11 | 6 |
+| Histórico | 25,5 | sem print | 20 | 9 |
+
+Prints das duas alturas: `prints/regua-linha-extrato-1536.png` e `prints/regua-linha-receber-1536.png`.
 
 ## Formulários
 

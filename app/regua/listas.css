@@ -7,7 +7,8 @@
   [data-regua="conta-azul"] {
     --regua-campo: 40px;
     --regua-botao: 24px;
-    --regua-linha: 57px;
+    /* A altura da linha, num ponto só: `auto` deixa cada lista na altura que já tinha; 57px é a medida do Conta Azul */
+    --regua-linha: auto;
     --regua-cabecalho: 40px;
     --regua-margem: 16px;
   }
@@ -53,9 +54,10 @@
   [data-regua] :is([data-barra-contagem], [data-barra-massa] [data-contagem]) { font-size: 11px; }
   [data-regua] :is([data-barra-selecao], [data-barra-massa]) button:not([role^="menuitem"], [data-dica]) { height: var(--regua-botao); min-height: 0; padding-block: 0; font-size: 13px; }
 
-  /* Tabela: cabeçalho de 40px e linha de 57px, com uma ou duas linhas de texto */
+  /* Tabela: cabeçalho de 40px; a linha segue --regua-linha. O botão da linha tem 24px e 2px de folga em cima e embaixo:
+     ocupa os 28 de antes, e a linha não encolhe */
   [data-regua] table[data-tabela-planilha] > thead > tr > th { height: var(--regua-cabecalho); }
   [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] > td { height: var(--regua-linha); }
   [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] [data-icones-linha] button:has(> svg:last-child),
-  [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] :is(button, a).border { height: var(--regua-botao); min-height: 0; }
+  [data-regua] table[data-tabela-planilha] > tbody > tr[data-linha] :is(button, a).border { height: var(--regua-botao); min-height: 0; margin-block: 2px; }
 }
