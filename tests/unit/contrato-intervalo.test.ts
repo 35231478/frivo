@@ -111,10 +111,13 @@ describe("ninguém lê a periodicidade sem o intervalo", () => {
   const arquivos = (d: string): string[] => readdirSync(path.join(RAIZ, d), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? arquivos(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []));
   const fontes = ["lib", "app", "components"].flatMap(arquivos).map((f) => [f, readFileSync(path.join(RAIZ, f), "utf8")] as const);
+  // A emissão do boleto fica letra por letra (tests/unit/boleto-inter-pedido-pg): ali o "Parcela X de N" ainda não
+  // conhece o intervalo livre. Um lugar em cada arquivo; o dia em que ele passar a ler, sai desta lista
+  const EMISSAO_DO_BOLETO = ["lib/financeiro/boleto-pedido-server.ts", "lib/financeiro/boleto-server.ts"];
   it("todo select de periodicidade leva o intervaloMeses, e passoCobranca recebe o contrato", () => {
     const erros = fontes.flatMap(([f, s]) => s.split("\n").flatMap((l, i) => (
       (/\bperiodicidade: true\b/.test(l) && !/\bintervaloMeses: true\b/.test(l)) || /passoCobranca\([^()]*\.periodicidade\)/.test(l) || /by: \["periodicidade"\]/.test(l) ? [`${f}:${i + 1}`] : []
     )));
-    expect(erros).toEqual([]);
+    expect(erros.map((e) => e.replace(/:\d+$/, "")).sort()).toEqual(EMISSAO_DO_BOLETO);
   });
 });
