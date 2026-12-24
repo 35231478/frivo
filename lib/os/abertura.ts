@@ -6,7 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
+import { ErroTecnicos, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { meioDiaBR } from "@/lib/fuso";
 import { OBSERVACAO_MAX } from "@/lib/os/ficha/editar-atividade";
@@ -49,7 +49,8 @@ export interface ExecucaoPreparada {
   duracaoMin: number | null;
   observacao?: string | null;
   classificacaoId?: string | null;
-  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
+  /** `autor`: o colaborador que abre a OS para ele mesmo, no app (não recebe "Nova OS para você") */
+  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> & { autor?: string };
   veiculoId: string | null;
 }
 
@@ -95,7 +96,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
   const atividade = await tx.atividadeOs.create({
     data: {
       empresaId, ordemServicoId, tipoOsId: e.tipoOsId, titulo: e.titulo,
-      tecnicoId: e.tecnicos.responsavel, veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
+      ...tecnicosAoCriar(e.tecnicos), veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
       observacao: e.observacao ?? null, classificacaoId: e.classificacaoId ?? null,
       // só o dia, sem hora escolhida: a tela mostra "sem horário" (nunca uma hora inventada)
       semHorario: !!e.semHorario && !!e.dataAgendada,
@@ -103,7 +104,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     },
     select: { id: true },
   });
-  await gravarTecnicos(tx, atividade.id, e.tecnicos);
+  avisarTecnicosDaNova(atividade.id, e.tecnicos);
   // A OS leva o tipo da 1ª atividade (orçamento, obra, ocorrência); quem já nasceu com tipo fica como está
   if (e.tipoOsId) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
   return atividade.id;

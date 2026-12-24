@@ -3,7 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { z } from "zod";
-import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
+import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, especialidadesConformeEmpresa, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       ordemServicoId: id,
       titulo: parsed.data.titulo,
       tipoOsId: parsed.data.tipoOsId || null,
-      tecnicoId: tecnicos.responsavel,
+      ...tecnicosAoCriar(tecnicos),
       veiculoId,
       dataAgendada: parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null,
       prazo: parsed.data.prazo ? new Date(parsed.data.prazo) : null,
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
     select: { id: true },
    });
-   await gravarTecnicos(tx, a.id, tecnicos);
+   avisarTecnicosDaNova(a.id, tecnicos);
    if (equipamentoIds.length) {
      await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId: a.id, equipamentoId, ...(refazer.has(equipamentoId) && { refazer: true }) })), skipDuplicates: true });
    }

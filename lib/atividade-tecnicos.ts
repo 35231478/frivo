@@ -150,6 +150,28 @@ export async function gravarTecnicos(
 }
 
 /**
+ * O mesmo que `gravarTecnicos`, para a atividade que está NASCENDO: quem executa vai no próprio `create`. Não há lista
+ * anterior a ler nem a apagar (eram 8 idas ao banco depois do INSERT, dentro da transação).
+ */
+export function tecnicosAoCriar(r: { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[] }) {
+  const equipeIds = equipesDoPedido(r);
+  return {
+    tecnicoId: r.responsavel, equipeId: r.equipeId,
+    ...(r.outros.length && { tecnicosEquipe: { createMany: { data: r.outros.map((tecnicoId) => ({ tecnicoId })) } } }),
+    ...(equipeIds.length && { equipes: { createMany: { data: equipeIds.map((equipeId) => ({ equipeId })) } } }),
+  };
+}
+
+/**
+ * "Nova OS para você" da atividade criada com `tecnicosAoCriar`: todos são novos nela, o RESPONSÁVEL primeiro.
+ * `autor`: o colaborador que abriu a OS no app não recebe aviso do que ele mesmo criou.
+ */
+export function avisarTecnicosDaNova(atividadeId: string, r: { responsavel: string | null; outros: string[]; autor?: string }) {
+  const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && t !== r.autor);
+  if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
+}
+
+/**
  * Lê `tecnicoIds`/`responsavelId`/`equipeId` do corpo da requisição (undefined = não mexer).
  * O formato antigo (só `tecnicoId`) vira uma definição de 1 técnico — passa pelas mesmas validações.
  */
