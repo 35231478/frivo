@@ -25,10 +25,11 @@ import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { whatsappLink } from "@/lib/utils";
 import {
-  DIAS_PENDENCIA_SEM_CONTATO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
+  caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
   mensagemParaHtml, modoEfetivo, montarMensagem, textoQuantidade, tituloPrevia,
   type CanalEnvio, type ConfigEnvio, type DadosMensagem, type SituacaoEnvio,
 } from "@/lib/relatorio-envio/regras";
+import { whereOsSemContatoRelatorio } from "@/lib/relatorio-envio/pendencia";
 import { TEMPLATE_AUTOMATICO, TEMPLATE_RELATORIO, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
 
 export class ErroEnvio extends Error {
@@ -489,13 +490,7 @@ export const SEM_RELATORIOS_SEM_CONTATO = { relatoriosSemContato: 0, relatorioSe
  * para receber relatório: o escritório marca o contato na aba Comunicação. Respeita o "Ver só os próprios".
  */
 export async function contarRelatoriosSemContato(empresaId: string, agora: Date = new Date(), eo: Prisma.OrdemServicoWhereInput = {}) {
-  const desde = new Date(agora.getTime() - DIAS_PENDENCIA_SEM_CONTATO * 86_400_000);
-  const where = comEscopo<Prisma.OrdemServicoWhereInput>({
-    empresaId, status: "CONCLUIDA", dataConclusao: { gte: desde },
-    atividades: { some: { status: "CONCLUIDA" } },
-    relatorioEnvios: { none: {} },
-    cliente: { comunicacaoPreferencias: { none: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } } } },
-  }, eo);
+  const where = whereOsSemContatoRelatorio(empresaId, agora, eo);
   const clientes = await prisma.ordemServico.findMany({
     where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }],
     select: { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },

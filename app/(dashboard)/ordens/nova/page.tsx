@@ -33,6 +33,7 @@ import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { ehRegraContrato, numeroENome, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
 import { AnexosNovaOs, useAnexosDaNovaOs } from "@/components/os/nova/anexos-nova-os";
+import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 import { SituacaoDoEnvio } from "@/components/anexos/envio";
 import { CartaoVisita, DETALHES_VAZIOS, DetalhesDaVisita, corpoDetalhes, corpoVisita, erroDaVisita, useClassificacoes, visitaNova, type DetalhesVisita, type VisitaNova } from "@/components/os/nova/visita-nova-os";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
@@ -580,6 +581,7 @@ export default function NovaOrdemPage() {
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
             )}
           </FormField>
+            <AvisoConflito quando={agendarPara} tecnicoIds={execucao.tecnicoIds} duracaoMin={detalhes.duracaoMin} />
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (

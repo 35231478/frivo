@@ -234,7 +234,7 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
   it("reagendar pelo arrasto avisa e, se o servidor recusa, desfaz o movimento", () => {
     // o arrasto do dnd-kit não acontece num DOM de teste: aqui a guarda é na fonte
     const f = fonte("components/calendario/calendario-grid.tsx");
-    expect(f).toMatch(/toast\(`\$\{rotuloDaOs\(card\.numero\)\} movida para \$\{dataCurta\(destino\)\}\.`\);/);
+    expect(f).toMatch(/toast\(`\$\{rotuloDaOs\(card\.numero\)\} movida para \$\{dataCurta\(destino\)\}\$\{feriado \?/);
     // a recusa volta o cartão para o dia de origem antes de avisar
     // (#1349: a volta saiu para voltarNaTela, chamada antes do aviso)
     expect(f).toMatch(/catch \(err: any\) \{\s+voltarNaTela\(card, fromDay, destino\);\s+toast\(err\.message \?\? "Não foi possível reagendar a OS\. Tente de novo\.", "erro"\);/);
