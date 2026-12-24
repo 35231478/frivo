@@ -10,7 +10,7 @@ export default function NaoEncontradoNoPainel() {
   return (
     <TelaErro icone={SearchX} titulo="Página não encontrada" texto="O registro não existe mais ou o link está incompleto." data-pagina-erro="404-painel">
       <BotaoVoltar />
-      <LinkErro href="/" data-acao-erro="painel">Ir para o painel</LinkErro>
+      <LinkErro href="/" data-acao-erro="painel">Ir para o Início</LinkErro>
     </TelaErro>
   );
 }

@@ -19,8 +19,8 @@ export default async function NaoEncontrado() {
     <TelaErro cheia icone={SearchX} titulo="Página não encontrada" texto="O endereço não existe ou foi alterado." data-pagina-erro="404">
       <BotaoVoltar />
       {logado
-        ? <LinkErro href="/" data-acao-erro="painel">Ir para o painel</LinkErro>
-        : <LinkErro href="/" data-acao-erro="inicio">Ir para o início</LinkErro>}
+        ? <LinkErro href="/" data-acao-erro="painel">Ir para o Início</LinkErro>
+        : <LinkErro href="/" data-acao-erro="inicio">Ir para o Início</LinkErro>}
     </TelaErro>
   );
 }
