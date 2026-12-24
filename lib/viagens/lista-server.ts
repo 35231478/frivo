@@ -3,7 +3,7 @@ import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL, um, type ParamsUrl } from "@/lib/listagem";
 import type { Periodo } from "@/lib/periodo";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR as diaBR } from "@/lib/fuso";
 import { trechos } from "@/lib/viagens/conferencia";
 
 /**
@@ -93,7 +93,7 @@ export async function lerViagens(empresaId: string, quem: QuemVe, periodo: Pick<
       noCliente: chegada && a.concluidaEm ? duracaoDaViagem(chegada, a.concluidaEm) : null,
     };
   });
-  const distancias = trechos(viagens.map((v) => ({ id: v.id, veiculoId: v.veiculoId, tecnicoId: v.tecnicoId, dia: chaveDiaBR(v.saida), saida: v.saida, destino: destinos.get(v.id) ?? null })), ponto(empresa));
+  const distancias = trechos(viagens.map((v) => ({ id: v.id, veiculoId: v.veiculoId, tecnicoId: v.tecnicoId, dia: diaBR(v.saida), saida: v.saida, destino: destinos.get(v.id) ?? null })), ponto(empresa));
   const naLista = pedidas && new Set(pedidas.map((p) => p.id));
   return viagens.filter((v) => !naLista || naLista.has(v.id)).map(({ tecnicoId: _, ...v }) => ({ ...v, km: distancias.get(v.id)?.km ?? null, volta: distancias.get(v.id)?.volta ?? null }));
 }
