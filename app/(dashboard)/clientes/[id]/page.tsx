@@ -10,6 +10,7 @@ import { conversasDoCliente } from "@/lib/whatsapp/os-server";
 import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { ROTA_LISTA_CLIENTES } from "@/lib/clientes/painel";
 import { clientesExcluiveis } from "@/lib/clientes/exclusao-server";
+import { visitasEmAberto } from "@/lib/clientes/visitas-cabecalho-server";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -31,11 +32,12 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   const valores = valoresDoCabecalho(ficha, veFinanceiro);
   // Atendimento WhatsApp (PR 4): as conversas do cliente na aba Atendimento (só as que a pessoa vê)
   // Excluir (Mais ações): só no cadastro sem nenhum histórico, e só calcula para quem pode excluir
-  const [conversasWhatsapp, excluiveis] = await Promise.all([
+  const [conversasWhatsapp, excluiveis, visitas] = await Promise.all([
     conversasDoCliente(u, u.empresaId, id).catch(() => []),
     pode(u.permissoes, "clientes", "excluir", u.role) ? clientesExcluiveis(u.empresaId, [id]) : new Set<string>(),
+    visitasEmAberto(u, id).catch(() => []),
   ]);
   // Como no Field: a ficha abre num painel por cima da lista (aberta pela lista, a lista fica montada por baixo; por um
   // link, a lista vem por baixo pela camada @camada/[id]); o X volta à lista
-  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} excluivel={excluiveis ? excluiveis.has(id) : "conferir"} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
+  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} excluivel={excluiveis ? excluiveis.has(id) : "conferir"} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} visitas={visitas} /></PainelSobreLista>;
 }

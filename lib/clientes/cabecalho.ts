@@ -3,6 +3,7 @@
  *  - "Inadimplente" só quando há valor em atraso (com o valor só para quem vê o financeiro); adimplente não mostra nada;
  *  - contratos só se houver contrato ativo (link aos ativos só para quem vê contratos); "a receber em 30 dias" só
  *    quando há valor (e só para quem vê o financeiro);
+ *  - a visita (24/12): a em andamento ou a atrasada, e a próxima, com o dia, a hora e quem vai (link da OS);
  *  - "Inativo" só quando o cliente está inativo (ativo é o normal: não ocupa espaço);
  *  - o botão único "Novo ▾": só os itens que o perfil permite, e só para cliente ativo.
  */
@@ -10,9 +11,10 @@ import { formatarMoeda } from "@/lib/utils";
 import type { TomStatus } from "@/components/ui/status-pill";
 import type { Acao } from "@/lib/permissoes";
 import { avaliacoesTexto, mediaTexto } from "@/lib/clientes/satisfacao";
+import { visitasDoCabecalho, type SinalDeVisita, type VisitaDoCliente } from "@/lib/clientes/visitas-cabecalho";
 
 /** `icone: "estrela"`: o selo da satisfação leva o ícone Star na frente (como a lista), não um caractere no texto */
-export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
+export interface SinalCliente { id: "inativo" | SinalDeVisita["id"] | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
 
 export interface DadosDoCabecalho {
   clienteId: string;
@@ -22,6 +24,8 @@ export interface DadosDoCabecalho {
   contratosAtivos: number;
   /** Média das notas do aceite (1 a 5) e quantas avaliações; sem avaliação, nada */
   satisfacao?: { media: number | null; avaliacoes: number } | null;
+  /** As visitas em aberto (lib/clientes/visitas-cabecalho-server): vazio para quem não vê as OS */
+  visitas?: VisitaDoCliente[];
   /** Quem vê o contas a receber: o "Inadimplente" vira link para as contas vencidas do cliente */
   podeVerReceber?: boolean;
   /** Quem não vê o financeiro não recebe os valores: só se há atraso ("Inadimplente", sem o valor) */
@@ -39,6 +43,7 @@ const centavos = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const s: SinalCliente[] = [];
   if (!d.ativo) s.push({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
+  for (const v of visitasDoCabecalho(d.visitas ?? [])) s.push({ id: v.id, rotulo: v.rotulo, titulo: v.titulo, href: `/ordens/${v.osId}`, tom: v.id === "visitaAtrasada" ? "atrasado" : v.id === "visitaEmAndamento" ? "atencao" : "acento" });
   const atraso = centavos(d.valorEmAtraso);
   if (atraso > 0 || d.emAtraso) s.push({ id: "inadimplente", rotulo: atraso > 0 ? `Inadimplente · ${formatarMoeda(atraso)} em atraso` : "Inadimplente", tom: "atrasado", ...(d.podeVerReceber ? { href: `/financeiro/contas-receber?clienteId=${d.clienteId}&card=VENCIDO&periodo=todos` } : {}) });
   if (d.contratosAtivos > 0) s.push({ id: "contratos", rotulo: `${d.contratosAtivos} contrato${d.contratosAtivos > 1 ? "s" : ""} ativo${d.contratosAtivos > 1 ? "s" : ""}`, tom: "ok", ...(d.podeVerContratos ? { href: `/contratos?clienteId=${d.clienteId}&status=ATIVO` } : {}) });
