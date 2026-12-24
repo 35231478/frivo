@@ -110,7 +110,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} />
+            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} recolher />
           </div>
 
           {disponivel && (
