@@ -158,6 +158,19 @@ describe("a tela muda com o tipo", () => {
     expect(aprovacoes()).toHaveLength(0);
   });
 
+  it("as observações internas ficam embaixo, recolhidas, depois dos itens; preenchidas, abrem; dentro da OS, nas Informações", async () => {
+    await montar({ venda: VENDA });
+    const bloco = () => $<HTMLDetailsElement>("[data-bloco-recolhido=observacoes-internas]");
+    expect(bloco()!.open).toBe(false);
+    const busca = $("input[placeholder='Pesquisar serviço ou produto por nome ou código...']")!;
+    expect(busca.compareDocumentPosition(bloco()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
+    expect(bloco()).toBeNull();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
+  });
+
   it("dentro da OS não há campo de venda nem chave dela no corpo", async () => {
     await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
     await adicionarServico();
