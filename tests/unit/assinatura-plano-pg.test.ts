@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { MSG_CORREIO_SEM_RESPOSTA } from "@/lib/email-provedor";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_assinatura_plano_${process.pid}`;
@@ -195,6 +196,8 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     const enviar = vi.fn(async (_e: string, para: string, assunto: string, html: string) => { enviados.push({ para, assunto, html }); return { ok: true }; });
     // O teste vai até 31/01 (o último dia)
     expect(await avisos.avisarFimDoTeste(new Date("2027-01-24T13:00:00Z"), enviar)).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 0 });
+    // O correio fora do ar não gasta o aviso: sai na rodada seguinte
+    expect(await avisos.avisarFimDoTeste(new Date("2027-01-25T12:00:00Z"), async () => ({ ok: false, erro: MSG_CORREIO_SEM_RESPOSTA }))).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 1 });
     expect(await avisos.avisarFimDoTeste(new Date("2027-01-25T13:00:00Z"), enviar)).toEqual({ avisosEnviados: 1, avisosSoNoSistema: 0 });
     expect(enviados.map((e) => e.para).sort()).toEqual(["davi@c.exemplo", "eva@c.exemplo"]);
     expect(enviados[0].assunto).toBe("Frivo: o teste grátis termina em 7 dias");

@@ -7,9 +7,9 @@
  * Cada aviso é marcado ANTES de sair (avisos_teste), para dois crons ao mesmo tempo não mandarem dois e-mails.
  * O dia em que o cron não rodou não come o aviso: ele sai na próxima rodada, com os dias que faltam de verdade.
  */
-import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, enviarEmailInterno } from "@/lib/email";
+import { mandarPeloProvedor, soCorreioForaDoAr } from "@/lib/email-provedor";
 import { escaparHtml } from "@/lib/email-templates";
 import { registrarUsoServico } from "@/lib/custos/registrar";
 import { DIAS_AVISO_FIM_DO_TESTE, dataBR } from "@/lib/assinatura/regras";
@@ -24,9 +24,8 @@ export const enviarEmailDoFrivo: EnviarEmail = async (empresaId, para, assunto, 
   const remetente = process.env.FRIVO_EMAIL_REMETENTE?.trim();
   if (!chave || !remetente) return enviarEmailInterno(empresaId, para, assunto, html);
   try {
-    const res = await new Resend(chave).emails.send({ from: `Frivo <${remetente}>`, to: para, subject: assunto, html } as never);
-    const erro = (res as { error?: { message?: string } } | null)?.error;
-    if (erro) return { ok: false, erro: erro.message ?? "Erro no envio." };
+    const res = await mandarPeloProvedor(chave, { from: `Frivo <${remetente}>`, to: para, subject: assunto, html });
+    if (!res.ok) return res;
     // O e-mail saiu pela conta do Frivo: entra no custo da empresa (painel do dono, Custos)
     await registrarUsoServico({ empresaId, item: "email-frivo" });
     return { ok: true };
@@ -87,12 +86,10 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
     if (!marcou.count) continue;
     const admins = await prisma.usuario.findMany({ where: { empresaId: a.empresaId, ativo: true, role: "ADMIN" }, select: { email: true } });
     const { assunto, html } = emailDoFimDoTeste(a.empresa.nomeFantasia || a.empresa.nome, chaveDiaCivil(a.testeAte!), faltam, link);
-    let algum = false;
-    for (const { email } of admins) {
-      const r = await enviar(a.empresaId, email, assunto, html);
-      if (r.ok) algum = true;
-    }
-    if (algum) enviados++; else semEmail++;
+    const envios = [];
+    for (const { email } of admins) envios.push(await enviar(a.empresaId, email, assunto, html));
+    if (envios.some((r) => r.ok)) enviados++; else semEmail++;
+    if (soCorreioForaDoAr(envios)) await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, avisosTeste: { equals: [...a.avisosTeste, ...devidos] } }, data: { avisosTeste: a.avisosTeste } });
   }
   return { avisosEnviados: enviados, avisosSoNoSistema: semEmail };
 }
