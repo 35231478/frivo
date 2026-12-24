@@ -1560,7 +1560,7 @@ const contratos: DefImportacao = {
       // Texto, locais, serviço e dias também contam: a mudança não some calada
       // As colunas já comparadas pelo valor não contam pela escrita ("Manutenção preventiva" é a mesma opção)
       const mesmoValor = new Set(["numero", "cnpj_cpf", "tipo", "situacao", "data_inicio", "data_fim", "valor_mensal", "periodicidade", "dia_vencimento",
-        ...(forma.valor === f.formaPagamento ? ["forma_pagamento"] : []), ...(servico.valor === f.servicoId ? ["servico"] : []),
+        ...(formaPagamento === f.formaPagamento ? ["forma_pagamento"] : []), ...(servico.valor === f.servicoId ? ["servico"] : []),
         ...(unidadeIds.length === nomes.length && unidadeIds.length === f.unidadeIds?.length && unidadeIds.every((u) => f.unidadeIds!.includes(u)) ? ["unidades"] : [])]);
       const outras = mudou?.filter((c) => !mesmoValor.has(c)) ?? [];
       if (!ds.length && outras.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, outras, "do contrato")], rotulo };
