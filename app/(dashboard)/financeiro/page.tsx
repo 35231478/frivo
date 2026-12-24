@@ -90,7 +90,8 @@ export default async function FinanceiroDashboardPage() {
             </Link>
           } />
       );
-      case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
+      case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")}
+        podeCadastrar={gravaAqui && (podeVer("financeiro", "fluxoCaixa") || podeVer("configuracoes", "gerenciar"))} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
       // Os números abrem a Relação de vendas (a mesma soma), com a permissão da seção: Financeiro › Contas a receber
       case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} menu={relatorios.vendas} />;
