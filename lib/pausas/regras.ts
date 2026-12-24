@@ -110,8 +110,16 @@ export function pausaAberta<T extends { fim: Date | string | null; inicio: Date 
 export const podeEncerrarNaoConcluida = (p: { fim: Date | string | null; impedimento: boolean } | null) => !!p && !p.fim && p.impedimento;
 
 /** O texto que vai para os equipamentos não feitos (o mesmo "não atendido" de sempre) e para o histórico da OS */
+export const PREFIXO_NAO_CONCLUIDA = "Não concluída — precisa voltar: ";
 export const textoNaoConcluida = (motivo: string, observacao?: string | null) =>
-  `Não concluída — precisa voltar: ${motivo}${observacao?.trim() ? ` (${observacao.trim()})` : ""}`;
+  `${PREFIXO_NAO_CONCLUIDA}${motivo}${observacao?.trim() ? ` (${observacao.trim()})` : ""}`;
+
+/**
+ * 23/12 (retorno): a observação do equipamento na visita de AGORA. O "não atendido" que o encerramento da visita
+ * anterior escreveu não vale na nova: com a nova data (ou já em andamento), o equipamento volta a estar por fazer.
+ */
+export const observacaoDestaVisita = (v: { feito: boolean; observacao: string | null }, a: { status: string; dataAgendada: Date | string | null }): string | null =>
+  !v.feito && v.observacao?.startsWith(PREFIXO_NAO_CONCLUIDA) && (a.status === "EM_ANDAMENTO" || (a.status === "AGENDADA" && !!a.dataAgendada)) ? null : v.observacao;
 
 type PausaCartao = { clientId: string; motivo: string; inicio: string; impedimento: boolean };
 type OpPausa = { tipo: string; atividadeId: string; em?: string | null; criadoEm: string; dados?: unknown };

@@ -239,6 +239,58 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     expect(s.naoConcluidaOsId).toBe("osC");
   });
 
+  it("23/12, retorno no mesmo dia com outro técnico: começa do zero (sem o Cheguei nem o não atendido da visita anterior)", async () => {
+    const T0 = Date.now(), min = 60_000;
+    const em = (m: number) => ({ em: new Date(T0 + m * min).toISOString() });
+    try {
+      vi.setSystemTime(T0 + 60 * min);
+      await prisma.usuario.create({ data: { id: "uR", empresaId: "e1", nome: "Rita", email: "rita@clima.com", senha: "x", role: "TECNICO" } });
+      await prisma.tecnico.create({ data: { id: "tR", empresaId: "e1", nome: "Rita Souza", cpf: "9", telefone: "9", email: "rita@clima.com" } });
+      await prisma.ordemServico.create({ data: { id: "osR", empresaId: "e1", numero: "OS-90", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Ar pingando" } });
+      await prisma.atividadeOs.create({ data: { id: "aR", empresaId: "e1", ordemServicoId: "osR", titulo: "Retorno", tipoOsId: "tVis", tecnicoId: "t1", dataAgendada: new Date(T0), status: "AGENDADA" } });
+      await prisma.atividadeEquipamento.create({ data: { atividadeId: "aR", equipamentoId: "eq1" } });
+      const retrato = async () => (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aR" })).json.execucao;
+      const noDia = async () => { const d = (await chamar("tecnico/meu-dia", "GET")).json; return [...d.atividades, ...d.anteriores].find((c: any) => c.atividadeId === "aR"); };
+      const chegar = (m: number) => op("avisoCliente", "aR", { ...em(m), dados: { evento: "CHEGOU" } });
+
+      comoTecnico();
+      const p = pausar("aR", { motivoId: motivo("Cliente ausente").id, motivo: "Cliente ausente" }, em(12));
+      const r = await sync([chegar(10), p, op("naoConcluida", "aR", { ...em(14), dados: { pausaClientId: (p as any).dados.clientId, observacao: "chave no zelador" } })]);
+      expect(r.map((x) => x.ok)).toEqual([true, true, true]);
+      // ainda sem data nova: o não atendido com o motivo (como sempre)
+      expect((await retrato()).equipamentos[0].observacao).toBe("Não concluída — precisa voltar: Cliente ausente (chave no zelador)");
+
+      // O escritório reagenda para hoje mesmo, com a Rita
+      await prisma.atividadeOs.update({ where: { id: "aR" }, data: { dataAgendada: new Date(T0 + 120 * min), tecnicoId: "tR" } });
+      const comoRita = () => { sessao.atual = { user: { id: "uR", name: "Rita", email: "rita@clima.com", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tR" } }; };
+      comoRita();
+      const antes = await retrato();
+      expect(antes.avisos).toEqual({});
+      expect(antes.equipamentos[0]).toMatchObject({ feito: false, observacao: null });
+      expect((await noDia()).avisos ?? {}).toEqual({});
+
+      // O Cheguei dela é uma chegada nova: começa a atividade; repetido, não grava de novo
+      vi.setSystemTime(T0 + 130 * min);
+      const [c1] = await sync([chegar(121)]);
+      expect(c1).toMatchObject({ ok: true, dados: { jaEstava: false } });
+      const [c2] = await sync([chegar(125)]);
+      expect(c2).toMatchObject({ ok: true, dados: { jaEstava: true, em: em(121).em } });
+      expect(await prisma.atividadeOs.findUnique({ where: { id: "aR" } })).toMatchObject({ status: "EM_ANDAMENTO", iniciadaEm: new Date(T0 + 121 * min) });
+      expect(await prisma.atividadeAviso.findMany({ where: { atividadeId: "aR" }, select: { usuarioId: true, evento: true } })).toEqual([{ usuarioId: "uR", evento: "CHEGOU" }]);
+      expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osR", acao: { startsWith: "Técnico" } } })).toBe(2); // as duas chegadas ficam no histórico
+      // O equipamento está por fazer de verdade (o relatório não sai com "precisa voltar")
+      expect(await prisma.atividadeEquipamento.findFirst({ where: { atividadeId: "aR" } })).toMatchObject({ feito: false, observacao: null });
+      // Um toque atrasado da visita anterior não toma o lugar do novo
+      comoTecnico();
+      await sync([chegar(9)]);
+      expect(await prisma.atividadeAviso.findFirst({ where: { atividadeId: "aR" } })).toMatchObject({ usuarioId: "uR" });
+    } finally {
+      vi.setSystemTime(T0);
+      await prisma.ordemServico.delete({ where: { id: "osR" } }).catch(() => {});
+      await prisma.atividadeOs.deleteMany({ where: { id: "aR" } });
+    }
+  });
+
   it("pausar só em andamento; concluir pausada fecha a pausa na hora da conclusão", async () => {
     comoTecnico();
     const [r0] = await sync([pausar("aE", { motivoId: motivo("Cliente ausente").id, motivo: "Cliente ausente" })]);
