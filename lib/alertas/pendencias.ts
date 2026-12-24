@@ -131,6 +131,8 @@ export interface DadosPendencias {
     certificadoDigitalDias?: number | null;
     /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
     contratosVencendo?: number; contratoVencendoId?: string | null;
+    /** O contrato ativo que passou do fim da vigência (um só: ele) */
+    contratosVencidos?: number; contratoVencidoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
     cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
     /** Retorno programado: a manutenção combinada chegando, a confirmar com o cliente (um só: ele) */
@@ -371,6 +373,12 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
     href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+  },
+  contratosVencidos: {
+    // Passou do fim e continua ativo: não cobra mais. A pessoa renova ou encerra (o mesmo número do filtro Vencido)
+    area: "comercial", rotulo: "Contratos vencidos", tom: "atrasado", icone: "contrato", escopo: "reajustes",
+    valor: (d) => d.foraDoNumero?.contratosVencidos ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.contratosVencidos ?? 0, d.foraDoNumero?.contratoVencidoId ?? null, (id) => `/contratos/${id}`, "/contratos?status=VENCIDO"),
   },
   contratosVencendo: {
     // Proposta 5.4: o fim da vigência chegando (os dias de aviso da empresa). Quem decide o contrato (Contratos › Editar)
