@@ -46,7 +46,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 
 | Grupo | Relatório | O que mostra | Destino | Permissão |
 |---|---|---|---|---|
-| DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| DRE | DRE | O resultado do mês ou do ano pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Visão de caixa | Visão de caixa | O resultado do ano mês a mês pelo realizado, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/visao-de-caixa?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
@@ -116,12 +116,12 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Aba Favoritos | Mostra os relatórios com estrela, na ordem em que foram marcados; sem nenhum, explica como marcar | ✅ |
 | Aba Padrão | Mostra os grupos | ✅ |
 | Nome do grupo (ou a seta) | Abre e fecha o grupo | ✅ |
-| DRE | Abre a DRE do ano de hoje | ✅ |
+| DRE | Abre a DRE do mês de hoje (24/12, como no Conta Azul); o menu do período troca para o ano, e o endereço com `ano=` segue abrindo o ano | ✅ |
 | DRE › Ano / Centro de custo | Ficam escolhidos; só valem no "Filtrar relatório" | ✅ |
 | DRE › Filtrar relatório | Recarrega no ano e no centro escolhidos | ✅ |
-| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior) | ✅ |
-| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias | ✅ |
-| DRE › Exportar | Baixa `dre-<ano>.csv` com as seções, os grupos e as categorias | ✅ |
+| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior; na DRE de um mês também) | ✅ |
+| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias. O grupo sem valor no período aparece zerado, com a linha Sem lançamentos | ✅ |
+| DRE › Exportar | Baixa `dre-<ano>` ou `dre-<ano>-<mês>` (PDF, Excel ou CSV) com as seções, os grupos e as categorias | ✅ |
 | DRE › ← Relatórios | Volta para a página | ✅ |
 | Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
 | Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
