@@ -41,7 +41,7 @@ afterEach(async () => { await act(async () => root.unmount()); document.body.inn
 async function abrir(permissoes: Permissoes, ids: string[], acao: AcaoItem = "inativar") {
   const caixa = document.body.appendChild(document.createElement("div"));
   root = createRoot(caixa);
-  const barra = createElement(BarraAcoesMassa, { pedido: { acao, ids } });
+  const barra = createElement(BarraAcoesMassa as any, { pedido: { acao, ids } });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children:
     createElement(SelecaoMassaProvider, { entidade: "veiculos", total: ids.length, filtro: "", children: barra } as any) } as any)); });
   await esperar();
