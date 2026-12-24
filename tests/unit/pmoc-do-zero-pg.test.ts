@@ -84,7 +84,7 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
 
   const proposta = (extra: Record<string, unknown> = {}) => prisma.orcamento.create({ data: {
     id: "o1", empresaId: "e1", codigo: "ORC-1", nome: "Proposta PMOC (fictícia)", clienteId: "c1", criadoPorId: "uA", tokenPublico: "tok-orc-1",
-    tipo: "PROPOSTA_CONTRATO", status: "APROVADO", frequenciaContrato: "TRIMESTRAL", diaExecucao: 10,
+    tipo: "PROPOSTA_CONTRATO", status: "APROVADO", valorMensal: 480, frequenciaContrato: "TRIMESTRAL", diaExecucao: 10,
     dataInicioContrato: new Date("2027-01-01"), dataFimContrato: new Date("2027-12-31"), equipamentosCobertos: ["q1", "q2", "q4"], ...extra,
   } });
   /** Proposta sem RT nem ART (a ART sai depois do aceite) → contrato → um rascunho por local */

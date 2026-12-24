@@ -1,25 +1,25 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 73 novas)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 90 novas)
 
-- **226 linhas** na lista de diferenças do Field.
-- **137 corrigidas, já no master**, e mais 40 em PR.
-- **1 por corrigir** (226), na peça comum dos filtros, que está com outra sessão.
+- **243 linhas** na lista de diferenças do Field.
+- **146 corrigidas, já no master**, e mais 47 em PR. As de #1827 a #1830 e de #1863 a #1868 já foram aprovadas.
+- **1 por corrigir** (229): os filtros Situação e Localização dos orçamentos entram depois do Pacote AD; os de equipamento pedem coluna nova.
 - 2 esperam um print do Field.
-- As outras 46 ficam como estão: 45 por decisão ou regra já adotada (93 e 115 ficam para depois da virada; a 196, Recorrências, espera o Edione) e 1 sem solução gratuita (imagem de satélite).
+- As outras 47 ficam como estão: 46 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 137 |
-| Corrigidas, em PR esperando aprovação | 40 |
+| Corrigidas, já no master | 146 |
+| Corrigidas, em PR | 47 |
 | Falta corrigir | 1 |
 | Falta print do Field | 2 |
-| Ficam diferentes, por decisão ou regra já adotada | 45 |
-| Fora, com o motivo na linha | 1 |
-| **Total** | **226** |
+| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 46 |
+| Espera decisão do Edione (196) | 1 |
+| **Total** | **243** |
 
-Por peso, corrigidas: muda o trabalho, 30 de 33; incomoda, 99 de 105; detalhe, 48 de 88. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 32 de 35; incomoda, 107 de 113; detalhe, 54 de 95. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
@@ -436,8 +436,8 @@ guarda só a segunda (226). A peça é comum a todas as listas e está com outra
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
 seguinte.
 
-1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar. No celular, falta também o Mapa e o relatório do cliente (164 e 167).
-2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12.
+1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar, ao trocar o cliente no meio e em um tipo de OS com formulário obrigatório. No celular, falta também o Mapa e o relatório do cliente (164 e 167).
+2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12. Falta o que acontece ao sair com alterações e ao apagar a data.
 3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros). Chegou em 23/12.
 4. **Menu Colunas** até o fim: o da OS chegou em 23/12; faltam Atividades, Orçamentos e Clientes.
 5. **Atividades, gaveta Filtros**: inteira.
@@ -449,11 +449,11 @@ seguinte.
 11. **Equipamento**: o resto do formulário, e as abas Campos personalizados, Atendimento e Histórico; Novo equipamento.
 12. **Veículo e Colaborador abertos** e os dois formulários de cadastro. Filtros das duas listas.
 13. **Equipes**: a lista e a equipe aberta.
-14. **Localizações** (menu Clientes). O Histórico de viagens chegou em 24/12, sem viagens na lista.
+14. **Localizações** (menu Clientes): a lista, a gaveta Filtros e um local aberto, com todas as abas. O Histórico de viagens chegou em 24/12, sem viagens na lista.
 15. **Cliente**: o resto da aba Geral, abas Atendimento, Modelos, Anexos, Campos customizados e Histórico.
 16. **Mapa**, **Linha do tempo** e **Atividades do dia**. Chegou em 23/12.
 17. **Central de notificações** e uma notificação aberta.
-18. **Relatórios**: Atividades, Colaboradores e Prazos chegaram em 24/12. Faltam Ordens de serviço, Veículos, Despesas, Avaliações, Formulários, Pontuação, Mapa de calor e Orçamentos, e o que abre ao clicar em um número.
+18. **Relatórios**: as onze abas chegaram em 24/12. Falta o que abre ao clicar em um número, em qualquer uma delas.
 19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
 20. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
 21. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
