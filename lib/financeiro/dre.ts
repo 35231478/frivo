@@ -45,13 +45,16 @@ export const ROTULO_SECAO_DRE: Record<SecaoDre, string> = {
   FORA: "Investimentos e financiamentos (fora do resultado)",
 };
 
-export type ResultadoDre = "RECEITA_BRUTA_TOTAL" | "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL" | "RESULTADO_FINANCEIRO" | "RESULTADO_LIQUIDO";
+export type ResultadoDre = "RECEITA_BRUTA_TOTAL" | "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL"
+  | "RESULTADO_COM_RECEITAS_FINANCEIRAS" | "RESULTADO_FINANCEIRO" | "RESULTADO_COM_OUTRAS_RECEITAS" | "RESULTADO_LIQUIDO";
 export const ROTULO_RESULTADO_DRE: Record<ResultadoDre, string> = {
   RECEITA_BRUTA_TOTAL: "01T Receita bruta",
   RECEITA_LIQUIDA: "02T Receita líquida",
   LUCRO_BRUTO: "03T Lucro bruto",
   RESULTADO_OPERACIONAL: "04T Resultado operacional",
+  RESULTADO_COM_RECEITAS_FINANCEIRAS: "05T Resultado com receitas financeiras",
   RESULTADO_FINANCEIRO: "06T Resultado antes das não operacionais",
+  RESULTADO_COM_OUTRAS_RECEITAS: "07T Resultado com outras receitas",
   RESULTADO_LIQUIDO: "08T Resultado líquido",
 };
 
@@ -60,8 +63,8 @@ export const ESTRUTURA_DRE: readonly ({ secao: SecaoDre } | { resultado: Resulta
   { secao: "RECEITA_BRUTA" }, { resultado: "RECEITA_BRUTA_TOTAL" }, { secao: "DEDUCOES" }, { resultado: "RECEITA_LIQUIDA" },
   { secao: "CUSTOS" }, { resultado: "LUCRO_BRUTO" },
   { secao: "DESPESAS_OPERACIONAIS" }, { resultado: "RESULTADO_OPERACIONAL" },
-  { secao: "RECEITAS_FINANCEIRAS" }, { secao: "DESPESAS_FINANCEIRAS" }, { resultado: "RESULTADO_FINANCEIRO" },
-  { secao: "OUTRAS_RECEITAS" }, { secao: "OUTRAS_DESPESAS" }, { resultado: "RESULTADO_LIQUIDO" },
+  { secao: "RECEITAS_FINANCEIRAS" }, { resultado: "RESULTADO_COM_RECEITAS_FINANCEIRAS" }, { secao: "DESPESAS_FINANCEIRAS" }, { resultado: "RESULTADO_FINANCEIRO" },
+  { secao: "OUTRAS_RECEITAS" }, { resultado: "RESULTADO_COM_OUTRAS_RECEITAS" }, { secao: "OUTRAS_DESPESAS" }, { resultado: "RESULTADO_LIQUIDO" },
   { secao: "FORA" },
 ];
 

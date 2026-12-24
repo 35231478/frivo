@@ -19,11 +19,23 @@ export function lerValorQr(valorLido: string): { token: string; codigo: string }
   return { token: m ? m[1] : valor, codigo: valor };
 }
 
+const soLetrasENumeros = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/**
+ * 23/12: o código digitado à mão é o desta etiqueta? "2277", "qr2277" e "QR 2277" valem por "QR-2277". Só o número vale
+ * quando o código tem um número só (com o ano no meio, "0001" serviria para mais de uma etiqueta).
+ */
+export function mesmoCodigo(codigo: string, digitado: string): boolean {
+  const d = soLetrasENumeros(digitado);
+  if (!d || digitado.includes("/")) return false;
+  const unico = /^\D*(\d+)$/.exec(codigo.trim());
+  return soLetrasENumeros(codigo) === d || (/^\d+$/.test(d) && !!unico && unico[1].replace(/^0+/, "") === d.replace(/^0+/, ""));
+}
+
 /** O QR lido é o deste equipamento? */
 export function qrConfere(qr: { tokenPublico: string; codigo: string } | null | undefined, valorLido: string): boolean {
   if (!qr) return false;
   const { token, codigo } = lerValorQr(valorLido);
-  return !!token && (qr.tokenPublico === token || qr.codigo === codigo);
+  return !!token && (qr.tokenPublico === token || mesmoCodigo(qr.codigo, codigo));
 }
 
 export type DestinoQr =

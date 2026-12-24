@@ -30,7 +30,7 @@ export function PortalEsqueciSenhaForm() {
   }
 
   const voltar = (
-    <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline">
+    <Link href="/portal/login" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-acento hover:underline">
       <ArrowLeft className="w-4 h-4" /> Voltar para a entrada
     </Link>
   );
@@ -52,7 +52,7 @@ export function PortalEsqueciSenhaForm() {
     <form ref={erros.ref} onSubmit={enviar} className="space-y-5" noValidate>
       <div>
         <h2 className="text-lg font-semibold text-ink">Esqueci minha senha</h2>
-        <p className="text-sm text-ink-muted mt-1">Informe o e-mail de acesso ao portal. O link para criar uma nova senha é enviado por e-mail.</p>
+        <p className="text-sm text-ink-muted mt-1">O link para criar uma nova senha vai para o e-mail de acesso.</p>
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
       <FormField label="E-mail" name="email" formato="email">

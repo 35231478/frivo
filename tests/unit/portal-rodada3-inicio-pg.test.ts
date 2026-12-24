@@ -306,7 +306,12 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     await prisma.atividadeAviso.create({ data: {
       empresaId: "e1", atividadeId: at.id, evento: "A_CAMINHO", dia: new Date("2026-12-20T00:00:00Z"), registradoEm: new Date("2026-12-20T16:30:00Z"), usuarioId: "u1",
     } });
+    // O toque de outro dia não vale (varredura 23/12: caminhoValendo); no dia dele, meia hora depois, o técnico está a caminho
+    expect(situacao(await detalhe("osPortal"), "agendado")).toBe("atual");
+    const relogio = new Date();
+    vi.setSystemTime(new Date("2026-12-20T17:00:00Z"));
     html = await detalhe("osPortal");
+    vi.setSystemTime(relogio);
     expect(situacao(html, "agendado")).toBe("feito");
     expect(situacao(html, "a-caminho")).toBe("atual");
     expect(trechoMarco(html, "a-caminho")).toContain("Técnico a caminho");

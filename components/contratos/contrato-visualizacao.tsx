@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
+import { vencimentoParaEditar } from "@/lib/contratos/vencimentos-tela";
 import type { ReactNode } from "react";
 import {
   BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ClipboardList, FileSignature, FileText, HardHat,
@@ -64,6 +65,7 @@ export interface ContratoParaVer {
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
   faturamentoAdicionais: string; materiaisCampo: string | null;
   // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças (opcionais: dados antigos não têm)
+  diaVencimento?: number | null;
   categoriaFinanceira?: { nome: string } | null; centroCusto?: { nome: string } | null; contaBancaria?: { nome: string } | null;
   formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
@@ -394,8 +396,9 @@ function textoUltimoReajuste(reajustes: ReajusteItem[]): string | null {
 }
 
 function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento, categoriaPadrao }: ContratoVisualizacaoProps) {
-  const vencimento = c.tipoVencimento === "DIA_FIXO_MES"
-    ? `${LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}${c.diaFixoMes ? `: dia ${c.diaFixoMes}` : ""}`
+  const v = vencimentoParaEditar(c);
+  const vencimento = v.tipoVencimento === "DIA_FIXO_MES"
+    ? `${LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}${v.diaFixoMes ? `: dia ${v.diaFixoMes}` : ""}`
     : c.tipoVencimento === "DIAS_APOS_FATURAMENTO"
       ? c.diasAposVencimento === 0 ? "Dia da geração" : `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
       : null;

@@ -19,6 +19,11 @@ export interface AssinaturaFalsa {
   description: string; externalReference: string | null; status: "ACTIVE" | "INACTIVE" | "EXPIRED"; deleted: boolean;
 }
 
+export interface NotaFalsa {
+  id?: string; payment: string; customer: string; status: string; pdfUrl: string | null; number: string | null; xmlUrl?: string | null;
+  statusDescription?: string | null; municipalServiceId?: string | null; municipalServiceCode?: string | null; [campo: string]: unknown;
+}
+
 const mesSeguinte = (d: string) => {
   const [a, m, dia] = d.split("-").map(Number);
   const alvo = new Date(Date.UTC(a, m, 1));
@@ -28,8 +33,12 @@ const mesSeguinte = (d: string) => {
 
 export class AsaasFalso {
   clientes = new Map<string, { id: string; name: string; cpfCnpj: string; externalReference: string | null; [campo: string]: unknown }>();
-  /** As notas fiscais emitidas: { payment, status, pdfUrl, number }. */
-  notas: { payment: string; customer: string; status: string; pdfUrl: string | null; number: string | null }[] = [];
+  /** As notas fiscais: { payment, status, pdfUrl, number }. */
+  notas: NotaFalsa[] = [];
+  /** A emissão automática de cada assinatura (invoiceSettings). */
+  configNotas = new Map<string, Record<string, any>>();
+  /** O que a prefeitura responde ao pedido de emissão: null = autoriza; texto = recusa com este motivo. */
+  recusaDaPrefeitura: string | null = null;
   assinaturas = new Map<string, AssinaturaFalsa>();
   cobrancas = new Map<string, CobrancaFalsa>();
   pedidos: { metodo: string; caminho: string; corpo: any }[] = [];
@@ -74,7 +83,30 @@ export class AsaasFalso {
     return c;
   }
   pagar(id: string, dia: string, status: "RECEIVED" | "CONFIRMED" = "RECEIVED") {
-    const c = this.cobrancas.get(id)!; c.status = status; c.paymentDate = dia; c.confirmedDate = dia; return c;
+    const c = this.cobrancas.get(id)!; c.status = status; c.paymentDate = dia; c.confirmedDate = dia;
+    // Com a emissão automática na assinatura, o pagamento confirmado agenda a nota (effectiveDatePeriod ON_PAYMENT_CONFIRMATION)
+    const cfg = c.subscription ? this.configNotas.get(c.subscription) : null;
+    if (cfg?.effectiveDatePeriod === "ON_PAYMENT_CONFIRMATION" && !this.notas.some((n) => n.payment === id)) this.agendarNota(c, cfg);
+    return c;
+  }
+  private agendarNota(c: CobrancaFalsa, corpo: Record<string, any>): NotaFalsa {
+    const n: NotaFalsa = {
+      ...corpo, id: this.novoId("inv"), payment: c.id, customer: c.customer, status: "SCHEDULED", pdfUrl: null, xmlUrl: null, number: null, statusDescription: null,
+      municipalServiceId: corpo.municipalServiceId ?? null, municipalServiceCode: corpo.municipalServiceCode ?? null,
+    };
+    this.notas.push(n);
+    return n;
+  }
+  notasDe(cobrancaId: string) { return this.notas.filter((n) => n.payment === cobrancaId); }
+  /** A prefeitura responde: autoriza (número e PDF) ou recusa (recusaDaPrefeitura). */
+  emitir(n: NotaFalsa) {
+    if (this.recusaDaPrefeitura) { n.status = "ERROR"; n.statusDescription = this.recusaDaPrefeitura; return n; }
+    n.status = "AUTHORIZED"; n.number = String(++this.seq); n.statusDescription = null;
+    n.pdfUrl = `https://sandbox.asaas.exemplo/nota/${n.id}.pdf`; n.xmlUrl = `https://sandbox.asaas.exemplo/nota/${n.id}.xml`;
+    return n;
+  }
+  avisoDaNota(evento: string, n: NotaFalsa, eventoId?: string, forjada?: Partial<NotaFalsa>) {
+    return { id: eventoId ?? this.novoId("evt"), event: evento, dateCreated: "2027-01-01 10:00:00", invoice: { object: "invoice", ...n, ...forjada } };
   }
   /** Pago com cartão: o Asaas devolve a bandeira, os 4 últimos dígitos e um token (que o Frivo não pode gravar). */
   pagarComCartao(id: string, dia: string, final = "8829", bandeira = "MASTERCARD") {
@@ -120,7 +152,36 @@ export class AsaasFalso {
       r = c ? [200, c] : [404, { errors: [{ description: "Cliente não encontrado." }] }];
     } else if (recurso === "invoices" && metodo === "GET" && !id) {
       const cus = u.searchParams.get("customer"); const st = u.searchParams.get("status");
-      r = [200, { data: this.notas.filter((n) => (!cus || n.customer === cus) && (!st || n.status === st)) }];
+      const pay = u.searchParams.get("payment");
+      r = [200, { data: this.notas.filter((n) => (!cus || n.customer === cus) && (!st || n.status === st) && (!pay || n.payment === pay)) }];
+    } else if (recurso === "invoices" && metodo === "POST" && !id) {
+      const c = this.cobrancas.get(corpo.payment);
+      r = c ? [200, this.agendarNota(c, corpo)] : [400, { errors: [{ description: "Cobrança não encontrada." }] }];
+    } else if (recurso === "invoices" && id) {
+      const n = this.notas.find((x) => x.id === id);
+      if (!n) r = [404, { errors: [{ description: "Nota fiscal não encontrada." }] }];
+      else if (metodo === "PUT" && !["SCHEDULED", "ERROR"].includes(n.status)) r = [400, { errors: [{ description: "Só nota agendada ou com erro pode ser alterada." }] }];
+      else if (metodo === "PUT") { Object.assign(n, corpo, { status: "SCHEDULED", statusDescription: null }); r = [200, n]; }
+      else if (metodo === "POST" && sub === "authorize") { this.emitir(n); r = [200, n]; }
+      else r = [200, n];
+    } else if (recurso === "fiscalInfo" && id === "services" && metodo === "GET") {
+      const t = (u.searchParams.get("description") ?? "").toLowerCase();
+      r = [200, { data: [{ id: "77", description: "1.05 | Licenciamento de software (fictício)" }].filter((x) => x.description.toLowerCase().includes(t)) }];
+    } else if (recurso === "subscriptions" && id && sub === "invoices" && metodo === "GET") {
+      const minhas = new Set(this.cobrancasDa(id).map((c) => c.id));
+      r = [200, { data: this.notas.filter((n) => minhas.has(n.payment)) }];
+    } else if (recurso === "subscriptions" && id && sub === "invoiceSettings") {
+      const cfg = this.configNotas.get(id);
+      const s = this.assinaturas.get(id);
+      if (!s || s.deleted || (!cfg && metodo !== "POST")) r = [404, { errors: [{ description: "Configuração não encontrada." }] }];
+      else if (metodo === "GET") r = [200, cfg];
+      else if (metodo === "POST" && cfg) r = [400, { errors: [{ description: "A assinatura já tem configuração de nota fiscal." }] }];
+      else if (metodo === "DELETE") {
+        this.configNotas.delete(id);
+        const minhas = new Set(this.cobrancasDa(id).map((c) => c.id));
+        for (const n of this.notas) if (minhas.has(n.payment) && n.status === "SCHEDULED") n.status = "CANCELED";
+        r = [200, { deleted: true }];
+      } else { this.configNotas.set(id, corpo); r = [200, corpo]; }
     } else if (recurso === "subscriptions" && metodo === "POST" && !id) {
       const s: AssinaturaFalsa = {
         id: this.novoId("sub"), customer: corpo.customer, value: corpo.value, billingType: corpo.billingType, nextDueDate: corpo.nextDueDate,

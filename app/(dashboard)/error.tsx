@@ -15,7 +15,7 @@ export default function ErroNoPainel({ error, reset }: { error: Error & { digest
       icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível carregar esta página."
       dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro-painel"
     >
-      <LinkErro href="/" simples secundario data-acao-erro="painel">Ir para o painel</LinkErro>
+      <LinkErro href="/" simples secundario data-acao-erro="painel">Ir para o Início</LinkErro>
       <BotaoTentarDeNovo reset={reset} />
     </TelaErro>
   );

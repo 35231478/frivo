@@ -122,21 +122,41 @@ function voltarIgnorando() {
   h.back();
 }
 
+/**
+ * A entrada em que se está é de uma camada que JÁ fechou? Acontece quando duas fecham no mesmo toque ("Mais ações ›
+ * Lançar despesa": a folha e a janela aberta por ela): só a do topo tira a própria entrada. A que sobrava era um voltar
+ * que não fazia nada e tirava a conta do "Meu dia", que caía em outra OS.
+ */
+const naEntradaMorta = () => {
+  const m = marcaAtual();
+  return m !== null && !voltas.some((v) => v.marca === m);
+};
+
 function aoVoltar(ev: PopStateEvent) {
   if (ignorar > 0) {
     ignorar--;
     ev.stopImmediatePropagation();
+    if (ignorar === 0 && naEntradaMorta()) { voltarIgnorando(); return; }
     if (ignorar === 0) { if (relogioIgnorar) { clearTimeout(relogioIgnorar); relogioIgnorar = null; } esvaziar(); }
     return;
   }
   const topo = voltas[voltas.length - 1];
-  if (!topo) return;
+  if (!topo) {
+    // Caiu na entrada de uma camada que já fechou: segue até a tela de verdade (este voltar vale para a vista)
+    if (naEntradaMorta()) { ev.stopImmediatePropagation(); historico()?.back(); }
+    return;
+  }
   // O voltar foi para a camada: a vista (mesmo endereço) e o Next não reagem
   ev.stopImmediatePropagation();
   // Voltar de novo com a pergunta na tela: é "continuar" (a camada fica, com a entrada de volta)
   if (topo.perguntando) { topo.cancelarPergunta?.(); empilharEntrada(topo.marca); return; }
   const r = topo.podeSair ? topo.podeSair() : true;
-  if (r === true) { voltas.splice(voltas.indexOf(topo), 1); topo.fechar(); return; }
+  if (r === true) {
+    voltas.splice(voltas.indexOf(topo), 1);
+    topo.fechar();
+    if (ignorar === 0 && naEntradaMorta()) voltarIgnorando();
+    return;
+  }
   // Vai ficar (ou vai perguntar): a entrada volta JÁ — o histórico nunca fica no meio do caminho
   empilharEntrada(topo.marca);
   if (r === false) return;

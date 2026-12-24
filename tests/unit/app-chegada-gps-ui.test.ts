@@ -321,6 +321,21 @@ describe("quando NÃO pergunta", () => {
     expect(pergunta()).toBeNull();
   });
 
+  it("visita encerrada sem concluir neste aparelho, ainda sem sinal: não pergunta de novo pela mesma OS (23/12)", async () => {
+    await abrir();
+    await andar(PERTO);
+    expect(pergunta()).toBeTruthy();
+    online = false;
+    // em horários seguidos, como no celular (o encerramento vem depois da chegada)
+    await act(async () => { await motor.registrar([
+      { tipo: "avisoCliente", atividadeId: "aA", dados: { evento: "CHEGOU" } },
+      { tipo: "pausar", atividadeId: "aA", dados: { clientId: "p1", motivo: "Cliente ausente", impedimento: true } },
+      { tipo: "naoConcluida", atividadeId: "aA", dados: { pausaClientId: "p1" } },
+    ] as any); });
+    await esperar(); await esperar();
+    expect(pergunta()).toBeNull();
+  });
+
   it("'A caminho' tocado ainda pergunta (falta o 'Cheguei')", async () => {
     cartoes = { aA: { avisos: { A_CAMINHO: { em: new Date(MEIO_DIA - 600_000).toISOString(), status: "ENVIADO" } } } };
     await abrir();

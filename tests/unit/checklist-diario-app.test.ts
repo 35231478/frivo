@@ -121,7 +121,12 @@ describe("o porteiro no app", () => {
     // Varredura do app (22/12): o aviso do envio fica junto do botão (no topo, o técnico lá embaixo não via nada)
     expect($("[data-porteiro-enviar]")!.previousElementSibling?.hasAttribute("data-erro-porteiro")).toBe(true);
     expect(enviados).toHaveLength(0);
+    // 23/12: o item que falta fica marcado (a tela rola até ele); respondeu, a marca sai
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect($("[data-item-faltando]")!.textContent).toContain("Calibragem");
+    expect($("[data-item-faltando] [data-aviso-item]")!.textContent).toBe("Resposta obrigatória");
     await responderTudo("Baixo");
+    expect($("[data-item-faltando]")).toBeNull();
     await clicar($("[data-porteiro-enviar]"));
     await ate(() => !$("[data-porteiro]"), "liberar");
     expect(document.querySelectorAll("[data-nav]").length).toBeGreaterThan(0);
@@ -130,6 +135,38 @@ describe("o porteiro no app", () => {
     expect(enviados[0].clientId).toMatch(/^[0-9a-f-]{36}$/);
     // Varredura g1-39: um toast só, curto (o gestor vê os itens com problema no checklist dele)
     expect(toasts().at(-1)).toBe("Checklist registrado.");
+  });
+
+  it("a quilometragem do painel: obrigatória, avisa quando é menor que a anterior e vai no envio; 'Painel sem leitura' libera", async () => {
+    const texto = async (v: string) => act(async () => {
+      const el = $("[data-hodometro-km]") as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await abrirApp(RESUMO({ hodometro: { anterior: 45230 } }));
+    expect(($("[data-hodometro-km]") as HTMLInputElement).inputMode).toBe("numeric");
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    expect($("[data-erro-porteiro]")!.textContent).toContain("Informe a quilometragem do painel.");
+    await texto("45.000");
+    expect($("[data-hodometro-aviso]")!.textContent).toContain("Menor que a leitura anterior: 45.230 km.");
+    await texto("45.310");
+    expect($("[data-hodometro-aviso]")).toBeNull();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => enviados.length === 1, "subir");
+    expect(enviados[0].hodometro).toEqual({ km: 45310, foto: null });
+  });
+
+  it("painel sem leitura: envia sem a quilometragem; sem o hodômetro ligado, o campo não aparece", async () => {
+    await abrirApp(RESUMO({ hodometro: { anterior: null } }));
+    await responderTudo();
+    await clicar($("[data-hodometro-sem-leitura]"));
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => enviados.length === 1, "subir");
+    expect(enviados[0]).not.toHaveProperty("hodometro");
+    act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
+    (globalThis as any).indexedDB = new IDBFactory();
+    await abrirApp(RESUMO());
+    expect($("[data-hodometro]")).toBeNull();
   });
 
   it("SEM SINAL: libera na hora, guarda no aparelho e sobe quando o sinal volta (uma vez só); reabrir o app sem sinal não trava de novo", async () => {

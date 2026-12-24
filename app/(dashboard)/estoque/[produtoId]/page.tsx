@@ -153,7 +153,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
           <ConteudoUrl>
           {movimentacoes.length === 0 ? (
             filtrado
-              ? <SemResultado busca={busca} periodo={periodo.tipo !== "todos"} />
+              ? <SemResultado filtros={["tipo"]} busca={busca} periodo={periodo.tipo !== "todos"} />
               : <PrimeiraVez frase="Nenhuma movimentação registrada." texto={podeLancar ? "A primeira entrada sai em Nova movimentação." : undefined} />
           ) : (
             <>

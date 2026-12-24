@@ -6,12 +6,14 @@
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { STATUS_CONTA_PORTAL } from "@/lib/portal-server";
+import { STATUS_CONTA_PORTAL, getPortalBranding } from "@/lib/portal-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
 export interface BoletoPublico {
   empresa: string;
+  /** O logo da empresa que cobra (o do portal ou o do cadastro); null sem logo */
+  logo: string | null;
   numero: string;
   valor: number;
   vencimento: Date | null;
@@ -29,7 +31,7 @@ export async function boletoDoLink(token: string): Promise<BoletoPublico | null>
   const c = await prisma.contaReceber.findFirst({
     where: { id, excluidaEm: null, status: { in: [...STATUS_CONTA_PORTAL] }, boletoStatus: "EMITIDO", boletoId: { not: null } },
     select: {
-      numero: true, valor: true, valorRecebido: true, status: true, boletoId: true, boletoVencimento: true, dataVencimento: true,
+      numero: true, empresaId: true, valor: true, valorRecebido: true, status: true, boletoId: true, boletoVencimento: true, dataVencimento: true,
       boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
       empresa: { select: { nome: true, nomeFantasia: true } },
     },
@@ -41,6 +43,7 @@ export async function boletoDoLink(token: string): Promise<BoletoPublico | null>
   const saldo = saldoDaConta(c);
   return {
     empresa: nomeExibido(c.empresa),
+    logo: (await getPortalBranding(c.empresaId)).logo,
     numero: c.numero,
     valor: saldo > 0 ? saldo : Number(c.valor),
     vencimento: c.boletoVencimento ?? c.dataVencimento,

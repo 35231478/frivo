@@ -159,6 +159,15 @@ describe.skipIf(!URL_PG)("Conciliação: revisar valores e N:1 (PostgreSQL real)
     const cand: any = await buscarLancamentos("e1", item.P2, { de: "2026-12-01", ate: "2026-12-10" });
     expect((cand.candidatos ?? cand).find((x: any) => x.chave === "cr:crP")?.valor).toBe(250);
 
+    // Um período que não alcança o vencimento: a conta em aberto do mesmo valor vem à parte (a atrasada paga agora)
+    const longe: any = await buscarLancamentos("e1", item.P2, { de: "2026-12-20", ate: "2026-12-22" });
+    expect(longe.candidatos.some((x: any) => x.chave === "cr:crP")).toBe(false);
+    expect(longe.fora.map((x: any) => x.chave)).toEqual(["cr:crP"]);
+    expect((cand.fora ?? []).some((x: any) => x.chave === "cr:crP")).toBe(false);
+    // Com pesquisa, todo o período ou de outra empresa, nada à parte
+    expect((await buscarLancamentos("e1", item.P2, { de: "2026-12-20", ate: "2026-12-22", q: "x" }) as any).fora).toEqual([]);
+    expect((await buscarLancamentos("e1", item.P2, {}) as any).fora).toEqual([]);
+
     expect(await conciliar("P2", ["cr:crP"])).toMatchObject({ status: 200 });
     c = await receita("crP");
     expect([n(c.valorRecebido), c.status]).toEqual([400, "RECEBIDO"]);

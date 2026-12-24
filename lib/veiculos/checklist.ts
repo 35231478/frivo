@@ -55,14 +55,12 @@ export const statusPelosAlertas = (alertas: readonly boolean[]): "CONCLUIDO" | "
  * foto; os outros, o valor. A mensagem é a que a tela e a rota mostram.
  */
 export function primeiroObrigatorioFaltando(itens: readonly ItemDoModelo[], respostas: Record<string, RespostaDoItem | undefined>): string | null {
-  for (const it of itens) {
-    if (!it.obrigatorio) continue;
-    const r = respostas[it.id];
-    if (it.tipo === "FOTO") { if (!r?.foto) return `Anexe a foto: ${it.descricao}`; }
-    else if (!(r?.valor ?? "").trim()) return `Preencha: ${it.descricao}`;
-  }
-  return null;
+  const it = itemObrigatorioFaltando(itens, respostas);
+  return it && (it.tipo === "FOTO" ? `Anexe a foto: ${it.descricao}` : `Preencha: ${it.descricao}`);
 }
+/** O item que falta (o app rola até ele e o marca) */
+export const itemObrigatorioFaltando = (itens: readonly ItemDoModelo[], respostas: Record<string, RespostaDoItem | undefined>): ItemDoModelo | null =>
+  itens.find((it) => it.obrigatorio && (it.tipo === "FOTO" ? !respostas[it.id]?.foto : !(respostas[it.id]?.valor ?? "").trim())) ?? null;
 
 /** Os itens agrupados por categoria, na ordem do modelo */
 export function porCategoria<T extends Pick<ItemDoModelo, "categoria" | "ordem">>(itens: readonly T[]): [string, T[]][] {

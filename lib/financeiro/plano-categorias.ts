@@ -302,6 +302,8 @@ export const MSG_CODIGO_GRUPO = "Use números separados por ponto, como 3.01.";
 export interface UsoCategoria {
   contasReceber: number; contasPagar: number; recorrenciasPagar: number; notasCompra: number; fornecedores: number; despesasCampo: number;
   contratos: number; recorrenciasReceber: number; padroes: number; automacoes: number;
+  /** A venda guarda a categoria até faturar, e a compra até receber: sem contar, a exclusão a deixava em branco nelas */
+  orcamentos: number; compras: number;
 }
 const quantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -314,6 +316,8 @@ export const partesDoUso = (u: UsoCategoria): string[] => [
   u.fornecedores && quantos(u.fornecedores, "fornecedor", "fornecedores"),
   u.despesasCampo && "despesas de campo",
   u.contratos && quantos(u.contratos, "contrato", "contratos"),
+  u.orcamentos && quantos(u.orcamentos, "orçamento", "orçamentos"),
+  u.compras && quantos(u.compras, "compra", "compras"),
   u.recorrenciasReceber && quantos(u.recorrenciasReceber, "recorrência a receber", "recorrências a receber"),
   u.padroes && "categoria padrão",
   u.automacoes && quantos(u.automacoes, "regra da conciliação", "regras da conciliação"),
@@ -321,8 +325,8 @@ export const partesDoUso = (u: UsoCategoria): string[] => [
 
 export type SugestaoUso = TipoCategoria | "AMBOS" | null;
 
-export const usoEmReceita = (u: UsoCategoria) => u.contasReceber + u.contratos + u.recorrenciasReceber;
-export const usoEmDespesa = (u: UsoCategoria) => u.contasPagar + u.recorrenciasPagar + u.notasCompra + u.fornecedores + u.despesasCampo;
+export const usoEmReceita = (u: UsoCategoria) => u.contasReceber + u.contratos + u.recorrenciasReceber + u.orcamentos;
+export const usoEmDespesa = (u: UsoCategoria) => u.contasPagar + u.recorrenciasPagar + u.notasCompra + u.fornecedores + u.despesasCampo + u.compras;
 
 /** Só em receita vira Receita, só em despesa vira Despesa, nos dois lados "Usada nos dois", sem uso nada */
 export function sugestaoDeUso(u: UsoCategoria): SugestaoUso {

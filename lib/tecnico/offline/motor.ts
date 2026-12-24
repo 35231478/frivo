@@ -559,13 +559,28 @@ export class MotorSync {
     if (emCurso) await emCurso.catch(() => null);
     return this.baixarRetrato(atividadeId);
   }
+  /**
+   * 23/12: as OS que o servidor disse que passaram para outro técnico (403 com `foraDoEscopo`). Com a OS aberta, a tela
+   * seguia oferecendo "Cheguei"; o técnico pausava o que fazia e só depois via a recusa. Vale enquanto o app está aberto:
+   * o Meu dia (com sinal) já não traz a OS, e a cópia guardada fica até o que foi gravado nela subir.
+   */
+  readonly passaramParaOutro = new Set<string>();
+  private async conferirSePassou(atividadeId: string, r: Response) {
+    if (r.status !== 403 || this.passaramParaOutro.has(atividadeId)) return;
+    const c = await r.json().catch(() => null) as { foraDoEscopo?: boolean } | null;
+    if (!c?.foraDoEscopo) return;
+    this.passaramParaOutro.add(atividadeId);
+    await this.recontar(true);
+  }
+
   private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online() || this.travado) { this.publicar(); return null; }
     const pedidoEm = this.agora();
     try {
       const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}`, { cache: "no-store" }, this.prazoLeituraMs);
       if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return null; }
-      if (!r.ok) return null;
+      if (!r.ok) { await this.conferirSePassou(atividadeId, r); return null; }
+      this.passaramParaOutro.delete(atividadeId);
       const retrato: RetratoAtividade = await r.json();
       await this.banco.guardarRetrato(retrato, pedidoEm);
       this.semRede = false;
@@ -577,6 +592,24 @@ export class MotorSync {
       this.semRede = true; this.publicar();
       return null;
     }
+  }
+
+  /**
+   * 23/12, a OS aberta (em dupla ou alterada pelo escritório): pergunta só a marca do que já foi gravado (poucos bytes) e baixa a OS
+   * inteira quando ela mudou. Retrato antigo (sem marca): nada a comparar.
+   */
+  conferirRetrato(atividadeId: string): Promise<void> {
+    return this.umaSoVez(`marca ${atividadeId}`, async () => {
+      if (!this.online() || this.travado || this.rodando) return;
+      const guardada = (await this.banco.retrato(atividadeId).catch(() => null))?.retrato.marca;
+      if (!guardada) return;
+      try {
+        const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}?marca=1`, { cache: "no-store" }, this.prazoLeituraMs);
+        if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return; }
+        if (!r.ok) await this.conferirSePassou(atividadeId, r);
+        else if (((await r.json()) as { marca?: string }).marca !== guardada) await this.baixarRetrato(atividadeId);
+      } catch { this.semRede = true; this.publicar(); }
+    });
   }
 
   /** Baixa uma lista (Meu dia / Agenda / Chat), guarda no aparelho e devolve; sem sinal, devolve a guardada. */
@@ -712,6 +745,8 @@ export class MotorSync {
     };
     const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
+    // 23/12: OS que o servidor disse estar com outro técnico; a tela dela muda na hora, sem esperar a próxima consulta
+    const trocadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
     /** Fotos do veículo pelo app: os pedidos cujas fotos o servidor confirmou nesta rodada */
@@ -794,7 +829,13 @@ export class MotorSync {
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
           }
+          // "A caminho" de uma OS que já é de outro técnico: não há o que resolver (nada foi avisado), sai da fila
+          else if (r.status === STATUS_TECNICO_TROCADO && op.tipo === "avisoCliente" && op.dados.evento === "A_CAMINHO") {
+            trocadas.add(op.atividadeId);
+            await this.banco.remover([op.seq!]);
+          }
           else if (definitiva(r.status) || desistiu) {
+            if (r.status === STATUS_TECNICO_TROCADO || r.status === 403) trocadas.add(op.atividadeId);
             // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
             const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
             mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
@@ -848,6 +889,7 @@ export class MotorSync {
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }
+    for (const atividadeId of trocadas) if (atividadeId !== SEM_OS && !enviadas.has(atividadeId)) await this.baixarRetratoDepoisDoEnvio(atividadeId);
     await this.recontar(true);
     if (enviadas.size) { try { this.aoSincronizar?.(); } catch { /* idem */ } }
   }

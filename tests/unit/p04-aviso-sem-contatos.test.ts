@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   atividadeOs: { findFirst: vi.fn() },
   atividadeAviso: { createMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   osHistorico: { create: vi.fn() },
+  tecnico: { findFirst: vi.fn() },
 }));
 const email = vi.hoisted(() => ({ enviarEmail: vi.fn(), emailConfigAtiva: vi.fn(), getContatosComunicacao: vi.fn(), getEmailsComunicacao: vi.fn() }));
 const config = vi.hoisted(() => ({ atual: { avisarCliente: true, exibirContatosCliente: false } }));
@@ -41,6 +42,7 @@ beforeEach(() => {
   db.ordemServico.findFirst.mockResolvedValue(OS);
   db.atividadeOs.findFirst.mockResolvedValue({ dataAgendada: new Date() });
   db.atividadeAviso.createMany.mockResolvedValue({ count: 1 });
+  db.tecnico.findFirst.mockResolvedValue({ nome: "Rafael Moura" });
   email.getContatosComunicacao.mockResolvedValue([]);
   email.getEmailsComunicacao.mockResolvedValue([]);
   email.emailConfigAtiva.mockResolvedValue(true);
