@@ -39,6 +39,8 @@ import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } f
 import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
+import { documentosDaFatura } from "@/lib/faturamento/documentos-fatura-server";
+import { DocumentosDaFatura } from "@/components/medicao/documentos-da-fatura";
 import { temModulo } from "@/lib/modulos/servidor";
 import { aguardandoResposta } from "@/lib/nfse/nota";
 
@@ -98,6 +100,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const pendenciaEmissao = emiteNota && !nfeDaVenda ? (await situacaoEmissaoDaEmpresa(empresaId)).pendencias.find((p) => p.id === "emissao-nfse" && p.estado === "DESCONFIGURADO") : null;
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
+
+  // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
+  const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
   const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;
@@ -228,6 +233,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           ? <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: nfeDaVenda }} abrirEmissao={abrirEmissao} daFatura />
           : <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />}
       </div>
+
+      {documentos && <DocumentosDaFatura medicaoId={medicao.id} documentos={documentos} />}
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção. Na cancelada não há líquido a receber */}
       {medicao.status !== "CANCELADA" && <div className="card-padded py-3">
