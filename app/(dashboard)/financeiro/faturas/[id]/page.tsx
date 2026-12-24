@@ -156,6 +156,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         backHref={voltar}
       />
 
+      <div className="flex flex-wrap gap-x-6 gap-y-2 empty:hidden" data-origens>
       {/* Origem: volta ao orçamento/OS que gerou a venda (ponto 2 do detalhe consolidado) */}
       {hrefOrigem && rotuloOrigem && (
         <Link href={hrefOrigem} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-origem-venda={rotuloOrigem}>
@@ -168,6 +169,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           <Building2 className="w-4 h-4" aria-hidden /> Obra {obra.numero} — {obra.titulo}
         </Link>
       )}
+      </div>
 
       {/* "Faturas desta venda": a origem faturada em partes (P5) — leitura; destaca a fatura atual */}
       {faturasDaVenda && (

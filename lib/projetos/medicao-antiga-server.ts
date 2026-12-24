@@ -11,6 +11,7 @@
  * cliente que mede; a aba Financeiro da obra lista o que já foi faturado pela medição antiga (só leitura).
  */
 import { prisma } from "@/lib/prisma";
+import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { planoMede } from "@/lib/projetos/recebimento";
 
 export interface ObraDaMedicao { id: string; numero: string; titulo: string; href: string }
@@ -66,7 +67,7 @@ export async function obrasQueMedemPorCliente(empresaId: string): Promise<Record
 
 /**
  * As medições antigas de uma obra (só leitura, para a aba Financeiro): as que apontam uma OS da obra ou o orçamento que
- * a originou. Número, tipo, data, situação e valor líquido.
+ * a originou. Número, tipo, data, situação (com o que a tela de Faturas usa para dar o nome dela) e valor líquido.
  */
 export async function medicoesAntigasDaObra(empresaId: string, projetoId: string) {
   const p = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { orcamentoId: true, ordens: { where: { ordemServicoId: { not: null } }, select: { ordemServicoId: true } } } });
@@ -76,8 +77,11 @@ export async function medicoesAntigasDaObra(empresaId: string, projetoId: string
   if (!ou.length) return [];
   const ms = await prisma.medicao.findMany({
     where: { empresaId, itens: { some: { OR: ou } } }, orderBy: { criadoEm: "asc" },
-    select: { id: true, numero: true, tipo: true, avulsa: true, status: true, valorLiquido: true, criadoEm: true },
+    select: { id: true, numero: true, tipo: true, avulsa: true, status: true, valorLiquido: true, criadoEm: true, dataEnvio: true, dataAprovacao: true, assinadoPor: true, cliente: { select: { tipoFaturamento: true } } },
   });
-  return ms.map((m) => ({ id: m.id, numero: m.numero, tipo: m.tipo as string, avulsa: m.avulsa, status: m.status as string, valorLiquido: Number(m.valorLiquido), criadoEm: m.criadoEm.toISOString() }));
+  return ms.map((m) => ({
+    id: m.id, numero: m.numero, tipo: m.tipo as string, avulsa: m.avulsa, status: m.status as string, valorLiquido: Number(m.valorLiquido), criadoEm: m.criadoEm.toISOString(),
+    dataAprovacao: m.dataAprovacao?.toISOString() ?? null, semAprovacao: faturaSemAprovacao({ ...m, tipoFaturamento: m.cliente.tipoFaturamento }),
+  }));
 }
 export type MedicaoAntigaDaObra = Awaited<ReturnType<typeof medicoesAntigasDaObra>>[number];

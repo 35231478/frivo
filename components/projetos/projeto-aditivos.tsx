@@ -348,6 +348,8 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
   const valorLinha = (l: LinhaEd) => (editavel ? valorDe(l) : tela(l)?.valor ?? 0);
   const remover = (chave: string) => setLinhas((ls) => ls.filter((x) => x.chave !== chave));
   const celula = "h-9 px-2 text-sm";
+  // A lista não centraliza o texto como o campo: com o respiro de cima e de baixo, o texto sai cortado nesta altura
+  const celulaLista = "h-9 py-0 pl-2 pr-8 text-sm";
   return (
     <>
       {dados.bloqueioItens && editavel && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-bloqueio-itens>{dados.bloqueioItens}</p>}
@@ -389,7 +391,7 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
                   </FormField>
                   <p className="h-9 flex items-center justify-end text-sm tabular-nums font-medium" data-total-linha-aditivo={i}>{reais(valorLinha(l))}</p>
                   <FormField label="Etapa" rotuloOculto name={n("etapaId")}>
-                    <Select value={l.etapaId} onChange={(e) => setLinha(l.chave, { etapaId: e.target.value }, n("etapaId"))} disabled={!editavel} className={celula} aria-label="Etapa">
+                    <Select value={l.etapaId} onChange={(e) => setLinha(l.chave, { etapaId: e.target.value }, n("etapaId"))} disabled={!editavel} className={celulaLista} aria-label="Etapa">
                       <option value="">Sem etapa</option>
                       {etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                     </Select>
@@ -427,7 +429,7 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
                 <div key={l.chave} className="grid grid-cols-2 md:grid-cols-[1fr_8rem_8rem_8rem_2rem] gap-2 items-start border-t border-surface-border/60 pt-2" data-alteracao-aditivo={i}>
                   <FormField label="Item" rotuloOculto name={n("itemId")} valor={l.itemId} className="col-span-2 md:col-span-1">
                     {editavel ? (
-                      <Select value={l.itemId} onChange={(e) => setLinha(l.chave, { itemId: e.target.value }, n("itemId"))} className={celula} aria-label="Item da planilha do contrato" data-cel-aditivo={`${i}-itemId`}>
+                      <Select value={l.itemId} onChange={(e) => setLinha(l.chave, { itemId: e.target.value }, n("itemId"))} className={celulaLista} aria-label="Item da planilha do contrato" data-cel-aditivo={`${i}-itemId`}>
                         <option value="">Escolha o item</option>
                         {dados.itens.map((x) => <option key={x.id} value={x.id}>{[x.capitulo, x.codigo, x.descricao].filter(Boolean).join(" · ")}</option>)}
                       </Select>
