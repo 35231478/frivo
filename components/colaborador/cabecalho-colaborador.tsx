@@ -98,6 +98,9 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
     void lerImpacto();
   }, [aberto, lerImpacto]);
 
+  // Confirmar só depois de ver o impacto (ou a falha ao ler, que tem o Tentar de novo)
+  const conferindo = !impacto && !falhaVinculos;
+
   async function demitir() {
     setGravando(true); setErro("");
     try {
@@ -125,13 +128,14 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
           <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_DEMISSAO_MAX} rows={3} data-campo="motivoDemissao"
             className="mt-1 block w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
         </label>
+        {conferindo && <p className="text-sm text-ink-muted" data-conferindo-vinculos>Verificando vínculos…</p>}
         <AvisosImpacto avisos={impacto?.avisos} />
         {impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
         {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void lerImpacto()} />}
         {erro && <p className="text-sm text-atrasado" role="alert" data-erro-demitir>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
-          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || terminouEmParte} data-confirmar-demitir>Sim, demitir</Button>
+          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || conferindo || terminouEmParte} data-confirmar-demitir>Sim, demitir</Button>
         </div>
       </div>
     </Modal>
