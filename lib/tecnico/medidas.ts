@@ -56,6 +56,6 @@ export function lerNumero(v: string): number | null {
   if (!t) return null;
   if (!/^\d[\d.]*(,\d*)?$/.test(t)) return Number.NaN;
   // Com vírgula, o ponto é milhar; sem vírgula, "7.5" é decimal e "1.200" é milhar
-  const n = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
+  const n = t.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
   return Number.isFinite(n) ? n : Number.NaN;
 }
