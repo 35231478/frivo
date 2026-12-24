@@ -253,8 +253,9 @@ Conferido em 24/12/2026 com 14 colaboradores e 60 atividades no dia.
 | Com a aba escondida | 0 | 0 |
 | Sem conexão | 1 tentativa por minuto | 1 tentativa a cada 5 min |
 
-- Quadros do OpenStreetMap: de 20 a 40 ao abrir em 1440 e cerca de 15 por arrasto ou aproximação. Com 20 movimentos, cerca de 350
+- Quadros do OpenStreetMap, medidos em 1440: 46 ao abrir, 9 por arrasto e 17 por aproximação. Com 20 movimentos, cerca de 300
   por pessoa no dia; os repetidos vêm do cache do navegador (7 dias).
+- A coluna Antes vem do código (uma consulta e uma recarga por minuto). A de agora foi medida com o mapa parado por 10 minutos: 10 consultas das posições, 2 recargas da página, nenhum quadro e nenhum endereço.
 - Nominatim: um por endereço novo ou alterado. Dez cadastros no dia, dez consultas (e as sugestões enquanto o logradouro é digitado).
 - Limite de uso: os quadros e o Nominatim públicos são para uso leve, sem garantia de serviço. Com dezenas de empresas com o mapa
   aberto, convém um serviço próprio ou contratado. A troca é num endereço só: o `url` do `TileLayer`.
