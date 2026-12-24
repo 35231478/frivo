@@ -6,7 +6,7 @@
  *      junto quando cabe numa folha; com um relato longo, as últimas linhas dele descem junto.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { alturaLinha, gerarRelatorioAtividadePdf, tamanhoNaGrade, type DadosRelatorioAtividadePdf } from "@/lib/relatorio-atividade-pdf";
+import { ALTURA_MAX_FOTO, alturaLinha, gerarRelatorioAtividadePdf, tamanhoNaGrade, type DadosRelatorioAtividadePdf } from "@/lib/relatorio-atividade-pdf";
 import type { BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { comoDataUrl, fotoFicticia, pecasPorPagina, type Peca } from "./r1-pdf-util";
@@ -57,7 +57,8 @@ describe("(a) a grade de fotos alinhada pelo topo", () => {
     const { bytes } = await gerarRelatorioAtividadePdf(dados({ equipamentos: [bloco(fotos)] }));
     const fotosNaFolha = (await pecasPorPagina(bytes)).flatMap(imagens);
     expect(fotosNaFolha).toHaveLength(3);
-    const topos = fotosNaFolha.map((f) => Math.round((f.y + f.h) * 100) / 100);
+    // a foto em pé passa da célula em cima e o que passa é recortado (24/12: três fileiras por folha)
+    const topos = fotosNaFolha.map((f) => Math.round((f.y + Math.min(f.h, ALTURA_MAX_FOTO)) * 100) / 100);
     expect(new Set(topos).size).toBe(1); // o mesmo topo (no PDF o y cresce para cima: topo = y + h)
     const [emPe, deitada] = fotosNaFolha;
     expect(emPe.h).toBeGreaterThan(emPe.w);

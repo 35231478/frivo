@@ -18,7 +18,7 @@ import { NextRequest } from "next/server";
 import { definirArmazenamento } from "@/lib/arquivos/armazenamento";
 import { armazenamentoEmMemoria } from "@/lib/arquivos/memoria";
 import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
-import { comoDataUrl, fotoFicticia } from "./r1-pdf-util";
+import { comoDataUrl, fotoFicticia, imagensDoPdf } from "./r1-pdf-util";
 import { textoDoPdf } from "./pmoc-pdf-util";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -192,6 +192,25 @@ describe.skipIf(!URL_PG)("o PDF do relatório da OS, um só (PostgreSQL real)", 
     } finally {
       await prisma.$executeRawUnsafe(`ALTER TABLE "relatorio_os_pdfs_fora" RENAME TO "relatorio_os_pdfs"`);
     }
+  });
+
+  it("a descrição, a observação da OS e o formulário da atividade (com a foto dele) saem no PDF; o Privado e o de outra empresa, não", async () => {
+    const token = await tokenDaOs("os1"), bytes = async () => new Uint8Array(await (await pdfOs(token)).arrayBuffer());
+    const antes = (await imagensDoPdf(await bytes())).length;
+    const foto = comoDataUrl(await fotoFicticia(800, 600, 11));
+    for (const [id, e, nome] of [["fPub", "e1", "Levantamento"], ["fPriv", "e1", "Conferência interna"], ["fOutra", "e2", "Ficha da outra"]])
+      await prisma.formularioTemplate.create({ data: { id, empresaId: e, nome, campos: { create: [{ id: `${id}T`, label: `Campo ${nome}`, tipo: "TEXTO_CURTO", ordem: 0 }, { id: `${id}F`, label: `Foto ${nome}`, tipo: "FOTO", ordem: 1 }] } } });
+    await prisma.atividadeResposta.createMany({ data: [
+      { atividadeId: "a2", formularioId: "fPub", campoId: "fPubT", resposta: "180 m² de área" }, { atividadeId: "a2", formularioId: "fPub", campoId: "fPubF", arquivoUrl: foto },
+      { atividadeId: "a2", formularioId: "fPriv", campoId: "fPrivT", resposta: "margem de 30%" }, { atividadeId: "b1", formularioId: "fOutra", campoId: "fOutraT", resposta: "dado da outra" },
+    ] });
+    await prisma.osFormularioEstado.create({ data: { empresaId: "e1", ordemServicoId: "os1", chave: "fat:a2:fPriv", privado: true } });
+    await prisma.ordemServico.update({ where: { id: "os1" }, data: { observacoes: "Acesso pela portaria 2." } });
+    const b = await bytes(), t = await textoDoPdf(b);
+    for (const s of ["Descrição do serviço", "Formulário da atividade", "Campo Levantamento", "180 m² de área", "Acesso pela portaria 2."]) expect(t).toContain(s);
+    expect(t.indexOf("180 m² de área")).toBeGreaterThan(t.indexOf("Atividade 2 de 3"));
+    for (const s of ["Conferência interna", "margem de 30%", "dado da outra"]) expect(t).not.toContain(s);
+    expect((await imagensDoPdf(b)).length).toBe(antes + 1);
   });
 
   it("token errado e o relatório da medição completa: 404; OS cancelada: 410; outra empresa: só o dela", async () => {
