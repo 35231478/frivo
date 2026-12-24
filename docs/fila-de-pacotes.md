@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX (#2345) e AY, por cima dele.
 
 ## Situação
 
@@ -16,9 +16,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
-| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
+| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | #2345 |
+| AY | 1, até agora | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, por cima do AX | a ponta do ramo | PR próprio, depois do AX |
 
-- **O que chegar agora:** vai para o AY, a começar pelos PRs de Paridade com o Conta Azul e pela folga de memória do build. Conserto de tela do AX também.
+- **O que chegar agora:** vai para o AY, com os PRs de Paridade com o Conta Azul. Conserto de tela do AX também.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -177,6 +178,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Nova OS com responsável e adicionais: cada pessoa recebe um aviso;
   - contrato público: aprovar a fatura com empenho em cliente que exige pedido, e a glosa em %.
 
+### AY
+
+- **PRs, na ordem:** #2346 (build na Vercel com um processo só para as páginas). Sem SQL.
+- **Falta entrar:** os PRs de Paridade com o Conta Azul.
+
 ## Arquivos de SQL
 
 Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS e o AX não têm SQL.
@@ -207,7 +213,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AX:** abrir o PR sobre a master. Com a CI verde, merge.
-2. **AY:** montar com a Paridade, a folga de memória do build e os consertos de tela que chegarem.
+1. **AX:** com a CI do #2345 verde, merge.
+2. **AY:** juntar a Paridade e os consertos de tela que chegarem. Depois do AX na master, juntar a master e abrir o PR.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
