@@ -10,9 +10,12 @@ export function contaTemCategoria(
   return temRateio(conta.rateio) || !!categoriaDaConta(conta, categorias);
 }
 
+const SELO = "text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted";
+
 /**
- * Selo da categoria de uma conta: nome e cor da categoria LIGADA por id (renomear a categoria muda
- * o selo junto); conta antiga sem vínculo mostra o texto que tinha, em cinza. Conta com rateio (duas categorias ou
+ * Selo da categoria de uma conta: o nome da categoria LIGADA por id (renomear a categoria muda o selo junto); conta
+ * antiga sem vínculo mostra o texto que tinha. Cinza em todas as linhas, como no Conta Azul (auditoria, linha 688): a
+ * cor da lista é da situação; a da categoria fica no cadastro e nos gráficos. Conta com rateio (duas categorias ou
  * mais): "2 categorias" no lugar do nome, com as categorias no title (a gaveta mostra o rateio inteiro).
  */
 export function CategoriaBadge({ conta, categorias, linhaUnica }: {
@@ -24,7 +27,7 @@ export function CategoriaBadge({ conta, categorias, linhaUnica }: {
   if (conta.rateio && temRateio(conta.rateio)) {
     const nomes = conta.rateio.map((l) => l.categoriaNome ?? categorias.find((c) => c.id === l.categoriaId)?.nome ?? "—");
     return (
-      <span className={cn("text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-alt text-ink", linhaUnica ? "inline-block max-w-full truncate align-middle" : "inline-flex items-center gap-1")}
+      <span className={cn(SELO, linhaUnica ? "inline-block max-w-full truncate align-middle" : "inline-flex items-center gap-1")}
         data-categoria="rateio" data-categorias-rateio={conta.rateio.length} title={nomes.join(" · ")}>
         {rotuloCategorias(conta.rateio.length)}
       </span>
@@ -34,8 +37,7 @@ export function CategoriaBadge({ conta, categorias, linhaUnica }: {
   if (!cat) return <span className="text-ink-subtle">—</span>;
   return (
     <span
-      className={cn("text-[11px] font-medium px-2 py-0.5 rounded-full", linhaUnica ? "inline-block max-w-full truncate align-middle" : "inline-flex items-center gap-1")}
-      style={{ backgroundColor: `${cat.cor}1a`, color: cat.cor }}
+      className={cn(SELO, linhaUnica ? "inline-block max-w-full truncate align-middle" : "inline-flex items-center gap-1")}
       data-categoria={cat.id ?? "sem-cadastro"}
       title={cat.semCadastro ? "Categoria antiga, sem cadastro: escolha uma categoria na edição" : !cat.ativo ? "Categoria inativa" : linhaUnica ? cat.nome : undefined}
     >

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidaEmParte, recebidoDaConta, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
 import { paginaDoBoleto } from "@/lib/financeiro/boleto-link";
@@ -15,6 +15,7 @@ import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
+import { descricaoDaRenegociacao, faturasReunidas, type FaturaRenegociada } from "@/lib/portal/faturas";
 import { FaturaParaAprovar } from "@/components/portal/fatura-para-aprovar";
 import { ValoresDaFatura } from "@/components/portal/valores-da-fatura";
 import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
@@ -37,7 +38,7 @@ export default async function PortalFinanceiro() {
   const verBoletos = exigePermissao(sessao, "verBoletos");
   const podeAprovar = exigePermissao(sessao, "aprovarMedicoes");
 
-  const [medicoes, boletosBrutos, pagos, empresa, cliente, notas, comNfse] = await Promise.all([
+  const [medicoes, boletosBrutos, pagos, parciais, empresa, cliente, notas, comNfse] = await Promise.all([
     prisma.medicao.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "AGUARDANDO_APROVACAO" },
       // PC2-11: as OS e os itens do que se aprova
@@ -50,7 +51,7 @@ export default async function PortalFinanceiro() {
     verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
-        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
+        id: true, numero: true, lancamentoId: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
         boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true, valorLiquido: true, valorRetencoes: true } },
         ...SELECT_SERIE_RECEBER,
@@ -59,9 +60,16 @@ export default async function PortalFinanceiro() {
     }) : Promise.resolve([]),
     prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "RECEBIDO" },
-      select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true,
+      select: { id: true, numero: true, lancamentoId: true, descricao: true, valor: true, dataRecebimento: true,
         recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, data: true, formaPagamento: true } }, ...SELECT_SERIE_RECEBER },
       orderBy: { dataRecebimento: "desc" }, take: 20,
+    }),
+    // O que já foi pago de uma fatura que segue em aberto também é pagamento do cliente
+    prisma.contaReceberRecebimento.findMany({
+      where: { empresaId: user.empresaId, estornadoEm: null, contaReceber: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } } },
+      select: { id: true, valor: true, jurosMulta: true, desconto: true, data: true, formaPagamento: true,
+        contaReceber: { select: { id: true, numero: true, lancamentoId: true, descricao: true, valor: true, ...SELECT_SERIE_RECEBER } } },
+      orderBy: { data: "desc" }, take: 20,
     }),
     // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
     prisma.empresa.findUnique({ where: { id: user.empresaId }, select: { pixChave: true, telefone: true, email: true } }),
@@ -71,26 +79,42 @@ export default async function PortalFinanceiro() {
     temModulo(user.empresaId, "fiscal"),
   ]);
   const descricao = (d: string) => semNomeDoCliente(d, [cliente?.nome, cliente?.nomeFantasia]);
+  // A cobrança que veio de renegociação cita as faturas que reúne (a parcela dela aponta para a conta de origem)
+  const raiz = (c: { id: string; lancamentoId: string | null }) => c.lancamentoId ?? c.id;
+  const raizes = [...new Set([...boletosBrutos, ...pagos, ...parciais.map((p) => p.contaReceber)].map(raiz))];
+  const renegociadas = raizes.length ? await prisma.contaReceber.findMany({
+    where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "RENEGOCIADO", renegociadaEmId: { in: raizes } },
+    select: { renegociadaEmId: true, numero: true, descricao: true, dataVencimento: true, ...SELECT_SERIE_RECEBER }, orderBy: { dataVencimento: "asc" },
+  }) : [];
+  const origensDe = (c: { id: string; lancamentoId: string | null }): FaturaRenegociada[] =>
+    renegociadas.filter((o) => o.renegociadaEmId === raiz(c)).map((o) => ({ ...o, descricao: resumoDoLancamento({ descricao: descricao(o.descricao), ...serieDaConta(o) }) }));
   // Número da parcela (18/12): "2/3 - …" na frente, como na lista do escritório (parcelado, repetição ou contrato)
-  const resumo = (c: { descricao: string } & ContaDaSerie) => resumoDoLancamento({ descricao: descricao(c.descricao), ...serieDaConta(c) });
+  const resumo = (c: { id: string; lancamentoId: string | null; descricao: string } & ContaDaSerie) =>
+    resumoDoLancamento({ descricao: descricaoDaRenegociacao(descricao(c.descricao), origensDe(c)), ...serieDaConta(c) });
 
   // O cliente vê o que falta pagar (a parte já paga de uma conta não aparece de novo)
   // Boleto cancelado, vencido ou pago no banco não é oferecido (o cliente pagaria um código que não vale)
   // Com impostos retidos, a conta da fatura inteira e ainda sem pagamento abre os três valores (o a pagar é o do boleto)
   const boletos = boletosBrutos.map((b) => {
     const valor = saldoDaConta(b), pagar = b.medicao ? aPagarDaFatura(b.medicao) : null;
-    return { ...b, valor, boleto: boletoParaOCliente(b), pagar: pagar && pagar.aPagar === valor ? pagar : null };
+    return { ...b, valor, pago: recebidaEmParte(b) ? { ja: recebidoDaConta(b), total: Number(b.valor) } : null, origens: origensDe(b), boleto: boletoParaOCliente(b), pagar: pagar && pagar.aPagar === valor ? pagar : null };
   });
 
   const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
   const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento)).length;
+
+  // As pagas inteiras e a parte paga das que seguem em aberto, da mais recente para trás
+  const pagamentos = [
+    ...pagos.map((p) => ({ id: p.id, data: p.dataRecebimento, principal: resumo(p), valor: valoresDoRecibo(p).total, parte: false })),
+    ...parciais.map((r) => ({ id: r.id, data: r.data as Date | null, principal: resumo(r.contaReceber), valor: valoresDoRecibo({ valor: r.valor, recebimentos: [r] }).total, parte: true })),
+  ].sort((a, b) => (b.data?.getTime() ?? 0) - (a.data?.getTime() ?? 0)).slice(0, 20);
 
   return (
     <div className="space-y-6">
       <PortalTitulo
         titulo="Faturas"
         descricao={verBoletos && verValores && boletos.length
-          ? <>Em aberto: <span className="font-semibold text-ink tabular-nums" data-total-aberto>{formatarMoeda(totalAberto)}</span>{vencidos > 0 && <> · <span className="text-atrasado-texto font-medium">{vencidos} {vencidos === 1 ? "vencido" : "vencidos"}</span></>}</>
+          ? <>Em aberto: <span className="font-semibold text-ink tabular-nums" data-total-aberto>{formatarMoeda(totalAberto)}</span>{vencidos > 0 && <> · <span className="text-atrasado-texto font-medium">{vencidos} {vencidos === 1 ? "vencida" : "vencidas"}</span></>}</>
           : undefined}
       />
 
@@ -106,11 +130,11 @@ export default async function PortalFinanceiro() {
       </PortalSecao>
       )}
 
-      {/* Boletos */}
+      {/* Faturas em aberto: com boleto, Pix ou o contato da empresa para pagar */}
       {verBoletos && (
-        <PortalSecao titulo="Boletos em aberto" apoio={boletos.length || undefined} corpo="lista" data-boletos-portal>
+        <PortalSecao titulo="Faturas em aberto" apoio={boletos.length || undefined} corpo="lista" data-boletos-portal>
           {boletos.length === 0 ? (
-            <PrimeiraVez compacto frase="Nenhum boleto em aberto." />
+            <PrimeiraVez compacto frase="Nenhuma fatura em aberto." texto="Cada cobrança aparece aqui, com o boleto ou o Pix para pagar." />
           ) : (
             <div className="divide-y divide-surface-linha">
               {boletos.map((b) => {
@@ -123,8 +147,15 @@ export default async function PortalFinanceiro() {
                         <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
                       </p>
+                      {b.pago && (
+                        <p className="text-xs text-ink-muted" data-pago-em-parte>
+                          {verValores ? <>Pago <span className="tabular-nums text-ink">{formatarMoeda(b.pago.ja)}</span> de <span className="tabular-nums">{formatarMoeda(b.pago.total)}</span></> : "Pago em parte"}
+                        </p>
+                      )}
+                      {b.origens.length > 0 && <p className="text-xs text-ink-muted" data-faturas-reunidas>{b.origens.length === 1 ? "Fatura de origem" : "Faturas de origem"}: {faturasReunidas(b.origens)}</p>}
                       {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
                       <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
+                        boletoVencido={b.boletoStatus === "VENCIDO"}
                         semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                     </div>
                     {verValores && b.pagar && <div className="shrink-0"><ValoresDaFatura pagar={b.pagar} /></div>}
@@ -141,14 +172,14 @@ export default async function PortalFinanceiro() {
       {(comNfse || notas.length > 0) && <NotasFiscaisPortal notas={linhasDeNotas(notas, formatarData)} verValores={verValores} />}
 
       {/* Histórico de pagamentos */}
-      <PortalSecao titulo="Pagamentos" apoio={pagos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
-        {pagos.length === 0 ? (
-          <PrimeiraVez compacto frase="Nenhum pagamento registrado." />
+      <PortalSecao titulo="Pagamentos" apoio={pagamentos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
+        {pagamentos.length === 0 ? (
+          <PrimeiraVez compacto frase="Nenhum pagamento registrado." texto="Cada pagamento recebido fica guardado aqui." />
         ) : (
           <div>
-            {pagos.map((p) => (
-              <PortalLinha key={p.id} principal={resumo(p)} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
-                direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(valoresDoRecibo(p).total)}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
+            {pagamentos.map((p) => (
+              <PortalLinha key={p.id} principal={p.principal} apoio={`Pago em ${formatarData(p.data)}`} data-pagamento={p.parte ? "parte" : "inteiro"}
+                direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(p.valor)}</span>}<StatusPill tom={p.parte ? "atencao" : "ok"} tamanho="sm">{p.parte ? "Pago em parte" : "Pago"}</StatusPill></>} />
             ))}
           </div>
         )}

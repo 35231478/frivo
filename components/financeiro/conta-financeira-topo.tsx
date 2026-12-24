@@ -14,7 +14,6 @@ import { toast } from "@/components/ui/avisos";
 import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadastros/editores/editor-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
-import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
 
@@ -40,7 +39,7 @@ export interface ContaFinanceiraTopoProps {
 /**
  * O topo do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 6), como no Conta Azul: o título "Contas
  * financeiras / (nome)", o seletor de conta, Ações da conta ▾ (Editar conta e integração, Editar saldo da
- * conta, Importar extrato (.OFX), Configurar conciliação automática, Ver lançamentos ignorados e, na conta que emite boleto,
+ * conta, Importar extrato (.OFX), Configurar conciliação automática, Ver lançamentos arquivados e, na conta que emite boleto,
  * Configurar boletos), Análise por categorias (a do Fluxo de caixa, já nesta conta e neste mês), o mês, a última
  * importação, o Saldo atual no Frivo e o Valor pendente de conciliação.
  */
@@ -64,7 +63,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     const q = p.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   }
-  const [editando, setEditando] = useState<null | "conta" | "saldo">(null);
+  const [editandoSaldo, setEditandoSaldo] = useState(false);
   const [acertando, setAcertando] = useState(false);
   // O mesmo período da tela (mes, ref, de/ate) e esta conta
   const hrefAnalise = (() => {
@@ -86,8 +85,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     <div className="space-y-3">
       <h1 className="page-title flex items-center gap-2 min-w-0" data-titulo-conta>
         <Link href="/financeiro/contas-financeiras" className="hover:underline shrink-0">Contas financeiras</Link>
-        <span className="text-ink-subtle font-normal shrink-0">/</span>
-        <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={conta.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="md" />
+        <span className="text-ink-subtle font-normal shrink-0">-</span>
         <span className="text-ink-subtle font-normal truncate" title={conta.nome}>{conta.nome}</span>
       </h1>
 
@@ -109,14 +107,15 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                 gatilho={<><span>Ações<span className="max-md:sr-only"> da conta</span></span> <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>
-                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} onClick={() => { fechar(); setEditando("conta"); }}>Editar conta e integração</ItemMenu>}
+                    {/* A página com os cartões Informações da conta e Saldo inicial, cada um com o seu botão, como no Conta Azul (linha 719) */}
+                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} href={`/financeiro/contas-financeiras/${encodeURIComponent(conta.id)}/editar`}>Editar conta e integração</ItemMenu>}
                     {podeEditar && <ItemMenu id="editar-saldo" icone={Wallet} onClick={() => { fechar(); setAcertando(true); }}>Editar saldo da conta</ItemMenu>}
                     {janelas && (
                       <>
                         <ItemMenu id="importar-extrato" icone={FileUp} onClick={() => { fechar(); janelas.abrir("importar"); }}
                           desabilitado={!conta.ativo || !podeConc} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : conta.ativo ? null : "Conta inativa: reative para importar."}>Importar extrato (.OFX)</ItemMenu>
                         <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); janelas.abrir("configurar"); }}>Configurar conciliação automática</ItemMenu>
-                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos ignorados</ItemMenu>
+                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos arquivados</ItemMenu>
                       </>
                     )}
                     <ItemMenu id="analise-categorias" icone={BarChart3} href={hrefAnalise} className="md:hidden">Análise por categorias</ItemMenu>
@@ -170,14 +169,14 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
 
       {podeEditar && (
         <AcertarSaldo aberto={acertando} conta={conta} onFechar={() => setAcertando(false)}
-          aoInformarInicial={() => { setAcertando(false); setEditando("saldo"); }}
+          aoInformarInicial={() => { setAcertando(false); setEditandoSaldo(true); }}
           onSalvo={() => { setAcertando(false); router.refresh(); }} />
       )}
       {podeEditar && (
         <EditorContaFinanceira
-          aberto={editando !== null} item={conta} foco={editando === "saldo" ? "saldo" : undefined}
-          onFechar={() => setEditando(null)}
-          onSalvo={() => { toast("Conta salva."); setEditando(null); router.refresh(); }}
+          aberto={editandoSaldo} item={conta} foco="saldo"
+          onFechar={() => setEditandoSaldo(false)}
+          onSalvo={() => { toast("Conta salva."); setEditandoSaldo(false); router.refresh(); }}
           aoMudarFora={() => router.refresh()}
           contas={contas} hoje={hoje}
         />

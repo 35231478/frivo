@@ -5,7 +5,7 @@
  * Lê só o que a emissão já grava em `notas_fiscais` / `notas_fiscais_eventos` (sem coluna nova).
  */
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { aguardandoResposta, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
+import { aguardandoResposta, STATUS_FALHA, STATUS_VIVOS, whereFalhaResolvida, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
 import { lerPaginacao, literalNaBusca, um, variantesDocumento, type ParamsUrl } from "@/lib/listagem";
 
 /* ───────── Situação (grupos dos cards e do filtro) ───────── */
@@ -56,8 +56,6 @@ export interface FiltrosCentral {
   /** O número do RPS */
   rps: string;
   negociacao: Negociacao | null;
-  /** "Mostrar cancelados" (padrão da casa): por padrão as canceladas ficam fora da lista */
-  cancelados: boolean;
   /** A coluna que ordena (Data ou Valor, como no Conta Azul) e o sentido: por padrão a data, da mais nova para a mais antiga */
   ordem: OrdemNotas;
   dir: "asc" | "desc";
@@ -76,7 +74,6 @@ export function lerFiltros(sp: ParamsUrl, agora = new Date()): FiltrosCentral {
     clienteId: texto(sp.clienteId, 40), servicoId: texto(sp.servicoId, 40),
     venda: texto(sp.venda), numero: texto(sp.numero), rps: texto(sp.rps),
     negociacao: um(sp.negociacao) === "avulsa" || um(sp.negociacao) === "contrato" ? (um(sp.negociacao) as Negociacao) : null,
-    cancelados: um(sp.cancelados) === "1",
     ordem: um(sp.ordem) === "valor" ? "valor" : "data",
     dir: um(sp.dir) === "asc" ? "asc" : "desc",
     ...lerPaginacao(sp),
@@ -126,8 +123,14 @@ function whereMaisFiltros(f: FiltrosDaLista): object[] {
   return e;
 }
 
-/** A fatura liberada para a nota (aprovada, com o pedido do cliente quando ele exige) e ainda sem NFS-e nem NF registrada */
-export const whereFaturaEmAberto = (empresaId: string) => ({ empresaId, status: "PC_RECEBIDO" as const, ...whereMedicaoSemNota() });
+/**
+ * A fatura liberada para a nota (aprovada, com o pedido do cliente quando ele exige) e ainda sem NFS-e nem NF registrada.
+ * A que teve a nota recusada está em "Com falha", não aqui: antes contava nos dois quadros e aparecia em duas linhas.
+ */
+export const whereFaturaEmAberto = (empresaId: string) => ({
+  empresaId, status: "PC_RECEBIDO" as const, ...whereMedicaoSemNota(),
+  notasFiscais: { none: { status: { in: [...STATUS_VIVOS, ...STATUS_FALHA] } } },
+});
 
 /**
  * As faturas em aberto que entram na lista com os mesmos filtros das notas; null = nenhuma entra. O ambiente não vale
@@ -154,7 +157,10 @@ export function whereAbertas(empresaId: string, f: FiltrosDaLista) {
   return { ...whereFaturaEmAberto(empresaId), AND: e };
 }
 
-/** O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa) */
+/**
+ * O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa). Sem situação escolhida vêm todas as notas
+ * do período, a cancelada inclusive, com o selo dela: como na nota de produto e no Conta Azul.
+ */
 export function whereNotas(empresaId: string, f: FiltrosDaLista) {
   return {
     empresaId,
@@ -162,10 +168,10 @@ export function whereNotas(empresaId: string, f: FiltrosDaLista) {
       wherePeriodo(f.periodo),
       whereBusca(f.q),
       f.situacao && f.situacao !== "aberto" ? { status: { in: [...GRUPOS_SITUACAO[f.situacao].status] } } : {},
-      // Canceladas fora da lista padrão (continuam existindo); o grupo "Canceladas" ou "Mostrar cancelados" as traz
-      !f.situacao && !f.cancelados ? { status: { notIn: [...GRUPOS_SITUACAO.canceladas.status] } } : {},
       f.ambiente ? { ambiente: f.ambiente } : {},
       ...whereMaisFiltros(f),
+      // A nota com falha já reemitida (ou de fatura cancelada) não pede mais nada: fica no histórico da fatura
+      ...(f.situacao === "falha" || !f.situacao ? [{ NOT: whereFalhaResolvida() }] : []),
     ],
   };
 }

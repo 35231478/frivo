@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
-  arquivoMargem, colunasMargem, rotuloNumero, hrefMargem, mesesDoPeriodo, montarMargem, tabelaMargem, visaoDaUrl,
+  arquivoMargem, colunasMargem, rotuloNumero, hrefMargem, mesesDoPeriodo, montarMargem, dividirPorTecnico, visoesPermitidas, tabelaMargem, visaoDaUrl,
   type EntidadeMargem, type LancamentoMargem,
 } from "@/lib/financeiro/margem";
 import { linhasDoCsv, textoDaCelula } from "@/lib/relatorios/tabela";
@@ -72,6 +72,32 @@ describe("montarMargem", () => {
   });
 });
 
+describe("por técnico: a OS dividida pelas horas de quem trabalhou nela", () => {
+  it("3 pessoas com 1 h cada em 100,00 = 33,34 + 33,33 + 33,33; o estorno também fecha; a OS sem horas fica em Sem técnico", () => {
+    const horas = new Map([["a", ["t1", "t2", "t3"].map((tecnicoId) => ({ tecnicoId, horas: 1 }))]]);
+    const div = (valor: number, os = "a", tipo: any = "receita") => dividirPorTecnico([{ tipo, valor, dia: "2026-03-10", os }], horas).map((x) => [x.tecnico, x.valor]);
+    expect(div(100)).toEqual([["t1", 33.34], ["t2", 33.33], ["t3", 33.33]]);
+    expect(div(-10, "a", "material").reduce((s, x) => s + Math.round((x[1] as number) * 100), 0)).toBe(-1000);
+    expect(div(50, "b")).toEqual([["sem-tecnico", 50]]);
+    expect(div(80, "a", "maoDeObra")).toEqual([]);
+  });
+  it("sorteio de 2.000 OS: a soma das pessoas é sempre o valor da OS", () => {
+    let x = 7; const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2000; i++) {
+      const quem = Array.from({ length: 1 + Math.floor(r() * 5) }, (_, k) => ({ tecnicoId: `t${k}`, horas: Math.round(r() * 90000 + 1) / 10000 }));
+      const valor = Math.round(r() * 5_000_000) / 100;
+      const partes = dividirPorTecnico([{ tipo: "receita", valor, dia: "2026-01-01", os: "a" }], new Map([["a", quem]]));
+      expect(partes.reduce((s, p) => s + Math.round(p.valor * 100), 0)).toBe(Math.round(valor * 100));
+      expect(partes.every((p) => p.valor >= 0)).toBe(true);
+    }
+  });
+  it("a visão por técnico só aparece para quem tem Custo de pessoal", () => {
+    expect([visoesPermitidas(true), visoesPermitidas(false)]).toEqual([["os", "obra", "contrato", "cliente", "tecnico"], ["os", "obra", "contrato", "cliente"]]);
+    expect(colunasMargem("cliente").map((c) => c.chave)).toContain("terceiros");
+    expect(colunasMargem("tecnico").map((c) => c.chave)).not.toContain("terceiros");
+  });
+});
+
 describe("Exportar (relatório em tabela)", () => {
   const m = montarMargem({ lancamentos: L, visao: "os", entidades: OS, meses: MESES, item: "os1" });
   it("as linhas da visão com o total e o mês a mês; o custo com o sinal, como a DRE", () => {
@@ -102,7 +128,7 @@ describe("Exportar (relatório em tabela)", () => {
   it("no catálogo, em Vendas, com a permissão da DRE", () => {
     const g = catalogoRelatorios(2026).find((x) => x.id === "vendas")!;
     const r = g.relatorios.find((x) => x.id === "margem")!;
-    expect([r.nome, r.href, r.modo, r.exige.permissao]).toEqual(["Margem por OS, obra e contrato", "/financeiro/relatorios/margem", "pagina", ["financeiro", "fluxoCaixa"]]);
+    expect([r.nome, r.href, r.modo, r.exige.permissao]).toEqual(["Margem de lucro", "/financeiro/relatorios/margem", "pagina", ["financeiro", "fluxoCaixa"]]);
   });
 });
 

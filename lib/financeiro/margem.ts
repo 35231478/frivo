@@ -1,6 +1,6 @@
 /**
- * MARGEM POR OS, OBRA E CONTRATO (Relatórios › Análise financeira; fila do Edione, 21/12, item 2): a receita menos o
- * material, a mão de obra e a despesa de campo de cada OS, obra ou contrato no período; o lucro bruto e a margem, no
+ * MARGEM POR OS, OBRA, CONTRATO, CLIENTE E TÉCNICO (Relatórios › Análise financeira; fila do Edione, 21/12, item 2): a receita menos o
+ * material, a mão de obra e a despesa de campo de cada linha no período; o lucro bruto e a margem, no
  * total e mês a mês. Regras PURAS: o servidor (lib/financeiro/margem-server.ts) lê os registros e manda os
  * lançamentos já com a data e a quem pertencem.
  *
@@ -14,21 +14,34 @@
  *  - MÃO DE OBRA: as horas das atividades concluídas no período × o custo por hora de quem trabalhou (o congelado na
  *    conclusão; sem ele, o de hoje).
  *  - DESPESA DE CAMPO: as despesas de campo aprovadas (fora as de Material).
- *  - TERCEIROS (só na obra): as contas a pagar com a obra que não vêm de nota, reembolso nem colaborador.
+ *  - TERCEIROS (só na obra e no cliente dela): as contas a pagar com a obra que não vêm de nota, reembolso nem colaborador.
+ *
+ * CLIENTE: toda conta a receber do período, inteira, no cliente dela (com a mensalidade do contrato), e os custos das OS
+ * e das obras dele. O que não tem cliente fica na linha "Sem cliente": a receita soma a da DRE mais as retenções.
+ * TÉCNICO: os mesmos valores da visão por OS, com a receita, o material e a despesa de cada OS divididos pelas horas de
+ * quem trabalhou nela (todas as atividades concluídas, de qualquer mês); a mão de obra é a da própria pessoa. A OS sem
+ * hora de ninguém fica em "Sem técnico": o total é sempre o da visão por OS. Mostra o custo de cada pessoa, então só abre
+ * com a permissão Custo de pessoal.
  */
+import { reajustarValores } from "@/lib/financeiro/parcelas";
 import type { FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 
-export const TITULO_MARGEM = "Margem por OS, obra e contrato";
+export const TITULO_MARGEM = "Margem de lucro";
 export const SUB_MARGEM = "Receita menos material, mão de obra e despesa de campo: o lucro bruto e a margem";
 export const URL_MARGEM = "/financeiro/relatorios/margem";
 export const API_MARGEM = "/api/financeiro/relatorios/margem";
 
-export const VISOES_MARGEM = ["os", "obra", "contrato"] as const;
+export const VISOES_MARGEM = ["os", "obra", "contrato", "cliente", "tecnico"] as const;
 export type VisaoMargem = (typeof VISOES_MARGEM)[number];
-export const ROTULO_VISAO: Record<VisaoMargem, string> = { os: "Por OS", obra: "Por obra", contrato: "Por contrato" };
+export const ROTULO_VISAO: Record<VisaoMargem, string> = { os: "Por OS", obra: "Por obra", contrato: "Por contrato", cliente: "Por cliente", tecnico: "Por técnico" };
 /** "por OS", "por obra", "por contrato" (no meio da frase) */
 export const visaoNaFrase = (v: VisaoMargem) => ROTULO_VISAO[v].replace(/^Por /, "por ");
-const SINGULAR_VISAO: Record<VisaoMargem, string> = { os: "OS", obra: "Obra", contrato: "Contrato" };
+export const SINGULAR_VISAO: Record<VisaoMargem, string> = { os: "OS", obra: "Obra", contrato: "Contrato", cliente: "Cliente", tecnico: "Técnico" };
+/** As linhas do que não tem dono na visão: o total continua fechando com as outras */
+export const SEM_CLIENTE = "sem-cliente";
+export const SEM_TECNICO = "sem-tecnico";
+/** A visão por técnico mostra o custo de cada pessoa: só com a permissão Custo de pessoal */
+export const visoesPermitidas = (verFolha: boolean): VisaoMargem[] => VISOES_MARGEM.filter((v) => v !== "tecnico" || verFolha);
 /** O número como a pessoa vê ("OS-0102", "CT-7"); o número só com algarismos leva o nome na frente ("OS 102") */
 export const rotuloNumero = (prefixo: string, numero: string) => (/^\d/.test(numero) ? `${prefixo} ${numero}` : numero);
 export const visaoDaUrl = (v: string | null | undefined): VisaoMargem =>
@@ -50,9 +63,31 @@ export interface LancamentoMargem {
   os?: string | null;
   obra?: string | null;
   contrato?: string | null;
+  cliente?: string | null;
+  tecnico?: string | null;
 }
 
-/** A OS, a obra ou o contrato: o que a linha mostra */
+/** As horas de uma pessoa numa OS (somadas as atividades dela) */
+export interface HorasNaOs { tecnicoId: string; horas: number }
+
+/**
+ * Os lançamentos das OS na visão por técnico: a receita, o material e a despesa de cada OS na proporção das horas de
+ * quem trabalhou nela, em centavos que somam o valor da OS. A OS sem horas fica em "Sem técnico". A mão de obra já vem
+ * por pessoa e não passa por aqui.
+ */
+export function dividirPorTecnico(lancamentos: readonly LancamentoMargem[], horas: ReadonlyMap<string, readonly HorasNaOs[]>): LancamentoMargem[] {
+  return lancamentos.flatMap((l) => {
+    if (!l.os || l.tipo === "maoDeObra") return [];
+    const quem = (horas.get(l.os) ?? []).filter((h) => h.horas > 0);
+    const base = { tipo: l.tipo, dia: l.dia };
+    if (!quem.length) return [{ ...base, valor: l.valor, tecnico: SEM_TECNICO }];
+    // As horas em décimos de milésimo (4 casas): pesos inteiros
+    const partes = reajustarValores(quem.map((h) => h.horas * 100), l.valor);
+    return quem.map((h, i) => ({ ...base, valor: partes[i], tecnico: h.tecnicoId })).filter((x) => x.valor !== 0);
+  });
+}
+
+/** O que a linha mostra: a OS, a obra, o contrato, o cliente ou o técnico */
 export interface EntidadeMargem { id: string; rotulo: string; detalhe: string; href: string }
 
 export interface ValoresMargem {
@@ -175,14 +210,14 @@ export function hrefMargem(p: ParamsMargem = {}, formato?: FormatoTabela): strin
 
 export interface ColunaMargem { chave: keyof ValoresMargem; titulo: string; tipo: "valor" | "percentual"; custo?: boolean }
 
-/** As colunas de valores; Terceiros só na obra (a OS e o contrato não têm conta a pagar própria) */
+/** As colunas de valores; Terceiros só na obra e no cliente dela (a OS e o contrato não têm conta a pagar própria) */
 export function colunasMargem(visao: VisaoMargem): ColunaMargem[] {
   return [
     { chave: "receita", titulo: "Receita", tipo: "valor" },
     { chave: "material", titulo: "Material", tipo: "valor", custo: true },
     { chave: "maoDeObra", titulo: "Mão de obra", tipo: "valor", custo: true },
     { chave: "despesaCampo", titulo: "Despesa de campo", tipo: "valor", custo: true },
-    ...(visao === "obra" ? [{ chave: "terceiros", titulo: "Terceiros", tipo: "valor", custo: true } as ColunaMargem] : []),
+    ...(visao === "obra" || visao === "cliente" ? [{ chave: "terceiros", titulo: "Terceiros", tipo: "valor", custo: true } as ColunaMargem] : []),
     { chave: "custo", titulo: "Custo total", tipo: "valor", custo: true },
     { chave: "lucro", titulo: "Lucro bruto", tipo: "valor" },
     { chave: "margem", titulo: "Margem", tipo: "percentual" },
@@ -199,8 +234,10 @@ const celulasDe = (v: ValoresMargem, cols: ColunaMargem[]) => cols.map((c) => {
 export function tabelaMargem(m: Margem, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   const cols = colunasMargem(m.visao);
   const nome = SINGULAR_VISAO[m.visao];
-  const linhas: LinhaTabela[] = m.linhas.map((l) => ({ celulas: [l.rotulo, l.detalhe, ...celulasDe(l, cols)] }));
-  if (linhas.length) linhas.push({ celulas: ["Total", "", ...celulasDe(m.total, cols)], estilo: "total" });
+  // Na visão por cliente e por técnico a linha já é a pessoa: sem a coluna Cliente
+  const comCliente = m.visao !== "cliente" && m.visao !== "tecnico";
+  const linhas: LinhaTabela[] = m.linhas.map((l) => ({ celulas: [l.rotulo, ...(comCliente ? [l.detalhe] : []), ...celulasDe(l, cols)] }));
+  if (linhas.length) linhas.push({ celulas: ["Total", ...(comCliente ? [""] : []), ...celulasDe(m.total, cols)], estilo: "total" });
   const mensal: LinhaTabela[] = m.meses.map((x) => ({ celulas: [x.rotulo, ...celulasDe(x, cols)] }));
   const totalMeses = fechar(m.meses.reduce((s, x) => {
     for (const k of ["receita", ...TIPOS_CUSTO] as const) s[k] += x[k];
@@ -220,7 +257,7 @@ export function tabelaMargem(m: Margem, o: { rotuloPeriodo: string; arquivo: str
     secoes: [
       {
         titulo: `Margem ${visaoNaFrase(m.visao)}`,
-        colunas: [{ titulo: nome, largura: 28 }, { titulo: "Cliente", largura: 32 }, ...valores],
+        colunas: [{ titulo: nome, largura: comCliente ? 28 : 40 }, ...(comCliente ? [{ titulo: "Cliente", largura: 32 }] : []), ...valores],
         linhas,
         vazio: "Nenhuma receita nem custo neste período.",
       },

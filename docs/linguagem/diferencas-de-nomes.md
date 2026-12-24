@@ -48,7 +48,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Conciliação, janela (print) | Configuração da conciliação automática, abas Automações e Preferências | Configurar conciliação, mesmas abas | Fica: a janela tem o nome do item que a abre |
 | Conciliação, regras (print) | Correspondência exata, Correspondência aproximada | Os mesmos | Igual |
 | Conciliação, nova automação (print) | Salvar automação | Salvar | Fica: no Frivo o botão da janela é sempre Salvar (`docs/vocabulario.md`) |
-| Inadimplentes, título (print) | Inadimplentes | Análise de inadimplentes | Fica: a tela do Frivo é o relatório, que no CA também se chama Análise de inadimplentes |
+| Inadimplentes, título (print) | Inadimplentes | Inadimplentes | Igual: um nome só no menu, na lista de Relatórios, na tela e no Exportar |
 | Inadimplentes, abas (print) | Atrasadas, Em andamento, Resolvidas | Os mesmos | Igual |
 | Painel do financeiro (print) | A receber, A pagar, Vencidos, Vencem hoje, Contas financeiras, Fluxo de caixa diário, Ocultar valores | Os mesmos | Igual |
 | Centros de custo, coluna (doc) | Nome | Centro de custo | **Corrigido** (13) |
