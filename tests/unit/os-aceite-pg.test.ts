@@ -918,6 +918,13 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await periodo("2026-11-10T12:00:00.001Z")).toEqual(["t1:1:2"]);
     expect(await periodo(undefined, "2026-11-10T12:00:00Z")).toEqual(["t1:1:5"]);
     expect(await periodo("2027-01-01T00:00:00Z")).toEqual([]);
+
+    // O app informou que só o João foi na OS 2: a nota deixa de ser do outro técnico, como as horas e a comissão
+    await prisma.atividadeOs.update({ where: { id: dupla.a }, data: { presentesEm: new Date(), presentes: { create: [{ tecnicoId: "t1" }] } } });
+    expect((await avaliacoesPorTecnico("e1")).map((t) => [t.tecnicoId, t.avaliacoes, t.media])).toEqual([["t1", 3, 3.67]]);
+    // Sem a informação, contam os escolhidos
+    await prisma.atividadePresente.deleteMany({ where: { atividadeId: dupla.a } });
+    expect((await avaliacoesPorTecnico("e1")).map((t) => t.tecnicoId)).toEqual(["t1", "t2"]);
   });
 
   /* ───────── permissões ───────── */
