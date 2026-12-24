@@ -3,17 +3,20 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, Polyline, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import { CartaoAtividade, CartaoPosicao } from "@/components/mapa/cartao-posicao";
 import { iniciais } from "@/lib/utils";
 import { frescor, type Frescor, type PosicaoNoMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
+import { acento, status } from "@/lib/ui/tokens";
 import { COR_SITUACAO } from "@/lib/operacao/situacao";
 import { MESMO_LUGAR_PX, RAIO_GRUPO_PX, ZOOM_SEM_GRUPOS, agrupar } from "@/lib/mapa/agrupar";
 import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 
 export type TecnicoComPosicao = TecnicoNoMapa & { posicao: PosicaoNoMapa };
 /** A atividade do dia com o endereço no mapa (a unidade da OS com coordenadas) */
-export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number };
+export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number; /** Com a rota de alguém no mapa: a ordem da parada */ ordem?: number | null };
+/** A rota do dia de uma pessoa: o que já fez e a ordem do que falta (linhas retas entre os pontos) */
+export interface RotaNoMapa { colaboradorId: string; feitas: L.LatLngTuple[]; faltam: L.LatLngTuple[] }
 
 /** O endereço da empresa: um pino fixo, fora dos grupos e do enquadramento */
 export interface EmpresaNoMapa { nome: string; lat: number; lng: number }
@@ -52,7 +55,7 @@ function iconeAtividade(a: AtividadeNoMapa): L.DivIcon {
   const borda = a.situacao === "PENDENTE" ? `2px dashed ${c.borda}` : "2px solid #fff";
   return L.divIcon({
     className: "",
-    html: `<span data-pino-atividade="${a.situacao}" style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c.fundo};border:${borda};box-shadow:0 1px 4px rgba(26,34,48,.35)"></span>`,
+    html: `<span data-pino-atividade="${a.situacao}" style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;background:${c.fundo};border:${borda};box-shadow:0 1px 4px rgba(26,34,48,.35)">${a.ordem ? `<b data-ordem="${a.ordem}" style="transform:rotate(45deg);font-size:11px;line-height:1;color:${c.texto}">${a.ordem}</b>` : ""}</span>`,
     iconSize: [22, 22], iconAnchor: [11, 27], popupAnchor: [0, -26],
   });
 }
@@ -114,8 +117,8 @@ function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores }: {
 }
 
 /** Os marcadores, agrupados por região no zoom atual (o técnico escolhido fica sempre fora do grupo) */
-function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcadores }: {
-  itens: Item[]; agora: number; selecionado: string | null; fotos: Record<string, string | null>; nomes: Record<string, string>;
+function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcadores, comRota }: {
+  comRota: boolean; itens: Item[]; agora: number; selecionado: string | null; fotos: Record<string, string | null>; nomes: Record<string, string>;
   onSelecionar: (id: string | null) => void; marcadores: React.MutableRefObject<Map<string, L.Marker>>;
 }) {
   const mapa = useMap();
@@ -125,10 +128,10 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
     const soltos = itens.filter((i) => i.tipo === "tecnico" && i.id === selecionado);
     const agrupaveis = itens.filter((i) => !soltos.includes(i));
     // De perto (zoom 16 em diante) só se juntam os que estão no mesmo lugar: senão um pino escondia o outro
-    const raio = zoom >= ZOOM_SEM_GRUPOS ? MESMO_LUGAR_PX : RAIO_GRUPO_PX;
+    const raio = comRota || zoom >= ZOOM_SEM_GRUPOS ? MESMO_LUGAR_PX : RAIO_GRUPO_PX;
     const g = agrupar(agrupaveis.map((i) => { const p = mapa.project([i.lat, i.lng], zoom); return { item: i, x: p.x, y: p.y }; }), raio);
     return [...soltos.map((i) => ({ itens: [i] })), ...g];
-  }, [itens, selecionado, mapa, zoom]);
+  }, [itens, selecionado, mapa, zoom, comRota]);
 
   return (
     <>
@@ -193,7 +196,8 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
  * outro, viram um grupo com o número. Recebe só dados — a mesma tela serve quando as posições passarem a chegar do
  * app nativo, em segundo plano: muda a frequência com que `tecnicos` é atualizado, não o mapa.
  */
-export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar, empresa = null }: {
+export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar, empresa = null, rota = null }: {
+  rota?: RotaNoMapa | null;
   empresa?: EmpresaNoMapa | null;
   tecnicos: TecnicoComPosicao[]; atividades?: AtividadeNoMapa[]; fotos?: Record<string, string | null>; nomes?: Record<string, string>; agora: number; selecionado: string | null;
   /** Muda quando alguém pede "Enquadrar todos" */ enquadrar: number;
@@ -213,7 +217,9 @@ export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {},
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Enquadramento itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
       {empresa && <Marker position={[empresa.lat, empresa.lng]} icon={iconeEmpresa()} title={empresa.nome} alt={`Empresa: ${empresa.nome}`} zIndexOffset={-200}><Popup>{empresa.nome}</Popup></Marker>}
-      <Camada itens={itens} agora={agora} selecionado={selecionado} fotos={fotos} nomes={nomes} onSelecionar={onSelecionar} marcadores={marcadores} />
+      {rota && rota.feitas.length > 1 && <Polyline positions={rota.feitas} pathOptions={{ color: status.previsto.DEFAULT, weight: 3, opacity: 0.6 }} />}
+      {rota && rota.faltam.length > 1 && <Polyline positions={rota.faltam} pathOptions={{ color: acento.DEFAULT, weight: 4, opacity: 0.9, dashArray: "8 8" }} />}
+      <Camada comRota={!!rota} itens={itens} agora={agora} selecionado={selecionado} fotos={fotos} nomes={nomes} onSelecionar={onSelecionar} marcadores={marcadores} />
     </MapContainer>
   );
 }
