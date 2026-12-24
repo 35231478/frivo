@@ -552,6 +552,11 @@ html:has(.app-tecnico-rolagem) body {
 @media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1606px; margin-inline: auto; } }
 @media print { [data-largura-conteudo] { max-width: none; } }
 
+/* A cópia das linhas que a TabelaPro mede para saber quanto cada coluna pede (components/listagem/tabela-pro.tsx) */
+[data-medindo-colunas] { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+[data-medindo-colunas] > table { width: max-content; table-layout: auto; }
+[data-medindo-colunas] td, [data-medindo-colunas] td * { white-space: nowrap !important; }
+
 /* As listas no papel (TabelaPro: contas a receber, contas a pagar e as outras): a folha manda, não as larguras da tela.
    Com as larguras fixas, a pessoa que liga mais colunas (Nº, Categoria, Centro de custo) tinha a tabela mais larga que
    a folha, cortada à direita. No papel a tabela se ajusta ao conteúdo dentro da folha: o título e o texto quebram
