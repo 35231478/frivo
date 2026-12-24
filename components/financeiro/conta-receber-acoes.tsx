@@ -366,7 +366,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         {conta.remetente?.emailAtivo ? (
           <div className="space-y-2" data-cobranca-email-sistema>
             <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
-            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
+            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR() && !conta.semJuros)}</p>
             {erroEmail && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
           </div>
         ) : (
