@@ -187,6 +187,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
 
     const z = await prz.painelPrazos(c);
     expect(await total(c, r("prazos"))).toBe(z.linhas.length);
+    expect(await total(c, r("prazos", { sit: "SEM_PRAZO" })), "sem prazo definido").toBe(z.semPrazo);
     let medidosTotal = 0;
     for (const prazo of PRAZOS) {
       for (const sit of SITUACOES_PRAZO) expect(await total(c, r("prazos", { prazo, sit })), `${prazo} ${sit}`).toBe(z.situacoes[prazo][sit]);
