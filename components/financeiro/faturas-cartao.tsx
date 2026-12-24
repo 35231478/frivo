@@ -17,6 +17,10 @@ export const TOM_SITUACAO_FATURA: Record<SituacaoFatura, TomStatus> = {
   ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto", PASSOU: "previsto",
 };
 
+/** A que ainda não abriu (as parcelas dos próximos meses) aparece como Futura */
+const rotuloDaFatura = (f: Fatura) => (f.futura && f.situacao === "ABERTA" ? "Futura" : ROTULO_SITUACAO_FATURA[f.situacao]);
+const tomDaFatura = (f: Fatura): TomStatus => (f.futura && f.situacao === "ABERTA" ? "previsto" : TOM_SITUACAO_FATURA[f.situacao]);
+
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
@@ -74,7 +78,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
               : <span className={cn(seta, "opacity-40")} aria-hidden><ChevronRight className="w-4 h-4" /></span>}
           </div>
           <div className="flex items-center gap-3">
-            <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
+            <StatusPill tom={tomDaFatura(f)} data-fatura-situacao={f.situacao}>{rotuloDaFatura(f)}</StatusPill>
             {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} baixas={contasParaBaixar(faturas, f.mes).length} />}
           </div>
         </div>
@@ -214,7 +218,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="tabular-nums text-ink">{formatarMoeda(x.total)}</span>
-                  <StatusPill tamanho="sm" tom={TOM_SITUACAO_FATURA[x.situacao]}>{ROTULO_SITUACAO_FATURA[x.situacao]}</StatusPill>
+                  <StatusPill tamanho="sm" tom={tomDaFatura(x)}>{rotuloDaFatura(x)}</StatusPill>
                 </span>
               </Link>
             </li>

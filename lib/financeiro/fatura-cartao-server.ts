@@ -78,7 +78,7 @@ async function comprasDoCartao(
   const feitos = movimentos.map((m): MovimentoDaFatura => {
     const c = m.origem === "PAGAMENTO" ? porId.get(m.contaId) : undefined;
     const f = c && faturaDoLancamento({ vencimento: dia(c.dataVencimento), competencia: dia(c.dataCompetencia), baixa: m.dia }, dias);
-    return f ? { ...m, dia: f.dia, mesDaCompra: f.mes } : m;
+    return f ? { ...m, parcela: numeroNoConjunto(c), dia: f.dia, mesDaCompra: f.mes } : m;
   });
   const abertas = linhasEmAberto({ receber: [], pagar: contas.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })) }, hoje).map((l): MovimentoDaFatura => {
     const c = porId.get(l.contaId)!;
