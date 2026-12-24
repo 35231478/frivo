@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Ban, CheckCircle2, ChevronRight, Pencil, Users, UsersRound } from "lucide-react";
+import { Ban, CheckCircle2, ChevronRight, Pencil, Plus, Users, UsersRound } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { CampoBusca, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
@@ -11,6 +11,7 @@ import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista } from "@/components/listag
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PLANILHA } from "@/lib/planilha";
@@ -95,6 +96,9 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
               <UsersRound className="w-10 h-10 text-ink-subtle mx-auto mb-3" aria-hidden />
               <p className="text-ink font-medium">{f.q ? `Nenhuma equipe encontrada para “${f.q}”` : f.status === "ativa" ? "Nenhuma equipe cadastrada" : "Nenhuma equipe encontrada"}</p>
               {(f.q || f.status !== "ativa") && <button type="button" onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+              {!f.q && f.status === "ativa" && podeGerenciar && (
+                <Button type="button" className="mt-4" onClick={() => setMontando(true)} data-vazio-novo><Plus className="w-4 h-4" aria-hidden /> Nova equipe</Button>
+              )}
             </div>
           </div>
         ) : (
