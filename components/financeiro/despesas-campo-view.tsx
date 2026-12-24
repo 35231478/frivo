@@ -148,7 +148,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
     toast("Despesa reaberta."); decidiu();
   }
 
-  const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d));
+  const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d) && !d.propria);
   const marcar = (id: string, v: boolean) => setMarcadas((m) => { const n = new Set(m); if (v) n.add(id); else n.delete(id); return n; });
 
   async function decidirEmMassa(acao: "aprovar" | "recusar", motivo?: string) {
@@ -274,11 +274,11 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
         <ul className="space-y-2">
           {lista.map((d) => {
             const c = d.contexto;
-            const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d);
+            const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d) && !d.propria;
             return (
               <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
-                {podeDecidir && d.status === "PENDENTE" && (
+                {podeDecidir && d.status === "PENDENTE" && !d.propria && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
                     <input type="checkbox" className="w-5 h-5" disabled={!elegivel} checked={marcadas.has(d.id)} onChange={(e) => marcar(d.id, e.target.checked)}
                       aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com alerta: decida esta sozinha"} title={elegivel ? undefined : "Com alerta: decida esta sozinha"} data-marcar={d.id} />
@@ -316,6 +316,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
                   {d.pagamento === "PROPRIO" && c?.semDadosPagamento && (
                     <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta nasce incompleta.</p>
                   )}
+                  {podeDecidir && d.propria && d.status === "PENDENTE" && <p className="text-xs text-ink-muted" data-despesa-propria>Despesa própria: a aprovação é de outra pessoa.</p>}
                   {d.status === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo>Motivo: {d.motivoRecusa}</p>}
                   {d.status !== "PENDENTE" && d.decididoEm && (
                     <p className="text-xs text-ink-subtle">{d.status === "APROVADA" ? "Aprovada" : "Recusada"}{d.decididoPor ? ` por ${d.decididoPor}` : ""} em {formatarDataHora(d.decididoEm)}</p>
@@ -344,7 +345,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
                   {podeDecidir && d.status === "PENDENTE" && (
                     <>
                       <Button variant="secondary" size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setRecusando(d)} data-recusar><X className="w-4 h-4" /> Recusar</Button>
-                      <Button size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+                      {!d.propria && <Button size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>}
                     </>
                   )}
                   {podeGerir && d.status === "RECUSADA" && (
@@ -420,7 +421,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeGerir, verFina
           {podeDecidir && d.status === "PENDENTE" && (
             <>
               <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
-              <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+              {!d.propria && <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>}
             </>
           )}
           {podeGerir && d.status === "RECUSADA" && <Button variant="secondary" onClick={onReabrir} data-gaveta-reabrir><Undo2 className="w-4 h-4" /> Reabrir</Button>}

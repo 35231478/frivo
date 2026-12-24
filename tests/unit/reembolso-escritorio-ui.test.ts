@@ -144,6 +144,19 @@ describe("Despesas de campo para quem só aprova (24/12: o Supervisor, sem o fin
       await clicar($("[role=dialog] [aria-label='Fechar']"));
     }
   });
+  it("a própria despesa: sem Aprovar na lista nem na gaveta, fora da marcação em massa, com o porquê; a do colega segue", async () => {
+    lista = [D({ propria: true }), D({ id: "d2" })];
+    await abrirDespesas(SO_APROVA);
+    const aprovar = (id: string) => $$(`[data-despesa-campo=${id}] [data-aprovar]`).length;
+    expect([aprovar("d1"), aprovar("d2")]).toEqual([0, 1]);
+    expect([$("[data-marcar=d1]"), !!$("[data-marcar=d2]")]).toEqual([null, true]);
+    expect(texto($("[data-despesa-campo=d1] [data-despesa-propria]"))).toBe("Despesa própria: a aprovação é de outra pessoa.");
+    expect($$("[data-despesa-propria]")).toHaveLength(1);
+    await clicar("[data-marcar-todas]"); await clicar("[data-aprovar-massa]");
+    expect(posts("/lote")[0].corpo.ids).toEqual(["d2"]);
+    await clicar("[data-despesa-campo=d1] [data-ver-detalhes]");
+    expect($("[data-gaveta-aprovar]")).toBeNull();
+  });
   it("aprovar pela tela: a prévia sem a escolha de categoria, e a aprovação sai", async () => {
     lista = [D()];
     responder("GET /api/despesas-campo/d1/previa", { quando: "SEMANAL", dia: "2026-12-28", agrupa: false, destino: "Dados de pagamento do cadastro", semDadosPagamento: false, grupo: null });
