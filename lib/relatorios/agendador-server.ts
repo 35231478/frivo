@@ -74,9 +74,13 @@ const baseDoItem = (relatorio: string, ps: Personalizados): string | null => {
 };
 const nomeDoItem = (relatorio: string, ps: Personalizados) => ps.get(idDoPersonalizado(relatorio) ?? "")?.nome ?? nomeDoRelatorio(relatorio);
 
+/** Os relatórios de base que a pessoa abre: os do catálogo e os de "Novo relatório personalizado" (só dentro de um personalizado) */
+const basesDe = (quem: Quem, ligado: (m: string) => boolean) =>
+  new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeAbrirRelatorio(id, quem, ligado))]);
+
 /** Os personalizados que a pessoa pode agendar: o relatório de base é agendável e ela o abre */
 export async function personalizadosAgendaveis(empresaId: string, quem: Quem, ligado: (m: string) => boolean): Promise<RelatorioAgendavel[]> {
-  const podem = new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeAbrirRelatorio(id, quem, ligado))]);
+  const podem = basesDe(quem, ligado);
   return [...(await personalizadosDaEmpresa(empresaId))].filter(([, p]) => podem.has(p.relatorioId))
     .map(([id, p]) => ({ id: chavePersonalizado(id), nome: p.nome, grupo: GRUPO_PERSONALIZADOS, alcance: alcanceDoRelatorio(p.relatorioId) }));
 }
@@ -155,7 +159,8 @@ function conferirQuemMexe(relatorios: string[], ator: Quem, ligado: (m: string) 
 export async function salvarAgendamento(ator: AtorAgendador, id: string | null, corpo: unknown, agora = new Date()): Promise<AgendamentoTela> {
   const [ligado, ps] = await Promise.all([moduloLigadoDe(ator.empresaId), personalizadosDaEmpresa(ator.empresaId)]);
   if (id) conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado, ps);
-  const podem = new Set(agendaveisDe(ator, ligado).map((r) => r.id));
+  // A mesma conta da lista que a tela oferece: sem isto, o de "Novo relatório personalizado" era recusado
+  const podem = basesDe(ator, ligado);
   const lido = lerAgendamento(corpo, (r) => podem.has(baseDoItem(r, ps) ?? ""), hojeBR(agora));
   if (!lido.ok) throw new ErroAgendador("Confira os campos.", 400, lido.campos);
   const { itens, inicio, ...resto } = lido.dados;
