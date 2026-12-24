@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
@@ -97,7 +97,7 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
   return { pode, temFinanceiro, podeEditar, status, prazoOs, cancelada, fechada, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem };
 }
 
-export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
+export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite, pedidoDeEdicao = 0 }: {
   os: any;
   central: CentralOs;
   /** Levar ao painel, a uma aba ou a um bloco da tela */
@@ -111,9 +111,12 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   nfse: { pode: boolean; abrir: () => void };
   /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Compartilhar */
   pedidoAceite?: ControleAceite;
+  /** Cada vez que sobe, abre "Editar a OS" (o lápis do local vazio, na Geral) */
+  pedidoDeEdicao?: number;
 }) {
   const { pode, temFinanceiro, podeEditar, status, cancelada, fechada, acao } = useSituacaoDaOs(os, central);
   const [editando, setEditando] = useState(false);
+  useEffect(() => { if (pedidoDeEdicao > 0) setEditando(true); }, [pedidoDeEdicao]);
   const [ajustando, setAjustando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [compartilhando, setCompartilhando] = useState(false);
@@ -208,7 +211,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
-                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
+                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Clonar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
@@ -244,7 +247,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
         {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar && !concluidaTravada} />}
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>
-      <EditarOs os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
+      <EditarOs trocaCliente os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
       <CompartilharOs osId={os.id} aberto={compartilhando} onFechar={() => setCompartilhando(false)} podeEnviar={podeEditar}
         pedidoAceite={pedidoAceite} onRelatorios={() => onIr({ tipo: "aba", aba: "relatorios" })} />
       <ReabrirOs osId={os.id} aberto={reabrindo} onFechar={() => setReabrindo(false)}

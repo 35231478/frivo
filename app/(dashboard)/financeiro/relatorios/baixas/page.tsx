@@ -4,6 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_LADO_BAIXAS } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
 import { BaixasView } from "@/components/financeiro/baixas-view";
+import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -25,10 +26,11 @@ export default async function BaixasPage({ searchParams }: { searchParams: Promi
   const b = await baixasDaEmpresa(u.empresaId, sp, lados, undefined, undefined, semFolhaPara(u));
   // A lista vai por página; o total, as contas e o Exportar continuam com todas as baixas
   const pg = paginaDoRelatorio(b.linhas, sp);
-  return (
+  return (<>
+    <NomeNaTrilha id="baixas" nome={TITULO_LADO_BAIXAS[b.lado]} />
     <BaixasView
       periodo={b.periodo} lado={b.lado} lados={lados} conta={b.conta} contas={b.contas} linhas={pg.linhas} total={b.total} porConta={b.porConta} base={b.base} filtros={b.filtros}
       pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
     />
-  );
+  </>);
 }

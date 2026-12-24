@@ -46,9 +46,19 @@ export function textoVisitaAoCliente(dataAgendada: Date | string, semHorario = f
   return semHorario ? data : `${data} às ${horaBR(dataAgendada)}`;
 }
 
+/** O destino do e-mail da janela: o cliente da OS e os endereços, ou por que não há nenhum */
+export interface ParaQuemVai { cliente: string; emails: string[]; motivo: string | null }
+
+/** "E-mail para Clínica Alvorada: ana@... e mais 2." */
+export function textoParaQuemVai(p: ParaQuemVai): string {
+  if (!p.emails.length) return `Sem e-mail para ${p.cliente}: ${p.motivo ?? "nenhum contato com e-mail"}.`;
+  const resto = p.emails.length - 1;
+  return `E-mail para ${p.cliente}: ${p.emails[0]}${resto ? ` e mais ${resto}` : ""}.`;
+}
+
 /** O recado depois de compartilhar (o toast) */
 export function recadoDoCompartilhar(canal: CanalCompartilhar, r: { emailEnviado?: boolean; emailPara?: string | null; erroEmail?: string | null; whatsappUrl?: string | null }): { texto: string; tipo?: "erro" } {
-  if (canal === "email") return r.emailEnviado ? { texto: `Enviado por e-mail para ${r.emailPara}.` } : { texto: `O e-mail não saiu${r.erroEmail ? `: ${r.erroEmail}` : "."}`, tipo: "erro" };
+  if (canal === "email") return r.emailEnviado ? { texto: r.emailPara ? `Enviado por e-mail para ${r.emailPara}.` : "Enviado por e-mail." } : { texto: `O e-mail não saiu${r.erroEmail ? `: ${r.erroEmail}` : "."}`, tipo: "erro" };
   return r.whatsappUrl ? { texto: "WhatsApp aberto com a mensagem pronta." } : { texto: "Sem WhatsApp do cliente. Copie o link e envie.", tipo: "erro" };
 }
 

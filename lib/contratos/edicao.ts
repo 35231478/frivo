@@ -2,8 +2,8 @@
  * O que a edição do contrato não muda (23/12, como no Conta Azul): o cliente e a data de início. A tela mostra travado e o
  * PUT confere de novo. Regra pura.
  */
-const OUTRA_DATA = "Para outra data, duplique o contrato e encerre este.";
-const OUTRO_CLIENTE = "Para outro cliente, duplique o contrato e encerre este.";
+const OUTRA_DATA = "Para outra data, clone o contrato e encerre este.";
+const OUTRO_CLIENTE = "Para outro cliente, clone o contrato e encerre este.";
 export const DICA_INICIO_TRAVADO = `Não muda depois de criado. ${OUTRA_DATA}`;
 export const DICA_CLIENTE_TRAVADO = `Não muda depois de criado. ${OUTRO_CLIENTE}`;
 

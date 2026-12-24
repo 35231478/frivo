@@ -150,7 +150,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
       if (!ok) { toast(d.erro ?? "Não foi possível anexar. Tente de novo.", "erro"); return; }
       toast(`Arquivo anexado na conta ${l.numero}.`);
       setBuscando(null);
-      if (editar) { router.push(enderecoComPainel(hrefDaConta(l.tipo, l.id), l.tipo === "RECEITA" ? "receber" : "pagar")); return; }
+      if (editar) { router.push(enderecoComPainel(hrefDaConta(l.tipo, l.id), l.tipo === "RECEITA" ? "receber" : "pagar")); router.refresh(); return; }
       resolvidos([doc.id]);
     } finally { setOcupado(false); }
   }

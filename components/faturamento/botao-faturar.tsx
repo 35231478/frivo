@@ -18,6 +18,7 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
 import { OPCOES_PARCELAS_FATURAR, useParcelasDaOrigem } from "@/components/faturamento/parcelas-da-origem";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 export interface FaturaExistente { id: string; numero: string; avulsa?: boolean | null }
 export type { FaturamentoOrigem };
@@ -67,26 +68,28 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
   parcelasIniciais?: number | null;
 }) {
   const router = useRouter();
-  const [faturando, setFaturando] = useState(false);
+  const { salvando: faturando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // À vista (1) ou em N parcelas mensais: o servidor divide o valor FINAL da conta (líquido − retenções)
   const [parcelas, setParcelas] = useState(parcelasIniciais && parcelasIniciais > 1 ? parcelasIniciais : 1);
   const [modalParcial, setModalParcial] = useState(false);
   useParcelasDaOrigem({ url, origem, parcelasIniciais, aplicar: setParcelas });
 
   async function enviar(corpo: Record<string, unknown> | null, aoErro: (erro: string) => void = (e) => toast(e, "erro")) {
-    setFaturando(true);
+    if (!comecar()) return false;
     try {
       const r = await (corpo ? enviarConferindoRepetida(url, corpo) : fetch(url, { method: "POST" }));
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar. Tente de novo."); return false; }
       avisarFaturado(d);
+      vaiSair();
       router.push(hrefEmitirFatura(d.id));
+      router.refresh(); // sem reler, o Voltar do navegador mostrava a origem ainda "A faturar", com o botão ativo
       return true;
     } catch {
       aoErro("Sem conexão. Tente de novo.");
       return false;
     } finally {
-      setFaturando(false);
+      terminar();
     }
   }
 
@@ -102,7 +105,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
       const comoPaga = parcelas > 1 ? `, em ${parcelas} parcelas mensais (a 1ª no vencimento da fatura).` : ".";
       const ok = await confirmar({
         titulo: `Faturar ${origem}`,
-        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai pelo líquido${comoPaga}`,
+        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai sem as retenções${comoPaga}`,
         confirmarTexto: "Faturar", cancelarTexto: "Voltar",
       });
       if (!ok) return;

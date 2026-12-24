@@ -121,6 +121,28 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR C — orçado × realizado e os aviso
     expect([p.capitulos[0].comprometido, p.total.comprometido]).toEqual([510, 510]);
   });
 
+  it("material usado em campo sem baixa no estoque: por OS e produto, o que passa das saídas da OS", async () => {
+    const { materialSemBaixa } = await import("@/lib/projetos/orcado-realizado-server");
+    expect(await materialSemBaixa("e1", obra)).toEqual({ produtos: 0, os: [] });
+    const at = async (ordemServicoId: string) => (await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId, titulo: "Rede (fictícia)" } })).id;
+    const a1 = await at(os1), a2 = await at(os2);
+    let n = 0;
+    const usar = (ordemServicoId: string, atividadeId: string, quantidade: number, extra: Record<string, unknown> = {}) => prisma.atividadeMaterial.create({ data: { empresaId: "e1", ordemServicoId, atividadeId, produtoId: "tubo", descricao: "Tubo", quantidade, clientId: `sb-${++n}`, ...extra } });
+    // Não contam: o que já saiu (20 m na OS-901), o do cliente, o removido, o fora do catálogo e o que não controla estoque
+    await usar(os1, a1, 20); await usar(os2, a2, 5, { doCliente: true }); await usar(os2, a2, 5, { removidoEm: new Date() });
+    await usar(os2, a2, 5, { produtoId: null }); await usar(os2, a2, 1, { produtoId: "frete" });
+    expect(await materialSemBaixa("e1", obra)).toEqual({ produtos: 0, os: [] });
+    // OS-901 usa mais 3 m que as saídas; OS-902 usa 8 m sem nenhuma: um produto, em duas OS
+    await usar(os1, a1, 3); await usar(os2, a2, 8);
+    expect(await materialSemBaixa("e1", obra)).toEqual({ produtos: 1, os: [{ osId: os1, numero: "OS-901" }, { osId: os2, numero: "OS-902" }] });
+    // Com a saída lançada, o aviso some; outra empresa não vê
+    await mover("tubo", "SAIDA", 3, { origem: "OS", refId: os1 }); await mover("tubo", "SAIDA", 8, { origem: "OS", refId: os2 });
+    expect((await materialSemBaixa("e1", obra)).produtos).toBe(0);
+    await usar(os2, a2, 1);
+    expect((await materialSemBaixa("e1", obra)).os.map((o) => o.numero)).toEqual(["OS-902"]);
+    expect(await materialSemBaixa("e2", obra)).toEqual({ produtos: 0, os: [] });
+  });
+
   it("os avisos: OS de obra concluída sem material (a etapa previa), nota de compra sem obra, custo acima do orçado", async () => {
     const { contarAvisosDeCusto, notasSemObra, osConcluidasSemMaterial } = await import("@/lib/projetos/orcado-realizado-server");
     // OS-902 (Rede) concluída sem nada lançado; a OS-901 teve saída; a OS-905 (Vistoria) não prevê material; a agendada não

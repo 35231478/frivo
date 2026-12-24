@@ -55,7 +55,7 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
     fetch(`/api/projetos${incluir ? `?incluir=${encodeURIComponent(incluir)}` : ""}`).then((r) => r.json()).then((d) => setObras(Array.isArray(d) ? d : [])).catch(() => {});
   }, [incluir]);
   return (
-    <div className="max-w-md">
+    <div className="lg:max-w-[25%]">
       <FormField label="Obra" name="projetoId">
         <Select value={valor} onChange={(e) => onChange(e.target.value)} data-campo-obra-conta>
           <option value="">Sem obra</option>
@@ -68,13 +68,12 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
 
 /**
  * O formulário aberto ao lado de um documento de Importações: a leitura já feita, o que a regra e a pessoa puseram por
- * cima dela, o "Pago" abaixo da forma e para onde o Salvar volta. O arquivo já está guardado: não sobe outra vez.
+ * cima dela e para onde o Salvar volta. O arquivo já está guardado: não sobe outra vez.
  */
 export interface DocumentoNoFormulario<L> {
   id: string;
   leitura: L | null;
   campos: PreenchimentoDocumento["campos"];
-  pago: (e: EstadoDoLancamento) => React.ReactNode;
   painel: NonNullable<FormLancamentoProps["noPainelNova"]>;
 }
 /** O que foi lido, com os campos do documento de Importações por cima (vazio não apaga o que a leitura achou) */
@@ -167,12 +166,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
             <CampoChaveNfe chave={chaveNfe} />
           </div>
         ) : comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
-        abaixoDaForma: (e) => !importacao && !comBoleto(e) ? null : <>{importacao?.pago(e)}{comBoleto(e) ? (
+        abaixoDaForma: (e) => comBoleto(e) ? (
           // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
           <div id="boleto" className="max-w-xl scroll-mt-20">
             <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
           </div>
-        ) : null}</>,
+        ) : null,
         naRepeticao: (
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-valor-estimado>
             <input type="checkbox" className="mt-0.5" checked={valorEstimado} onChange={(ev) => setValorEstimado(ev.target.checked)} />

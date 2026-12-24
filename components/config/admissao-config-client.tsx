@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import {
-  CAMPOS_CONTRATO, DOCUMENTOS_PADRAO, MSG_VALIDADE, VALIDADE_MAX, VALIDADE_MIN,
+  CAMPOS_CONTRATO, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_EXPERIENCIA, MSG_VALIDADE, VALIDADE_MAX, VALIDADE_MIN,
   camposDesconhecidos, validadeValida, type DocumentoPedido,
 } from "@/lib/admissao/admissao";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -25,7 +26,6 @@ interface Config {
   camposDesconhecidos: string[];
 }
 
-const EXPERIENCIA_MAX = 90;
 const idDoRotulo = (rotulo: string) =>
   rotulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 
@@ -38,6 +38,7 @@ export function AdmissaoConfigClient() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
   const [tentativa, setTentativa] = useState(0);
   const [novoDoc, setNovoDoc] = useState("");
   const campoNovoDoc = useRef<HTMLInputElement>(null);
@@ -77,8 +78,14 @@ export function AdmissaoConfigClient() {
   }
 
   async function salvar() {
-    setErro("");
-    if (!validadeOk) { setErro(MSG_VALIDADE); return; }
+    const foraDaExperiencia = (n: number) => !Number.isInteger(n) || n < 0 || n > EXPERIENCIA_MAX;
+    // Tudo o que falta de uma vez, cada erro no seu campo. O servidor ajusta o prazo fora do limite e tira o documento sem nome sem avisar: quem avisa é a tela.
+    if (!erros.validar({
+      ...Object.fromEntries(c.documentos.filter((d) => !d.rotulo.trim()).map((d) => [`doc-${d.id}`, "Informe o nome do documento."])),
+      ...(!validadeOk && { validadeDias: MSG_VALIDADE }),
+      ...(foraDaExperiencia(c.experienciaDias) && { experienciaDias: MSG_EXPERIENCIA }),
+      ...(foraDaExperiencia(c.experienciaProrrogacaoDias) && { experienciaProrrogacaoDias: MSG_EXPERIENCIA }),
+    })) return;
     setSalvando(true);
     try {
       const res = await fetch("/api/admissoes/config", {
@@ -90,14 +97,15 @@ export function AdmissaoConfigClient() {
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar. Tente de novo."); return; }
       setCfg(d);
       toast("Configuração da admissão salva.");
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
-    <div className="space-y-6" data-config-admissao>
+    <ErrosDoFormulario valor={erros}>
+    <div ref={erros.ref} className="space-y-6" data-config-admissao>
       {/* Documentos pedidos */}
       <section className="space-y-3">
         <h3 className="text-base font-semibold text-ink flex items-center gap-1.5">
@@ -105,14 +113,17 @@ export function AdmissaoConfigClient() {
           <Dica rotulo="Documentos" texto="O colaborador só conclui o preenchimento depois de mandar todos os marcados como obrigatórios. Os opcionais aparecem na lista, sem travar." />
         </h3>
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg">
+          {c.documentos.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-muted" data-sem-documentos>Nenhum documento pedido.</li>}
           {c.documentos.map((d, i) => (
             <li key={d.id} className="flex items-center gap-3 px-3 py-2.5" data-doc-config={d.id}>
+              <FormField label={`Nome do documento ${i + 1}`} name={`doc-${d.id}`} rotuloOculto className="flex-1 min-w-0 gap-0">
               <input
                 value={d.rotulo}
                 onChange={(e) => set("documentos", c.documentos.map((x, y) => (y === i ? { ...x, rotulo: e.target.value } : x)))}
                 aria-label={`Nome do documento ${i + 1}`}
-                className="flex-1 min-w-0 bg-transparent text-sm text-ink border-0 focus:outline-none focus:ring-0 px-0"
+                className="w-full min-w-0 bg-transparent text-sm text-ink border-0 focus:outline-none focus:ring-0 px-0"
               />
+              </FormField>
               <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted shrink-0 cursor-pointer">
                 <input type="checkbox" checked={d.obrigatorio} data-doc-obrigatorio={d.id}
                   onChange={(e) => set("documentos", c.documentos.map((x, y) => (y === i ? { ...x, obrigatorio: e.target.checked } : x)))}
@@ -169,15 +180,15 @@ export function AdmissaoConfigClient() {
       <section className="space-y-3">
         <h3 className="text-base font-semibold text-ink">Prazos</h3>
         <FormGrid cols={3}>
-          <FormField label="Validade do link (dias)" required error={!validadeOk ? MSG_VALIDADE : undefined}>
+          <FormField label="Validade do link (dias)" name="validadeDias" required>
             <Input type="number" min={VALIDADE_MIN} max={VALIDADE_MAX} value={c.validadeDias}
               onChange={(e) => set("validadeDias", Number(e.target.value))} data-validade-dias />
           </FormField>
-          <FormField label="Experiência (dias)" dica="Vai para o contrato em {{experienciaDias}}. Zero = sem período de experiência.">
+          <FormField label="Experiência (dias)" name="experienciaDias" dica="Vai para o contrato em {{experienciaDias}}. Zero = sem período de experiência.">
             <Input type="number" min={0} max={EXPERIENCIA_MAX} value={c.experienciaDias}
               onChange={(e) => set("experienciaDias", Number(e.target.value))} data-experiencia-dias />
           </FormField>
-          <FormField label="Prorrogação (dias)" dica="O segundo período, em {{experienciaProrrogacaoDias}} — o clássico 45 + 45.">
+          <FormField label="Prorrogação (dias)" name="experienciaProrrogacaoDias" dica="O segundo período, em {{experienciaProrrogacaoDias}} — o clássico 45 + 45.">
             <Input type="number" min={0} max={EXPERIENCIA_MAX} value={c.experienciaProrrogacaoDias}
               onChange={(e) => set("experienciaProrrogacaoDias", Number(e.target.value))} data-experiencia-prorrogacao />
           </FormField>
@@ -196,17 +207,14 @@ export function AdmissaoConfigClient() {
         </FormField>
       </section>
 
-      {erro && (
-        <p className="flex items-start gap-1.5 text-sm text-atrasado-texto" data-config-erro>
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {erro}
-        </p>
-      )}
+      <ResumoDeErros />
 
       <div className="flex justify-end">
-        <Button type="button" onClick={salvar} loading={salvando} disabled={!validadeOk} data-salvar-config>
+        <Button type="button" onClick={salvar} loading={salvando} data-salvar-config>
           Salvar
         </Button>
       </div>
     </div>
+    </ErrosDoFormulario>
   );
 }

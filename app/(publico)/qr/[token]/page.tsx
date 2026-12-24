@@ -45,6 +45,16 @@ function linkWhatsapp(v: string | null | undefined): string | null {
 }
 const dataBR = (d: Date | string | null | undefined) => formatarData(d); // dia de Brasília
 
+/** A empresa na página sem equipamento: o logo e, sempre, o nome (é o título da página) */
+function EmpresaDaEtiqueta({ nome, logo }: { nome: string; logo: string | null }) {
+  return (
+    <>
+      {logo && <img src={logo} alt="" className="h-14 object-contain mb-3" />}
+      <h1 className="text-xl font-bold text-ink mb-4">{nome}</h1>
+    </>
+  );
+}
+
 export default async function QrPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
@@ -89,24 +99,20 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   if (!cfg.paginaPublicaAtiva) {
     const wpp = linkWhatsapp(contato.whatsapp);
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        {branding.logo ? (
-          <img src={branding.logo} alt={branding.empresaNome} className="h-14 object-contain mb-4" />
-        ) : (
-          <h1 className="text-xl font-bold text-ink mb-4">{branding.empresaNome}</h1>
-        )}
+      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />
         <p className="text-ink-muted">Acesso restrito.</p>
         {linkEquipe && (
-          <a href={linkEquipe} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary-500 text-white px-4 py-2.5 text-sm font-medium">
+          <a href={linkEquipe} className="mt-4 inline-flex items-center min-h-[44px] gap-2 rounded-lg bg-primary-500 text-white px-4 text-sm font-medium">
             Abrir histórico completo no sistema
           </a>
         )}
         {wpp && (
-          <a href={wpp} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-surface-border text-ink hover:bg-surface-page px-4 py-2.5 text-sm font-medium">
+          <a href={wpp} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-surface-border text-ink hover:bg-surface-page min-h-[44px] px-4 text-sm font-medium">
             Entre em contato pelo WhatsApp
           </a>
         )}
-      </div>
+      </main>
     );
   }
 
@@ -115,10 +121,10 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   // ── QR ainda não vinculado a um equipamento ──
   if (!equip) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        {branding.logo ? <img src={branding.logo} alt={branding.empresaNome} className="h-14 object-contain mb-4" /> : <h1 className="text-xl font-bold text-ink mb-4">{branding.empresaNome}</h1>}
+      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <EmpresaDaEtiqueta nome={branding.empresaNome} logo={branding.logo} />
         <p className="text-ink-muted">Este QR Code ({qrcode.codigo}) ainda não foi vinculado a um equipamento.</p>
-      </div>
+      </main>
     );
   }
 

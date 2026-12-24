@@ -1,6 +1,5 @@
 "use client";
 
-import { ShoppingCart } from "lucide-react";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
   AJUDA_COMPRAS, DICA_DATA_COMPRA, SUB_COMPRAS, TITULO_COMPRAS, URL_COMPRAS, hrefCompras, seriesCompras, type ComprasPorCategoria,
@@ -32,7 +31,7 @@ export function ComprasView(p: ComprasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-compras>
-      <CabecalhoRelatorio id="compras-categorias" icone={<ShoppingCart className="w-5 h-5 text-ink-muted" />} titulo={TITULO_COMPRAS} sub={SUB_COMPRAS} />
+      <CabecalhoRelatorio id="compras-categorias" titulo={TITULO_COMPRAS} sub={SUB_COMPRAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao="categorias" navegar={navegar} />

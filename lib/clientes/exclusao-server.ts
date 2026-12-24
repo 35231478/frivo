@@ -9,6 +9,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { esquecerAnexosExcluidos } from "@/lib/anexos-excluidos-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
@@ -97,7 +98,7 @@ export type ResultadoExclusao = { ok: true; nome: string } | { ok: false; status
 
 /**
  * Exclui de vez o cliente sem histórico: numa transação, confere de novo, apaga os locais (e as ligações dos contatos
- * com eles), os contatos, os anexos e o cliente; o fornecedor ligado só se desliga.
+ * com eles), os contatos, os anexos (também os excluídos que ainda voltariam) e o cliente; o fornecedor ligado só se desliga.
  */
 export async function excluirCliente(empresaId: string, id: string): Promise<ResultadoExclusao> {
   return prisma.$transaction(async (tx) => {
@@ -107,6 +108,8 @@ export async function excluirCliente(empresaId: string, id: string): Promise<Res
     if (historico?.length) {
       return { ok: false as const, status: 409 as const, historico, erro: `Este cliente tem histórico (${historico.join(", ")}): use Inativar.` };
     }
+    const locais = await tx.unidade.findMany({ where: { clienteId: id, empresaId }, select: { id: true } });
+    await esquecerAnexosExcluidos(tx, empresaId, [{ origem: "CLIENTE", ids: [id] }, { origem: "UNIDADE", ids: locais.map((l) => l.id) }]);
     await tx.unidade.deleteMany({ where: { clienteId: id, empresaId } });
     await tx.contatoCliente.deleteMany({ where: { clienteId: id, empresaId } });
     await tx.anexoCliente.deleteMany({ where: { clienteId: id, empresaId } });
@@ -135,6 +138,7 @@ export async function excluirFornecedorAvulso(empresaId: string, id: string): Pr
     if (historico.length) {
       return { ok: false as const, status: 409 as const, historico, erro: `Este fornecedor tem histórico (${historico.join(", ")}): use Inativar.` };
     }
+    await esquecerAnexosExcluidos(tx, empresaId, [{ origem: "FORNECEDOR", ids: [id] }]);
     await tx.fornecedor.delete({ where: { id } });
     return { ok: true as const, nome: f.nome };
   });

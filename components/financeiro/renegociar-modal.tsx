@@ -56,7 +56,8 @@ function CampoTotal({ total, onChange, desabilitado }: { total: number; onChange
   const [v, setV] = useState<number | null>(total);
   useEffect(() => { setV(total); }, [total]);
   const valer = () => { if (v && v > 0 && v !== total) onChange(v); else setV(total); };
-  return <InputDinheiro valor={v} onChange={setV} onBlur={valer} onKeyDown={(e) => { if (e.key === "Enter") valer(); }} disabled={desabilitado} aria-label="Total renegociado" data-total-renegociado />;
+  // O Enter aplica o total e fica no passo: sem o preventDefault, a tela o usaria para Continuar (e o Ctrl+Enter segue)
+  return <InputDinheiro valor={v} onChange={setV} onBlur={valer} onKeyDown={(e) => { if (e.key !== "Enter") return; valer(); if (!e.ctrlKey && !e.metaKey) e.preventDefault(); }} disabled={desabilitado} aria-label="Total renegociado" data-total-renegociado />;
 }
 
 const textoCancelarBoletos = (numeros: string[]) =>
