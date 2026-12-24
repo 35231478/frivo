@@ -167,7 +167,7 @@ export const recebidaEmParte = (c: ContaSaldo) => saldoDaConta(c) > 0 && Number(
 export function motivoValorRecebimento(c: ContaSaldo, valor: number): string | null {
   if (!(cent(valor) > 0)) return "Informe um valor maior que zero.";
   const saldo = saldoDaConta(c);
-  if (cent(valor) > cent(saldo)) return `O valor passa do que falta receber (${brl(saldo)}).`;
+  if (cent(valor) > cent(saldo)) return `O valor passa do que falta receber (${brl(saldo)}). Lance a sobra em Juros ou em uma nova receita.`;
   return null;
 }
 
