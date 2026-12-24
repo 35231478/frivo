@@ -167,6 +167,50 @@ describe("Informar recebimento: total ou parcial", () => {
     expect(avisos.toast).toHaveBeenCalledWith(expect.stringMatching(/^Recebimento parcial de R\$\s?250,00 em CR-2026-0042\. Falta R\$\s?350,00\.$/), "sucesso");
   });
 
+  describe("com boleto valendo no banco", () => {
+    const abrirCom = async () => { await menu({ boletoStatus: "EMITIDO" }); await clicar(itemMenu("receber")); };
+    const ordem = () => chamadas.filter((c) => c.metodo !== "GET").map((c) => `${c.metodo} ${c.url}`);
+
+    it("avisa, e cancela o boleto antes de lançar o recebimento", async () => {
+      respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 200, corpo: { ok: true, boletoStatus: "CANCELADO" } };
+      await abrirCom();
+      expect(txt($("[data-boleto-ao-receber]"))).toContain("Esta conta tem boleto emitido no banco. Sem cancelar, o cliente ainda consegue pagar o boleto.");
+      expect($<HTMLInputElement>("[data-cancelar-boleto-antes]")!.checked).toBe(true);
+      await clicar($("[data-confirmar-informar]"));
+      expect(ordem()).toEqual(["DELETE /api/contas-receber/cr1/boleto", "POST /api/contas-receber/cr1/recebimentos"]);
+    });
+
+    it("o banco diz que já foi pago: nada é lançado de novo", async () => {
+      respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 409, corpo: { erro: "O banco informa que este boleto já foi pago. A conta foi baixada." } };
+      await abrirCom();
+      await clicar($("[data-confirmar-informar]"));
+      expect(ordem()).toEqual(["DELETE /api/contas-receber/cr1/boleto"]);
+      expect(avisos.toast).toHaveBeenCalledWith("O banco informa que este boleto já foi pago. A conta foi baixada.", "info", undefined, 9000);
+    });
+
+    it("o banco não cancelou: nada é lançado e o motivo fica na tela; desmarcada, lança sem mexer no boleto", async () => {
+      respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 502, corpo: { erro: "O banco não respondeu." } };
+      await abrirCom();
+      await clicar($("[data-confirmar-informar]"));
+      expect(ordem()).toEqual(["DELETE /api/contas-receber/cr1/boleto"]);
+      expect(txt($("[data-erro-informar]"))).toBe("O boleto não foi cancelado e nada foi lançado. O banco não respondeu.");
+      chamadas.length = 0;
+      await clicar($("[data-cancelar-boleto-antes]"));
+      await clicar($("[data-confirmar-informar]"));
+      expect(ordem()).toEqual(["POST /api/contas-receber/cr1/recebimentos"]);
+    });
+
+    it("sem boleto valendo, ou recebimento parcial (travado pelo boleto): sem a caixinha", async () => {
+      await menu({ boletoStatus: "CANCELADO" });
+      await clicar(itemMenu("receber"));
+      expect($("[data-boleto-ao-receber]")).toBeNull();
+      await abrirCom();
+      await digitar($("[data-valor-informar]"), "100");
+      expect($("[data-boleto-ao-receber]")).toBeNull();
+      expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
+    });
+  });
+
   it("pergunta 7: conta bancária obrigatória; a conta sem conta vem com a padrão da empresa; sem nenhuma, nada vai ao servidor", async () => {
     await menu({ contaBancariaId: null, contaPadraoId: "cbPadrao" });
     await clicar(itemMenu("receber"));
