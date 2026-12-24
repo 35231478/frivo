@@ -36,12 +36,16 @@ export function execucaoDoContrato(c: Repeticao & {
   const encerrado = ENCERRADOS.includes(c.status);
   const porMes = new Map(c.parcelas.map((p) => [`${p.ano}-${p.mes}`, p]));
   let contratado = 0, faturado = 0, glosa = 0, retido = 0, faturadas = 0, total = 0;
-  const somarFaturada = (p: ParcelaDaExecucao) => {
+  const partesDaFatura = (p: ParcelaDaExecucao) => {
     // A conta guarda o que entra (sem as retenções); a proporção dela na fatura traz o bruto desta parcela
     const base = p.fatura ? p.fatura.liquido - p.fatura.retencoes : 0;
     const parte = p.fatura && base > 0 ? p.valor / base : 1;
     const bruto = p.fatura ? r2(p.fatura.liquido * parte) : p.valor;
     const cortado = p.fatura && parte > 0.999 ? r2(Math.max(0, p.fatura.desconto - c.descontoMensal)) : 0;
+    return { parte, bruto, cortado };
+  };
+  const somarFaturada = (p: ParcelaDaExecucao) => {
+    const { parte, bruto, cortado } = partesDaFatura(p);
     faturado += bruto; glosa += cortado; retido += p.fatura ? r2(p.fatura.retencoes * parte) : 0; contratado += bruto + cortado; faturadas++;
   };
   const vistas = new Set<string>();
@@ -50,6 +54,8 @@ export function execucaoDoContrato(c: Repeticao & {
     const k = `${ano}-${mes}`, p = porMes.get(k);
     vistas.add(k); total++;
     if (p && p.status !== "PREVISTO" && p.status !== "CANCELADO") somarFaturada(p);
+    // Fatura aprovada e ainda sem nota (a conta segue prevista): a glosa e a retenção não diminuem o que foi contratado
+    else if (p?.fatura && p.status === "PREVISTO" && !encerrado) { const { bruto, cortado } = partesDaFatura(p); contratado += bruto + cortado; }
     // No encerrado, a última parcela pode ter ficado só com o proporcional: o contratado do mês é o valor cheio
     else contratado += p ? (encerrado ? Math.max(p.valor, c.valorMensal) : p.status === "CANCELADO" ? c.valorMensal : p.valor) : c.valorMensal;
   }

@@ -181,6 +181,17 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect([digitado.status, Object.keys(digitado.json.campos)]).toEqual([409, ["numero"]]);
   });
 
+  it("dois salvando no mesmo instante com o mesmo número: um grava, o outro recebe o aviso no campo (nunca erro 500 nem dois contratos)", async () => {
+    como();
+    const antes = await prisma.contrato.count();
+    const r = await Promise.all([1, 2, 3].map(() => criarContrato(corpo({ numero: "CT-2098-0001", valorMensal: 777 }))));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409, 409]);
+    for (const x of r.filter((y) => y.status === 409)) expect(Object.keys(x.json.campos)).toEqual(["numero"]);
+    expect(await prisma.contrato.count()).toBe(antes + 1);
+    // Salvar de novo com o número sugerido pela tela: grava com o próximo
+    expect((await criarContrato(corpo({ numero: "CT-2098-0001", numeroAutomatico: true, valorMensal: 777 }))).status).toBe(201);
+  });
+
   it("o vendedor escolhido na criação: pede Trocar vendedor e uma pessoa ativa da empresa", async () => {
     como();
     const r = await criarContrato(corpo({ vendedorId: "uV" }));

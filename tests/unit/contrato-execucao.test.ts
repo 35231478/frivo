@@ -26,6 +26,11 @@ describe("execucaoDoContrato", () => {
     expect(e).toMatchObject({ contratado: 12000, faturado: 900, glosa: 100, retido: 200, recebido: 700, saldo: 11100, percentual: 7.5 });
   });
 
+  it("fatura aprovada e ainda sem nota (a conta segue prevista): a glosa e a retenção não diminuem o contratado", () => {
+    const e = execucaoDoContrato({ ...base, parcelas: [faturada(1, 900, 200, 100, "PREVISTO"), ...meses(2, 12, 1000)] });
+    expect(e).toMatchObject({ contratado: 12000, faturado: 0, glosa: 0, retido: 0, saldo: 12000, parcelas: { faturadas: 0, total: 12 } });
+  });
+
   it("o desconto do próprio contrato não conta como glosa", () => {
     expect(execucaoDoContrato({ ...base, descontoMensal: 50, parcelas: [faturada(1, 1000, 0, 50), ...meses(2, 12, 1000)] })).toMatchObject({ glosa: 0, faturado: 1000 });
   });
