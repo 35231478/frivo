@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { usuarioVePrecoDeVenda } from "@/lib/estoque/custo-acesso";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { exigirCadastro } from "@/lib/cadastros/rotas";
 import { reajustarTabela, ultimoReajuste } from "@/lib/precos/reajuste-tabela-server";
@@ -16,6 +17,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const g = await exigirCadastro(CADASTROS["tabelas-preco"], "listar");
   if ("resposta" in g) return g.resposta;
+  if (!usuarioVePrecoDeVenda(g.sessao.user)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   return NextResponse.json({ ultimo: await ultimoReajuste(g.sessao.user.empresaId, id) });
 }
 
