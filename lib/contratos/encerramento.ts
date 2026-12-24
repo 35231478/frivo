@@ -8,6 +8,7 @@
  */
 import { round2 as r2 } from "@/lib/arredondar";
 import { formatarMoeda } from "@/lib/utils";
+import { chaveCategoria, compararCodigo } from "@/lib/financeiro/plano-categorias";
 
 export type TipoMulta = "PERCENTUAL" | "VALOR";
 
@@ -37,6 +38,8 @@ export interface SugestaoMulta {
   conta: string;
   /** O vencimento sugerido (AAAA-MM-DD) */
   vencimento: string;
+  /** Em que categoria a multa entra, quando não é a "Multas recebidas" (avisoDaCategoriaDaMulta) */
+  aviso?: string;
 }
 
 export interface SugestaoEncerramento {
@@ -77,6 +80,35 @@ export function contaDaMulta(s: Pick<SugestaoMulta, "tipo" | "taxa" | "base" | "
   if (s.tipo === "VALOR") return `Valor fixo da multa de rescisão do contrato: ${formatarMoeda(s.valor)}`;
   const qtd = s.cobrancas === 1 ? "1 cobrança que sai" : `${s.cobrancas} cobranças que saem`;
   return `${pct(s.taxa)} de ${formatarMoeda(s.base)} (${qtd}) = ${formatarMoeda(s.valor)}`;
+}
+
+/** A categoria em que toda multa recebida entra (Configurações › Categorias padrão) */
+export const CATEGORIA_DA_MULTA = "Multas recebidas";
+/** Sem ela, nesta ordem: outra de multa, a de outras receitas, a de juros e a de receitas a identificar */
+const NO_LUGAR_DA_MULTA = ["outras receitas", "juros recebidos", "receitas a identificar"];
+export interface CategoriaDeReceita { id: string; nome: string; tipo?: string | null; codigo?: string | null }
+
+/**
+ * A categoria da multa de rescisão entre as de receita ativas da empresa: "Multas recebidas" ou, sem ela, uma que exista
+ * (a parecida; a do contrato; a primeira de receita do plano), para a multa nunca entrar sem categoria. `propria`: é a
+ * "Multas recebidas". null = a empresa não tem nenhuma categoria de receita.
+ */
+export function escolherCategoriaDaMulta(cats: readonly CategoriaDeReceita[], doContrato?: string | null): { id: string; nome: string; propria: boolean } | null {
+  const nome = (c: CategoriaDeReceita) => chaveCategoria(c.nome);
+  const propria = cats.find((c) => nome(c) === chaveCategoria(CATEGORIA_DA_MULTA));
+  if (propria) return { id: propria.id, nome: propria.nome, propria: true };
+  const noPlano = [...cats].sort((a, b) => Number(b.tipo === "RECEITA") - Number(a.tipo === "RECEITA") || compararCodigo(a.codigo, b.codigo) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const receitas = noPlano.filter((c) => c.tipo === "RECEITA");
+  const c = receitas.find((x) => /\bmultas?\b/.test(nome(x)))
+    ?? NO_LUGAR_DA_MULTA.map((n) => receitas.find((x) => nome(x) === chaveCategoria(n))).find(Boolean)
+    ?? noPlano.find((x) => x.id === doContrato) ?? receitas[0];
+  return c ? { id: c.id, nome: c.nome, propria: false } : null;
+}
+
+/** O que a janela do Encerrar diz quando a multa não vai para "Multas recebidas"; null = vai */
+export function avisoDaCategoriaDaMulta(c: { nome: string; propria: boolean } | null): string | null {
+  if (c?.propria) return null;
+  return c ? `Sem a categoria “${CATEGORIA_DA_MULTA}”, a multa entra em “${c.nome}”.` : "A empresa não tem categoria de receita: a multa entra sem categoria.";
 }
 
 /** O valor que a pessoa confirmou: número com até 2 casas, maior que zero; senão null (nada é lançado) */

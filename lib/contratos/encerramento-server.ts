@@ -6,11 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { previsoesQueFicamDoContrato, previsoesQueSaemDoContrato } from "@/lib/financeiro-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
-import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import {
-  contaDaMulta, contaDoProporcional, diasNoMes, multaCadastrada, proporcionalDosDias, valorDaMulta,
+  avisoDaCategoriaDaMulta, contaDaMulta, contaDoProporcional, diasNoMes, escolherCategoriaDaMulta, multaCadastrada, proporcionalDosDias, valorDaMulta,
   type SugestaoEncerramento,
 } from "@/lib/contratos/encerramento";
 import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
@@ -22,7 +21,7 @@ const chave = (ano: number, mes0: number, dia: number) => new Date(Date.UTC(ano,
 
 /** O que o Encerrar sugere AGORA para o contrato (nada é gravado) */
 export async function sugestaoDoEncerramento(contratoId: string, agora = new Date()): Promise<SugestaoEncerramento> {
-  const c = await prisma.contrato.findUnique({ where: { id: contratoId }, select: { multaRescisaoTipo: true, multaRescisao: true } });
+  const c = await prisma.contrato.findUnique({ where: { id: contratoId }, select: { empresaId: true, categoriaId: true, multaRescisaoTipo: true, multaRescisao: true } });
   if (!c) return { proporcional: null, multa: null };
   const hoje = partesBR(agora);
   const ano = hoje.ano, mes = hoje.mes + 1;
@@ -51,7 +50,8 @@ export async function sugestaoDoEncerramento(contratoId: string, agora = new Dat
     const valor = valorDaMulta(cad.tipo, cad.taxa, base);
     if (valor > 0) {
       const m = { tipo: cad.tipo, taxa: cad.taxa, base, cobrancas: saem._count._all, valor };
-      multa = { ...m, conta: contaDaMulta(m), vencimento: chave(hoje.ano, hoje.mes, hoje.dia + DIAS_VENCIMENTO_MULTA) };
+      const aviso = avisoDaCategoriaDaMulta(await categoriaDaMulta(c.empresaId, c.categoriaId));
+      multa = { ...m, conta: contaDaMulta(m), vencimento: chave(hoje.ano, hoje.mes, hoje.dia + DIAS_VENCIMENTO_MULTA), ...(aviso && { aviso }) };
     }
   }
   return { proporcional, multa };
@@ -86,14 +86,14 @@ async function aplicarProporcionalSemTrava(o: { empresaId: string; contratoId: s
   return true;
 }
 
-/** A categoria da multa: a padrão de "Multas recebidas" da empresa ou, sem ela, a categoria de receita com esse nome */
-async function categoriaDaMulta(empresaId: string): Promise<{ id: string; nome: string } | null> {
+/** A categoria da multa: a padrão de "Multas recebidas" da empresa ou, sem ela, a de escolherCategoriaDaMulta */
+async function categoriaDaMulta(empresaId: string, doContrato: string | null): Promise<{ id: string; nome: string; propria: boolean } | null> {
   const id = await categoriaPadraoId(prisma, empresaId, "MULTAS_RECEBIDAS");
-  if (id) return prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { id: true, nome: true } });
-  const cats = await prisma.categoriaFinanceira.findMany({
-    where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: null }, { tipo: "RECEITA" }] }, select: { id: true, nome: true },
-  });
-  return cats.find((c) => chaveCategoria(c.nome) === chaveCategoria("Multas recebidas")) ?? null;
+  const padrao = id ? await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { id: true, nome: true } }) : null;
+  if (padrao) return { ...padrao, propria: true };
+  return escolherCategoriaDaMulta(await prisma.categoriaFinanceira.findMany({
+    where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: null }, { tipo: "RECEITA" }] }, select: { id: true, nome: true, tipo: true, codigo: true },
+  }), doContrato);
 }
 
 /** A multa que a pessoa confirmou, DEPOIS de encerrar: uma conta a receber avulsa do cliente, competência no dia */
@@ -105,16 +105,16 @@ async function lancarMultaDeRescisaoSemTrava(o: { empresaId: string; contratoId:
   const ct = await prisma.contrato.findFirst({
     where: { id: o.contratoId, empresaId: o.empresaId },
     select: {
-      numero: true, clienteId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true,
+      numero: true, clienteId: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true,
       cliente: { select: { cpfCnpj: true } }, contaBancaria: { select: { nome: true, ativo: true } },
     },
   });
   if (!ct) throw new ErroEncerramento("Contrato não encontrado. Atualize a página.");
   const hoje = partesBR(o.agora ?? new Date());
-  const cat = await categoriaDaMulta(o.empresaId);
+  const cat = await categoriaDaMulta(o.empresaId, ct.categoriaId), aviso = avisoDaCategoriaDaMulta(cat);
   const conta = ct.contaBancaria?.ativo ? ct.contaBancariaId : null;
   return prisma.$transaction((tx) => criarReceita(tx, {
-    empresaId: o.empresaId, usuarioId: o.usuarioId, detalhe: `Multa de rescisão confirmada ao encerrar o contrato ${ct.numero}`,
+    empresaId: o.empresaId, usuarioId: o.usuarioId, detalhe: `Multa de rescisão confirmada ao encerrar o contrato ${ct.numero}${aviso ? `. ${aviso}` : ""}`,
     entrada: {
       clienteId: ct.clienteId, clienteCnpj: ct.cliente.cpfCnpj, descricao: `Multa de rescisão do contrato ${ct.numero}`, valor: o.valor,
       dataVencimento: new Date(`${o.vencimento}T00:00:00Z`), dataCompetencia: new Date(`${chave(hoje.ano, hoje.mes, hoje.dia)}T00:00:00Z`),

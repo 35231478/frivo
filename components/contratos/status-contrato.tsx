@@ -200,6 +200,7 @@ function CobrarAoEncerrarCampos({ sugestao, valor, onChange }: { sugestao: Suges
                 Vencimento
                 <InputData value={valor.vencMulta} onChange={(v) => onChange({ ...valor, vencMulta: v })} aria-label="Vencimento da multa" className="w-36" />
               </div>
+              {m.aviso && <p className="basis-full text-xs text-atencao-texto" data-aviso-categoria-multa>{m.aviso}</p>}
             </div>
           )}
         </div>
