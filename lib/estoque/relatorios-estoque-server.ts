@@ -60,7 +60,7 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     soTransferencias ? 0 : prisma.movimentacaoEstoque.count({ where }),
     o.exportar && soTransferencias ? [] : prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { tipo: true, quantidade: true, custoUnitario: true } }),
     // A transferência não tem origem: com o filtro de origem, ela sai
-    origem ? [] : transferenciasDoEstoque(empresaId, { gte: periodo.gte, lt: periodo.lt }),
+    origem ? [] : transferenciasDoEstoque(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }),
   ]);
   const transferencias = tipo && !soTransferencias ? [] : doPeriodo;
   const total = totalMovs + transferencias.length;
