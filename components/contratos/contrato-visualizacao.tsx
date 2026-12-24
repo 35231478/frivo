@@ -248,7 +248,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           <span className="hidden sm:block"><SairDaTela rotulo="Voltar" /></span>
           <div className="ml-auto flex items-center justify-end gap-2">
             <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
-              podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} />
+              podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} fimParaRenovar={p.renovacao?.fimAtual ?? null} />
             {p.podeEditar && (
               <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} repeticao={c} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
             )}
