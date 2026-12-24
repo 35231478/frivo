@@ -86,6 +86,8 @@ export const CLIENTE = {
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
       cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
+      // Licitação pela Lei 14.133: o comprador é órgão público (retenção e campos do contrato público)
+      ...(v.orgaoPublico === "SIM" ? { orgaoPublico: true } : {}),
       telefone: v.telefone || undefined,
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,

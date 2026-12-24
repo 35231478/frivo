@@ -24,7 +24,7 @@ import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
-import type { ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
+import { porCobranca, type ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -183,6 +183,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
+  const [totalDividido, setTotalDividido] = useState(false);
   const modelo = isEditing || doOrcamento || daLicitacao ? null : modeloProp ?? null;
   const base = initialData ?? modelo ?? undefined;
   // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
@@ -682,6 +683,26 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         tabela={tabelaDoCliente} tabelaDoClienteId={tabelaDoClienteId}
         erroDesconto={erros.erroDe("desconto")}
       />
+      {/* A planilha do edital não tem serviço do catálogo, e sem ele a nota não sai: um serviço só, para todas as linhas */}
+      {daLicitacao && itens.length > 0 && catalogo.length > 0 && (
+        <div className="mt-4 max-w-md" data-servico-da-licitacao>
+          <FormField label="Serviço da nota" dica="Vale para todas as linhas: o código fiscal e as retenções da nota vêm dele.">
+            <Select value={servicoIdVal ?? ""} placeholder="Escolha o serviço" aria-label="Serviço da nota"
+              onChange={(e) => { const sv = e.target.value || null; setItens(itens.map((it) => ({ ...it, catalogoId: sv }))); }}>
+              {catalogo.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
+            </Select>
+          </FormField>
+        </div>
+      )}
+      {/* As quantidades totais do edital cobrariam o valor da ata inteira em todo mês */}
+      {daLicitacao && !daLicitacao.porMes && !totalDividido && itens.length > 0 && cobrancasNaVigencia != null && cobrancasNaVigencia > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-total-da-licitacao>
+          <span>Quantidades do edital: são de todas as {cobrancasNaVigencia} cobranças?</span>
+          <button type="button" className="btn-secondary" data-dividir-total onClick={() => { setItens(porCobranca(itens, cobrancasNaVigencia)); setTotalDividido(true); }}>
+            Dividir em {cobrancasNaVigencia} cobranças
+          </button>
+        </div>
+      )}
       {!!naVenda?.produtos && (
         <p className="mt-3 text-xs text-atencao-texto" data-produtos-fora>
           O contrato cobra serviços: {naVenda.produtos === 1 ? "o produto digitado não entra" : `os ${naVenda.produtos} produtos digitados não entram`}.
@@ -727,7 +748,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
       Preenchido com a licitação <strong className="font-mono">{daLicitacao.numeroLicitacao}</strong>
       {daLicitacao.porMes ? ` (quantidades por mês, ${daLicitacao.meses} meses de ata)` : ""}.{" "}
-      {!daLicitacao.porMes ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
+      {!daLicitacao.porMes && !totalDividido ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
       {!daLicitacao.precoFinal ? "Preços da proposta: o valor final ainda não foi repartido. " : ""}
       Confira antes de salvar.
     </p>
