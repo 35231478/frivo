@@ -770,6 +770,9 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   border-top: 1px solid theme("colors.surface.border");
   background: #fff;
 }
+/* Contas a receber e a pagar: antes do título vêm o estilo e o cabeçalho da impressão, invisíveis na tela, e o espaço entre
+   os blocos descia o título 12 px em relação às outras listas */
+@media screen { [data-topo-lista] { margin-top: 0 !important; } }
 /* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
 [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
 /* O Safari do iOS 17 e anteriores só aplica o desfoque com o prefixo, que o autoprefixer não gera para o
