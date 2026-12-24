@@ -351,7 +351,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                       <span className="ml-1.5 text-xs text-ink-muted">{reais(l.estorno.valorCentavos)} em {dataBR(l.estorno.data)}</span>
                     </div>
                   )}
-                  {!l.cancelada && l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
+                  {l.testeAcabou && l.testeAte && <div className="text-xs text-ink-muted mt-0.5" data-teste-acabou>teste acabou em {dataBR(l.testeAte)}</div>}
+                  {!l.cancelada && !l.testeAcabou && l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
                 </div>
                 <div className="row-start-3 md:row-start-auto text-ink min-w-0">
                   <span className="md:hidden text-xs text-ink-muted">Plano: </span>{l.planoNome ?? "—"}
