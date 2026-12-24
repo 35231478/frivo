@@ -50,6 +50,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { comNovoValor, type Acrescimos } from "@/lib/contratos/acrescimos";
+import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
@@ -160,6 +162,8 @@ interface ContratoFormProps {
   categoriaPadrao?: { nome: string } | null;
   /** D2 (como no CA): a próxima parcela prevista do contrato Ativo (null = nenhuma: o valor novo vale só para o contrato) */
   proximaParcela?: ProximaParcela | null;
+  /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto de 25%). null/ausente = particular */
+  acrescimos?: Acrescimos | null;
 }
 
 /**
@@ -170,7 +174,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -711,6 +715,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         <p className="mt-3 text-xs text-atencao-texto" data-produtos-fora>
           O contrato cobra serviços: {naVenda.produtos === 1 ? "o produto digitado não entra" : `os ${naVenda.produtos} produtos digitados não entram`}.
         </p>
+      )}
+      {/* "Só a próxima cobrança" não muda o contrato: não é aditivo */}
+      {acrescimos && aplicar !== "PROXIMA" && valorMensalNum != null && (
+        <div className="mt-3"><AvisoAcrescimo a={comNovoValor(acrescimos, Number(initialData?.valorMensal ?? 0), valorMensalNum)} /></div>
       )}
     </div>
   );

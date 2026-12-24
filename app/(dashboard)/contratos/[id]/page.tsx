@@ -30,6 +30,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
+import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
 import { contratoDaRegra, hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
@@ -163,7 +164,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
-      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
+      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={await acrescimosParaVer(empresaId, contrato)}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
