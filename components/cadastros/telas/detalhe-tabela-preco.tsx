@@ -54,7 +54,7 @@ export function DetalheTabelaPreco({ item, onFechar, onEditar, acoes }: DetalheC
             <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
               <Dado rotulo="Nome">{t.nome}</Dado>
               <Dado rotulo="Situação">{LABEL_SITUACAO_TABELA[situacaoCurtaDaTabela(t, hojeBrasilia())]}</Dado>
-              <Dado rotulo="Início da vigência">{dataBR(t.vigenciaInicio) ?? "Imediato"}</Dado>
+              <Dado rotulo="Data de início">{dataBR(t.vigenciaInicio) ?? "Imediato"}</Dado>
               <Dado rotulo="Término da vigência">{dataBR(t.vigenciaFim) ?? "Indefinido"}</Dado>
               <Dado rotulo="Método de ajuste de preços">{metodoDeAjuste(regra)}</Dado>
               <Dado rotulo="Arredondamento">{LABEL_ARREDONDAMENTO[regra?.arredondar ?? "NENHUM"]}</Dado>

@@ -241,7 +241,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect(await tenta({ tecnicoIds: ["tE2"] })).toEqual([400, "Um ou mais técnicos são inválidos ou estão inativos."]);
     expect(await tenta({ tecnicoIds: ["t4"] })).toEqual([400, "Sem competência neste tipo de OS: Elaine Paz."]);
     expect(await tenta({ tecnicoIds: ["t1"], equipeId: "nao-existe" })).toEqual([400, "Equipe inválida ou inativa."]);
-    expect(await tenta({ tecnicoIds: ["t1"], veiculoId: "vE2" })).toEqual([400, "Veículo inválido."]);
+    expect(await tenta({ tecnicoIds: ["t1"], veiculoId: "vE2" })).toEqual([400, "Veículo inválido. Escolha outro."]);
     expect(await prisma.atividadeOs.count({ where: { ordemServicoId: osId } })).toBe(1);
     expect(await prisma.osPlanoVisitas.count()).toBe(0);
   });
@@ -473,8 +473,8 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect(await erro({ ...P25, inicio: "2026-02-31" })).toEqual([400, "Informe a data de início."]);
     expect(await erro({ ...P25, porDia: 0 })).toEqual([400, "Informe quantos equipamentos por dia."]);
     expect(await erro({ ...P25, porDia: 501 })).toEqual([400, "São no máximo 500 equipamentos por dia."]);
-    expect(await erro({ acao: "APAGAR_TUDO" })).toEqual([400, "Operação inválida."]);
-    expect(await erro(undefined)).toEqual([400, "Operação inválida."]);
+    expect(await erro({ acao: "APAGAR_TUDO" })).toEqual([400, "Operação inválida. Atualize a página e tente de novo."]);
+    expect(await erro(undefined)).toEqual([400, "Operação inválida. Atualize a página e tente de novo."]);
     expect(await prisma.atividadeOs.count({ where: { ordemServicoId: osId } })).toBe(1);
     expect(await prisma.osPlanoVisitas.count()).toBe(0);
   });

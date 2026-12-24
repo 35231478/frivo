@@ -9,6 +9,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { horaBR } from "@/lib/fuso";
 import { textoQuantidade } from "@/lib/tecnico/materiais";
 import type { LinhaEscritorio } from "@/lib/execucao/materiais-campo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 const quando = (iso: string) => `${formatarData(iso)} ${horaBR(iso)}`;
@@ -21,10 +22,12 @@ const lerQtd = (t: string) => { const n = numeroDigitado(t); return n != null &&
  */
 export function MateriaisCampo({ osId, podeCorrigir, onMudou }: { osId: string; podeCorrigir: boolean; onMudou?: () => void }) {
   const [linhas, setLinhas] = useState<LinhaEscritorio[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [editando, setEditando] = useState<LinhaEscritorio | null>(null);
   const carregar = useCallback(async () => {
-    const r = await fetch(`/api/ordens/${osId}/materiais-campo`, { cache: "no-store" });
-    setLinhas(r.ok ? (await r.json()).linhas : []);
+    setFalhou(false);
+    const r = await fetch(`/api/ordens/${osId}/materiais-campo`, { cache: "no-store" }).catch(() => null);
+    if (r?.ok) setLinhas((await r.json()).linhas); else setFalhou(true);
   }, [osId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -33,11 +36,12 @@ export function MateriaisCampo({ osId, podeCorrigir, onMudou }: { osId: string; 
     if (!ok) return;
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "DELETE" });
     const j = await r.json().catch(() => null);
-    if (!r.ok) { toast(j?.erro ?? "Não foi possível estornar.", "erro"); return; }
+    if (!r.ok) { toast(j?.erro ?? "Não foi possível estornar. Tente de novo.", "erro"); return; }
     toast("Material estornado.");
     await carregar(); onMudou?.();
   }
 
+  if (falhou && linhas === null) return <ErroAoCarregar compacto oque="os materiais usados em campo" onTentar={() => void carregar()} />;
   if (linhas === null) return <div className="py-4 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" /></div>;
   if (!linhas.length) return null;
   return (
@@ -80,7 +84,7 @@ function ModalCorrigir({ osId, l, onFechar, onSalvo }: { osId: string; l: LinhaE
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade: n }) });
     const j = await r.json().catch(() => null);
     setSalvando(false);
-    if (!r.ok) { toast(j?.erro ?? "Não foi possível corrigir.", "erro"); return; }
+    if (!r.ok) { toast(j?.erro ?? "Não foi possível corrigir. Tente de novo.", "erro"); return; }
     if (j?.avisos?.length) toast(j.avisos.join(" "), "info"); else toast("Quantidade corrigida.");
     onSalvo();
   }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/avisos";
 import { OpcoesTelaInicial, type OpcaoMostrada } from "@/components/inicio/opcoes-tela-inicial";
 import { CHAVE_PREFERENCIA_INICIO, type ContextoInicio, type PreferenciaInicio } from "@/lib/inicio/tela-inicial";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET/PUT /api/preferencias/inicio devolvem (lib/inicio/servidor › VisaoPreferenciaInicio) */
 interface Visao {
@@ -31,6 +32,7 @@ const URL_PREF = `/api/preferencias/${CHAVE_PREFERENCIA_INICIO}`;
 export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean }) {
   const [visao, setVisao] = useState<Visao | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -40,9 +42,9 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
       if (ehVisao(v)) setVisao(v); else setFalhou(true);
     }).catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
 
-  if (falhou) return <p className="text-sm text-ink-muted" data-tela-inicial-indisponivel>Não foi possível carregar a tela inicial agora. Tente de novo com conexão.</p>;
+  if (falhou) return <ErroAoCarregar compacto oque="a tela inicial" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} data-tela-inicial-indisponivel />;
   if (!visao) return <p className="text-sm text-ink-muted" data-tela-inicial-carregando>Carregando…</p>;
 
   const atual = visao.valor[visao.contexto] ?? PADRAO;
@@ -60,7 +62,7 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
         body: JSON.stringify({ [visao.contexto]: id === PADRAO ? null : id }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial.", "erro"); return; }
+      if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial. Tente de novo.", "erro"); return; }
       setVisao(j);
       toast("Tela inicial salva. Vale a partir da próxima entrada.");
     } catch {

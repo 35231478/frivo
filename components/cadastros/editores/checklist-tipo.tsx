@@ -14,6 +14,7 @@ import { confirmar } from "@/components/ui/avisos";
 import {
   aplicarFaixasSugeridas, ehCalculada, GASES, GRANDEZA, grandezaDoItem, NOME_GAS, type Gas, type Grandeza, type MudancaFaixa,
 } from "@/lib/checklist/faixas";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface ItemTela {
   chave: string; id?: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; respostas?: number;
@@ -76,7 +77,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         const r = await fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist."); return; }
+        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist. Tente de novo."); return; }
         setItens(d.itens.map(daApi));
         setSugestao(Array.isArray(d.sugestao) ? d.sugestao : []);
         setModelos(Array.isArray(d.modelos) ? d.modelos : []);
@@ -129,7 +130,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist." }); return; }
+      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist. Tente de novo." }); return; }
       setItens(d.itens.map(daApi)); setSujo(false);
       if (Array.isArray(d.modelos)) setModelos(d.modelos);
       setMsg({ tipo: "ok", texto: "Checklist salvo. Vale para as próximas respostas das OS." });
@@ -154,10 +155,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
     return (
       <div className="space-y-3">
         {barra}
-        <div className="flex flex-col items-start gap-2 py-4" data-checklist-erro>
-          <p role="alert" className="text-sm text-atrasado-texto">{erroLeitura}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setRecarga((n) => n + 1)} data-tentar-de-novo>Tentar de novo</Button>
-        </div>
+        <ErroAoCarregar oque="o checklist" motivo={erroLeitura} onTentar={() => setRecarga((n) => n + 1)} data-checklist-erro />
         {modal}
       </div>
     );
@@ -360,7 +358,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo."); return null; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo. Tente de novo."); return null; }
       return d as { id?: string };
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }
@@ -389,7 +387,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
         </label>
         <fieldset className="space-y-1.5">
           <legend className="text-sm font-semibold text-ink">Vale para os tipos de OS…</legend>
-          {visiveis.length === 0 && <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p>}
+          {visiveis.length === 0 && <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
             {visiveis.map((t) => (
               <label key={t.id} className={cn("flex items-center gap-2 min-h-[44px] rounded-lg px-2", emOutro.has(t.id) ? "opacity-60 cursor-not-allowed" : "hover:bg-surface-linha cursor-pointer")} data-tipo-os-opcao={t.id}>
@@ -446,10 +444,10 @@ function ModalFaixas({ itens, onFechar, onAplicar }: { itens: ItemTela[]; onFech
     <Modal aberto titulo="Aplicar faixas sugeridas" onFechar={onFechar}>
       <div className="space-y-4" data-modal-faixas>
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">Gás do equipamento
+          <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">Fluido refrigerante
             <Dica rotulo="Faixas sugeridas" texto="Referências em condição nominal: confira com o fabricante e ajuste item a item. Corrente fica sem faixa, porque depende da placa." />
           </p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Gás">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Fluido refrigerante">
             {GASES.map((g) => (
               <button key={g} type="button" role="radio" aria-checked={gas === g} onClick={() => setGas(g)} data-gas={g}
                 className={cn("rounded-full border px-3.5 py-1.5 text-sm font-semibold", gas === g ? "bg-acento text-white border-acento" : "bg-white text-ink border-surface-border")}>

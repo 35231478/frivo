@@ -12,6 +12,6 @@ export async function GET(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const l = await arquivoDaArt(empresaId, id, req.nextUrl.searchParams.get("item"));
-  if (!l) return NextResponse.json({ erro: "Arquivo não encontrado." }, { status: 404 });
+  if (!l) return NextResponse.json({ erro: "Arquivo não encontrado. Atualize a página." }, { status: 404 });
   return respostaDoArquivo(empresaId, l, req.nextUrl.searchParams.get("inline") === "1");
 }

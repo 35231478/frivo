@@ -13,7 +13,8 @@ import { FiltroListaRetornos } from "@/components/retornos/filtro-retornos";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import { LIMITE_LISTA_RETORNOS, resumoRetornos, retornosPrevistos, type LinhaRetornoPrevisto } from "@/lib/retornos/lista-server";
 import { contarRetornosAConfirmar } from "@/lib/retornos/pendencia-server";
-import { LABEL_FILTRO_RETORNOS, ROTULO_PENDENCIA_RETORNO, URL_CONFIRMAR_MANUTENCAO, lerFiltroRetornos } from "@/lib/retornos/regras";
+import { ROTULO_PENDENCIA_RETORNO, URL_CONFIRMAR_MANUTENCAO, lerFiltroRetornos } from "@/lib/retornos/regras";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Retornos previstos" };
 export const dynamic = "force-dynamic";
@@ -87,8 +88,8 @@ export default async function RetornosPrevistosPage({ searchParams }: { searchPa
       <FiltroListaRetornos filtro={filtro} busca={busca} />
 
       {lista.total === 0 ? (
-        <div className="rounded-card border border-surface-border bg-white px-4 py-10 text-center text-sm text-ink-muted" data-lista-vazia>
-          {busca ? `Nenhum retorno encontrado para "${busca}".` : filtro === "todos" ? "Nenhum retorno programado." : `Nenhum retorno em "${LABEL_FILTRO_RETORNOS[filtro]}".`}
+        <div className="card">
+          {busca || filtro !== "todos" ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum retorno previsto." texto="O retorno é combinado na ficha do cliente sem contrato." acao={<Link href="/clientes" className="btn-secondary">Ver clientes</Link>} />}
         </div>
       ) : (
         <TabelaPro

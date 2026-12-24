@@ -8,8 +8,7 @@ import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { BoletoAcoes } from "@/components/portal/boleto-acoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { Wallet, Receipt } from "lucide-react";
-import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { diaCivilPassou } from "@/lib/fuso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
@@ -23,8 +22,9 @@ import { resumoDaFatura } from "@/lib/portal/fatura-portal";
 import { notasDoCliente } from "@/lib/portal/notas-portal-server";
 import { linhasDeNotas } from "@/lib/portal/notas-portal";
 import { NotasFiscaisPortal } from "@/components/portal/notas-fiscais-portal";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Faturas" };
+export const metadata: Metadata = { title: "Portal · Faturas" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalFinanceiro() {
@@ -110,7 +110,7 @@ export default async function PortalFinanceiro() {
       {verBoletos && (
         <PortalSecao titulo="Boletos em aberto" apoio={boletos.length || undefined} corpo="lista" data-boletos-portal>
           {boletos.length === 0 ? (
-            <PortalVazio compacto icone={Wallet} titulo="Nenhum boleto em aberto" />
+            <PrimeiraVez compacto frase="Nenhum boleto em aberto." />
           ) : (
             <div className="divide-y divide-surface-linha">
               {boletos.map((b) => {
@@ -143,7 +143,7 @@ export default async function PortalFinanceiro() {
       {/* Histórico de pagamentos */}
       <PortalSecao titulo="Pagamentos" apoio={pagos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
         {pagos.length === 0 ? (
-          <PortalVazio compacto icone={Receipt} titulo="Nenhum pagamento registrado" />
+          <PrimeiraVez compacto frase="Nenhum pagamento registrado." />
         ) : (
           <div>
             {pagos.map((p) => (

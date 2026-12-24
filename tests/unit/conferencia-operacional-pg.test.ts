@@ -233,11 +233,11 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
 
   it("orçamentos: as parcelas da linha fecham com o total, na planilha e no backup", async () => {
     const ls = await planilha("orcamentos/exportar", "periodo=todos");
-    const [a, b] = ["ORC-1", "ORC-2"].map((c) => ls.find((l) => l.Identificador === c)!);
+    const [a, b] = ["ORC-1", "ORC-2"].map((c) => ls.find((l) => l["Número"] === c)!);
     expect(ls).toHaveLength(2);
     expect(a).toMatchObject({ Nome: "'=2+2", "Serviços": "1000,10", Produtos: "200,05", Despesas: "50,00", Desconto: "100,15", ISS: "45,00", Total: "1195,00", "Criado em": "31/12/2026" });
     expect(b).toMatchObject({ "Serviços": "300,00", Produtos: "50,00", Desconto: "35,00", ISS: "0,00", Total: "315,00" });
-    for (const l of ls) expect(cent(l["Serviços"]) + cent(l.Produtos) + cent(l.Despesas) - cent(l.Desconto) + cent(l.ISS), l.Identificador).toBe(cent(l.Total));
+    for (const l of ls) expect(cent(l["Serviços"]) + cent(l.Produtos) + cent(l.Despesas) - cent(l.Desconto) + cent(l.ISS), l["Número"]).toBe(cent(l.Total));
 
     const bk = (await doBackup("orcamentos", "e1")).find((l) => l.codigo === "ORC-1")!;
     expect(bk).toMatchObject({ total_servicos: "1000,10", total_produtos: "200,05", total_despesas: "50,00", desconto: "100,15", valor_iss: "45,00", total_geral: "1195,00" });
@@ -285,14 +285,14 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
     const ls = await planilha("ordens/export", "periodo=todos");
     expect(ls).toHaveLength((await carregarListaOs("e1", { periodo: "todos" }, AGORA_CONFERENCIA)).total);
     const p2 = await prisma.ordemServico.findUnique({ where: { id: "p2" }, select: { numero: true } });
-    expect(ls.find((l) => l["Número"] === p2.numero)).toMatchObject({ "Data de conclusão": "10/12/2026", Prazo: "10/12/2026" });
+    expect(ls.find((l) => l.Identificador === p2.numero)).toMatchObject({ "Data de conclusão": "10/12/2026", Prazo: "10/12/2026" });
   });
 
   it("nenhuma planilha corta em 5.000 linhas nem repete linha", async () => {
     logar("e3");
     try {
       const chaves: [string, string, string][] = [
-        ["ordens/export", "periodo=todos&sort=status", "Número"], ["atividades/export", "periodo=todos", "Identificador"], ["orcamentos/exportar", "periodo=todos", "Identificador"],
+        ["ordens/export", "periodo=todos&sort=status", "Identificador"], ["atividades/export", "periodo=todos", "Identificador"], ["orcamentos/exportar", "periodo=todos", "Número"],
       ];
       for (const [rota, query, coluna] of chaves) {
         const ls = await planilha(rota, query);

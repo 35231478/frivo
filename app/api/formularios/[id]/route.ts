@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.formularioTemplate.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
 
   // Só os campos do formulário (empresaId e afins do corpo são descartados) e edição parcial
   const parsed = formularioEditarSchema.safeParse(await req.json().catch(() => null));
@@ -103,7 +103,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.formularioTemplate.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.$transaction(async (tx) => {
     await tx.formularioTemplate.update({ where: { id }, data: { ativo: false, arquivadoEm: existente.arquivadoEm ?? new Date() } });

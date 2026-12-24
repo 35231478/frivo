@@ -46,7 +46,7 @@ export interface EscolhaDaCompra { categoriaId?: string | null; gerarFinanceiro?
 /** A categoria que a compra desta nota já traria: a última do fornecedor ou a padrão "Nota de compra" */
 export async function categoriaSugerida(empresaId: string, notaId: string): Promise<{ categoriaId: string | null }> {
   const n = await prisma.notaRecebida.findFirst({ where: { id: notaId, empresaId }, select: { emitenteCnpj: true } });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   const f = await prisma.fornecedor.findFirst({
     where: { empresaId, documento: { in: [n.emitenteCnpj, formatarCpfCnpj(n.emitenteCnpj)] } }, select: { categoriaPadrao: { select: { id: true, ativo: true } } },
   });
@@ -58,7 +58,7 @@ export async function gerarCompra(empresaId: string, notaId: string, usuarioId: 
     where: { id: notaId, empresaId },
     select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagar: { select: { status: true } } },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   if (n.tipo !== "NFE") throw new ErroRecebidas("Só a NF-e vira nota de compra. A NFS-e gera a conta a pagar.", 409);
   const motivo = motivoNaoGerarCompra({
     cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagar && n.contaPagar.status !== "CANCELADO",

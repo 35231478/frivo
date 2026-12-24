@@ -8,13 +8,14 @@ import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 import { IMAGEM_MAX, MSG_IMAGEM, MSG_IMAGEM_GRANDE, rotuloCompetencia, somarMeses } from "@/lib/desempenho/regras";
 import type { PremiacaoNaLista } from "@/lib/desempenho/premiacoes-server";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, SeletorDeMes, type PodeDesempenho } from "./comum";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface PerfilOpcao { id: string; nome: string }
 
@@ -37,7 +38,7 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
     try {
       const r = await fetch(`/api/desempenho/premiacoes?mes=${competencia}`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as premiações."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as premiações. Tente de novo."); return; }
       setLista(Array.isArray(d) ? d : []);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
@@ -56,7 +57,7 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
     try {
       const r = await fetch(`/api/desempenho/premiacoes/${p.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a premiação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a premiação. Tente de novo."); return; }
       toast("Premiação excluída.");
       aposMudar();
     } catch { setErro("Sem conexão. Tente de novo."); }
@@ -74,11 +75,11 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
       <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
         Premiação do mês <Dica texto={AJUDA_PREMIACAO} rotulo="Premiação do mês" />
       </h2>
-      <Erro texto={erro} data-erro-premiacoes="" />
-      {!lista ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
+      {lista && <Erro texto={erro} data-erro-premiacoes="" />}
+      {!lista ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="as premiações" motivo={erro} onTentar={() => void carregar(mes)} data-erro-premiacoes="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
         : lista.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-xl" data-sem-premiacao>
-            <ListaVazia mensagem={`Nenhuma premiação cadastrada para ${rotuloCompetencia(mes)}.`} />
+            <PrimeiraVez icone={Gift} frase={`Nenhuma premiação cadastrada para ${rotuloCompetencia(mes)}.`} acao={pode.gerenciar && <AcaoVazio rotulo="Nova premiação" onClick={() => setFormulario("nova")} />} />
           </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-lista-premiacoes>
@@ -147,7 +148,7 @@ function Formulario({ premiacao, mes, perfis, versao, aoFechar, aoSalvar }: Prop
         method: premiacao ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a premiação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a premiação. Tente de novo."); return; }
       toast(premiacao ? "Premiação salva." : "Premiação cadastrada.");
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

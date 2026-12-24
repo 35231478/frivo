@@ -76,7 +76,7 @@ describe.skipIf(!URL_PG)("VF-28: data da baixa que não existe (PostgreSQL real)
 
   it("receber: 30/02 dá 400 com a mensagem; a data que existe recebe", async () => {
     const receber = (data: string) => chamar("contas-receber/[id]/recebimentos", { id: "cr1" }, { valor: 10, data, contaBancariaId: "cb1" });
-    expect(await receber("2026-02-30")).toMatchObject({ status: 400, json: { erro: "Data do recebimento inválida" } });
+    expect(await receber("2026-02-30")).toMatchObject({ status: 400, json: { erro: "Data do recebimento inválida. Confira o dia, o mês e o ano." } });
     expect(await prisma.contaReceberRecebimento.count({ where: { contaReceberId: "cr1" } })).toBe(0);
     expect((await receber("2026-02-28")).status).toBe(201);
   });

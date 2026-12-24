@@ -10,7 +10,7 @@ import { listarNotificacoes, marcarNotificacao } from "@/lib/notificacoes/servid
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const p = new URL(req.url).searchParams;
   const aba = p.get("aba");
   return NextResponse.json(await listarNotificacoes(
@@ -27,9 +27,9 @@ const corpoSchema = z.union([
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const dono = { empresaId: session.user!.empresaId, usuarioId: session.user!.id };
   const c = corpo.data;
   const n = await marcarNotificacao(dono, "todas" in c ? { lida: true } : c);

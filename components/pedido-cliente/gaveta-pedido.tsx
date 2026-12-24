@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { alertaValorPedido, limparMotivo, limparNumeroPedido, MSG_MOTIVO, reais } from "@/lib/pedido-cliente/regra";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface AlvoPedido { osIds?: string[]; orcamentoIds?: string[]; /** A fatura: as OS e orçamentos dela (e ela mesma, a de contrato) */ medicaoId?: string }
 
@@ -37,6 +38,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   /** Na correção, tudo o que o pedido já cobre (não só a OS por onde a gaveta abriu) */
   const [coberto, setCoberto] = useState<{ numeros: string[]; total: number } | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState("");
@@ -72,7 +74,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
       setCompartilhado(p?.podeEditar === false);
     }).catch(() => { if (vivo) setErroCarga("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [aberto, chaveAlvo, pedidoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aberto, chaveAlvo, pedidoId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorNum = lerValorPedido(valor);
   const total = coberto?.total ?? alvos?.total ?? 0;
@@ -109,7 +111,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido.")); return; }
+    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido. Tente de novo.")); return; }
     concluir(editando ? "Pedido do cliente corrigido." : "Pedido do cliente informado.", j?.alerta);
   }
 
@@ -123,7 +125,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar."); return; }
+    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar. Tente de novo."); return; }
     concluir(j?.liberadas > 1 ? `${j.liberadas} liberados sem pedido do cliente.` : "Liberado sem pedido do cliente.");
   }
 
@@ -140,7 +142,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
       )}>
       <div className="space-y-4" data-gaveta-pedido>
         {!alvos && !erroCarga && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
-        {erroCarga && <p role="alert" className="text-sm text-atrasado-texto">{erroCarga}</p>}
+        {erroCarga && <ErroAoCarregar oque="o pedido" motivo={erroCarga} onTentar={() => setTentativa((n) => n + 1)} />}
         {alvos && (
           <>
             <div className="rounded-lg bg-surface-page px-3 py-2.5 text-sm space-y-1" data-pedido-cobre>
