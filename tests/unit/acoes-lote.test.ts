@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   empurrarDiaCivil, motivoLotePagar, motivoLoteReceber, motivoNaoCancelarPagar, motivoNaoMudarVencimentoPagar, motivoNaoPagarPagar,
-  motivoPedidoInvalido, novoVencimento, resumoLote, resumoPagar, resumoReceber,
+  motivoPedidoInvalido, novoVencimento, resumoLote, resumoPagar, resumoReceber, textoIgnoradas,
 } from "@/lib/financeiro/acoes-lote";
 import { motivoNaoCancelar, motivoNaoReceber, travasDaConta } from "@/lib/financeiro/conta-receber-gestao";
 
@@ -126,5 +126,16 @@ describe("validação do pedido (antes de tocar em qualquer conta)", () => {
     expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "dias", dias: -30 } })).toBeNull();
     expect(motivoPedidoInvalido("cancelar", { motivo: "ok" })).toBe("Informe o motivo do cancelamento.");
     expect(motivoPedidoInvalido("cancelar", { motivo: "Duplicada" })).toBeNull();
+  });
+});
+
+describe("o motivo das ignoradas no aviso", () => {
+  const MES = "Dezembro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês.";
+  const aviso = (motivos: string[]) => textoIgnoradas([...new Set(motivos)].map((motivo) => ({ motivo, n: motivos.filter((m) => m === motivo).length })));
+  it("o mês fechado mantém as frases e o nome da tela, sem repetir a contagem", () => {
+    expect(aviso([MES])).toBe("dezembro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês");
+  });
+  it("motivos curtos continuam contados, com a primeira letra minúscula", () => {
+    expect(aviso(["Esta conta já foi recebida.", "Esta conta já foi recebida.", "Sem acesso a Contas a receber."])).toBe("2 já foi recebida · 1 sem acesso a Contas a receber");
   });
 });

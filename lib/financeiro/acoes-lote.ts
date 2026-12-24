@@ -338,9 +338,16 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
-/** "1 já foi recebida · 2 cancelada": quantas por motivo, sem repetir "conta" */
+/**
+ * "1 já foi recebida · 2 cancelada": quantas por motivo, sem repetir "conta". Só a primeira letra muda (o motivo pode
+ * citar uma tela pelo nome). O motivo de mais de uma frase, sozinho, dispensa a contagem, que já vem antes dele: "1
+ * ignorada: dezembro de 2026 está fechado: … Para alterar, reabra em Fechamento do mês."
+ */
 export const textoIgnoradas = (porMotivo: { motivo: string; n: number }[]) =>
-  porMotivo.map((m) => `${m.n} ${m.motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, "").toLowerCase()}`).join(" · ");
+  porMotivo.map((m) => {
+    const t = m.motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, ""), texto = t.charAt(0).toLowerCase() + t.slice(1);
+    return porMotivo.length === 1 && t.includes(". ") ? texto : `${m.n} ${texto}`;
+  }).join(" · ");
 
 /**
  * O aviso do canto depois do lote (como no Conta Azul, sem janela para fechar): o que foi feito, com a soma quando há, e
