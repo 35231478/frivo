@@ -19,7 +19,9 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
-import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
+import { textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
+import { apto, ordenarCandidatos, type Candidato } from "@/lib/operacao/candidatos";
+import { QuemPodeIr } from "@/components/mapa/quem-pode-ir";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
@@ -72,7 +74,11 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null }: {
+const SEM_CANDIDATOS: Record<string, Candidato> = {};
+const AJUDA_QUEM_PODE_IR = "Primeiro quem faz o tipo da OS, está no expediente e tem posição recente. Distância em linha reta.";
+
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null, candidatos = SEM_CANDIDATOS }: {
+  /** Com `perto`: a habilidade e o horário de cada um (lib/operacao/candidatos-server) */ candidatos?: Record<string, Candidato>;
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -156,8 +162,10 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const ponto = perto && !("semPosicao" in perto) ? perto : null;
   const noMapa = useMemo(() => {
     const com = lista.filter((t): t is TecnicoComPosicao => !!t.posicao);
-    return ponto ? ordenarPorDistancia(com, ponto) : com;
-  }, [lista, ponto]);
+    return ponto ? ordenarCandidatos(com, ponto, candidatos, agora) : com;
+  }, [lista, ponto, candidatos, agora]);
+  // Onde a lista passa dos aptos para os demais (só com a OS escolhida)
+  const primeiroDosDemais = ponto ? noMapa.find((t) => !apto(candidatos[t.id], t.posicao.registradoEm, agora))?.id : undefined;
   const semPosicao = useMemo(() => lista.filter((t) => !t.posicao), [lista]);
   const fotos = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.foto])), [tecnicos]);
   const nomes = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.nome])), [tecnicos]);
@@ -249,7 +257,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">No mapa <span className="font-medium text-ink-muted" data-total-no-mapa>· {noMapa.length}</span></h2>
             {perto && (
               <p className={cn("px-4 pb-2 text-xs flex flex-wrap items-center gap-x-2", ponto ? "text-ink-muted" : "text-atrasado-texto")} data-perto-da-os={perto.osId} role={ponto ? undefined : "alert"}>
-                {ponto ? <>Do mais perto ao mais longe da {perto.rotulo}.</> : <>A {perto.rotulo} não tem posição no cadastro do local. Preencha o endereço do local.</>}
+                {ponto ? <>Quem pode ir à {perto.rotulo}, do mais perto ao mais longe. <Dica texto={AJUDA_QUEM_PODE_IR} rotulo="Quem pode ir" lado="esquerda" /></> : <>A {perto.rotulo} não tem posição no cadastro do local. Preencha o endereço do local.</>}
                 <Link href={`/ordens/${perto.osId}`} prefetch={false} className="text-acento hover:underline">Voltar para a OS</Link>
                 <Link href="/mapa" prefetch={false} className="text-acento hover:underline">Limpar</Link>
               </p>
@@ -263,6 +271,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 const foto = fotos[t.id];
                 return (
                   <li key={t.id}>
+                    {t.id === primeiroDosDemais && <p className="px-4 py-1.5 bg-surface-alt text-xs font-semibold text-ink-muted" data-demais-tecnicos>Demais colaboradores</p>}
                     <button type="button" onClick={() => escolher(t.id)} aria-pressed={selecionado === t.id} data-tecnico-no-mapa={t.id} data-frescor={idade}
                       className={cn("w-full text-left px-4 py-3 flex gap-3 touch-target hover:bg-surface-alt", selecionado === t.id && "bg-acento-claro", idade === "antiga" && "opacity-70")}>
                       <span className={cn("flex items-center justify-center w-9 h-9 rounded-full border-2 text-xs font-bold shrink-0 overflow-hidden", PONTO[idade])} aria-hidden>
@@ -272,6 +281,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                         <span className="block font-semibold text-ink truncate">{t.nome}</span>
                         <span className="block text-xs text-ink-muted" data-visto>{textoVisto(t.posicao.registradoEm, agora)}</span>
                         {ponto && <span className="block text-xs font-semibold text-ink" data-distancia-da-os>{textoDistancia(ponto, t.posicao)}</span>}
+                        {ponto && <QuemPodeIr candidato={candidatos[t.id]} tipo={ponto.tipoOs?.nome} />}
                         <span className="block text-xs truncate"><LinhaOs os={t.os} semLink /></span>
                         <AndamentoDoTecnico os={t.os} className="flex" />
                       </span>
@@ -300,6 +310,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 {semPosicao.map((t) => (
                   <li key={t.id} className="px-4 py-2.5 text-sm" data-tecnico-sem-posicao={t.id}>
                     <span className="block font-medium text-ink truncate">{t.nome}</span>
+                    {ponto && <QuemPodeIr candidato={candidatos[t.id]} tipo={ponto.tipoOs?.nome} />}
                     {t.os && <span className="block text-xs truncate"><LinhaOs os={t.os} /></span>}
                     <AndamentoDoTecnico os={t.os} className="flex" />
                   </li>
