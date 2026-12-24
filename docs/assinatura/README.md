@@ -136,7 +136,12 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   por vez; "Cancelar reajuste" desfaz antes de o valor mudar.
   - O aviso sai por e-mail aos administradores 30 dias antes, uma vez. A faixa do topo e a tela do plano mostram o
     valor novo e a data.
-  - O valor muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não mudam.
+  - O valor da assinatura muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não
+    mudam.
+  - A fatura já gerada para essa data muda antes: na rotina do dia do aviso. O Asaas gera a fatura até 40 dias antes do
+    vencimento, e a empresa não vê nem paga o preço antigo numa fatura do preço novo. Vale também para o fim do
+    desconto do cupom, na rotina seguinte à geração (`lib/assinatura/faturas-futuras.ts`). "Cancelar reajuste" devolve a
+    fatura ao valor de antes. Fatura paga nunca muda.
   - Cancelado depois do aviso, os administradores recebem o cancelamento. Trocar de plano cancela o reajuste marcado.
   - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
 - **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e faturamento" e escolhe o plano; sem teste
