@@ -334,6 +334,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Executar atividade · Equipamentos | `components/os/seletor-equipamentos.tsx` | sim: “Todos os equipamentos deste local já estão na atividade.” | sim | página | sim |
 | Executar atividade · Execução | `components/os/atividade-execucao.tsx` | sim: “Nenhum equipamento nesta atividade.” | sem pesquisa | página | sim |
 | Linha do tempo | `components/linha-do-tempo/linha-do-tempo.tsx` | sim: “Nenhum colaborador com atividade.” | sim | página | página |
+| Linha do tempo · Empurrar as visitas | `components/linha-do-tempo/empurrar-seguintes.tsx` | não se aplica: a janela abre com as visitas que atrasam | sem pesquisa | página | não se aplica: o aviso do erro aparece na janela |
 | Mapa | `components/mapa/mapa-client.tsx` | sim: “Nenhuma posição recebida.” | sim | página | não se aplica: fica o último mapa, com "Sem conexão" e o horário |
 | Minhas anotações | `components/anotacoes/anotacoes-lista.tsx` | sim: “Nenhuma anotação registrada.” | sim | página | página |
 | Nova OS · Equipamentos | `components/os/gaveta-equipamentos.tsx` | sim: “Nenhum equipamento em ${nomeLocal ??” | sim | página | sim |
@@ -490,6 +491,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Responsáveis técnicos | `components/config/responsaveis-tecnicos.tsx` | sim: “Nenhum responsável técnico cadastrado.” | sem pesquisa | página | página |
 | Setores | `components/equipes/setores-config.tsx` | sim: “Nenhum setor cadastrado.” | sem pesquisa | página | página |
 | Várias telas · Checklists | `components/veiculos/checklists-preenchidos.tsx` | sim: “inativos” | sim | sim | sim |
+| Veículo · Passar visitas para outro veículo | `components/veiculos/visitas-do-veiculo.tsx` | não se aplica: sem visita marcada, a faixa não aparece | sem pesquisa | página | não se aplica: sem a leitura, a faixa não aparece, e o veículo se troca em cada OS |
 | Veículos | `app/(dashboard)/veiculos/veiculos-lista-client.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | página |
 
 ## Configurações e cadastros
