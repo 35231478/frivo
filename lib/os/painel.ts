@@ -3,8 +3,8 @@
  *
  * "sobre-lista": a OS foi aberta pela lista (rota interceptada). A lista está montada por baixo; o X volta no
  * histórico, e ela aparece como estava (filtros, página e rolagem).
- * "direto": a OS foi aberta por um link (WhatsApp, e-mail, aviso) ou recarregada. Não há lista no histórico para
- * onde voltar; o X leva à lista de OS.
+ * "direto": a OS foi aberta de outra tela do sistema (Início, Linha do tempo, Mapa...), por um link (WhatsApp, e-mail,
+ * aviso) ou recarregada. Com a tela de onde ela foi aberta guardada, o X volta para lá; sem ela, leva à lista de OS.
  */
 export type ModoPainelOs = "sobre-lista" | "direto";
 
@@ -12,6 +12,17 @@ export const ROTA_LISTA_OS = "/ordens";
 
 export function fecharPainelOs(modo: ModoPainelOs): "voltar" | "ir-para-lista" {
   return modo === "sobre-lista" ? "voltar" : "ir-para-lista";
+}
+
+/**
+ * De onde a OS aberta "direto" veio. `nova` é a origem que o clique guardou (components/ui/memoria-da-origem.tsx) e
+ * `guardada`, a da OS aberta antes. Uma OS aberta de dentro de outra mantém a origem da primeira: as duas não ficam
+ * fechando uma para a outra. Sem origem nova (a mesma OS montada de novo), vale a guardada.
+ */
+export function origemDaOs<T extends { url: string }>(nova: T | null, guardada: T | null): T | null {
+  if (!nova) return guardada;
+  const [, raiz, id = ""] = nova.url.split(/[?#]/)[0].split("/");
+  return raiz === "ordens" && ehIdDeOs(id) ? guardada : nova;
 }
 
 /**
