@@ -260,7 +260,7 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     },
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
-      etiqueta: () => etiquetaDeCadastro("Tipo", f.tipos.join(","), opcoes.tipos),
+      etiqueta: () => etiquetaDeOpcao("Tipo", f.tipos.join(","), opcoes.tipos),
       render: () => <CaixasEscolhas rotulo="Tipo" opcoes={opcoes.tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} icone={(v) => <TipoIcone tipo={v} tamanho="sm" className="w-6 h-6" />} />,
     },
     {
