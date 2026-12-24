@@ -87,10 +87,10 @@ describe("o cabeçalho do plano: a ação principal e o menu 'Mais'", () => {
     expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor();
     expect(principal()).toBe("enviar");
-    expect(await itensDoMais()).toEqual(["baixar", "rascunho", "prorrogar", "renovar", "copiar", "inativar", "excluir"]);
+    expect(await itensDoMais()).toEqual(["baixar", "trocar-rt", "rascunho", "prorrogar", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ dataInicio: "2025-11-01", dataExpiracao: "2026-10-31" }) });
     expect(principal()).toBe("renovar");
-    expect(await itensDoMais()).toEqual(["baixar", "enviar", "rascunho", "prorrogar", "copiar", "inativar", "excluir"]);
+    expect(await itensDoMais()).toEqual(["baixar", "enviar", "trocar-rt", "rascunho", "prorrogar", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ ativo: false }) });
     expect(principal()).toBe("reativar");
     expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "excluir"]);

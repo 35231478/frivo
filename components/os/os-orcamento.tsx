@@ -23,6 +23,7 @@ import { itensComPrecoDeTabelaAlterado } from "@/lib/precos/trava-tabela";
 import { Plus, X, Check, CheckCircle, Lock, Trash2, Package, Wrench } from "lucide-react";
 import { MaterialCampoConferir } from "@/components/os/material-campo-conferir";
 import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
+import { UsadoEmCampo, useUsadoEmCampo } from "@/components/os/usado-em-campo";
 import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
 import { confirmar } from "@/components/ui/avisos";
@@ -128,6 +129,10 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const podeConferir = podeEditar && !travaDoCampo(situacao);
   const conferido = (itemId: string, item: Record<string, unknown> | null) =>
     setItens((prev) => (item ? prev.map((i) => (i.id === itemId ? { ...i, ...item } : i)) : prev.filter((i) => i.id !== itemId)));
+  // Aba Produtos: o que foi usado em campo aparece à parte; enquanto carrega, a aba ainda não diz que está vazia
+  const usado = useUsadoEmCampo(osId, soTipo === "PRODUTO");
+  const temUsado = !!usado.linhas?.length;
+  const cobrados = useMemo(() => new Set(itens.flatMap((i) => (i.materialCampoId ? [i.materialCampoId] : []))), [itens]);
   const nomeDoServico = useMemo(() => new Map(itens.map((i) => [i.id, i.descricao])), [itens]);
 
   async function chamar(url: string, init: RequestInit) {
@@ -266,6 +271,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const visiveis = soTipo ? itens.filter((i) => (i.tipo ?? "SERVICO") === soTipo) : itens;
   const totalDoTipo = soTipo === "SERVICO" ? totalServicos : totalProdutos;
   const servico = soTipo === "SERVICO";
+  /** O vazio só aparece quando não há item nem material de campo */
+  const semNada = visiveis.length === 0 && !edicao && !modo && (servico || (!temUsado && (!!usado.linhas || usado.falhou)));
   const podeAdicionar = !fechada && podeEditar && !modo && !edicao;
   // Os nomes do Field: "Adicionar serviço" e, em Produtos, "Registrar uso do produto"
   const botaoAdicionar = (
@@ -278,7 +285,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   return (
     <div className="space-y-4" data-itens-os data-so-tipo={soTipo ?? undefined}>
       {/* Field: com itens, "Serviços (n)" e o botão no alto; vazio, o botão fica no centro do vazio, sem o cabeçalho */}
-      {soTipo && (visiveis.length > 0 || !!edicao || !!modo) && (
+      {soTipo && (visiveis.length > 0 || !!edicao || !!modo || temUsado) && (
         <div className="flex flex-wrap items-center justify-between gap-2" data-cabecalho-itens>
           <h3 className="text-base font-semibold text-ink" data-titulo-itens>{servico ? "Serviços" : "Produtos"} ({visiveis.length})</h3>
           {podeAdicionar && botaoAdicionar}
@@ -300,6 +307,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
       {!soTipo && itens.length === 0 && !edicao && !modo && (
         <PrimeiraVez compacto frase="Nenhum item na OS." />
       )}
+      {temUsado && visiveis.length === 0 && !edicao && !modo && <p className="text-sm text-ink-muted" data-sem-cobranca>Nenhum produto na cobrança.</p>}
+      <div hidden={!semNada} data-vazio-da-aba>
       {soTipo && visiveis.length === 0 && !edicao && !modo && (
         <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "O material lançado em campo fica em Movimentações."} data-itens-vazio
           acao={(podeAdicionar || (!servico && onIrMovimentacoes)) && (
@@ -309,6 +318,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
             </span>
           )} />
       )}
+      </div>
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
         {visiveis.map((i) => {
@@ -402,6 +412,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
           <span className="text-ink-muted">{servico ? "Valor total dos serviços:" : "Valor total dos produtos:"} <span className="font-bold text-ink" data-total-tipo>{formatarMoeda(totalDoTipo)}</span></span>
         </div>
       )}
+      {soTipo === "PRODUTO" && <UsadoEmCampo linhas={usado.linhas} falhou={usado.falhou} onTentar={() => void usado.carregar()} cobrados={cobrados} />}
       {soTipo && podeAdicionar && servico && (
         <div className="flex justify-end">
           <Button type="button" variant="ghost" size="sm" onClick={linhaLivre} data-acao="novo-livre"><Plus className="w-4 h-4" /> Linha livre</Button>
@@ -473,8 +484,13 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
   );
 }
 
-/** O texto da linha do item da OS: o nome; a descrição (sem a marca da importação) fica no título, ao passar o mouse */
+/** O texto da linha do item da OS: o nome e, em uma linha menor, a descrição sem a marca da importação (o ambiente do orçamento) */
 function TextoDoItemOs({ item }: { item: { descricao: string; servicoId?: string | null; produtoId?: string | null } }) {
   const { nome, detalhe } = partesItemDocumento(item.descricao, { vinculado: !!(item.servicoId || item.produtoId) });
-  return <span className="text-ink truncate" title={detalhe ? `${nome} — ${detalhe}` : undefined} data-nome-item-os>{nome}</span>;
+  return (
+    <span className="min-w-0 max-w-full" title={detalhe ? `${nome} — ${detalhe}` : undefined}>
+      <span className="block truncate text-ink" data-nome-item-os>{nome}</span>
+      {detalhe && <span className="block truncate text-xs text-ink-muted" data-detalhe-item-os>{detalhe}</span>}
+    </span>
+  );
 }

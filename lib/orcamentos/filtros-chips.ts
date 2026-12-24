@@ -1,6 +1,6 @@
 /**
  * Os filtros em chips da lista de Orçamentos (Field, op04): Situações, Moeda, Cliente, Marcadores, Marcadores do
- * cliente, Contratante e Criado por. Cada chip escolhe um ou mais valores, que vão para a URL separados por vírgula (`?situacoes=APROVADO,VISUALIZADO`), e o
+ * cliente, Contratante, Criado por e Vendedor. Cada chip escolhe um ou mais valores, que vão para a URL separados por vírgula (`?situacoes=APROVADO,VISUALIZADO`), e o
  * servidor monta o `where` com a mesma regra. Regra pura: a lista, a planilha e os testes usam a mesma.
  */
 import { ETAPAS_CICLO, LABELS_ETAPA, whereEtapa, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
@@ -9,7 +9,7 @@ import { ETAPAS_CICLO, LABELS_ETAPA, whereEtapa, type EtapaCiclo } from "@/lib/o
 export const MOEDAS = [{ value: "BRL", label: "Real (R$)" }] as const;
 export const MOEDA_PADRAO = "BRL";
 
-export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "catalogo"] as const;
+export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "vendedorId", "catalogo"] as const;
 export type ParamChip = (typeof PARAMS_CHIPS)[number];
 
 /** "a,b,,c" → ["a","b","c"] (sem repetidos e sem vazios) */
@@ -55,6 +55,8 @@ export function condicoesChips(sp: Partial<Record<ParamChip, string | undefined>
   if (contratantes.length) c.push({ contratanteId: { in: contratantes } });
   const autores = lerLista(sp.criadoPorId);
   if (autores.length) c.push({ criadoPorId: { in: autores } });
+  const vendedores = lerLista(sp.vendedorId);
+  if (vendedores.length) c.push({ vendedorId: { in: vendedores } });
   // Produto/Serviço (como no Conta Azul): com qualquer um dos itens escolhidos
   const { servicos, produtos } = lerCatalogo(sp.catalogo);
   if (servicos.length || produtos.length) c.push({ OR: [

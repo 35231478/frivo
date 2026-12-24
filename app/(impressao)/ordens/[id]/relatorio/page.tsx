@@ -54,7 +54,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
         <FotosNaImpressao />
         <BarraRelatorioOs osId={id} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} imprimir={sp.imprimir === "1"} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} />
+          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} recolher />
         </div>
       </div>
     </>

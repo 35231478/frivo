@@ -16,6 +16,7 @@ import { hodometrosDoPeriodo } from "@/lib/veiculos/hodometro-server";
 import type { ListaVeiculo, RecorteLista } from "./abas";
 import { whereColaboradores } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
+import { painelCustos, type PainelCustos } from "./veiculos-custo-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 import { diasAnteriores } from "./variacao";
 
@@ -34,6 +35,8 @@ export interface PainelVeiculos {
   serie: SerieGrafico;
   /** Os usados no período, do mais para o menos usado */
   veiculos: LinhaVeiculoRelatorio[];
+  /** O custo por veículo, para quem vê o Financeiro; null = sem acesso, ou com o filtro Colaborador */
+  custos?: PainelCustos | null;
 }
 
 interface Uso { id: string; veiculoId: string; dia: string; trajetos: [number, number][] }
@@ -78,6 +81,13 @@ async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
     FROM checklist_diario c
     WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' AND ${veiculoId ? Prisma.sql`c.veiculo_id = ${veiculoId}` : Prisma.sql`c.veiculo_id IS NOT NULL`}
       ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
+    UNION ALL
+    -- A troca de veículo no meio do dia: o registro do dia é o do último, e o checklist do primeiro também é uso
+    SELECT NULL, c.tecnico_id, p.veiculo_id, c.dia, NULL, NULL
+    FROM checklist_diario c JOIN checklist_preenchidos p ON p.empresa_id = c.empresa_id AND p.colaborador_id = c.tecnico_id
+      AND p.criado_em >= c.dia + interval '3 hours' AND p.criado_em < c.dia + interval '27 hours' AND p.veiculo_id <> c.veiculo_id AND p.inativado_em IS NULL
+    WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' ${veiculoId ? Prisma.sql`AND p.veiculo_id = ${veiculoId}` : Prisma.empty}
+      ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
   ) AS s`;
 }
 
@@ -110,7 +120,7 @@ async function lerFrota(ctx: ContextoRelatorio, usos: readonly Uso[]): Promise<L
 }
 
 /** Cada veículo está em um cartão só: usado no período ou, sem uso, em manutenção ou parado */
-const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos">, (v: LinhaVeiculoRelatorio) => boolean> = {
+const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos" | "vei-custos">, (v: LinhaVeiculoRelatorio) => boolean> = {
   "vei-uso": (v) => v.usado, "vei-parados": (v) => !v.usado && v.status !== "MANUTENCAO", "vei-manutencao": (v) => !v.usado && v.status === "MANUTENCAO", "vei-todos": () => true,
 };
 
@@ -135,6 +145,14 @@ export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeic
     serie: serieDoPeriodo(ctx.filtros.periodo.dias, usos.map((u) => u.dia), (is) => is.length),
     veiculos: frota.filter((v) => v.usado).sort((a, b) => b.dias - a.dias || b.horas - a.horas || a.placa.localeCompare(b.placa)),
   };
+}
+
+/** A aba, com o custo por veículo para quem vê o Financeiro */
+export async function painelVeiculosDaTela(ctx: ContextoRelatorio, veCustos: boolean): Promise<PainelVeiculos> {
+  const [painel, custos] = await Promise.all([
+    painelVeiculos(ctx), veCustos ? hodometrosDoPeriodo(ctx.empresaId, ctx.filtros.periodo.dias, ctx.filtros.veiculoId).then((h) => painelCustos(ctx, h?.rodados ?? null)) : null,
+  ]);
+  return { ...painel, custos };
 }
 
 /* ───────── as listas ───────── */

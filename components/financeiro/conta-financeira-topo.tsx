@@ -103,7 +103,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               </span>
             </label>
             {(podeEditar || janelas) && (
-              <MenuAcoes rotulo="Ações da conta" largura="min-w-64" dadosGatilho={{ "data-acoes-conta": "menu" }} classeGatilho={`${botao} h-10`}
+              <MenuAcoes rotulo="Ações da conta" semIcones largura="min-w-64" dadosGatilho={{ "data-acoes-conta": "menu" }} classeGatilho={`${botao} h-10`}
                 gatilho={<><span>Ações<span className="max-md:sr-only"> da conta</span></span> <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>

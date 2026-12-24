@@ -4,7 +4,7 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
+  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Receipt, Repeat,
   ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -27,6 +27,7 @@ import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LAB
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
+import { hrefReciboPagar } from "@/lib/financeiro/recibo-pagamento";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { temRateio } from "@/lib/financeiro/rateio";
@@ -61,7 +62,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
 }
 
 /** Os blocos do "Informar pagamento" */
-function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
+export function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
   return {
     tipo: "despesa", id: d.id, pessoa: d.reembolso?.tecnico.nome ?? d.fornecedor.nome, codigoReferencia: d.codigoReferencia, competencia: d.dataCompetencia,
     categoriaId: d.categoriaId, categoria: d.categoria ? `${d.categoria.nome}${d.categoria.ativo ? "" : " (inativa)"}` : "—",
@@ -180,7 +181,7 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
     <>
       <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       <div className="flex items-center justify-end gap-2 min-w-0" data-acoes-detalhes>
-        <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
+        <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
           gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
           {(f) => (
             <>
@@ -195,6 +196,12 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
         {/* No celular o Editar fica no Mais: os quatro não cabem numa linha */}
         {aberta && acoes.podeMexer && !d.naoEditar && !d.lancamentoId && (
           <Button variant="secondary" onClick={() => acoes.abrir("editar")} className="hidden sm:inline-flex" data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
+        )}
+        {/* Paga: o recibo vira a ação principal, como no Conta Azul (e na receita) */}
+        {d.status === "PAGO_TOTAL" && (
+          <a href={hrefReciboPagar(d.id)} target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2" data-detalhes-recibo>
+            <Receipt className="w-4 h-4" /> Emitir recibo
+          </a>
         )}
         {aberta && acoes.podeMexer && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>
@@ -529,7 +536,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
   const sv = situacaoNaTela(statusVisualPagar(d.status, d.dataVencimento));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : "—";
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
-    <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
+    <MenuAcoes rotulo="Ações" semIcones largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
       {itens}
     </MenuAcoes>
   );

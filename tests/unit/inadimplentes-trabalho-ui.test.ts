@@ -348,7 +348,7 @@ describe("Inadimplentes: as ações", () => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(multa, "1.5"); multa.dispatchEvent(new Event("input", { bubbles: true })); });
     await clicar($("[data-salvar-encargos]"));
     await esperar();
-    expect(chamadas).toEqual([["GET", undefined], ["PUT", { BOLETO: { ...E, multaPercentual: 1.5 }, PIX: E }]]);
+    expect(chamadas).toEqual([["GET", undefined], ["PUT", { BOLETO: { ...E, multaPercentual: 1.5 }, PIX: E, antes: { BOLETO: E, PIX: E } }]]);
     expect($("[data-gaveta-cobrancas]")).toBeNull();
     await clicar($("[data-configurar-cobrancas]"));
     await clicar($("[data-cancelar-cobrancas]"));

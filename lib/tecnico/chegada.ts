@@ -14,7 +14,7 @@
  *
  * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
-import { agoraMs } from "@/lib/tecnico/relogio";
+import { agoraMs, horaDoToque } from "@/lib/tecnico/relogio";
 import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
@@ -105,8 +105,8 @@ export function situacaoDoCartao(
   const deOutraVisita = !!g && g.status === "EM_ANDAMENTO" && c.status === "AGENDADA" && g.salvoEm < (op.listaEm ?? 0);
   let avisos = juntarAvisos(c.avisos, deOutraVisita ? null : g?.avisos);
   for (const o of minhas) {
-    if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, o.em ?? o.criadoEm);
-    else if (o.tipo === "naoConcluida" && o.estado !== "erro") avisos = avisosDepoisDe(avisos, o.em ?? o.criadoEm);
+    if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, horaDoToque(o));
+    else if (o.tipo === "naoConcluida" && o.estado !== "erro") avisos = avisosDepoisDe(avisos, horaDoToque(o));
   }
   const estado = estadoDoCartao(status, avisos, agora, c.dia ?? null);
   return {

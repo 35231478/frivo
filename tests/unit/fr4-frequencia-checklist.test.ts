@@ -114,7 +114,8 @@ describe("app do colaborador: o checklist obrigatório cobra um por período", (
     expect(p).toContain("textoPrazoChecklist(frequencia, dataPorExtenso(fimDoPeriodo(frequencia, porteiro.hoje)))");
     expect(textoPrazoChecklist("SEMANAL", "Domingo, 21/12")).toBe("Checklist semanal: vale até domingo, 21/12.");
     // o porteiro recebe o que está no aparelho com a situação (o feito libera o período)
-    expect(p).toContain("porteiroAberto(resumo, hoje, guardado?.registros ?? [])");
+    expect(p).toContain("registrosDoVeiculo(guardado?.registros ?? [], veiculoId)");
+    expect(p).toContain("porteiroAberto(resumo, hoje, registros)");
   });
 });
 

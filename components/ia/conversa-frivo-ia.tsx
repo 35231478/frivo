@@ -5,6 +5,8 @@ import Link from "next/link";
 import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Mic, Paperclip, Send, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
+import type { OpcaoIA } from "@/lib/ia/duvida";
+import { OpcoesRespostaIA, opcoesDaResposta } from "@/components/ia/opcoes-resposta-ia";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
 import { CartaoPropostaIA, textoDoDesfecho, type DesfechoProposta, type PropostaNaConversa } from "@/components/ia/cartao-proposta-ia";
 import { propostaValida } from "@/lib/ia/proposta";
@@ -44,6 +46,8 @@ export interface Mensagem {
   documento?: ResumoDocumento;
   /** Linhas fixas do servidor abaixo da resposta (registro com texto com cara de instrução) */
   avisos?: string[];
+  /** A resposta é uma pergunta (qual período, qual cliente): cada opção é um botão */
+  opcoes?: OpcaoIA[];
 }
 
 /** Os arquivos que o clipe aceita: os mesmos do Ler documento (XML da NF-e, foto e PDF) */
@@ -131,6 +135,7 @@ function lerGuardada(chave?: string): Mensagem[] {
     return v.filter((m) => m && (m.papel === "usuario" || m.papel === "assistente") && typeof m.texto === "string")
       // O cartão do documento só volta inteiro (texto nas linhas e nos avisos); torto, fica só o texto
       .map((m) => (m.documento && !documentoValido(m.documento) ? { ...m, documento: undefined } : m))
+      .map((m) => (m.opcoes ? { ...m, opcoes: opcoesDaResposta(m.opcoes) } : m))
       .map((m) => (m.propostas ? { ...m, propostas: propostasDaResposta(m.propostas) } : m))
       .slice(-40);
   } catch { return []; }
@@ -226,8 +231,9 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       });
       const d = await res.json().catch(() => ({}));
       const avisos = Array.isArray(d.avisos) ? d.avisos.filter((x: unknown): x is string => typeof x === "string").slice(0, 2) : [];
+      const opcoes = opcoesDaResposta(d.opcoes);
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }), ...(typeof d.avisoTeste === "string" && { avisoTeste: d.avisoTeste }) }
+        ? { papel: "assistente", ...(opcoes.length && { opcoes }), texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }), ...(typeof d.avisoTeste === "string" && { avisoTeste: d.avisoTeste }) }
         // sem JSON (o 504 da hospedagem): a mensagem sai do status
         : { papel: "assistente", texto: typeof d.erro === "string" ? d.erro : MSG_FALHA[falhaDoStatus(res.status)], erro: true }]);
       // Fase 9: a pergunta feita por voz tem a resposta lida em voz alta (o começo; a lista fica na tela)
@@ -356,6 +362,8 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />{a}
                       </p>
                     ))}
+                    {/* só a última pergunta ainda espera resposta */}
+                    {m.opcoes && i === mensagens.length - 1 && <OpcoesRespostaIA opcoes={m.opcoes} aoEscolher={(p) => void perguntar(p)} />}
                     {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={aoNavegar} />)}
                     {m.propostas?.map((p, k) => (
                       <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />

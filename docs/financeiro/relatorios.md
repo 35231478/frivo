@@ -46,7 +46,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 
 | Grupo | Relatório | O que mostra | Destino | Permissão |
 |---|---|---|---|---|
-| DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| DRE | DRE | O resultado do mês ou do ano pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Visão de caixa | Visão de caixa | O resultado do ano mês a mês pelo realizado, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/visao-de-caixa?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
@@ -116,12 +116,12 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Aba Favoritos | Mostra os relatórios com estrela, na ordem em que foram marcados; sem nenhum, explica como marcar | ✅ |
 | Aba Padrão | Mostra os grupos | ✅ |
 | Nome do grupo (ou a seta) | Abre e fecha o grupo | ✅ |
-| DRE | Abre a DRE do ano de hoje | ✅ |
+| DRE | Abre a DRE do mês de hoje (24/12, como no Conta Azul); o menu do período troca para o ano, e o endereço com `ano=` segue abrindo o ano | ✅ |
 | DRE › Ano / Centro de custo | Ficam escolhidos; só valem no "Filtrar relatório" | ✅ |
 | DRE › Filtrar relatório | Recarrega no ano e no centro escolhidos | ✅ |
-| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior) | ✅ |
-| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias | ✅ |
-| DRE › Exportar | Baixa `dre-<ano>.csv` com as seções, os grupos e as categorias | ✅ |
+| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior; na DRE de um mês também) | ✅ |
+| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias. O grupo sem valor no período aparece zerado, com a linha Sem lançamentos | ✅ |
+| DRE › Exportar | Baixa `dre-<ano>` ou `dre-<ano>-<mês>` (PDF, Excel ou CSV) com as seções, os grupos e as categorias | ✅ |
 | DRE › ← Relatórios | Volta para a página | ✅ |
 | Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
 | Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
@@ -195,7 +195,9 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
   próximo envio antes de ativar.
 - **Relatórios que dá para agendar:** todos os que têm Exportar em PDF e planilha (`RELATORIOS_AGENDAVEIS`, em
   lib/relatorios/agendador) e os personalizados que a pessoa abre. Cada um sai com o mesmo montador do Exportar da tela
-  dele (lib/relatorios/geradores).
+  dele (lib/relatorios/geradores). As telas de trabalho (Faturamento de contratos, Posição de estoque, Custo de pessoal,
+  Manutenções de contratos e Cumprimento de prazos) saem pela tabela do Exportar delas e pedem a mesma permissão de
+  exportar. No Custo de pessoal, o mês já fechado sai da foto do fechamento.
 - **Período:** cada relatório tem tipo e período próprios, 17 opções (lib/relatorios/agendador-periodos), contados a
   partir do dia do envio. O relatório que só trabalha por mês ou por ano usa o mês ou o ano do fim do período, e a tela
   diz isso na linha. O de posição (Inadimplentes, por exemplo) sai sempre com o dia do envio.
@@ -268,7 +270,9 @@ histórico do print da lista é de demonstração.
   - Análise de recebimentos e Análise de pagamentos são dois relatórios na lista, com categoria, centro de custo,
     pílulas e o período pela baixa, pelo vencimento ou pela competência.
   - Posição de contas: as mesmas pílulas e o valor bruto ou líquido (o líquido já sem a tarifa).
-  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`.
+  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`. Cada valor
+    abre os lançamentos que o formam (`/api/financeiro/relatorios/dre-centro-custo/lancamentos`), como na DRE; a soma da
+    lista é o valor.
   - Relação de vendas com a nota, a negociação e os valores; compras com valor unitário, bruto, desconto e frete.
   - Giro de estoque e Curva ABC são dois relatórios.
 - **O que cada pessoa vê:** só os lados que ela pode abrir, sem a folha para quem não tem a permissão, e o custo de

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
@@ -88,7 +89,7 @@ export function ImportarPlanilha() {
       {/* 2. Envio */}
       <section className="card-padded space-y-3">
         <h2 className="card-title">2. Envie a planilha preenchida</h2>
-        <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        <input ref={inputRef} type="file" accept={ACEITA_PLANILHA}
           className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo" />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando" || etapa === "gravando"}>
@@ -104,7 +105,7 @@ export function ImportarPlanilha() {
           <span>Atualizar colaboradores que já existem (mesmo CPF) com os dados da planilha
             <span className="block text-xs text-ink-muted">Desmarcado: quem já está cadastrado é ignorado. Células vazias nunca apagam o que já existe.</span></span>
         </label>
-        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx), até 2 MB e 500 linhas.</p>
+        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx ou .xls), até 2 MB e 500 linhas.</p>
         {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
       </section>
 

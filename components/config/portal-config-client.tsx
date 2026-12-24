@@ -1,6 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_PORTAL } from "@/lib/config/padroes";
 import { useEffect, useState } from "react";
@@ -51,6 +52,13 @@ export function PortalConfigClient() {
     }).catch(() => setErro("Não foi possível carregar a configuração do portal. Tente de novo."));
   }, [tentativa]);
 
+  const corpo = {
+    portalCorPrimaria: cor, portalBoasVindas: boasVindas || null, portalLogo: logo, portalAceiteObrigatorio: aceiteObrigatorio,
+    preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
+    portalVideosPorChamado: Number(videosChamado), portalVideosPorDia: Number(videosDia),
+  };
+  const gravar = useGravarConfig("/api/configuracoes", corpo, { pronto: carregado });
+
   async function carregarLogo(file: File | undefined) {
     if (!file) return;
     const erroArquivo = erroDoArquivoDeLogo(file);
@@ -64,14 +72,7 @@ export function PortalConfigClient() {
     if (!carregado) return;
     setSalvando(true); setErro(null);
     try {
-      const res = await fetch("/api/configuracoes", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          portalCorPrimaria: cor, portalBoasVindas: boasVindas || null, portalLogo: logo, portalAceiteObrigatorio: aceiteObrigatorio,
-          preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
-          portalVideosPorChamado: Number(videosChamado), portalVideosPorDia: Number(videosDia),
-        }),
-      });
+      const res = await gravar(corpo);
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Portal do cliente salvo.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

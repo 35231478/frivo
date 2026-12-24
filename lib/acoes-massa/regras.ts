@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
 import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { fecharPendenciasPeloOrcamento, reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
-import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
+import { contratoGeraFinanceiro, devolverCobrancasDoCancelamento, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { anotarInativacao, cancelarPrevistasDoOrcamento, impactoColaborador, impactoEquipe, impactoOrcamento, impactoVeiculo } from "@/lib/inativacao-server";
@@ -257,9 +257,11 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
 
 /* ───────── Contrato: troca de status com histórico (mesma regra da tela do contrato) ───────── */
 export async function mudarStatusContrato(id: string, novo: StatusContrato, ctx: ContextoItem): Promise<ResultadoItem> {
-  const c = await prisma.contrato.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
+  const c = await prisma.contrato.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, numero: true } });
   if (!c) return NAO_ENCONTRADO;
   if (c.status === novo) return falha("invalido", "O contrato já está neste status.");
+  // Cancelado por engano: as cobranças dos meses já prestados voltam junto (antes de o histórico receber a volta)
+  if (c.status === "CANCELADO" && contratoGeraFinanceiro(novo)) await devolverCobrancasDoCancelamento(id, c.numero, ctx.usuarioId).catch(() => 0);
   const [, historico] = await prisma.$transaction([
     prisma.contrato.update({ where: { id }, data: { status: novo } }),
     prisma.contratoHistoricoStatus.create({

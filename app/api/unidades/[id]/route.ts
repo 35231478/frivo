@@ -1,3 +1,4 @@
+import { juntarConfig, lerEnvio } from "@/lib/ao-mesmo-tempo/config";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -31,6 +32,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(unidade);
 }
 
+const ROTULOS = {
+  nome: "Nome", cnpj: "CNPJ", razaoSocial: "Razão social", nomeFantasia: "Nome fantasia", contatoResponsavelId: "Contato responsável", telefone: "Telefone", observacoes: "Observações",
+  exigePedido: "Exige pedido", cep: "CEP", logradouro: "Endereço", numero: "Número", complemento: "Complemento", bairro: "Bairro", cidade: "Cidade", estado: "Estado",
+};
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("clientes", "editar");
   if (guard.erro) return guard.resposta;
@@ -58,18 +64,26 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   // PJ4.2 (decisão 12): "Atualizar também o endereço principal?" — só com o "sim" (a tela pergunta)
-  const { atualizarEnderecoCliente, ...dados } = body && typeof body === "object" ? body : {} as Record<string, unknown>;
+  const envio = lerEnvio(body);
+  const { atualizarEnderecoCliente, ...dados } = (envio.corpo && typeof envio.corpo === "object" ? envio.corpo : {}) as Record<string, unknown>;
   const parsed = unidadeSchema.safeParse(dados);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
 
   // Não permite reatribuir a unidade a outro cliente nesta rota (evita mover entre clientes/tenants)
-  const { clienteId: _clienteId, ...semCliente } = parsed.data;
+  // 41ª volta: duas pessoas no mesmo local: o que esta não mexeu fica como está gravado; o que as duas mudaram pergunta
+  const { dados: conferido, mudou } = juntarConfig({
+    envio, lido: parsed.data, antesLido: unidadeSchema.safeParse(envio.antes).data, gravado: existente, rotulos: ROTULOS,
+    juntos: [["cep", "logradouro", "numero", "complemento", "bairro", "cidade", "estado", "latitude", "longitude"]],
+  });
+  if (mudou) return NextResponse.json(mudou, { status: 409 });
+  const { clienteId: _clienteId, ...semCliente } = conferido;
   // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
   const dadosAtualizacao = await comCodigoIbge(semCliente, existente);
   // Locais (07/12): o contato responsável é um contato ativo deste cliente
-  if (dadosAtualizacao.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
+  // Só quando muda: o responsável que foi inativado depois não trava a edição do resto do local
+  if (dadosAtualizacao.contatoResponsavelId && dadosAtualizacao.contatoResponsavelId !== existente.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
     return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
   const atualizado = await prisma.$transaction(async (tx) => {
     // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer

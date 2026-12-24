@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -19,13 +20,14 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState(inicial);
+  const gravar = useGravarConfig("/api/folha/financeiro/configuracao", cfg);
   const [salvando, setSalvando] = useState(false);
   const mudar = (i: ItemFolha, p: Partial<ConfigItem>) => setCfg((c) => ({ ...c, itens: { ...c.itens, [i]: { ...c.itens[i], ...p } } }));
 
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await fetch("/api/folha/financeiro/configuracao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+      const r = await gravar(cfg);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo.");

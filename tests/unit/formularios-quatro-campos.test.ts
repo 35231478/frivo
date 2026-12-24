@@ -20,7 +20,7 @@ describe("quatro campos por linha", () => {
   it("cliente: o endereço numa grade só, na ordem de sempre", () => {
     const e = bloco(ler("components/forms/cliente-form.tsx"), "data-endereco-principal>", "</SecaoCadastro>");
     expect(e.match(/<FormGrid/g)).toHaveLength(1);
-    const ordem = ["<CampoCep", 'label="Logradouro"', 'label="Número"', 'label="Complemento"', 'label="Bairro"', 'label="Cidade"', 'label="UF"'].map((c) => e.indexOf(c));
+    const ordem = ["<CampoCep", 'label="Logradouro"', "<CampoNumero", 'label="Complemento"', 'label="Bairro"', 'label="Cidade"', 'label="UF"'].map((c) => e.indexOf(c));
     expect(ordem.every((x) => x > -1)).toBe(true);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
   });

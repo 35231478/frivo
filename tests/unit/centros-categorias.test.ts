@@ -125,6 +125,14 @@ describe("Receitas e despesas por categoria, mês a mês", () => {
     expect(d.linhas.map((l) => [l.nome, l.total])).toEqual([["Sem categoria", 70]]);
   });
 
+  it("o mesmo nome em receita e despesa: cada lado leva a sua categoria, e a linha com as duas não leva nenhuma", () => {
+    const duas = [{ id: "d", nome: "Empréstimos", tipo: "DESPESA" }, { id: "r", nome: "Empréstimos", tipo: "RECEITA" }] as any;
+    const id = (l: any[]) => montarCategoriasMensal({ lancamentos: l, categorias: duas, meses: ["2026-03"], tipo: "receitas" }).linhas.map((x) => [x.categoriaId, x.total]);
+    const de = (categoriaId: string) => ({ dia: "2026-03-05", tipo: "ENTRADA" as const, valor: 10, categoriaId });
+    expect(id([de("r"), de("r")])).toEqual([["r", 20]]);
+    expect(id([de("r"), de("d")])).toEqual([[null, 20]]);
+  });
+
   it("o Exportar e o endereço", () => {
     const c = montarCategoriasMensal({ lancamentos, categorias, meses: ["2026-03", "2026-04"], tipo: "receitas" });
     const t = tabelaCategoriasMes(c, { rotuloPeriodo: "2026", base: "vencimento", filtros: ["Conta: Banco Exemplo"], arquivo: "x" });
