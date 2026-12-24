@@ -56,8 +56,6 @@ export interface FiltrosCentral {
   /** O número do RPS */
   rps: string;
   negociacao: Negociacao | null;
-  /** "Mostrar cancelados" (padrão da casa): por padrão as canceladas ficam fora da lista */
-  cancelados: boolean;
   /** A coluna que ordena (Data ou Valor, como no Conta Azul) e o sentido: por padrão a data, da mais nova para a mais antiga */
   ordem: OrdemNotas;
   dir: "asc" | "desc";
@@ -76,7 +74,6 @@ export function lerFiltros(sp: ParamsUrl, agora = new Date()): FiltrosCentral {
     clienteId: texto(sp.clienteId, 40), servicoId: texto(sp.servicoId, 40),
     venda: texto(sp.venda), numero: texto(sp.numero), rps: texto(sp.rps),
     negociacao: um(sp.negociacao) === "avulsa" || um(sp.negociacao) === "contrato" ? (um(sp.negociacao) as Negociacao) : null,
-    cancelados: um(sp.cancelados) === "1",
     ordem: um(sp.ordem) === "valor" ? "valor" : "data",
     dir: um(sp.dir) === "asc" ? "asc" : "desc",
     ...lerPaginacao(sp),
@@ -154,7 +151,10 @@ export function whereAbertas(empresaId: string, f: FiltrosDaLista) {
   return { ...whereFaturaEmAberto(empresaId), AND: e };
 }
 
-/** O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa) */
+/**
+ * O `where` completo da lista (empresa SEMPRE a da sessão: quem chama passa). Sem situação escolhida vêm todas as notas
+ * do período, a cancelada inclusive, com o selo dela: como na nota de produto e no Conta Azul.
+ */
 export function whereNotas(empresaId: string, f: FiltrosDaLista) {
   return {
     empresaId,
@@ -162,8 +162,6 @@ export function whereNotas(empresaId: string, f: FiltrosDaLista) {
       wherePeriodo(f.periodo),
       whereBusca(f.q),
       f.situacao && f.situacao !== "aberto" ? { status: { in: [...GRUPOS_SITUACAO[f.situacao].status] } } : {},
-      // Canceladas fora da lista padrão (continuam existindo); o grupo "Canceladas" ou "Mostrar cancelados" as traz
-      !f.situacao && !f.cancelados ? { status: { notIn: [...GRUPOS_SITUACAO.canceladas.status] } } : {},
       f.ambiente ? { ambiente: f.ambiente } : {},
       ...whereMaisFiltros(f),
     ],

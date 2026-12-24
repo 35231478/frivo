@@ -98,11 +98,9 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
   it("outubro (padrão = mês corrente): pela data fiscal, mais recentes primeiro; outra empresa nunca", async () => {
     const r = await carregar();
     expect(r.filtros.periodo).toMatchObject({ tipo: "mes", mes: "2026-10", rotulo: "Outubro de 2026" });
-    // as faturas em aberto (m8 e m2) entram na própria lista, pela data delas; a cancelada (nF) fica fora da lista padrão
-    expect(ids(r)).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nA"]);
-    expect(r.total).toBe(8);
-    // "Mostrar cancelados" (cancelados=1) ou o grupo "Canceladas" trazem a nF de volta
-    expect(ids(await carregar({ cancelados: "1" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nF", "nA"]);
+    // as faturas em aberto (m8 e m2) entram na própria lista, pela data delas; a cancelada (nF) também (linha 722)
+    expect(ids(r)).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nF", "nA"]);
+    expect(r.total).toBe(9);
   });
 
   it("cards do período: em aberto (medições), transmissão, emitidas, falha, canceladas, total", async () => {
@@ -146,8 +144,8 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(ids(await carregar({ venda: "8802" }))).toEqual(["nB"]);
     expect(ids(await carregar({ venda: "0015" }))).toEqual(["nD", "fatura:m8"]);
     expect(ids(await carregar({ negociacao: "contrato" }))).toEqual([]);
-    expect(ids(await carregar({ negociacao: "avulsa" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nA"]);
-    expect((await carregar({ clienteId: "c1" })).total).toBe(8);
+    expect(ids(await carregar({ negociacao: "avulsa" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nF", "nA"]);
+    expect((await carregar({ clienteId: "c1" })).total).toBe(9);
     expect(ids(await carregar({ clienteId: "c2" }))).toEqual([]); // cliente de outra empresa não traz nada
     const { opcoes } = await carregar();
     expect(opcoes).toEqual({ clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split" }] });
@@ -193,9 +191,9 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
   });
 
   it("ordem por valor (os dois lados) e por data mais antiga, com a paginação na ordem escolhida", async () => {
-    expect(ids(await carregar({ ordem: "valor" }))).toEqual(["nB", "fatura:m2", "nD", "fatura:m8", "nA", "nC", "nE", "nG"]);
-    expect(ids(await carregar({ ordem: "valor", dir: "asc" }))).toEqual(["nG", "nE", "nC", "nA", "nD", "fatura:m8", "fatura:m2", "nB"]);
-    expect(ids(await carregar({ dir: "asc" }))).toEqual(["nA", "fatura:m2", "fatura:m8", "nC", "nD", "nE", "nG", "nB"]);
+    expect(ids(await carregar({ ordem: "valor" }))).toEqual(["nB", "fatura:m2", "nD", "fatura:m8", "nA", "nC", "nF", "nE", "nG"]);
+    expect(ids(await carregar({ ordem: "valor", dir: "asc" }))).toEqual(["nG", "nE", "nF", "nC", "nA", "nD", "fatura:m8", "fatura:m2", "nB"]);
+    expect(ids(await carregar({ dir: "asc" }))).toEqual(["nA", "nF", "fatura:m2", "fatura:m8", "nC", "nD", "nE", "nG", "nB"]);
   });
 
   it("Exportar: o CSV do filtro da tela, só da empresa da sessão; sem Fiscal = 403", async () => {
@@ -204,7 +202,7 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     const r = await exportar("?mes=2026-10&ordem=valor");
     expect([r.status, r.tipo]).toEqual([200, "text/csv; charset=utf-8"]);
     const linhas = r.texto.trim().split(/\r?\n/);
-    expect(linhas).toHaveLength(9); // cabeçalho + as 6 notas e as 2 faturas em aberto do mês
+    expect(linhas).toHaveLength(10); // cabeçalho + as 7 notas e as 2 faturas em aberto do mês
     expect(linhas[1]).toContain("2026000150");
     expect(linhas[1]).toContain("1450,00");
     expect(linhas.find((l) => l.includes("Bom Preço"))).toContain("código não permitido"); // o motivo da falha vai junto
@@ -218,10 +216,10 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
   it("paginação no padrão (25 por página); página além do fim volta para a última", async () => {
     await prisma.notaFiscal.createMany({ data: Array.from({ length: 30 }, (_, i) => nota(`x${String(i).padStart(2, "0")}`, { status: "PROCESSANDO", criadoEm: d(`2026-10-03T${String(i % 24).padStart(2, "0")}:${String(i).padStart(2, "0")}:00Z`) })) });
     const p1 = await carregar({ por: "25" });
-    expect([p1.total, p1.notas.length, p1.pagina, p1.porPagina]).toEqual([38, 25, 1, 25]); // 36 notas (a cancelada fora) + 2 em aberto
+    expect([p1.total, p1.notas.length, p1.pagina, p1.porPagina]).toEqual([39, 25, 1, 25]); // 37 notas (com a cancelada) + 2 em aberto
     const p2 = await carregar({ por: "25", pagina: "2" });
-    expect([p2.notas.length, p2.pagina]).toEqual([13, 2]);
-    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(38);
+    expect([p2.notas.length, p2.pagina]).toEqual([14, 2]);
+    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(39);
     expect((await carregar({ por: "25", pagina: "9" })).pagina).toBe(2);
   });
 
