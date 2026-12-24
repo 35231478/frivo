@@ -13,10 +13,18 @@
  *  - Categoria: a da conta (com rateio, uma parte em cada: rateio-categorias-server); sem categoria, "Sem categoria". Os grupos do plano de categorias entram com o PR 2 do
  *    receber; até lá, as categorias numa lista só.
  */
-import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { chaveDaCategoria, categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { diasDoMes } from "@/lib/financeiro/relacao-contas";
 import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
 
 export const SEM_CATEGORIA = "Sem categoria";
+
+/** O filtro das listas abertas pelo Previsto daqui */
+export const ROTULO_PREVISTO_DO_FLUXO = "Previsto do Fluxo de caixa";
+
+/** O previsto: a receita e a despesa que valem como conta (a cancelada, a perda, a renegociada e o lançamento parcelado ficam fora) */
+export const RECEBER_NO_PREVISTO = ["PREVISTO", "A_RECEBER", "ATRASADO", "RECEBIDO"] as const;
+export const PAGAR_NO_PREVISTO = ["PENDENTE", "PAGO_PARCIAL", "PAGO_TOTAL", "VENCIDO"] as const;
 
 /** O que mostrar: os dois lado a lado (o padrão), com a diferença entre eles, só o previsto ou só o realizado */
 export const VER_MENSAL = ["ambos", "diferenca", "previsto", "realizado"] as const;
@@ -251,6 +259,38 @@ export interface CelulaMensal {
   /** "AAAA-MM", ou "total" (o ano) */
   mes: string;
 }
+/** Cada nome de categoria da tabela com o valor do filtro das listas (duas categorias com o mesmo nome: os dois ids) */
+export function filtrosDasCategorias(lancamentos: readonly { categoriaId?: string | null; categoria?: string | null }[], categorias: readonly CategoriaFinanceiraOpcao[]): Record<string, string> {
+  const ids = new Map<string, Set<string>>();
+  for (const l of lancamentos) {
+    const nome = nomeDaCategoria(l, categorias);
+    ids.set(nome, (ids.get(nome) ?? new Set()).add(chaveDaCategoria(l, categorias)));
+  }
+  return Object.fromEntries([...ids].map(([nome, s]) => [nome, [...s].join(",")]));
+}
+
+/**
+ * A lista que o valor abre, como no Conta Azul, com o mesmo total: o realizado no Extrato; o previsto em Contas a receber
+ * ou a pagar, pela data de previsão (sem ela, a de vencimento). `categorias`: as da linha; sem elas, todas.
+ */
+export function hrefDoValorMensal(
+  p: { ano: number; contas?: string | null; centros?: string[] | null }, c: Pick<CelulaMensal, "lado" | "tipo" | "mes">,
+  categorias: readonly string[] | null, filtroDaCategoria: Readonly<Record<string, string>>,
+): string {
+  const entrada = c.tipo === "recebimentos", q = new URLSearchParams();
+  if (c.lado === "realizado") {
+    if (c.mes === "total") { q.set("de", `${p.ano}-01-01`); q.set("ate", `${p.ano}-12-31`); } else q.set("mes", c.mes);
+    q.set("card", entrada ? "RECEITAS_REALIZADAS" : "DESPESAS_REALIZADAS");
+  } else {
+    const dias = c.mes === "total" ? { de: `${p.ano}-01-01`, ate: `${p.ano}-12-31` } : diasDoMes(c.mes);
+    q.set("periodo", "todos"); q.set("previsto", "1"); q.set("prevDe", dias.de); q.set("prevAte", dias.ate);
+  }
+  if (categorias) q.set("categoria", categorias.map((n) => filtroDaCategoria[n]).filter(Boolean).join(","));
+  if (p.centros?.length) q.set("centro", p.centros.join(","));
+  if (p.contas) q.set("contas", p.contas);
+  return `/financeiro/${c.lado === "realizado" ? "extrato" : entrada ? "contas-receber" : "contas-pagar"}?${q}`;
+}
+
 /** Os lançamentos que formam a célula */
 export function hrefCelulaMensal(p: { ano: number; contas?: string | null; centros?: string[] | null }, c: CelulaMensal): string {
   const q = parametrosMensal(p.ano, p.contas, undefined, p.centros);

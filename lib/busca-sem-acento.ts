@@ -39,6 +39,19 @@ export async function idsSemAcento(modelo: string, campos: readonly string[], em
   return linhas.length > MAX_IDS ? [] : linhas.map((l) => l.id);
 }
 
+/**
+ * O filtro de NOME REPETIDO: igual sem diferença de acento nem de maiúsculas ("Eletrica" é a mesma "Elétrica"). Vai
+ * dentro do `where` de quem confere, junto da empresa e do que mais precisar ser igual. Só leitura.
+ */
+export async function mesmoNome(modelo: string, empresaId: string, nome: string, db: Pick<typeof prisma, "$queryRaw"> = prisma): Promise<{ OR: any[] }> {
+  const igual = { nome: { equals: nome.trim(), mode: "insensitive" as const } };
+  const alvo = tirarAcento(nome), t = /[aeioucn]/.test(alvo) ? tabelaDe(modelo, ["nome"]) : null;
+  if (!t) return { OR: [igual] };
+  const linhas = await db.$queryRaw<{ id: string }[]>(
+    Prisma.sql`SELECT "id" FROM ${id(t.tabela)} WHERE ${id(t.empresa)} = ${empresaId} AND translate(lower(trim(${id(t.colunas[0])}::text)), ${COM}, ${SEM}) = ${alvo} LIMIT 50`);
+  return { OR: [igual, { id: { in: linhas.map((l) => l.id) } }] };
+}
+
 const emIds = (ids: string[]) => (ids.length ? { id: { in: ids } } : null);
 const juntar = (...c: (object | null)[]): any[] => c.filter(Boolean);
 

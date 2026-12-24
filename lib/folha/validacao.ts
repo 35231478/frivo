@@ -9,7 +9,7 @@ export function lerValor(v: unknown): number | null | typeof NaN {
   if (!s) return null;
   // "1.234,56" (BR) → 1234.56; "1234.56" e "1234,56" também
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
   const num = Number(s);
   return Number.isFinite(num) ? num : NaN;
 }

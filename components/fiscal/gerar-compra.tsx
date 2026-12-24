@@ -53,7 +53,7 @@ export function GerarCompra({ nota, onFechar }: { nota: NotaRecebidaLinha; onFec
     if (!ok) { setSalvando(false); setErro(String(dados.erro ?? "Não foi possível gerar a compra. Tente de novo.")); return; }
     const abrir = `/estoque/notas/${dados.notaCompraId}`;
     onFechar();
-    if (!dados.nova) { toast("Esta NF-e já estava em Notas de compra. As duas foram ligadas."); router.push(abrir); return; }
+    if (!dados.nova) { toast("Esta NF-e já estava em Notas de compras. As duas foram ligadas."); router.push(abrir); return; }
     if (dados.pronta && await confirmar({
       titulo: "Lançar a nota agora?",
       mensagem: gerar ? "Todos os itens já têm produto. A entrada no estoque e as contas a pagar são criadas agora." : "Todos os itens já têm produto. A entrada no estoque é criada agora, sem conta a pagar.",

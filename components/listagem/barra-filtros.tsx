@@ -91,7 +91,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       type="button" onClick={limpar} disabled={nada} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
       title={nada ? "Nenhum filtro aplicado" : undefined}
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
+      className="inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
     </button>
@@ -117,7 +117,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             return (
               <button key={f.param} type="button" aria-pressed={ligado} title={f.dica} data-filtro-rapido={f.param} data-ligado={ligado || undefined}
                 onClick={() => navegar({ [f.param]: ligado ? null : f.valor, pagina: null })}
-                className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums",
+                className={cn("inline-flex items-center gap-1.5 h-9 max-lg:min-h-11 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums",
                   ligado ? "bg-atencao-claro border-atencao/40 text-atencao-texto" : "bg-white border-surface-border text-ink hover:bg-surface-alt")}>
                 {f.rotulo}
                 <span className="font-bold" data-filtro-rapido-qtd>{f.quantidade}</span>
@@ -142,7 +142,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             return (
               <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
                 <button type="button" onClick={() => menu.alternar(f.id)} aria-expanded={menu.abertos.includes(f)} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
-                <button type="button" onClick={() => menu.tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                <button type="button" onClick={() => menu.tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="alvo-44 p-0.5 rounded-full hover:bg-primary-100 shrink-0">
                   <X className="w-3.5 h-3.5" aria-hidden />
                 </button>
               </span>
@@ -161,7 +161,7 @@ export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", pa
   const sp = useSearchParams();
   const marcado = sp.get(param) === "1";
   return (
-    <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-cancelados>
+    <label className="inline-flex items-center gap-2 px-3 py-1.5 max-lg:min-h-11 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-cancelados>
       <input type="checkbox" checked={marcado} onChange={(e) => navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" data-check-cancelados />
       {rotulo}
     </label>
@@ -205,6 +205,10 @@ export function FiltroBusca({ valor, onChange, opcoes, rotulo, vazio = "Todos", 
     />
   );
 }
+
+/** As opções com o valor da URL que não é uma delas ("sem categoria", mais de uma), para o campo dizer o que está filtrado */
+export const comOValorAtual = (opcoes: { value: string; label: string }[], valor: string, nome: string | undefined) =>
+  (valor && nome && !opcoes.some((o) => o.value === valor) ? [{ value: valor, label: nome }, ...opcoes] : opcoes);
 
 /** Texto ou número livre que vai para a URL com atraso (sem Enter) — "Banco", "Valor de", "Número da OS"… */
 export function FiltroTextoUrl({ param, navegar, placeholder, tipo = "text", rotulo }: {

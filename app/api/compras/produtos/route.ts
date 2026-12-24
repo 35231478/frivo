@@ -4,8 +4,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ranquearSugestoes } from "@/lib/listagem";
-import { custosMedios } from "@/lib/estoque/custo";
-import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
+import { COMPRAVEL, paraConciliacao, SELECT_PRODUTO_DA_NOTA } from "@/lib/compras/produtos-da-nota-server";
 
 /**
  * GET /api/compras/produtos?q=gas (ou o código: ?q=15) — produtos ATIVOS da empresa da sessão para o de-para da nota
@@ -20,22 +19,13 @@ export async function GET(req: NextRequest) {
   if (q.length < 2 && !/^\d$/.test(q)) return NextResponse.json({ produtos: [] });
   const empresaId = guard.session.user!.empresaId;
   const achados = await prisma.produto.findMany({
-    // Kit não se compra: o que entra são os produtos dele
-    where: await ignorarAcento("Produto", empresaId, { empresaId, ativo: true, kit: { is: null }, OR: [
+    where: await ignorarAcento("Produto", empresaId, { empresaId, ...COMPRAVEL, OR: [
       { sku: { contains: q, mode: "insensitive" } },
       { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
       ...(/^\d{1,9}$/.test(q) ? [{ codigo: Number(q) }] : []),
     ] } satisfies Prisma.ProdutoWhereInput),
-    select: { id: true, codigo: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true, conversoesCompra: SELECT_CONVERSOES }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
+    select: SELECT_PRODUTO_DA_NOTA, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   const ranqueados = ranquearSugestoes(achados.map((p) => ({ ...p, rotulo: p.nome, detalhe: p.codigo == null ? null : String(p.codigo) })), q, 8);
-  const custos = await custosMedios(empresaId, ranqueados.map((p) => p.id));
-  return NextResponse.json({
-    produtos: ranqueados.map((p) => ({
-      id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldo: Number(p.saldo),
-      preco: p.valorPadrao == null ? null : Number(p.valorPadrao), margemVenda: p.margemVenda == null ? null : Number(p.margemVenda),
-      custo: custos.get(p.id) ?? null, conversoes: conversoesDe(p),
-      fiscal: { ncm: p.ncm, cest: p.cest, gtin: p.gtin, origemMercadoria: p.origemMercadoria, unidadeTributavel: p.unidadeTributavel },
-    })),
-  });
+  return NextResponse.json({ produtos: await paraConciliacao(empresaId, ranqueados) });
 }

@@ -99,7 +99,11 @@ export interface DadosDocumento {
   };
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   unidade: { nome: string; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
+  locais?: DadosDocumento["unidade"][];
   equipamentos: EquipamentoDoDocumento[];
+  /** O que saiu do plano e tem manutenção registrada nele: continua no registro com a TAG e o nome */
+  retirados?: EquipamentoDoDocumento[];
   /** O mesmo estado que o cronograma usa para gerar as OS (itens, equipamentos, tipos) */
   estado: EstadoCronograma;
   itens: ItemDoDocumento[];
@@ -278,6 +282,23 @@ export const descricaoEquipamento = (e: Pick<EquipamentoDoDocumento, "nome" | "m
 export const descricaoComExterna = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo" | "unidadeExterna">) =>
   [descricaoEquipamento(e), txt(e.unidadeExterna) && `unidade externa: ${txt(e.unidadeExterna)}`].filter(Boolean).join(" · ");
 
+/** Os equipamentos com registro no plano: os cobertos e os que já saíram dele */
+export const equipamentosDoRegistro = (d: Pick<DadosDocumento, "equipamentos" | "retirados">) => [...d.equipamentos, ...(d.retirados ?? [])];
+
+/**
+ * O local e o endereço na identificação. O plano de vários locais diz todos eles, e o endereço de cada um quando não é
+ * o mesmo.
+ */
+export function camposDoLocal(d: Pick<DadosDocumento, "unidade" | "locais">): CampoDoc[] {
+  const locais = d.locais && d.locais.length > 1 ? d.locais : [d.unidade];
+  const enderecos = locais.map((l) => ({ nome: txt(l.nome), endereco: enderecoDoc(l) })).filter((l) => l.endereco);
+  const distintos = new Set(enderecos.map((l) => l.endereco));
+  return [
+    { rotulo: locais.length > 1 ? "Locais" : "Local", valor: locais.map((l) => txt(l.nome)).filter(Boolean).join(", ") || "—" },
+    { rotulo: distintos.size > 1 ? "Endereços" : "Endereço", valor: (distintos.size > 1 ? enderecos.map((l) => `${l.nome}: ${l.endereco}`).join("\n") : [...distintos][0]) || "—" },
+  ];
+}
+
 /** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — CEP 01000-000" */
 export function enderecoDoc(u: DadosDocumento["unidade"]): string {
   const rua = [txt(u.logradouro), txt(u.numero)].filter(Boolean).join(", ");
@@ -347,7 +368,7 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   if (!c.execucoes.length) return null;
   const mesAtual = hoje.slice(0, 7);
   const meses = [...new Set(c.execucoes.map((x) => x.periodo))].filter((m) => m <= mesAtual).sort();
-  const equipamento = new Map(d.equipamentos.map((e) => [e.id, e]));
+  const equipamento = new Map(equipamentosDoRegistro(d).map((e) => [e.id, e]));
   const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
 
   const ids = [...new Set(c.execucoes.filter((x) => meses.includes(x.periodo)).map((x) => x.equipamentoId))];
@@ -532,7 +553,6 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   // sábado…", "As datas são as previstas…"); ficam só as legendas das siglas. O campo segue no modelo, vazio
   const observacoes: string[] = [];
 
-  const endereco = enderecoDoc(d.unidade);
   const cliente = txt(d.cliente.nomeFantasia) && txt(d.cliente.nomeFantasia) !== txt(d.cliente.nome) ? `${txt(d.cliente.nomeFantasia)} (${txt(d.cliente.nome)})` : txt(d.cliente.nome);
   const vigencia = `${dataBR(d.pmoc.dataInicio)} a ${dataBR(d.pmoc.dataExpiracao)}`;
   const statusRotulo = status === "INATIVO" ? "Inativo" : LABELS_STATUS_PMOC[status];
@@ -544,8 +564,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       { grupo: "Estabelecimento", campos: [
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
-        { rotulo: "Local", valor: txt(d.unidade.nome) || "—" },
-        { rotulo: "Endereço", valor: endereco || "—" },
+        ...camposDoLocal(d),
       ] },
       { grupo: "Plano", campos: [
         // DOC-81: a vigência uma vez só (a linha "Situação" repetia a data de fim)

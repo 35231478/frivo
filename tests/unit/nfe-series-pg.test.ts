@@ -39,6 +39,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
   let prisma: any;
   let colecao: typeof import("@/app/api/cadastros/[entidade]/route");
   let item: typeof import("@/app/api/cadastros/[entidade]/[id]/route");
+  let excluirRota: typeof import("@/app/api/cadastros/[entidade]/[id]/excluir/route");
   let numeracao: typeof import("@/lib/nfe/numeracao-nfe-server");
   const ctx = (entidade: string, id?: string) => ({ params: Promise.resolve<Record<string, string>>(id ? { entidade, id } : { entidade }) });
   const req = (url: string, method = "GET", corpo?: unknown) =>
@@ -64,6 +65,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
     ({ prisma } = await import("@/lib/prisma"));
     colecao = await import("@/app/api/cadastros/[entidade]/route");
     item = await import("@/app/api/cadastros/[entidade]/[id]/route");
+    excluirRota = await import("@/app/api/cadastros/[entidade]/[id]/excluir/route");
     numeracao = await import("@/lib/nfe/numeracao-nfe-server");
 
     await prisma.empresa.createMany({ data: [
@@ -112,6 +114,31 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
     r = await criar({ serie: 0, proximoNumero: "1.234".replace(".", "") });
     expect(r.status).toBe(201);
     expect(r.corpo).toMatchObject({ serie: 0, proximoNumero: 1234, padrao: false, ambiente: "HOMOLOGACAO" });
+  });
+
+  it("excluir: a série sem nota sai de vez; a que já numerou nota e a padrão ficam, com o motivo", async () => {
+    logar("uAdmin", "e1");
+    const excluir = async (id: string) => {
+      const r = await excluirRota.POST(req(`/api/cadastros/series-nfe/${id}/excluir`, "POST", {}), ctx("series-nfe", id));
+      return { status: r.status, corpo: await r.json() };
+    };
+    const semNota = (await criar({ serie: 70, proximoNumero: 1 })).corpo;
+    const comNota = (await criar({ serie: 71, proximoNumero: 5 })).corpo;
+    await prisma.cliente.create({ data: { id: "c70", empresaId: "e1", nome: "Cliente fictício" } });
+    await prisma.notaFiscalProduto.create({ data: {
+      empresaId: "e1", clienteId: "c70", origem: "RECEITA", naturezaNome: "Venda", serieId: comNota.id, serie: 71, numero: 4,
+      destCpfCnpj: "11222333000181", destNome: "Cliente fictício", destIndicadorIe: 9, destUf: "SP", valorProdutos: 10, valorTotal: 10,
+    } });
+    expect((await excluir(semNota.id)).status).toBe(200);
+    expect(await prisma.nfeSerie.findUnique({ where: { id: semNota.id } })).toBeNull();
+    let r = await excluir(comNota.id);
+    expect(r.status).toBe(409);
+    expect(r.corpo.erro).toContain("1 nota fiscal de produto");
+    r = await excluir((await listar()).find((s) => s.padrao).id);
+    expect(r.status).toBe(409);
+    expect(r.corpo.erro).toContain("antes de excluir");
+    await prisma.notaFiscalProduto.deleteMany({ where: { serieId: comNota.id } });
+    await prisma.nfeSerie.delete({ where: { id: comNota.id } });
   });
 
   it("uma padrão por empresa: marcar outra tira a anterior; a padrão não sai sozinha nem fica inativa", async () => {

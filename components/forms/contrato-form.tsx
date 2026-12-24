@@ -58,7 +58,7 @@ import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
-import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, repeticaoDoPasso, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
@@ -292,6 +292,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           status: base.status,
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
           periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
+          intervaloMeses: base.intervaloMeses ?? null,
           valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
           valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
           dataInicio: toDateInput(base.dataInicio),
@@ -370,6 +371,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
           periodicidade: "MENSAL",
+          intervaloMeses: null,
           unidadeIds: [],
           numero: numeroSugerido,
           dataInicio: daLicitacao?.dataInicio ?? hoje,
@@ -422,7 +424,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const servicoIdVal = servicoPrincipal(itensContrato);
   const descricaoVal = watch("descricaoServicos") ?? "";
   const numeroVal = watch("numero") ?? "";
-  const periodicidadeVal = watch("periodicidade") ?? "MENSAL";
+  const repeticao = { periodicidade: watch("periodicidade") ?? "MENSAL", intervaloMeses: (watch("intervaloMeses") as number | null | undefined) ?? null };
   const diaFaturamentoVal = watch("diaFaturamento");
   const numeroAutomatico = !isEditing && numeroVal === numeroSugerido;
 
@@ -501,9 +503,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // e da renovação (lib/contratos/renovacao)
   const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
   const valorMensalNum = valorMensalVal;
-  const passo = passoCobranca(watch("periodicidade"));
+  const passo = passoCobranca(repeticao);
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, watch("periodicidade") ?? "MENSAL") : null;
+  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, repeticao) : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -534,7 +536,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || PRAZO_PADRAO_DIAS) : fixo ? null : 0, mudou);
   }
   const vencimentos = vencimentosPrevistos({
-    inicio: dataInicioVal, fim: dataFimVal, periodicidade: periodicidadeVal, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
+    inicio: dataInicioVal, fim: dataFimVal, ...repeticao, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
     diasAposVencimento: diasAposVal, diaFixoMes: diaFixoVal, diaVencimento: base?.diaVencimento ?? null, ajusteFinsDeSemana: watch("ajusteFinsDeSemana"),
     primeiroVencimento: (watch("primeiroVencimento") as string) || null,
   }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null, doMesAtual: !isEditing });
@@ -820,9 +822,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
 
       <div className="card-padded" data-recorrencia>
         <RecorrenciaCampos
-          valor={{ frequencia: periodicidadeVal, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
+          valor={{ passo, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
           onChange={(p) => {
-            if (p.frequencia !== undefined) setValue("periodicidade", p.frequencia as ContratoInput["periodicidade"], mudou);
+            if (p.passo !== undefined) {
+              const r = repeticaoDoPasso(p.passo);
+              setValue("periodicidade", r.periodicidade as ContratoInput["periodicidade"], mudou);
+              setValue("intervaloMeses", r.intervaloMeses, mudou);
+            }
             if (p.inicio !== undefined) setValue("dataInicio", p.inicio, mudou);
             if (p.diaGeracao !== undefined) setValue("diaFaturamento", p.diaGeracao ? Number(p.diaGeracao) : null, mudou);
             if (p.meses !== undefined) setTermino({ emData: false, meses: p.meses });
@@ -835,7 +841,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           inicioTravado={isEditing ? DICA_INICIO_TRAVADO : undefined}
           diaObrigatorio
           vazioDoDia={isEditing && !initialData?.diaFaturamento ? "Dia de faturamento do cliente" : undefined}
-          nomes={{ frequencia: "periodicidade", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
+          nomes={{ frequencia: "intervaloMeses", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
         />
       </div>
 
@@ -1323,7 +1329,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {observacaoDaOrigem}
           {soProxima && (
             <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-so-proxima>
-              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData?.periodicidade, initialData?.nfseReferencia)}</strong>
+              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData, initialData?.nfseReferencia)}</strong>
               {proximaParcela!.vencimento ? `, que vence em ${formatarData(proximaParcela!.vencimento)}` : ""}. O contrato e as outras cobranças continuam iguais.
             </p>
           )}
@@ -1340,7 +1346,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       {perguntaValor && proximaParcela && (
         <DialogoAplicarValor
           aberto proxima={proximaParcela} valorAntes={Number(initialData?.valorMensal ?? 0)} valorDepois={valorMensalVal ?? 0}
-          periodicidade={initialData?.periodicidade} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
+          repeticao={initialData} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
           onEscolher={async (onde) => { setSalvandoValor(true); try { await onSubmit(perguntaValor, onde); } finally { setSalvandoValor(false); } }}
           onFechar={() => setPerguntaValor(null)}
         />

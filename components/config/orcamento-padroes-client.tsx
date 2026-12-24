@@ -204,7 +204,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
 
         <FormSection title="Orçamento a fazer" dica="OS concluída que pede orçamento (pelo tipo de OS ou pelo técnico no app) gera o aviso para quem faz orçamento. Ele aparece no sino, nas Pendências e por e-mail. Ao vencer o prazo, um novo aviso sai por e-mail.">
           <FormGrid cols={3}>
-            <FormField label="Prazo (dias úteis)" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não são descontados.">
+            <FormField label="Prazo (dias úteis)" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não contam.">
               <Input type="number" inputMode="numeric" min={1} max={DIAS_PENDENCIA_MAX} value={diasAFazer} onChange={(e) => mudou(setDiasAFazer)(e.target.value)} data-dias-orcamento-a-fazer />
             </FormField>
           </FormGrid>

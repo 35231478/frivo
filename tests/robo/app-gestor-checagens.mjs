@@ -114,6 +114,12 @@ export function lerLayoutCelular({ topo, baixo, fase }) {
     const emTexto = el.tagName === "A" && el.closest("p") && el.closest("p").innerText.length > el.innerText.length + 20;
     let alvoR = r;
     if ((tipo === "checkbox" || tipo === "radio") && el.closest("label")) alvoR = el.closest("label").getBoundingClientRect();
+    // a área invisível em volta do ícone (::before posicionado) também recebe o toque
+    const extra = getComputedStyle(el, "::before");
+    if (extra.content !== "none" && extra.position === "absolute" && extra.pointerEvents !== "none") {
+      const l = parseFloat(extra.width) || 0, a = parseFloat(extra.height) || 0;
+      if (l > alvoR.width || a > alvoR.height) alvoR = { width: Math.max(l, alvoR.width), height: Math.max(a, alvoR.height), top: alvoR.top, bottom: alvoR.bottom };
+    }
     if (!emTexto && (alvoR.height < 44 || alvoR.width < 44) && alvoR.top < vh && alvoR.bottom > 0) {
       const chave = assinatura(el) + "|" + Math.round(Math.min(alvoR.height, alvoR.width) / 4) * 4;
       const atual = pequenos.get(chave) || { tipo: "toque-pequeno", alvo: assinatura(el), detalhe: `${Math.round(alvoR.width)}x${Math.round(alvoR.height)}`, nomes: [], n: 0 };
