@@ -1,6 +1,6 @@
 /**
  * Os filtros da DRE Gerencial e da Visão de caixa (diferenças do Conta Azul, linhas 125 a 135), regras PURAS:
- *  - o período: o ano, a periodicidade (mensal, bimestral, trimestral, semestral ou anual) e a data que vale
+ *  - o período: o mês (como a DRE do Conta Azul abre) ou o ano; no ano, a periodicidade (mensal, bimestral, trimestral, semestral ou anual); e a data que vale
  *    (competência, vencimento ou baixa);
  *  - as pílulas: Categoria superior (o grupo), Centro de custo e Nome do cliente ou fornecedor, com vários valores;
  *  - as engrenagens dos títulos (linha 137): a lista de linhas, de períodos e de categorias, com a ordem dos períodos e das
@@ -13,7 +13,7 @@ import {
   type BaseDre, type CategoriaDre, type ItemEstruturaDre, type MovimentoDre,
 } from "@/lib/financeiro/dre";
 import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
-import { SEM_VALOR, filtroPeriodoDaUrl, listaDaUrl, type FiltroPeriodo, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
+import { RE_MES, SEM_VALOR, filtroPeriodoDaUrl, listaDaUrl, type FiltroPeriodo, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
 import type { FormatoTabela } from "@/lib/relatorios/tabela";
 
 /* ───────── O período ───────── */
@@ -50,6 +50,14 @@ export function colunasDoAno(ano: number, periodicidade: Periodicidade): ColunaP
   });
 }
 
+/** O mês pedido na URL. Só a DRE tem: a Visão de caixa é sempre do ano */
+export const mesDreDaUrl = (base: BaseDre, v: string | null | undefined): string | null => (base === "competencia" && RE_MES.test(v ?? "") ? v! : null);
+/** As colunas da tela: a do mês pedido ou as do ano */
+export const colunasDaDre = (p: Pick<ParamsDre, "ano" | "mes" | "periodicidade">): ColunaPeriodo[] =>
+  colunasDoAno(p.ano, p.periodicidade).filter((c) => !p.mes || c.de.startsWith(p.mes));
+/** O título da última coluna: no mês, "Valor", como no Conta Azul */
+export const tituloTotalDre = (p: Pick<ParamsDre, "ano" | "mes">) => (p.mes ? "Valor" : `Total ${p.ano}`);
+
 /** Em que coluna o dia entra (null = fora do ano) */
 export function colunaDoDia(dia: string, ano: number, periodicidade: Periodicidade): number | null {
   if (!dia.startsWith(`${ano}-`)) return null;
@@ -76,6 +84,8 @@ export const ORDENS_MES = ["az", "za"] as const;
 export const ORDENS_CATEGORIA = ["az", "valor"] as const;
 export interface ParamsDre extends FiltrosDre {
   ano: number;
+  /** A DRE de um mês só ("AAAA-MM", do mesmo ano); sem ele, o ano inteiro */
+  mes?: string | null;
   periodicidade: Periodicidade;
   /** A data que põe o lançamento no período. A Visão de caixa é sempre a da baixa */
   por: FiltroPeriodo;
@@ -122,13 +132,13 @@ const TELA: Record<BaseDre, string> = { competencia: "/financeiro/relatorios/dre
 export const API_DRE = "/api/financeiro/relatorios/dre";
 
 function parametros(base: BaseDre, p: ParamsDre): URLSearchParams {
-  const q = new URLSearchParams({ ano: String(p.ano) });
+  const q = new URLSearchParams(p.mes ? { mes: p.mes } : { ano: String(p.ano) });
   if (base === "competencia" && p.por !== "competencia") q.set("filtro", p.por);
-  if (p.periodicidade !== "mensal") q.set("periodicidade", p.periodicidade);
+  if (!p.mes && p.periodicidade !== "mensal") q.set("periodicidade", p.periodicidade);
   if (p.grupos?.length) q.set("grupo", p.grupos.join(","));
   if (p.centros?.length) q.set("centro", p.centros.join(","));
   for (const nome of p.pessoas ?? []) q.append("pessoa", nome);
-  for (const k of ["linhas", "meses", "categorias"] as const) if (p[k]?.length) q.set(k, p[k].join(","));
+  for (const k of ["linhas", "meses", "categorias"] as const) if (p[k]?.length && !(p.mes && k === "meses")) q.set(k, p[k].join(","));
   if (p.ordemMes === "za") q.set("ordemMes", "za");
   if (p.ordemLinha === "za") q.set("ordemLinha", "za");
   if (p.ordemCategoria === "valor") q.set("ordemCategoria", "valor");

@@ -122,8 +122,8 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
   return [
     {
       id: "dre", nome: "DRE", relatorios: [
-        { id: "dre", nome: "DRE Gerencial", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
-          descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
+        { id: "dre", nome: "DRE Gerencial", href: "/financeiro/relatorios/dre", modo: "pagina", exige: FLUXO,
+          descricao: "O resultado do mês ou do ano pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
         // 21/12, item 1: o resultado de cada centro de custo (a empresa que usa um centro por obra vê cada obra)
         { id: "dre-centro-custo", nome: TITULO_DRE_CENTROS, href: URL_DRE_CENTROS, modo: "pagina", exige: FLUXO,
           descricao: "A DRE do período com um centro de custo (ou obra) por coluna: receita, custos, lucro bruto, despesas, resultado e margem, com o rateio das contas." },

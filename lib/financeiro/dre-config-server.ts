@@ -33,9 +33,10 @@ export async function configDreDaEmpresa(empresaId: string, base: BaseDre, plano
 }
 
 /** O que a montagem da DRE lê: a estrutura e as categorias com as escolhas; retenções, perdas e encargos entram em grupos deles */
-export async function estruturaDaDre(empresaId: string, base: BaseDre, plano: readonly CategoriaDre[], db: Db = prisma): Promise<{ itens: ItemEstruturaDre[]; categorias: CategoriaDre[] }> {
+export async function estruturaDaDre(empresaId: string, base: BaseDre, plano: readonly CategoriaDre[], db: Db = prisma): Promise<{ itens: ItemEstruturaDre[]; categorias: CategoriaDre[]; doPlano: CategoriaDre[] }> {
   const c = await configDreDaEmpresa(empresaId, base, plano, db);
-  return { itens: c.itens, categorias: [...planoConfigurado(plano, c), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()] };
+  const doPlano = planoConfigurado(plano, c);
+  return { itens: c.itens, doPlano, categorias: [...doPlano, ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()] };
 }
 
 export async function salvarConfigDre(empresaId: string, base: BaseDre, config: ConfigDre, usuarioId: string): Promise<void> {

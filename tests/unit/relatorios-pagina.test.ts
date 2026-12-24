@@ -19,7 +19,7 @@ describe("O catálogo", () => {
   it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje), e o Serviços do operacional no fim", () => {
     expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Compras", "Estoque", "Pessoal", "Serviços"]);
     expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([
-      ["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"],
+      ["dre", "/financeiro/relatorios/dre", "pagina"],
       // 21/12, item 1: a DRE por centro de custo (o resultado por obra), no mesmo grupo
       ["dre-centro-custo", "/financeiro/relatorios/dre-centro-custo", "pagina"],
     ]);
