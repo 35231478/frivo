@@ -31,7 +31,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       veiculos: { select: { id: true } },
     },
   });
-  if (!equipe) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!equipe) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(equipe);
 }
 
@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.equipe.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   // Campo ausente = não muda (a ficha manda só foto, veículos e observações; o montador cuida do resto)
@@ -65,18 +65,18 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const saindoDeInativa = status !== undefined && status !== "INATIVA" && existente.status === "INATIVA";
   if (virandoInativa) {
     if (!pode(u.permissoes, "equipes", "excluir", u.role))
-      return NextResponse.json({ erro: "Sem permissão para inativar equipes" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para inativar equipes. Fale com o administrador." }, { status: 403 });
     const impacto = await impactoEquipe(id, empresaId);
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
 
   if (!(await validarPessoasEquipe(empresaId, membroIds ?? [], liderId)))
-    return NextResponse.json({ erro: "Colaborador inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Colaborador inválido. Escolha outro." }, { status: 400 });
 
   // Veículos: nunca desvincula sem confirmação explícita
   let plano;
   try { plano = await planejarVeiculosEquipe(empresaId, id, { veiculoIds, veiculoId }); }
-  catch { return NextResponse.json({ erro: "Veículo inválido." }, { status: 400 }); }
+  catch { return NextResponse.json({ erro: "Veículo inválido. Escolha outro." }, { status: 400 }); }
   if (plano.desvincular.length && !confirmarDesvinculo) {
     return NextResponse.json({
       erro: `Salvar vai desvincular ${plano.desvincular.length === 1 ? "o veículo" : "os veículos"} ${plano.desvincular.map((v) => v.placa).join(", ")} desta equipe. Confirme para continuar.`,
@@ -145,10 +145,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const parsed = edicaoRapidaSchema.safeParse(corpo);
     if (!parsed.success) {
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
-      return NextResponse.json({ erro: campo?.message ?? "Ação inválida" }, { status: 400 });
+      return NextResponse.json({ erro: campo?.message ?? "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
     }
     const atual = await prisma.equipe.findFirst({ where: { id, empresaId }, select: { id: true } });
-    if (!atual) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+    if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     const e = await prisma.equipe.update({ where: { id }, data: parsed.data, select: { id: true, nome: true, cor: true, status: true } });
     return NextResponse.json(e);
   }

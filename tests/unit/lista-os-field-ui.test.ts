@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * A lista de OS igual ao Field (fl-01 a fl-04): no alto, Colunas, Filtrar, Atualizar, Exportar e Nova OS; a gaveta
- * Filtros (Todos/Favoritos, "Pesquisar filtros…", um cartão por filtro com estrela e seta); as colunas
+ * Filtros (Todos/Salvos, "Pesquisar filtros…", um cartão por filtro com estrela e seta); as colunas
  * Localização, Endereço, Descrição e Marcadores; o lápis Editar em cada linha. Cada botão com ação de verdade.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,12 +88,12 @@ describe("lista de OS igual ao Field", () => {
     expect((semFoto.querySelector("span[aria-hidden]") as HTMLElement).style.backgroundColor).toBeTruthy();
   });
 
-  it("o alto da lista (cabeçalho padrão): busca, Filtros, Mais ações › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
+  it("o alto da lista (cabeçalho padrão): busca, Filtrar, Mais ações › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
     await montar("status=ABERTA");
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Ordens de serviço");
     expect(topo.querySelector("[data-busca-lista] [data-busca]")).not.toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector("[data-nova-os]")!.getAttribute("href")).toBe("/ordens/nova");
     expect(topo.querySelector("[data-colunas-menu]")).toBeNull(); // o "Colunas" mora na barra da própria tabela
     expect($("[data-colunas-menu]")).not.toBeNull();
@@ -183,7 +183,7 @@ describe("lista de OS igual ao Field", () => {
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
     expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["uf"]);
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "nada disso");
-    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum filtro");
+    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum resultado para “nada disso”.Limpar pesquisa");
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "");
     await clicar($("[data-filtro-uf=GO]"));
     expect(ultimaUrl()).toBe("/ordens?uf=GO");
@@ -210,20 +210,41 @@ describe("lista de OS igual ao Field", () => {
     expect(limpar.title).toBe("Nenhum filtro aplicado");
   });
 
-  it("a estrela guarda o favorito da pessoa (navegador e servidor) e abre a aba Favoritos", async () => {
+  it("a estrela guarda o favorito da pessoa (navegador e servidor) e sobe o filtro para o topo", async () => {
     await montar();
     await clicar($("[data-abrir-filtros]"));
-    expect($$("button").some((b) => txt(b) === "Favoritos")).toBe(false);
+    const ordem = () => $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
+    const antes = ordem();
     await clicar($("[data-favoritar-filtro=cep]"));
     expect($("[data-favoritar-filtro=cep]")!.getAttribute("aria-pressed")).toBe("true");
     const put = chamadas.find((c) => c.init?.method === "PUT")!;
     expect(put.url).toBe("/api/preferencias/filtros:ordens");
     expect(JSON.parse(String(put.init!.body))).toEqual({ favoritos: ["cep"] });
-    await clicar($$("button").find((b) => txt(b) === "Favoritos")!);
-    expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["cep"]);
-    // tirar a última estrela volta para Todos
+    expect(ordem()).toEqual(["cep", ...antes.filter((x) => x !== "cep")]);
     await clicar($("[data-favoritar-filtro=cep]"));
-    expect($$("[data-cartao-filtro]").length).toBeGreaterThan(9);
+    expect(ordem()).toEqual(antes);
+  });
+
+  it("Salvos: sem filtro ligado, o marcador fica apagado e a aba diz que não há nenhum", async () => {
+    await montar();
+    await clicar($("[data-abrir-filtros]"));
+    const salvar = $<HTMLButtonElement>("[data-salvar-filtros]")!;
+    expect([salvar.disabled, salvar.title]).toEqual([true, "Nenhum filtro aplicado"]);
+    await clicar($$("button").find((b) => txt(b) === "Salvos")!);
+    expect(txt($("[data-sem-salvos]"))).toBe("Nenhum filtro salvo.");
+  });
+
+  it("Salvos: os filtros ligados vão com nome para o servidor, junto com a estrela; remover tira da lista", async () => {
+    await montar("descricao=compressor");
+    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-salvar-filtros]"));
+    await digitar($("[data-campo-nome-filtros]"), "Compressores");
+    await clicar($("[data-confirmar-salvar-filtros]"));
+    const put = chamadas.filter((c) => c.init?.method === "PUT").at(-1)!;
+    expect(JSON.parse(String(put.init!.body))).toEqual({ favoritos: [], salvos: [{ nome: "Compressores", params: { descricao: "compressor" } }] });
+    expect($$("[data-filtro-salvo]").map((x) => txt(x))).toEqual(["Compressores"]);
+    await clicar($("[data-remover-salvo]"));
+    expect($("[data-sem-salvos]")).toBeTruthy();
   });
 });
 
@@ -245,5 +266,8 @@ describe("filtros novos no servidor e a chave dos favoritos", () => {
     expect(lerFiltrosFavoritos({ favoritos: ["cep", "cep", "uf"] })).toEqual({ favoritos: ["cep", "uf"] });
     expect(lerFiltrosFavoritos({ favoritos: [1] })).toEqual({ favoritos: [] });
     expect(lerFiltrosFavoritos(null)).toEqual({ favoritos: [] });
+    const comSalvo = { favoritos: ["cep"], salvos: [{ nome: "Goiás", params: { uf: "GO" } }] };
+    expect(lerFiltrosFavoritos(comSalvo)).toEqual(comSalvo);
+    expect(lerFiltrosFavoritos({ favoritos: ["cep"], salvos: [{ nome: "", params: {} }] })).toEqual({ favoritos: [] });
   });
 });

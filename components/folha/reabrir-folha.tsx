@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/avisos";
 import { formatarMoeda } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
 import type { ContaDaFolha, LancadoDaFolha } from "@/lib/folha/financeiro";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const total = (cs: readonly ContaDaFolha[]) => cs.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100;
 
@@ -48,15 +49,18 @@ export function ReabrirFolha({ competencia, rotulo, podeCancelar, aoFechar, aoFe
 }) {
   const [lancado, setLancado] = useState<LancadoDaFolha | null>(null);
   const [lido, setLido] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [cancelar, setCancelar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    lerLancado(competencia).then((l) => { if (!vivo) return; setLancado(l); setLido(true); if (!l) setErro("Não foi possível ler as contas lançadas. Tente de novo."); });
+    setLido(false); setFalhou(false);
+    lerLancado(competencia).then((l) => { if (!vivo) return; setLancado(l); setLido(true); setFalhou(!l); });
     return () => { vivo = false; };
-  }, [competencia]);
+  }, [competencia, tentativa]);
 
   async function reabrir() {
     setEnviando(true); setErro(null);
@@ -65,7 +69,7 @@ export function ReabrirFolha({ competencia, rotulo, podeCancelar, aoFechar, aoFe
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia, cancelarAbertas: cancelar }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês. Tente de novo."); return; }
       const n = d.canceladas?.length ?? 0;
       toast(`${rotulo} reaberto.${n ? ` ${plural(n, "conta cancelada", "contas canceladas")}.` : ""}`);
       aoFeito();
@@ -78,6 +82,7 @@ export function ReabrirFolha({ competencia, rotulo, podeCancelar, aoFechar, aoFe
       <div className="space-y-4" data-modal-reabrir-folha>
         <p className="text-sm text-ink">A foto de {rotulo} sai do histórico até o mês ser fechado de novo, com os dados do dia.</p>
         {!lido && <p className="text-sm text-ink-muted">Carregando…</p>}
+        {lido && falhou && <ErroAoCarregar compacto oque="as contas lançadas" onTentar={() => setTentativa((n) => n + 1)} />}
         {lancado && !tem && <p className="text-sm text-ink-muted" data-nada-lancado>Nenhuma conta lançada no financeiro.</p>}
         {tem && (
           <div className="space-y-3 rounded-lg border border-surface-border px-3 py-2.5" data-ja-lancado>

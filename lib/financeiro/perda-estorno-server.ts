@@ -25,7 +25,7 @@ const reais = (v: number) => Math.round(v * 100) / 100;
 async function contaDaEmpresa(tx: Tx, empresaId: string, id: string) {
   await travarConta(tx, id);
   const c = await tx.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null } });
-  if (!c) throw new ErroConta(404, "Conta não encontrada.");
+  if (!c) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   return c;
 }
 
@@ -177,7 +177,7 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
 
   if (p.recebimentoId) {
     const r = await tx.contaReceberRecebimento.findFirst({ where: { id: p.recebimentoId, contaReceberId: c.id, empresaId: p.empresaId } });
-    if (!r) throw new ErroConta(404, "Recebimento não encontrado.");
+    if (!r) throw new ErroConta(404, "Recebimento não encontrado. Atualize a página.");
     const m = motivoNaoEstornar(c, r);
     if (m) throw new ErroConta(409, m);
     await exigirSemConciliacao(tx, {
@@ -189,7 +189,7 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
       where: { id: r.id, estornadoEm: null },
       data: { estornadoEm: agora, motivoEstorno: motivo, estornadoPorId: p.usuarioId ?? null },
     });
-    if (ok.count !== 1) throw new ErroConta(409, "Este recebimento já foi estornado.");
+    if (ok.count !== 1) throw new ErroConta(409, "Este recebimento já foi estornado. Atualize a página.");
     valor = Number(r.valor);
     dataRecebida = r.data;
   } else {

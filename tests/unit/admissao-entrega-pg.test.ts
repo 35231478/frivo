@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("Entrega ao contador (PostgreSQL real)", () => {
     semPermissao();
     for (const rota of ["ficha", "pacote", "contrato"] as const) {
       const r = await chamar(rota, "GET", { id });
-      expect(`${rota}: ${r.status} ${r.json?.erro}`).toBe(`${rota}: 403 Sem permissão para esta ação`);
+      expect(`${rota}: ${r.status} ${r.json?.erro}`).toBe(`${rota}: 403 Sem permissão para esta ação. Fale com o administrador.`);
       expect(r.bytes, rota).toBeNull();
     }
   });
@@ -218,7 +218,7 @@ describe.skipIf(!URL_PG)("Entrega ao contador (PostgreSQL real)", () => {
     como(permissoesTotais(), "e2");
     for (const rota of ["ficha", "pacote", "contrato"] as const) {
       const r = await chamar(rota, "GET", { id });
-      expect(`${rota}: ${r.status} ${r.json?.erro}`).toBe(`${rota}: 404 Admissão não encontrada`);
+      expect(`${rota}: ${r.status} ${r.json?.erro}`).toBe(`${rota}: 404 Admissão não encontrada. Atualize a página.`);
       expect(r.bytes, rota).toBeNull();
     }
   });

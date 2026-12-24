@@ -13,7 +13,7 @@ export async function generateMetadata(props: { searchParams?: Promise<Record<st
   const token = (await props?.searchParams)?.token;
   const v = typeof token === "string" && token ? await verificarTokenPortal(token) : null;
   const c = v?.ok ? await prisma.contatoCliente.findUnique({ where: { id: v.contato.id }, select: { empresaId: true } }) : null;
-  const titulo = v?.ok && v.convite ? "Convite para o portal do cliente" : "Portal do cliente — Criar senha";
+  const titulo = v?.ok && v.convite ? "Convite para o portal do cliente" : "Portal do cliente · Criar senha";
   return metadataDaEmpresa(c?.empresaId, { titulo, detalhe: v?.ok && v.convite ? "Crie a senha de acesso" : null });
 }
 

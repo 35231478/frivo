@@ -34,7 +34,7 @@ export function IntegracoesBancarias() {
     setErroCarga("");
     try {
       const r = await fetch("/api/integracoes/bancos");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar as integrações bancárias.")); return; }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar as integrações bancárias. Tente de novo.")); return; }
       setBancos((await r.json()).bancos ?? []);
     } catch { setErroCarga("Sem conexão ao carregar as integrações bancárias."); }
   }
@@ -44,7 +44,7 @@ export function IntegracoesBancarias() {
     setTestando(id);
     try {
       const r = await fetch(id === "INTER" ? "/api/integracoes/inter" : `/api/integracoes/bancos/${id.toLowerCase()}`, { method: "POST" });
-      const d = await r.json().catch(() => ({ ok: false, erro: "Resposta inválida." }));
+      const d = await r.json().catch(() => ({ ok: false, erro: "Resposta inválida. Atualize a página e tente de novo." }));
       if (d.ok) toast("Conexão com o banco funcionando.", "sucesso");
       else toast(`Falhou: ${d.erro ?? "erro desconhecido"}`, "erro");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
@@ -52,7 +52,7 @@ export function IntegracoesBancarias() {
     await carregar();
   }
 
-  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
+  if (erroCarga) return <ErroAoCarregar oque="as integrações bancárias" motivo={erroCarga} onTentar={() => void carregar()} />;
   if (!bancos) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
 
   return (

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   avancoEtapa, avancoManualSchema, avancoObra, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, recebimentoSchema, efeitosDaSituacao, etapaSchema, etapasDoModelo, etapasParaModelo,
-  lerFiltrosProjetos, MODELO_PADRAO, mensagemListaVazia, obraAtrasada, podeIrPara, prazoDaObra, projetoSchema, rotuloTransicao, situacaoSchema, SITUACOES,
+  lerFiltrosProjetos, MODELO_PADRAO, obraAtrasada, podeIrPara, prazoDaObra, projetoSchema, rotuloTransicao, situacaoSchema, SITUACOES,
   somaDosPesos, textoPrazo, TRANSICOES, whereProjetos, type EtapaInput, type ProjetoInput,
 } from "@/lib/projetos/regras";
 import { MODULOS, permissoesTotais, PRESETS, moduloDaRota } from "@/lib/permissoes";
@@ -164,11 +164,6 @@ describe("a lista", () => {
     expect(JSON.stringify(w.AND)).toContain("EM_EXECUCAO");
     expect(whereProjetos("e1", lerFiltrosProjetos({ inativos: "1" }), "2026-12-15")).toEqual({ empresaId: "e1" });
     expect(whereProjetos("e1", lerFiltrosProjetos({ situacao: "ANDAMENTO" }), "2026-12-15")).toEqual({ empresaId: "e1", ativo: true, AND: [{ situacao: { in: ["APROVADO", "EM_EXECUCAO", "PAUSADO"] } }] });
-  });
-  it("o estado vazio diz o que fazer", () => {
-    expect(mensagemListaVazia(lerFiltrosProjetos({}), true)).toBe("Cadastre a primeira obra em Nova obra.");
-    expect(mensagemListaVazia(lerFiltrosProjetos({}), false)).toBe("Nenhuma obra cadastrada.");
-    expect(mensagemListaVazia(lerFiltrosProjetos({ busca: "x" }), true)).toBe("Nenhuma obra com estes filtros.");
   });
 });
 

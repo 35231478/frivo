@@ -162,7 +162,7 @@ export async function perguntarNoOrcamento(op: {
   else {
     const lido = lerResposta(resp.content, docs);
     segmentos = lido.segmentos;
-    texto = lido.texto || "Não consegui montar uma resposta.";
+    texto = lido.texto || "Não foi possível montar uma resposta. Refaça a pergunta.";
     if (resp.stop_reason === "max_tokens") texto += "\n\n(A resposta ficou longa demais e foi cortada. Peça uma parte de cada vez.)";
   }
 

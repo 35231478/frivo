@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (g.erro) return g.resposta;
   const { id } = await params;
   const conteudo = await printDaAnotacao(g.quem, id);
-  if (!conteudo) return NextResponse.json({ erro: "Print não encontrado" }, { status: 404 });
+  if (!conteudo) return NextResponse.json({ erro: "Print não encontrado. Atualize a página." }, { status: 404 });
   // O tipo sai dos BYTES e só imagem é servida (nosniff): o mesmo helper das fotos do sistema
   return respostaFoto(conteudo);
 }

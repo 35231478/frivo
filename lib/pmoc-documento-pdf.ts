@@ -250,7 +250,7 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
     for (const f of p.formularios) {
       d.y += 4;
       d.garantir(30);
-      d.paragrafo(`Formulário "${f.nome}" — em ${f.servico}`, { tamanho: 9, fonte: d.negrito, x: MARGEM + 8, depois: 1 });
+      d.paragrafo(`Formulário "${f.nome}", em ${f.servico}`, { tamanho: 9, fonte: d.negrito, x: MARGEM + 8, depois: 1 });
       if (f.campos.length) d.paragrafo(f.campos.join(" · "), { tamanho: 8.25, cor: C.apoio, x: MARGEM + 8, depois: 2 });
     }
     d.y += 12;
@@ -365,7 +365,7 @@ function assinantes(m: ModeloDocumento, assinatura?: PDFImage | null) {
 /** A ART numa página do documento, quando o arquivo é imagem */
 function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
   d.novaPagina();
-  d.titulo(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART");
+  d.titulo(m.art.numero ? `Anexo: ${rotuloArt(m.art.numero)}` : "Anexo: ART");
   const alturaLivre = d.fim - d.y;
   const escala = Math.min(d.util / imagem.width, alturaLivre / imagem.height, 1.5);
   const w = imagem.width * escala, h = imagem.height * escala;
@@ -375,7 +375,7 @@ function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
 
 function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIVEL") {
   d.novaPagina();
-  d.titulo(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART");
+  d.titulo(m.art.numero ? `Anexo: ${rotuloArt(m.art.numero)}` : "Anexo: ART");
   d.paragrafo(motivo === "GRANDE"
     ? "O arquivo da Anotação de Responsabilidade Técnica é grande demais para ser incluído neste documento. Ele acompanha o plano em arquivo separado."
     : "O arquivo da Anotação de Responsabilidade Técnica não pôde ser incluído neste documento. Ele acompanha o plano em arquivo separado.", { cor: C.apoio });

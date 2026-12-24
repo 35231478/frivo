@@ -12,6 +12,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { dataBR, reais } from "@/lib/assinatura/regras";
 import { ROTULO_REGIME, SITUACOES_PIS_COFINS, type CampoNota, type ConfigNota } from "@/lib/assinatura/nota-regras";
 import type { NotaPendente, PainelNota } from "@/lib/assinatura/nota-servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const URL_NOTA = "/api/admin/assinaturas/nota";
 type Campos = Record<CampoNota, string>;
@@ -35,6 +36,7 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
   const [busca, setBusca] = useState("");
   const [servicos, setServicos] = useState<{ id: string; descricao: string }[] | null>(null);
 
+  const [tentativa, setTentativa] = useState(0);
   const receber = useCallback((p: PainelNota) => {
     setPainel(p);
     aoMudar?.(p.pendentes.length + p.assinaturasComErro.length);
@@ -47,14 +49,14 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
       const r = await fetch(URL_NOTA).catch(() => null);
       const d = r ? await r.json().catch(() => null) : null;
       if (!vivo) return;
-      if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a nota fiscal."); return; }
+      if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a nota fiscal. Tente de novo."); return; }
       setPainel(d);
       setCampos(paraCampos(d.config));
     })();
     return () => { vivo = false; };
-  }, [inicial]);
+  }, [inicial, tentativa]);
 
-  if (erro) return <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>;
+  if (erro) return <ErroAoCarregar oque="a nota fiscal" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} />;
   if (!painel || !campos) return <p className="text-sm text-ink-muted" aria-busy="true">Carregando a nota fiscal.</p>;
 
   const mudou = JSON.stringify(campos) !== JSON.stringify(paraCampos(painel.config));
@@ -67,7 +69,7 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
     try {
       const r = await fetch(URL_NOTA, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { if (d.erros) setErros(d.erros); toast(d.erro ?? "Não foi possível concluir.", "erro"); return null; }
+      if (!r.ok) { if (d.erros) setErros(d.erros); toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return null; }
       receber(d);
       return d;
     } catch {
@@ -105,7 +107,7 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
     try {
       const r = await fetch(`${URL_NOTA}?servico=${encodeURIComponent(busca)}`).catch(() => null);
       const d = r ? await r.json().catch(() => ({})) : {};
-      if (!r?.ok) { toast(d.erro ?? "Não foi possível consultar agora.", "erro"); return; }
+      if (!r?.ok) { toast(d.erro ?? "Não foi possível consultar. Tente de novo.", "erro"); return; }
       setServicos(d.servicos ?? []);
     } finally {
       setEnviando(null);
@@ -161,7 +163,7 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
           <span className="text-xs text-ink-muted tabular-nums">{painel.emitidas === 1 ? "1 nota emitida" : `${painel.emitidas} notas emitidas`}</span>
         </div>
         {painel.pendentes.length === 0 ? (
-          <p className="px-4 sm:px-5 py-4 text-sm text-ink-muted" data-sem-problema>Nenhuma nota recusada.</p>
+          <PrimeiraVez compacto frase="Nenhuma nota recusada." data-sem-problema />
         ) : (
           <ul className="divide-y divide-surface-border">
             {painel.pendentes.map((n) => (

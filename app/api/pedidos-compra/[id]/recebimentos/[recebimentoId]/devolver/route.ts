@@ -11,7 +11,7 @@ import { ErroRecebimento, devolverAoFornecedor } from "@/lib/compras/recebimento
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string; recebimentoId: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   if (!podeVincularNf(u)) return NextResponse.json({ erro: "Devolver ao fornecedor precisa da permissão de gerenciar compras." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");

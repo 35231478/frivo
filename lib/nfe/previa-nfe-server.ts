@@ -52,7 +52,7 @@ export async function previaDaNota(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscalProduto.findFirst({
     where: { id: notaId, empresaId }, include: { itens: { orderBy: { ordem: "asc" } }, cliente: { select: SELECT_CLIENTE } },
   });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   if (n.status === "CONCLUIDO" || n.status === "CANCELADO") throw new ErroNfe("Esta nota já foi emitida: baixe o DANFE.", 409);
   return pdf({
     ...NAO_EMITIDA, numero: formatarNumeroNfe(n.numero), serie: formatarSerieNfe(n.serie), naturezaOperacao: n.naturezaNome, tipo: n.entrada ? "ENTRADA" : "SAIDA",

@@ -395,7 +395,7 @@ describe("detectores", () => {
     expect(um(`toast("Contrato salvo.");`).tom).toBe(0);
     expect(analisar(`throw new Error("Esta OS não está atribuída a você.");`, false).tom.length).toBe(1);
     expect(analisar(`throw new Error("Esta OS não está atribuída a você.");`, false).informal.length).toBe(0);
-    expect(analisar(`throw new Error("OS não encontrada.");`, false).tom.length).toBe(0);
+    expect(analisar(`throw new Error("OS não encontrada. Atualize a página.");`, false).tom.length).toBe(0);
   });
   it("frase com mais de 25 palavras, na tela ou na ⓘ; duas frases curtas passam", () => {
     const longa = "O sistema confere todo dia de manhã os contratos com a chave ligada e no dia do faturamento cria a medição do contrato com os itens do mês e manda ao cliente";

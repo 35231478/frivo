@@ -21,6 +21,7 @@ import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
 import { CustosDono } from "@/components/assinatura/custos-dono";
 import { NotaDono } from "@/components/assinatura/nota-dono";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -57,7 +58,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setErros({});
       aoSalvar(d.plano);
       toast("Plano salvo.");
@@ -127,19 +128,20 @@ type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "r
 /** O histórico da assinatura de uma empresa. */
 function Historico({ empresaId }: { empresaId: string }) {
   const [eventos, setEventos] = useState<EventoTela[] | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch(`/api/admin/assinaturas/${empresaId}/historico`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setEventos(d.eventos ?? []);
-    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setEventos(d.eventos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [empresaId]);
-  if (erro) return <p className="text-sm text-atrasado">{erro}</p>;
+  }, [empresaId, tentativa]);
+  if (erro) return <ErroAoCarregar compacto oque="o histórico" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} />;
   if (eventos === null) return <p className="text-sm text-ink-muted">Carregando...</p>;
-  if (eventos.length === 0) return <p className="text-sm text-ink-muted" data-sem-historico>Nada registrado ainda.</p>;
+  if (eventos.length === 0) return <PrimeiraVez compacto frase="Nenhum registro." data-sem-historico />;
   return (
     <ol className="divide-y divide-surface-border" data-historico>
       {eventos.map((e) => (
@@ -177,7 +179,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return false; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
       setPainel(d as Painel);
       toast(sucesso);
       return true;

@@ -48,7 +48,7 @@ async function lerConfig(): Promise<ConfigLida> {
 
 /** A versão da configuração: muda com qualquer campo que vai para o Asaas. */
 const versaoDe = (c: ConfigNota) => createHash("sha256").update(JSON.stringify(corpoDaConfiguracao(c))).digest("hex").slice(0, 32);
-const textoDoErro = (e: unknown) => (e instanceof ErroAsaas ? e.message : "Não foi possível falar com o Asaas agora.").slice(0, 500);
+const textoDoErro = (e: unknown) => (e instanceof ErroAsaas ? e.message : "Não foi possível falar com o Asaas. Tente de novo.").slice(0, 500);
 const hojeBR = () => chaveDiaCivil(hojeDiaCivil());
 
 /* ───────────────────────── A emissão automática em cada assinatura ───────────────────────── */
@@ -400,7 +400,7 @@ async function pedirNota(gw: GatewayAsaas, config: ConfigNota, c: { asaasCobranc
 
 /** A nota simulada (sem a chave do Asaas, fora de produção), pelo mesmo caminho da nota de verdade. */
 export async function simularNota(c: { asaasCobrancaId: string; notaId?: string | null }, resultado: "EMITIDA" | "RECUSADA") {
-  if (modoAsaas() !== "simulado") throw new ErroAssinatura("Não encontrada.", 404);
+  if (modoAsaas() !== "simulado") throw new ErroAssinatura("Registro não encontrado. Atualize a página.", 404);
   const id = c.notaId ?? `sim_inv_${randomUUID().slice(0, 12)}`;
   await aplicarNota({
     id, cobrancaId: c.asaasCobrancaId, status: resultado === "EMITIDA" ? "AUTHORIZED" : "ERROR", numero: resultado === "EMITIDA" ? String(Date.now()).slice(-6) : null,

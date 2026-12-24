@@ -10,11 +10,12 @@ import { carregarListaNotas } from "@/lib/compras/notas-lista-server";
 import { buscaDasRecebidas } from "@/lib/notas-recebidas/servidor";
 import { PainelBusca } from "@/components/fiscal/notas-recebidas";
 import { TopoListaNotas } from "@/components/compras/topo-lista-notas";
-import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
+import { ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { NotasLista } from "@/components/compras/notas-lista";
 import { NotasDescartadas } from "@/components/compras/notas-descartadas";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Notas de compra" };
 
@@ -69,12 +70,10 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
           linhas={lista.linhas} tipo={lista.tipo} porTipo={lista.porTipo} comRecebidas={comRecebidas} poderes={poderes}
           periodo={lista.periodo} pendentesAntes={lista.pendentesAntes} doFinanceiro={doFinanceiro}
           vazio={filtrando
-            ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
-                {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-                <LimparBuscaUrl />
-              </div>
-            : <ListaVazia mensagem={lista.periodo.tipo === "todos" ? `Nenhuma ${nome} ainda.` : `Nenhuma ${nome} em ${lista.periodo.rotulo.toLowerCase()}.`} />}
+            ? <SemResultado busca={busca} periodo={lista.periodo.tipo !== "todos"} />
+            : lista.periodo.tipo !== "todos"
+              ? <SemResultado periodo frase={`Nenhuma ${nome} em ${lista.periodo.rotulo.toLowerCase()}.`} />
+              : <PrimeiraVez frase={`Nenhuma ${nome} importada.`} texto="A nota entra pelo XML da NF-e." acao={podeImportar && <AcaoVazio rotulo="Importar NF de compra" href="/estoque/notas?importar=1" />} />}
           paginacao={<PaginacaoUrl total={lista.total} pagina={lista.pagina} porPagina={lista.porPagina} rotulo="notas" />}
         />
 

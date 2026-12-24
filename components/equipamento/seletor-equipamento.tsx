@@ -16,6 +16,7 @@ import { registrarVoltar } from "@/components/ui/camadas";
 import { IconeEquipamento } from "@/components/equipamento/icone-equipamento";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { bateBusca, gruposPorBloco, ROTULO_SUGESTAO, sugestoesDoSeletor, type OpcaoEquipamento } from "@/lib/equipamento/seletor";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export const ROTULO_SEM_EQUIPAMENTO_SELETOR = "Sem equipamento";
 export const MSG_QR_FORA = "Este QR não é de um equipamento desta OS.";
@@ -120,7 +121,7 @@ export function SeletorEquipamento({ titulo = "Equipamento", opcoes, valor, suge
             <ul role="radiogroup" aria-label={g.bloco ?? "Equipamentos"}>{g.itens.map((o) => linha(o))}</ul>
           </section>
         ))}
-        {!achados.length && <p className="px-4 py-6 text-center text-base text-ink-muted" data-busca-vazia>Nenhum equipamento encontrado</p>}
+        {!achados.length && <SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-busca-vazia />}
         <div className="mt-3 border-t border-surface-border">
           <button type="button" role="radio" aria-checked={valor === null} onClick={() => escolher(null)} data-opcao-equipamento="sem"
             className={cn("w-full flex items-center gap-3 px-4 py-3.5 text-left text-base font-semibold text-ink active:bg-surface-alt touch-target", valor === null && "bg-primary-50")}>

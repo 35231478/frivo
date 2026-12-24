@@ -11,6 +11,7 @@ import { avaliacoesTexto } from "@/lib/clientes/satisfacao";
 import { hrefLista, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import type { LinhaColaborador, PainelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { Bloco, Estrelas } from "./pecas";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 type Campo = "nome" | "media" | "avaliacoes" | "atividades" | "horas";
 
@@ -26,7 +27,7 @@ function Destaque({ id, titulo, dica, l, valor, extra, href }: { id: string; tit
             <span className="block text-sm text-ink-muted truncate">{l.nome}</span>
           </span>
         </Link>
-      ) : <p className="py-3 text-sm text-ink-muted">Nenhum dado no período.</p>}
+      ) : <SemResultado compacto periodo frase="Nenhum dado no período." />}
     </Bloco>
   );
 }
@@ -65,7 +66,7 @@ export function AbaColaboradores({ painel, sp }: { painel: PainelColaboradores; 
         <Destaque id="mais-tempo" titulo="Mais tempo em atividades" dica="Sem as pausas e o deslocamento. OS ao mesmo tempo não contam em dobro." l={t} valor={textoHorasMin(t?.horas ?? 0)} href={t ? atividadesDe(t) : undefined} />
       </div>
       <div className="card overflow-hidden" data-bloco="tabela-colaboradores">
-        {linhas.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p> : (
+        {linhas.length === 0 ? <SemResultado periodo frase="Nenhum dado no período." /> : (
           <TabelaPro
             tela="relatorio-colaboradores"
             barra={<span className="text-sm text-ink-muted">{linhas.length === 1 ? "1 colaborador" : `${linhas.length} colaboradores`}</span>}

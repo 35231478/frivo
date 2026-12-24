@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
@@ -22,6 +21,8 @@ import {
   LABELS_STATUS_ORCAMENTO,
   CLASSE_STATUS_ORCAMENTO,
 } from "@/lib/utils";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Leads do site" };
 export const dynamic = "force-dynamic";
@@ -183,7 +184,7 @@ export default async function LeadsSitePage({
         {contador && <BarraDaLista esquerda={contador} className={linhas.length ? "md:hidden" : undefined} />}
         <ConteudoUrl>
         {linhas.length === 0 ? (
-          <ListaVazia mensagem={filtro.key === "descartados" ? "Nenhum lead descartado." : "Nenhum lead encontrado para este filtro."} />
+          temFiltro(sp) ? <SemResultado /> : <PrimeiraVez frase="Nenhum lead recebido pelo site." />
         ) : (
           <>
           {/* Celular: um cartão por lead */}
