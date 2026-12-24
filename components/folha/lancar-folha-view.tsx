@@ -116,6 +116,13 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
           </p>
         )}
         {l.valorAntes !== null && <p className="mt-1 text-xs text-atencao-texto" data-folha-mudou>A folha mudou de {formatarMoeda(l.valorAntes)} para {formatarMoeda(l.valorFolha)}. Confira a conta.</p>}
+        {!!l.ferias?.length && (
+          <p className="mt-1 text-xs text-atencao-texto" data-ferias-no-mes>
+            Férias lançadas neste mês: {l.ferias.map((m, i) => (
+              <span key={m.id}>{i > 0 && ", "}<Link prefetch={false} href={`/financeiro/contas-pagar/${m.id}`} className="underline">{m.numero}</Link> ({formatarMoeda(m.valor)})</span>
+            ))}. A folha traz o mês inteiro: ajuste o valor antes de lançar.
+          </p>
+        )}
         {l.manuais.length > 0 && (
           <p className="mt-1 text-xs text-atencao-texto" data-lancada-a-mao>
             Lançado à mão neste mês: {l.manuais.map((m, i) => (

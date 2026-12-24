@@ -42,7 +42,8 @@ no Anexo IV, a empresa liga o item. No Presumido e no Real, tudo nasce ligado. A
 - Cada item tem uma chave única por mês no banco. Duas abas lançando juntas criam uma conta só.
 - Uma linha recusada desfaz o lançamento inteiro.
 - Conta cancelada libera a chave, e o item pode ser lançado de novo. A conta antiga não reabre, para não dobrar.
-- Conta lançada à mão no mesmo mês aparece na linha. O valor proposto é a diferença, e a linha vem desmarcada.
+- Conta lançada à mão no mesmo mês aparece na linha. O valor proposto é a diferença, e a linha vem desmarcada. Vale também para o adiantamento salarial.
+- Férias lançadas no mesmo mês: a linha da pessoa vem desmarcada, com a conta das férias. O valor continua o da folha, para conferir os dias trabalhados.
 - Reabrir mostra as contas já lançadas. As em aberto podem ser canceladas junto. A conta com pagamento nunca muda.
 - Refeita a folha com outro valor, a prévia mostra o valor antes e o de agora.
 - Competência fechada no financeiro não aceita lançar nem cancelar.
