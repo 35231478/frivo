@@ -11,6 +11,7 @@
  * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana. É o
  * plano, não a agenda: não depende de quais OS já foram geradas, mudadas à mão ou canceladas.
  */
+import { responsavelDoLocal, type ContatoDoLocal } from "@/lib/localizacoes/responsavel";
 import { formatarCep } from "@/lib/cep";
 import { DESCRICAO_PADRAO_PMOC, LABELS_STATUS_PMOC, dataBR, situacaoPmoc, type ContratoDoPmoc, type StatusExibidoPmoc } from "@/lib/pmoc";
 import {
@@ -105,7 +106,7 @@ export interface DadosDocumento {
   };
   /** `endereco` (numa linha) e `contato` (telefone e e-mail): o proprietário, locatário ou preposto da Portaria 3.523, Anexo I, item 2 */
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null; endereco?: string | null; contato?: string | null };
-  unidade: { id?: string; contatoResponsavel?: { nome: string; cargo?: string | null; ativo: boolean } | null; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  unidade: { id?: string; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null; contatoResponsavel?: ContatoDoLocal };
   /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
   locais?: DadosDocumento["unidade"][];
   /** Só um dos locais do plano (lib/pmoc-local); ausente = o plano inteiro */
@@ -322,9 +323,13 @@ export function camposDoLocal(d: Pick<DadosDocumento, "unidade" | "locais">): Ca
   const locais = d.locais && d.locais.length > 1 ? d.locais : [d.unidade];
   const enderecos = locais.map((l) => ({ nome: txt(l.nome), endereco: enderecoDoc(l) })).filter((l) => l.endereco);
   const distintos = new Set(enderecos.map((l) => l.endereco));
+  // O contato responsável de cada local; o mesmo em todos (ou um local só) sai uma vez, sem o nome do local
+  const comResponsavel = locais.map((l) => ({ nome: txt(l.nome), quem: responsavelDoLocal(l.contatoResponsavel) })).filter((l) => l.quem);
+  const umSo = comResponsavel.length === locais.length && new Set(comResponsavel.map((l) => l.quem)).size === 1;
   return [
     { rotulo: locais.length > 1 ? "Locais" : "Local", valor: locais.map((l) => txt(l.nome)).filter(Boolean).join(", ") || "—" },
     { rotulo: distintos.size > 1 ? "Endereços" : "Endereço", valor: (distintos.size > 1 ? enderecos.map((l) => `${l.nome}: ${l.endereco}`).join("\n") : [...distintos][0]) || "—" },
+    ...(comResponsavel.length ? [{ rotulo: comResponsavel.length > 1 && !umSo ? "Contatos responsáveis" : "Contato responsável", valor: umSo ? comResponsavel[0].quem! : comResponsavel.map((l) => `${l.nome}: ${l.quem}`).join("\n") }] : []),
   ];
 }
 
