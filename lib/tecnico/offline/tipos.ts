@@ -45,7 +45,7 @@ export interface CartaoTela {
   variasUnidades?: boolean;
   equipamentos: number; atendidos: number; adicionais: number;
   /** D1: a pausa aberta (null = em execução); ausente em listas antigas */
-  pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean } | null;
+  pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean; /** O que o técnico escreveu ao pausar */ observacao?: string | null } | null;
   /** A OS veio de um chamado do cliente: a descrição é o que ele pediu. Ausente em listas antigas */
   chamado?: boolean;
   /** O cliente exige o pedido dele antes da execução e ele não veio (lib/pedido-cliente). Ausente em listas antigas */

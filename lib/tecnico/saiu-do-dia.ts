@@ -37,8 +37,12 @@ export function motivoDaSaida(a: {
   status: string; osStatus: string; noMeuDia: boolean; doTecnico: boolean; diaAgendado: string | null; hoje: string; mudouPorMim: boolean;
 }): MotivoSaida | null {
   if (a.noMeuDia || a.mudouPorMim) return null;
+  // Concluída (pelo colega, ou ontem) não saiu do dia: dizia "reagendada para 04/01" de uma OS feita em 04/01
+  if (a.status === "CONCLUIDA") return null;
   if (a.status === "CANCELADA" || a.osStatus === "CANCELADA") return "cancelada";
   if (!a.doTecnico) return "outro-tecnico";
+  // Virou o dia (o celular ainda com a lista de ontem): a data dela já passou, ninguém reagendou
+  if (a.diaAgendado && a.diaAgendado < a.hoje) return null;
   if (a.diaAgendado !== a.hoje) return "reagendada";
   return "retirada";
 }

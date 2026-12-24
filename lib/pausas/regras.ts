@@ -121,7 +121,7 @@ export const textoNaoConcluida = (motivo: string, observacao?: string | null) =>
 export const observacaoDestaVisita = (v: { feito: boolean; observacao: string | null }, a: { status: string; dataAgendada: Date | string | null }): string | null =>
   !v.feito && v.observacao?.startsWith(PREFIXO_NAO_CONCLUIDA) && (a.status === "EM_ANDAMENTO" || (a.status === "AGENDADA" && !!a.dataAgendada)) ? null : v.observacao;
 
-type PausaCartao = { clientId: string; motivo: string; inicio: string; impedimento: boolean };
+type PausaCartao = { clientId: string; motivo: string; inicio: string; impedimento: boolean; /** O que o técnico escreveu ao pausar */ observacao?: string | null };
 type OpPausa = { tipo: string; atividadeId: string; em?: string | null; criadoEm: string; dados?: unknown };
 /**
  * A pausa que o cartão do Meu dia mostra: a do servidor, corrigida pelo que está na fila deste aparelho (pausou ou
@@ -132,7 +132,7 @@ export function pausaDoCartao(atividadeId: string, doServidor: PausaCartao | nul
   for (const op of fila) {
     if (op.atividadeId !== atividadeId) continue;
     const d = (op.dados ?? {}) as Record<string, unknown>;
-    if (op.tipo === "pausar" && !p) p = { clientId: String(d.clientId), motivo: String(d.motivo), inicio: op.em ?? op.criadoEm, impedimento: d.impedimento === true };
+    if (op.tipo === "pausar" && !p) p = { clientId: String(d.clientId), motivo: String(d.motivo), inicio: op.em ?? op.criadoEm, impedimento: d.impedimento === true, ...(typeof d.observacao === "string" && d.observacao.trim() && { observacao: d.observacao }) };
     else if ((op.tipo === "retomar" || op.tipo === "naoConcluida") && p?.clientId === d.pausaClientId) p = null;
     else if (op.tipo === "concluir") p = null;
   }
