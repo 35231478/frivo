@@ -153,7 +153,7 @@ export function FiltroUnico({ filtro, comRotulo, className }: { filtro: FiltroDe
 /**
  * "Mais filtros" ao lado da busca do CabecalhoLista (`maisFiltros`), nas listas sem barra de período: o menu com os
  * nomes; o campo escolhido abre embaixo da linha. As etiquetas são do FiltrosAplicados (`comMenu`), logo abaixo. Com um
- * filtro só, ele fica à vista e o botão não existe. No operacional o jeito é outro, o do Field: BotaoFiltros.
+ * filtro só, ele fica à vista (no celular, embaixo da busca, para nenhum dos dois ficar cortado) e o botão não existe. No operacional o jeito é outro, o do Field: BotaoFiltros.
  */
 export function MaisFiltros({ filtros, navegar }: { filtros: FiltroDef[]; navegar: Navegar }): ReactNode {
   const lugar = useLugarDosCampos();
@@ -166,7 +166,7 @@ export function MaisFiltros({ filtros, navegar }: { filtros: FiltroDef[]; navega
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!filtros.length) return null;
-  if (filtros.length === 1) return <FiltroUnico filtro={filtros[0]} className="w-40 sm:w-48" />;
+  if (filtros.length === 1) return <FiltroUnico filtro={filtros[0]} className="w-full sm:w-48" />;
   const campos = menu.abertos.length > 0 && <CamposDosFiltros menu={menu} className="card p-3 sm:p-4" />;
   return (
     <>

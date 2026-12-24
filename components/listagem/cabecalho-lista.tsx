@@ -104,7 +104,7 @@ export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
       {(busca || maisFiltros) && (
-        <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
+        <div className="order-1 basis-full sm:order-none sm:basis-auto flex max-sm:flex-wrap items-center gap-2 min-w-0">
           {busca && <div className={cn("flex-1 sm:flex-none min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
           <LugarDosCampos.Provider value={lugar}>{maisFiltros}</LugarDosCampos.Provider>
         </div>
