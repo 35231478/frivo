@@ -21,7 +21,8 @@ import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecni
 import { lerLocaisExterna, locaisExternaSchema, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
 import { limiteDeVideosSchema } from "@/lib/portal/limite-video";
-import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { ACAO_TOLERANCIA, TOLERANCIA_MAXIMA_DIAS, mudancaDaTolerancia } from "@/lib/portal/conformidade";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
 import { validarDataUrl } from "@/lib/anexos-server";
@@ -372,10 +373,15 @@ export async function PUT(req: NextRequest) {
     if (ligou || passouParaTodas) dados.conferenciaDesde = new Date();
   }
 
-  const config = await prisma.configuracao.upsert({
-    where: { empresaId },
-    create: { empresaId, ...dados },
-    update: dados,
+  const config = await prisma.$transaction(async (tx) => {
+    // A troca da tolerância fica no histórico, junto com a gravação: o relatório de mês encerrado mantém a da época
+    if (dados.preventivaToleranciaDias !== undefined) {
+      const era = (await tx.configuracao.findUnique({ where: { empresaId }, select: { preventivaToleranciaDias: true } }))?.preventivaToleranciaDias ?? 0;
+      if (era !== dados.preventivaToleranciaDias) {
+        await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "PMOC", acao: ACAO_TOLERANCIA, mudancas: [mudancaDaTolerancia(era, dados.preventivaToleranciaDias)] }, tx);
+      }
+    }
+    return tx.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
   });
 
   return NextResponse.json(semCampoMorto(config));

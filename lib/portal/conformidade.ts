@@ -21,6 +21,15 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 /** Os limites da tolerância na tela de Configurações */
 export const TOLERANCIA_MAXIMA_DIAS = 31;
 
+/** No histórico de Configurações, a troca da tolerância: o relatório de mês encerrado lê daqui a que valia na época */
+export const ACAO_TOLERANCIA = "Alterou a tolerância da preventiva";
+export const mudancaDaTolerancia = (antes: number, depois: number) => `Tolerância da preventiva (dias): ${antes} → ${depois}`;
+/** O valor de antes da troca gravada; null = o texto não é de uma troca */
+export function toleranciaAntesDaTroca(detalhe: string | null): number | null {
+  const m = detalhe?.startsWith(ACAO_TOLERANCIA) ? /^Tolerância da preventiva \(dias\): (\d+) → \d+$/m.exec(detalhe) : null;
+  return m ? Number(m[1]) : null;
+}
+
 /** A execução do cronograma, do jeito que a regra precisa */
 export interface PreventivaParaConformidade {
   /** A competência: "AAAA-MM" */
