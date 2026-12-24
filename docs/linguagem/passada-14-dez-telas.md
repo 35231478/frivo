@@ -9,14 +9,14 @@ A conta soma os parágrafos que a tela pode mostrar, inclusive os avisos que só
 | Contrato | 252 | 127 | [antes 1440](prints/p14-contrato-novo-antes-1440.png) · [depois 1440](prints/p14-contrato-novo-depois-1440.png) · [antes 390](prints/p14-contrato-novo-antes-390.png) · [depois 390](prints/p14-contrato-novo-depois-390.png) |
 | Checklist do tipo de equipamento | 126 | 22 | [antes 1440](prints/p14-checklist-tipo-antes-1440.png) · [depois 1440](prints/p14-checklist-tipo-depois-1440.png) · [antes 390](prints/p14-checklist-tipo-antes-390.png) · [depois 390](prints/p14-checklist-tipo-depois-390.png) |
 | Plano e assinatura | 106 | 92 | falta print |
-| Localização, no app do colaborador | 103 | 53 | [antes 390](prints/p14-app-localizacao-antes-390.png) · [depois 390](prints/p14-app-localizacao-depois-390.png) |
+| Localização, no app do colaborador | 118 | 64 | [antes 390](prints/p14-app-localizacao-antes-390.png) · [depois 390](prints/p14-app-localizacao-depois-390.png) |
 | Emitir NFS-e | 101 | 73 | falta print |
 | Equipamento pela foto | 100 | 55 | [antes 1440](prints/p14-foto-equipamento-antes-1440.png) · [depois 1440](prints/p14-foto-equipamento-depois-1440.png) · [antes 390](prints/p14-foto-equipamento-antes-390.png) · [depois 390](prints/p14-foto-equipamento-depois-390.png) |
 | Cronograma do PMOC | 99 | 59 | [antes 1440](prints/p14-pmoc-cronograma-antes-1440.png) · [depois 1440](prints/p14-pmoc-cronograma-depois-1440.png) · [antes 390](prints/p14-pmoc-cronograma-antes-390.png) · [depois 390](prints/p14-pmoc-cronograma-depois-390.png) |
 | Importar planilha | 101 | 75 | [antes 1440](prints/p14-importar-planilha-antes-1440.png) · [depois 1440](prints/p14-importar-planilha-depois-1440.png) · [antes 390](prints/p14-importar-planilha-antes-390.png) · [depois 390](prints/p14-importar-planilha-depois-390.png) |
 | WhatsApp | 91 | 70 | [antes 1440](prints/p14-whatsapp-antes-1440.png) · [depois 1440](prints/p14-whatsapp-depois-1440.png) · [antes 390](prints/p14-whatsapp-antes-390.png) · [depois 390](prints/p14-whatsapp-depois-390.png) |
 | Importar fotos | 89 | 61 | [antes 1440](prints/p14-importar-fotos-antes-1440.png) · [depois 1440](prints/p14-importar-fotos-depois-1440.png) · [antes 390](prints/p14-importar-fotos-antes-390.png) · [depois 390](prints/p14-importar-fotos-depois-390.png) |
-| **Total** | **1.168** | **687 (−41%)** | |
+| **Total** | **1.183** | **698 (−41%)** | |
 
 Plano e assinatura só abre com a cobrança ligada, e Emitir NFS-e pede uma fatura com nota pendente: as duas não existem nos dados de demonstração.
 
