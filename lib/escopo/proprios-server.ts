@@ -26,15 +26,17 @@ export async function noEscopo(u: QuemVe & { empresaId?: string | null }, tipo: 
  * está fora do escopo da pessoa logada, ou null para seguir. Sem sessão devolve null (o guarda de permissão responde).
  */
 export async function escopoBarra(
-  tipo: "orcamento" | "ordem", id: string, op: { appDoColaborador?: boolean } = {},
+  tipo: "orcamento" | "ordem", id: string, op: { appDoColaborador?: boolean; sessao?: Session } = {},
 ): Promise<NextResponse | null> {
+  // `sessao`: a que o guarda de permissão desta mesma requisição acabou de conferir. Sem ela, confere de novo (4 idas ao banco)
   // Fora de uma requisição (rotinas chamando o handler direto) não há sessão a limitar: quem responde é o guarda de
   // permissão da rota, que roda antes e já exige a sessão.
   // A sessão entra só aqui: este arquivo também serve ao push e às rotinas, que rodam fora do Next (sementes, scripts).
   // O import fica fora do try: se ele falhar, a rota responde erro, em vez de seguir como "sem sessão".
   const { auth } = await import("@/lib/auth");
   let session: { user?: unknown } | null = null;
-  try { session = (await auth()) as { user?: unknown } | null; } catch { session = null; }
+  if (op.sessao) session = op.sessao;
+  else try { session = (await auth()) as { user?: unknown } | null; } catch { session = null; }
   const u = session?.user as (QuemVe & { empresaId?: string }) | undefined;
   if (!u) return null;
   if (tipo === "ordem") {

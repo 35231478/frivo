@@ -321,8 +321,9 @@ export interface FaturamentoDaOrigem {
  * uma medição de contrato/manual viva, ou uma fatura avulsa CHEIA ("Faturar" sem parte antes — ex.: a OS gerada
  * faturou só os itens executados; o orçamento não fatura o resto por fora, como sempre foi).
  */
-export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string | null; osId?: string | null }, total: number, ignorar?: string): Promise<FaturamentoDaOrigem> {
-  const medicoes = await medicoesDaOrigem(db, origem, ignorar);
+export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string | null; osId?: string | null }, total: number, ignorar?: string, lidas?: MedicaoFat[]): Promise<FaturamentoDaOrigem> {
+  // `lidas`: as medições da origem que quem chama já leu (junto com as outras conferências dele)
+  const medicoes = lidas ?? await medicoesDaOrigem(db, origem, ignorar);
   const outra = medicoes.find((m) => !m.avulsa) ?? null;
   const avulsas = medicoes.filter((m) => m.avulsa);
   const somaAvulsas = Math.round(avulsas.reduce((s, m) => s + Number(m.valorLiquido), 0) * 100) / 100;

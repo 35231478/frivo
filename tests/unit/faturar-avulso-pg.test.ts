@@ -190,6 +190,22 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(Number((await vivas({ medicaoId: m.id }))[0].valor)).toBe(882);
   });
 
+  it("a conta já sai pronta da transação da fatura: cobrar a medição de novo não muda nada", async () => {
+    // com previsão do orçamento, com retenção e desconto, e com peça: o segundo passo que existia aqui não fazia falta
+    const comPrevisao = await novoOrcamento({ servicos: [{ servicoId: "sSN", v: 700 }], iss: 5 });
+    await fin.gerarContaReceberDoOrcamento(comPrevisao.id);
+    const comRetencao = await novoOrcamento({ servicos: [{ servicoId: "sISS", v: 1000 }, { servicoId: "sIR", v: 400 }], produtos: [{ v: 90 }], desconto: 10 });
+    for (const orc of [comPrevisao, comRetencao]) {
+      const { id } = (await faturarOrc(orc.id)).json;
+      const doDocumento = { OR: [{ medicaoId: id }, { orcamentoId: orc.id }] };
+      const ler = async () => (await prisma.contaReceber.findMany({ where: doDocumento, orderBy: { id: "asc" } })).map(({ atualizadoEm: _a, ...c }: any) => c);
+      const antes = await ler();
+      expect(antes).toHaveLength(1);
+      await fin.gerarContaReceberDaMedicao(id);
+      expect(await ler()).toEqual(antes);
+    }
+  });
+
   it("federal com \"reter\" (IR 1,5%) vale; alíquota sem \"reter\" (PIS) não; serviço que não retém junto: só o que marca retém", async () => {
     const soIr = await novoOrcamento({ servicos: [{ servicoId: "sIR", v: 1000 }] });
     const m1 = await medicao((await faturarOrc(soIr.id)).json.id);

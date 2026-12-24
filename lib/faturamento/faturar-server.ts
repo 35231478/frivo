@@ -2,7 +2,7 @@
  * "Faturar" (faturamento avulso) — servidor. A empresa vem sempre de quem chama (sessão).
  * Reusa a engine da medição: cria a Medicao ADICIONAL marcada `avulsa`, já LIBERADA para a nota
  * (sem a aprovação do cliente, D3), com os itens ligados à origem, e gera a conta a receber pelo
- * líquido (gerarContaReceberDaMedicao — a previsão do orçamento vira a cobrança, sem duplicar).
+ * líquido (cobrarMedicaoNaTransacao, na mesma transação — a previsão do orçamento vira a cobrança, sem duplicar).
  * Travas C6/C7: origem trancada na transação (travarOrigens) e o saldo lido ali dentro.
  * Retenções: herdadas do cadastro dos serviços da nota (ajustáveis depois no "Editar").
  *
@@ -14,10 +14,11 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao, gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
+import { lerPorPartes } from "@/lib/ler-por-partes";
+import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta } from "@/lib/financeiro/parcelas-server";
 import { dividirEmParcelas, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
-import { faturamentoDaOrigem, itensFaturaveisDaOs, travarOrigens } from "@/lib/faturamento-os";
+import { faturamentoDaOrigem, itensFaturaveisDaOs, medicoesDaOrigem, travarOrigens } from "@/lib/faturamento-os";
 import { msgCobradoPelaObra, obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { chaveDiaCivil, chaveHojeBR, partesBR } from "@/lib/fuso";
@@ -173,7 +174,7 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
       await comMesAberto(tx, o.empresaId, { receber: { id: daVenda.id } }, () => tx.contaReceber.update({ where: { id: daVenda.id }, data: classificacao }));
     const avisos = await acertarVendaDaFatura(tx, { empresaId: o.empresaId, usuarioId: o.usuarioId }, criada.id);
     return {
-      tipo: "criada" as const, fatura: criada, ...(avisos.length ? { avisoEstoque: avisos.join(" ") } : {}),
+      tipo: "criada" as const, fatura: criada, conta: daVenda, ...(avisos.length ? { avisoEstoque: avisos.join(" ") } : {}),
       ...(ehParcial ? { parcial: { percentual, valor: fatura.valorLiquido, saldoRestante } } : {}),
     };
   }, { timeout: 20_000 }).catch((e) => {
@@ -182,28 +183,28 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
     throw e;
   });
 
-  // A cobrança: conta a receber pelo líquido (a previsão do orçamento, se houver, vira esta conta)
   if (r.tipo !== "criada") return r;
-  const conta = await gerarContaReceberDaMedicao(r.fatura.id);
+  // A conta a receber pelo líquido já nasceu com a fatura, na mesma transação
+  const { conta, ...resultado } = r;
   // Parcelada no próprio Faturar: o valor final da conta dividido em N parcelas mensais. A fatura já
   // existe: se o parcelamento for recusado, ela fica inteira e o aviso volta para a tela
   // Os vencimentos escolhidos na venda valem como estão, no valor final da conta (com retenção, na proporção)
   const plano = o.plano && o.plano.length > 1 && !r.parcial ? o.plano : null;
   const parc: ParcelamentoFaturar | null | undefined = plano ? { quantidade: plano.length } : o.parcelamento;
-  if (conta && parc && parc.quantidade > 1) {
+  if (parc && parc.quantidade > 1) {
     try {
       const qtd = Math.min(MAX_PARCELAS, Math.floor(parc.quantidade));
       await prisma.$transaction((tx) => parcelarConta(tx, {
         empresaId: o.empresaId, contaId: conta.id, usuarioId: o.usuarioId,
         parcelas: plano ? planoNoTotal(plano, Number(conta.valor)) : dividirEmParcelas(Number(conta.valor), qtd, parc.primeiroVencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(30))),
       }), { timeout: 20_000 });
-      return { ...r, parcelas: qtd };
+      return { ...resultado, parcelas: qtd };
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
-      return { ...r, avisoParcelas: `Fatura criada sem parcelar: ${e.message}` };
+      return { ...resultado, avisoParcelas: `Fatura criada sem parcelar: ${e.message}` };
     }
   }
-  return r;
+  return resultado;
 }
 
 
@@ -221,27 +222,30 @@ function planoNaAprovacao(o: { dataVenda: Date | null; parcelasPlano: unknown })
  * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as parcelas.
  */
 export async function faturarOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null; usarPlano?: boolean }): Promise<ResultadoFaturar> {
-  const orc = await prisma.orcamento.findFirst({ where: { id: p.orcamentoId, empresaId: p.empresaId }, select: SELECT_ORC });
+  // As conferências são só leitura e saem juntas; as recusas seguem na ordem de sempre
+  const [orc, lidas, obras, semPedido, campo] = await Promise.all([
+    lerPorPartes({ where: { id: p.orcamentoId, empresaId: p.empresaId }, select: SELECT_ORC } satisfies Prisma.OrcamentoFindFirstArgs, (a) => prisma.orcamento.findFirst(a), 2),
+    medicoesDaOrigem(prisma, { orcamentoId: p.orcamentoId }),
+    obrasQueCobram(p.empresaId, [p.orcamentoId]),
+    travaFaturarOrcamento(p.empresaId, p.orcamentoId),
+    prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: p.orcamentoId, empresaId: p.empresaId }, select: { id: true } })
+      .then((os) => (os ? travaFaturarCampoDaOs(os.id) : null)),
+  ]);
   if (!orc) return { tipo: "nao-encontrado" };
   const fatura = faturaDoOrcamento(orc);
   // Já faturado por inteiro (direto ou pela OS gerada dele): leva à fatura, antes de qualquer outra regra
-  const fat = await faturamentoDaOrigem(prisma, { orcamentoId: orc.id }, fatura.valorLiquido);
+  const fat = await faturamentoDaOrigem(prisma, { orcamentoId: orc.id }, fatura.valorLiquido, undefined, lidas);
   if (fat.outra) return { tipo: "existente", fatura: { id: fat.outra.id, numero: fat.outra.numero } };
   if (fat.saldo <= 0 && fat.ultima) return { tipo: "existente", fatura: { id: fat.ultima.id, numero: fat.ultima.numero } };
   const motivo = motivoNaoFaturarOrcamento(orc);
   if (motivo) return { tipo: "bloqueado", erro: motivo };
   // O orçamento virou obra e ela já lançou a cobrança: faturar aqui cobraria o cliente duas vezes
-  const obra = (await obrasQueCobram(p.empresaId, [orc.id])).get(orc.id);
+  const obra = obras.get(orc.id);
   if (obra) return { tipo: "bloqueado", erro: msgCobradoPelaObra(obra.numero) };
   // O cliente exige o pedido dele e o orçamento ainda não tem (nem foi liberado): não fatura (lib/pedido-cliente)
-  const semPedido = await travaFaturarOrcamento(p.empresaId, orc.id);
   if (semPedido) return { tipo: "bloqueado", erro: semPedido };
   // Leva I.2: com a OS gerada, o material lançado em campo ("Cobrado à parte") espera a conferência — a mesma trava da OS
-  const osGerada = await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: orc.id, empresaId: p.empresaId }, select: { id: true } });
-  if (osGerada) {
-    const campo = await travaFaturarCampoDaOs(osGerada.id);
-    if (campo) return { tipo: "bloqueado", erro: campo };
-  }
+  if (campo) return { tipo: "bloqueado", erro: campo };
   if (!fatura.linhas.length || fatura.valorLiquido <= 0) return { tipo: "vazio", erro: "Nada a faturar: o orçamento não tem itens com valor." };
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: orc.clienteId, vendedorId: orc.vendedorId, diaFaturamento: orc.cliente.diaFaturamento,
