@@ -82,3 +82,6 @@ export const fixacaoDoClique = (atual: FixacaoMenu): FixacaoMenu => (atual === "
 /** Esperas do mouse (ms): abrir depois de um instante (passar por cima a caminho da página não abre) e fechar sem piscar */
 export const ESPERA_ABRIR_MENU = 120;
 export const ESPERA_FECHAR_MENU = 250;
+
+/** Tela larga sem mouse (o tablet deitado): o menu não abre sozinho, abre e fecha pelo toque */
+export const TELA_SEM_MOUSE = "(hover: none) and (pointer: coarse)";

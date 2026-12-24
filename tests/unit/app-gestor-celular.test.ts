@@ -46,7 +46,7 @@ describe("app do gestor: voltar do Android", () => {
   it("no celular (toque e tela estreita) o voltar fecha a camada de cima, como no app do técnico; no computador nada muda", () => {
     const c = ler("components/layout/mobile-shell.tsx");
     expect(c).toContain('import { ligarVoltar } from "@/components/ui/camadas";');
-    expect(c).toMatch(/matchMedia\("\(pointer: coarse\) and \(max-width: 1023px\)"\)/);
+    expect(c).toMatch(/matchMedia\("\(pointer: coarse\)"\)/);
     expect(c).toMatch(/const aplicar = \(\) => ligarVoltar\(mq\.matches\);/);
     // ao sair da casca do escritório, desliga (o app do técnico liga o dele)
     expect(c).toMatch(/ligarVoltar\(false\); \};/);
