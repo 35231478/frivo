@@ -145,7 +145,7 @@ export function DreView(p: DreViewProps) {
         </div>
       </div>
 
-      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Fluxo de caixa"} carregando={carregando}
+      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Visão de caixa"} carregando={carregando}
         sub={<span className="inline-flex items-center gap-1.5" data-legenda-dre>{SUB[p.params.por]} <Dica rotulo="De onde vem cada seção" texto={AJUDA_SECOES} /></span>}
         exportar={(formato) => hrefExportarDre(p.base, p.params, formato)}
         niveis={{ tudoAberto, alternar: () => setFechados(tudoAberto ? new Set(queAbrem) : new Set()), vazio: !queAbrem.length }}

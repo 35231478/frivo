@@ -255,7 +255,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
         </div>
       ) : (
         <TabelaPro
-          tela="contratos-reajustes"
+          tela="contratos-reajustes" colunasNoCabecalho
           atributos={{ "data-reajustes-lista": true }}
           colunas={comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }, ...COLUNAS] : COLUNAS}
           linhas={mostradas.map((l) => ({

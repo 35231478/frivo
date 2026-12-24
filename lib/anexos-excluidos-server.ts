@@ -111,3 +111,13 @@ export async function anexoRepetido(origem: OrigemAnexo, empresaId: string, dono
   if (pelaChave) return pelaChave.id;
   return (await tabelaDoAnexo(origem).findFirst({ where: { ...base, conteudo: a.conteudo }, select: { id: true } }))?.id ?? null;
 }
+
+/**
+ * O cadastro saiu de vez: os anexos excluídos dele, que ainda poderiam ser recuperados, saem junto (não há mais ficha
+ * para onde voltar). Roda na transação de quem exclui; antes do SQL da tabela, nada a fazer.
+ */
+export async function esquecerAnexosExcluidos(tx: Prisma.TransactionClient, empresaId: string, donos: { origem: OrigemAnexo; ids: string[] }[]): Promise<void> {
+  const [{ existe }] = await tx.$queryRaw<{ existe: boolean }[]>`SELECT to_regclass('anexos_excluidos') IS NOT NULL AS existe`;
+  if (!existe) return;
+  await tx.anexoExcluido.deleteMany({ where: { empresaId, OR: donos.map((d) => ({ origem: d.origem, donoId: { in: d.ids } })) } });
+}

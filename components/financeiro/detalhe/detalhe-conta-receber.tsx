@@ -914,8 +914,8 @@ function Documentos({ d, temNfse, onAlterada }: { d: DetalheConta; temNfse: bool
         </div>
       )}
       {d.notas.map((n) => temNfse ? (
-        // auditoria 05/12, F11: a central abre no mês atual e sem as canceladas; a nota pode ser de outro mês ou cancelada
-        <Link key={n.id} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(n.numero ?? d.numero)}&periodo=todos&cancelados=1`} className="flex items-center justify-between gap-2 text-acento hover:underline" data-detalhe-nota={n.status}>
+        // auditoria 05/12, F11: a central abre no mês atual; a nota pode ser de outro mês
+        <Link key={n.id} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(n.numero ?? d.numero)}&periodo=todos`} className="flex items-center justify-between gap-2 text-acento hover:underline" data-detalhe-nota={n.status}>
           <span>NFS-e {n.numero ?? "(sem número)"} · {LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status}</span><ExternalLink className="w-3.5 h-3.5" aria-hidden />
         </Link>
       ) : (

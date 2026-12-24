@@ -69,8 +69,15 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   ]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   const projetos = pagina === paginaPedida ? lidos : await lerPagina(pagina);
-  const atrasadas = [...alertas.values()].filter((l) => l.some((a) => a.tipo === "ATRASADA")).length;
-  const [avancos, financeiro] = await Promise.all([
+  // Os números da faixa: as obras com alerta que a pesquisa e os filtros trazem, sem os próprios Atrasadas e Com alerta
+  const naFaixa = async () => {
+    const ids = [...alertas.keys()].filter((id) => !idsMedicao || idsMedicao.includes(id));
+    if (!ids.length) return [];
+    const escopo = await ignorarAcento("Projeto", empresaId, whereProjetos(empresaId, { ...f, atrasadas: false }, hoje));
+    return prisma.projeto.findMany({ where: { AND: [escopo, { id: { in: ids } }] } as never, select: { id: true } });
+  };
+  const [comAlerta, avancos, financeiro] = await Promise.all([
+    naFaixa(),
     avancoDosProjetos(projetos),
     // O-4 (PR C): medido, a medir, faturado, recebido e retido — só das obras que medem
     financeiroDasObras(empresaId, projetos.filter((p) => p.planoRecebimento === "MEDICAO" || p.planoRecebimento === "MISTO").map((p) => p.id)),
@@ -110,9 +117,10 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   );
 
   // Atrasadas e Com alerta: os contadores da faixa de cima da lista (só com contagem)
-  const contadores = <ContadoresObras atrasadas={atrasadas} comAlerta={alertas.size} />;
+  const atrasadas = comAlerta.filter((o) => alertas.get(o.id)!.some((a) => a.tipo === "ATRASADA")).length;
+  const contadores = <ContadoresObras atrasadas={atrasadas} comAlerta={comAlerta.length} />;
   // A faixa fora da tabela (celular, lista vazia) só existe com algum contador à vista
-  const temContador = atrasadas > 0 || alertas.size > 0 || sp.atrasadas === "1" || soComAlerta;
+  const temContador = atrasadas > 0 || comAlerta.length > 0 || sp.atrasadas === "1" || soComAlerta;
 
   return (
     <ListaUrl chave="projetos" paramBusca="busca" qAtual={f.busca}>

@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { acoesDaLinha, enderecosDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { acoesDaLinha, enderecosDaLinha, motivoNaoExclui } from "@/lib/financeiro/extrato-acoes";
 import { MSG_CONCILIADO, motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancamento-conciliado";
 import { arquivoDeDataUrl } from "@/lib/financeiro/comprovante";
 
@@ -30,6 +30,12 @@ describe("as ações da linha, na ordem do Conta Azul", () => {
     expect(acoesDaLinha("p-pg1", { receber: true, pagar: false }, { conciliada: true })).toEqual([]);
     expect(acoesDaLinha("ts-t1", tudo, { conciliada: true })).toEqual([]);
     expect(acoesDaLinha("si-c1", tudo)).toEqual([]);
+  });
+  it("Excluir: só o que está em aberto; o pago, o recebido e o conciliado dizem o que fazer antes", () => {
+    expect([motivoNaoExclui("ap-1"), motivoNaoExclui("ar-1")]).toEqual([null, null]);
+    expect(motivoNaoExclui("p-1")).toBe("Despesa paga: estorne o pagamento antes.");
+    expect(motivoNaoExclui("r-1")).toBe("Receita recebida: estorne o recebimento antes.");
+    expect(motivoNaoExclui("p-1", true)).toBe("Conciliado com o extrato do banco: use Desfazer conciliação.");
   });
   it("cada ação leva ao fluxo que já existe", () => {
     expect(enderecosDaLinha({ lista: "pagar", id: "cp1" }, "p-pg1")).toEqual({

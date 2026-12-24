@@ -146,6 +146,6 @@ export const temOpcoes = (e: EditorDaPergunta) => (e.de === "item" ? e.tipo === 
 export function travaDaEdicao(f: Pick<FormularioDaOs, "origem">, statusAtividade: string, statusOs: string): string | null {
   if (statusOs === "CANCELADA") return "OS cancelada: as respostas não mudam.";
   if (f.origem === "formulario_atividade") return "Formulário da versão anterior: só leitura.";
-  if (statusAtividade === "CONCLUIDA") return "Atividade concluída. Para corrigir as respostas, mude a situação dela para Em andamento em Editar atividade.";
+  if (statusAtividade === "CONCLUIDA") return "Atividade concluída. Reabra a atividade para corrigir as respostas.";
   return null;
 }

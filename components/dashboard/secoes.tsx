@@ -166,8 +166,8 @@ export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMen
   return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d, naCompetencia = false, novaFatura = null, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; novaFatura?: { rotulo: string; href: string } | null; menu?: ItemMenuPainel[] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} link={novaFatura} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
+export function SecaoFaturamento({ d, naCompetencia = false, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; menu?: ItemMenuPainel[] }) {
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
