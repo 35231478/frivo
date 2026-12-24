@@ -59,7 +59,7 @@ async function processar(prazo: number, ctx: Contexto): Promise<{ enviados: numb
       where: { empresaId, status: "ENVIADO", cliente: { ativo: true } }, // cliente inativado não recebe lembrete
       select: { id: true, enviadoEm: true, validadeEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true },
     });
-    const hoje: { o: (typeof enviados)[number]; tipo: keyof typeof det }[] = enviados.flatMap((o) => {
+    const hoje: { o: OrcamentoDoLembrete & { id: string }; tipo: keyof typeof det }[] = enviados.flatMap((o) => {
       const tipo = podeLembrar(cfg, o, agora) ? lembreteDoEnviado(cfg, o, agora) : null;
       return tipo ? [{ o, tipo }] : [];
     });

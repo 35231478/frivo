@@ -368,7 +368,7 @@ export type ResumoRotina = { contratos: number; novas: number; processadas: numb
  * A rodada do dia (cron): 1) abre a execução da competência devida de cada contrato com faturamento
  * automático; 2) processa toda execução aberta cuja hora de tentar chegou.
  */
-export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string; semMensagem?: boolean; prazo?: number } = {}): Promise<ResumoRotina> {
+export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string; semMensagem?: boolean; prazo?: number; /** Quando a primeira parte da rodada começou: o que ela já tratou não se repete */ desde?: Date } = {}): Promise<ResumoRotina> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
@@ -416,14 +416,15 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
 
   const todasAbertas = await prisma.faturamentoContratoExecucao.findMany({
     where: { ...filtroEmpresa, situacao: { in: [...ABERTAS] }, OR: [{ proximaTentativa: null }, { proximaTentativa: { lte: agora } }] },
-    select: { id: true, empresaId: true },
+    select: { id: true, empresaId: true, criadoEm: true, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
   // A execução que já estava aberta ao desligar (aprovar, emitir nota, boleto, e-mail) também PAUSA:
   // fica onde está e segue do ponto em que parou quando os dois módulos voltarem.
   const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
   const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(empresasAbertas, "financeiro"), "contratos"));
-  const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
+  const jaTratada = (e: (typeof todasAbertas)[number]) => !!o.desde && e.atualizadoEm >= o.desde && e.atualizadoEm > e.criadoEm;
+  const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId) && !jaTratada(e));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0, faltam: 0 };
   // Várias empresas juntas; dentro da empresa, um contrato de cada vez (o número da fatura segue a ordem)
   const porEmpresa = new Map<string, typeof abertas>();

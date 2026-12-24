@@ -32,6 +32,13 @@ o que cada um faz, o que pode dar errado e o que acontece quando dá.
    - O aviso some sozinho na primeira rodada que dá certo.
 6. **Mensagem sem segredo.** O erro guardado passa por `mensagemDoErro`, que troca `Bearer …` e `?token=` por `***`.
 7. **Fuso.** O horário do cron é UTC. A tela mostra o horário de Brasília. Contagem de dias usa dia civil de Brasília (`lib/fuso.ts`).
+8. **Rotina em partes** (`lib/rotinas/partes.ts`). A função da hospedagem para em 300 s, e uma empresa grande passa disso.
+   - Vale para régua de cobrança, lembretes de orçamento, lembretes do pedido, relatórios agendados, relatórios em espera, faturar contratos e a geração das OS do PMOC (Frivo IA, nível 3).
+   - Saem até 2 mensagens ao mesmo tempo por empresa e até 4 empresas juntas.
+   - Aos 240 s a parte não começa mais envio nenhum. A rota chama a seguinte, que continua de onde parou (até 12 partes no dia).
+   - Cada envio continua reservado no banco antes de sair: a parte seguinte não repete. No faturamento, a parte seguinte também pula o contrato que a rodada já tratou.
+   - O faturamento só passa aos e-mails de detalhes e ao "Faturar o mês" quando terminou todos os contratos.
+9. **Ritmo do provedor de e-mail** (`lib/email.ts › noRitmo`). Recusa por excesso de envios no segundo espera o tempo pedido e manda de novo. Antes ela virava falha e o lembrete só saía no dia seguinte.
 
 ## Inventário
 
@@ -65,13 +72,6 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Inter | só nota (ver abaixo) | ok | ok | só nota | ok | só nota |
 | E-mail (Resend) | Não há aviso de volta: o Frivo só envia | | | | | |
 | Assinatura / plano | Não há webhook de cobrança; `Empresa.plano` não é usado | | | | | |
-
-8. **Rotina em partes** (`lib/rotinas/partes.ts`). A função da hospedagem para em 300 s, e uma empresa grande passa disso.
-   - Vale para régua de cobrança, lembretes de orçamento, lembretes do pedido e relatórios agendados.
-   - Saem até 2 mensagens ao mesmo tempo por empresa e até 4 empresas juntas.
-   - Aos 240 s a parte não começa mais envio nenhum. A rota chama a seguinte, que continua de onde parou (até 12 partes no dia).
-   - Cada envio continua reservado no banco antes de sair: a parte seguinte não repete.
-9. **Ritmo do provedor de e-mail** (`lib/email.ts › noRitmo`). Recusa por excesso de envios no segundo espera o tempo pedido e manda de novo. Antes ela virava falha e o lembrete só saía no dia seguinte.
 
 ## O que muda para quem já usa
 

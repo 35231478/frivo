@@ -445,8 +445,8 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     it("a parte seguinte é chamada pela própria rota, com o segredo do cron", async () => {
       const { chamarParte } = await import("@/lib/rotinas/partes");
       const pedidos: [string, any][] = [];
-      expect(await chamarParte("/api/cron/regua-cobranca", 2, "http://localhost", (async (u: string, o: any) => { pedidos.push([u, o.headers.authorization]); }) as any)).toBe(true);
-      expect(pedidos).toEqual([["http://localhost/api/cron/regua-cobranca?parte=2", "Bearer segredo-teste"]]);
+      expect(await chamarParte("/api/cron/regua-cobranca", 2, "http://localhost", (async (u: string, o: any) => { pedidos.push([u, o.headers.authorization]); }) as any, new Date(1000))).toBe(true);
+      expect(pedidos).toEqual([["http://localhost/api/cron/regua-cobranca?parte=2&desde=1000", "Bearer segredo-teste"]]);
     });
   });
 });

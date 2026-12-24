@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { soAtivas } from "@/lib/rotinas/servidor";
+import { emFila } from "@/lib/rotinas/fila";
 import { empresasNoNivel } from "@/lib/ia/autonomia-server";
 import { carregarCronograma, executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
@@ -20,10 +21,10 @@ export const ORIGEM_AUTOMATICA = "ia_automatica";
 /** O id do módulo (o mesmo de lib/ia/ferramentas › MODULO_IA, sem importar o registro das ferramentas) */
 const MODULO_IA = "frivoIa";
 
-export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { empresaId: string; motivo: string }[] }
+export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { empresaId: string; motivo: string }[]; /** O prazo da rodada acabou antes destes planos: a parte seguinte continua */ faltam: number }
 
-export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRotinaIA> {
-  const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [] };
+export async function rodarAutonomiaNivel3(agora = new Date(), prazo = Infinity): Promise<ResumoRotinaIA> {
+  const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [], faltam: 0 };
   const noNivel = await empresasNoNivel("gerar_os_pmoc", 3);
   const ativas = new Set(await soAtivas(noNivel.map((e) => e.empresaId)));
   for (const { empresaId, atualizadoPor } of noNivel) {
@@ -43,16 +44,17 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
       const feitos: string[] = [];
       let criadas = 0;
       const inicio = Date.now();
-      for (const p of planos) {
+      // Um plano de cada vez (a numeração das OS é da empresa); passou do prazo, a parte seguinte continua
+      resumo.faltam += await emFila(planos, 1, async (p) => {
         const c = await carregarCronograma(prisma, p.id, empresaId);
-        if (!c) continue;
+        if (!c) return;
         const plano = planejarCronograma(c.estado, agora);
-        if (!plano.criar.length && !plano.incluir.length) continue;
+        if (!plano.criar.length && !plano.incluir.length) return;
         const r = await executarCronograma(p.id, { empresaId, usuarioId: u.id, podeCancelarOs: false }, "criar", agora);
-        if (!r || (!r.criadas.length && !r.incluidos)) continue;
+        if (!r || (!r.criadas.length && !r.incluidos)) return;
         criadas += r.criadas.length;
         feitos.push(`${p.nome}: ${r.criadas.length}`);
-      }
+      }, prazo);
       if (!feitos.length) continue;
       resumo.criadas += criadas;
       await prisma.iaUso.create({

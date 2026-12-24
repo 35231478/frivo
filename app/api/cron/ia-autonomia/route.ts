@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { rodarAutonomiaNivel3 } from "@/lib/ia/autonomia-rotina-server";
-import { responderRotina } from "@/lib/rotinas/servidor";
+import { responderEmPartes } from "@/lib/rotinas/partes";
 
 /**
  * Frivo IA, Fase 6: a rotina diária do nível 3 de autonomia ("Fazer e avisar"; vercel.json, 1x por dia). Hoje só gera
@@ -14,5 +14,5 @@ export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !segredoDoCronConfere(req.headers.get("authorization"), secret)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
-  return responderRotina("ia-autonomia", () => rodarAutonomiaNivel3());
+  return responderEmPartes(req, "ia-autonomia", (prazo) => rodarAutonomiaNivel3(new Date(), prazo));
 }
