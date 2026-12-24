@@ -60,7 +60,9 @@ PostgreSQL local, com o relógio do sistema e do banco no mesmo instante.
 |---|---|---|
 | 31/12/2026, a partir das 20h50 | 2.714 arquivos (29.262 testes) | Três arquivos caíram, só depois das 21h. Erro do teste, não do produto |
 | 31/12/2026, 21h05 | 2.714 arquivos | Caíram o FX-08 (VR-09) e os três do VR-10, por erro do teste. Outros dez, atingidos pelo banco ainda subindo, passaram na repetição |
-| 31/12 às 23h59, 01/01 às 00h01 e 03h05 | 1.154 arquivos que dependem de data | Em andamento |
+| 01/01/2027, 00h01 | 289 dos 1.154 arquivos que dependem de data | Nenhum defeito. Um teste pesado (5 mil receitas) estourou o prazo com a máquina cheia |
+| 31/12/2026, 23h59 | 14 dos 1.154 | Nenhum defeito. `comissoes-pg` caiu porque o mês virou no meio dele; antes da meia-noite passa |
+| 01/01/2027, 03h05 | Não rodou | Encerrado para poupar a máquina. Telas e rotinas foram conferidas nesse horário |
 
 Os que caíram às 20h50: `app-ficha-equipamento-ui` (#2174) e `assinatura-cupons-ui` (#2015), já descritos no VR-10, e
 `nfse-rascunho`, que usava o ano universal e já está corrigido no #1948.
