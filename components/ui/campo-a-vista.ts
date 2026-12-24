@@ -42,14 +42,18 @@ function elementoPreso(e: Element): Element | null {
   return null;
 }
 
-/** Na tela de toque, a cada campo tocado e a cada vez que o teclado sobe. Com mouse, nada. */
+/**
+ * Na tela de toque, a cada campo tocado e a cada vez que o teclado sobe. Com mouse, nada. O foco que a tela cheia põe no
+ * primeiro campo ao abrir (data-foco-inicial, components/ui/tela-cheia.tsx) não é toque: a tela abre no topo.
+ */
 export function useCampoAVista() {
   useEffect(() => {
     if (!window.matchMedia?.("(pointer: coarse)").matches) return;
     let espera: ReturnType<typeof setTimeout> | undefined;
     const depois = () => { clearTimeout(espera); espera = setTimeout(() => deixarCampoAVista(document.activeElement), ESPERA_MS); };
-    document.addEventListener("focusin", depois);
+    const comFoco = (e: FocusEvent) => { if (e.target instanceof Element && e.target.hasAttribute("data-foco-inicial")) clearTimeout(espera); else depois(); };
+    document.addEventListener("focusin", comFoco);
     window.visualViewport?.addEventListener("resize", depois);
-    return () => { clearTimeout(espera); document.removeEventListener("focusin", depois); window.visualViewport?.removeEventListener("resize", depois); };
+    return () => { clearTimeout(espera); document.removeEventListener("focusin", comFoco); window.visualViewport?.removeEventListener("resize", depois); };
   }, []);
 }
