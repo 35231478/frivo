@@ -6,7 +6,7 @@
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/prova-decisao-dois-anos-pg
  */
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { execFileSync } from "node:child_process";
+import { extractText, getDocumentProxy } from "unpdf";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { bancoDeTeste, logarComo, URL_PG } from "../util/modulos-pg";
@@ -349,7 +349,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
         return Buffer.from(await r.arrayBuffer());
       };
       const csv = (await pedir("csv")).toString("utf8").replace(/\./g, ""), planilha = JSON.stringify(lerPlanilhaAbas(await pedir("xlsx"), "x.xlsx").map((a) => a.tabela));
-      const pdf = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await pedir("pdf"), maxBuffer: 1 << 26 }).toString();
+      const pdf = String((await extractText(await getDocumentProxy(new Uint8Array(await pedir("pdf"))), { mergePages: true })).text);
       // Dinheiro com duas casas; hora, quilômetro e contagem como número
       const formas = (v: number) => { const x = Math.abs(v), livre = x.toLocaleString("pt-BR", { maximumFractionDigits: 2 }); return [br(x), br(x).replace(/\./g, ""), livre, livre.replace(/\./g, ""), String(x)]; };
       for (const v of c.numeros) for (const [nome, texto] of [["csv", csv], ["pdf", pdf], ["planilha", planilha]]) {
