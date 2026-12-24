@@ -12,6 +12,7 @@ import { equipamentoNoExtrato, type PapeisDaPessoa } from "./frase";
 import { medicoesDaOrigem } from "@/lib/faturamento-os";
 import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } from "./executor";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
@@ -233,16 +234,6 @@ export async function recebimentoDaOrigem(db: Db, empresaId: string, origem: { o
 export const baseRecebida = (totalVenda: number, rec: Pick<RecebimentoDaVenda, "todaFaturada" | "faturado">) =>
   baseDaFracao(totalVenda, { todaFaturada: !!rec.todaFaturada, faturado: rec.faturado ?? 0 });
 
-const SELECT_RENEGOCIAVEL = {
-  valor: true, status: true, renegociadaEmId: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
-} as const;
-const SELECT_CONTA_NOVA = {
-  id: true, ...SELECT_RENEGOCIAVEL, renegociadas: { select: SELECT_RENEGOCIAVEL },
-  parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: SELECT_RENEGOCIAVEL },
-} as const;
-type ContaRenegociavel = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_RENEGOCIAVEL }>;
-type ContaNova = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA_NOVA }>;
-
 /**
  * O que cada fatura (medição) cobra e o que já entrou dela: as contas a receber (e as parcelas), os recebimentos
  * não estornados e, na conta renegociada, a parte dela no que já entrou da renegociação. Conta RECEBIDA antiga (sem
@@ -258,31 +249,12 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
   const contas = await db.contaReceber.findMany({
     where: { empresaId, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ medicaoId: { in: ids } }, { lancamento: { medicaoId: { in: ids } } }] },
     select: {
-      id: true, medicaoId: true, valor: true, status: true, dataRecebimento: true, renegociadaEmId: true, lancamento: { select: { medicaoId: true } },
+      id: true, medicaoId: true, valor: true, status: true, dataRecebimento: true, lancamento: { select: { medicaoId: true } },
       recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
     },
   });
-  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada. Renegociada em parcelas, o
-  // dinheiro entra nas parcelas; renegociada de novo, na conta seguinte
-  const novas = new Map<string, ContaNova>();
-  let buscar = contas.flatMap((c) => (c.renegociadaEmId ? [c.renegociadaEmId] : []));
-  while (buscar.length) {
-    const lidas: ContaNova[] = await db.contaReceber.findMany({ where: { id: { in: [...new Set(buscar)] }, empresaId }, select: SELECT_CONTA_NOVA });
-    for (const l of lidas) novas.set(l.id, l);
-    buscar = lidas.flatMap((l) => [l, ...l.parcelas]).flatMap((c) => (c.renegociadaEmId && !novas.has(c.renegociadaEmId) ? [c.renegociadaEmId] : []));
-  }
-  const saldo = (c: { valor: unknown; recebimentos: { valor: unknown }[] }) => Math.max(0, num(c.valor) - c.recebimentos.reduce((s, r) => s + num(r.valor), 0));
-
-  /** A parte desta conta em cada entrada da renegociação dela (no máximo o saldo que ela tinha) */
-  const daRenegociacao = (c: ContaRenegociavel): { data: Date; valor: number }[] => {
-    const nova = c.status === "RENEGOCIADO" && c.renegociadaEmId ? novas.get(c.renegociadaEmId) : undefined;
-    if (!nova) return [];
-    const entradas = [nova, ...nova.parcelas].flatMap((x) => [...x.recebimentos.map((r) => ({ data: r.data, valor: num(r.valor) })), ...daRenegociacao(x)]);
-    const meu = saldo(c), todos = nova.renegociadas.reduce((s, r) => s + saldo(r), 0), entrou = entradas.reduce((s, r) => s + r.valor, 0);
-    if (todos <= 0 || entrou <= 0) return [];
-    const fator = Math.min(meu, entrou * meu / todos) / entrou;
-    return entradas.map((r) => ({ data: r.data, valor: r.valor * fator }));
-  };
+  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada (a mesma regra das outras telas)
+  const renegociado = await recebidoPelaRenegociacao(db, empresaId, contas);
 
   const marcar = (d: Date | null | undefined) => { if (d && (!ultimaData || d > ultimaData)) ultimaData = d; };
   const entrar = (med: string, data: Date | null | undefined, valor: number) => {
@@ -298,7 +270,7 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
     c.recebimentos.forEach((r) => { marcar(r.data); entrar(med, r.data, num(r.valor)); });
     if (c.status === "RECEBIDO" && !c.recebimentos.length) { recebido = num(c.valor); marcar(c.dataRecebimento); entrar(med, c.dataRecebimento, num(c.valor)); }
     // Cada entrada da conta nova vale para esta na proporção do saldo dela
-    for (const e of daRenegociacao(c)) { recebido += e.valor; marcar(e.data); entrar(med, e.data, e.valor); }
+    for (const e of renegociado.get(c.id)?.entradas ?? []) { recebido += e.valor; marcar(e.data); entrar(med, e.data, e.valor); }
     a.recebido += recebido;
     porMed.set(med, a);
   }
