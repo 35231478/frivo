@@ -252,19 +252,23 @@ export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
     // O pavimento ainda sem item tem o título embaixo da tabela: também recebe a linha
     const tabela = e.currentTarget.closest<HTMLElement>("[data-itens-tabela]")?.parentElement ?? document.body;
     const inicio = { x: e.clientX, y: e.clientY }, ponto = { ...inicio };
+    // A parte da lista à vista: no celular o rodapé da janela cobre o fim da tela
+    const quemRola = rolador(alca.current);
+    const vista = () => { const r = quemRola === document.scrollingElement ? null : quemRola.getBoundingClientRect(); return { cima: Math.max(0, r?.top ?? 0), baixo: Math.min(innerHeight, r?.bottom ?? innerHeight) }; };
     let moveu = false, quadro = 0;
     let alvo: { marca: HTMLElement; onde: Alvo } | null = null;
     const marcar = (novo: typeof alvo, lado = "") => { alvo?.marca.removeAttribute("data-cai"); alvo = novo; novo?.marca.setAttribute("data-cai", lado); };
     const achar = () => {
-      const el = document.elementFromPoint(ponto.x, ponto.y)?.closest<HTMLElement>("[data-linha],[data-solta-em]");
+      const { cima, baixo } = vista();
+      const el = document.elementFromPoint(ponto.x, Math.min(Math.max(ponto.y, cima + 1), baixo - 1))?.closest<HTMLElement>("[data-linha],[data-solta-em]");
       if (!el || !tabela.contains(el) || el.dataset.linha === id) return marcar(null);
       if (el.dataset.soltaEm) return marcar({ marca: el, onde: { grupo: deChave(el.dataset.soltaEm) } }, "dentro");
       const r = el.getBoundingClientRect(), depois = ponto.y > r.top + r.height / 2;
       marcar({ marca: el, onde: { id: el.dataset.linha!, depois } }, depois ? "depois" : "antes");
     };
     const rolar = () => {
-      const falta = ponto.y < BORDA ? ponto.y - BORDA : ponto.y > innerHeight - BORDA ? ponto.y - (innerHeight - BORDA) : 0;
-      if (falta) { rolador(alca.current).scrollBy(0, falta / 4); achar(); }
+      const { cima, baixo } = vista(), falta = Math.min(0, ponto.y - cima - BORDA) + Math.max(0, ponto.y - baixo + BORDA);
+      if (falta) { quemRola.scrollBy(0, falta / 4); achar(); }
       quadro = requestAnimationFrame(rolar);
     };
     const mover = (m: PointerEvent) => {
@@ -294,7 +298,7 @@ export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
         // A linha muda de lugar no DOM e perde o foco: volta para a alça dela
         requestAnimationFrame(() => alca.current?.focus());
       }}
-      className={cn("inline-flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink active:cursor-grabbing",
+      className={cn("inline-flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
         "sm:absolute sm:left-0 sm:top-1/2 sm:h-7 sm:w-3 sm:-translate-y-1/2 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/linha:opacity-100", arrastando && "text-primary-600 sm:opacity-100")}>
       <GripVertical className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden />
     </button>
