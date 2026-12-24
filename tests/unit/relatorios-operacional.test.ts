@@ -376,9 +376,10 @@ describe("Relatórios: Veículos, Despesas e Climatização", () => {
   it("Despesas: os totais em reais, o tipo e o colaborador abrem a lista", async () => {
     const html = await pagina("aba=despesas");
     expect(cartoes(html)).toEqual(["des-total", "des-pendentes", "des-reembolsadas", "des-empresa", "orc-despesas"]);
+    expect(html).toMatch(/lista=des-aprovar[^>]*data-a-aprovar="true">1 despesa aguardando aprovação|data-a-aprovar="true"[^>]*lista=des-aprovar[^>]*>1 despesa aguardando aprovação/);
     for (const c of cartoes(html)) expect(q(links(pedaco(html, `data-cartao="${c}"`))[0])).toEqual({ aba: "despesas", lista: c });
     expect(daLista(html, "des-total").filter((l) => l.cat || l.colab).map((l) => l.cat ?? l.colab)).toEqual(["PEDAGIO", "t1"]);
-    expect(texto(html)).toMatch(/R\$\s?50,50\s+2 despesas, 1 a aprovar/);
+    expect(texto(html)).toMatch(/R\$\s?50,50\s+2 despesas\b.*1 despesa aguardando aprovação/);
   });
 
   it("Climatização: o PMOC por situação e por local, os equipamentos e os técnicos abrem a lista; o zerado não é link", async () => {

@@ -126,8 +126,10 @@ export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos
 export type ListaOrcamento = (typeof LISTAS_ORCAMENTO)[number];
 export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"] as const;
 export type ListaVeiculo = (typeof LISTAS_VEICULO)[number];
-export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-empresa"] as const;
+export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-aprovar", "des-empresa"] as const;
 export type ListaDespesa = (typeof LISTAS_DESPESA)[number];
+/** Cada despesa está em uma situação só; a que espera aprovação é parte das pendentes */
+export type SituacaoDespesa = Exclude<ListaDespesa, "des-total" | "des-aprovar">;
 export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados", ...LISTAS_OS, ...LISTAS_ORCAMENTO, "prazos", ...LISTAS_VEICULO, ...LISTAS_DESPESA, "pmoc", "retornos", "garantias"] as const;
 export type ListaRelatorio = (typeof LISTAS)[number];
 export const ehListaOs = (l: ListaRelatorio): l is ListaOs => (LISTAS_OS as readonly string[]).includes(l);

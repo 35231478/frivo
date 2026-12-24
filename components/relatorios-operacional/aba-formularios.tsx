@@ -23,7 +23,9 @@ function Pergunta({ p, form, sp, aberta, abreOs }: { p: PerguntaRelatorio; form:
           <span className="block text-sm font-medium text-ink break-words">{p.texto}</span>
           <span className="block text-xs text-ink-muted">{p.tipo}{!p.ativa && " · versão anterior"}</span>
         </span>
-        <span className="text-xs text-ink-muted tabular-nums whitespace-nowrap">{respostas(p.respostas)}</span>
+        {p.respostas > 0
+          ? <Link href={lista()} prefetch={false} aria-label={`${p.texto}: ${respostas(p.respostas)}. Abrir a lista`} className="text-xs text-acento tabular-nums whitespace-nowrap hover:underline" data-respostas>{respostas(p.respostas)}</Link>
+          : <span className="text-xs text-ink-muted tabular-nums whitespace-nowrap">{respostas(0)}</span>}
       </summary>
       <div className="px-4 pb-4 sm:pl-10">
         {p.respostas === 0 ? <p className="text-sm text-ink-muted">Nenhuma resposta no período.</p> : (
