@@ -96,8 +96,8 @@ const LINHA = (extra: Record<string, unknown> = {}) => ({
   produtoId: "tubo", descricao: "Tubo de cobre 1/4 (fictício)", codigo: 10, unidade: "m", controlaEstoque: true,
   previsto: 160, emEstoque: 30, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: 0, saldo: 160, falta: 130, faltaHorizonte: 70,
   etapas: [
-    { etapaId: "et0", nome: "Infraestrutura", dataInicio: "2027-01-04", previsto: 100, usado: 0, restante: 100, falta: 70, noHorizonte: true },
-    { etapaId: "et1", nome: "Instalação dos aparelhos", dataInicio: "2027-02-10", previsto: 60, usado: 0, restante: 60, falta: 60, noHorizonte: false },
+    { etapaId: "et0", nome: "Infraestrutura", dataInicio: "2027-01-04", previsto: 100, usado: 0, restante: 100, falta: 70, aReservar: 100, noHorizonte: true },
+    { etapaId: "et1", nome: "Instalação dos aparelhos", dataInicio: "2027-02-10", previsto: 60, usado: 0, restante: 60, falta: 60, aReservar: 60, noHorizonte: false },
   ],
   ...extra,
 });
@@ -105,9 +105,9 @@ const MATERIAIS = (extra: Record<string, unknown> = {}) => ({
   linhas: [
     LINHA(),
     LINHA({ produtoId: "gas", descricao: "Gás R-410A (fictício)", unidade: "kg", controlaEstoque: false, previsto: 12, emEstoque: null, recebido: 8, saldo: 12, falta: 4, faltaHorizonte: 4,
-      etapas: [{ etapaId: "et0", nome: "Infraestrutura", dataInicio: "2027-01-04", previsto: 12, usado: 0, restante: 12, falta: 4, noHorizonte: true }] }),
+      etapas: [{ etapaId: "et0", nome: "Infraestrutura", dataInicio: "2027-01-04", previsto: 12, usado: 0, restante: 12, falta: 4, aReservar: 12, noHorizonte: true }] }),
     LINHA({ produtoId: "split", descricao: "Split 12.000 BTU/h (fictício)", unidade: "un", previsto: 4, emEstoque: 6, usado: 5, saldo: -1, falta: 0, faltaHorizonte: 0,
-      etapas: [{ etapaId: "et1", nome: "Instalação dos aparelhos", dataInicio: "2027-02-10", previsto: 4, usado: 5, restante: 0, falta: 0, noHorizonte: false }] }),
+      etapas: [{ etapaId: "et1", nome: "Instalação dos aparelhos", dataInicio: "2027-02-10", previsto: 4, usado: 5, restante: 0, falta: 0, aReservar: 0, noHorizonte: false }] }),
   ],
   etapas: [{ id: "et0", nome: "Infraestrutura" }, { id: "et1", nome: "Instalação dos aparelhos" }],
   osAbertas: [{ id: "os2", numero: "OS-1302", etapaId: "et1", data: "2027-02-10" }, { id: "os1", numero: "OS-1301", etapaId: "et0", data: "2027-01-04" }],
@@ -190,10 +190,12 @@ describe("a aba Materiais", () => {
   it("reservar: a OS da etapa vem marcada, a quantidade sugerida; o erro do servidor cai no campo", async () => {
     await abrirMateriais(permissoesTotais(), MATERIAIS({ linhas: [LINHA({ reservado: 5 })] }));
     await clicar($("[data-reservar='tubo']"));
-    // A primeira OS aberta de uma etapa do material (a lista vem na ordem do dia); sugere o que falta reservar, até o estoque: min(160 − 5, 30) = 30
+    // A primeira OS aberta de uma etapa do material (a lista vem na ordem do dia); sugere o que a etapa dela ainda usa, até o estoque: min(60, 30) = 30
     expect(($("[data-campo-os-reserva]") as HTMLSelectElement).value).toBe("os2");
     expect(($("[data-campo-quantidade-reserva]") as HTMLInputElement).value).toBe("30");
+    // Trocar a OS traz o que a etapa dela ainda usa (Infraestrutura: 100, até o estoque)
     await escolher($("[data-campo-os-reserva]"), "os1");
+    expect(($("[data-campo-quantidade-reserva]") as HTMLInputElement).value).toBe("30");
     await digitar($("[data-campo-quantidade-reserva]"), "12,5");
     respostas["POST /api/projetos/p1/materiais/reserva"] = { status: 409, corpo: { erro: "A OS já foi concluída ou cancelada.", campos: { ordemServicoId: "A OS já foi concluída ou cancelada." } } };
     await clicar($("[data-confirmar-reserva]"));
@@ -209,6 +211,24 @@ describe("a aba Materiais", () => {
     expect(pedidos.length).toBe(antes);
     expect($("[data-campo-quantidade-reserva]")!.getAttribute("aria-invalid")).toBe("true");
     expect($("[data-abrir-separacao]")!.getAttribute("href")).toBe("/estoque/separacao/os1");
+  });
+
+  it("reservar por andar: cada OS sugere só o que a etapa dela usa, e a que já separou não vem marcada", async () => {
+    const etapa = (id: string, aReservar: number) => ({ etapaId: id, nome: id, dataInicio: "2027-01-04", previsto: 4, usado: 0, restante: 4, falta: 0, aReservar, noHorizonte: true });
+    const os = (n: number) => ({ id: `os${n}`, numero: `OS-130${n}`, etapaId: `and${n}`, data: `2027-01-0${n}` });
+    await abrirMateriais(permissoesTotais(), MATERIAIS({
+      linhas: [LINHA({ previsto: 12, emEstoque: 20, reservado: 4, saldo: 12, etapas: [etapa("and1", 0), etapa("and2", 4), etapa("and3", 4)] })], osAbertas: [os(1), os(2), os(3)],
+    }));
+    await clicar($("[data-reservar='tubo']"));
+    const campo = () => ($("[data-campo-quantidade-reserva]") as HTMLInputElement).value;
+    expect(($("[data-campo-os-reserva]") as HTMLSelectElement).value).toBe("os2");
+    expect(campo()).toBe("4");
+    await escolher($("[data-campo-os-reserva]"), "os1");
+    expect(campo()).toBe("");
+    // A quantidade digitada não muda ao trocar a OS
+    await digitar($("[data-campo-quantidade-reserva]"), "2");
+    await escolher($("[data-campo-os-reserva]"), "os3");
+    expect(campo()).toBe("2");
   });
 
   it("reservado com sucesso: avisa e recarrega", async () => {

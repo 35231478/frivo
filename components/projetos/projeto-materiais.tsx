@@ -14,7 +14,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { cn } from "@/lib/utils";
 import { lerNumero, textoNumero } from "@/lib/projetos/planilha";
-import { HORIZONTES, LABEL_HORIZONTE, linhaDaEtapa, MSG_QUANTIDADE_RESERVA, type Horizonte, type LinhaMaterial } from "@/lib/projetos/materiais";
+import { HORIZONTES, LABEL_HORIZONTE, linhaDaEtapa, MSG_QUANTIDADE_RESERVA, osDaReserva, quantidadeDaReserva, type Horizonte, type LinhaMaterial } from "@/lib/projetos/materiais";
 import type { MateriaisDaObra } from "@/lib/projetos/materiais-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -273,17 +273,18 @@ function Etapas({ l }: { l: LinhaMaterial }) {
   );
 }
 
-/** Reservar para a obra: a separação da OS escolhida (a próxima da etapa vem marcada) */
+/** Reservar para a obra: a separação da OS escolhida (vem marcada a próxima que ainda precisa), com o que a etapa dela usa */
 function Reservar({ projetoId, linha, etapa, osAbertas, etapas, onFechar, onReservado }: {
   projetoId: string; linha: LinhaMaterial; etapa: string; osAbertas: MateriaisDaObra["osAbertas"]; etapas: MateriaisDaObra["etapas"];
   onFechar: () => void; onReservado: () => void;
 }) {
-  const etapasDaLinha = new Set(linha.etapas.map((e) => e.etapaId ?? ""));
-  const sugerida = osAbertas.find((o) => (etapa ? o.etapaId === etapa : etapasDaLinha.has(o.etapaId ?? ""))) ?? osAbertas[0];
-  const pendente = Math.max(0, Math.round((linha.saldo - linha.reservado) * 1000) / 1000);
-  const sugestao = linha.emEstoque === null ? pendente : Math.max(0, Math.min(pendente, linha.emEstoque));
+  const sugestaoDe = (o?: { etapaId: string | null }) => { const n = o ? quantidadeDaReserva(linha, o.etapaId) : 0; return n > 0 ? q(n) : ""; };
+  const sugerida = osDaReserva(linha, osAbertas, etapa);
   const [osId, setOsId] = useState(sugerida?.id ?? "");
-  const [quantidade, setQuantidade] = useState(sugestao > 0 ? q(sugestao) : "");
+  const [quantidade, setQuantidade] = useState(sugestaoDe(sugerida));
+  const [digitou, setDigitou] = useState(false);
+  // Trocar a OS traz a quantidade da etapa dela; a que a pessoa digitou fica
+  const trocarOs = (id: string) => { setOsId(id); if (!digitou) setQuantidade(sugestaoDe(osAbertas.find((o) => o.id === id))); };
   const [ocupado, setOcupado] = useState(false);
   const erros = useErrosDoFormulario();
   const nomeEtapa = (id: string | null) => etapas.find((e) => e.id === id)?.nome ?? "Sem etapa";
@@ -309,12 +310,12 @@ function Reservar({ projetoId, linha, etapa, osAbertas, etapas, onFechar, onRese
           {erros.temErros && <ResumoDeErros />}
           <p className="text-xs text-ink-muted tabular-nums">Em estoque {linha.emEstoque === null ? "—" : q(linha.emEstoque)} {linha.unidade} · reservado {q(linha.reservado)} {linha.unidade}</p>
           <FormField label="OS" required name="ordemServicoId">
-            <Select value={osId} onChange={(e) => setOsId(e.target.value)} aria-label="OS" data-campo-os-reserva>
+            <Select value={osId} onChange={(e) => trocarOs(e.target.value)} aria-label="OS" data-campo-os-reserva>
               {osAbertas.map((o) => <option key={o.id} value={o.id}>{o.numero} · {nomeEtapa(o.etapaId)}{o.data ? ` · ${dataCurta(o.data)}` : ""}</option>)}
             </Select>
           </FormField>
           <FormField label={`Quantidade (${linha.unidade})`} required name="quantidade">
-            <Input value={quantidade} onChange={(e) => setQuantidade(e.target.value)} inputMode="decimal" data-campo-quantidade-reserva />
+            <Input value={quantidade} onChange={(e) => { setQuantidade(e.target.value); setDigitou(true); }} inputMode="decimal" data-campo-quantidade-reserva />
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>

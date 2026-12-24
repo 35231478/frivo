@@ -44,9 +44,14 @@ export interface MovimentoMaterial {
   reservado?: number; solicitado?: number; comprado?: number; recebido?: number;
   /** usado por etapa: chave = id da etapa ("" = OS sem etapa) */
   usado?: Record<string, number>;
+  /** o mesmo reservado, por etapa da OS (mesma chave) */
+  reservadoPor?: Record<string, number>;
 }
 
-export interface EtapaDaLinha { etapaId: string | null; nome: string; dataInicio: string | null; previsto: number; usado: number; restante: number; falta: number; noHorizonte: boolean }
+export interface EtapaDaLinha { etapaId: string | null; nome: string; dataInicio: string | null; previsto: number; usado: number; restante: number; falta: number; noHorizonte: boolean;
+  /** O que a etapa ainda usa e nenhuma OS dela reservou */
+  aReservar: number;
+}
 
 export interface LinhaMaterial {
   /** O produto; no material fora do catálogo lançado em campo, "texto:<descrição>" */
@@ -119,7 +124,7 @@ export function necessidadesDaObra(
       const inicio = e ? e.dataInicio : (opcoes.inicioObra ?? null);
       return {
         etapaId: e?.id ?? null, nome: e?.nome ?? "Sem etapa", dataInicio: e?.dataInicio ?? null, previsto: q, usado: arred(n(usadoPor[chave])),
-        restante: 0, falta: 0, noHorizonte: opcoes.fimHorizonte === null || !inicio || inicio <= opcoes.fimHorizonte,
+        restante: 0, falta: 0, aReservar: 0, noHorizonte: opcoes.fimHorizonte === null || !inicio || inicio <= opcoes.fimHorizonte,
       };
     });
     const ordemDe = (l: EtapaDaLinha) => (l.etapaId ? etapaDe.get(l.etapaId)!.ordem : -1);
@@ -133,6 +138,20 @@ export function necessidadesDaObra(
       const abate = Math.min(r, Math.max(0, solto));
       r = arred(r - abate); solto = arred(solto - abate);
       l.restante = r;
+    }
+    // O reservado abate a etapa da OS que o separou; o que sobra (OS sem etapa ou além do previsto), as primeiras etapas
+    const reservadoPor = mov.reservadoPor ?? { "": reservado };
+    let reservaSolta = 0;
+    for (const l of linhasEtapa) {
+      const daEtapa = n(reservadoPor[l.etapaId ?? ""]);
+      l.aReservar = Math.max(0, arred(l.restante - daEtapa));
+      reservaSolta += Math.max(0, daEtapa - l.restante);
+    }
+    const daLinha = new Set(linhasEtapa.map((l) => l.etapaId ?? ""));
+    for (const [chave, v] of Object.entries(reservadoPor)) if (!daLinha.has(chave)) reservaSolta += n(v);
+    for (const l of linhasEtapa) {
+      const abate = Math.min(l.aReservar, reservaSolta);
+      l.aReservar = arred(l.aReservar - abate); reservaSolta = arred(reservaSolta - abate);
     }
     // A cobertura, em ordem: reservado, estoque, a caminho (o recebido só cobre quem não passa pelo estoque)
     let cobre = arred(reservado + Math.max(0, emEstoque ?? 0) + solicitado + comprado + (emEstoque === null ? recebido : 0));
@@ -161,7 +180,7 @@ export function necessidadesDaObra(
     if (!p) continue;
     const etapasUso: EtapaDaLinha[] = Object.entries(usadoPor).filter(([, v]) => n(v) > 0).map(([chave, v]) => {
       const e = chave ? etapaDe.get(chave) : undefined;
-      return { etapaId: e?.id ?? null, nome: e?.nome ?? "Sem etapa", dataInicio: e?.dataInicio ?? null, previsto: 0, usado: arred(n(v)), restante: 0, falta: 0, noHorizonte: true };
+      return { etapaId: e?.id ?? null, nome: e?.nome ?? "Sem etapa", dataInicio: e?.dataInicio ?? null, previsto: 0, usado: arred(n(v)), restante: 0, falta: 0, aReservar: 0, noHorizonte: true };
     });
     linhas.push({
       produtoId: mov.produtoId, naoPrevisto: true, descricao: p.nome, codigo: p.codigo, unidade: p.unidade || "un", controlaEstoque: p.controlaEstoque,
@@ -177,6 +196,23 @@ export function linhaDaEtapa(l: LinhaMaterial, etapaId: string): LinhaMaterial |
   const e = l.etapas.find((x) => (x.etapaId ?? "") === etapaId);
   if (!e) return null;
   return { ...l, previsto: e.previsto, usado: e.usado, saldo: arred(e.previsto - e.usado), falta: e.falta, faltaHorizonte: e.noHorizonte ? e.falta : 0, etapas: [e] };
+}
+
+/**
+ * Quanto a OS ainda precisa separar do material: o que a etapa dela usa e ninguém reservou, até onde o estoque cobre. A OS
+ * de etapa que não prevê o material vale pelo previsto sem etapa; sem ele, nada a sugerir.
+ */
+export function quantidadeDaReserva(l: Pick<LinhaMaterial, "etapas" | "emEstoque">, etapaId: string | null): number {
+  const e = l.etapas.find((x) => x.etapaId === etapaId) ?? l.etapas.find((x) => x.etapaId === null);
+  if (!e) return 0;
+  return l.emEstoque === null ? e.aReservar : Math.max(0, Math.min(e.aReservar, l.emEstoque));
+}
+
+/** A OS que vem marcada em Reservar: a primeira (pela data) da etapa escolhida, ou da etapa que ainda tem o que separar */
+export function osDaReserva<O extends { etapaId: string | null }>(l: Pick<LinhaMaterial, "etapas">, osAbertas: readonly O[], etapa: string): O | undefined {
+  const aReservar = (o: O) => l.etapas.find((e) => e.etapaId === o.etapaId)?.aReservar;
+  return (etapa ? osAbertas.find((o) => o.etapaId === etapa) : undefined)
+    ?? osAbertas.find((o) => (aReservar(o) ?? 0) > 0) ?? osAbertas.find((o) => aReservar(o) !== undefined) ?? osAbertas[0];
 }
 
 /**
