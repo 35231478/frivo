@@ -28,8 +28,8 @@ const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, falha) => { r.onsuccess
 const NO_DISCO: IDBTransactionOptions = { durability: "strict" };
 const fim = (t: IDBTransaction) => new Promise<void>((ok, falha) => { t.oncomplete = () => ok(); t.onerror = () => falha(t.error); t.onabort = () => falha(t.error); });
 
-/** As chaves de `dados` que são cópia do servidor (ChaveLista do motor, a imagem das conversas e o "saiu do dia") */
-const COPIA_DO_SERVIDOR = /^(meuDia|agenda|catalogo|despesas|perfil|saiuDoDia|conversas|conversa-imagem)(:|$)/;
+/** As chaves de `dados` que são cópia do servidor (ChaveLista do motor, a imagem das conversas, o "saiu do dia" e as respostas da Frivo IA) */
+const COPIA_DO_SERVIDOR = /^(meuDia|agenda|catalogo|despesas|perfil|saiuDoDia|conversas|conversa-imagem|perguntas-ia)(:|$)/;
 
 export interface RetratoGuardado { atividadeId: string; retrato: RetratoAtividade; salvoEm: number }
 

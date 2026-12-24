@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
-import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
+import { executarFerramenta, ferramentasDisponiveis, type ContextoIA, type Ferramenta, type ResultadoFerramenta } from "@/lib/ia/ferramentas";
 import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
 import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
 import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/proposta";
@@ -112,6 +112,19 @@ function dataHoje(agora: Date) {
 /** Cliente da API (injetável nos testes). */
 export type ClienteIA = Pick<Anthropic, "beta">;
 
+/**
+ * O jogo de ferramentas de outro lugar que não o painel (o app do técnico: lib/ia/campo-server). Só estas são oferecidas
+ * e só o `executar` dele roda: nenhuma ferramenta do painel fica ao alcance.
+ */
+export interface KitIA {
+  instrucoes: string;
+  ferramentas: Ferramenta[];
+  executar: (nome: string, entrada: unknown) => Promise<ResultadoFerramenta>;
+  /** As pistas da pergunta (as do painel leem os nomes de todos os clientes e colaboradores) */
+  pistas: () => Pistas;
+  esforco?: "low" | "medium";
+}
+
 export async function responderPergunta(opts: {
   pergunta: string;
   historico?: TurnoHistorico[];
@@ -119,8 +132,9 @@ export async function responderPergunta(opts: {
   cliente?: ClienteIA;
   /** Prazo total da pergunta (padrão 45 s; os testes encurtam) */
   prazoMs?: number;
-}): Promise<RespostaIA & { listas: ListaIA[] }> {
-  const { pergunta, ctx } = opts;
+  kit?: KitIA;
+}): Promise<RespostaIA & { listas: ListaIA[]; dados?: unknown[] }> {
+  const { pergunta, ctx, kit } = opts;
   if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) {
     throw new ErroIA(MSG_FALHA.sem_chave, 503);
   }
@@ -132,11 +146,11 @@ export async function responderPergunta(opts: {
 
   // Consulta não leva as ferramentas de ação: a definição delas é mais da metade do pedido. São sempre os mesmos dois
   // conjuntos (com e sem ação), para o cache valer
-  const doPerfil = ferramentasDisponiveis(ctx);
+  const doPerfil = kit?.ferramentas ?? ferramentasDisponiveis(ctx);
   const semAcao = !pedeAlgumaAcao(falas) && doPerfil.some((f) => f.nome.startsWith("preparar_"));
   const disponiveis = semAcao ? doPerfil.filter((f) => !f.nome.startsWith("preparar_")) : doPerfil;
   // Regra antes do modelo: período, OS e nomes citados (nunca derruba o chat)
-  const pistas = await pistasDaPergunta(pergunta, ctx).catch((e) => {
+  const pistas = kit ? kit.pistas() : await pistasDaPergunta(pergunta, ctx).catch((e) => {
     console.error("[frivo-ia] pistas da pergunta falharam:", e instanceof Error ? e.message : e);
     return undefined;
   });
@@ -172,11 +186,13 @@ export async function responderPergunta(opts: {
     ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), pistas,
     ...(textoSuspeito && { avisos: [textoSuspeito] }),
     ...(acoesRecusadas.length && { acoesRecusadas }),
+    // quem trouxe o próprio kit monta a tela com o que as ferramentas devolveram
+    ...(kit && { dados }),
   });
   /** O que as ferramentas já acharam, quando o modelo falha no meio: a lista com os links segue, sem a frase do modelo */
   const parcial = (): (RespostaIA & { listas: ListaIA[] }) | null => {
     const listas = listasDosResultados(dados);
-    return listas.length ? { resposta: MSG_FALHA.parcial, ...base(), listas, falha: "parcial" } : null;
+    return listas.length || (kit && dados.length) ? { resposta: MSG_FALHA.parcial, ...base(), listas, falha: "parcial" } : null;
   };
 
   for (let rodada = 0; rodada < MAX_RODADAS; rodada++) {
@@ -190,10 +206,10 @@ export async function responderPergunta(opts: {
       resp = await client.beta.messages.create({
         model: MODELO_IA,
         max_tokens: 16000,
-        system: [{ type: "text", text: INSTRUCOES, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: kit?.instrucoes ?? INSTRUCOES, cache_control: { type: "ephemeral" } }],
         tools,
         tool_choice: { type: "auto" },
-        output_config: { effort: "medium" },
+        output_config: { effort: kit?.esforco ?? "medium" },
         // Se o modelo recusar por política, a API refaz no modelo recomendado
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
@@ -261,7 +277,7 @@ export async function responderPergunta(opts: {
         acoesRecusadas.push(c.name);
         return { c, r: { ok: false as const, erro: bloqueio }, suspeitos: [] as string[] };
       }
-      const r = await executarFerramenta(c.name, c.input, ctx);
+      const r = await (kit ? kit.executar(c.name, c.input) : executarFerramenta(c.name, c.input, ctx));
       return { c, r, suspeitos: r.ok ? instrucoesNosDados(r.dados) : [] };
     }));
     // na ordem em que a IA pediu (não na em que terminaram), para a ordem das listas não variar

@@ -128,7 +128,7 @@ describe("g1-07: a volta ao app não rebaixa o que é recente", () => {
 describe("g1-08 e g2-73: leituras do servidor juntas", () => {
   it("a página do app lê os módulos, o porteiro, o desempenho e o primeiro acesso num Promise.all só", () => {
     const p = ler("app/tecnico/page.tsx");
-    expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro\] = await Promise\.all\(/);
+    expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa\] = await Promise\.all\(/);
     expect(p).not.toMatch(/const (qrcodes|estoque|comMapa) = await temModulo/);
   });
   it("o retrato da OS lê não concluída, autoria, cadastros em campo e desvínculo juntos", () => {
