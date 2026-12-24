@@ -71,8 +71,9 @@ describe.skipIf(!URL_PG)("PC2-13: pedir ajuste no orçamento (PostgreSQL real)",
       { id: "e1", nome: "Clima Total Refrigeração Ltda", nomeFantasia: "Clima Total", cnpj: "12345678000190", email: "contato@ct.com.br" },
       { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" },
     ] });
+    await prisma.perfilAcesso.create({ data: { id: "pf1", empresaId: "e1", nome: "Comercial", permissoes: { orcamentos: { visualizar: true } } } });
     await prisma.usuario.createMany({ data: [
-      { id: "u1", empresaId: "e1", nome: "Ana", email: "ana@ct.com.br", senha: "x" },
+      { id: "u1", empresaId: "e1", nome: "Ana", email: "ana@ct.com.br", senha: "x", perfilAcessoId: "pf1" },
       { id: "u2", empresaId: "e2", nome: "Bia", email: "bia@x.com", senha: "x" },
     ] });
     await prisma.cliente.createMany({ data: [

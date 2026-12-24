@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { montarEmailHtml } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { permissoesDoUsuario, pode } from "@/lib/permissoes";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, ehRobo } from "@/lib/orcamentos/ciclo";
@@ -101,12 +102,14 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
       where: { id: orcamentoId },
       select: {
         id: true, empresaId: true, codigo: true, nome: true, totalGeral: true, assinadoPor: true, recusadoPor: true, recusaMotivo: true,
-        criadoPor: { select: { id: true, email: true, nome: true, ativo: true } },
+        criadoPor: { select: { id: true, email: true, nome: true, ativo: true, role: true, perfilAcesso: { select: { ativo: true, tipo: true, permissoes: true } } } },
         cliente: { select: { nome: true, nomeFantasia: true } },
         empresa: { select: SELECT_EMPRESA_EMAIL },
       },
     });
     if (!o?.criadoPor?.email || o.criadoPor.ativo === false) return { ok: false, erro: "Sem responsável com e-mail." };
+    // O e-mail leva o cliente e o valor: quem perdeu o acesso a Orçamentos não vê na tela nem no e-mail
+    if (!pode(permissoesDoUsuario(o.criadoPor), "orcamentos", "visualizar", o.criadoPor.role)) return { ok: false, erro: "O responsável não tem mais acesso a Orçamentos." };
     const numero = numeroFormalOrcamento(o.codigo);
     const cliente = nomeExibido(o.cliente);
     const aprovou = resposta === "APROVADO";
