@@ -10,6 +10,7 @@ import { FOTO_ETIQUETA, reduzirImagem } from "@/lib/imagem-cliente";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { novoId } from "@/lib/tecnico/offline/motor";
@@ -535,6 +536,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     try {
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
       salvo.current = true;
+      guardado.esquecer();
       leiturasDepois(dados);
       toast(semSinal() ? "Equipamento guardado no celular: sobe quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
       if (aoCadastrar) { await aoCadastrar(id); onFechar(); return; }
@@ -560,7 +562,21 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     || [serie, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
     || !!fotoEquip || !!fotoEtiqueta || !!fotoExterna || (qrLido ?? "") !== (qrInicial?.trim() ?? "")
     || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]));
-  const { fechar, marcarToque } = useFecharComRascunho(rascunho, onFechar);
+  // 24/12: o sistema fechou o app no meio do cadastro (pouca memória com a câmera aberta): os campos e as fotos voltam
+  type Campos = { tipoManual: string | null; marca: string; modelo: string; serie: string; capacidade: string; unidadeCap: string; setor: string; ambiente: string
+    fluido: string; tensao: string; ligadaAId: string; externa: FormExterna; fotoEquip: string | null; fotoEtiqueta: string | null; fotoExterna: string | null; qrLido: string | null };
+  const porCampos = (c: Campos) => {
+    setTipoManual(c.tipoManual); setMarca(c.marca); setModelo(c.modelo); setSerie(c.serie); setCapacidade(c.capacidade); setUnidadeCap(c.unidadeCap);
+    setSetor(c.setor); setAmbiente(c.ambiente); setFluido(c.fluido); setTensao(c.tensao); setLigadaAId(c.ligadaAId); setExterna({ ...FORM_EXTERNA_VAZIO, ...c.externa });
+    setFotoEquip(c.fotoEquip); setFotoEtiqueta(c.fotoEtiqueta); setFotoExterna(c.fotoExterna); setQrLido(qrInicial?.trim() || c.qrLido);
+  };
+  const vazio: Campos = { tipoManual: igual?.tipo || null, ...base, unidadeCap: igual?.unidadeCap || UNIDADES_CAPACIDADE[0], serie: "", setor: setorAberto, ambiente: "",
+    fluido: "", tensao: "", ligadaAId: "", externa: FORM_EXTERNA_VAZIO, fotoEquip: null, fotoEtiqueta: null, fotoExterna: null, qrLido: null };
+  const guardado = useRascunhoGuardado<Campos>({
+    chave: `cadastro:${atividadeId}`, preenchido: rascunho, restaurar: porCampos,
+    campos: { tipoManual, marca, modelo, serie, capacidade, unidadeCap, setor, ambiente, fluido, tensao, ligadaAId, externa, fotoEquip, fotoEtiqueta, fotoExterna, qrLido },
+  });
+  const { fechar, marcarToque } = useFecharComRascunho(rascunho, () => { guardado.esquecer(); onFechar(); });
 
   // app-06: salvo pela OS, a tela diz o que foi cadastrado e oferece o próximo igual (vários iguais no mesmo local)
   if (cadastrado) {
@@ -588,6 +604,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const tela = (
     <Moldura aberto titulo="Novo equipamento" onFechar={fechar}>
       <div className="space-y-4" data-modal-cadastro-equipamento>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { porCampos(vazio); guardado.dispensar(); }} />
         <div className="space-y-1" data-campo-tipo data-tipo-fonte={tipoAutomatico ? decisao.fonte ?? undefined : undefined} data-tipo-duvida={conhecimento && !tipo ? decisao.motivo ?? undefined : undefined}>
           <div className="flex items-center justify-between gap-2">
             <label htmlFor={`tipo-${id}`} className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></label>

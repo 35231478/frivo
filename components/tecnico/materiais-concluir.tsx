@@ -12,6 +12,7 @@
  * Tudo vai pela fila do aparelho (sem sinal também).
  */
 import { useEffect, useMemo, useState } from "react";
+import { useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { ChevronRight, Minus, Plus, ScanLine, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -99,6 +100,8 @@ function porEquipamento<T extends { equipamentoId: string | null }>(linhas: read
   return [...grupos.filter((g) => g.id !== null), ...grupos.filter((g) => g.id === null)];
 }
 
+export const chaveDosMateriais = (atividadeId: string) => `materiais-concluir:${atividadeId}`;
+
 export function PassoMateriais({ x, mp, registrar, onPendente, planejado }: {
   x: ExecucaoTela; mp: MaterialPadraoRetrato | null | undefined; registrar: Registrar;
   /** O material planejado da OS ("O que levar"), já sem a OS dividida em visitas (quem chama decide) */
@@ -117,6 +120,8 @@ export function PassoMateriais({ x, mp, registrar, onPendente, planejado }: {
   useEffect(() => {
     onPendente?.({ linhas: tocadas, invalida: tocadas.some(linhaInvalida) });
   }, [assinatura]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 24/12: a lista mexida e ainda não lançada volta se o sistema fechar o app no Concluir (lançou ou concluiu: sai)
+  useRascunhoGuardado({ chave: chaveDosMateriais(x.atividade.id), campos: { linhas }, preenchido: tocadas.length > 0, restaurar: (c) => setLinhas(c.linhas) });
   const previstoInicial = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, mp).length) > 0, [x, mp]);
   const [gravando, setGravando] = useState(false);
   const [busca, setBusca] = useState(false);
