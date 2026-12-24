@@ -1,6 +1,7 @@
 /**
  * PORTAL – RODADA 2 (B+C), o servidor: os tipos de problema e os motivos de urgência da empresa (os padrões nascem na
- * 1ª leitura de quem não tem nenhum), o "Completar com a lista padrão" e o prazo do contrato que o cliente vê.
+ * 1ª leitura de quem nunca teve nenhum), o "Completar com a lista padrão" e o prazo do contrato que o cliente vê.
+ * Quem excluiu todos fica com a lista vazia.
  * Nada aqui altera o que a empresa já cadastrou: só cria o que falta, e só quando não há nada ou quando ela pede.
  */
 import type { Prisma } from "@prisma/client";
@@ -10,6 +11,9 @@ import { regraDaPrioridade, rotuloDaJornada, textoDaRegra } from "@/lib/atendime
 import { contratosVigentesDoCliente } from "@/lib/contratos/contrato-do-chamado-server";
 import { contratoDoAtendimento } from "@/lib/contratos/contrato-do-chamado";
 import { chaveHojeBR } from "@/lib/fuso";
+import { tipoDoGrupo } from "@/lib/auditoria/trilha";
+import { acaoDeExcluir, grupoDoCadastro } from "@/lib/auditoria/cadastro";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import {
   MOTIVOS_URGENCIA_PADRAO, PRIORIDADE_DA_URGENCIA, TIPOS_PROBLEMA_PADRAO, URGENCIAS, tipoOsPelaPista, tiposPadraoQueFaltam,
   type NivelMotivo, type UrgenciaCliente,
@@ -34,9 +38,17 @@ async function criarTiposPadrao(db: Db, empresaId: string, faltam: typeof TIPOS_
   return r.count;
 }
 
-/** A 1ª leitura de quem não tem NENHUM tipo (nem inativo) cria a lista padrão de climatização */
+/** A empresa já excluiu um registro desta lista (fica no histórico de Configurações): vazia, a lista está assim por escolha */
+async function jaExcluiu(empresaId: string, entidade: "tipos-problema" | "motivos-urgencia"): Promise<boolean> {
+  const acao = acaoDeExcluir(CADASTROS[entidade]);
+  return !!(await prisma.empresaEvento.findFirst({
+    where: { empresaId, tipo: tipoDoGrupo(grupoDoCadastro(entidade)), detalhe: { startsWith: acao } }, select: { id: true },
+  }));
+}
+
+/** A 1ª leitura de quem não tem NENHUM tipo (nem inativo) nem excluiu algum cria a lista padrão de climatização */
 export async function garantirTiposProblema(empresaId: string) {
-  if (await prisma.tipoProblema.count({ where: { empresaId } })) return;
+  if (await prisma.tipoProblema.count({ where: { empresaId } }) || await jaExcluiu(empresaId, "tipos-problema")) return;
   await prisma.$transaction(async (tx) => {
     await travarTipos(tx, empresaId);
     if (await tx.tipoProblema.count({ where: { empresaId } })) return;
@@ -66,9 +78,9 @@ export async function completarTiposPadrao(empresaId: string): Promise<number> {
   });
 }
 
-/** Os motivos de urgência; a 1ª leitura de quem não tem nenhum cria os padrões */
+/** Os motivos de urgência; a 1ª leitura de quem não tem nenhum nem excluiu algum cria os padrões */
 export async function motivosUrgenciaDaEmpresa(empresaId: string): Promise<MotivoUrgenciaPortal[]> {
-  if (!(await prisma.motivoUrgencia.count({ where: { empresaId } }))) {
+  if (!(await prisma.motivoUrgencia.count({ where: { empresaId } })) && !(await jaExcluiu(empresaId, "motivos-urgencia"))) {
     await prisma.motivoUrgencia.createMany({ data: MOTIVOS_URGENCIA_PADRAO.map((m, i) => ({ empresaId, ...m, ordem: i + 1 })), skipDuplicates: true });
   }
   const linhas = await prisma.motivoUrgencia.findMany({
