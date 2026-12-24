@@ -22,6 +22,7 @@ import { GRUPO_A_DEFINIR_HORARIO, separarPorHorario } from "@/lib/calendario/hor
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { LinkPeriodo } from "@/components/calendario/link-periodo";
 import { avisarAgendaOcupada } from "@/components/calendario/usar-agenda-viva";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, pelaHora, textoDaHora } from "@/lib/calendario/grid";
@@ -58,6 +59,9 @@ export interface CardOs {
   tecnicoAvatar: string | null;
   /** Responsável + demais técnicos da atividade (para o filtro por técnico). */
   tecnicoIds?: string[];
+  /** As equipes da visita (sem equipe: a de quem é responsável), para o filtro e as colunas do Dia */
+  equipeIds?: string[];
+  duracaoMin?: number | null;
   /** Demais técnicos (além do responsável) e a equipe usada, se houver. */
   membros?: { nome: string; avatar: string | null }[];
   equipeNome?: string | null;
@@ -737,7 +741,7 @@ function EquipeCard({ card }: { card: CardOs }) {
   );
 }
 
-function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
+export function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
   const LARGURA = 264;
   const ALTURA_EST = 220;
   const abaixo = rect.bottom + ALTURA_EST + 12 < window.innerHeight;
@@ -788,52 +792,62 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
   );
 }
 
+/** A lista de cartões de um dia, com o grupo "A definir horário" no fim (o dia no celular e a visão Dia em 390) */
+export function ListaDoDia({ eventos, dimmedIds, onNavegar }: { eventos: CardOs[]; dimmedIds?: Set<string>; onNavegar: (c: CardOs) => void }) {
+  return (
+    <div className="space-y-2" data-lista-dia>
+      {eventos.length === 0 && <PrimeiraVez compacto frase="Nenhuma OS neste dia." />}
+      {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
+      {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
+        <div key={card.chave} className="space-y-2">
+        {!card.hora && !card.desde && (i === 0 || !!todos[i - 1].hora || !!todos[i - 1].desde) && (
+          <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
+        )}
+        <button
+          type="button"
+          onClick={() => onNavegar(card)}
+          className={cn("w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors", ESTILO_CARTAO, dimmedIds?.has(card.chave) && "opacity-40")}
+          data-cartao-os={grupoDoCard(card)}
+        >
+          <BarraStatus card={card} />
+          <span className="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2.5">
+            <span className={cn("text-xs font-semibold tabular-nums shrink-0 w-12 leading-tight", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-lista>{textoDaHora(card.hora, card.desde)}</span>
+            <span className="flex-1 min-w-0">
+              <span className="text-sm font-medium text-ink truncate flex items-center gap-1.5">
+                <span className="truncate">{card.clienteCurto}</span>
+                <AlertaPrioridade card={card} grande />
+                {card.origem === "RECORRENTE" && <Repeat className="w-3 h-3 shrink-0 text-ink-muted" aria-label="OS recorrente" />}
+              </span>
+              <span className="block text-[11px] text-ink-muted truncate">
+                <span className="font-mono">{card.numero}</span>
+                {card.unidade ? ` · ${card.unidade}` : ""}
+                {card.obra ? ` · ${card.obra}` : ""}
+                {card.atrasada ? " · Atrasada" : ""}
+                {card.equipeNome ? ` · ${rotuloEquipe(card.equipeNome)}` : ""}
+              </span>
+            </span>
+            <AvataresCard card={card} size={28} />
+          </span>
+        </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ModalDia({
   dateKey, feriado, eventos, dimmedIds, onClose, onNavegar, onCriar,
 }: { dateKey: string; feriado?: string | null; eventos: CardOs[]; dimmedIds?: Set<string>; onClose: () => void; onNavegar: (c: CardOs) => void; onCriar?: () => void }) {
   // A OS com duas visitas no dia tem dois cartões e conta uma vez
   const totalOs = new Set(eventos.map((e) => e.id)).size;
+  const [ano, mes, dia] = dateKey.split("-").map(Number);
   // CAL-05: o Modal comum (Esc, foco preso, voltar do aparelho e role="dialog")
   return (
     <Modal aberto onFechar={onClose} titulo={diaPorExtenso(dateKey)} tamanho="sm">
         <p className="-mt-2 mb-3 text-xs text-ink-muted" data-total-dia>{totalOs} {totalOs === 1 ? "ordem de serviço" : "ordens de serviço"}{feriado ? ` · Feriado: ${feriado}` : ""}</p>
-        <div className="space-y-2" data-lista-dia>
-          {eventos.length === 0 && <PrimeiraVez compacto frase="Nenhuma OS neste dia." />}
-          {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
-          {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
-            <div key={card.chave} className="space-y-2">
-            {!card.hora && !card.desde && (i === 0 || !!todos[i - 1].hora || !!todos[i - 1].desde) && (
-              <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
-            )}
-            <button
-              type="button"
-              onClick={() => onNavegar(card)}
-              className={cn("w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors", ESTILO_CARTAO, dimmedIds?.has(card.chave) && "opacity-40")}
-              data-cartao-os={grupoDoCard(card)}
-            >
-              <BarraStatus card={card} />
-              <span className="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2.5">
-                <span className={cn("text-xs font-semibold tabular-nums shrink-0 w-12 leading-tight", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-lista>{textoDaHora(card.hora, card.desde)}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="text-sm font-medium text-ink truncate flex items-center gap-1.5">
-                    <span className="truncate">{card.clienteCurto}</span>
-                    <AlertaPrioridade card={card} grande />
-                    {card.origem === "RECORRENTE" && <Repeat className="w-3 h-3 shrink-0 text-ink-muted" aria-label="OS recorrente" />}
-                  </span>
-                  <span className="block text-[11px] text-ink-muted truncate">
-                    <span className="font-mono">{card.numero}</span>
-                    {card.unidade ? ` · ${card.unidade}` : ""}
-                    {card.obra ? ` · ${card.obra}` : ""}
-                    {card.atrasada ? " · Atrasada" : ""}
-                    {card.equipeNome ? ` · ${rotuloEquipe(card.equipeNome)}` : ""}
-                  </span>
-                </span>
-                <AvataresCard card={card} size={28} />
-              </span>
-            </button>
-            </div>
-          ))}
-        </div>
+        <LinkPeriodo prefetch={false} href={`?${new URLSearchParams({ view: "diaria", ano: String(ano), mes: String(mes), dia: String(dia) })}`} onClick={onClose} data-ver-por-equipe
+          className="mb-3 inline-flex text-sm font-semibold text-primary-600 hover:underline">Ver o dia por equipe</LinkPeriodo>
+        <ListaDoDia eventos={eventos} dimmedIds={dimmedIds} onNavegar={onNavegar} />
         {onCriar && (
           <div className="mt-4 pt-3 border-t border-surface-border">
             <button type="button" onClick={onCriar} data-criar-no-dia

@@ -133,6 +133,15 @@ export default function NovaOrdemPage() {
   // o mesmo tipo que o seletor usa para filtrar por competência
   const tipoDoFiltro = tipoOsId;
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
+  // O "+" e o horário livre da Agenda (visão Dia) já trazem a equipe da coluna (`equipeId`), quando as opções chegam
+  const equipeDaUrl = useRef<string | null>(null);
+  useEffect(() => {
+    if (!equipeDaUrl.current || opcoesExecucao.carregando) return;
+    const doDia = aplicarExecutor({ tipo: "equipe", id: equipeDaUrl.current }, opcoesExecucao, "");
+    equipeDaUrl.current = null;
+    if (doDia) setExecucao((v) => (temExecutor(v) ? v : doDia));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opcoesExecucao.carregando]);
   // Lote 8: o último serviço no mesmo equipamento (ou local) em garantia; "Abrir como garantia" e o técnico do serviço
   const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
   const [emGarantia, setEmGarantia] = useState(false);
@@ -179,6 +188,7 @@ export default function NovaOrdemPage() {
     // Linha do tempo / Mapa: o "+" já traz o dia (e a hora) e, da linha de um técnico, quem executa
     const agendar = sp.get("agendarPara");
     if (agendar && !Number.isNaN(Date.parse(agendar))) setAgendarPara(new Date(agendar).toISOString());
+    equipeDaUrl.current = sp.get("equipeId");
     const tecnicoUrl = sp.get("tecnicoId");
     if (tecnicoUrl) setExecucao((v) => (temExecutor(v) ? v : { ...v, tecnicoIds: [tecnicoUrl], responsavelId: tecnicoUrl }));
     // D17 (O10): "Abrir OS" no equipamento já traz ele como atendido. Vem da mesma lista da gaveta (da empresa,

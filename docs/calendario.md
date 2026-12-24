@@ -32,12 +32,12 @@ A resposta do cron ganhou `osRecorrentes: { contratos, os, falhas, semAutor }`.
 Um cartão só, colado no topo, para a grade ficar com a altura da tela:
 
 ```
-[📅 Calendário ⓘ]  [‹][›] Novembro 2026 [Hoje]                      [↻] [Mês | Semana]
-[Cliente][Tipo de OS][Número da OS][Localização / unidade][Técnico][Mais filtros ⌄]   18 ordens de serviço
+[📅 Calendário ⓘ]  [‹][›] Novembro 2026 [Hoje]                      [📆] [↻] [Dia | Semana | Mês]
+[Cliente][Tipo de OS][Número da OS][Localização / unidade][Técnico][Equipe][Mais filtros ⌄]   18 ordens de serviço
 ┌ DOM ┬ SEG ┬ …
 ```
 
-- **Filtros**: os mesmos 7 (Cliente, Tipo de OS, Número da OS, Localização/unidade, Técnico e, em
+- **Filtros**: 8 (Cliente, Tipo de OS, Número da OS, Localização/unidade, Técnico, Equipe e, em
   "Mais filtros", Status e Prioridade). O campo vazio mostra o próprio nome (vazio = todos) e cada um
   tem `aria-label`. No celular a faixa começa recolhida atrás do botão "Filtros"; quem chega com
   filtro na URL já a vê aberta. Filtrando, o resumo ("10 de 18", "1 filtro ativo", "Limpar filtros")
@@ -47,7 +47,8 @@ Um cartão só, colado no topo, para a grade ficar com a altura da tela:
   ocupado (`aria-busy`) e não aceita outro clique. A mudança de outra pessoa entra sozinha (ver "Dois despachantes").
 - **Cada visita tem o seu cartão.** A OS com duas visitas no dia (manhã e tarde, duas equipes) aparece duas vezes e conta
   uma vez no total. Antes só a primeira aparecia.
-- **Feriado nacional** com o nome no dia (`nomeDoFeriado`, `lib/dias-uteis.ts`): no quadro e na lista.
+- **Feriado nacional** com o nome no dia (`nomeDoFeriado`, `lib/dias-uteis.ts`): no quadro, na lista e na visão Dia.
+- **Ir para a data** (📆): vai direto a um dia, na visão aberta e com os filtros.
 - A semana do fim que só tem dias do mês seguinte não ocupa uma linha.
 
 ## O status no cartão da OS
@@ -119,12 +120,26 @@ tema escuro, quando existir, troca os tokens e precisa repetir a conferência de
 O círculo do dia atual pulsa de leve (`.anim-hoje-pulso`, um anel que se abre e some). Em
 `prefers-reduced-motion: reduce` o pulso é desligado e o círculo continua.
 
+## A visão Dia: uma coluna por equipe
+
+`components/calendario/calendario-dia.tsx`, com as contas puras em `lib/calendario/dia.ts`.
+
+- Toda equipe ativa tem coluna, com ou sem visita, e o cabeçalho diz a carga ("5 visitas · 6h" ou "Livre"). A visita sem
+  equipe fica na coluna da equipe do responsável; sem nenhuma, em "Sem equipe".
+- O cartão tem a altura da duração (60 min quando a visita não tem). A visita sem horário fica na faixa de cima.
+- **Arrastar** muda a hora (de 15 em 15 min) e a equipe: saem os membros da equipe de origem, entram os aptos da nova, com o
+  líder como responsável e o veículo dela. Quem foi acrescentado à mão continua. Equipe sem ninguém apto é recusada.
+- **Puxar a borda de baixo** muda a duração.
+- **Clicar num horário livre** ou no "+" da coluna abre a Nova OS com o dia, a hora e a equipe (o encaixe de emergência). A
+  Nova OS avisa o choque de horário antes de salvar, sem impedir.
+- No celular, a visão é a lista do dia por hora; tocar abre a OS, onde se muda o dia e a hora.
+
 ## Dois despachantes
 
 - O arrastar manda o que o cartão mostrava (`naTela`). Se a visita já mudou, a resposta é 409 `MUDOU`: a tela avisa, busca
   de novo e nada se perde.
 - Conferir o choque de horário e gravar acontecem na mesma transação, com a visita e o dia de cada executor travados
-  (`travarVisitaNoDia`, `lib/despacho/mover-server.ts`). Vale para a Semana, o Mês, a Linha do tempo e a lista.
+  (`travarVisitaNoDia`, `lib/despacho/mover-server.ts`). Vale para o Dia, a Semana, o Mês, a Linha do tempo e a lista.
 - A cada 20 s, com a tela à vista, a Agenda pergunta a versão do período (`/api/calendario/versao`) e só busca as OS quando
   ela mudou. Com um cartão na mão ou uma pergunta aberta, espera.
 
@@ -134,6 +149,7 @@ As setas `‹ ›` levam ao período **da visão que está na tela**, não sempr
 
 | Visão | O que as setas fazem | O que o cabeçalho escreve |
 |---|---|---|
+| Dia | dia a dia, virando mês e ano | `Segunda-feira, 28 de dezembro de 2026` |
 | Mês | mês a mês, virando o ano | `Novembro 2026` |
 | Semana | semana a semana (sete dias), virando mês e ano | `15 – 21 de novembro de 2026` |
 
@@ -160,6 +176,7 @@ por filtro e um da combinação (`tests/unit/calendario-filtros.test.ts`).
 | Número da OS | trecho do número | sem caixa, sem espaço sobrando |
 | Localização / unidade | o **id** da unidade da OS | seletor do cadastro (`Unidade`), não texto digitado |
 | Técnico | o responsável **ou** qualquer membro da equipe da atividade | |
+| Equipe | as equipes da visita; sem equipe, a do responsável | na visão Dia, deixa só a coluna dela |
 | Status, Prioridade | os da OS | vazio = todos |
 
 Vários filtros juntos são **E**; vários valores do mesmo filtro são **OU**. A pílula "N filtros

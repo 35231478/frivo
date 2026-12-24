@@ -426,7 +426,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     const barra = f.slice(f.indexOf("data-barra-calendario"), f.indexOf("{/* Painel de filtros + grade */}"));
     // As setas agora andam no período da VISÃO (semana a semana na Semana), então o rótulo delas
     // e o do cabeçalho são calculados, não fixos no mês.
-    for (const peca of ["Agenda <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario ", ">Mês</Link>", ">Semana</Link>"]) expect(barra, peca).toContain(peca);
+    for (const peca of ["Agenda <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario ", "VISOES.map("]) expect(barra, peca).toContain(peca);
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, -1)');
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, 1)');
     // a semana vazia do fim do mês não ocupa uma linha

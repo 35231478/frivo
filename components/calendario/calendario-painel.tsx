@@ -6,6 +6,8 @@ import { cn, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CalendarioGrid, type CelulaDia, type CardOs } from "@/components/calendario/calendario-grid";
+import { CalendarioDia, type EquipeDaAgenda } from "@/components/calendario/calendario-dia";
+import type { VisaoAgenda } from "@/lib/calendario/grid";
 import {
   FILTROS_VAZIOS, cardCasa, contarAtivos, gravarFiltrosNaUrl, lerFiltrosDaUrl,
   type FiltrosCalendario,
@@ -27,8 +29,12 @@ interface Opcoes {
 const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
 export function CalendarioPainel({
-  celulas, eventosPorDia, opcoes,
-}: { celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes?: number }) {
+  celulas, eventosPorDia, opcoes, view = "mensal", hoje = "", equipes = [],
+}: {
+  celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes?: number; view?: VisaoAgenda;
+  /** O dia de hoje em Brasília (a linha do agora, na visão Dia) */ hoje?: string;
+  /** As equipes ativas: o filtro e as colunas do Dia */ equipes?: EquipeDaAgenda[];
+}) {
   const pathname = usePathname();
   const sp = useSearchParams();
 
@@ -108,6 +114,7 @@ export function CalendarioPainel({
     { id: "numero", label: "Identificador", params: ["numero"], render: () => <input aria-label="Identificador" value={filtros.numero} onChange={(e) => set("numero", e.target.value)} placeholder="Número da OS" className={selectCls} /> },
     { id: "tipos", label: "Tipo de OS", params: ["tipos"], render: () => <MultiSelect rotulo="Tipo de OS" options={opcoes.tiposOs} selected={filtros.tipos} onChange={(v) => set("tipos", v)} placeholder="Todos" /> },
     { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], render: () => <SelectTecnico options={opcoes.tecnicos} value={filtros.tecnicoId} onChange={(v) => set("tecnicoId", v)} placeholder="Todos" /> },
+    ...(equipes.length > 0 ? [{ id: "equipeId", label: "Equipe", params: ["equipeId"], render: () => <BuscaSelect rotulo="Equipe" value={filtros.equipeId} onChange={(v) => set("equipeId", v)} options={equipes.map((e) => ({ value: e.id, label: e.nome }))} placeholder="Todas" /> }] : []),
     { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <BuscaSelect rotulo="Cliente" value={filtros.clienteId} onChange={(v) => set("clienteId", v)} options={opcoes.clientes} placeholder="Todos" /> },
     { id: "unidadeId", label: "Local", params: ["unidadeId"], render: () => <CampoUnidade unidades={opcoes.unidades} clientes={opcoes.clientes} clienteId={filtros.clienteId} value={filtros.unidadeId} onChange={(v) => set("unidadeId", v)} /> },
     { id: "status", label: "Situação", params: ["status"], render: () => <MultiSelect rotulo="Situação" options={statusOpts} selected={filtros.status} onChange={(v) => set("status", v)} placeholder="Todas" /> },
@@ -144,7 +151,9 @@ export function CalendarioPainel({
         <GavetaFiltros tela="agenda" filtros={camposFiltro} valores={valores} navegar={navegar} />
       </div>
 
-      <CalendarioGrid celulas={celulas} eventosPorDia={eventosPorDia} opcoes={opcoes} dimmedIds={filtrando ? dimmedIds : undefined} />
+      {view === "diaria"
+        ? <CalendarioDia dia={celulas[0].dateKey} feriado={celulas[0].feriado ?? null} hoje={hoje} cards={eventosPorDia[celulas[0].dateKey] ?? []} equipes={equipes} equipeId={filtros.equipeId} dimmedIds={filtrando ? dimmedIds : undefined} />
+        : <CalendarioGrid celulas={celulas} eventosPorDia={eventosPorDia} opcoes={opcoes} dimmedIds={filtrando ? dimmedIds : undefined} />}
     </>
   );
 }

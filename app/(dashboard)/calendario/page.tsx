@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 // CAL-01: todo link desta página é de período ou de visão e leva os filtros escolhidos depois do carregamento
-import { LinkPeriodo as Link } from "@/components/calendario/link-periodo";
+import { IrParaData, LinkPeriodo as Link } from "@/components/calendario/link-periodo";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
@@ -22,9 +22,10 @@ import { osAtrasada } from "@/lib/os/prazo-execucao";
 import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
-import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloCurtoDoPeriodo, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
+import { gridCalendario, lerVisao, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloCurtoDoPeriodo, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
 import { versaoDaAgenda } from "@/lib/calendario/versao-server";
 import { nomeDoFeriado } from "@/lib/dias-uteis";
+import { SELECT_AUSENCIA, motivoDaAusencia } from "@/lib/operacao/ausencia";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -47,7 +48,7 @@ const chaveDoCartao = (osId: string, dia: string, atividadeId?: string | null) =
 const LEGENDA: GrupoStatus[] = ["aberta", "deslocamento", "andamento", "concluida", "atrasada"];
 
 /** Princípio 7: como a tela funciona fica no ⓘ do título, não num parágrafo em cima da grade. */
-const AJUDA = "Arraste o cartão para reagendar a OS; clique no dia para ver tudo ou abrir uma OS nova. OS dividida em visitas aparece em cada dia dela.";
+const AJUDA = "Arraste o cartão para reagendar a OS; clique no dia para ver tudo ou abrir uma OS nova. OS dividida em visitas aparece em cada dia dela. No Dia, cada coluna é uma equipe.";
 
 export default async function CalendarioPage({
   searchParams,
@@ -66,7 +67,7 @@ export default async function CalendarioPage({
   const hojeBR = partesBR(hoje);
   const mes = Number(sp.mes) || hojeBR.mes + 1;
   const ano = Number(sp.ano) || hojeBR.ano;
-  const view = sp.view === "semanal" ? "semanal" : "mensal";
+  const view = lerVisao(sp.view);
 
   // Grid e limites no relógio de Brasília (lib/calendario/grid.ts)
   const diaRef = Number(sp.dia) || (hojeBR.mes + 1 === mes && hojeBR.ano === ano ? hojeBR.dia : 1);
@@ -109,7 +110,7 @@ export default async function CalendarioPage({
   // CAL-02: tudo numa rodada só (a caixa do WhatsApp também); clientes e locais dos filtros saem das OS do período
   // A versão é lida ANTES das OS: o que mudar no meio da leitura aparece na próxima pergunta (lib/calendario/versao-server)
   const versao = await versaoDaAgenda(empresaId, { gte: periodo.gte, lt: new Date(periodo.lte.getTime() + 1) });
-  const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas] = await Promise.all([
+  const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas, equipes] = await Promise.all([
     prisma.ordemServico.findMany({
       where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
       select: {
@@ -125,10 +126,12 @@ export default async function CalendarioPage({
             dataAgendada: true,
             // A visita "sem horário" (o meio-dia do cronograma do PMOC/da obra): o cartão diz "sem horário", não "12:00"
             semHorario: true,
+            duracaoMin: true,
             planoVisitasId: true,
             tipoOs: { select: { id: true, nome: true } },
             tecnico: { select: { id: true, nome: true } },
-            equipe: { select: { nome: true, cor: true } },
+            equipe: { select: { id: true, nome: true, cor: true } },
+            equipes: { select: { equipeId: true } },
             tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
             veiculo: { select: { placa: true, modelo: true } },
             status: true, iniciadaEm: true,
@@ -150,6 +153,7 @@ export default async function CalendarioPage({
     ]),
     veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session.user)) }) : Promise.resolve(0),
     caixaWhatsapp(),
+    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, cor: true, liderId: true, membros: { select: { id: true, nome: true, ativo: true, ...SELECT_AUSENCIA }, orderBy: { nome: "asc" } } }, orderBy: { nome: "asc" } }),
   ]);
   const veWhatsapp = whatsappAbertas.ve;
 
@@ -162,6 +166,15 @@ export default async function CalendarioPage({
   const porId = <T extends { id: string }>(l: T[]) => [...new Map(l.map((x) => [x.id, x])).values()];
   const clientes = porId([...ordens.map((o) => o.cliente), ...filtradosFora[0]]).sort((a, b) => (nomeExibido(a)).localeCompare(nomeExibido(b), "pt-BR"));
   const unidades = porId([...ordens.flatMap((o) => (o.unidade ? [{ ...o.unidade, clienteId: o.cliente.id }] : [])), ...filtradosFora[1]]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  // As equipes da visita; a visita sem equipe conta na equipe de quem responde por ela (o filtro e as colunas do Dia)
+  const equipeDaPessoa = new Map<string, string>();
+  for (const e of equipes) for (const id of [e.liderId, ...e.membros.map((m) => m.id)]) if (id && !equipeDaPessoa.has(id)) equipeDaPessoa.set(id, e.id);
+  const equipesDaVisita = (a: (typeof ordens)[number]["atividades"][number]) => {
+    const ids = [...new Set([a.equipe?.id, ...a.equipes.map((e) => e.equipeId)].filter((x): x is string => !!x))];
+    if (ids.length) return ids;
+    const doResponsavel = a.tecnico ? equipeDaPessoa.get(a.tecnico.id) : undefined;
+    return doResponsavel ? [doResponsavel] : [];
+  };
   // Monta os cards e os posiciona por dia (preferindo a atividade agendada; senão a previsão)
   const eventosPorDia: Record<string, CardOs[]> = {};
   // O cartão de hoje da visita em curso → o cartão do dia dela (o total conta a visita uma vez)
@@ -221,6 +234,8 @@ export default async function CalendarioPage({
         // Equipe/membros da atividade (o responsável continua sendo tecnicoId)
         tecnicoIds: [ativ?.tecnico?.id, ...(ativ?.tecnicosEquipe ?? []).map((t) => t.tecnico.id)].filter(Boolean) as string[],
         membros: (ativ?.tecnicosEquipe ?? []).map((t) => ({ nome: t.tecnico.nome, avatar: foto(t.tecnico.id) })),
+        equipeIds: ativ ? equipesDaVisita(ativ) : [],
+        duracaoMin: ativ?.duracaoMin ?? null,
         equipeNome: ativ?.equipe?.nome ?? null,
         equipeCor: ativ?.equipe?.cor ?? null,
         // VO-38: a visita que já começou trava o arrastar (lib/calendario/travas)
@@ -245,7 +260,7 @@ export default async function CalendarioPage({
 
   // Células para o grid client
   const celulas: CelulaDia[] = dias.map((d, idx) => {
-    const inMonth = view === "semanal" ? true : d.getUTCMonth() === mes - 1;
+    const inMonth = view !== "mensal" || d.getUTCMonth() === mes - 1;
     return { dateKey: chave(d), dayNum: d.getUTCDate(), inMonth, feriado: nomeDoFeriado(chave(d)), isToday: chaveDiaBR(hoje) === chave(d), rowIndex: Math.floor(idx / 7) };
   });
   // A semana que só tem dias do mês seguinte não ocupa uma linha da tela (novembro/2026 cabe em 5)
@@ -269,11 +284,12 @@ export default async function CalendarioPage({
   // as duas somavam um mês, e na Semana não havia como ir para a semana seguinte).
   const anterior = passoDoPeriodo(view, { ano, mes, dia: diaRef }, -1);
   const seguinte = passoDoPeriodo(view, { ano, mes, dia: diaRef }, 1);
-  const rotuloVoltar = view === "semanal" ? "Semana anterior" : "Mês anterior";
-  const rotuloAvancar = view === "semanal" ? "Próxima semana" : "Próximo mês";
+  const [rotuloVoltar, rotuloAvancar] = view === "diaria" ? ["Dia anterior", "Próximo dia"] : view === "semanal" ? ["Semana anterior", "Próxima semana"] : ["Mês anterior", "Próximo mês"];
   // Na Semana o nome do mês sozinho mentiria quando ela atravessa o mês: vai o intervalo
   const rotuloPeriodo = rotuloDoPeriodo(view, dias, mes, ano);
   const rotuloCurto = rotuloCurtoDoPeriodo(view, dias, mes, ano);
+  // Do Mês para a Semana ou o Dia: abre no dia que está na tela, ou em hoje quando o mês é o atual
+  const VISOES = [["diaria", "Dia"], ["semanal", "Semana"], ["mensal", "Mês"]] as const;
 
   return (
     <SolicitacoesGaveta totalInicial={solicitacoesPendentes + whatsappAbertas.total} canalWhatsapp={veWhatsapp} tiposOs={tiposOs.map((t) => ({ id: t.id, nome: t.nome }))}>
@@ -295,13 +311,16 @@ export default async function CalendarioPage({
               className="ml-1 inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
               Hoje
             </Link>
+            <IrParaData dia={chave(new Date(Date.UTC(ano, mes - 1, diaRef)))} />
           </div>
 
           <div className="order-2 sm:order-3 ml-auto flex items-center gap-2">
             <AtualizarCalendario de={chave(dias[0])} ate={chave(dias[dias.length - 1])} versao={versao} />
             <div className="flex rounded-lg border border-surface-border overflow-hidden text-sm">
-              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
-              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
+              {VISOES.map(([v, rotulo]) => (
+                <Link key={v} prefetch={false} href={baseParams({ view: v, dia: diaRef })} aria-current={view === v ? "page" : undefined} data-visao={v}
+                  className={cn("px-3 py-1.5", view === v ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>{rotulo}</Link>
+              ))}
             </div>
             {/* OP M12 (prints do Field, 18/12): como no Calendário do Field, a Nova OS também fica no topo da Agenda */}
             {podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}
@@ -313,6 +332,10 @@ export default async function CalendarioPage({
           celulas={celulas}
           eventosPorDia={eventosPorDia}
           totalMes={totalMes}
+          view={view}
+          hoje={chaveHoje}
+          equipes={equipes.map((e) => ({ id: e.id, nome: e.nome, cor: e.cor, membros: e.membros.filter((m) => m.ativo).map((m) => m.nome),
+            ausentes: view === "diaria" ? e.membros.flatMap((m) => { const motivo = m.ativo ? motivoDaAusencia(m, chave(dias[0])) : null; return motivo ? [`${m.nome}: ${motivo}`] : []; }) : [] }))}
           opcoes={{
             clientes: opcoesDeClientes(clientes),
             tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),

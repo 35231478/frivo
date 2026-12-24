@@ -1,13 +1,18 @@
 import { chaveDiaBR, chaveDiaCivil, diaCivilUTC, ehDiaCivil, horaBR, inicioDiaBR } from "@/lib/fuso";
 
+/** As visões da Agenda (no endereço: `view=`): Dia (uma coluna por equipe), Semana e Mês */
+export type VisaoAgenda = "diaria" | "semanal" | "mensal";
+export const lerVisao = (v: string | undefined | null): VisaoAgenda => (v === "semanal" || v === "diaria" ? v : "mensal");
+
 /**
  * Grid do calendário no relógio de BRASÍLIA (o servidor roda em UTC). Os dias são dias civis
  * (meia-noite UTC); os limites de busca são instantes do começo/fim desses dias em Brasília.
  * Puro: a página do calendário só consulta o banco e monta os cards.
  */
-export function gridCalendario({ ano, mes, view, dia }: { ano: number; mes: number; view: "mensal" | "semanal"; dia: number }) {
+export function gridCalendario({ ano, mes, view, dia }: { ano: number; mes: number; view: VisaoAgenda; dia: number }) {
   const dias: Date[] = [];
-  if (view === "semanal") {
+  if (view === "diaria") dias.push(diaCivilUTC(ano, mes - 1, dia));
+  else if (view === "semanal") {
     const ref = diaCivilUTC(ano, mes - 1, dia);
     const domingo = ref.getUTCDate() - ref.getUTCDay();
     for (let i = 0; i < 7; i++) dias.push(diaCivilUTC(ref.getUTCFullYear(), ref.getUTCMonth(), domingo + i));
@@ -62,13 +67,14 @@ export interface PontoDoCalendario { ano: number; mes: number; dia: number }
  * Até esta leva as duas setas somavam um MÊS mesmo na visão Semana — não havia como ir para a
  * semana seguinte, só pular o mês inteiro. Agora:
  *   • Mês    → mês a mês (o dia vai para o 1º, que é o que a grade do mês usa);
- *   • Semana → semana a semana, sete dias para frente ou para trás, virando mês e ano sozinho.
+ *   • Semana → semana a semana, sete dias para frente ou para trás, virando mês e ano sozinho;
+ *   • Dia    → dia a dia.
  */
 export function passoDoPeriodo(
-  view: "mensal" | "semanal", de: PontoDoCalendario, direcao: 1 | -1,
+  view: VisaoAgenda, de: PontoDoCalendario, direcao: 1 | -1,
 ): PontoDoCalendario {
-  if (view === "semanal") {
-    const d = diaCivilUTC(de.ano, de.mes - 1, de.dia + 7 * direcao);
+  if (view !== "mensal") {
+    const d = diaCivilUTC(de.ano, de.mes - 1, de.dia + (view === "semanal" ? 7 : 1) * direcao);
     return { ano: d.getUTCFullYear(), mes: d.getUTCMonth() + 1, dia: d.getUTCDate() };
   }
   const d = diaCivilUTC(de.ano, de.mes - 1 + direcao, 1);
@@ -80,10 +86,13 @@ const MES_LONGO = [
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];
 
-/** O mesmo período para o celular: a semana por extenso não cabe em 390 px ("27 dez – 2 jan 2027") */
-export function rotuloCurtoDoPeriodo(view: "mensal" | "semanal", dias: Date[], mes: number, ano: number): string {
-  if (view !== "semanal" || dias.length < 2) return rotuloDoPeriodo(view, dias, mes, ano);
+const SEMANA_LONGA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+
+/** O mesmo período para o celular: a semana por extenso não cabe em 390 px ("27 dez – 2 jan 2027", "Seg, 28 dez 2026") */
+export function rotuloCurtoDoPeriodo(view: VisaoAgenda, dias: Date[], mes: number, ano: number): string {
+  if (view === "mensal" || !dias[0]) return rotuloDoPeriodo(view, dias, mes, ano);
   const curto = (d: Date) => `${d.getUTCDate()} ${MES_LONGO[d.getUTCMonth()].slice(0, 3)}`;
+  if (view === "diaria") return `${SEMANA_LONGA[dias[0].getUTCDay()].slice(0, 3)}, ${curto(dias[0])} ${dias[0].getUTCFullYear()}`;
   const b = dias[dias.length - 1];
   return `${curto(dias[0])} – ${curto(b)} ${b.getUTCFullYear()}`;
 }
@@ -93,8 +102,9 @@ export function rotuloCurtoDoPeriodo(view: "mensal" | "semanal", dias: Date[], m
  * semana atravessa o mês ("29 de novembro – 5 de dezembro de 2026") e o nome do mês sozinho
  * mentiria sobre o que está na tela.
  */
-export function rotuloDoPeriodo(view: "mensal" | "semanal", dias: Date[], mes: number, ano: number): string {
+export function rotuloDoPeriodo(view: VisaoAgenda, dias: Date[], mes: number, ano: number): string {
   const mesTitulo = (MES_LONGO[mes - 1] ?? "").replace(/^./, (c) => c.toUpperCase());
+  if (view === "diaria" && dias[0]) return `${SEMANA_LONGA[dias[0].getUTCDay()]}, ${dias[0].getUTCDate()} de ${MES_LONGO[dias[0].getUTCMonth()]} de ${dias[0].getUTCFullYear()}`;
   if (view !== "semanal" || dias.length < 2) return `${mesTitulo} ${ano}`;
   const a = dias[0], b = dias[dias.length - 1];
   const dA = a.getUTCDate(), dB = b.getUTCDate();

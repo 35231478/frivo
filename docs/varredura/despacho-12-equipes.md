@@ -14,8 +14,13 @@ Base de QA com 24 técnicos em 12 equipes e 60 visitas por dia útil. Referênci
 | DE-08 | O encaixe não avisava o choque de horário | Nova OS num horário ocupado da equipe | Aviso antes de salvar |
 | DE-09 | Em 390 px o período da Semana saía cortado | Agenda, Semana, celular | "27 dez – 2 jan 2027" |
 
-DE-03, DE-04 e DE-10 (visão Dia por equipe, filtro Equipe, mudar duração e equipe pelo cartão) são tela nova e estão à parte,
-no [PR 1646](https://github.com/35231478/frivo/pull/1646), à espera da decisão do Edione. A Agenda continua com Mês e Semana.
+### Tela nova: visão Dia por equipe (espera a decisão do Edione)
+
+| Nº | O que acontecia | Como reproduzir | Agora |
+|---|---|---|---|
+| DE-03 | Não havia visão Dia: o endereço abria o Mês | Abrir a Agenda com 60 OS no dia | Dia, com uma coluna por equipe e o ausente no topo da coluna |
+| DE-04 | Não dava para filtrar por equipe | Agenda, Filtrar | Filtro Equipe |
+| DE-10 | Não dava para mudar a duração nem a equipe pela Agenda | Arrastar o cartão | Borda de baixo muda a duração; outra coluna muda a equipe |
 
 ## Parte 2: Linha do tempo e Mapa
 

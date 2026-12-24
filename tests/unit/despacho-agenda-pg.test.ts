@@ -2,6 +2,7 @@
  * O DIA DE QUEM DESPACHA, na Agenda, com PostgreSQL real:
  *  - dois despachantes: a tela velha é recusada (antes, o segundo arrasto desfazia o primeiro sem aviso) e, ao mesmo tempo,
  *    duas visitas no mesmo horário da mesma equipe não passam as duas (antes passavam em 2 de 8 tentativas);
+ *  - visão Dia: hora, equipe (com o veículo dela) e duração; conflito pergunta; sem equipe apta recusa; permissão e empresa;
  *  - a versão muda quando a visita muda; o aviso de conflito da Nova OS.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/despacho-agenda-pg
  */
@@ -26,6 +27,7 @@ const DIA = "2027-01-12", OUTRO = "2027-01-13";
 const br = (hhmm: string, dia = DIA) => new Date(`${dia}T${hhmm}:00.000-03:00`);
 const pedido = (url: string, method = "GET", corpo?: unknown) => new NextRequest(`http://localhost${url}`, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
 const ler = async (r: Response) => ({ status: r.status, json: await r.json().catch(() => null) });
+const mover = async (c: Record<string, unknown>) => ler(await (await import("@/app/api/calendario/mover/route")).POST(pedido("/api/calendario/mover", "POST", c)));
 const arrastar = async (id: string, c: Record<string, unknown>) => ler(await (await import("@/app/api/ordens/[id]/route")).PATCH(pedido(`/api/ordens/${id}`, "PATCH", c), { params: Promise.resolve({ id }) }));
 const versao = async (de = DIA, ate = DIA) => ler(await (await import("@/app/api/calendario/versao/route")).GET(pedido(`/api/calendario/versao?de=${de}&ate=${ate}`)));
 
@@ -60,6 +62,7 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
     await prisma.atividadeOs.create({ data: { id, empresaId: "e1", ordemServicoId: `os${id}`, tipoOsId: "tp", titulo: "Visita", dataAgendada: br(hora, dia), duracaoMin: 60, tecnicoId: "a1", equipeId: "A", veiculoId: "vA", tecnicosEquipe: { create: [{ tecnicoId: "a2" }] }, equipes: { create: [{ equipeId: "A" }] } } });
   };
   const gravada = (id: string) => prisma.atividadeOs.findUnique({ where: { id }, include: { tecnicosEquipe: true, equipes: true } });
+  const historico = async (id: string) => (await prisma.osHistorico.findMany({ where: { ordemServicoId: `os${id}` }, orderBy: { criadoEm: "desc" } }))[0];
   beforeEach(async () => {
     await prisma.ordemServico.deleteMany({});
     como();
@@ -99,10 +102,48 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
     }
   });
 
+  it("Dia: a hora e a equipe mudam juntas, com quem é da equipe nova e o veículo dela", async () => {
+    const r = await mover({ atividadeId: "1", dia: DIA, hora: "10:15", equipe: { de: "A", para: "B" }, naTela: { dia: DIA, hora: "08:00" } });
+    expect(r).toEqual({ status: 200, json: { ok: true } });
+    const v = await gravada("1");
+    expect(v).toMatchObject({ dataAgendada: br("10:15"), tecnicoId: "b2", equipeId: "B", veiculoId: "vB", equipes: [{ equipeId: "B" }] });
+    expect(v.tecnicosEquipe.map((t: any) => t.tecnicoId)).toEqual(["b1"]);
+    expect((await historico("1")).detalhes).toBe("Movida para 12/01/2027 às 10:15 na Agenda (de Equipe A para Equipe B)");
+    // O outro despachante ainda via a visita na Equipe A, às 08:00
+    expect(await mover({ atividadeId: "1", dia: DIA, hora: "11:00", naTela: { dia: DIA, hora: "08:00" } })).toMatchObject({ status: 409, json: { codigo: "MUDOU" } });
+    expect(await mover({ atividadeId: "1", dia: DIA, hora: "11:00", equipe: { de: "A", para: "C" }, naTela: { dia: DIA, hora: "10:15" } })).toMatchObject({ status: 409, json: { codigo: "MUDOU" } });
+  });
+
+  it("Dia: a equipe sem ninguém apto no tipo da OS é recusada e nada muda", async () => {
+    const r = await mover({ atividadeId: "1", dia: DIA, hora: "08:00", equipe: { de: "A", para: "C" }, naTela: { dia: DIA, hora: "08:00" } });
+    expect(r.status).toBe(400);
+    expect(r.json.erro).toMatch(/não tem colaboradores aptos/);
+    expect(await gravada("1")).toMatchObject({ tecnicoId: "a1", equipeId: "A" });
+  });
+
+  it("Dia: esticar a duração por cima da próxima visita pergunta; confirmando, grava e registra", async () => {
+    await visita("3", "09:30");
+    const base = { atividadeId: "1", dia: DIA, hora: "08:00", naTela: { dia: DIA, hora: "08:00" }, duracaoMin: 120 };
+    expect(await mover(base)).toMatchObject({ status: 409, json: { conflitos: ["OS-3 às 09:30"] } });
+    expect((await gravada("1")).duracaoMin).toBe(60);
+    expect((await mover({ ...base, confirmarConflito: true })).status).toBe(200);
+    expect((await gravada("1")).duracaoMin).toBe(120);
+    expect(await historico("1")).toMatchObject({ acao: "Duração alterada", detalhes: expect.stringContaining("duração de 60 para 120 min, com conflito confirmado") });
+  });
+
+  it("a visita que o técnico começou não se move; sem permissão 403; outra empresa 404; corpo ruim 400", async () => {
+    const ok = { atividadeId: "1", dia: DIA, hora: "10:00", naTela: { dia: DIA, hora: "08:00" } };
+    await prisma.atividadeOs.update({ where: { id: "1" }, data: { status: "EM_ANDAMENTO" } });
+    expect((await mover(ok)).status).toBe(422);
+    como(montarPermissoes({ ordens: ["visualizar"], calendario: ["visualizar"] } as any)); expect((await mover(ok)).status).toBe(403);
+    como(permissoesTotais(), "e2", "uB"); expect((await mover(ok)).status).toBe(404);
+    como(); expect((await mover({ ...ok, hora: "25:00" })).status).toBe(400);
+  });
+
   it("a versão fica igual sem mudança e muda ao mover, começar a caminho e tirar do dia", async () => {
     const v0 = (await versao()).json.versao;
     expect((await versao()).json.versao).toBe(v0);
-    await prisma.atividadeOs.update({ where: { id: "1" }, data: { dataAgendada: br("13:00") } });
+    await mover({ atividadeId: "1", dia: DIA, hora: "13:00", naTela: { dia: DIA, hora: "08:00" } });
     const v1 = (await versao()).json.versao; expect(v1).not.toBe(v0);
     await prisma.atividadeAviso.create({ data: { empresaId: "e1", atividadeId: "1", evento: "A_CAMINHO", dia: new Date(`${DIA}T00:00:00Z`), registradoEm: br("12:30"), usuarioId: "uA" } });
     const v2 = (await versao()).json.versao; expect(v2).not.toBe(v1);
