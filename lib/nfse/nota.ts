@@ -129,7 +129,7 @@ export function pendenciasEmitente(e: EmitenteEmissao, agora: Date = new Date())
     add("A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes).");
   }
   if (e.certificadoValidoAte && e.certificadoValidoAte.getTime() < agora.getTime()) add("O certificado digital venceu: envie o novo em Dados fiscais.");
-  if (!e.tokenDisponivel) p.push({ area: "emitente", texto: "A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte." });
+  if (!e.tokenDisponivel) p.push({ area: "emitente", texto: "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo." });
   return p;
 }
 
@@ -184,7 +184,7 @@ export function pendenciasTomador(t: TomadorEmissao, faturaId?: string): Pendenc
   const doc = digitos(t.cpfCnpj ?? "");
   // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): a nota pede na hora de emitir
   if (!doc) add("CPF/CNPJ do cliente: informe para emitir a nota.");
-  else if (!docBrasileiro(doc)) add("CPF/CNPJ do cliente inválido.");
+  else if (!docBrasileiro(doc)) add("CPF/CNPJ do cliente inválido: confira os dígitos.");
   if (!t.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[t.endereco, "logradouro"], [t.numero, "número"], [t.bairro, "bairro"], [t.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);

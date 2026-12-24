@@ -77,8 +77,8 @@ export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
 const ICONE = { CONTRATO: ScrollText, OS: Wrench, ORCAMENTO: FileText } as const;
 const TITULO = { CONTRATO: "Contratos", OS: "Ordens de serviço", ORCAMENTO: "Orçamentos" } as const;
 
-/** O que a fatura cobra: contratos, OS e orçamentos, cada um com o link para a ficha */
-export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
+/** O que a fatura cobra: contratos, OS e orçamentos, cada um com o link para a ficha, e o pedido do cliente (só quando há) */
+export function FaturaConteudo({ itens, pedido }: { itens: ItemDentro[]; pedido?: string | null }) {
   if (!itens.length) return null;
   const grupos = (["CONTRATO", "OS", "ORCAMENTO"] as const).map((t) => ({ tipo: t, itens: itens.filter((i) => i.tipo === t) })).filter((g) => g.itens.length);
   return (
@@ -101,6 +101,12 @@ export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
             </div>
           );
         })}
+        {pedido && (
+          <div data-pedido-da-fatura>
+            <p className="text-xs text-ink-muted mb-1.5">Pedido do cliente</p>
+            <p className="text-sm text-ink">{pedido}</p>
+          </div>
+        )}
       </div>
     </Bloco>
   );

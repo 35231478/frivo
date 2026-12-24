@@ -9,7 +9,7 @@ import { mesmoNome } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import {
-  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO, usoEmDespesa, usoEmReceita,
+  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_DA_TELA, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO, usoEmDespesa, usoEmReceita,
   type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
@@ -63,7 +63,7 @@ export interface DadosCategoria { nome: string; tipo: TipoCategoria; grupo: bool
 
 async function grupoValido(db: Db, empresaId: string, grupoId: string, tipo: TipoCategoria) {
   const g = await db.categoriaFinanceira.findFirst({ where: { id: grupoId, empresaId }, select: { grupo: true, tipo: true, ativo: true } });
-  if (!g || !g.grupo) throw new ErroPlano("Grupo inválido.");
+  if (!g || !g.grupo) throw new ErroPlano("Grupo inválido. Escolha outro.");
   if (g.tipo !== tipo) throw new ErroPlano(`O grupo é ${tipo === "RECEITA" ? "de despesa" : "de receita"}. Escolha um grupo do mesmo tipo.`);
 }
 
@@ -105,7 +105,7 @@ export async function criarCategoria(empresaId: string, d: DadosCategoria) {
  */
 export async function editarCategoria(empresaId: string, id: string, d: Partial<DadosCategoria>) {
   const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true, tipo: true, grupoId: true } });
-  if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
+  if (!atual) throw new ErroPlano("Categoria não encontrada. Atualize a página.", 404);
   const tipo = d.tipo ?? (atual.tipo as TipoCategoria | null);
   if (atual.grupo && d.tipo && d.tipo !== atual.tipo) throw new ErroPlano("Um grupo não muda de tipo. Crie o grupo no outro lado e mova as categorias.");
   conferirCodigo({ grupo: atual.grupo, codigo: d.codigo ?? null });
@@ -148,7 +148,7 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
 export async function excluirCategoria(empresaId: string, id: string, usuarioId?: string | null): Promise<"excluida" | "inativada"> {
   const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true } });
   const trilha = (acao: string, mudancas: string[] = []) => registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao, nome: atual?.nome, mudancas });
-  if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
+  if (!atual) throw new ErroPlano("Categoria não encontrada. Atualize a página.", 404);
   if (atual.grupo) {
     const dentro = await prisma.categoriaFinanceira.count({ where: { empresaId, grupoId: id } });
     if (dentro) throw new ErroPlano(`O grupo tem ${dentro} categoria${dentro > 1 ? "s" : ""}. Mova ou exclua as categorias antes.`, 409);
@@ -173,11 +173,11 @@ export async function excluirCategoria(empresaId: string, id: string, usuarioId?
 /** O que a janela de excluir mostra: onde a categoria é usada e de quais operações ela é a padrão */
 export async function usoParaExcluir(empresaId: string, id: string, db: Db = prisma): Promise<{ uso: UsoCategoria; operacoes: string[] }> {
   const c = await db.categoriaFinanceira.findFirst({ where: { id, empresaId, grupo: false }, select: { id: true } });
-  if (!c) throw new ErroPlano("Categoria não encontrada.", 404);
+  if (!c) throw new ErroPlano("Categoria não encontrada. Atualize a página.", 404);
   const [uso, padroes] = await Promise.all([
     usoDasCategorias(empresaId, [id], db), db.categoriaPadrao.findMany({ where: { empresaId, categoriaId: id }, select: { operacao: true } }),
   ]);
-  return { uso: uso.get(id) ?? vazio(), operacoes: OPERACOES_PADRAO.filter((o) => padroes.some((p) => p.operacao === o.id)).map((o) => o.rotulo) };
+  return { uso: uso.get(id) ?? vazio(), operacoes: OPERACOES_DA_TELA.filter((o) => padroes.some((p) => p.operacao === o.id)).map((o) => o.rotulo) };
 }
 
 const linhasDaRegra = (json: unknown) => (Array.isArray(json) ? (json as LinhaRateio[]).map((l) => ({ ...l, centros: l.centros ?? [] })) : []);
@@ -196,7 +196,7 @@ export async function alterarEExcluirCategoria(empresaId: string, id: string, no
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
     const cats = await tx.categoriaFinanceira.findMany({ where: { empresaId, id: { in: [id, novaId] } }, select: { id: true, nome: true, tipo: true, grupo: true, ativo: true } });
     const velha = cats.find((c) => c.id === id), nova = cats.find((c) => c.id === novaId);
-    if (!velha || velha.grupo) throw new ErroPlano("Categoria não encontrada.", 404);
+    if (!velha || velha.grupo) throw new ErroPlano("Categoria não encontrada. Atualize a página.", 404);
     if (!nova || nova.grupo || !nova.ativo) throw new ErroPlano("Escolha uma categoria ativa para receber os lançamentos.");
     const { uso: movidos, operacoes } = await usoParaExcluir(empresaId, id, tx);
     if (operacoes.length) throw new ErroPlano(`Ela é a categoria padrão de ${operacoes.join(", ")}. Troque em Configurar categorias financeiras padrão antes de excluir.`, 409);
@@ -411,7 +411,8 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
     // C-1: o faturamento do contrato, a recorrência a receber, a categoria padrão e a regra da conciliação também usam
     db.contrato.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     db.contaReceberRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    db.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
+    // (a operação `semUso`, fora da tela, não conta: ninguém a lê, e não haveria onde trocar para poder excluir)
+    db.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, operacao: { notIn: OPERACOES_PADRAO.filter((o) => o.semUso).map((o) => o.id) }, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
     db.conciliacaoAutomacao.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     // O rateio da regra que se repete é um JSON: sem contar aqui, a categoria só dele saía de vez e a próxima conta falhava
     db.contaReceberRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),

@@ -104,7 +104,7 @@ describe("D13: fechar outro mês", () => {
     await abrir();
     await escolher($("[data-campo-mes]"), "1");
     await escolher($("[data-campo-ano]"), "2027");
-    expect(txt($("[data-motivo-outro-mes]"))).toBe("Mês futuro não pode ser fechado.");
+    expect(txt($("[data-motivo-outro-mes]"))).toBe("Mês futuro não pode ser fechado. Escolha o mês atual ou um anterior.");
     const botao = $("[data-confirmar-outro-mes]") as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
     await clicar(botao);

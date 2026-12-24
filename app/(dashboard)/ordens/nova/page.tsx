@@ -119,6 +119,8 @@ export default function NovaOrdemPage() {
   const [chamado, setChamado] = useState(false);
   // A hora de abertura do chamado é a do sistema (o servidor grava ao salvar): aqui ela só é mostrada
   const agora = useAgora();
+  // Até a lista chegar, o campo diz que carrega: dizia "Nenhum tipo de OS cadastrado", com o Cadastrar agora ao lado
+  const [carregandoTipos, setCarregandoTipos] = useState(true);
   const diasDoTipo = tiposOs.find((t) => t.id === tipoOsId)?.prazoExecucaoDias ?? null;
   const sugerido = prazoPadrao(agendarPara || null, diasDoTipo);
   const prazoSugerido = sugerido ? chaveDiaCivil(sugerido) : "";
@@ -153,7 +155,7 @@ export default function NovaOrdemPage() {
   const execDoServico = tecnicoDoServico ? aplicarExecutor({ tipo: "tecnico", id: tecnicoDoServico }, opcoesExecucao, "") : null;
 
   useEffect(() => {
-    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setCarregandoTipos(false));
   }, []);
 
   // Pré-preenchimento opcional via URL (ex.: "Abrir OS" na ficha do equipamento)
@@ -424,7 +426,7 @@ export default function NovaOrdemPage() {
               <SelectCadastroRapido
                 value={tipoOsId} onChange={setTipoOsId}
                 opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
-                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS"
+                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS" carregando={carregandoTipos}
                 campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
                 criar={async (v) => {
                   const t = await TIPO_OS.criar(v);

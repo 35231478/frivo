@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -16,7 +17,7 @@ import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { FormDocumento, documentoVazio, type Pessoa, type ValoresDocumento } from "@/components/documentos-empresa/form-documento";
-import { ROTULO_SITUACAO, textoValidade, type SituacaoDocumento } from "@/lib/documentos-empresa/regras";
+import { AVISO_DIAS_PADRAO, ROTULO_SITUACAO, textoValidade, type SituacaoDocumento } from "@/lib/documentos-empresa/regras";
 import { GRUPOS_DOCUMENTO, ROTULO_GRUPO, TIPOS_COM_SITE, TIPOS_DOCUMENTO, tipoDocumento } from "@/lib/documentos-empresa/tipos";
 import type { ConfigDocumentos, DocumentoLinha } from "@/lib/documentos-empresa/servidor";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -128,7 +129,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
         titulo="Documentos da empresa" total={dados ? filtrados.length : undefined}
         busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar documentos" rotulo="Nome, número ou responsável" atalho={false} />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
-        maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
+        maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Avisos e sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
       />
       <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
@@ -209,7 +210,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
         )}
       </Modal>
 
-      <Modal aberto={!!sites} onFechar={() => setSites(null)} titulo="Sites de emissão" tamanho="lg">
+      <Modal aberto={!!sites} onFechar={() => setSites(null)} titulo="Avisos e sites de emissão" tamanho="lg">
         {sites && (
           <div className="space-y-3" data-form-sites>
             <label className="flex max-w-[12rem] flex-col gap-1 text-sm font-medium text-ink">Avisar (dias antes)
@@ -230,7 +231,8 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
             </div>
             <p className="text-xs text-ink-muted">Vazio usa o site oficial padrão, quando existe.</p>
             {errosSites.geral && <p role="alert" className="text-sm text-atrasado-texto">{errosSites.geral}</p>}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <VoltarAoPadrao disabled={salvandoSites} aplicar={() => { setErrosSites({}); setSites({ avisoDias: String(AVISO_DIAS_PADRAO), sites: {} }); }} />
               <Button variant="ghost" size="sm" onClick={() => setSites(null)} disabled={salvandoSites}>Cancelar</Button>
               <Button size="sm" onClick={salvarSites} loading={salvandoSites} data-salvar-sites>Salvar</Button>
             </div>

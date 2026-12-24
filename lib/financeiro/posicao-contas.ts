@@ -7,6 +7,7 @@
  * (valoresDaParcela da Relação): vencido antes de hoje, a vencer de hoje em diante (e a conta sem vencimento).
  * Regras puras; o servidor em posicao-contas-server.ts.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { valoresDaParcela, type Lado, type ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
 import type { Base } from "@/lib/relatorios/fontes";
 import { ROTULO_BASE } from "@/lib/relatorios/modelos";
@@ -114,7 +115,7 @@ export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado
       proximo: g.proximo,
     };
   });
-  linhas.sort((a, b) => Number(!a.chave) - Number(!b.chave) || b.emAberto - a.emAberto || a.nome.localeCompare(b.nome, "pt-BR"));
+  linhas.sort((a, b) => Number(!a.chave) - Number(!b.chave) || b.emAberto - a.emAberto || compararTexto(a.nome, b.nome));
   return {
     lado: o.lado, linhas,
     total: { ...total, vencido: reais(total.vencido), aVencer: reais(total.aVencer), emAberto: reais(total.emAberto), baixado: reais(total.baixado), perda: reais(total.perda) },

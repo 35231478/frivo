@@ -17,6 +17,8 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
+// O relógio numa quarta-feira às 12:00 de Brasília: a posição só vale no expediente (lib/colaborador/expediente)
+vi.hoisted(() => { vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true }); vi.setSystemTime(new Date("2026-11-11T15:00:00Z")); });
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_mapa_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -280,5 +282,64 @@ describe.skipIf(!URL_PG)("Mapa: última posição dos técnicos (PostgreSQL real
     expect(t.posicao).toMatchObject({ motivo: "SEGUNDO_PLANO", origem: "NATIVO" });
     expect(t.posicao.lat).toBeCloseTo(-23.459, 5);
     expect((await enviar([leitura()], { origem: "SATELITE" })).status).toBe(400); // origem desconhecida
+  });
+
+  /* ───────── expediente e autorização ───────── */
+  describe("fora do expediente e sem autorização", () => {
+    const naHora = async (iso: string, f: () => Promise<void>) => { const antes = Date.now(); vi.setSystemTime(new Date(iso)); try { await f(); } finally { vi.setSystemTime(antes); } };
+    const doMapa = async (id: string) => { comoEscritorio(); const t = (await mapa()).tecnicos.find((x: any) => x.id === id); comoTecnico(); return t; };
+
+    it("à noite nada é guardado, e a posição do dia some do mapa, com o motivo; de manhã, ela volta com o horário dela", async () => {
+      await rastrear(true);
+      expect((await enviar([leitura()])).json).toEqual({ rastreio: true, gravada: true });
+      await naHora("2026-11-11T21:30:00Z", async () => {
+        expect((await enviar([leitura({ lat: -22.9 })])).json).toEqual({ rastreio: true, gravada: false, foraDoExpediente: true });
+        expect((await linhas("t1"))[0].latitude).toBe(-23.5505);
+        const t = await doMapa("t1");
+        expect(t).toMatchObject({ posicao: null, fora: "expediente das 08:00 às 18:00" });
+        expect(JSON.stringify(t)).not.toContain("-23.55");
+      });
+      await naHora("2026-11-12T12:00:00Z", async () => { expect((await doMapa("t1")).posicao).toMatchObject({ lat: -23.5505, registradoEm: expect.stringContaining("2026-11-11") }); });
+    });
+
+    it("a fila de quem ficou sem sinal: fica a última de dentro do expediente, mesmo chegando à noite", async () => {
+      await rastrear(true);
+      await naHora("2026-11-11T23:00:00Z", async () => {
+        const em = (h: string) => Date.parse(`2026-11-11T${h}:00Z`);
+        expect((await enviar([leitura({ lat: -1 }, em("20:50")), leitura({ lat: -2 }, em("21:10")), leitura({ lat: -3 }, em("22:50"))])).json).toEqual({ rastreio: true, gravada: true });
+        expect((await linhas("t1"))[0]).toMatchObject({ latitude: -1 }); // 17:50, antes das 18:00
+      });
+    });
+
+    it("a visita em andamento conta como expediente; concluída, a posição sai do mapa", async () => {
+      await rastrear(true);
+      await prisma.atividadeOs.create({ data: { id: "aNoite", empresaId: "e1", ordemServicoId: "os1", titulo: "Corretiva", tecnicoId: "t1", status: "EM_ANDAMENTO", iniciadaEm: new Date("2026-11-11T20:00:00Z") } });
+      await naHora("2026-11-11T22:30:00Z", async () => {
+        expect((await enviar([leitura({ lat: -5 })])).json.gravada).toBe(true);
+        expect((await doMapa("t1")).posicao).toMatchObject({ lat: -5 });
+        await prisma.atividadeOs.update({ where: { id: "aNoite" }, data: { status: "CONCLUIDA", concluidaEm: new Date() } });
+        expect(await doMapa("t1")).toMatchObject({ posicao: null, fora: "expediente das 08:00 às 18:00" });
+      });
+    });
+
+    it("de férias: nem guarda nem mostra, com o relógio dentro do horário", async () => {
+      await rastrear(true);
+      await enviar([leitura()]);
+      await prisma.tecnico.update({ where: { id: "t1" }, data: { statusColaborador: "FERIAS" } });
+      expect((await enviar([leitura({ lat: -22 })])).json).toMatchObject({ gravada: false, foraDoExpediente: true });
+      expect(await doMapa("t1")).toMatchObject({ posicao: null, fora: "férias" });
+      await prisma.tecnico.update({ where: { id: "t1" }, data: { statusColaborador: "ATIVO" } });
+    });
+
+    it("localização negada no celular: a última posição sai, só a dele, e a lista diz por quê", async () => {
+      await rastrear(true);
+      await enviar([leitura()]);
+      await prisma.tecnicoPosicao.create({ data: { empresaId: "e1", tecnicoId: "t3", latitude: -9, longitude: -9, registradoEm: new Date(), motivo: "ABRIU_APP" } });
+      expect(await chamar("tecnico/posicao", "POST", { permissao: "NEGADA" })).toMatchObject({ status: 200, json: { gravada: false } });
+      expect(await linhas("t1")).toEqual([]);
+      expect(await linhas("t3")).toHaveLength(1);
+      expect(await doMapa("t1")).toMatchObject({ posicao: null, semPosicao: expect.stringMatching(/^(SEM_LOCALIZACAO|SEM_ACESSO)$/) });
+      expect((await chamar("tecnico/posicao", "POST", { permissao: "OUTRA" })).status).toBe(400);
+    });
   });
 });

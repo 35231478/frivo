@@ -17,7 +17,7 @@ import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros
 type UnidadePrazo = "minutos" | "horas" | "dias";
 interface Etapa { _id: string; nome: string; valor: number; unidade: UnidadePrazo; responsavel: string; canal: string; mensagem: string }
 
-const VARIAVEIS = ["{{os_numero}}", "{{cliente_nome}}", "{{produto_nome}}", "{{prazo_etapa}}", "{{link}}"];
+const VARIAVEIS = ["{{os_numero}}", "{{cliente_nome}}", "{{prazo_etapa}}", "{{link}}"];
 
 function uid() { return Math.random().toString(36).slice(2); }
 
@@ -157,12 +157,12 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
                       </Select>
                     </div>
                   </FormField>
-                  <FormField label="Responsável">
+                  <FormField label="Responsável" dica="Comprador e Gestor: o aviso vai para o primeiro gerente ou administrador com contato no cadastro.">
                     <Select value={e.responsavel} onChange={(ev) => patchEtapa(e._id, { responsavel: ev.target.value })}>
                       {Object.entries(LABELS_RESPONSAVEL_PRAZO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </Select>
                   </FormField>
-                  <FormField label="Canal">
+                  <FormField label="Aviso por" dica="Sai ao avançar para a etapa; a primeira não avisa. WhatsApp abre a conversa com a mensagem pronta; E-mail sai na hora.">
                     <Select value={e.canal} onChange={(ev) => patchEtapa(e._id, { canal: ev.target.value })}>
                       {Object.entries(LABELS_CANAL_NOTIFICACAO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </Select>

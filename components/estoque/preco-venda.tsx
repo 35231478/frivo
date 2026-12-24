@@ -80,8 +80,8 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
   // margem alvo guardada e o custo mudou: o preço que a manteria (só sugestão, com botão)
   const precoDaMargemAlvo = !editado && salvo.margemVenda != null ? precoPorMargem(custo, salvo.margemVenda) : null;
   const erroMargem = modo === "margem" && margemTxt.trim() !== "" && precoNovo == null
-    ? (margemDigitada != null && margemDigitada >= 100 ? "A margem sobre a venda precisa ser menor que 100%." : "Margem inválida.") : null;
-  const erroPreco = modo === "preco" && precoTxt.trim() !== "" && !(precoNovo != null && precoNovo > 0) ? "Preço inválido." : null;
+    ? (margemDigitada != null && margemDigitada >= 100 ? "A margem sobre a venda precisa ser menor que 100%." : "Margem inválida. Confira o campo.") : null;
+  const erroPreco = modo === "preco" && precoTxt.trim() !== "" && !(precoNovo != null && precoNovo > 0) ? "Preço inválido. Confira o campo." : null;
   const mudou = editado && precoNovo != null && (precoNovo !== salvo.preco || (modo === "margem" ? margemDigitada : null) !== salvo.margemVenda);
 
   // Rascunho: avisa o pai a cada mudança da pessoa (o callback mais recente fica num ref: sem laço de render)

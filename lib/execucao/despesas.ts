@@ -29,6 +29,8 @@ import { formasDaCategoria } from "@/lib/execucao/categoria-despesa";
 import { ACAO_CORRIGIDA, bloqueioDaCorrecao } from "@/lib/execucao/corrigir-despesa";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
+import { MSG_VEICULO_INVALIDO, pedeVeiculo } from "@/lib/execucao/veiculo-despesa";
+import { litrosEVeiculo, placaDoVeiculo, veiculoDaEmpresa } from "@/lib/execucao/veiculo-despesa-server";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { PREFIXO_EXCLUIDA_ESCRITORIO } from "@/lib/execucao/desfazer-despesa";
 import { meioDaConta, MSG_CONTA_INVALIDA, MSG_ESCOLHA_CONTA } from "@/lib/financeiro/despesa-campo-conta";
@@ -112,6 +114,7 @@ export async function lancarDespesa(
   const lancadaEm = horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm;
   const pos = await prisma.tecnicoPosicao.findFirst({ where: { tecnicoId, empresaId: ator.empresaId }, select: { latitude: true, longitude: true, registradoEm: true } }).catch(() => null);
   const posicao = pos && Math.abs(pos.registradoEm.getTime() - lancadaEm.getTime()) <= POSICAO_JANELA_MS ? { posicaoLat: pos.latitude, posicaoLng: pos.longitude, posicaoEm: pos.registradoEm } : {};
+  const doVeiculo = await litrosEVeiculo(ator.empresaId, tecnicoId, d);
   const cupom = d.foto ? await guardarCupom(ator.empresaId, d.foto) : null;
   try {
     // Se a linha não for criada (ex.: reenvio da fila em paralelo), a foto recém-enviada é apagada do armazenamento
@@ -120,7 +123,7 @@ export async function lancarDespesa(
         empresaId: ator.empresaId, tecnicoId, usuarioId: ator.usuarioId,
         ordemServicoId: ctx?.atividade.ordemServico.id ?? null, atividadeId: ctx?.atividade.id ?? null,
         categoria: d.categoria, valor: d.valor, data: diaCivilDeChave(d.data)!, pagamento: d.pagamento, pagamentoMeio: meioGravado(d.pagamento, d.meio),
-        descricao: (d.descricao ?? "").trim() || null, clientId: d.clientId, lancadaEm, ...posicao,
+        descricao: (d.descricao ?? "").trim() || null, clientId: d.clientId, lancadaEm, ...posicao, ...doVeiculo,
         ...(cupom && { foto: { create: cupom.campos } }),
       },
       select: { id: true },
@@ -162,6 +165,8 @@ export async function lancarDespesaEscritorio(
   if (!atividade) return erro(422, "Escolha uma atividade desta OS.");
   if (!tecnico) return erro(422, "Escolha um colaborador ativo da empresa.");
   if (contaId && !conta) return erro(422, MSG_CONTA_INVALIDA);
+  if (d.veiculoId && !(await veiculoDaEmpresa(empresaId, d.veiculoId))) return erro(422, MSG_VEICULO_INVALIDO);
+  const doVeiculo = await litrosEVeiculo(empresaId, d.tecnicoId, d);
   if (d.foto) {
     const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
     if (!v.ok) return erro(400, v.erro);
@@ -173,7 +178,7 @@ export async function lancarDespesaEscritorio(
       empresaId, tecnicoId: d.tecnicoId, usuarioId, ordemServicoId: osId, atividadeId: d.atividadeId,
       categoria: d.categoria, valor: d.valor, data: diaCivilDeChave(d.data)!, pagamento: d.pagamento, descricao,
       ...(conta && { contaBancariaId: conta.id, pagamentoMeio: meioDaConta(conta.tipo) }),
-      clientId: `${PREFIXO_DESPESA_ESCRITORIO}${randomUUID()}`, lancadaEm: new Date(),
+      clientId: `${PREFIXO_DESPESA_ESCRITORIO}${randomUUID()}`, lancadaEm: new Date(), ...doVeiculo,
       ...(cupom && { foto: { create: cupom.campos } }),
     },
     select: { id: true },
@@ -188,21 +193,29 @@ export async function lancarDespesaEscritorio(
 
 /* ───────── D7: o colaborador corrige ou exclui (enquanto o escritório não decidiu) ───────── */
 
-const SELECT_COMPARAR = { id: true, tecnicoId: true, status: true, categoria: true, valor: true, data: true, pagamento: true, pagamentoMeio: true, descricao: true } as const;
+const SELECT_COMPARAR = { id: true, tecnicoId: true, status: true, categoria: true, valor: true, data: true, pagamento: true, pagamentoMeio: true, descricao: true, litros: true, veiculoId: true, veiculo: { select: { placa: true } } } as const;
 type LinhaComparar = Prisma.DespesaCampoGetPayload<{ select: typeof SELECT_COMPARAR }>;
 const comparavel = (d: LinhaComparar) => ({
   categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
-  meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao,
+  meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao, litros: d.litros == null ? null : Number(d.litros), veiculo: d.veiculo?.placa ?? null,
 });
 /**
  * O que a correção grava. O meio vem do app novo; o app de antes (ou a fila gravada antes da atualização) não manda:
  * se continua paga pela empresa, fica o meio que já estava.
  */
-const camposCorrigidos = (d: EdicaoDespesa, atual: LinhaComparar) => ({
-  categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento,
-  meio: meioGravado(d.pagamento, d.meio ?? (atual.pagamento === "EMPRESA" ? (atual.pagamentoMeio as MeioDespesa | null) : null)),
-  descricao: (d.descricao ?? "").trim() || null,
-});
+const camposCorrigidos = async (empresaId: string, d: EdicaoDespesa, atual: LinhaComparar) => {
+  // Os litros e o veículo seguem a mesma regra: sem o campo, fica o que já estava. A despesa que ainda não pedia veículo
+  // e passou a pedir ganha o do dia
+  const novos = await litrosEVeiculo(empresaId, atual.tecnicoId, {
+    categoria: d.categoria, data: d.data, litros: d.litros === undefined && atual.litros != null ? Number(atual.litros) : d.litros,
+    veiculoId: d.veiculoId === undefined && pedeVeiculo(atual.categoria) ? atual.veiculoId : d.veiculoId,
+  });
+  return {
+    categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento,
+    meio: meioGravado(d.pagamento, d.meio ?? (atual.pagamento === "EMPRESA" ? (atual.pagamentoMeio as MeioDespesa | null) : null)),
+    descricao: (d.descricao ?? "").trim() || null, ...novos, veiculo: await placaDoVeiculo(empresaId, novos.veiculoId),
+  };
+};
 
 /** A despesa do colaborador da sessão pelo clientId (ou o motivo de não poder mexer nela). */
 async function despesaParaCorrigir(ator: Ator, clientId: string): Promise<{ ok: true; d: LinhaComparar; tecnicoId: string } | { ok: false; r: Resultado<never> } | { ok: "excluida" }> {
@@ -238,7 +251,7 @@ export async function editarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string =
     const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
     if (!v.ok) return erro(400, v.erro);
   }
-  const depois = camposCorrigidos(d, atual);
+  const depois = await camposCorrigidos(ator.empresaId, d, atual);
   const trocouFoto = !!d.foto && (await cupomTrocou(atual.id, d.foto));
   const mudancas = mudancasDaDespesa(comparavel(atual), depois, trocouFoto);
   if (!mudancas.length) return { ok: true, status: 200, dados: { id: atual.id, mudou: false } };
@@ -246,7 +259,7 @@ export async function editarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string =
   const r = await criarComArquivo([cupom?.guardado], () => prisma.$transaction(async (tx) => {
     const { count } = await tx.despesaCampo.updateMany({
       where: { id: atual.id, empresaId: ator.empresaId, status: "PENDENTE" },
-      data: { categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, pagamentoMeio: depois.meio, descricao: depois.descricao },
+      data: { categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, pagamentoMeio: depois.meio, descricao: depois.descricao, litros: depois.litros, veiculoId: depois.veiculoId },
     });
     if (!count) return erro(409, MSG_DESPESA_DECIDIDA_CORRIGIR);
     if (cupom) await gravarCupom(tx, atual.id, cupom.campos);
@@ -294,7 +307,7 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
     const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
     if (!v.ok) return erro(400, v.erro);
   }
-  const depois = camposCorrigidos(d, atual);
+  const depois = await camposCorrigidos(ator.empresaId, d, atual);
   const trocouFoto = !!d.foto && (await cupomTrocou(atual.id, d.foto));
   const mudancas = mudancasDaDespesa(comparavel(atual), depois, trocouFoto);
   if (!mudancas.length) return erro(422, MSG_REENVIO_SEM_MUDANCA);
@@ -307,7 +320,7 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
     const { count } = await tx.despesaCampo.updateMany({
       where: { id: atual.id, empresaId: ator.empresaId, status: "RECUSADA" },
       data: {
-        categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, pagamentoMeio: depois.meio, descricao: depois.descricao,
+        categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, pagamentoMeio: depois.meio, descricao: depois.descricao, litros: depois.litros, veiculoId: depois.veiculoId,
         status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null,
       },
     });
@@ -335,7 +348,7 @@ export async function excluirDespesa(ator: Ator, clientId: string): Promise<Resu
 }
 
 const SELECT_TELA = {
-  id: true, clientId: true, categoria: true, valor: true, data: true, pagamento: true, pagamentoMeio: true, descricao: true, status: true, motivoRecusa: true,
+  id: true, clientId: true, categoria: true, valor: true, data: true, pagamento: true, pagamentoMeio: true, descricao: true, status: true, motivoRecusa: true, litros: true, veiculoId: true, veiculo: { select: { placa: true } },
   ordemServico: { select: { numero: true, chamadoNumero: true } }, contaPagar: { select: { status: true } },
   reembolsoConta: { select: { status: true, reembolsoTipo: true, dataVencimento: true, dataPagamento: true } },
 } as const;
@@ -348,6 +361,7 @@ const paraTela = (d: LinhaTela, quando: QuandoTipo): DespesaTela => {
     meio: meioGravado(d.pagamento as Pagamento, d.pagamentoMeio as MeioDespesa | null),
     descricao: d.descricao, osNumero: d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null,
     situacao: situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: paga }), motivoRecusa: d.motivoRecusa,
+    litros: d.litros == null ? null : Number(d.litros), veiculoId: d.veiculoId, veiculo: d.veiculo?.placa ?? null,
     ...(lancadaPeloEscritorio(d.clientId) && { doEscritorio: true }),
     previsao: d.status === "APROVADA" && d.pagamento === "PROPRIO" && r && r.status !== "CANCELADO"
       ? textoPrevisao({ dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, tipo: r.reembolsoTipo as "AGRUPADO" | "ANTECIPADO" | "AVULSO" | null, pagoEm: r.status === "PAGO_TOTAL" && r.dataPagamento ? chaveDiaCivil(r.dataPagamento) : null, quando })
@@ -391,6 +405,8 @@ export interface DespesaEscritorio {
   decididoPor: string | null; decididoEm: string | null; contaPagar: { id: string; numero: string; status: string } | null; criadoEm: string;
   /** Paga pela empresa: como o técnico disse que pagou (DINHEIRO | CARTAO) e a conta ou o cartão que pagou */
   meio: string | null; contaQuePagou: string | null;
+  /** Os litros do combustível e o veículo da despesa */
+  litros: number | null; veiculo: { id: string; placa: string } | null;
   /** Sem a foto do cupom, a lista mostra "Sem comprovante" */
   temFoto?: boolean;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
@@ -519,7 +535,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take === null ? undefined : f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
-      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } },
+      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } }, litros: true, veiculo: { select: { id: true, placa: true } },
       tecnicoId: true, tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
       reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true, valorPago: true } },
     },
@@ -540,7 +556,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
-      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null, temFoto: !!d.foto,
+      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null, temFoto: !!d.foto, litros: d.litros == null ? null : Number(d.litros), veiculo: d.veiculo,
       correcoes: correcoes.get(d.id) ?? [], correcoesEscritorio: doEscritorio.get(d.id) ?? [],
       podeCorrigir: !bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagar, reembolso: r ? { status: r.status, pago: Number(r.valorPago) } : null }),
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,

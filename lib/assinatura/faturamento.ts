@@ -38,7 +38,7 @@ export async function salvarDadosDeFaturamento(empresaId: string, corpo: unknown
   if (!empresa || !a) throw new ErroAssinatura("A empresa ainda não tem assinatura.", 409);
   // O CNPJ de antes, mesmo antigo e inválido, continua salvando o resto (a regra de Dados da empresa)
   const mudouCnpj = digitos(d.cnpj) !== digitos(empresa.cnpj);
-  if (mudouCnpj && !cnpjValido(d.cnpj)) throw new ErroAssinatura("CNPJ inválido.", 400, "cnpj");
+  if (mudouCnpj && !cnpjValido(d.cnpj)) throw new ErroAssinatura("CNPJ inválido: confira os dígitos.", 400, "cnpj");
   const cnpj = mudouCnpj ? formatarCnpj(d.cnpj) : empresa.cnpj;
   if (mudouCnpj && await prisma.empresa.count({ where: { cnpj, id: { not: empresaId } } })) throw new ErroAssinatura(MSG_CNPJ_EM_USO, 409, "cnpj");
 

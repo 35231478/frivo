@@ -82,11 +82,12 @@ export const travaFaturar = (itens: SituacaoPedido[]) => (itens.some(aguardandoP
 /** Trava do início da execução: só no modo "para executar e faturar" */
 export const travaIniciar = (s: SituacaoPedido) => (s.modo === "EXECUTAR" && aguardandoPedido(s) ? MSG_TRAVA_INICIAR : null);
 
-/** Alerta (não trava) quando o valor do pedido é menor que o total das OS e orçamentos que ele cobre */
-export function alertaValorPedido(valorPedido: number | null | undefined, totalLigado: number): string | null {
+/** Alerta (não trava) quando o valor do pedido é menor que o total do que ele cobre (OS e orçamentos, ou a fatura do contrato) */
+export function alertaValorPedido(valorPedido: number | null | undefined, totalLigado: number, daFatura = false): string | null {
   if (valorPedido == null || !(valorPedido > 0) || !(totalLigado > 0)) return null;
   if (Math.round(valorPedido * 100) >= Math.round(totalLigado * 100)) return null;
   const brl = reais;
+  if (daFatura) return `O valor do pedido (${brl(valorPedido)}) é menor que o total da fatura (${brl(totalLigado)}).`;
   return `O valor do pedido (${brl(valorPedido)}) é menor que o total das OS e orçamentos que ele cobre (${brl(totalLigado)}).`;
 }
 

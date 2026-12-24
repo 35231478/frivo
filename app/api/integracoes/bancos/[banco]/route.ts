@@ -62,7 +62,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "visualizar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   const empresaId = guard.session.user.empresaId;
   const [reg, contas] = await Promise.all([
     prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: b.id } } }),
@@ -97,17 +97,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   if (d.ativo === true && !b.emite) return NextResponse.json({ erro: NAO_EMITE }, { status: 409 });
 
   if (d.contaBancariaId) {
     const conta = await prisma.contaBancaria.findFirst({ where: { id: d.contaBancariaId, empresaId }, select: { ativo: true, codigoBanco: true } });
-    if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada." }, { status: 404 });
+    if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada. Atualize a página." }, { status: 404 });
     if (!conta.ativo) return NextResponse.json({ erro: "Conta inativa não recebe boleto: reative antes." }, { status: 400 });
     if (conta.codigoBanco !== b.compe) return NextResponse.json({ erro: `Escolha uma conta do ${b.nome} (${b.compe}).` }, { status: 400 });
   }
@@ -214,7 +214,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const b = await bancoDaRota(params);
-  if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Banco não encontrado. Atualize a página." }, { status: 404 });
   if (!b.emite) return NextResponse.json({ ok: false, erro: NAO_EMITE }, { status: 409 });
   const empresaId = guard.session.user.empresaId;
   const r = await testarConexaoItau(empresaId);

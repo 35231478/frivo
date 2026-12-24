@@ -161,7 +161,7 @@ export function ReguaCobrancaConfig() {
         <section className="bg-white rounded-card border border-surface-border p-4 sm:p-5 space-y-4">
           <div data-regua-ativa>
             <ToggleSwitch checked={ativa} onChange={setAtiva} disabled={!podeEditar || leitura !== "ok"} label="Mandar os lembretes automáticos por e-mail"
-              description="Todo dia de manhã, para as parcelas em aberto" dica={MSG_REGUA.dica} />
+              description="De segunda a sábado, pela manhã, para as parcelas em aberto" dica={MSG_REGUA.dica} />
           </div>
 
           <div className="space-y-2">

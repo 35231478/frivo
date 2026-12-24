@@ -1,3 +1,4 @@
+import { compararTexto } from "@/lib/ordem-texto";
 import type { FormatoTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { RETENCOES, type ChaveRetencao, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
@@ -162,7 +163,7 @@ export function montarRelatorioRetencoes(
   const doPeriodo = todos.filter((i) => i.dia >= de && i.dia <= ate && i.total > 0)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
   const clientes = [...new Map(doPeriodo.map((i) => [i.clienteId, i.cliente])).entries()]
-    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    .map(([id, nome]) => ({ id, nome })).sort((a, b) => compararTexto(a.nome, b.nome));
   const itens = doPeriodo.filter((i) => (!filtro.situacao || situacaoDoItem(i) === filtro.situacao) && (!filtro.cliente || i.clienteId === filtro.cliente));
   const soma = (f: (i: ItemRetencao) => number) => itens.reduce((t, i) => t + Math.round(f(i) * 100), 0) / 100;
   const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
@@ -180,7 +181,7 @@ export function montarRelatorioRetencoes(
     somas: { bruto: soma(brutoDoItem), desconto: soma(descontoDoItem), liquido: soma(liquidoDoItem) },
     porMes: meses.map((m) => ({ mes: m, ...emReais(porMes.get(m)!) })),
     porCliente: [...porCliente.entries()].map(([clienteId, c]) => ({ clienteId, cliente: c.cliente, ...emReais(c.acc) }))
-      .sort((a, b) => b.total - a.total || a.cliente.localeCompare(b.cliente, "pt-BR")),
+      .sort((a, b) => b.total - a.total || compararTexto(a.cliente, b.cliente)),
     totais: emReais(totais),
   };
 }

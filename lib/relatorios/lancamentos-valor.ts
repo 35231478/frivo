@@ -4,6 +4,7 @@
  *  - A conta com rateio entra só com a parte que forma o valor, com o valor inteiro ao lado.
  *  - Quem não tem a permissão Folha vê a folha somada, sem nome (lib/financeiro/sigilo-folha › juntarFolhaDosCentros).
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 import { dataBr } from "@/lib/financeiro/relacao-contas";
@@ -59,7 +60,7 @@ export function montarLancamentosDoValor(movimentos: readonly (MovimentoComOrige
       valorConta: c && cent(c.valorConta) !== Math.abs(valor) ? (cent(c.valorConta) * Math.sign(valor)) / 100 : null,
     });
   });
-  linhas.sort((a, b) => a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR") || b.valor - a.valor);
+  linhas.sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.descricao, b.descricao) || b.valor - a.valor);
   return { linhas, total: total / 100 };
 }
 

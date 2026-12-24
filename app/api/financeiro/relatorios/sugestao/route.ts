@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const p = corpo.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const modelo = modeloPorId(p.data.modelo);
-  if (!modelo?.livre) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  if (!modelo?.livre) return NextResponse.json({ erro: "Relatório não encontrado. Atualize a página." }, { status: 404 });
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 

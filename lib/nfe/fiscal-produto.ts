@@ -73,6 +73,8 @@ export const ROTULO_DESTINATARIO: Record<Destinatario, string> = {
 };
 
 /** Finalidade da NF-e (finNFe): 1 = normal; 4 = devolução de mercadoria. */
+/** A nota da venda não sai com natureza de Devolução: a devolução referencia a nota devolvida (lib/nfe/devolucao-nfe-server) */
+export const naturezaDeVenda = (n: { tipo: string }) => n.tipo !== "DEVOLUCAO";
 export const finalidadeDaNatureza = (tipo: string) => (tipo === "DEVOLUCAO" ? 4 : 1);
 
 /** CFOP de saída: 4 dígitos, começando por 5 (dentro do estado), 6 (outro estado) ou 7 (exterior). */

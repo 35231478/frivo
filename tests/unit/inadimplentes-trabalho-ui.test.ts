@@ -317,7 +317,7 @@ describe("Inadimplentes: as ações", () => {
     await clicar(botao());
     // 1.000,00 da cr-1 e os 600,00 que faltam da cr-5
     expect(txt($("[data-texto-perda-lote]"))).toContain("2 contas: R$ 1.600,00 saem do a receber e passam a perda.");
-    expect(txt($("[data-ficam-de-fora]"))).toContain("1 conta continua a receber:CR-2 · ");
+    expect(txt($("[data-ficam-de-fora]"))).toContain("1 conta não mudou:CR-2 · ");
     await clicar($("[data-confirmar-perda-lote]"));
     await esperar();
     expect(semPreferencias(chamadas).map(([u, m]: any) => [u, m]).sort()).toEqual([["/api/contas-receber/cr-1/perda", "POST"], ["/api/contas-receber/cr-5/perda", "POST"]]);
@@ -332,7 +332,7 @@ describe("Inadimplentes: as ações", () => {
     await clicar($('[data-perda-marcadas="a"]'));
     await clicar($("[data-confirmar-perda-lote]"));
     await esperar();
-    expect(txt($("[data-ficam-de-fora]"))).toBe("1 conta continua a receber:CR-5 · Novembro de 2026 está fechado.");
+    expect(txt($("[data-ficam-de-fora]"))).toBe("1 conta não mudou:CR-5 · Novembro de 2026 está fechado.");
     expect($("[data-confirmar-perda-lote]")).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
   });

@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
-import { categoriaSugerida, OPERACOES_PADRAO, type CategoriaPlano, type SecaoOperacao } from "@/lib/financeiro/plano-categorias";
+import { categoriaSugerida, OPERACOES_DA_TELA, type CategoriaPlano, type SecaoOperacao } from "@/lib/financeiro/plano-categorias";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const SECOES: { id: SecaoOperacao; titulo: string; texto: string }[] = [
-  { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento." },
+const SECOES: { id: SecaoOperacao; titulo: string; texto: string; aviso?: string }[] = [
+  { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento.",
+    aviso: "A troca muda também a DRE dos meses passados, com o que já foi registrado." },
   { id: "FRIVO", titulo: "Receitas automáticas", texto: "Categoria das contas a receber criadas pelo Frivo." },
   { id: "FRIVO_DESPESA", titulo: "Despesas automáticas", texto: "Categoria das contas a pagar criadas pelo Frivo." },
 ];
@@ -39,21 +40,21 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
     void (async () => {
       const r = await fetch("/api/categorias-financeiras/padrao", { cache: "no-store" }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (!r?.ok) { setFalhou(d?.erro ?? "Sem conexão."); return; }
+      if (!r?.ok) { setFalhou(d?.erro ?? "Sem conexão. Tente de novo."); return; }
       const g = (d?.padroes ?? {}) as Record<string, string>;
       setGravados(g);
-      setValores(Object.fromEntries(OPERACOES_PADRAO.map((o) => [o.id, g[o.id] ?? categoriaSugerida(o, itens)?.id ?? ""])));
+      setValores(Object.fromEntries(OPERACOES_DA_TELA.map((o) => [o.id, g[o.id] ?? categoriaSugerida(o, itens)?.id ?? ""])));
     })();
   }, [aberto, itens, tentativa]);
 
-  const mudou = useMemo(() => !!gravados && OPERACOES_PADRAO.some((o) => (valores[o.id] ?? "") !== (gravados[o.id] ?? "")), [gravados, valores]);
+  const mudou = useMemo(() => !!gravados && OPERACOES_DA_TELA.some((o) => (valores[o.id] ?? "") !== (gravados[o.id] ?? "")), [gravados, valores]);
 
   const salvar = async () => {
     setSalvando(true);
     try {
       const r = await fetch("/api/categorias-financeiras/padrao", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ padroes: Object.fromEntries(OPERACOES_PADRAO.map((o) => [o.id, valores[o.id] || null])) }),
+        body: JSON.stringify({ padroes: Object.fromEntries(OPERACOES_DA_TELA.map((o) => [o.id, valores[o.id] || null])) }),
       });
       const d = await r.json().catch(() => null);
       if (!r.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
@@ -92,12 +93,13 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
               <div>
                 <h3 className="text-sm font-semibold text-ink">{s.titulo}</h3>
                 <p className="text-xs text-ink-muted">{s.texto}</p>
+                {s.aviso && <p className="text-xs text-atencao-texto" data-aviso-passado>{s.aviso}</p>}
               </div>
               <div className="border border-surface-border rounded-lg overflow-hidden">
                 <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 px-3 py-2 bg-surface-alt text-xs font-medium text-ink-muted">
                   <span>Operação</span><span>Vincular à categoria</span>
                 </div>
-                {OPERACOES_PADRAO.filter((o) => o.secao === s.id).map((o) => {
+                {OPERACOES_DA_TELA.filter((o) => o.secao === s.id).map((o) => {
                   const sugestao = categoriaSugerida(o, itens);
                   const sugerida = !!sugestao && valores[o.id] === sugestao.id;
                   const usar = (v: string) => setValores((x) => ({ ...x, [o.id]: v }));

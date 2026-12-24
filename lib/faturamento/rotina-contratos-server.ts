@@ -64,7 +64,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       medicaoId = ja.id;
     } else {
       if (ct.status !== "ATIVO" || !ct.faturamentoAutomatico) {
-        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? `O contrato não está ativo (${ct.status}).` : "O faturamento automático foi desligado no contrato.");
+        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? "O contrato não está ativo. Reative o contrato para cobrar." : "O faturamento automático foi desligado no contrato.");
         return false;
       }
       // QA-32: a mensalidade já está numa conta lançada sem medição (recebida direto ou lançada à mão): não cobra de novo
@@ -124,7 +124,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       if (r === "pendencia") return false;
       if (!r) {
         const agora = await prisma.medicao.findUnique({ where: { id: m.id }, select: { status: true } });
-        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada (está como ${agora?.status ?? "apagada"}).`);
+        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada. Abra a fatura e confira a situação.`);
       }
       return true;
     }
@@ -274,7 +274,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
       if (boletoItauPodeTerSaido(e.message)) { await pendencia(ex, `O boleto não saiu (${c.numero}: ${e.message}) Depois, use "Tentar de novo".`); return false; }
       if (e instanceof BoletoRecusado) { recusados.push(`${c.numero}: ${e.message}`); continue; }
       if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
-      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }
+      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Já existe um boleto")) continue; // a tela emitiu no meio: não emite outro
       throw e;
     }

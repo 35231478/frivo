@@ -106,8 +106,8 @@ export async function criarLancamento(empresaId: string, colaboradorId: string, 
 
 async function lancamentoVivo(empresaId: string, id: string) {
   const l = await prisma.folhaLancamento.findFirst({ where: { id, empresaId }, select: { id: true, competencia: true, excluidoEm: true, tipo: true, data: true, horas: true, valorHora: true, valor: true, observacao: true, colaborador: { select: { nome: true } } } });
-  if (!l) throw new ErroLancamento("Lançamento não encontrado", 404);
-  if (l.excluidoEm) throw new ErroLancamento("Este lançamento já foi excluído", 409);
+  if (!l) throw new ErroLancamento("Lançamento não encontrado. Atualize a página.", 404);
+  if (l.excluidoEm) throw new ErroLancamento("Este lançamento já foi excluído. Atualize a página.", 409);
   return l;
 }
 
@@ -120,7 +120,7 @@ export async function editarLancamento(empresaId: string, id: string, d: Lancame
     where: { id, empresaId, excluidoEm: null },
     data: { ...dadosGravados(d), alteradoPorNome: autor.nome, alteradoEm: new Date() },
   }));
-  if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído", 409);
+  if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído. Atualize a página.", 409);
   const depois = { ...dadosGravados(d), rotulo: TIPO_LANCAMENTO_LABEL[d.tipo] };
   const mudancas = diferencas([
     { key: "rotulo", label: "Tipo" }, { key: "data", label: "Data", formato: "data" }, { key: "horas", label: "Horas" },
@@ -137,7 +137,7 @@ export async function excluirLancamento(empresaId: string, id: string, autor: Au
     where: { id, empresaId, excluidoEm: null },
     data: { excluidoPorNome: autor.nome, excluidoEm: new Date() },
   }));
-  if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído", 409);
+  if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído. Atualize a página.", 409);
   await registrarTrilha({
     empresaId, usuarioId: autor.id, grupo: "FOLHA", acao: "Excluiu o lançamento da folha de", nome: l.colaborador.nome,
     mudancas: [`${TIPO_LANCAMENTO_LABEL[l.tipo as LancamentoEntrada["tipo"]]}: ${valorDaTrilha(l.valor, "moeda")}`],

@@ -93,21 +93,21 @@ const numero = (msg: string) => z.preprocess((v) => {
   if (typeof v === "string") { const t = v.trim(); if (!t) return undefined; return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); }
   return v;
 }, z.number({ required_error: msg, invalid_type_error: msg }).finite(msg));
-const valorOpcional = (rotulo: string) => numero(`${rotulo} inválido.`).refine((n) => n >= 0, `${rotulo} não pode ser negativo.`).optional();
+const valorOpcional = (rotulo: string) => numero(`${rotulo} inválido.`).refine((n) => n >= 0, `${rotulo} não pode ser negativo. Informe zero ou mais.`).optional();
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o vencimento da primeira parcela.");
 const idOpcional = z.string().max(64).optional().nullable();
 
 export const recebimentoSchema = z.object({
   itens: z.array(z.object({
     pedidoItemId: z.string().min(1),
-    quantidade: numero("Informe a quantidade recebida.").refine((n) => n >= 0, "A quantidade não pode ser negativa."),
-    valorUnitario: numero("Informe o preço do item.").refine((n) => n >= 0, "O preço não pode ser negativo."),
+    quantidade: numero("Informe a quantidade recebida.").refine((n) => n >= 0, "A quantidade não pode ser negativa. Informe zero ou mais."),
+    valorUnitario: numero("Informe o preço do item.").refine((n) => n >= 0, "O preço não pode ser negativo. Informe zero ou mais."),
     /** Quanto passou do que faltava, como a tela mostrou a quem recebeu: o pedido sobe junto */
     aMais: numero("Informe a quantidade a mais.").refine((n) => n >= 0, "A quantidade a mais não pode ser negativa. Informe zero ou mais.").optional(),
   }).strict()).min(1, "Informe ao menos um item."),
   frete: valorOpcional("Frete"), seguro: valorOpcional("Seguro"), impostos: valorOpcional("Impostos"), outrasDespesas: valorOpcional("Outras despesas"),
   desconto: valorOpcional("Desconto"),
-  descontoPercentual: numero("Desconto inválido.").refine((n) => n >= 0 && n <= 100, "O desconto em % vai de 0 a 100.").optional(),
+  descontoPercentual: numero("Desconto inválido. Confira o campo.").refine((n) => n >= 0 && n <= 100, "O desconto em % vai de 0 a 100.").optional(),
   parcelas: z.number().int().min(1, "Ao menos 1 parcela.").max(MAX_PARCELAS_RECEBIMENTO, `No máximo ${MAX_PARCELAS_RECEBIMENTO} parcelas.`).default(1),
   /** Com `planoParcelas`, não precisa */
   primeiroVencimento: dia.optional(),
@@ -130,7 +130,7 @@ export type CorpoRecebimento = z.infer<typeof recebimentoSchema>;
 export const devolucaoFornecedorSchema = z.object({
   itens: z.array(z.object({
     itemId: z.string().min(1),
-    quantidade: numero("Informe a quantidade devolvida.").refine((n) => n >= 0, "A quantidade não pode ser negativa."),
+    quantidade: numero("Informe a quantidade devolvida.").refine((n) => n >= 0, "A quantidade não pode ser negativa. Informe zero ou mais."),
   }).strict()).min(1, "Informe ao menos um item."),
   motivo: z.string({ required_error: "Informe o motivo da devolução." }).trim().min(3, "Informe o motivo da devolução.").max(500, "Motivo: no máximo 500 caracteres."),
 }).strict();

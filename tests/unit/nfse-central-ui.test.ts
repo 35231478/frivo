@@ -303,7 +303,7 @@ describe("ações por status (menu ⋮)", () => {
     expect($('[data-item="xml"]', m)!.getAttribute("href")).toBe("/api/fiscal/notas/nA/arquivo?tipo=xml");
     expect(txt($('[data-item="origem"]', m))).toBe("Abrir a fatura 2026-0009");
     // sem a permissão Financeiro › Cancelar NFS-e: desabilitado, com o porquê
-    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e).");
+    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e). Fale com o administrador.");
     expect($('[data-item="cancelar"]', m)!.tagName).toBe("SPAN");
   });
 

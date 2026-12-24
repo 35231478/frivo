@@ -7,6 +7,7 @@
  *  - As retenções na fonte da fatura entram como na DRE: a receita bruta e cada imposto retido, nos centros da conta.
  * Regras PURAS: o servidor em centros-lancamentos-server.ts; a tela, o Exportar e os testes usam as mesmas.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { FILTRO_BASE } from "@/lib/financeiro/analise-base";
@@ -101,8 +102,8 @@ export function montarLancamentosCentros(p: {
   const tipo = tipoLancamentoDaUrl(p.tipo);
   const linhas = todas
     .filter((l) => !tipo || (tipo === "receitas") === (l.tipo === "ENTRADA"))
-    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || a.centro.localeCompare(b.centro, "pt-BR")
-      || a.categoria.localeCompare(b.categoria, "pt-BR") || a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR") || b.valor - a.valor);
+    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || compararTexto(a.centro, b.centro)
+      || compararTexto(a.categoria, b.categoria) || a.dia.localeCompare(b.dia) || compararTexto(a.descricao, b.descricao) || b.valor - a.valor);
 
   const g = new Map<string, GrupoLancamentos & { r: number; d: number }>();
   let r = 0, d = 0;

@@ -443,7 +443,7 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     } }));
     expect(texto("[data-cartao-responsavel]")).toContain("Rui");
     expect(texto("[data-cartao-responsavel]")).toContain("(62) 90000-0000");
-    expect(texto("[data-titulo-outros]")).toBe("Outros colaboradores (1)");
+    expect(texto("[data-titulo-outros]")).toBe("Outros colaboradores (1/10)");
     expect(texto("[data-outros-colaboradores]")).toContain("Bia");
     // a competência não ocupa a tela enquanto ninguém trava o salvar
     expect($("[data-ocultos-competencia]")).toBeNull();

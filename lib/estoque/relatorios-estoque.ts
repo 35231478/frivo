@@ -14,6 +14,7 @@
  *  - Movimentações: cada movimento do período, com o tipo, a origem, a quantidade, o saldo depois e o custo.
  * Regras PURAS; o servidor em relatorios-estoque-server.ts. Só quem pode ver custo (lib/estoque/custo-acesso) vê valores.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO, type OrigemExtrato, type OrigemMov, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { totalDaConta } from "@/lib/arredondar";
@@ -173,7 +174,7 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
     }];
   });
   const comConsumo = base.filter((l) => l.consumo > 0)
-    .sort((a, b) => b.valorConsumo - a.valorConsumo || b.consumo - a.consumo || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.valorConsumo - a.valorConsumo || b.consumo - a.consumo || compararTexto(a.nome, b.nome));
   const totalConsumo = comConsumo.reduce((t, l) => t + cent(l.valorConsumo), 0);
   let acum = 0;
   const abc: LinhaGiro[] = comConsumo.map((l) => {
@@ -184,7 +185,7 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
   });
   // O parado: o que tem mais dinheiro primeiro
   const parados: LinhaGiro[] = base.filter((l) => !(l.consumo > 0))
-    .sort((a, b) => b.valorEstoque - a.valorEstoque || a.nome.localeCompare(b.nome, "pt-BR"))
+    .sort((a, b) => b.valorEstoque - a.valorEstoque || compararTexto(a.nome, b.nome))
     .map((l) => ({ ...l, percentual: 0, acumulado: 0, classe: "sem" as const }));
   const linhas = [...abc, ...parados];
   const valorEstoque = linhas.reduce((t, l) => t + cent(l.valorEstoque), 0);

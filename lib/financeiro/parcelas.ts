@@ -129,7 +129,7 @@ export interface ContaParcelavel {
  */
 export function motivoNaoParcelar(c: ContaParcelavel): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "PARCELADO") return "Esta conta já está parcelada.";
+  if (c.status === "PARCELADO") return "Esta conta já está parcelada. Atualize a página.";
   if (c.lancamentoId) return "Esta já é uma parcela.";
   if (c.status === "RECEBIDO") return "Conta recebida não se parcela.";
   if (c.status === "CANCELADO") return "Conta cancelada não se parcela.";

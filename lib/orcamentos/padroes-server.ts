@@ -6,6 +6,7 @@ import { validadePadrao } from "@/lib/orcamentos/calculo";
 import { diasValidadeValidos } from "@/lib/orcamentos/proposta";
 import { opcoesDoDocumento } from "@/lib/orcamentos/documento-opcoes";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
+import { camposCondicoes } from "@/lib/orcamento-helpers";
 
 /**
  * Padrões do orçamento NOVO (Configurações › Orçamento + RT padrão do cadastro da empresa). A tela
@@ -48,6 +49,20 @@ export type PadroesOrcamento = Awaited<ReturnType<typeof padroesOrcamento>>;
 /** Validade do orçamento novo: hoje (Brasília) + os dias do padrão, gravada como dia civil (como a tela manda). */
 export function validadeDoPadrao(dias: number): Date {
   return diaCivilDeChave(validadePadrao(chaveHojeBR(), dias))!;
+}
+
+/**
+ * Os campos com que nasce o orçamento que o sistema cria sozinho (ocorrência do PMOC, lead do site): os mesmos padrões
+ * de Configurações que o POST /api/orcamentos usa quando o campo não vem no corpo.
+ */
+export function camposDosPadroes(p: PadroesOrcamento) {
+  return {
+    validadeEm: validadeDoPadrao(p.validadeDias),
+    ...camposCondicoes({}, p),
+    mostrarMateriais: p.mostrarMateriais,
+    cobrancaMateriais: p.cobrancaMateriais,
+    responsavelTecnicoId: p.responsavelTecnicoId,
+  };
 }
 
 /**

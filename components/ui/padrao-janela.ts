@@ -96,7 +96,8 @@ export function teclaDeSalvarENovo(e: KeyboardEvent, painel: HTMLElement | null)
   const botao = [...(painel?.querySelectorAll<HTMLButtonElement>("[data-salvar-e-novo]") ?? [])].find((b) => b.closest('[role="dialog"]') === camada && !b.disabled);
   if (!botao) return false;
   e.preventDefault(); e.stopPropagation();
-  botao.click();
+  // A tecla presa não salva o formulário seguinte, ainda em branco
+  if (!e.repeat) botao.click();
   return true;
 }
 
@@ -176,6 +177,7 @@ export function teclaDeConfirmar(e: KeyboardEvent, painel: HTMLElement | null): 
   if (!acao) return false;
   e.preventDefault();
   e.stopPropagation();
-  acao.click();
+  // Presa, a tecla não confirma o passo seguinte da janela
+  if (!(comando && e.repeat)) acao.click();
   return true;
 }

@@ -60,6 +60,8 @@ export interface FormularioDaOs {
   situacao: SituacaoFormulario;
   pontos: number;
   privado: boolean;
+  /** Formulário com "Visibilidade: Interno" no cadastro: sempre Privado, sem escolha na OS */
+  interno?: boolean;
   arquivado: boolean;
   respondido: Quem | null;
   editado: Quem | null;

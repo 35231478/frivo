@@ -89,7 +89,7 @@ export async function movimentar(m: Movimentar, tx?: Prisma.TransactionClient): 
   } else if (m.operacao === "DIFERENCA_CONTAGEM") {
     if (!Number.isFinite(m.valor) || arred(m.valor) === 0) throw new ErroEstoque("A diferença precisa ser diferente de zero.");
   } else if (!Number.isFinite(m.valor) || (defineSaldo ? m.valor < 0 : !(arred(m.valor) > 0)))
-    throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo." : "A quantidade precisa ser maior que zero.");
+    throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo. Informe zero ou mais." : "A quantidade precisa ser maior que zero.");
   if (!(await temModulo(m.empresaId, "estoque"))) return SEM_ESTOQUE;
   if (tx) return lancarNaTransacao(tx, m);
   await validarRefEmpresa("produto", m.produtoId, m.empresaId, "Produto");

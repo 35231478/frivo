@@ -129,12 +129,12 @@ describe("os dados de pagamento", () => {
     expect(erro({ pixTipo: "CPF", pixChave: "529.982.247-25" })).toEqual([]);
     expect(erro({ pixTipo: "CPF" })).toEqual(["pixChave: Informe a chave PIX."]);
     expect(erro({ pixChave: "x@y.com" })).toEqual(["pixTipo: Escolha o tipo da chave."]);
-    expect(erro({ pixTipo: "CPF", pixChave: "123" })).toEqual(["pixChave: CPF inválido."]);
+    expect(erro({ pixTipo: "CPF", pixChave: "123" })).toEqual(["pixChave: CPF inválido: confira os dígitos."]);
     expect(erro({ banco: "341" })).toEqual(["agencia: Banco, agência e conta vão juntos.", "conta: Banco, agência e conta vão juntos."]);
     expect(erro({ banco: "341", agencia: "1234", conta: "12345-6", contaTipo: "CORRENTE" })).toEqual([]);
     expect(erro({ banco: "341", agencia: "12a", conta: "12345-6" })[0]).toMatch(/^agencia/);
     expect(erro({ titularNome: "Pai" })).toEqual(["titularDocumento: O titular vai com o nome e o CPF/CNPJ."]);
-    expect(erro({ titularNome: "Pai", titularDocumento: "123" })).toEqual(["titularDocumento: CPF ou CNPJ do titular inválido."]);
+    expect(erro({ titularNome: "Pai", titularDocumento: "123" })).toEqual(["titularDocumento: CPF ou CNPJ do titular inválido: confira os dígitos."]);
   });
   it("o destino: PIX primeiro (o padrão), a conta sem PIX; a transferência primeiro quando a empresa prefere; sem nada = null", () => {
     expect(destinoDoColaborador(colab())).toBeNull();

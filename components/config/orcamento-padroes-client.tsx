@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
@@ -51,6 +52,18 @@ export interface PadroesOrcamentoTela {
 const DICA_APROVACAO_OS = "Ligado: a OS é criada sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
 const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber é criada com o total. Desligado: fature pela OS ou em partes.";
 const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços. Use 0 para não aplicar.";
+const DICA_ISS_ALEM = " Na NFS-e e na retenção, entra quando o serviço e a cidade não têm alíquota própria.";
+
+/** Os três prazos em dias: vazio, fração ou fora da faixa é erro no campo (o servidor confere a mesma faixa) */
+const PRAZOS = {
+  orcamentoValidadeDias: { max: 365, erro: "Informe de 1 a 365 dias." },
+  pedidoClienteDiasAlerta: { max: 90, erro: "Informe de 1 a 90 dias." },
+  orcamentoPendenciaDias: { max: DIAS_PENDENCIA_MAX, erro: `Informe de 1 a ${DIAS_PENDENCIA_MAX} dias úteis.` },
+} as const;
+const erroDoPrazo = (campo: keyof typeof PRAZOS, texto: string) => {
+  const n = Number(texto);
+  return texto.trim() && Number.isInteger(n) && n >= 1 && n <= PRAZOS[campo].max ? null : PRAZOS[campo].erro;
+};
 
 /**
  * Configurações › Orçamentos e propostas: o que o orçamento NOVO já traz preenchido (validade,
@@ -59,7 +72,7 @@ const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento
  */
 export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: PadroesOrcamentoTela; podeEditar: boolean }) {
   const router = useRouter();
-  const [validade, setValidade] = useState(String(inicial.orcamentoValidadeDias));
+  const [validade, setValidade] = useState(String(inicial.orcamentoValidadeDias ?? PADRAO_ORCAMENTO.orcamentoValidadeDias));
   const [garantiaServico, setGarantiaServico] = useState(inicial.orcamentoGarantiaServico ?? "");
   const [garantiaPecas, setGarantiaPecas] = useState(inicial.orcamentoGarantiaPecas ?? "");
   const [naoIncluso, setNaoIncluso] = useState(inicial.orcamentoNaoIncluso ?? "");
@@ -102,7 +115,10 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   async function salvar() {
     if (lembretes && !reguaLida) { setMsg(MSG_REGUA); return; }
     const erroIss = validarFormato("valor", issTexto);
-    if (!erros.validar(erroIss ? { issAliquota: erroIss } : {})) return;
+    const prazos = { orcamentoValidadeDias: validade, pedidoClienteDiasAlerta: diasPedido, orcamentoPendenciaDias: diasAFazer };
+    const campos: Record<string, string> = erroIss ? { issAliquota: erroIss } : {};
+    for (const c of Object.keys(prazos) as (keyof typeof prazos)[]) { const e = erroDoPrazo(c, prazos[c]); if (e) campos[c] = e; }
+    if (!erros.validar(campos)) return;
     setSalvando(true); setMsg(null);
     try {
       const r = await gravar(corpo);
@@ -125,7 +141,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
       <fieldset disabled={!podeEditar} className="space-y-8 disabled:opacity-90">
         <FormSection title="Validade e garantias">
           <FormGrid cols={3}>
-            <FormField label="Validade padrão (dias)" dica="A validade do novo orçamento é a data de criação somada a este número de dias. Pode ser alterada em cada orçamento.">
+            <FormField label="Validade padrão (dias)" name="orcamentoValidadeDias" dica="A validade do novo orçamento é a data de criação somada a este número de dias. Pode ser alterada em cada orçamento.">
               <Input type="number" inputMode="numeric" min={1} max={365} value={validade} onChange={(e) => mudou(setValidade)(e.target.value)} data-validade-dias />
             </FormField>
             <FormField label="Garantia dos serviços" dica="Impressa nas Condições do orçamento.">
@@ -141,11 +157,15 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
 
         <FormSection title="ISS">
           <FormGrid cols={3}>
-            <FormField label="Alíquota de ISS sobre serviços (%)" name="issAliquota" formato="valor" hint="Vale para os orçamentos criados a partir de agora." dica={DICA_ISS}>
+            <FormField label="Alíquota de ISS sobre serviços (%)" name="issAliquota" formato="valor" dica={DICA_ISS + DICA_ISS_ALEM}>
               <Input id="cfg-iss" inputMode="decimal" value={issTexto} placeholder="0" data-iss-orcamento
                 onChange={(e) => mudou(setIssTexto)(e.target.value.replace(/[^\d.,]/g, ""))} />
             </FormField>
           </FormGrid>
+          <div className="mt-1.5 space-y-1">
+            <AvisoIssAlto valor={issTexto} />
+            <p className="text-xs text-ink-muted" data-iss-alcance>Vale no orçamento novo, na NFS-e ainda não emitida e na retenção, sem alíquota própria no serviço.</p>
+          </div>
         </FormSection>
 
         {/* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */}
@@ -183,7 +203,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
 
         <FormSection title="Pedido do cliente" dica="Para os clientes que só pagam com o pedido deles (marcado na ficha do cliente). A OS que espera o pedido aparece no painel de pendências desde o primeiro dia; o sino avisa depois deste prazo, contado da conclusão da OS (no modo “para executar e faturar”, da aprovação).">
           <FormGrid cols={3}>
-            <FormField label="Avisar no sino depois de (dias)">
+            <FormField label="Avisar no sino depois de (dias)" name="pedidoClienteDiasAlerta">
               <Input type="number" inputMode="numeric" min={1} max={90} value={diasPedido} onChange={(e) => mudou(setDiasPedido)(e.target.value)} data-dias-pedido-cliente />
             </FormField>
           </FormGrid>
@@ -208,7 +228,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
 
         <FormSection title="Orçamento a fazer" dica="OS concluída que pede orçamento (pelo tipo de OS ou pelo técnico no app) gera o aviso para quem faz orçamento. Ele aparece no sino, nas Pendências e por e-mail. Ao vencer o prazo, um novo aviso sai por e-mail.">
           <FormGrid cols={3}>
-            <FormField label="Prazo (dias úteis)" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não contam.">
+            <FormField label="Prazo (dias úteis)" name="orcamentoPendenciaDias" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não contam.">
               <Input type="number" inputMode="numeric" min={1} max={DIAS_PENDENCIA_MAX} value={diasAFazer} onChange={(e) => mudou(setDiasAFazer)(e.target.value)} data-dias-orcamento-a-fazer />
             </FormField>
           </FormGrid>

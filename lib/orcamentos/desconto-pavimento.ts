@@ -6,7 +6,7 @@
  *    nota e a comissão leem: nada muda para elas. Aqui fica guardado só como o desconto foi composto.
  */
 import type { TipoDesconto } from "@prisma/client";
-import { repartir, round2, totalDoItem, valorDesconto, type ItemCalculo } from "@/lib/orcamentos/calculo";
+import { repartir, round2, totalDoItem, valorDesconto, type ItemCalculo, type PartesDosServicos } from "@/lib/orcamentos/calculo";
 import { repartirDesconto, type Desconto, type DescontoPorGrupo } from "@/lib/orcamentos/desconto-unico";
 import { grupoDaLinha, mesmoNome, type DoGrupo } from "@/lib/orcamentos/grupos";
 
@@ -72,13 +72,29 @@ export function repartirPorPavimento(d: DescontosPorPavimento, servicos: readonl
 
 /** O desconto de cada pavimento como o documento mostra, e o da venda à parte */
 export interface DescontosNoDocumento { porPavimento: { pavimento: string; valor: number }[]; geral: number }
+/** O desconto por pavimento gravado, já repartido; null = o orçamento não tem */
+export function descontosGravados(v: unknown, servicos: readonly LinhaComGrupo[], produtos: readonly LinhaComGrupo[]): DescontoRepartido | null {
+  const d = lerDescontosPorPavimento(v), r = d && repartirPorPavimento(d, servicos, produtos);
+  return r?.gravar ? r : null;
+}
+
+/** O desconto dos serviços aberto como foi digitado, para o documento do cliente (calculo › versaoCliente) */
+export function partesDosServicos(r: DescontoRepartido, servicos: readonly LinhaComGrupo[], produtos: readonly LinhaComGrupo[]): PartesDosServicos {
+  const g = r.gravar!, doPavimento = (l: LinhaComGrupo, pavimento: string) => mesmoNome(grupoDaLinha(l).pavimento, pavimento);
+  return {
+    pavimentos: r.partes.map((p, i) => ({
+      valor: p.servicos, tipo: g.pavimentos[i].tipo, percentual: g.pavimentos[i].valor,
+      linhas: servicos.flatMap((l, k) => (doPavimento(l, p.pavimento) ? [k] : [])),
+      produtos: { subtotal: soma(produtos.filter((l) => doPavimento(l, p.pavimento))), desconto: p.produtos },
+    })),
+    geral: { valor: r.geral.servicos, tipo: g.geral.tipo, percentual: g.geral.valor },
+  };
+}
+
 /**
- * O documento do cliente embute o ISS nos preços e no desconto: o que ele mostra (`servicos` e `produtos`, em R$) é
- * repartido na proporção de cada parte, e as partes somam exatamente o desconto que está à vista.
+ * O que o documento mostra: `servicos` são as partes do desconto dos serviços, na ordem dos pavimentos e com o da venda por
+ * último (o documento do cliente embute o ISS); sem elas, as próprias partes. Os produtos não têm imposto embutido.
  */
-export function descontosNoDocumento(r: DescontoRepartido, mostrado: { servicos: number; produtos: number }): DescontosNoDocumento {
-  const dividir = (alvo: number, pesos: number[]) => (alvo > 0 && pesos.some((p) => p > 0) ? repartir(alvo, pesos) : pesos.map(() => 0));
-  const s = dividir(mostrado.servicos, [...r.partes.map((p) => p.servicos), r.geral.servicos]);
-  const p = dividir(mostrado.produtos, [...r.partes.map((x) => x.produtos), r.geral.produtos]);
-  return { porPavimento: r.partes.map((x, i) => ({ pavimento: x.pavimento, valor: round2(s[i] + p[i]) })), geral: round2(s[r.partes.length] + p[r.partes.length]) };
+export function descontosNoDocumento(r: DescontoRepartido, servicos: readonly number[] = [...r.partes.map((p) => p.servicos), r.geral.servicos]): DescontosNoDocumento {
+  return { porPavimento: r.partes.map((x, i) => ({ pavimento: x.pavimento, valor: round2(servicos[i] + x.produtos) })), geral: round2(servicos[r.partes.length] + r.geral.produtos) };
 }

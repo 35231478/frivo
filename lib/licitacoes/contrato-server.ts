@@ -40,3 +40,9 @@ export async function licitacaoParaLigar(u: Quem, licitacaoId: string | null | u
 export async function ligarContratoNaLicitacao(empresaId: string, licitacaoId: string, contratoId: string): Promise<void> {
   await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId, contratoId: null }, data: { contratoId } });
 }
+
+/** De qual licitação o contrato nasceu (a visualização do contrato mostra em Origem). Sem o módulo ou a permissão, null. */
+export async function licitacaoDoContrato(u: Quem, contratoId: string): Promise<{ id: string; numero: string; ataNumero: string | null } | null> {
+  if (!(await podeLicitacao(u, "visualizar"))) return null;
+  return prisma.licitacao.findFirst({ where: { empresaId: u.empresaId, contratoId }, select: { id: true, numero: true, ataNumero: true }, orderBy: { criadoEm: "asc" } });
+}

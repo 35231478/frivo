@@ -83,11 +83,11 @@ export async function pedirCotacoes(empresaId: string, usuarioId: string, pedido
   return prisma.$transaction(async (tx) => {
     await travarPedido(tx, pedidoId);
     const pedido = await pedidoDaEmpresa(empresaId, pedidoId, tx);
-    if (pedidoEncerrado(pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não aceita mais cotação.");
+    if (pedidoEncerrado(pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não aceita mais cotação. Crie outro pedido.");
     const itens = await itensDoPedido(pedidoId, tx);
     if (!itens.length) throw new ErroCotacao(400, "O pedido não tem itens para cotar.");
     const fornecedores = await tx.fornecedor.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, nome: true } });
-    if (fornecedores.length !== ids.length) throw new ErroCotacao(400, "Fornecedor inválido ou inativo.");
+    if (fornecedores.length !== ids.length) throw new ErroCotacao(400, "Fornecedor inválido ou inativo. Escolha outro.");
     const cotacoes = await tx.cotacaoCompra.findMany({ where: { pedidoId }, select: { id: true, fornecedorId: true, situacao: true, respondidaEm: true } });
     const ja = new Set(cotacoes.map((c) => c.fornecedorId));
     const novos = fornecedores.filter((f) => !ja.has(f.id));
@@ -117,7 +117,7 @@ export async function pedirCotacoes(empresaId: string, usuarioId: string, pedido
 /** Grava a resposta (o fornecedor pelo link, sem usuário; ou o comprador digitando, com usuário) */
 async function gravarResposta(tx: Prisma.TransactionClient, cotacao: { id: string; empresaId: string; pedidoId: string; situacao: string; fornecedorNome: string; pedidoStatus: string }, r: RespostaCotacao, usuarioId: string | null) {
   if (!cotacaoAberta(cotacao.situacao, pedidoEncerrado(cotacao.pedidoStatus)))
-    throw new ErroCotacao(409, cotacao.situacao === "ESCOLHIDA" ? "Esta cotação já foi escolhida." : "Esta cotação não recebe mais resposta.");
+    throw new ErroCotacao(409, cotacao.situacao === "ESCOLHIDA" ? "Esta cotação já foi escolhida. Atualize a página." : "Esta cotação não recebe mais resposta.");
   const erro = erroDaResposta(r);
   if (erro) throw new ErroCotacao(400, erro);
   const linhas = await tx.cotacaoCompraPreco.findMany({ where: { cotacaoId: cotacao.id }, select: { id: true, pedidoItemId: true } });
@@ -186,7 +186,7 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
       select: { id: true, situacao: true, respondidaEm: true, frete: true, fornecedorId: true, fornecedor: { select: { nome: true, ativo: true } }, pedido: { select: { status: true, frete: true } }, precos: { select: { pedidoItemId: true, valorUnitario: true, disponivel: true } } },
     });
     if (!c) throw new ErroCotacao(404, "Cotação não encontrada. Atualize a página.");
-    if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: a cotação não pode mais ser escolhida.");
+    if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: a cotação não pode mais ser escolhida. Crie outro pedido.");
     if (!podeEscolherCotacao(c)) throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só uma cotação respondida pode ser escolhida.");
     if (!c.fornecedor.ativo) throw new ErroCotacao(409, "Este fornecedor está inativo.");
     const agora = new Date();

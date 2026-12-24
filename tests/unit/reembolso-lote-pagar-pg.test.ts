@@ -157,7 +157,7 @@ describe.skipIf(!URL_PG)("vários reembolsos pagos de uma vez pelo lote do Conta
     const r = await lote({ acao: "baixar", ids: [grupoAna, grupoBruno, contaEmpresa], data: HOJE, formaPagamento: "PIX", contaBancariaId: "cbBanco" });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(r.json.feitas.map((f: { id: string }) => f.id).sort()).toEqual([grupoAna, grupoBruno].sort());
-    expect(r.json.ignoradas).toEqual([expect.objectContaining({ id: contaEmpresa, motivo: "Esta conta já foi paga." })]);
+    expect(r.json.ignoradas).toEqual([expect.objectContaining({ id: contaEmpresa, motivo: "Esta conta já foi paga. Atualize a página." })]);
     expect(r.json.total).toBe(170.5);
 
     for (const [id, valor] of [[grupoAna, 100.5], [grupoBruno, 70]] as const) {

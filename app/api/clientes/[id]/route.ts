@@ -5,9 +5,9 @@ import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
-import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
+import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco, temEndereco } from "@/lib/clientes/endereco-principal";
 import { erroDeValidacao, erroNoCampo, errosNosCampos } from "@/lib/forms/erros-server";
-import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { faltandoNoCliente, MSG_EXIGIR_ENDERECO, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -136,6 +136,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // CF-01: a edição completa cobra os campos exigidos (o cliente antigo sem o campo é cobrado aqui, ao salvar)
   const recusa = await recusaCamposExigidos(empresaId, parsed.data);
   if (recusa) return recusa;
+  // "Exigir pelo menos um endereço": o endereço principal ou um local ativo do cliente
+  if (!temEndereco(parsed.data)) {
+    const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true } });
+    if (cfg?.clienteExigirUnidade && !(await prisma.unidade.count({ where: { clienteId: id, empresaId, ativo: true } })))
+      return erroNoCampo("endereco", MSG_EXIGIR_ENDERECO);
+  }
 
   const { responsavelTecnicoId, segmento, origem, satisfacao, faturaComAprovacao, ...resto } = parsed.data;
   // Tabela de preço e responsável técnico precisam ser da mesma empresa; tabela NOVA precisa estar
