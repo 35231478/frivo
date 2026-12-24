@@ -186,7 +186,7 @@ export function CampoNumero({ valor, onValor, casas, className, ...props }: {
         onValor(lerNumeroBR(t));
       }}
       className={cn(
-        "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-2 py-1.5 sm:py-0.5",
+        "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-1 sm:px-2 py-1.5 sm:py-0.5",
         "focus:outline-none focus:border-acento focus:bg-white focus:ring-2 focus:ring-acento/15 tabular-nums",
         className,
       )}
@@ -307,8 +307,8 @@ function NomeDoItem({ valor, onChange, className, ...props }: { valor: string; o
 }
 
 // Desktop: Descrição (com a observação embaixo) | Qtd | Unitário | Total | (excluir) — linhas compactas, tipo planilha
-// Celular: a quantidade é estreita e o total ganha o espaço (com três iguais, "15.000,00" saía cortado)
-const COLUNAS = "grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
+// Celular: a quantidade é estreita, e o unitário e o total dividem o resto: a 390, "128.450,90" cabe inteiro nos dois
+const COLUNAS = "grid grid-cols-[3.75rem_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
 export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
@@ -675,7 +675,6 @@ function BuscaCatalogo({
               e.preventDefault();
               const primeiro = q ? filtrados[0] : undefined;
               if (primeiro) { onSelect(primeiro); setQuery(""); setAberto(false); }
-              else if (livre) usarLivre();
             } else if (e.key === "Escape") setAberto(false);
           }}
           placeholder={placeholder}

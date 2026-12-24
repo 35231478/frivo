@@ -113,7 +113,7 @@ describe("a marca da importação sai da linha do item", () => {
     }));
     expect(html).not.toContain("Cód. Field");
     expect(html).not.toContain("data-descricao-cadastrada");
-    expect(html).toContain('value="Mangueira para dreno"');
+    expect(html).toMatch(/<textarea[^>]*>Mangueira para dreno<\/textarea>/);
     const { TextoItemDocumento } = await import("@/components/orcamento/orcamento-documento");
     const doc = renderToStaticMarkup(createElement(TextoItemDocumento, { item: { descricao: `Mangueira para dreno — ${MARCA}`, produtoId: "p1", produto: { nome: "Mangueira para dreno" } } as any }));
     expect(doc).not.toContain("Cód. Field");

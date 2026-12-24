@@ -88,11 +88,11 @@ describe("item que não está no cadastro", () => {
     expect(livre()).toBeNull();
   });
 
-  it("Enter sem nenhum item achado usa o texto; com item achado, escolhe o item", async () => {
+  it("Enter sem nenhum item achado não escolhe nada (varredura 16/12); com item achado, escolhe o item", async () => {
     await montar();
     await digitar(busca(), "Calço de borracha"); await enter();
     await digitar(busca(), "Limpe"); await enter();
-    expect(nomes().map((n) => n.value)).toEqual(["Calço de borracha", "Limpeza de split"]);
+    expect(nomes().map((n) => n.value)).toEqual(["Limpeza de split"]);
   });
 });
 
