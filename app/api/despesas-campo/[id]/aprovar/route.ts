@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
 import { PERMISSOES_APROVAR_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { pode } from "@/lib/permissoes";
 import { aprovarDespesa, soEscritorio } from "@/lib/execucao/despesas";
@@ -15,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
  * Quem lança contas a pagar (Financeiro › Fluxo de caixa) ou quem tem "Aprovar despesas de campo".
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao(PERMISSOES_APROVAR_DESPESAS);
+  const guard = await exigirDespesasCampo(PERMISSOES_APROVAR_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

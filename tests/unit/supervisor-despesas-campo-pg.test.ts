@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { PRESETS, moduloDaRota, permissoesTotais } from "@/lib/permissoes";
 import { DESTINO_NO_CADASTRO, podeAprovarDespesasCampo, podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
-import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { TIPOS_PUSH } from "@/lib/push/tipos";
 import { abasVisiveis } from "@/lib/os/abas";
@@ -56,9 +55,6 @@ describe("quem vê e quem aprova", () => {
     expect(abasVisiveis({ verFinanceiro: false, verDespesas: true, temFinanceiro: true })).toContain("despesas");
     expect(abasVisiveis({ verFinanceiro: false, verDespesas: true, temFinanceiro: true })).not.toContain("cobranca");
     expect(abasVisiveis({ verFinanceiro: false, temFinanceiro: true })).not.toContain("despesas");
-    // Aprovar gera conta a pagar: a permissão é do módulo Financeiro
-    expect(permissaoDeModuloDesligado(new Set(["financeiro"]) as any, "equipes", "aprovarDespesas")).toBe(true);
-    expect(permissaoDeModuloDesligado(new Set(["financeiro"]) as any, "equipes", "gerenciar")).toBe(false);
   });
 });
 
@@ -116,6 +112,23 @@ describe.skipIf(!URL_PG)("rotas das despesas de campo como Supervisor (PostgreSQ
     entrar(ANTIGO);
     for (const [rota, metodo, params, corpo] of [["despesas-campo", "GET", {}], ["despesas-campo/[id]/aprovar", "POST", { id: p }, {}], ["despesas-campo/[id]/recusar", "POST", { id: p }, { motivo: "Teste" }]] as const)
       expect([rota, (await chamar(rota, metodo, params as Record<string, string>, corpo)).status]).toEqual([rota, 403]);
+  });
+
+  it("com o módulo Financeiro desligado, as sete rotas recusam e nada muda; religado, volta", async () => {
+    entrar(SUP);
+    const p = await nova();
+    const rotas: [string, string, Record<string, string>, unknown?][] = [
+      ["despesas-campo", "GET", {}], ["ordens/[id]/despesas-campo", "GET", { id: "os" }], ["despesas-campo/[id]/foto", "GET", { id: p }], ["despesas-campo/[id]/previa", "GET", { id: p }],
+      ["despesas-campo/[id]/aprovar", "POST", { id: p }, {}], ["despesas-campo/[id]/recusar", "POST", { id: p }, { motivo: "Teste" }], ["despesas-campo/lote", "POST", {}, { ids: [p], acao: "recusar", motivo: "Teste" }],
+    ];
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "financeiro", ativo: false } });
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    esquecerModulos("e1");
+    for (const [rota, metodo, params, corpo] of rotas) { const r = await chamar(rota, metodo, params, corpo); expect([rota, r.status, r.json.modulo]).toEqual([rota, 403, "financeiro"]); }
+    expect(await situacao(p)).toBe("PENDENTE");
+    await prisma.empresaModulo.updateMany({ where: { empresaId: "e1" }, data: { ativo: true } });
+    esquecerModulos("e1");
+    expect((await chamar("despesas-campo", "GET")).status).toBe(200);
   });
 
   it("o SQL opcional liga a permissão só no Supervisor que gerencia a equipe e não tem a chave; rodar de novo não muda nada", async () => {

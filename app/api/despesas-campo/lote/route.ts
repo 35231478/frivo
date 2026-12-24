@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
 import { PERMISSOES_APROVAR_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { aprovarDespesa, recusarDespesa, soEscritorio } from "@/lib/execucao/despesas";
 import { decidirEmMassa } from "@/lib/reembolso/lote-server";
@@ -17,7 +17,7 @@ const schema = z.object({
  * mesma da tela (o reembolso vai para o grupo do colaborador). Quem lança contas a pagar (Financeiro › Fluxo de caixa) ou quem tem "Aprovar despesas de campo".
  */
 export async function POST(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao(PERMISSOES_APROVAR_DESPESAS);
+  const guard = await exigirDespesasCampo(PERMISSOES_APROVAR_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

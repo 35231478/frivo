@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
 import { PERMISSOES_VER_DESPESAS, destinoVisivel } from "@/lib/despesas-campo/acesso";
 import { contarExcluidas, despesasExcluidas, paginaDespesas, soEscritorio } from "@/lib/execucao/despesas";
 import { filtrosDespesasDaUrl } from "@/lib/execucao/despesas-filtros";
@@ -14,7 +14,7 @@ const SEM_CACHE = { headers: { "Cache-Control": "private, no-store" } };
  * Sem foto (a foto vem por rota própria).
  */
 export async function GET(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao(PERMISSOES_VER_DESPESAS);
+  const guard = await exigirDespesasCampo(PERMISSOES_VER_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

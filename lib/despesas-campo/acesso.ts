@@ -2,7 +2,8 @@ import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 
 /**
  * Quem VÊ as despesas de campo do escritório (a lista, o detalhe e o cupom): quem vê o financeiro ou quem tem "Equipes ›
- * Aprovar despesas de campo" (o encarregado, sem o resto do financeiro). As duas portas são do módulo Financeiro.
+ * Aprovar despesas de campo" (o encarregado, sem o resto do financeiro). Com o módulo
+ * Financeiro desligado, as rotas recusam as duas portas (lib/permissoes-server › exigirDespesasCampo).
  */
 export const PERMISSOES_VER_DESPESAS: [string, Acao][] = [["financeiro", "visualizar"], ["equipes", "aprovarDespesas"]];
 /**

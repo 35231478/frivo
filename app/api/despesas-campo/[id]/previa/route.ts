@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
 import { PERMISSOES_APROVAR_DESPESAS, destinoVisivel } from "@/lib/despesas-campo/acesso";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -17,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
  *    cartões ativos para escolher quem pagou (a sugerida já marcada) e os centros de custo da conta já paga.
  */
 export async function GET(_req: Request, { params }: Params) {
-  const guard = await exigirAlgumaPermissao(PERMISSOES_APROVAR_DESPESAS);
+  const guard = await exigirDespesasCampo(PERMISSOES_APROVAR_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;
