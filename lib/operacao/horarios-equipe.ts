@@ -15,7 +15,7 @@ export interface PessoaDaEquipe {
 }
 export interface HorarioDaPessoa {
   id: string; nome: string;
-  /** "Jornada 08:00 às 18:00", "Escala 12x36", "Férias", "Não trabalha neste dia"; null = sem jornada no cadastro */
+  /** "Jornada 07:00 às 16:00", "Escala 12x36", "Férias", "Não trabalha neste dia"; null = sem jornada no cadastro */
   jornada: string | null;
   /** A hora do primeiro sinal do dia ("08:12") */
   comecou: string | null;

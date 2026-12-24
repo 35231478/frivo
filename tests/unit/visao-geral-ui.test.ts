@@ -141,7 +141,9 @@ describe("Operação do dia (Painel operacional)", () => {
     expect(txt(grupo)).toContain("+1");
     expect(grupo.querySelectorAll("[data-atividade-painel]")).toHaveLength(4);
     expect(href('[data-atividade-painel="1"]')).toBe("/ordens/os-1");
-    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Preventiva Cliente 1 · OS-1 Concluída");
+    // 24/12: no celular a linha diz quem executa (no computador, lg:hidden: fica como era)
+    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Preventiva Cliente 1 · OS-1 Lucas Pereira Concluída");
+    expect($('[data-atividade-painel="1"] [data-quem-executa]')!.className).toContain("lg:hidden");
     expect($('[data-link-secao="operacao"]')).toBeNull();
     expect(txt(caixa)).not.toContain("R$");
   });
