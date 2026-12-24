@@ -14,7 +14,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { proximoNumero, reservarNumeros } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
@@ -33,6 +33,7 @@ import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
 import { carregarContextoReceitas, gravarReceita, prepararReceitas, type PreparoReceitas } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa, prepararDespesas, type PreparoDespesas } from "@/lib/importacao/despesas-server";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { BANCOS } from "@/lib/financeiro/bancos";
@@ -165,7 +166,13 @@ export async function carregarContexto(
       break;
     }
     case "fornecedores": {
-      const fs = await prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true } });
+      const [fs, cs] = await Promise.all([
+        prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true } }),
+        prisma.cliente.findMany({ where: { empresaId, cpfCnpj: { not: null }, fornecedor: null }, select: { id: true, nome: true, cpfCnpj: true } }),
+      ]);
+      // O cliente de mesmo documento que ainda não é fornecedor: a linha se liga a ele, sem virar um segundo cadastro
+      mapas.clientesPorDoc = new Map(cs.map((c) => [String(c.cpfCnpj).replace(/\D/g, ""), c.id]));
+      mapas.nomesPorCliente = new Map(cs.map((c) => [c.id, c.nome]));
       porId(fs);
       for (const f of fs) if (f.documento) existentes.set(`doc:${f.documento}`, f.id);
       porNome(fs);
@@ -566,7 +573,10 @@ async function gravarCliente(tx: Tx, l: LinhaAnalisada, dados: Record<string, un
   /** O cliente recém-criado não tem unidade: não precisa contar nem reler */
   let novo: Record<string, unknown> | null = null;
   if (l.status === "criar") {
-    const c = await tx.cliente.create({ data: { ...(dados as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    const { jaFornecedor, ...resto } = dados;
+    const c = await tx.cliente.create({ data: { ...(resto as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    // "Cliente e fornecedor" de quem já era fornecedor: um cadastro só, com as duas etiquetas, como na tela
+    if (jaFornecedor) await aplicarPerfilFornecedor(empresaId, c, true, tx);
     clienteId = c.id; resultado = "criado"; novo = c as unknown as Record<string, unknown>;
   } else {
     await atualizar(tx.cliente as unknown as Delegate, { id: l.existenteId, empresaId }, dados);
@@ -874,11 +884,14 @@ async function gravarLinha(tx: Tx, entidade: EntidadeImportacao, l: LinhaAnalisa
   if (l.status === "criar") {
     // O código já foi reservado para a linha (gravarImportacao); o schema do produto não aceita código
     const { codigo, ...semCodigo } = dados;
+    // O formulário curto do fornecedor não tem o endereço, os dados fiscais nem o cliente ligado: entram depois do schema dele
+    const fiscais: Record<string, unknown> = {};
+    if (entidade === "fornecedores") for (const c of [...CAMPOS_FISCAIS_FORNECEDOR, "clienteId"]) { if (semCodigo[c] !== undefined) fiscais[c] = semCodigo[c]; delete semCodigo[c]; }
     const cad = CADASTROS[entidade as "fornecedores" | "servicos" | "produtos"];
     const base = cad.schemaCriar.parse(semCodigo) as Record<string, unknown>;
     // Campo estruturado (ex.: materiais padrão do serviço, E3.2) não vem da planilha: o padrão do schema (lista vazia) fica de fora da gravação
     for (const c of cad.campos) if (c.tipo === "estruturado") delete base[c.key];
-    const novo = await tabela(entidade, tx).create({ data: { ...base, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
+    const novo = await tabela(entidade, tx).create({ data: { ...base, ...fiscais, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
     return { r: "criado", id: novo.id };
   }
   // Casou pelo nome: o nome é a chave — "gas r410a" na planilha não renomeia o "Gás R410A" do cadastro
