@@ -11,6 +11,7 @@
  * (tests/unit/mes-fechado-cobertura.test.ts).
  */
 import type { Prisma } from "@prisma/client";
+import { RECUPERACAO_POSTERIOR } from "@/lib/financeiro/perda-estorno";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { diaDaDespesa, diaDaReceita } from "@/lib/financeiro/competencia";
@@ -111,7 +112,7 @@ const dosEncargos = (e: ParteEncargo[]) => e.map((p) => `${p.operacao}:${cent(p.
 
 const COBRANCA = {
   id: true, lancamentoId: true, status: true, valor: true, valorRecebido: true, excluidaEm: true, perdaEm: true, valorPerda: true, competenciaRenegociacao: true,
-  recebimentos: { where: { estornadoEm: null }, select: { id: true, data: true, origem: true, jurosMulta: true, multa: true, desconto: true, tarifa: true } },
+  recebimentos: { where: { estornadoEm: null }, select: { id: true, data: true, origem: true, valor: true, jurosMulta: true, multa: true, desconto: true, tarifa: true } },
 } as const;
 
 /** `dia`: a competência de quem não tem data própria (conta pelo vencimento) */
@@ -151,7 +152,11 @@ async function fotoDoReceber(tx: Db, empresaId: string, ids: readonly string[], 
       if (renegociacao) deRenegociacao.push({ id: x.id, lancamentoId: x.lancamentoId, valor: String(saldo(x)) });
     }
     for (const x of cobrancas) {
-      if (x.status === "PERDA" && x.perdaEm && cent(x.valorPerda)) foto.set(`p:${x.id}`, { mes: chaveDiaBR(x.perdaEm).slice(0, 7), valor: String(cent(x.valorPerda)) });
+      // A perda inteira no mês dela; o que foi recuperado depois do fechamento, no mês do recebimento (perdas-dre-server)
+      const recuperado = x.perdaEm ? x.recebimentos.filter((r) => r.origem === RECUPERACAO_POSTERIOR) : [];
+      const perdido = recuperado.reduce((s, r) => s + cent(r.valor), x.status === "PERDA" ? cent(x.valorPerda) : 0);
+      if (x.perdaEm && perdido) foto.set(`p:${x.id}`, { mes: chaveDiaBR(x.perdaEm).slice(0, 7), valor: String(perdido) });
+      for (const r of recuperado) foto.set(`v:${r.id}`, { mes: chaveDiaCivil(r.data).slice(0, 7), valor: String(cent(r.valor)) });
       for (const r of x.recebimentos) {
         const encargos = dosEncargos(encargosDoRecebimento(r));
         // O que o banco avisou que recebeu sempre entra: o dinheiro já está na conta

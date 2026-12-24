@@ -60,7 +60,7 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoNaoRenegociar, motivoTextoDesfazer } from "@/lib/financeiro/renegociacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
-  ORIGEM_RECEBIMENTO, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
+  ORIGEM_RECEBIMENTO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
 } from "@/lib/financeiro/perda-estorno";
 import {
   descricaoParaCobranca, motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
@@ -1154,7 +1154,8 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
     if (bloqueio) { setConciliado(bloqueio); return; }
     if (e) { setErro(e); return; }
     const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
-    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} O valor volta a faltar.`, "sucesso");
+    const falta = lista?.find((r) => r.id === escolhido)?.origem === RECUPERACAO_POSTERIOR ? "O valor volta para a perda." : "O valor volta a faltar.";
+    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} ${falta}`, "sucesso");
     onPronto();
   }
   const linha = (id: string, rotulo: string, detalhe: string, valor: number, bloqueio: string | null) => (

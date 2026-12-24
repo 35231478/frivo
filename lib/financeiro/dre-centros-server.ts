@@ -60,7 +60,7 @@ export async function dividirPelosRateios(empresaId: string, itens: readonly Mov
 }
 
 const origemDaPerda = (p: PerdaDaConta): OrigemLancamento => ({
-  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `Perda: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
+  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `${p.recuperada ? "Perda recuperada" : "Perda"}: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
 });
 
 /** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
