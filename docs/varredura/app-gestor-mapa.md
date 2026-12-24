@@ -444,5 +444,11 @@ Toques de cada tarefa e comparação com o Conta Azul: `docs/app-gestor/um-dia-d
 | Pendências a mais um toque | sino | abre em Pendências sem notificação nova | corrigido |
 | Conta por foto só no menu Mais | ⊕ do topo | mesma ação no ⊕ | corrigido |
 | Toque menor que 44 px | peças comuns do escritório | regra única abaixo de 1024 px | corrigido |
+| Botões do topo em três linhas | Contas a receber, Contas a pagar | título, três pontos e Nova numa linha | corrigido |
+| Até oito botões empilhados | Pedido de compra | um botão principal e três pontos | corrigido |
+| Menos separado do valor e dois botões empilhados | Contas financeiras | o saldo não quebra; Nova e três pontos | corrigido |
+| Topo da conta com uma tela de altura | Conta financeira, Conciliação | Conta e Ações na mesma linha, saldos em duas colunas, lote só com algo marcado | corrigido |
+| Quatro linhas antes do primeiro número | todos os relatórios | título e três pontos | corrigido |
+| Tabela aberta em janeiro | DRE | abre no mês de hoje | corrigido |
 
-Prints em 390: `docs/prints/app-gestor-celular/60-` a `63-`.
+Prints em 390: `docs/prints/app-gestor-celular/60-` a `66-`.
