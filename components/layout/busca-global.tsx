@@ -174,8 +174,13 @@ export function BuscaGlobal() {
                           className={cn("flex items-center gap-2 px-4 py-2.5 md:py-2 min-w-0", i === destaque ? "bg-primary-50" : "hover:bg-surface-alt")}
                           data-busca-global-item={item.id}
                         >
-                          <span className="truncate text-ink"><Destacar texto={item.rotulo} termo={termo} /></span>
-                          {item.detalhe && <span className="ml-auto pl-2 text-xs text-ink-subtle truncate shrink-0 max-w-[45%]">{item.detalhe}</span>}
+                          {/* Com a situação à direita (OS e contas a receber), de quem é vai na linha de baixo */}
+                          <span className={cn("truncate text-ink", item.nota && "flex-1 min-w-0")}>
+                            <Destacar texto={item.rotulo} termo={termo} />
+                            {item.nota && item.detalhe && <span className="block text-xs text-ink-subtle truncate">{item.detalhe}</span>}
+                          </span>
+                          {!item.nota && item.detalhe && <span className="ml-auto pl-2 text-xs text-ink-subtle truncate shrink-0 max-w-[45%]">{item.detalhe}</span>}
+                          {item.nota && <span className="ml-auto pl-2 text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0" data-busca-global-nota>{item.nota}</span>}
                         </Link>
                       );
                     })}

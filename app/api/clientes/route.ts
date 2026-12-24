@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
           // o seletor mostra o fantasia: buscar por ele também precisa achar
           { nomeFantasia: { contains: busca, mode: "insensitive" } },
           { cpfCnpj: { contains: busca } }, ...variantesDocumento(busca).map((d) => ({ cpfCnpj: { contains: d } })),
-          ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca)),
+          ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca, { telefone: listaBasica })),
         ],
       }),
     },
