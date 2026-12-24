@@ -3,10 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, FileText,
-  Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2,
-} from "lucide-react";
+import { AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
 import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
 import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -148,7 +145,6 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       {/* Impressão: folha deitada, as colunas da tela cabem; janela aberta não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="p-2 bg-surface-alt rounded-lg print:hidden"><FileText className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}

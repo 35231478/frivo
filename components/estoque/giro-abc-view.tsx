@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -41,7 +40,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-giro-abc>
-      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
+      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />

@@ -12,10 +12,7 @@
  */
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText, Eye, Mail, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -111,7 +108,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   return (
     <div className="space-y-3" data-nfe-central>
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de produto</h1>
         <Dica texto="NF-e de venda, remessa e devolução emitidas pelo PlugNotas a partir dos orçamentos aprovados e das receitas. Nesta fase, só homologação (sem valor fiscal)." rotulo="Notas fiscais de produto" lado="direita" />
         {podeEnviar && <div className="ml-auto"><NovaNfe aberto={resumo.aberto.q} onVenda={() => navegar({ situacao: "aberto" })} /></div>}

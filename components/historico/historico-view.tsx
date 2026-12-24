@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, History } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { USUARIO_FRIVO, type LinhaHistorico } from "@/lib/financeiro/historico";
@@ -143,7 +143,6 @@ export function HistoricoView(p: HistoricoViewProps) {
     <div className="space-y-3" data-historico={p.chave}>
       {p.voltar && <Link href={p.voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Configurações</Link>}
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><History className="w-5 h-5 text-ink-muted" aria-hidden /></div>
         <h1 className="page-title">Histórico</h1>
         {p.acoes && <div className="ml-auto">{p.acoes}</div>}
       </div>

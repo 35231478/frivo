@@ -26,10 +26,13 @@ export function textoDoUso(u?: Uso): string {
  * Centros de custo no desenho do Conta Azul: Código, Nome e Situação, os três blocos de situação colados na tabela,
  * "Ações ▾" na linha e o cadastro em tela cheia. Nome único na empresa; em uso, inativa em vez de excluir.
  */
-export function CentrosCustoTela() {
+export function CentrosCustoTela({ noTopo }: {
+  /** Os botões na linha do título da página; em Configurações, na barra da lista */
+  noTopo?: boolean;
+} = {}) {
   return (
     <CadastroPadrao
-      entidade="centros-custo" padraoCa grupos={{ "Informações gerais": InformacoesGerais }}
+      entidade="centros-custo" padraoCa botoesNoTopo={noTopo} grupos={{ "Informações gerais": InformacoesGerais }}
       celula={(col, c) => {
         if (col === "uso") return textoDoUso(c.uso);
         if (col === "codigo") return c.codigo ? <span className="tabular-nums">{c.codigo}</span> : <span className="text-ink-subtle max-sm:hidden">—</span>;

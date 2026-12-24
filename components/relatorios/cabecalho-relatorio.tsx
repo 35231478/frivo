@@ -21,7 +21,8 @@ import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
   id: string;
-  icone: ReactNode; titulo: string;
+  /** Só nos relatórios do operacional; no financeiro o título vem sozinho, como no Conta Azul */
+  icone?: ReactNode; titulo: string;
   /** Uma linha curta embaixo do título (menos de 110 caracteres) */
   sub?: ReactNode;
   /** O texto da ⓘ do título */
@@ -45,7 +46,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   return (
     <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
       <div className="flex items-start gap-3 min-w-0">
-        <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>
+        {icone && <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>}
         <div className="min-w-0">
           <TituloComEstrela id={id} nome={titulo} salvar={!semSalvar}>
             <h1 className="page-title flex items-center gap-2">{titulo}{ajuda && <Dica texto={ajuda} />}</h1>

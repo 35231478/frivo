@@ -2,7 +2,6 @@
 
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import Link from "next/link";
-import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { CLASSE_ETAPA, ETAPAS_CICLO, LABELS_ETAPA, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
@@ -46,7 +45,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-orcamentos>
-      <CabecalhoRelatorio id="situacao-orcamentos" icone={<ClipboardCheck className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
+      <CabecalhoRelatorio id="situacao-orcamentos" titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-orcamentos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />

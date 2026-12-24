@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronDown, PieChart, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronDown, PieChart } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloMes, type PeriodoTela } from "@/lib/periodo";
@@ -86,7 +86,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="fluxo-diario" icone={<TrendingUp className="w-5 h-5 text-ink-muted" />} titulo="Fluxo de caixa diário"
+      <CabecalhoRelatorio id="fluxo-diario" titulo="Fluxo de caixa diário"
         acoes={(
           <>
         <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}

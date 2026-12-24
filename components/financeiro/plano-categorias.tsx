@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AcoesDaPagina } from "@/components/ui/acoes-da-pagina";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
@@ -61,7 +62,11 @@ const textoUso = (u?: UsoCategoria) => (u && partesDoUso(u).join(" · ")) || "Se
  * embaixo, coladas na tabela, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
  * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
-export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean } = {}) {
+export function PlanoCategorias({ abrirPadrao = false, noTopo }: {
+  abrirPadrao?: boolean;
+  /** Os botões na linha do título da página (components/ui/acoes-da-pagina); em Configurações, na barra da lista */
+  noTopo?: boolean;
+} = {}) {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
   // As categorias já usadas: o Excluir pede a nova categoria
@@ -160,7 +165,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
           <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
         </div>
-        <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
+        <AcoesDaPagina noTopo={noTopo}>
           <BaixarPlanilha entidade="categorias-financeiras" className="flex-1 sm:flex-none" />
           {podeCriar && <ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} className="flex-1 sm:flex-none" />}
           <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="flex-1 sm:flex-none" data-configurar-padrao>
@@ -178,7 +183,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               )}
             </MenuAcoes>
           )}
-        </div>
+        </AcoesDaPagina>
       </div>
 
       {/* Receita / Despesa / A classificar: em blocos da mesma largura, colados na tabela */}
