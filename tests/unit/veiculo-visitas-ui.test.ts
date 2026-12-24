@@ -32,7 +32,7 @@ const montar = async (extra: object = {}) => {
 };
 
 it("três toques: abrir, conferir e confirmar; as de hoje e o veículo livre já vêm; o status muda junto", async () => {
-  const marcou = await montar();
+  const trocou = vi.fn(), marcou = await montar({ onTrocou: trocou });
   expect($("[data-visitas-do-veiculo]")!.textContent).toContain("2 visitas com este veículo a partir de hoje (1 hoje)");
   act(() => $("[data-passar-visitas]")!.click());
   expect($("[data-novo-veiculo]")!.textContent).toContain("CCC3C33 — Fiat Fiorino (livre)");
@@ -41,6 +41,7 @@ it("três toques: abrir, conferir e confirmar; as de hoje e o veículo livre já
   await esperar();
   expect(posts).toEqual([{ para: "v3", ids: ["a"], manutencao: true }]);
   expect(marcou).toHaveBeenCalled();
+  expect(trocou).toHaveBeenCalledTimes(1);
   expect($("[data-visitas-do-veiculo]")).toBeNull();
 });
 
