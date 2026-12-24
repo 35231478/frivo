@@ -78,7 +78,7 @@ describe("o aviso no Concluir", () => {
     const caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root!.render(createElement(ModalConcluir, { x, onFechar() {}, onConcluir })); });
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    expect(document.querySelector("[data-camaras-fora]")?.textContent).toBe("Câmara de congelados: temperatura alta, -8 °C (esperado -22 a -18 °C)");
+    expect(document.querySelector("[data-camaras-fora]")?.textContent?.replace(/\u00a0/g, " ")).toBe("Câmara de congelados: temperatura alta, -8 °C (esperado -22 a -18 °C)");
     await act(async () => { (document.querySelector("[data-confirmar-conclusao]") as HTMLElement).click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(onConcluir).toHaveBeenCalledOnce();

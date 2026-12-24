@@ -1344,7 +1344,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {/* Câmara fria: a temperatura ficou fora da faixa do cadastro (só avisa; não trava nada) */}
           {camaras.length > 0 && (
             <ul className="rounded-card border-2 border-atencao bg-atencao-claro px-3 py-2 space-y-1 text-sm font-semibold text-atencao-texto" data-camaras-fora={camaras.length}>
-              {camaras.map((c) => <li key={c.id}>{c.texto}</li>)}
+              {/* O número não se separa da unidade na quebra da linha */}
+              {camaras.map((c) => <li key={c.id}>{c.texto.replace(/ °/g, "\u00a0°")}</li>)}
             </ul>
           )}
           {justificado && (
