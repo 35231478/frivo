@@ -53,6 +53,18 @@
       "schedule": "31 12 * * 1-6"
     },
     {
+      "path": "/api/cron/emails-devolvidos",
+      "schedule": "41 13 * * 1-6"
+    },
+    {
+      "path": "/api/cron/emails-devolvidos",
+      "schedule": "41 17 * * 1-6"
+    },
+    {
+      "path": "/api/cron/emails-devolvidos",
+      "schedule": "41 21 * * 1-6"
+    },
+    {
       "path": "/api/cron/municipios",
       "schedule": "29 11 * * *"
     },

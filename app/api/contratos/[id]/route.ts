@@ -11,6 +11,8 @@ import { versaoDoContrato } from "@/lib/contratos/versao-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
+import { CAMPOS_PUBLICO, contratoPublicoSchema } from "@/lib/contratos/publico";
+import { ErroContratoPublico, publicoParaGravar, type ContratoPublicoGravar } from "@/lib/contratos/publico-server";
 import { contratoSchema } from "@/lib/validations";
 import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
 import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
@@ -69,6 +71,13 @@ async function editar(req: NextRequest, { params }: Params) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+
+  // Contrato público: vai à parte; sem ele (contrato particular, tela antiga, integração), o gravado fica como está
+  const publico = body?.publico ? contratoPublicoSchema.safeParse(body.publico) : null;
+  if (publico && !publico.success) return erroDeValidacao(publico.error);
+  let publicoGravar: Partial<ContratoPublicoGravar> = {};
+  try { if (publico?.data) publicoGravar = await publicoParaGravar(empresaId, existente.clienteId, publico.data); }
+  catch (e) { if (e instanceof ErroContratoPublico) return erroNoCampo(e.campo, e.message, 400); throw e; }
 
   if (parsed.data.numero !== existente.numero) {
     const dup = await prisma.contrato.findUnique({
@@ -174,6 +183,7 @@ async function editar(req: NextRequest, { params }: Params) {
       data: {
         // CT-08: renovação automática e alertas por contrato não existem; o gravado nessas colunas fica como está
         ...semCamposSemRotina(resto),
+        ...publicoGravar,
         ...repeticao,
         dataInicio: new Date(dataInicio),
         dataFim: dataFim ? new Date(dataFim) : null,
@@ -206,11 +216,18 @@ async function editar(req: NextRequest, { params }: Params) {
     const comRotulo = <T extends Repeticao>(x: T) => ({ ...x, periodicidade: rotuloPeriodicidade(x) });
     const alteracoes = diferencas([
       { key: "dataInicio", label: "Data de início", formato: "data" }, { key: "dataFim", label: "Data de término", formato: "data" },
-      { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" },
+      { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" }, ...CAMPOS_PUBLICO,
     ], comRotulo(existente), comRotulo(c));
     if (existente.clienteId !== c.clienteId) {
       const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
       alteracoes.push(`Cliente: ${nomes.get(existente.clienteId) ?? "—"} → ${nomes.get(c.clienteId) ?? "—"}`);
+    }
+    // O fiscal e o gestor do contrato público, pelo nome
+    const pessoas = ([["Fiscal", existente.fiscalContatoId, c.fiscalContatoId], ["Gestor", existente.gestorContatoId, c.gestorContatoId]] as const).filter(([, a, d]) => a !== d);
+    if (pessoas.length) {
+      const ids = pessoas.flatMap(([, a, d]) => [a, d]).filter((x): x is string => !!x);
+      const nomes = new Map((await tx.contatoCliente.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
+      alteracoes.push(...pessoas.map(([rotulo, a, d]) => `${rotulo}: ${a ? nomes.get(a) ?? "—" : "—"} → ${d ? nomes.get(d) ?? "—" : "—"}`));
     }
     // O local que saiu e o que entrou, pelo nome: é a pergunta de quem abre o contrato meses depois
     const antesLocais = existente.unidades.map((x) => x.unidadeId);

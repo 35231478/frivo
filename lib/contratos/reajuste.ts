@@ -33,6 +33,8 @@ export type ContratoReajuste = {
   reajusteIndice: string | null;
   reajustePercentual: unknown;
   reajusteMesAniversario: number | null;
+  /** Contrato público: a data da proposta ou do orçamento. Com ela, os 12 meses contam dela, não do início */
+  reajusteDataBase?: Date | string | null;
   reajusteNotificar?: boolean | null;
   reajusteNotificarDias?: number | null;
   reajusteAdiadoAte?: Date | string | null;
@@ -88,19 +90,22 @@ export type SugestaoReajuste = {
 
 const indice = (c: Competencia) => c.ano * 12 + (c.mes - 1);
 
-function inicioDe(c: Pick<ContratoReajuste, "dataInicio">): Competencia {
-  const k = chaveDiaCivil(c.dataInicio);
+type ContaDoAniversario = Pick<ContratoReajuste, "reajusteMesAniversario" | "dataInicio" | "reajusteDataBase">;
+
+/** De onde contam os 12 meses: a data-base; sem ela, o início */
+function inicioDe(c: Pick<ContratoReajuste, "dataInicio" | "reajusteDataBase">): Competencia {
+  const k = chaveDiaCivil(c.reajusteDataBase || c.dataInicio);
   return { ano: Number(k.slice(0, 4)), mes: Number(k.slice(5, 7)) };
 }
 
-/** O mês de aniversário: o do contrato; sem ele, o mês do início */
-export function mesAniversarioDe(c: Pick<ContratoReajuste, "reajusteMesAniversario" | "dataInicio">): number {
-  const m = c.reajusteMesAniversario;
+/** O mês de aniversário: o da data-base; sem ela, o do contrato; sem ele, o mês do início */
+export function mesAniversarioDe(c: ContaDoAniversario): number {
+  const m = c.reajusteDataBase ? null : c.reajusteMesAniversario;
   return m && m >= 1 && m <= 12 ? m : inicioDe(c).mes;
 }
 
-/** O 1º aniversário com pelo menos 12 meses de contrato */
-export function primeiroAniversario(c: Pick<ContratoReajuste, "reajusteMesAniversario" | "dataInicio">): Competencia {
+/** O 1º aniversário com pelo menos 12 meses de contrato (ou da data-base) */
+export function primeiroAniversario(c: ContaDoAniversario): Competencia {
   const ini = inicioDe(c);
   const mes = mesAniversarioDe(c);
   let ano = ini.ano;
@@ -109,7 +114,7 @@ export function primeiroAniversario(c: Pick<ContratoReajuste, "reajusteMesAniver
 }
 
 /** O aniversário mais recente que já chegou (mês de hoje incluído), ou null se o 1º ainda não chegou */
-export function aniversarioDevido(c: Pick<ContratoReajuste, "reajusteMesAniversario" | "dataInicio">, hoje: Competencia): Competencia | null {
+export function aniversarioDevido(c: ContaDoAniversario, hoje: Competencia): Competencia | null {
   const primeiro = primeiroAniversario(c);
   if (indice(hoje) < indice(primeiro)) return null;
   const mes = primeiro.mes;
@@ -117,7 +122,7 @@ export function aniversarioDevido(c: Pick<ContratoReajuste, "reajusteMesAniversa
 }
 
 /** O próximo aniversário depois do mês de hoje */
-export function proximoAniversario(c: Pick<ContratoReajuste, "reajusteMesAniversario" | "dataInicio">, hoje: Competencia): Competencia {
+export function proximoAniversario(c: ContaDoAniversario, hoje: Competencia): Competencia {
   const primeiro = primeiroAniversario(c);
   if (indice(primeiro) > indice(hoje)) return primeiro;
   const mes = primeiro.mes;

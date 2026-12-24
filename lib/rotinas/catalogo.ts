@@ -88,6 +88,11 @@ export const ROTINAS = {
     nome: "Régua de cobrança", origem: "AGENDADA", caminho: "/api/cron/regua-cobranca", cron: "31 12 * * 1-6",
     acao: "Confira o e-mail e o WhatsApp em Configurações › Régua de cobrança.", href: hrefSecaoConfig("regua-cobranca"),
   },
+  "emails-devolvidos": {
+    nome: "E-mails de cobrança devolvidos", origem: "AGENDADA", caminho: "/api/cron/emails-devolvidos", cron: ["41 13 * * 1-6", "41 17 * * 1-6", "41 21 * * 1-6"],
+    acao: "Confira a chave em Configurações › E-mail.", href: "/configuracoes/email",
+    observacao: "Consulta o Resend. A chave só de envio não permite a consulta: a empresa fica sem este aviso.",
+  },
   push: {
     nome: "Avisos no celular", origem: "AGENDADA", caminho: "/api/cron/push",
     acao: "Rotina do Frivo, sem ação da empresa.", href: "/",

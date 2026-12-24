@@ -16,7 +16,8 @@ import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
-import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { addDays } from "date-fns";
+import { ajustarDiaNaoUtil, camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas, servicosDasLinhas } from "@/lib/financeiro/retencoes-server";
 import { gruposPorRetencao } from "@/lib/faturamento/separar-por-retencao";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -25,6 +26,7 @@ import { linhaDoMaterial } from "@/lib/contratos/materiais-campo";
 import { OBRA_QUE_COBRA } from "@/lib/projetos/obra-que-cobra-server";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { diasDoAteste } from "@/lib/contratos/publico";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
@@ -186,9 +188,11 @@ export async function itensDosContratos(contratoIds: string[]): Promise<Map<stri
  * a vencer antes do que vencia. Sem contrato: o dia do cliente. Nunca antes de hoje.
  */
 export function vencimentoDosContratos(
-  contratos: Parameters<typeof vencimentoDaCompetencia>[0][], ano: number | null, mes: number | null, diaCliente: number, agora: Date = new Date(),
+  contratos: (Parameters<typeof vencimentoDaCompetencia>[0] & { vencimentoDoAteste?: boolean })[], ano: number | null, mes: number | null, diaCliente: number, agora: Date = new Date(),
 ): Date {
-  const datas = ano && mes ? contratos.map((c) => vencimentoDaCompetencia(c, ano, mes, diaCliente).getTime()) : [];
+  // Contrato público com o prazo contado do ateste: vence tantos dias depois de hoje (esta conta é refeita ao aprovar)
+  const doAteste = (c: (typeof contratos)[number]) => ajustarDiaNaoUtil(addDays(hojeDiaCivil(agora), diasDoAteste(c.diasAposVencimento)), c.ajusteFinsDeSemana);
+  const datas = ano && mes ? contratos.map((c) => (c.vencimentoDoAteste ? doAteste(c) : vencimentoDaCompetencia(c, ano, mes, diaCliente)).getTime()) : [];
   const vencimento = datas.length ? new Date(Math.max(...datas)) : calcularVencimento(diaCliente, mes, ano);
   return naoAntesDeHoje(vencimento, agora);
 }

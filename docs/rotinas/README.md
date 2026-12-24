@@ -79,6 +79,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com `BOLETO_INTER_CONFIRMAR=1` e a chave do Inter ligada; sem a geral, nenhuma consulta | ok |
 | Conferir boletos (09:13) | ok | ok | ok trava e registro | ok por empresa; prazo de 270 s | ok | só com o banco ligado | ok |
 | Régua de cobrança (09:31, segunda a sábado) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
+| E-mails de cobrança devolvidos (10:41, 14:41 e 18:41, segunda a sábado) | ok | ok (`devolvido_em` marca uma vez) | trava; só consulta, não envia | por empresa; aviso | ok; a chave só de envio fica sem o aviso | inativa | ok |
 | Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
 
 | Aviso de fora | Autenticação | Aviso repetido | Fora de ordem | Fora do ar | Metade gravada | Empresa inativa / módulo |
@@ -87,7 +88,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | WhatsApp (Meta) | ok assinatura HMAC | ok wamid único | ok relógio só avança | ok 500 (reenvio); novo estado e aviso | novo mensagem e conversa juntas | novo inativa; ok módulo |
 | Itaú | ok token por integração (cifrado) | ok conferência | ok conferência | novo estado e aviso; novo 500 em erro inesperado | ok | processa mesmo inativa (pagamento real não se perde) |
 | Inter | só nota (ver abaixo) | ok | ok | só nota | ok | só nota |
-| E-mail (Resend) | Não há aviso de volta: o Frivo só envia | | | | | |
+| E-mail (Resend) | Não há aviso de volta: a rotina de devolvidos pergunta ao Resend | | | | | |
 | Assinatura / plano | Não há webhook de cobrança; `Empresa.plano` não é usado | | | | | |
 
 ## O que muda para quem já usa

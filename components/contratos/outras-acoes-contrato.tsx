@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, CalendarX, Copy, FileCheck, FolderOutput, Printer, TrendingUp, XCircle } from "lucide-react";
+import { ChevronDown, CalendarX, Copy, FileCheck, FolderOutput, Landmark, Printer, TrendingUp, XCircle } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -19,7 +19,7 @@ import { JanelaRecusaRenovacao } from "@/components/contratos/recusa-renovacao";
  * Encerrar contrato, Cancelar contrato e Excluir (sem OS, fatura nem recebimento: CE-01). Duplicar, Enviar documentação
  * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
  */
-export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null, fimParaRenovar = null, relatorio }: {
+export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null, fimParaRenovar = null, relatorio, ligarPublicoHref = null }: {
   contrato: { id: string; numero: string; status: string; cliente: string; clienteId: string };
   podeEditar: boolean; podeCancelar: boolean; duplicarHref: string | null;
   /** O "Encerrar" e o "Atualizar" da linha da lista abrem o contrato já na janela deles (`?acao=`) */
@@ -28,6 +28,8 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
   fimParaRenovar?: string | null;
   /** Os meses e os locais do relatório mensal; sem mês (o contrato que ainda não começou), o item não aparece */
   relatorio?: DadosRelatorioDoMes;
+  /** O contrato ainda não é público: a pessoa pode ligar (abre o Editar com o bloco ligado; nada grava antes do Salvar) */
+  ligarPublicoHref?: string | null;
 }) {
   const { pode } = usePermissoes();
   const [descontando, setDescontando] = useState(false);
@@ -56,6 +58,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
                 {contrato.status === "ATIVO" && <ItemDescontoMeses onClick={() => { fechar(); setDescontando(true); }} />}
                 <ItemMenu id="atualizar" icone={TrendingUp} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setAtualizando(true); }}>Atualizar contrato</ItemMenu>
                 {fimParaRenovar && <ItemMenu id="recusa-renovacao" icone={CalendarX} onClick={() => { fechar(); setRecusando(true); }}>Cliente recusou a renovação</ItemMenu>}
+                {ligarPublicoHref && !terminado && <ItemMenu id="contrato-publico" icone={Landmark} href={ligarPublicoHref} onClick={fechar}>Marcar como contrato público</ItemMenu>}
                 <ItemMenu id="encerrar" icone={FileCheck} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setStatus("ENCERRADO"); }}>Encerrar contrato</ItemMenu>
                 {podeCancelar && (
                   <ItemMenu id="cancelar" icone={XCircle} perigo desabilitado={contrato.status === "CANCELADO"} motivo={contrato.status === "CANCELADO" ? motivo : null}
