@@ -315,6 +315,8 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
       { id: "kB", empresaId: "e1", clienteId: "c2", numero: "CT-B", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-04-01") },
     ] });
     const m = await novaArt({ numero: "SP-60", tipo: "MULTIPLA", termino: emDias(300), responsavelTecnicoId: "t1" }, pdf("geral.pdf"));
+    // Recém-cadastrada, ainda sem item: vale a vigência dela (não aparece como encerrada)
+    expect((await srv.listarArts("e1"))[0].situacao).toBe("VIGENTE");
     // Antes do item, a ART não serve ao outro cliente
     expect((await srv.artsParaEscolher("e1", "c2")).length).toBe(0);
     await expect(srv.artDoCliente(prisma, "e1", "c2", m)).rejects.toThrow(/não encontrada neste cliente/);

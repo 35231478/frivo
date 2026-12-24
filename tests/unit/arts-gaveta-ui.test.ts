@@ -69,6 +69,7 @@ describe("ART múltipla: itens de clientes diferentes", () => {
     expect([...document.querySelectorAll("[data-cliente-item]")].map((e) => e.textContent)).toEqual([AURORA.nome, HOTEL.nome]);
     expect($("[data-item-art='i2']")!.textContent).toContain("vence em 12 dias");
     expect($("[data-dados-art]")!.textContent).toContain("e mais 1");
+    expect($("[data-dados-art]")!.textContent).not.toContain("vence em"); // o prazo é de cada item
     await clicar($("[data-incluir-item-art]"));
     await clicar($("[data-salvar-item-art]"));
     expect($("[data-erro-item-art]")!.textContent).toBe("Escolha o cliente.");

@@ -67,6 +67,16 @@ nem arquivo (fora o PMOC).
   - "ARTs vencidas".
   - Cada ART individual e cada item da múltipla conta separado. O toque abre a ART.
 
+### D2, 24/12: a múltipla com vários clientes
+- Cada item diz o **cliente** dele, além do contrato, do local, da vigência e do PDF. O item antigo, sem cliente, é do
+  cliente da ART. SQL aditivo: `prisma/sql/2027-07-19_art_itens_cliente.sql`.
+- O número continua único por empresa: a ART entra uma vez e recebe um item por cliente, contrato ou local.
+- A ART aparece na lista e no campo ART de cada cliente coberto, com a situação e o prazo do item dele.
+- A pendência, o e-mail ao RT e o link dizem o cliente do item. Renovado, a ART nova nasce no cadastro desse cliente, e
+  só os PMOCs do contrato renovado passam para ela.
+- O arquivo geral da múltipla traz os contratos de todos. Com mais de um cliente, ele não vai para o PMOC nem para o
+  portal de nenhum: vai o PDF do item.
+
 ### D3 — renovação automática (desligada até a empresa ligar)
 - **Configuração** em ARTs › Renovação:
   - liga e desliga;

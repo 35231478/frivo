@@ -107,7 +107,8 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
   const alvos = alvosDaArt({ ...a, itens: a.itens }).map((x) => situacaoDoTermino(x.termino, false, diasAviso, agora));
   const pior = alvos.length
     ? alvos.sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9))[0]
-    : situacaoDoTermino(a.termino, encerrada || a.tipo === "MULTIPLA", diasAviso, agora);
+    // A múltipla recém-cadastrada, ainda sem item, mostra a própria vigência; com todos os itens encerrados, está encerrada
+    : situacaoDoTermino(a.termino, encerrada || a.itens.length > 0, diasAviso, agora);
   const clientes = clientesDaArt(a);
   return {
     id: a.id, clienteId: a.clienteId, clienteNome: a.cliente.nome, clientes, clientesResumo: resumoDosClientes(clientes.map((c) => c.nome)), numero: a.numero, tipo: a.tipo, responsavelTecnicoId: a.responsavelTecnicoId,
