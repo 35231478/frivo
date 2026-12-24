@@ -24,6 +24,7 @@ import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { ACAO_JUSTIFICOU, ACAO_RETIROU_JUSTIFICATIVA, justificativasDoHistorico } from "@/lib/pmoc-mes";
 import { plural } from "@/lib/texto/plural";
 import { SELECT_COMECOU, visitaComecou } from "@/lib/os/comecou";
 import {
@@ -43,7 +44,7 @@ export const SELECT_ITEM_CRONOGRAMA = {
   equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, ativo: true } },
 } as const;
 
-interface PlanoCarregado {
+export interface PlanoCarregado {
   id: string; nome: string; empresaId: string; clienteId: string;
   /** O contrato ligado ao plano: a OS gerada leva o contrato (relatório de manutenções, material de campo, saída de Ativo) */
   contratoId: string | null;
@@ -69,6 +70,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
+      historico: { where: { acao: { in: [ACAO_JUSTIFICOU, ACAO_RETIROU_JUSTIFICATIVA] } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { acao: true, detalhes: true } },
     },
   });
   if (!pmoc) return null;
@@ -76,6 +78,8 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     db.tipoEquipamentoCustom.findMany({ where: { empresaId }, select: { id: true, chaveEnum: true } }),
     carregarOs(db, [...new Set(pmoc.execucoes.map((x) => x.ordemServicoId).filter((id): id is string => !!id))]),
   ]);
+  const justificativas = justificativasDoHistorico(pmoc.historico);
+  if (justificativas.size) for (const os of ordens.values()) { const j = justificativas.get(os.numero); if (j) os.justificativa = j; }
   const itens: ItemCronograma[] = pmoc.cronograma.map((i) => ({
     id: i.id, ativo: i.ativo, tipoEquipamentoId: i.tipoEquipamentoId, equipamentoId: i.equipamentoId, tipoOsId: i.tipoOsId,
     dataInicio: dataISO(i.dataInicio)!, intervaloMeses: i.intervaloMeses, diaExecucao: i.diaExecucao,

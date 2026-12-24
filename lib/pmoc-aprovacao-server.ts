@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { dataISO } from "@/lib/pmoc";
-import { cumprimentoDoPlano, motivoNaoRealizada, ROTULO_SITUACAO } from "@/lib/pmoc-cumprimento";
+import { cumprimentoDoPlano, textoDaExecucao } from "@/lib/pmoc-cumprimento";
 import { descricaoEquipamento, equipamentosDoRegistro } from "@/lib/pmoc-documento";
 import type { DocumentoCarregado } from "@/lib/pmoc-documento-server";
 import { ROTULO_GERAL } from "@/lib/pmoc-ocorrencias";
@@ -84,7 +84,7 @@ export async function conteudoDosMeses(c: DocumentoCarregado, meses: string[], a
       return {
         k: `${x.cronogramaId}|${x.equipamentoId}`, eq: rotulo(x.equipamentoId), osId: x.osId, os: x.osNumero, dia: x.dia,
         // Cancelada antes ou depois do dia é a mesma coisa para quem aprovou: não vira diferença só porque o dia passou
-        situacao: x.situacao === "NAO_REALIZADA" || x.situacao === "CANCELADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
+        situacao: textoDaExecucao(x.situacao === "CANCELADA" ? { ...x, situacao: "NAO_REALIZADA" } : x),
         tecnicoId: a?.tecnicoId ?? null, tecnico: a?.tecnico ?? null, observacao: a?.observacao ?? null,
       };
     });
