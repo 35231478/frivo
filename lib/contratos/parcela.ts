@@ -29,7 +29,10 @@ export function parcelaDoContrato(c: VigenciaContrato, ano: number, mes: number)
 
 export const textoParcela = (p: { numero: number; total: number | null }) => (p.total ? `Parcela ${p.numero} de ${p.total}` : `Parcela ${p.numero}`);
 
-export type CobrancaDoAno = { valor: unknown; valorRecebido?: unknown; status: string; refAno?: number | null; dataVencimento: Data | null };
+export type CobrancaDoAno = { valor: unknown; valorRecebido?: unknown; status: string; refAno?: number | null; dataVencimento: Data | null;
+  /** Conta renegociada: o que entrou dela pela conta nova e o que ainda falta lá */
+  renegociado?: { recebido: number; aberto: number };
+};
 export type ResumoAno = { ano: number; cobrancas: number; valor: number; recebido: number; aReceber: number };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -43,8 +46,8 @@ export function cobrancasPorAno(xs: CobrancaDoAno[]): ResumoAno[] {
     const a = porAno.get(ano) ?? { ano, cobrancas: 0, valor: 0, recebido: 0, aReceber: 0 };
     a.cobrancas++;
     a.valor = r2(a.valor + Number(c.valor));
-    a.recebido = r2(a.recebido + recebidoDaConta(c));
-    a.aReceber = r2(a.aReceber + saldoDaConta(c));
+    a.recebido = r2(a.recebido + recebidoDaConta(c) + (c.renegociado?.recebido ?? 0));
+    a.aReceber = r2(a.aReceber + saldoDaConta(c) + (c.renegociado?.aberto ?? 0));
     porAno.set(ano, a);
   }
   return [...porAno.values()].sort((a, b) => b.ano - a.ano);
