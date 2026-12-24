@@ -18,6 +18,7 @@ const urlDaNota = (id: string) => `${URL_NFE_NA_FATURA}${id}/arquivo?tipo=pdf`;
 
 /** NF-e autorizada: a fatura só de produtos da mesma venda fica com a nota emitida. Chamada de novo, não repete */
 export async function concluirFaturaDaNfe(notaId: string): Promise<void> {
+  // sem-empresa: a nota chega de quem a emitiu ou cancelou, já conferida
   const n = await prisma.notaFiscalProduto.findUnique({
     where: { id: notaId },
     select: { id: true, empresaId: true, status: true, origem: true, numero: true, autorizadaEm: true, orcamentoId: true, contaReceber: { select: { medicaoId: true } } },
@@ -46,13 +47,18 @@ export async function concluirFaturaDaNfe(notaId: string): Promise<void> {
 
 /** NF-e cancelada: o nº dela sai da fatura, que volta a esperar a nota */
 export async function reabrirFaturaDaNfe(notaId: string): Promise<void> {
+  // sem-empresa: a nota chega de quem a emitiu ou cancelou, já conferida
   const nfs = await prisma.medicaoNf.findMany({ where: { url: urlDaNota(notaId) }, select: { id: true, medicaoId: true } });
   for (const nf of nfs) {
     await prisma.$transaction(async (tx) => {
       await travarMedicaoComCobrancas(tx, nf.medicaoId);
+      // sem-empresa: a fatura é a da própria nota
       if (!(await tx.medicaoNf.deleteMany({ where: { id: nf.id } })).count) return;
+      // sem-empresa: a fatura é a da própria nota
       const restantes = await tx.medicaoNf.findMany({ where: { medicaoId: nf.medicaoId }, orderBy: [{ emitidaEm: "asc" }, { id: "asc" }], select: { numero: true } });
+      // sem-empresa: a fatura é a da própria nota
       await tx.medicao.update({ where: { id: nf.medicaoId }, data: { nfNumero: restantes.map((x) => x.numero).join(", ") || null } });
+      // sem-empresa: a fatura é a da própria nota
       if (!restantes.length) await tx.medicao.updateMany({ where: { id: nf.medicaoId, status: "NF_EMITIDA" }, data: { status: "PC_RECEBIDO" } });
     });
   }

@@ -12,6 +12,7 @@ async function fatos(db: Db, id: string) {
   const cobrancas = { ...cobrancasDaMedicao(id), excluidaEm: null };
   const [notas, notasProduto, boletos, recebidas] = await Promise.all([
     db.notaFiscal.count({ where: { medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } }),
+    // sem-empresa: desfazerPasso e a página leem a fatura com a empresa
     db.medicaoNf.count({ where: { medicaoId: id, url: { startsWith: URL_NFE_NA_FATURA } } }),
     db.contaReceber.count({ where: { ...cobrancas, boletoStatus: "EMITIDO" } }),
     db.contaReceber.count({ where: { AND: [cobrancas, { OR: [{ valorRecebido: { gt: 0 } }, { status: { in: ["RECEBIDO", "PERDA", "RENEGOCIADO"] } }] }] } }),
