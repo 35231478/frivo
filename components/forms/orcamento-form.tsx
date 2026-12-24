@@ -1053,6 +1053,11 @@ export function OrcamentoForm({
   const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
       <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
     </FormField>;
+  const observacoesInternas = (
+    <FormField label="Observações internas" dica="Não saem no documento do cliente.">
+      <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} data-observacoes-internas />
+    </FormField>
+  );
   const formulario = (
     <ErrosDoFormulario valor={erros}>
     <form id={idForm} ref={erros.ref} onSubmit={salvar} noValidate className="space-y-6" data-orcamento-form={embutido ? "embutido" : mode}>
@@ -1199,9 +1204,7 @@ export function OrcamentoForm({
             )}
           </div>
           {tipo !== "PROPOSTA_CONTRATO" && campoPrazo}
-          <FormField label="Observações internas">
-            <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} />
-          </FormField>
+          {embutido && observacoesInternas}
         </FormSection>
       </div>
 
@@ -1291,6 +1294,8 @@ export function OrcamentoForm({
             opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />
+          {/* Junto das outras observações, embaixo: em cima, empurrava os itens para fora da tela */}
+          <BlocoRecolhido titulo="Observações internas" aberto={!!observacao?.trim()} dado="observacoes-internas">{observacoesInternas}</BlocoRecolhido>
         </>
       )}
 
