@@ -114,7 +114,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
       <div className="flex items-center gap-3">
         <h1 className="page-title">Notas fiscais de produto</h1>
         <Dica texto="NF-e de venda, remessa e devolução emitidas pelo PlugNotas a partir dos orçamentos aprovados e das receitas. Nesta fase, só homologação (sem valor fiscal)." rotulo="Notas fiscais de produto" lado="direita" />
-        {podeEnviar && <div className="ml-auto"><NovaNfe aberto={resumo.aberto.q} onVenda={() => navegar({ situacao: "aberto" })} /></div>}
+        {podeEnviar && <div className="ml-auto" data-topo-botoes><NovaNfe aberto={resumo.aberto.q} onVenda={() => navegar({ situacao: "aberto" })} /></div>}
       </div>
 
       <ConfiguracaoNfe passos={dados.passos} />
