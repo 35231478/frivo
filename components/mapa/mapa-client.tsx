@@ -15,7 +15,7 @@ import { useFiltroQueContinua } from "@/components/listagem/usar-filtros-do-dia"
 import { InputData } from "@/components/ui/input-data";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
-import type { AtividadeNoMapa, EmpresaNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
+import type { AtividadeNoMapa, RotaNoMapa, EmpresaNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_SEM_POSICAO, frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
@@ -25,6 +25,8 @@ import { textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
 import { apto, ordenarCandidatos, type Candidato } from "@/lib/operacao/candidatos";
 import { QuemPodeIr } from "@/components/mapa/quem-pode-ir";
 import { ROTULO_ATRASO, SEM_ATRASO, hrefDoAtraso, type AtrasoDoDia } from "@/lib/operacao/atraso-do-dia";
+import { BarraDaRota } from "@/components/mapa/barra-da-rota";
+import { rotaDoColaborador } from "@/lib/operacao/rota-do-dia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
@@ -108,6 +110,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
   const [otimizador, setOtimizador] = useState(false);
   const [soAtraso, setSoAtraso] = useState(false);
+  const [rotaDe, setRotaDe] = useState<string | null>(null);
+  const [ordemRota, setOrdemRota] = useState<"sugerida" | "atual">("sugerida");
   const [telaCheia, setTelaCheia] = useState(false);
   const [tamanho, setTamanho] = useState(0);
   const areaMapa = useRef<HTMLDivElement>(null);
@@ -169,7 +173,26 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   // Sem nenhuma em atraso, o recorte se desfaz: a tela não fica vazia depois que a última começa
   const recorte = soAtraso && emAtraso.length > 0;
   const atividadesFiltradas = recorte ? emAtraso : atividadesDoFiltro;
-  const pinos = useMemo(() => atividadesFiltradas.filter(temCoordenada).map((a): AtividadeNoMapa => ({ ...a, lat: a.unidade!.lat!, lng: a.unidade!.lng!, atraso: atraso.doDia[a.id] ?? null })), [atividadesFiltradas, atraso]);
+  // A rota de uma pessoa: o mapa mostra só ela e as visitas dela, com a ordem no pino e as linhas entre os pontos
+  const rota = useMemo(() => (rotaDe ? rotaDoColaborador(atividades, rotaDe) : null), [rotaDe, atividades]);
+  const paradas = useMemo(() => (rota ? (ordemRota === "sugerida" ? rota.sugerida : rota.atual.filter((p) => p.lat != null && p.lng != null)) : []), [rota, ordemRota]);
+  const pinos = useMemo(() => {
+    const ordem = new Map(paradas.map((p, i) => [p.id, i + 1]));
+    const quais = rota ? atividades.filter((a) => ordem.has(a.id) || rota.feitas.some((f) => f.id === a.id)) : atividadesFiltradas;
+    return quais.filter(temCoordenada).map((a): AtividadeNoMapa => ({ ...a, lat: a.unidade!.lat!, lng: a.unidade!.lng!, atraso: atraso.doDia[a.id] ?? null, ordem: ordem.get(a.id) ?? null }));
+  }, [atividadesFiltradas, atividades, rota, paradas, atraso]);
+  const linhas = useMemo((): RotaNoMapa | null => {
+    if (!rota) return null;
+    const p = (l: { lat: number | null; lng: number | null }[]) => l.map((x) => [x.lat!, x.lng!] as [number, number]);
+    const feitas = p(rota.feitas), saida = rota.atual[0]?.fase === "AGORA" ? [] : feitas.slice(-1);
+    return { colaboradorId: rota.colaboradorId!, feitas, faltam: [...saida, ...p(paradas)] };
+  }, [rota, paradas]);
+  const verRota = (id: string | null) => { setRotaDe(id); setOrdemRota("sugerida"); setSelecionado(null); setOtimizador(false); setTamanho((n) => n + 1); setEnquadrar((n) => n + 1); };
+  const comRota = useMemo(() => new Set(atividades.filter((a) => !["CONCLUIDA", "CANCELADA"].includes(a.situacao)).flatMap((a) => a.tecnicoIds)), [atividades]);
+  const botaoRota = (id: string) => comRota.has(id) && (
+    <button type="button" onClick={() => { verRota(id); areaMapa.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }} data-rota-do-dia={id}
+      className="alvo-44 text-xs font-semibold text-acento-hover hover:underline">Rota do dia</button>
+  );
   const semEndereco = useMemo(() => atividadesFiltradas.filter((a) => !temCoordenada(a)), [atividadesFiltradas]);
 
   const lista = useMemo(() => ordenarParaLista(dados.tecnicos).filter((t) => tecnicoPassa(t.id)), [dados.tecnicos, tecnicoPassa]);
@@ -218,7 +241,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         </div>
       </header>
 
-      {dia && <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />}
+      {dia && <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} onVerNoMapa={verRota} />}
 
       {!dados.rastreio && (
         <div className="rounded-card bg-white border border-surface-border p-4 flex items-start gap-3" data-rastreio-desligado>
@@ -259,11 +282,14 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             </div>
           )}
           {/* `isolate`: as camadas do Leaflet (z-index alto) não passam por cima do menu e dos avisos do sistema */}
-          <div ref={areaMapa} className={cn("relative isolate min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
-            <MapaLeaflet tecnicos={noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
-            <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
-              {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
-            </button>
+          <div ref={areaMapa} className={cn("isolate flex flex-col min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
+            {rota && <BarraDaRota nome={nomes[rotaDe!] ?? ""} rota={rota} ordem={ordemRota} onOrdem={setOrdemRota} onFechar={() => verRota(null)} />}
+            <div className="relative flex-1 min-h-0">
+              <MapaLeaflet rota={linhas} tecnicos={rota ? noMapa.filter((t) => t.id === rotaDe) : noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
+              <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
+                {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
+              </button>
+            </div>
           </div>
           {/* A legenda das situações: as mesmas cores da Linha do tempo */}
           <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 border-t border-surface-border text-xs text-ink-muted" data-legenda-situacoes>
@@ -310,6 +336,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                       </span>
                       <span className="text-xs text-ink-muted shrink-0" title="Bateria" data-bateria>{textoBateria(t.posicao.bateria)}</span>
                     </button>
+                    {selecionado === t.id && <div className="pl-16 pr-4 pb-3 bg-acento-claro">{botaoRota(t.id)}</div>}
                   </li>
                 );
               })}
@@ -337,6 +364,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                     {ponto && <QuemPodeIr candidato={candidatos[t.id]} tipo={ponto.tipoOs?.nome} />}
                     {t.os && <span className="block text-xs truncate"><LinhaOs os={t.os} /></span>}
                     <AndamentoDoTecnico os={t.os} className="flex" />
+                    {botaoRota(t.id)}
                   </li>
                 ))}
               </ul>
