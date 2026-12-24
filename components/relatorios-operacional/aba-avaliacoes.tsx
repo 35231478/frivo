@@ -32,11 +32,11 @@ export function AbaAvaliacoes({ painel, sp, abreOs }: { painel: PainelAvaliacoes
   const linhas = painel[lado];
   const todas = hrefLista("avaliacoes", sp, { lista: "avaliacoes" });
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
       <Bloco id="media" titulo="Média de avaliações" dica="A nota do cliente no aceite da OS, pelo dia da confirmação." href={todas}>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex flex-col sm:flex-row xl:flex-col sm:items-center xl:items-stretch gap-4">
           <Link href={todas} prefetch={false} className="shrink-0 text-center rounded-lg px-3 py-2 hover:bg-surface-alt" data-media-geral>
-            <span className="block font-display text-4xl font-semibold tabular-nums text-ink" data-valor>{textoMedia(painel.media)}</span>
+            <span className="block font-display text-5xl font-semibold tabular-nums text-ink" data-valor>{textoMedia(painel.media)}</span>
             <Estrelas media={painel.media} />
             <span className="block text-xs text-ink-muted" data-total>{avaliacoesTexto(painel.total)}</span>
           </Link>
@@ -46,10 +46,10 @@ export function AbaAvaliacoes({ painel, sp, abreOs }: { painel: PainelAvaliacoes
           </div>
         </div>
       </Bloco>
-      <Bloco id="serie" titulo="Avaliações no período" sub={painel.serie.porMes ? "Média por mês" : "Média por dia"} href={todas}>
+      <div className="xl:col-span-2 min-w-0 [&>*]:h-full"><Bloco id="serie" titulo="Avaliações no período" sub={painel.serie.porMes ? "Média por mês" : "Média por dia"} href={todas}>
         <GraficoPontos serie={painel.serie} tipo="linha" nome="Média" formatar={textoMedia} hrefDe={(em) => hrefLista("avaliacoes", sp, { lista: "avaliacoes", em })} />
-      </Bloco>
-      <section className="card xl:col-span-2 overflow-hidden" data-bloco="destaques">
+      </Bloco></div>
+      <section className="card xl:col-span-3 overflow-hidden" data-bloco="destaques">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-surface-border">
           <div className="inline-flex rounded-lg border border-surface-border overflow-hidden" role="group" aria-label="Ordem das avaliações">
             {(["melhores", "piores"] as const).map((l) => (

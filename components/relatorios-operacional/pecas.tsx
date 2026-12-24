@@ -36,17 +36,19 @@ export function Olho({ href, rotulo }: { href: string; rotulo: string }) {
 }
 
 /** Um número grande: o cartão inteiro abre a lista. A ⓘ fica fora do link. */
-export function CartaoNumero({ id, rotulo, valor, sub, dica, href, icone: Icone, longo }: {
+export function CartaoNumero({ id, rotulo, valor, sub, dica, href, icone: Icone, longo, cor }: {
   id: string; rotulo: string; valor: string; sub?: string; dica?: string; href: string; icone: ComponentType<{ className?: string }>;
   /** Valor comprido em cartão estreito ("110h 20min"): letra menor no celular */
   longo?: boolean;
+  /** A cor da situação que o número conta (lib/operacao/situacao); sem ela, o texto comum */
+  cor?: string;
 }) {
   return (
     <div className="relative min-w-0" data-cartao={id}>
       <Link href={href} prefetch={false} aria-label={`${rotulo}: ${valor}. Abrir a lista`} className="card block h-full px-4 py-3 transition-colors hover:border-acento/40 hover:bg-acento-claro/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento">
         <span className={cn("flex items-center gap-1.5 text-xs text-ink-muted", dica && "pr-5")}><Icone className="hidden sm:block w-3.5 h-3.5 text-ink-subtle shrink-0" /><span className="truncate">{rotulo}</span></span>
         <span className="mt-1 flex items-end justify-between gap-2">
-          <span className={cn("font-display font-semibold tabular-nums text-ink leading-tight whitespace-nowrap", longo ? "text-lg sm:text-2xl" : "text-2xl")} data-valor>{valor}</span>
+          <span className={cn("font-display font-semibold tabular-nums text-ink leading-tight whitespace-nowrap", longo ? "text-lg sm:text-2xl" : "text-2xl")} style={cor ? { color: cor } : undefined} data-valor>{valor}</span>
           <Eye className="w-4 h-4 mb-1 text-ink-subtle shrink-0" aria-hidden />
         </span>
         {sub && <span className="block text-[11px] text-ink-subtle truncate">{sub}</span>}
