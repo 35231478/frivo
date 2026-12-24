@@ -58,6 +58,12 @@ export function filtroDeHoje(guardado: string | null | undefined, hoje: string):
   } catch { return null; }
 }
 
+/** A lista já foi usada hoje (mesmo que a pessoa tenha limpado os filtros)? Então "Abrir com" não entra por cima. */
+export function usadaHoje(guardado: string | null | undefined, hoje: string): boolean {
+  if (!guardado) return false;
+  try { return (JSON.parse(guardado) as Partial<FiltroLembrado> | null)?.dia === hoje; } catch { return false; }
+}
+
 /** A lista abriu "limpa" (sem nenhum parâmetro, fora os de `navegacao`)? Só então o lembrado entra. */
 export function abriuLimpa(query: string, navegacao: readonly string[] = []): boolean {
   const p = new URLSearchParams(query);

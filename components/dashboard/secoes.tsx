@@ -9,12 +9,16 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
+import { hrefConversa } from "@/lib/alertas/pendencias";
 import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { rotuloMes } from "@/lib/periodo";
+import { cn } from "@/lib/utils";
 
 /**
  * As seções da Visão geral (18/12). Os números são grandes e centrados, a cor fica só no valor (verde no que entra,
@@ -23,9 +27,9 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Acao = { rotulo: string; href: string } | null;
 
-/** Um lado da faixa financeira: Vencidos e Vencem hoje (com o Restante do mês embaixo), como no Conta Azul */
-function LadoReceberPagar({ id, titulo, lado, acao, tom, href, rodape }: {
-  id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string;
+/** Um lado da faixa financeira: Vencidos e Vencem hoje (com Amanhã e o Restante do mês embaixo), como no Conta Azul */
+function LadoReceberPagar({ id, titulo, lado, acao, tom, href, hrefAmanha, rodape }: {
+  id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string; hrefAmanha: string;
   rodape?: React.ReactNode;
 }) {
   return (
@@ -34,7 +38,10 @@ function LadoReceberPagar({ id, titulo, lado, acao, tom, href, rodape }: {
       <div className="grid grid-cols-2 gap-3">
         <CartaoNumero id={`${id}-vencidos`} valor={<Rs valor={lado.vencidos.valor} prefixoMenor />} rotulo="Vencidos" href={href("vencidos")} tom={tom} />
         <CartaoNumero id={`${id}-hoje`} valor={<Rs valor={lado.hoje.valor} prefixoMenor />} rotulo="Vencem hoje" href={href("hoje")} tom={tom}
-          extra={<Link href={href("restante")} className="hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>} />
+          extra={<>
+            <Link href={hrefAmanha} className="block hover:underline" data-numero-painel={`${id}-amanha`}>Amanhã: <Rs valor={lado.amanha.valor} /></Link>
+            <Link href={href("restante")} className="block mt-1 hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>
+          </>} />
       </div>
       {rodape}
     </section>
@@ -74,23 +81,41 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos =
   const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
     <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)} acao={relatorio}
-      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
-      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />} />
+      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} hrefAmanha={hrefReceberAmanha(d.amanha)} rodape={rodape} />}
+      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} hrefAmanha={hrefPagarAmanha(d.amanha)} />} />
   );
 }
 
+/** As colunas no computador, conforme quantos cartões há (no celular, sempre dois por linha) */
+const COLUNAS_ATENCAO: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6" };
+
 /**
  * "Precisa da sua atenção" (o topo do Painel operacional, como o Início do Field): as atividades atrasadas, com o
- * maior atraso, e as solicitações aguardando triagem, com a origem. Cada número abre a lista filtrada.
+ * maior atraso, e as solicitações aguardando triagem, com a origem. O que é urgente no dia (visita não iniciada, parada,
+ * prazo que vence hoje, cliente sem resposta) só aparece quando existe: numa tela olhada de longe, cartão novo chama a vista.
+ * Cada número abre a lista filtrada.
  */
-export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"]; verSolicitacoes: boolean }) {
+type Atencao = DadosBloco["atencao"];
+type AtencaoDeSempre = Pick<Atencao, "atrasadas" | "maiorAtraso" | "solicitacoes" | "origem">;
+export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Partial<Omit<Atencao, keyof AtencaoDeSempre>>; verSolicitacoes: boolean }) {
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  const paradas = d.paradas?.total ?? 0, naoIniciadas = d.naoIniciadas ?? 0, prazoHoje = d.prazoHoje ?? 0, esperando = d.esperando?.total ?? 0;
+  const cartoes = 1 + Number(verSolicitacoes) + [naoIniciadas, paradas, prazoHoje, esperando].filter(Boolean).length;
   return (
     <section aria-labelledby="secao-atencao" data-bloco="atencao">
       <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
-      <div className={verSolicitacoes ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+      <div className={cn("grid gap-3", cartoes === 1 ? "grid-cols-1" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
         <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
           rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
           extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
+        {naoIniciadas > 0 && <CartaoNumero id="nao-iniciadas" valor={n(naoIniciadas)} href={HREF_NAO_INICIADAS} tom="saida"
+          rotulo={naoIniciadas === 1 ? "Não iniciada no horário" : "Não iniciadas no horário"} extra="Agendadas para hoje, com a hora já passada" />}
+        {paradas > 0 && <CartaoNumero id="paradas" valor={n(paradas)} href={HREF_PARADAS} tom="saida"
+          rotulo={paradas === 1 ? "Atividade parada" : "Atividades paradas"} extra={textoMotivos(d.paradas!.motivos)} />}
+        {esperando > 0 && <CartaoNumero id="esperando" valor={n(esperando)} href={hrefConversa(esperando, d.esperando?.conversaId)} tom="saida"
+          rotulo={esperando === 1 ? "Cliente esperando resposta" : "Clientes esperando resposta"} extra="WhatsApp sem resposta no prazo" />}
+        {prazoHoje > 0 && <CartaoNumero id="prazo-hoje" valor={n(prazoHoje)} href={HREF_PRAZO_HOJE} tom="atencao"
+          rotulo="OS com prazo hoje" extra="Ainda não concluídas" />}
         {verSolicitacoes && (
           <CartaoNumero id="solicitacoes" valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
@@ -101,14 +126,23 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"];
   );
 }
 
-export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtrato: boolean }) {
+export function SecaoSaldo({ d, verExtrato, podeCadastrar = false }: {
+  d: DadosBloco["saldo"]; verExtrato: boolean;
+  /** Cadastra conta financeira (a permissão da tela dela) */
+  podeCadastrar?: boolean;
+}) {
   return (
     <Painel id="saldo" titulo="Contas financeiras">
       <Link href="/financeiro/contas-financeiras" className="block text-center hover:opacity-80" data-numero-painel="saldo-total">
         <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
         <span className="block text-xs text-ink-muted mt-1">Valor total</span>
       </Link>
-      {d.contas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma conta cadastrada." /> : (
+      {d.contas.length === 0 && (
+        <PrimeiraVez compacto frase="Nenhuma conta cadastrada."
+          acao={podeCadastrar && <AcaoVazio rotulo="Nova conta financeira" href="/financeiro/contas-financeiras?novo=1" data-nova-conta-painel />} />
+      )}
+      {/* Sem conta cadastrada, o que entrou e saiu fica todo em "Sem conta definida": é o que forma o valor total */}
+      {(d.contas.length > 0 || d.emBranco !== 0) && (
         <ul className="mt-4 divide-y divide-surface-linha border-t border-surface-linha max-h-64 overflow-y-auto" data-contas-painel>
           {d.contas.map((c) => {
             const corpo = (
@@ -163,11 +197,50 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
 }
 
 export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMenuPainel[] }) {
-  return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
+  const curta = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+  return (
+    <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}>
+      <div className="mb-4 text-center text-xs text-ink-muted" data-semana-painel>
+        <p>Nesta semana, {curta(d.semana.de)} a {curta(d.semana.ate)}</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-3">
+          <Link href={hrefSemana("RECEITA")} className="block min-w-0 hover:opacity-80" data-numero-painel="semana-receitas">
+            <Rs valor={d.semana.receitas} className="block text-base font-medium text-ok" />
+            <span className="block mt-0.5">Receitas</span>
+          </Link>
+          <Link href={hrefSemana("DESPESA")} className="block min-w-0 hover:opacity-80" data-numero-painel="semana-despesas">
+            <Rs valor={d.semana.despesas} className="block text-base font-medium text-atrasado" />
+            <span className="block mt-0.5">Despesas</span>
+          </Link>
+        </div>
+      </div>
+      <GraficoFluxoPainel dias={d.dias} />
+    </Painel>
+  );
 }
 
-export function SecaoFaturamento({ d, naCompetencia = false, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; menu?: ItemMenuPainel[] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
+const mesDe = (dia: string) => rotuloMes(dia.slice(0, 7)).split(" ")[0];
+
+/** As vendas do mês até hoje contra as do mês anterior até o mesmo dia, em cima do gráfico do ano */
+export function SecaoFaturamento({ d, menu }: { d: DadosBloco["faturamento"]; menu?: ItemMenuPainel[] }) {
+  const variacao = textoVariacao(d.atual.valor, d.anterior.valor);
+  const abaixo = d.atual.valor < d.anterior.valor;
+  return (
+    <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}>
+      <div className="mb-4 text-center" data-mes-contra-anterior>
+        <Link href={hrefVendasDoPeriodo(d.atual)} className="block hover:opacity-80" data-numero-painel="vendas-mes">
+          <Rs valor={d.atual.valor} className="block font-display text-[22px] font-medium text-ink" />
+          <span className="block text-xs text-ink-muted mt-1">{mesDe(d.atual.de)} até hoje</span>
+        </Link>
+        <p className="mt-1 text-xs text-ink-muted">
+          {variacao && <span className={cn("font-medium", variacao === "Igual" ? "text-ink" : abaixo ? "text-atrasado" : "text-ok")} data-variacao-vendas>{variacao} · </span>}
+          <Link href={hrefVendasDoPeriodo(d.anterior)} className="hover:underline" data-numero-painel="vendas-mes-anterior">
+            {mesDe(d.anterior.de)} até o dia {Number(d.anterior.ate.slice(8))}: <Rs valor={d.anterior.valor} />
+          </Link>
+        </p>
+      </div>
+      <GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} />
+    </Painel>
+  );
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
@@ -187,6 +260,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                   </span>
                   {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
                   {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                  {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
                 </>
               );
               return (
@@ -211,7 +285,10 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                 const horario = l.atual ? (l.atual.emAndamento ? `em execução${l.atual.hora ? ` desde ${l.atual.hora}` : ""}` : l.atual.hora ?? "sem horário") : "—";
                 return (
                   <tr key={l.chave} data-linha-equipe={l.chave}>
-                    <td className="px-5 py-2.5 text-ink max-sm:pr-2">{l.nome}</td>
+                    <td className="px-5 py-2.5 text-ink max-sm:pr-2">
+                      {l.nome}
+                      {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
+                    </td>
                     <td className="px-3 py-2.5 text-ink-muted whitespace-nowrap max-sm:hidden">{l.equipe ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
                     <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5 max-sm:[&_a]:whitespace-normal max-sm:[&_a>span]:block">

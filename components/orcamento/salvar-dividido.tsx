@@ -4,6 +4,7 @@ import type { MutableRefObject } from "react";
 import { ChevronDown, FilePlus2, Printer, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
 
 /** O que fazer depois de salvar (null = abrir o registro) */
 export type DepoisDeSalvar = "emitir" | "imprimir" | "outra" | null;
@@ -36,6 +37,7 @@ export function SalvarDividido({ idForm, salvando, depois, emitir, opcoes, outra
         </Button>
       )}
       <div className="inline-flex" data-salvar-dividido>
+        {outra && <SalvarENovo onSalvar={() => salvarE("outra")} desabilitado={salvando} />}
         {salvar}
         <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} desabilitado={salvando}
           gatilho={<ChevronDown className="h-4 w-4" />} dadosGatilho={{ "data-salvar-mais": "" }}

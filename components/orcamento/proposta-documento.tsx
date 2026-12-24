@@ -5,11 +5,13 @@ import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   aplicarVariaveis,
 } from "@/lib/utils";
-import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { Fragment } from "react";
+import { FaixaDoDocumento, TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { linhasComFaixas } from "@/lib/orcamentos/grupos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloRt } from "@/lib/rt/registro";
 import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
-import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
+import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
@@ -127,8 +129,11 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   ] as [string, string | null | undefined][]).filter((l): l is [string, string] => !!l[1]);
   const aprovada = o.status === "APROVADO" || o.status === "CONVERTIDA";
 
+  const folha = nomeDaFolha(numeroFormalOrcamento(o.codigo));
+
   return (
-    <div className="bg-white text-ink print:text-[12px]" data-documento-proposta>
+    <div className="bg-white text-ink print:text-[12px]" data-documento-proposta data-folha={folha}>
+      <CabecalhoDasFolhas empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} cliente={nomeExibido(cliente)} folha={folha} />
       <MarcaCancelado status={o.status} />
       <CabecalhoDocumento empresa={empresa} rotulo="Proposta" numero={numeroFormalOrcamento(o.codigo)} titulo="Proposta de contrato de manutenção"
         emitidoEm={o.criadoEm} atributosNumero={{ "data-numero-proposta": true }}>
@@ -170,11 +175,14 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
               </tr>
             </thead>
             <tbody>
-              {o.servicos.map((s, i) => (
-                <tr key={i} className={`${DOC.linha} ${DOC.zebra(i)} ${quebraDaLinha(s.descricao, s.observacao)}`}>
+              {linhasComFaixas(o.servicos, () => 0).map(({ item: s, faixas }, i) => (
+                <Fragment key={i}>
+                {faixas.map((f) => <FaixaDoDocumento key={f.nivel} faixa={f} colunas={2} semValor />)}
+                <tr className={`${DOC.linha} ${DOC.zebra(i)} ${quebraDaLinha(s.descricao, s.observacao)}`}>
                   <td className={`${DOC.td} text-ink [overflow-wrap:anywhere]`}><TextoItemDocumento item={s} /></td>
-                  <td className={`${DOC.td} ${DOC.numero} text-ink-muted`}>{qtds[i]}</td>
+                  <td className={`${DOC.td} ${DOC.numero} text-ink-muted`}>{qtds[o.servicos.indexOf(s)]}</td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -236,7 +244,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         )}
       </section>
 
-      <RodapeDocumento empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} />
+      <RodapeDocumento empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} folha={folha} />
     </div>
   );
 }

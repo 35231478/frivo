@@ -50,6 +50,8 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
+import { voltarAoInicio } from "@/components/ui/padrao-janela";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -1183,6 +1185,7 @@ export function FormularioCadastro({
         setAbertura((n) => n + 1);
         setForm({ ...Object.fromEntries(def.campos.map((c) => [c.key, vazioParaForm(def, c)])), ...(form.formato && { formato: form.formato }) });
         document.querySelector("[data-form-cadastro]")?.scrollIntoView?.({ block: "start" });
+        voltarAoInicio("[data-form-cadastro]");
         return;
       }
       onSalvo(d);
@@ -1198,7 +1201,8 @@ export function FormularioCadastro({
   // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)))
     || (!!editando && Object.entries(form).some(([k, v]) => !chaves.has(k) && k !== "formato" && (item || v !== "")));
-  const telaCheia = !!def.padraoContaAzul;
+  // Cadastro curto (Categorias, Marcas, Unidades, Locais): a gaveta, sem tela cheia para dois campos
+  const telaCheia = !!def.padraoContaAzul && !def.acoesComNome;
   const secoes = secoesDoFormulario(def.campos.filter((c) => !escondido(c)));
   // Como no Conta Azul, o índice ao lado leva à seção (e a abre, se estiver recolhida)
   const indice = telaCheia ? secoes.flatMap((x) => (x.titulo ? [x.titulo] : [])) : [];
@@ -1232,6 +1236,7 @@ export function FormularioCadastro({
   const corpo = (
     <ErrosDoFormulario valor={erros}>
     <div ref={erros.ref} data-form-cadastro>
+    {!item && onSalvoContinuar && <SalvarENovo onSalvar={() => void salvar(true)} desabilitado={salvando} />}
     <ResumoDeErros className="mb-4" />
     {item && telaCheia && podeSituacao?.(item) && (
       <div className="max-w-xs mb-2" data-situacao-no-formulario>

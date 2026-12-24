@@ -114,5 +114,5 @@ export async function executarCobranca(c: ConteudoProposta, ctx: ContextoIA, a: 
     ? n === 1 ? `${j.feitas[0].numero} excluída.` : `${n} contas excluídas: ${j.feitas.slice(0, 6).map((x) => x.numero).join(", ")}.`
     : n === 1 ? `Conta da ${j.feitas[0].numero} alterada para ${d.para}.` : `Conta de ${n} lançamentos alterada para ${d.para}.`;
   const href = n === 1 ? link(j.feitas[0].id) : `${lado === "pagar" ? LISTA_PAGAR : LISTA_RECEBER}?periodo=todos`;
-  return { ok: true, feito: { texto: `${oQue}${fora}`, href }, registro: j.feitas.map((x) => x.id).join(",").slice(0, 200) };
+  return { ok: true, feito: { texto: `${oQue}${fora}`, href }, registro: j.feitas.map((x) => x.id).join(",").slice(0, 200), ids: j.feitas.map((x) => x.id) };
 }

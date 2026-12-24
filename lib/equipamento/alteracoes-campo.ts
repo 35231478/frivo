@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { chaveComparacao, mesmaChave } from "@/lib/texto/comparar";
+import { CAMPO_ILEGIVEL, ehAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel";
 
 // ── Configuração ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -68,6 +69,7 @@ export const CAMPOS_ETIQUETA = LISTA_CAMPOS_CORRIGIVEIS.filter((c) => CAMPOS_COR
 const OBRIGATORIOS: ReadonlySet<CampoCorrigivel> = new Set(["marca", "modelo", "tipoEquipamentoId"]);
 
 export function rotuloCampo(campo: string): string {
+  if (campo === CAMPO_ILEGIVEL) return "Etiqueta";
   return (CAMPOS_CORRIGIVEIS as Record<string, { rotulo: string }>)[campo]?.rotulo ?? campo;
 }
 
@@ -126,8 +128,10 @@ const SITUACAO_DA_ACAO: Record<AcaoAlteracao, SituacaoAlteracao> = {
 export const situacaoDaAcao = (a: AcaoAlteracao) => SITUACAO_DA_ACAO[a];
 
 /** O que o escritório pode fazer: já gravada → Manter ou Voltar ao anterior; sugestão → Aplicar ou Descartar */
-export function acoesDaAlteracao(a: { situacao: string; aplicada: boolean }): AcaoAlteracao[] {
+export function acoesDaAlteracao(a: { situacao: string; aplicada: boolean; origem?: string | null }): AcaoAlteracao[] {
   if (a.situacao !== "PENDENTE") return [];
+  // "Etiqueta ilegível" é aviso: não há valor a desfazer
+  if (ehAvisoDeEtiqueta(a)) return ["manter"];
   return a.aplicada ? ["manter", "voltar"] : ["aplicar", "descartar"];
 }
 

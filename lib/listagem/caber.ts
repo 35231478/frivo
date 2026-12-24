@@ -11,6 +11,10 @@
  */
 export const LARGURA_ELASTICA = 160;
 
+/** O telefone cortado não serve ("(62) 90000..." no tablet em pé): a coluna dele nunca fica mais estreita que um número */
+export const PISO_TELEFONE = 128;
+export const pisoDoConteudo = (titulo: string) => (/^(telefone|celular|whatsapp)\b/i.test(titulo) ? PISO_TELEFONE : undefined);
+
 export interface ColunaQueCabe { id: string; largura?: number; sai?: number }
 
 /** Os ids das colunas que saem para a tabela caber em `disponivel` px (vazio se já cabe ou se a largura é desconhecida) */
