@@ -4,6 +4,7 @@ import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
 type Navegar = (m: Record<string, string | null>) => void;
@@ -28,6 +29,8 @@ export function SeletorContas({ contas, escolhidas, navegar, titulo = "Conta" }:
   const [marcadas, setMarcadas] = useState<Set<string>>(iniciais);
   const [busca, setBusca] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  useCaberNaTela(lista, aberto);
   useEffect(() => { if (!aberto) { setMarcadas(iniciais); setBusca(""); } }, [aberto, iniciais]);
   useEffect(() => {
     if (!aberto) return;
@@ -63,7 +66,7 @@ export function SeletorContas({ contas, escolhidas, navegar, titulo = "Conta" }:
         <ChevronDown className={cn("w-4 h-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />
       </button>
       {aberto && (
-        <div className="absolute z-40 top-full left-0 mt-1 w-full sm:w-72 bg-white border border-surface-border rounded-lg shadow-elevated" data-contas-opcoes>
+        <div ref={lista} className="absolute z-40 top-full left-0 mt-1 w-full sm:w-72 bg-white border border-surface-border rounded-lg shadow-elevated" data-contas-opcoes>
           <div className="p-2 border-b border-surface-border">
             <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-surface-border focus-within:border-primary-500">
               <Search className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
