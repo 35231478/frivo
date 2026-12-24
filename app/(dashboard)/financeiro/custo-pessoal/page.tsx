@@ -205,7 +205,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                             <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block">
                               <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
                             </Link>
-                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
+                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}{l.admitidoNoMes ? " · admitido neste mês" : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn(PLANILHA.numero, "text-sm font-semibold text-ink")}>{l.semDados ? "—" : formatarMoeda(l.custo.total)}</p>
