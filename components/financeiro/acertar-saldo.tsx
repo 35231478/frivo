@@ -53,7 +53,7 @@ export function AcertarSaldo({ aberto, conta, onFechar, onSalvo, aoInformarInici
             Saldo de hoje no Frivo: <b className="text-ink tabular-nums">{formatarMoeda(conta.saldo)}</b>
           </p>
           <FormField label="Saldo de hoje no banco" required>
-            <InputDinheiro valor={saldoHoje} onChange={setSaldoHoje} aria-label="Saldo de hoje no banco" data-campo="saldoHoje" />
+            <InputDinheiro comSinal valor={saldoHoje} onChange={setSaldoHoje} aria-label="Saldo de hoje no banco" data-campo="saldoHoje" />
           </FormField>
           {novo != null && (
             <p className="text-sm text-ink rounded-lg bg-surface-alt px-3 py-2" data-saldo-inicial-novo>
