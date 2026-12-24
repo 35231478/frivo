@@ -18,6 +18,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { clienteELocal } from "@/lib/listas/busca-os";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 import { hojeISO, lerFiltrosProjetos, whereProjetos } from "@/lib/projetos/regras";
 
@@ -34,6 +35,8 @@ export interface ContextoBusca { quem?: QuemVe | null; todoPeriodo?: boolean }
 interface DefSugestao {
   /** Módulo da permissão "visualizar" */
   modulo: string;
+  /** Empate fica na ordem do banco (a mais nova primeiro): das 65 OS do mesmo prédio, a sugestão traz as últimas */
+  recentesPrimeiro?: boolean;
   /**
    * Permissão que a página do `href` exige, quando é mais que ver a lista. Sem ela a sugestão vai
    * sem link e a tela a usa só como filtro (auditoria 05/12, E4).
@@ -54,10 +57,11 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   },
   ordens: {
     modulo: "ordens",
+    recentesPrimeiro: true,
     buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
-      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) })), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } } },
+      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) })), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } }, unidade: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: o.cliente?.nome ?? null, href: `/ordens/${o.id}` })),
+    })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: clienteELocal(o.cliente?.nome, o.unidade?.nome, q), href: `/ordens/${o.id}` })),
   },
   orcamentos: {
     modulo: "orcamentos",
@@ -165,7 +169,7 @@ export async function sugerir(lista: string, empresaId: string, q: string, quem:
   const termo = q.trim().slice(0, 100);
   if (termo.length < MIN_LETRAS_BUSCA) return [];
   const def = SUGESTOES[lista];
-  const sugestoes = ranquearSugestoes(await def.buscar(empresaId, termo, { quem, todoPeriodo: opcoes.todoPeriodo }), termo);
+  const sugestoes = ranquearSugestoes(await def.buscar(empresaId, termo, { quem, todoPeriodo: opcoes.todoPeriodo }), termo, { recentesPrimeiro: def.recentesPrimeiro });
   if (!def.abrir || pode(quem.permissoes, def.abrir.modulo, def.abrir.acao, quem.role)) return sugestoes;
   return sugestoes.map((s) => ({ ...s, href: null }));
 }
