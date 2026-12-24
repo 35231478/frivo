@@ -20,5 +20,5 @@ function autorizado(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
-  return responderRotina("resumo-manha", () => enviarResumosDaHora());
+  return responderRotina("resumo-manha", () => enviarResumosDaHora(), req);
 }

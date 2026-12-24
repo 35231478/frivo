@@ -7,6 +7,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ficouParaDepois, filaDoDia, temTempo } from "@/lib/rotinas/tempo";
 import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
@@ -255,7 +256,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
 
   // Rotinas: empresa inativa fica de fora; a falha de uma empresa (config, consulta, WhatsApp) não para as outras
-  for (const empresaId of await soAtivas(comFinanceiro)) {
+  for (const empresaId of await filaDoDia(await soAtivas(comFinanceiro))) {
     const antes = { falhas: resumo.falhas + resumo.whatsapp.falhas, enviados: resumo.enviados + resumo.whatsapp.enviados };
     try {
       if (comRegua.has(empresaId)) await reguaDaEmpresa(empresaId);
@@ -265,6 +266,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       await falhaNaRotina(empresaId, e);
       continue;
     }
+    if (!temTempo()) continue; // o tempo da parte acabou nesta empresa: ela volta na parte seguinte
     // Todas as tentativas de hoje falharam: aviso ao administrador; alguma saiu, ou nada a mandar: sem aviso
     const falhas = resumo.falhas + resumo.whatsapp.falhas - antes.falhas;
     const enviados = resumo.enviados + resumo.whatsapp.enviados - antes.enviados;
@@ -275,6 +277,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
 
   /** Um lembrete por e-mail, reservado antes (uma vez só) e registrado no histórico da conta */
   async function mandarEmail(empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number, diasAntes = 0) {
+    if (!temTempo()) return ficouParaDepois();
     try {
       // Antes do vencimento, o e-mail que a parcela recebeu desde o dia da etapa vale como o lembrete dela: não sai outro
       // no dia seguinte. Do vencimento em diante, só o de hoje segura (o de ontem não era a cobrança do atraso)
@@ -344,6 +347,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
       if ("motivo" in decisao || conta.emConciliacao) continue;
       const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa);
+      if (!temTempo()) { ficouParaDepois(); continue; }
       if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
       try {
         if (!(await reservar(empresaId, conta.id, "WHATSAPP", decisao.etapa, venc(conta)))) continue;

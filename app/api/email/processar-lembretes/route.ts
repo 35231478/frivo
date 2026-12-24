@@ -2,6 +2,7 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { enviarLembreteOrcamento, type ResultadoEmail } from "@/lib/email";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { TEXTO_LEMBRETE, lembreteDoEnviado, passouIntervalo, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
@@ -36,6 +37,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
     const cfg = porId.get(empresaId)!;
     /** Reserva antes de mandar: duas rodadas ao mesmo tempo não mandam o mesmo lembrete. Se o envio falha, devolve */
     const mandar = async (o: OrcamentoDoLembrete & { id: string }, tipo: keyof typeof det) => {
+      if (!temTempo()) return ficouParaDepois();
       const reserva = await prisma.orcamento.updateMany({
         where: { id: o.id, empresaId, totalLembretes: o.totalLembretes, lembreteEnviadoEm: o.lembreteEnviadoEm },
         data: { lembreteEnviadoEm: agora, totalLembretes: o.totalLembretes + 1 },
@@ -85,10 +87,10 @@ export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  return responderRotina("email-lembretes", processar);
+  return responderRotina("email-lembretes", processar, req);
 }
 
 export async function POST(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  return responderRotina("email-lembretes", processar);
+  return responderRotina("email-lembretes", processar, req);
 }

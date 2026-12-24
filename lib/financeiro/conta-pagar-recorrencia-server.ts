@@ -13,6 +13,8 @@
  *    status na regra + cancelamento das contas FUTURAS que ainda estão em aberto (as pagas e as
  *    passadas ficam como estão).
  */
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -169,9 +171,9 @@ export async function rolarHorizonteDeRecorrentes(o: { empresaId?: string } = {}
   const regras = todas.filter((r) => ligadas.has(r.empresaId));
   let contas = 0;
   let falhas = 0;
-  for (const r of regras) {
+  for (const r of enquantoDerTempo(regras)) {
     try { contas += await gerarContasDaRecorrencia(r.id); }
-    catch (e) { falhas++; console.error("[recorrentes] regra", r.id, (e as Error)?.message); }
+    catch (e) { falhas++; console.error("[recorrentes] regra", r.id, (e as Error)?.message); await falhaNaRotina(r.empresaId, e); }
   }
   return { regras: regras.length, contas, falhas };
 }

@@ -3,10 +3,11 @@
  * (lib/push/eventos): só quem tem a permissão, uma vez por acontecimento, e nunca derruba a gravação.
  */
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { chaveDiaBR } from "@/lib/fuso";
 import { linksPainel } from "@/lib/financeiro/painel-links";
 import { empresasComModulo } from "@/lib/modulos/servidor";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { resumoDoDia } from "@/lib/notificacoes-email/avisos-financeiros-server";
 import { enviarPush, quemSao, usuariosComAparelho } from "@/lib/push/servidor";
 import { msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
@@ -66,9 +67,9 @@ export async function avisarContasDoDiaDeTodas(agora: Date = new Date()) {
   const comAparelho = await prisma.usuario.findMany({ where: { ativo: true, pushSubscriptions: { some: {} } }, distinct: ["empresaId"], select: { empresaId: true } });
   const empresas = await empresasComModulo(await soAtivas(comAparelho.map((e) => e.empresaId)), "financeiro");
   let avisados = 0;
-  for (const id of empresas) {
+  for (const id of enquantoDerTempo(empresas)) {
     try { avisados += (await avisarContasDoDia(id, agora))?.enviados.length ?? 0; }
-    catch (e) { console.error("[push] contas do dia", id, (e as Error)?.message); }
+    catch (e) { console.error("[push] contas do dia", id, (e as Error)?.message); await falhaNaRotina(id, e); }
   }
   return { empresas: empresas.length, avisados };
 }

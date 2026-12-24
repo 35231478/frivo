@@ -1,3 +1,4 @@
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
@@ -70,6 +71,7 @@ export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
   for (const c of cfgs) {
     if (!c.empresa.ativo) continue;
     const comp = competenciaDoAutomatico({ auto: true, dia: c.faturarMesDia, ultima: c.faturarMesUltima }, agora);
+    if (!temTempo()) { ficouParaDepois(); continue; }
     const interrompida = comp ? null : rodadaInterrompida(
       { ultima: c.faturarMesUltima, em: c.faturarMesUltimaEm, resumo: (c.faturarMesUltimoResumo ?? null) as ResumoAutomatico | null }, agora);
     if (interrompida) {

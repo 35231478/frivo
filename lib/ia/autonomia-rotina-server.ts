@@ -7,6 +7,8 @@
  *  - o que fez fica em ia_uso (origem "ia_automatica"), e aparece em Sua semana como feito pela rotina.
  * Dinheiro, nota, boleto e mensagem ao cliente nunca passam por aqui (o teto deles é 2, no código e no banco).
  */
+import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -30,6 +32,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
     if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa" }); continue; }
     try {
       if (!(await temModulo(empresaId, MODULO_IA))) { resumo.puladas.push({ empresaId, motivo: "módulo desligado" }); continue; }
+      if (!temTempo()) { ficouParaDepois(); continue; }
       const u = atualizadoPor ? await prisma.usuario.findFirst({
         where: { id: atualizadoPor, empresaId, ativo: true },
         select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true, tipo: true } } },
@@ -53,6 +56,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
         criadas += r.criadas.length;
         feitos.push(`${p.nome}: ${r.criadas.length}`);
       }
+      await acertoNaRotina(empresaId);
       if (!feitos.length) continue;
       resumo.criadas += criadas;
       await prisma.iaUso.create({
@@ -65,6 +69,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
     } catch (e) {
       console.error("[frivo-ia] rotina do nível 3 falhou na empresa", empresaId, e);
       resumo.puladas.push({ empresaId, motivo: "erro" });
+      await falhaNaRotina(empresaId, e);
     }
   }
   return resumo;

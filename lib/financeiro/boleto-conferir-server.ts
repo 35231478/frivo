@@ -156,7 +156,9 @@ export async function conferirBoletosDeTodasEmpresas(prazo = Date.now() + 240_00
   const ligadas = new Set<string>();
   for (const a of adaptadores()) for (const e of await a.empresasLigadas()) ligadas.add(e);
   const empresas: Record<string, Awaited<ReturnType<typeof conferirBoletosEmAberto>> | { erro: string }> = {};
-  for (const empresaId of [...ligadas].sort()) {
+  // A lista começa em outra empresa a cada dia: quem ficou sem tempo ontem não fica de novo hoje
+  const ordem = [...ligadas].sort(), inicio = Math.floor(Date.now() / 86_400_000) % (ordem.length || 1);
+  for (const empresaId of [...ordem.slice(inicio), ...ordem.slice(0, inicio)]) {
     if (Date.now() >= prazo) { empresas[empresaId] = { erro: "sem tempo nesta rodada" }; continue; }
     try {
       let ativo = false;

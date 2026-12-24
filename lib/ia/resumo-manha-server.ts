@@ -13,6 +13,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { ehTecnico, escopoOs, podeCtx, verFinanceiro, type ContextoIA } from "@/lib/ia/base";
@@ -212,7 +213,7 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
   const dia = hojeDiaCivil(agora);
   const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true } });
   const ja = new Set((await prisma.resumoManhaEnvio.findMany({ where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { usuarioId: true } })).map((e) => e.usuarioId));
-  for (const c of ligados) {
+  for (const c of enquantoDerTempo(ligados)) {
     if (ja.has(c.usuarioId) || !deveSair(c.hora, agora)) { conta.pulados++; continue; }
     try {
       const pessoa = await pessoaDoResumo(c.usuarioId, c.empresaId, agora);

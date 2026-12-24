@@ -1,3 +1,5 @@
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
@@ -794,12 +796,13 @@ export async function rolarHorizonteDePrevisoes(o: { empresaId?: string } = {}) 
   const contratos = todosContratos.filter((c) => ligadas.has(c.empresaId));
   let previsoes = 0;
   let falhas = 0;
-  for (const c of contratos) {
+  for (const c of enquantoDerTempo(contratos)) {
     try {
       previsoes += await gerarPrevisaoContratoContasReceber(c.id, null);
     } catch (e) {
       falhas++;
       console.error("[horizonte] contrato", c.id, (e as Error)?.message);
+      await falhaNaRotina(c.empresaId, e);
     }
   }
   return { contratos: contratos.length, previsoes, falhas };

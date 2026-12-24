@@ -24,6 +24,7 @@ import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { enviarEmail } from "@/lib/email";
 import { autorDoSistema, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import {
@@ -130,7 +131,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
     orderBy: { criadoEm: "asc" },
   });
   const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0 };
-  for (const c of clientes) {
+  for (const c of enquantoDerTempo(clientes)) {
     const cfg = c.empresa.configuracao;
     try {
       const r = await lembrarCliente(
