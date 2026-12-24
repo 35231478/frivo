@@ -19,7 +19,13 @@ Menu e tela cheia mudam abaixo de 1024 px (`max-lg:`). Lista vira cartão abaixo
 **Em todas**
 
 - A página nunca rola para o lado. Só rolam, dentro delas, a tabela, a faixa de quadros e as abas.
-- Todo toque tem 44 × 44 px (`lib/listas/alvo-toque.ts`). Nada depende de passar o mouse.
+- Todo toque tem 44 × 44 px. Botão, campo, aba, item de menu e chip do escritório já saem assim abaixo de 1024 px
+  (`app/globals.css`, casca `data-escritorio`). Ícone solto dentro de texto: classe `alvo-44` (`ALVO_INVISIVEL`), que aumenta
+  a área sem mudar o desenho. Não usar em elemento `absolute` nem dentro de caixa que corta. O resto está em
+  `lib/listas/alvo-toque.ts`. Nada depende de passar o mouse.
+- Relatório: no topo, a volta, o título e os três pontos. Os três pontos mostram Salvar filtros, Exportar e os outros. Tabela
+  de meses abre no mês de hoje (`components/relatorios/cabecalho-relatorio.tsx`, `components/financeiro/dre-view.tsx`).
+- Conversa ocupa o espaço entre o topo e a barra de baixo: marcar o cartão com `data-cartao-conversa`, sem altura fixa.
 - Nada embaixo do relógio nem da barra de início: somar `--area-segura-topo` e `--area-segura-baixo`, e não `env()` direto em peça nova.
 - O voltar do aparelho fecha só a camada de cima. Com algo digitado, pergunta antes (`components/ui/camadas.ts`).
 - Arquivo baixa por link com `download` (`lib/baixar-cliente.ts`). `window.location` é cancelado quando o menu fecha.

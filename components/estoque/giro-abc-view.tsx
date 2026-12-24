@@ -5,7 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_ENTRADAS, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
+  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_ENTRADAS, AJUDA_GIRO, AJUDA_VALOR_ESTOQUE, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
   type ClasseAbc, type giroEAbc, type VisaoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -72,7 +72,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               {p.classe ? ROTULO_CLASSE[p.classe] : "Produtos"}
-              <Dica rotulo="Como a curva é feita" texto={AJUDA_ABC} />
+              <Dica rotulo="Como a curva é feita" texto={`${AJUDA_ABC} ${AJUDA_VALOR_ESTOQUE}`} />
             </h2>
             <span className="text-xs text-ink-muted">{linhas.length} {linhas.length === 1 ? "produto" : "produtos"}</span>
           </div>

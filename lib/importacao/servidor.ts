@@ -240,7 +240,7 @@ export async function carregarContexto(
         // A planilha só cadastra: o número que já existe vira erro na linha
         const cs = await prisma.contrato.findMany({
           where: { empresaId },
-          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
+          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
         });
         // O contrato como está no Frivo: a linha igual fica de fora, a diferente diz o que mudou (lib/importacao/comparar)
         mapas.contratosNoFrivo = new Map();
@@ -249,7 +249,7 @@ export async function carregarContexto(
           const k = `num:${c.numero.trim().toUpperCase()}`;
           existentes.set(k, c.id);
           mapas.contratosNoFrivo.set(k, JSON.stringify({
-            clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade,
+            clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
             valorMensal: c.valorMensal === null ? null : Number(c.valorMensal), dataInicio: c.dataInicio.toISOString().slice(0, 10),
             dataFim: c.dataFim ? c.dataFim.toISOString().slice(0, 10) : null, diaVencimento: c.diaVencimento,
           }));
@@ -763,6 +763,7 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
       empresaId, clienteId, numero, status,
       tipo: dados.tipo as Prisma.ContratoUncheckedCreateInput["tipo"],
       periodicidade: dados.periodicidade as Prisma.ContratoUncheckedCreateInput["periodicidade"],
+      intervaloMeses: (dados.intervaloMeses as number | null | undefined) ?? null,
       dataInicio: dataDe(dados.dataInicio)!, dataFim: dataDe(dados.dataFim),
       valorMensal: (dados.valorMensal as number | undefined) ?? null, diaVencimento, diaFaturamento, servicoId,
       // Com o dia da geração, o vencimento vira dia fixo do mês: sem isso valeria o prazo a partir da geração
@@ -776,7 +777,7 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
       notificarClienteRenovacao: false, alertaEmailCliente: false,
       unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) },
     },
-    select: { id: true, numero: true, valorMensal: true, periodicidade: true, servicoId: true },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, servicoId: true },
   });
   // Contratos (itens, 15/12): o valor da planilha vira o item único do contrato
   await gravarItensDoContrato(tx, c.id, itensDaCobranca(c));

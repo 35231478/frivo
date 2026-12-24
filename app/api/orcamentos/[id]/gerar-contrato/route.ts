@@ -62,6 +62,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   if (!unidadeIds.length && orcamento.unidadeId && (await prisma.unidade.findFirst({ where: { id: orcamento.unidadeId, empresaId, clienteId: orcamento.clienteId }, select: { id: true } })))
     unidadeIds = [orcamento.unidadeId];
 
+  const repeticao = { periodicidade: orcamento.frequenciaContrato ?? ("MENSAL" as const), intervaloMeses: orcamento.intervaloContrato };
   const r = await prisma.$transaction(async (tx) => {
     // Dois cliques ou duas pessoas: a proposta fica travada até o contrato nascer, e quem chega depois é levado a ele
     await tx.$executeRaw`SELECT id FROM orcamentos WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
@@ -76,7 +77,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
         numero,
         tipo: "MANUTENCAO_PREVENTIVA",
         status: "ATIVO",
-        periodicidade: orcamento.frequenciaContrato ?? "MENSAL",
+        periodicidade: repeticao.periodicidade,
+        intervaloMeses: repeticao.intervaloMeses,
         valorMensal: orcamento.valorMensal,
         // O total da vigência é o mesmo do cadastro de contrato: valor da cobrança × cobranças na vigência (indeterminado =
         // sem total). Antes ia o total dos itens da proposta, que não é o valor do contrato.
@@ -84,7 +86,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
           orcamento.valorMensal != null ? Number(orcamento.valorMensal) : null,
           chaveDiaCivil(orcamento.dataInicioContrato ?? new Date()),
           orcamento.dataFimContrato ? chaveDiaCivil(orcamento.dataFimContrato) : null,
-          orcamento.frequenciaContrato ?? "MENSAL",
+          repeticao,
         ),
         dataInicio: orcamento.dataInicioContrato ?? new Date(),
         dataFim: orcamento.dataFimContrato,

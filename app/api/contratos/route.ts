@@ -20,6 +20,7 @@ import { itensDaCobranca } from "@/lib/contratos/itens";
 import { pode } from "@/lib/permissoes";
 import { vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { repeticaoParaGravar } from "@/lib/financeiro/contrato-previsao";
 
 export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
@@ -100,11 +101,13 @@ export async function POST(req: NextRequest) {
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
+  // Repetir a cada N meses ou anos: o intervalo de nome próprio fica só na periodicidade
+  const repeticao = repeticaoParaGravar(resto);
   // Contratos (itens, 15/12): os itens e o desconto; o valor da cobrança e o serviço da nota são DERIVADOS deles.
   // Tela antiga (sem itens): o valor e o serviço que ela mandou viram um item único.
   const entradaItens = itensDaTela
     ? { itens: itensDaTela, descontoTipo, desconto }
-    : { itens: itensDaCobranca({ numero: resto.numero, valorMensal, servicoId: servicoDaTela, periodicidade: resto.periodicidade }) };
+    : { itens: itensDaCobranca({ numero: resto.numero, valorMensal, servicoId: servicoDaTela, ...repeticao }) };
   let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
   let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
   // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa
@@ -136,6 +139,7 @@ export async function POST(req: NextRequest) {
     data: {
       // CT-08: renovação automática e alertas por contrato não existem (as colunas ficam com o padrão do banco)
       ...semCamposSemRotina(resto),
+      ...repeticao,
       empresaId,
       dataInicio: new Date(dataInicio),
       dataFim: dataFim ? new Date(dataFim) : null,
@@ -143,7 +147,7 @@ export async function POST(req: NextRequest) {
       ...itensGravar.contrato,
       // PR2: classificação e informações de pagamento das cobranças
       ...faturamentoGravar,
-      valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
+      valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, repeticao),
       responsavelTecnicoId: responsavelTecnicoId || null,
       tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
       tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,

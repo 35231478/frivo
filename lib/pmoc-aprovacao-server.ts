@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { dataISO } from "@/lib/pmoc";
 import { cumprimentoDoPlano, motivoNaoRealizada, ROTULO_SITUACAO } from "@/lib/pmoc-cumprimento";
-import { descricaoEquipamento } from "@/lib/pmoc-documento";
+import { descricaoEquipamento, equipamentosDoRegistro } from "@/lib/pmoc-documento";
 import type { DocumentoCarregado } from "@/lib/pmoc-documento-server";
 import { ROTULO_GERAL } from "@/lib/pmoc-ocorrencias";
 import { fimDoMes, type AtendimentoDoMes } from "@/lib/pmoc-relatorio-mensal";
@@ -74,7 +74,7 @@ export async function conteudoDosMeses(c: DocumentoCarregado, meses: string[], a
     }),
   ]);
   const { dados } = c, hoje = chaveDiaBR(dados.geradoEm);
-  const eq = new Map(dados.equipamentos.map((e) => [e.id, [e.patrimonio?.trim(), descricaoEquipamento(e)].filter(Boolean).join(" · ")]));
+  const eq = new Map(equipamentosDoRegistro(dados).map((e) => [e.id, [e.patrimonio?.trim(), descricaoEquipamento(e)].filter(Boolean).join(" · ")]));
   const rotulo = (id: string | null) => (id ? eq.get(id) ?? "equipamento retirado do plano" : ROTULO_GERAL);
   const porChave = new Map(atend.map((a) => [`${a.osId}|${a.equipamentoId}`, a]));
   for (const mes of meses) {

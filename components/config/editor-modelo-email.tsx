@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, History, RotateCcw, Send } from "lucide-react";
+import { AlertTriangle, History, RotateCcw, Send, Trash2 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -35,6 +35,9 @@ const TEXTO = {
   salvar: "Ao salvar, o remetente, o assunto e o corpo são regravados juntos.",
   antigo: (perdas: string) => `Este modelo tem ${perdas}, que o texto comum não mostra. Ele fica como está e continua saindo assim.`,
   reescrever: (perdas: string) => `Sai do modelo: ${perdas}. O modelo de hoje fica guardado, em Recuperar o texto anterior.`,
+  excluir: "O texto da empresa sai de vez. O e-mail passa a sair com o texto padrão.",
+  excluirAutomatico: "O texto da empresa sai de vez. O envio automático passa a usar o Relatório de serviço ao cliente.",
+  excluirInativo: "O texto da empresa sai de vez. O modelo está inativo: sem ele, o e-mail volta a ser enviado, com o texto padrão.",
   padrao: "Texto padrão no editor. Vale depois de salvar.",
   anterior: "Texto anterior no editor. Vale depois de salvar.",
   semSalvar: "O teste leva o que está na tela, salvo ou não, com os dados de exemplo. Vai só para o e-mail de quem está logado.",
@@ -53,15 +56,18 @@ function abrirCorpo(html: string): Corpo {
  * O HTML do envio não aparece: a tela converte na abertura e de volta ao salvar (lib/email-texto). O modelo que o texto
  * não consegue mostrar por inteiro abre só para leitura, com o aviso, e continua saindo como está.
  */
-export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onSalvar }: {
+export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onSalvar, onExcluir }: {
   modelo: ModeloEmail; remetente: RemetenteDaEmpresa; podeEditar: boolean; onFechar: () => void;
   /** Grava; devolve o erro para mostrar (null = gravou) */
   onSalvar: (dados: { assunto: string; corpo: string; ativo: boolean; remetenteEmail: string | null }) => Promise<{ erro: string; campo?: string } | null>;
+  /** Exclui o modelo da empresa (o e-mail volta ao texto padrão). false = não excluiu */
+  onExcluir: () => Promise<boolean>;
 }) {
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === modelo.tipo);
   const [assunto, setAssunto] = useState(modelo.assunto);
   const [corpo, setCorpo] = useState<Corpo>(() => abrirCorpo(modelo.corpo));
   const [ativo, setAtivo] = useState(modelo.ativo);
+  const [excluindo, setExcluindo] = useState(false);
   const [fixo, setFixo] = useState(!!modelo.remetenteEmail);
   const [emailFixo, setEmailFixo] = useState(modelo.remetenteEmail ?? "");
   const [erros, setErros] = useState<{ assunto?: string; corpo?: string; remetenteEmail?: string }>({});
@@ -147,6 +153,16 @@ export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onS
     // Sem o corpo de antes como base: o que o texto não mostra não pode voltar escondido
     if (ok) setCorpo((c) => ({ modo: "texto", base: "", texto: c.texto, perdas: [] }));
   }
+  async function excluir() {
+    const ok = await confirmar({
+      titulo: `Excluir o modelo ${modelo.nome}?`,
+      mensagem: modelo.tipo === TEMPLATE_AUTOMATICO ? TEXTO.excluirAutomatico : modelo.ativo ? TEXTO.excluir : TEXTO.excluirInativo,
+      confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
+    });
+    if (!ok) return;
+    setExcluindo(true);
+    try { await onExcluir(); } finally { setExcluindo(false); }
+  }
   const noPadrao = !!def && assunto === def.assunto && html === def.corpo && !fixo;
   const temAnterior = !!modelo.corpoAnterior && modelo.corpoAnterior !== html;
 
@@ -217,6 +233,11 @@ export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onS
             {podeEditar && temAnterior && (
               <Button type="button" variant="secondary" size="sm" onClick={recuperarAnterior} data-recuperar-anterior>
                 <History className="w-4 h-4" aria-hidden /> Recuperar o texto anterior
+              </Button>
+            )}
+            {podeEditar && (
+              <Button type="button" variant="secondary" size="sm" loading={excluindo} onClick={() => void excluir()} data-excluir-modelo-email>
+                <Trash2 className="w-4 h-4" aria-hidden /> Excluir modelo
               </Button>
             )}
           </div>
