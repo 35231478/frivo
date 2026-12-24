@@ -152,7 +152,7 @@ export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, pod
   const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? ` Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <>
-      <div className="sm:col-span-2"><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
+      <div className="sm:col-span-2" data-meia-linha><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
       {!soContrato && (
         <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
           <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
@@ -191,12 +191,13 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
   return (
     <FormGrid cols={3}>
       <TipoESituacao venda={v} modo={modo} onModo={onModo} tipoTravado={tipoTravado} podeVender={podeVender} podeContrato={podeContrato} contratoDireto={contratoDireto} />
-      <FormField label={`Número ${daVenda}`} required name="codigo" valor={v.codigo} hint={v.aprovada ? undefined : contador(v.codigo, LIMITES_CAMPOS.numero)}
+      <FormField label={`Número ${daVenda}`} required curto name="codigo" valor={v.codigo} hint={v.aprovada ? undefined : contador(v.codigo, LIMITES_CAMPOS.numero)}
         dica="Segue a sequência dos orçamentos. Pode ser trocado enquanto o registro é rascunho. Sem o prefixo, ele entra ao salvar.">
         <Input value={v.codigo} onChange={(e) => v.setCodigo(e.target.value)} readOnly={v.aprovada} maxLength={LIMITES_CAMPOS.numero} placeholder="Automático"
           className={cn("font-mono", v.aprovada && "bg-surface-alt/60")} data-numero-venda />
       </FormField>
-      {cliente}
+      {/* O cliente tem o dobro do número: o nome aparece inteiro */}
+      <div className="sm:col-span-2" data-meia-linha>{cliente}</div>
       <FormField label={`Data ${daVenda}`} required name={nomeData} valor={v.dataVenda}
         dica={modo === "AVULSA" ? "Vira a competência da conta a receber." : "A lista filtra e ordena por esta data."}>
         <InputData value={v.dataVenda} onChange={v.setDataVenda} aria-label={`Data ${daVenda}`} />
@@ -213,7 +214,7 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
 export function CampoVendedor({ venda: v, dados, novo }: { venda: Pick<VendaNaTela, "vendedorId" | "setVendedorId">; dados: DadosDaVenda; novo: boolean }) {
   const travado = !novo || !dados.podeTrocar;
   return (
-    <FormField label="Vendedor responsável" name="vendedorId" valor={v.vendedorId}
+    <FormField label="Vendedor responsável" curto name="vendedorId" valor={v.vendedorId}
       dica={novo ? "Quem recebe a comissão. Escolher outra pessoa pede a permissão Orçamentos › Trocar vendedor." : "A troca é feita no registro salvo, em Trocar vendedor, com o motivo."}>
       <Select value={v.vendedorId} onChange={(e) => v.setVendedorId(e.target.value)} disabled={travado} data-vendedor-venda>
         {!v.vendedorId && <option value="">Sem vendedor</option>}
@@ -227,10 +228,10 @@ export function CampoVendedor({ venda: v, dados, novo }: { venda: Pick<VendaNaTe
 export function CamposClassificacao({ venda: v }: { venda: VendaNaTela }) {
   return (
     <>
-      <FormField label="Categoria financeira" name="categoriaId" valor={v.categoriaId} dica="A categoria da conta a receber. Em branco, vale a categoria padrão de Categorias financeiras.">
+      <FormField label="Categoria financeira" curto name="categoriaId" valor={v.categoriaId} dica="A categoria da conta a receber. Em branco, vale a categoria padrão de Categorias financeiras.">
         <SeletorCategoria tipo="RECEITA" valor={v.categoriaId} onChange={v.setCategoriaId} vazio="Categoria padrão" nome="categoriaId" />
       </FormField>
-      <FormField label="Centro de custo" name="centroCustoId" valor={v.centroCustoId}>
+      <FormField label="Centro de custo" curto name="centroCustoId" valor={v.centroCustoId}>
         <SeletorCadastro entidade="centros-custo" valor={v.centroCustoId} vazio="Sem centro de custo" onChange={(id) => v.setCentroCustoId(id)} nome="centroCustoId" />
       </FormField>
     </>

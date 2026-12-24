@@ -54,14 +54,18 @@ export function mesDaPrevisao(os: { previsaoConclusao: Date | string | null; pra
   return { mes: atual, origem: "MES_CORRENTE" };
 }
 
-/** Todos os orçamentos a faturar da empresa (com o mês de cada um) */
-export async function itensAFaturar(empresaId: string, agora = new Date()): Promise<ItemAFaturar[]> {
+/**
+ * Todos os orçamentos a faturar da empresa (com o mês de cada um). `so.osId`: só os que esta OS atende (o que a gerou e
+ * os vinculados), contando também os que ainda têm a Prevista antiga, porque ali interessa o orçamento, e não a soma.
+ */
+export async function itensAFaturar(empresaId: string, agora = new Date(), so?: { osId: string }): Promise<ItemAFaturar[]> {
   const candidatos = await prisma.orcamento.findMany({
     where: {
       empresaId, tipo: "COMUM", status: "APROVADO",
       // transição: quem ainda tem a Prevista antiga (conta sem medição) já está no Contas a Receber; a conta de uma
       // fatura (parcial) tem medição e não tira o saldo da previsão
-      contasReceber: { none: { status: { not: "CANCELADO" }, excluidaEm: null, medicaoId: null } },
+      contasReceber: { none: { status: so ? { notIn: ["CANCELADO", "PREVISTO"] } : { not: "CANCELADO" }, excluidaEm: null, medicaoId: null } },
+      ...(so && { OR: [{ osGerada: { is: { id: so.osId } } }, { ordensServico: { some: { ordemServicoId: so.osId } } }] }),
     },
     select: {
       id: true, codigo: true, nome: true, totalGeral: true,

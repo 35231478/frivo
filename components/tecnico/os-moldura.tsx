@@ -33,7 +33,7 @@ import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { contarAndamento, detalhesDaOs, PRIORIDADE_DESTAQUE, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { MSG_CONCLUIDA, faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { MSG_OS_NAO_INICIA } from "@/lib/tecnico/assinatura-pendente";
-import { MSG_EXECUCAO_SEM_PERMISSAO, rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
+import { MSG_EXECUCAO_SEM_PERMISSAO, MSG_PASSOU_PARA_OUTRO, rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -271,6 +271,7 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
   if (faixa === "esquecida") return <FaixaAndamento s={andamento} />;
   // Sem ícone de enfeite (docs/padrao-visual-app-tecnico.md, regra 5): o texto é o bloqueio ou o aviso
   const base = "rounded-card border px-4 py-3 text-base font-semibold flex items-start gap-2";
+  if (faixa === "passou") return <p className={cn(base, "bg-white border-surface-border text-ink")} role="status" data-faixa-passou>{MSG_PASSOU_PARA_OUTRO}</p>;
   // g2-15: antes de chegar, sem frase de instrução — o botão "Cheguei" do rodapé já diz o que fazer
   if (faixa === "antes-de-chegar") return null;
   // A18 (varredura): o âmbar é só do prazo — esperar o pedido, esperar o envio e a OS encerrada são faixas neutras

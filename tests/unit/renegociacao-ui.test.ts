@@ -407,13 +407,20 @@ describe("lista e gaveta", () => {
     expect($("[data-abrir-nfe-lote]")).toBeNull();
     await montar(createElement(ContasReceberView, props(comParcela) as any));
     expect($("[data-barra-selecao] [data-abrir-nfe-lote]")).toBeNull(); // sem seleção, sem o link
-    // só parcela e cancelada: avisa o porquê e não abre
+    // só parcela e cancelada: não abre
     await clicar($("[data-linha-conta=p2] [data-escolher-conta]"));
     await clicar($("[data-linha-conta=c] [data-escolher-conta]"));
     await clicar($("[data-barra-selecao] [data-acoes-lote]"));
-    await clicar($("[data-menu-lote] [data-abrir-nfe-lote]"));
-    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Parcelas e contas canceladas não levam NF-e. Use a receita original.");
+    // apagado no menu, com o motivo, como as outras ações (diferença 35)
+    const apagado = $("[data-menu-lote] [data-abrir-nfe-lote]")!;
+    expect([apagado.getAttribute("aria-disabled"), apagado.getAttribute("title")]).toEqual(["true", "Parcelas e contas canceladas não levam NF-e. Use a receita original."]);
+    await clicar(apagado);
     expect($("[data-emitir-nfe-lote]")).toBeNull();
+    // o Renegociar também: a cancelada não se renegocia
+    const reneg = $("[data-menu-lote] [data-acao-lote=renegociar]")!;
+    expect(reneg.getAttribute("aria-disabled")).toBe("true");
+    expect(reneg.getAttribute("title")).toBeTruthy();
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
     await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
     await clicar($("[data-linha-conta=b] [data-escolher-conta]"));
     await clicar($("[data-barra-selecao] [data-acoes-lote]"));

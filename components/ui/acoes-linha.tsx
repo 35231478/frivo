@@ -8,6 +8,9 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { registrarVoltar } from "@/components/ui/camadas";
 
+/** O botão com o nome da ação escrito na linha (Editar, Excluir), nas listas que seguem o Conta Azul */
+export const BOTAO_NOME = "h-7 px-2.5 rounded-md border border-surface-border bg-white text-xs font-semibold whitespace-nowrap";
+
 /**
  * Ações de uma linha de lista (QA-62).
  * - No computador: os ícones de sempre, lado a lado, com 4 px entre eles.

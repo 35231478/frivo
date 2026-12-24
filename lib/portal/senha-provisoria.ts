@@ -39,6 +39,9 @@ export function destinoSeguroDoPortal(v: unknown): string | null {
   return v;
 }
 
+/** O e-mail de quem acabou de criar a senha pelo link, para a tela de entrada (sessionStorage: só nesta aba) */
+export const CHAVE_EMAIL_DA_ENTRADA = "portal:email-da-entrada";
+
 /** O link que leva ao login do portal e, depois de entrar, à rota pedida */
 export const linkDoPortal = (base: string, rota: string) => `${base}/portal/login?destino=${encodeURIComponent(rota)}`;
 

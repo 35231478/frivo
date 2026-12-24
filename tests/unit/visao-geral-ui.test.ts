@@ -402,6 +402,14 @@ describe("Topo", () => {
     } finally { globalThis.fetch = fetchDeAntes; }
   });
 
+  it("o bloco A receber cria a venda, como no Conta Azul; sem Orçamentos no perfil ou no plano, cria a receita", () => {
+    const pagina = ler("app/(dashboard)/financeiro/page.tsx");
+    expect(pagina).toContain('novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")}');
+    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
+    // a mesma permissão da tela de destino
+    expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
+  });
+
   it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {
     const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
     render(createElement(SecaoFaturamento, { d, novaFatura: { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } }));

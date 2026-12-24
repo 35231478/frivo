@@ -72,7 +72,8 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
 
   return (
     <div className="space-y-2" data-itens-orcamento>
-      <div className="border-b border-surface-border pb-2" data-grupo-itens="produtos">
+      {/* O cartão já tem a margem: o primeiro grupo começa no alto */}
+      <div className="border-b border-surface-border pb-2 [&>section:first-child]:pt-0" data-grupo-itens="produtos">
         {o.produtos.length ? (
           <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={o.produtos} grupo={grupos.produtos}
             cabecalho={cabecalho("Produtos", o.produtos.length, linkFormulario("Editar produtos", "produto"))} />

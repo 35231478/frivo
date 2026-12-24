@@ -9,8 +9,8 @@ import { custosMedios } from "@/lib/estoque/custo";
  * aqui entra o que precisa do banco: os vínculos são da EMPRESA e, quando novos, ativos.
  */
 
-export async function kitMaterialComNome(empresaId: string, nome: string, exceto?: string) {
-  return prisma.kitMaterial.findFirst({
+export async function kitMaterialComNome(empresaId: string, nome: string, exceto?: string, db: Pick<typeof prisma, "kitMaterial"> = prisma) {
+  return db.kitMaterial.findFirst({
     where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });

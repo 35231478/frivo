@@ -72,6 +72,7 @@ describe("regras puras do Revisar valores", () => {
 let root: Root;
 let caixa: HTMLDivElement;
 let candidatos: CandidatoFrivo[];
+let fora: CandidatoFrivo[] = [];
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 let BuscarLancamento: typeof import("@/components/financeiro/conciliacao/buscar-lancamento").BuscarLancamento;
 
@@ -83,10 +84,11 @@ beforeEach(() => {
   chamadas.length = 0;
   avisos.toast.mockClear();
   candidatos = [ABERTA, RECEBIDO];
+  fora = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
     chamadas.push({ url, metodo, corpo: init.body ? JSON.parse(String(init.body)) : null });
-    const corpo = metodo === "GET" ? { candidatos } : { ok: true };
+    const corpo = metodo === "GET" ? { candidatos, fora } : { ok: true };
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
   caixa = document.createElement("div");
@@ -114,6 +116,22 @@ const digitar = async (el: HTMLInputElement, v: string) => {
   await esperar();
 };
 const campoDe = (chave: string, k: string) => $<HTMLInputElement>(`[data-revisar="${chave}"] [data-revisar-campo="${k}"]`)!;
+
+describe("Pesquisar lançamento: a atrasada fora do período", () => {
+  it("avisa quantas contas em aberto têm o mesmo valor e Mostrar na lista abre o período até o vencimento dela", async () => {
+    fora = [cand({ chave: "cr:velha", dia: "2026-08-10", vencimento: "2026-08-10" })];
+    await abrir(100);
+    expect(texto("[data-fora-do-periodo]")).toContain("1 conta em aberto com o mesmo valor, fora do período.");
+    await clicar($("[data-ver-fora]")!);
+    await esperar(60);
+    const u = new URL(chamadas.at(-1)!.url, "http://x");
+    expect([u.searchParams.get("de"), u.searchParams.get("ate")]).toEqual(["2026-08-10", linha(100).dia]);
+  });
+  it("sem nenhuma, nada aparece", async () => {
+    await abrir(100);
+    expect($("[data-fora-do-periodo]")).toBeNull();
+  });
+});
 
 describe("Pesquisar lançamento: Revisar valores", () => {
   it("banco a mais (105 x 100): abre com a diferença em Juros; Conciliar manda a revisão do lançamento", async () => {

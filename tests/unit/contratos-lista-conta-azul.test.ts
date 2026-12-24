@@ -120,6 +120,13 @@ describe("Atualizar contratos: o plano de cada um", () => {
     const p = plano({ renovarMeses: 1 });
     expect(p.linhas).toEqual([["a", "2027-01-31", 105, null], ["b", "2027-02-28", 105, null], ["d", "2026-09-30", null, "Falta informar o percentual do reajuste"]]);
   });
+  it("caçada V30-2: termina antes e ainda falta o aceite: renova, mas o reajuste fica com o motivo certo (o servidor recusaria)", () => {
+    const semAceite = reaj("b", { falta: "RENOVACAO", aplicavel: false, exigeAceite: true, aceite: null });
+    const p = plano({ renovarMeses: 12, reajustes: [semAceite] }, ["b"]);
+    expect(p.linhas).toEqual([["b", "2028-01-31", null, "Falta registrar o aceite do cliente"]]);
+    const aceito = { ...semAceite, aceite: { em: "2026-12-01", nome: "Marta" } };
+    expect(plano({ renovarMeses: 12, reajustes: [aceito] }, ["b"]).linhas).toEqual([["b", "2028-01-31", 105, null]]);
+  });
   it("o reajuste do mês que vem entra (aplicável); o de mais tarde fica com a data", () => {
     const p = plano({ reajustes: [reaj("a", { situacao: "EM_BREVE" }), reaj("b", { situacao: "EM_BREVE", aplicavel: false, aniversario: { ano: 2027, mes: 3 } })] }, ["a", "b"]);
     expect(p.linhas.map((l) => l[0])).toEqual(["a"]);

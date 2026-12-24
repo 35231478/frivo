@@ -342,7 +342,7 @@ const linhasDe = (h: string, attr: string) => [...h.matchAll(new RegExp(`${attr}
 describe("listas renderizadas no servidor", () => {
   it("Clientes: página 2 de 25, total certo, ordenação, cartões no celular e busca ao vivo (sem formulário)", async () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "pagina=2&por=25");
-    expect(h).toContain("Mostrando <span class=\"font-medium text-ink\">26–50</span> de <span class=\"font-medium text-ink\">60</span> cadastros"); // tela única (22/12)
+    expect(h).toMatch(/data-faixa="true">26 - 50 de 60</); // o rodapé das listas do operacional (#1643)
     expect(linhasDe(h, "data-cartao")).toEqual(Array.from({ length: 25 }, (_, i) => `c${doisDig(i + 26)}`));
     expect(h).not.toContain("<form");
     expect(h).toContain("data-busca");

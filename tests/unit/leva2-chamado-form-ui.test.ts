@@ -58,6 +58,49 @@ describe("I14 — chamado-form comprime as fotos antes de enviar", () => {
     expect(corpo.fotos[0].tamanho).toBe(42);
   });
 
+  it("varredura 23/12: passa de 6 fotos e avisa quantas não entraram", async () => {
+    const { ChamadoForm } = await import("@/components/portal/chamado-form");
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: [] })); });
+    const input = caixa.querySelector('input[type="file"]') as HTMLInputElement;
+    const fotos = Array.from({ length: 8 }, (_, i) => new File([new Uint8Array(8)], `f${i}.jpg`, { type: "image/jpeg" }));
+    Object.defineProperty(input, "files", { configurable: true, value: fotos });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush(); await flush();
+    expect(caixa.querySelectorAll("form img")).toHaveLength(6);
+    expect(caixa.textContent).toContain("Até 6 fotos por chamado. 2 fotos não entraram.");
+  });
+
+  it("varredura 23/12: com mais de um local, o chamado não sai sem o local; com um só, sai", async () => {
+    const { ChamadoForm } = await import("@/components/portal/chamado-form");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "os-x" }), { status: 201, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const enviar = async () => {
+      const textarea = caixa.querySelector("textarea") as HTMLTextAreaElement;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(textarea), "value")!.set!.call(textarea, "Split pingando no piso");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { caixa.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+      await flush();
+    };
+    const unidades = [{ id: "u1", nome: "Matriz" }, { id: "u2", nome: "Filial Norte" }];
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ChamadoForm, { unidades, equipamentos: [], tiposProblema: [] })); });
+    await enviar();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(caixa.textContent).toContain("Escolha o local.");
+    await escolherNaBusca(caixa.querySelector("[data-unidade]"), "u2");
+    await enviar();
+    expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body).unidadeId).toBe("u2");
+    await act(async () => root.unmount());
+    fetchMock.mockClear();
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ChamadoForm, { unidades: [unidades[0]], equipamentos: [], tiposProblema: [] })); });
+    await enviar();
+    expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body).unidadeId).toBe("u1");
+  });
+
   it("trocar de unidade limpa o equipamento escolhido (um não pertence à outra)", async () => {
     const { ChamadoForm } = await import("@/components/portal/chamado-form");
     const unidades = [{ id: "u1", nome: "Matriz" }, { id: "u2", nome: "Filial Norte" }];

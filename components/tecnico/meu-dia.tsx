@@ -17,7 +17,7 @@ import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
-import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
+import { guardadoDoRetrato, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
@@ -408,7 +408,9 @@ export function MeuDia() {
   if (!lista) apareceu.current = false;
   else if (filaLida && lidos) apareceu.current = true;
   const r = apareceu.current ? lista : null;
-  const d = r?.dados;
+  // 23/12: a visita encerrada sem concluir sai do dia na hora, sem sinal também (o escritório dá a nova data)
+  const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
+  const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: doDia(r.dados.anteriores) };
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
@@ -649,8 +651,11 @@ export function Agenda() {
   }
 
   const d = r?.dados;
-  const anteriores = d?.anteriores ?? [];
-  const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []));
+  // A visita encerrada sem concluir também sai da Agenda na hora (a regra do Meu dia)
+  const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
+  const anteriores = daAgenda(d?.anteriores ?? []);
+  const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []))
+    .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(new Date()));
   const hoje = chaveDiaBR(new Date());
   const passados = antes ? diasAnteriores(antes.dados?.dias ?? [], hoje) : [];
   const desdeMais = proximoDesde(frente.length);

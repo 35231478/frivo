@@ -256,6 +256,8 @@ export async function alterarEExcluirCategoria(empresaId: string, id: string, no
     await tx.contaPagarRecorrencia.updateMany({ where: onde, data: para });
     await tx.notaCompra.updateMany({ where: onde, data: para });
     await tx.contrato.updateMany({ where: onde, data: para });
+    await tx.orcamento.updateMany({ where: onde, data: para });
+    await tx.pedidoCompraInterno.updateMany({ where: onde, data: para });
     await tx.conciliacaoAutomacao.updateMany({ where: onde, data: para });
     await tx.fornecedor.updateMany({ where: { empresaId, categoriaPadraoId: id }, data: { categoriaPadraoId: novaId } });
     const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } });
@@ -369,13 +371,13 @@ export const IDS_OPERACOES = OPERACOES_PADRAO.map((o) => o.id);
 
 const vazio = (): UsoCategoria => ({
   contasReceber: 0, contasPagar: 0, recorrenciasPagar: 0, notasCompra: 0, fornecedores: 0, despesasCampo: 0,
-  contratos: 0, recorrenciasReceber: 0, padroes: 0, automacoes: 0,
+  contratos: 0, recorrenciasReceber: 0, padroes: 0, automacoes: 0, orcamentos: 0, compras: 0,
 });
 
 /** Onde cada categoria é usada: contas a receber, contas a pagar, recorrências, notas de compra, fornecedor e o mapa das despesas de campo */
 export async function usoDasCategorias(empresaId: string, ids?: readonly string[], db: Db = prisma): Promise<Map<string, UsoCategoria>> {
   const filtro = ids ? { in: [...ids] } : { not: null };
-  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar, contratos, recorReceber, padroes, automacoes, regrasReceber, regrasPagar] = await Promise.all([
+  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar, contratos, recorReceber, padroes, automacoes, regrasReceber, regrasPagar, orcamentos, compras] = await Promise.all([
     db.contaReceber.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     db.contaPagar.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     db.contaPagarRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
@@ -399,6 +401,8 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
     // O rateio da regra que se repete é um JSON: sem contar aqui, a categoria só dele saía de vez e a próxima conta falhava
     db.contaReceberRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),
     db.contaPagarRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),
+    db.orcamento.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.pedidoCompraInterno.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
   ]);
   const uso = new Map<string, UsoCategoria>();
   const somar = (id: string | null, campo: keyof UsoCategoria, n: number) => {
@@ -418,6 +422,8 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
   for (const r of contratos) somar(r.categoriaId, "contratos", r._count._all);
   for (const r of recorReceber) somar(r.categoriaId, "recorrenciasReceber", r._count._all);
   for (const r of padroes) somar(r.categoriaId, "padroes", r._count._all);
+  for (const r of orcamentos) somar(r.categoriaId, "orcamentos", r._count._all);
+  for (const r of compras) somar(r.categoriaId, "compras", r._count._all);
   for (const r of automacoes) somar(r.categoriaId, "automacoes", r._count._all);
   for (const [regras, campo] of [[regrasReceber, "recorrenciasReceber"], [regrasPagar, "recorrenciasPagar"]] as const) {
     for (const r of regras) for (const l of linhasDaRegra(r.rateio)) if (l.categoriaId !== r.categoriaId) somar(l.categoriaId, campo, 1);
