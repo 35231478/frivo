@@ -33,7 +33,10 @@ describe("editor de perfil › Ver só os próprios", () => {
     expect(chave("Ordens de serviço: Ver só os próprios")).toBeTruthy();
     const rotulos = [...document.body.querySelectorAll("[data-acao-restritiva]")];
     expect(rotulos).toHaveLength(3); // e "Ocultar CPF, RG e documentos", na Equipe (22/12)
-    expect(rotulos[0].getAttribute("title")).toMatch(/^Limita: vê só os orçamentos em que é o vendedor/);
+    // A explicação saiu do title (o celular não mostra) e foi para a ⓘ ao lado
+    const dicas = [...document.querySelectorAll('[role="tooltip"]')].map((d) => d.textContent);
+    for (const r of rotulos) expect(r.parentElement?.querySelector('button[aria-label^="Ajuda:"]')).toBeTruthy();
+    expect(dicas).toContain("Limita: mostra só os orçamentos em que a pessoa é o vendedor.");
   });
 
   it("marcar a linha inteira liga o resto e deixa a marca DESLIGADA; ligar à mão funciona", async () => {
