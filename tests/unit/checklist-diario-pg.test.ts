@@ -639,7 +639,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       await enviar(feito({ feitoEm: new Date(Date.now() - 60_000).toISOString() }));
       await enviar(feito({ veiculoId: "v3" }));
       const { painelVeiculos } = await import("@/lib/relatorios-operacional/veiculos-server");
-      const ctx = { empresaId: "e1", quem: { role: "ADMIN" }, filtros: { periodo: { dias: { de: hoje, ate: hoje } } } } as any;
+      const ctx = { empresaId: "e1", quem: { role: "ADMIN" }, filtros: { tecnicoIds: [], periodo: { dias: { de: hoje, ate: hoje } } } } as any;
       expect((await painelVeiculos(ctx)).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1], ["v3", 1]]);
       expect((await painelVeiculos({ ...ctx, filtros: { ...ctx.filtros, veiculoId: "v1" } })).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1]]);
     });
