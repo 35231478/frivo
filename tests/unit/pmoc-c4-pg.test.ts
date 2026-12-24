@@ -150,6 +150,22 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect((await chamar("relatorio", "GET", { id, query: "mes=2027-02" })).status).toBe(404); // de outra empresa: não existe
   });
 
+  it("equipamento NÃO ATENDIDO na OS concluída (parado): não realizada no relatório, no documento e na lista, com o que o técnico escreveu", async () => {
+    const { id, os } = await planoComHistoria();
+    const gerar = async () => (await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any).modelo;
+    const { numerosDosPlanos } = await import("@/lib/pmoc-cumprimento-server");
+    const naLista = async () => (await numerosDosPlanos(await prisma.pmoc.findMany({ where: { id } }), AGORA)).get(id)!;
+    const antes = { mes: (await gerar()).numeros, lista: await naLista() };
+    expect(antes.mes).toMatchObject({ realizadas: 2, naoRealizadas: 0 });
+    // O "Não atendido" do app: sem o feito, com o motivo
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2027-02"].atividadeId, equipamentoId: "q2" }, data: { feito: false, feitoEm: null, observacao: "Equipamento parado, sem energia." } });
+    const m = await gerar();
+    expect(m.numeros).toMatchObject({ realizadas: 1, naoRealizadas: 1, percentual: "50%" });
+    expect(m.manutencoes.filter((l: any) => l.situacao !== "Realizada").map((l: any) => [l.situacao, l.atendimento])).toEqual([["Não realizada: equipamento não atendido", "Equipamento parado, sem energia."]]);
+    expect(await naLista()).toMatchObject({ devidas: antes.lista.devidas });
+    expect((await naLista()).percentual!).toBeLessThan(antes.lista.percentual!);
+  });
+
   it("ENVIAR O RELATÓRIO POR WHATSAPP: o link do mês, a mensagem própria e o histórico; o cliente abre sem login", async () => {
     const { id } = await planoComHistoria();
     const r = await chamar("enviar", "POST", { id, corpo: { canal: "WHATSAPP", mes: "2027-02" } });
