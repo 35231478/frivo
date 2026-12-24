@@ -5,7 +5,7 @@ import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { osDaObra } from "@/lib/projetos/os-server";
 import { podeVerCustoDaObra, podeVerOrigemMaoDeObra, resultadoDaObra } from "@/lib/projetos/custo-server";
-import { contarNotasSemObra, orcadoRealizadoDasObras, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
+import { contarNotasSemObra, orcadoRealizadoDasObras, materialSemBaixa, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
@@ -26,7 +26,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const [projeto, opcoes] = await Promise.all([carregarProjeto(empresaId, id, { verCusto }), opcoesDoProjeto(empresaId, id)]);
   if (!projeto) notFound();
   // PRJ-02: as cargas da obra são independentes entre si; vão juntas, numa rodada só
-  const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
+  const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, semBaixa, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
     verCusto ? resultadoDaObra(empresaId, projeto.id) : null,
     // PR B: as OS da obra (a aba, as próximas e as atrasadas do Resumo)
     osDaObra(empresaId, projeto.id, filtroOrdens(session.user)),
@@ -37,6 +37,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
     // O-3 (PR B/C): o custo real e o orçado × realizado × comprometido, só para quem vê o custo da obra
     verCusto ? orcadoRealizadoDasObras(empresaId, [projeto.id], podeVerOrigemMaoDeObra(session.user)) : null,
     verCusto ? osConcluidasSemMaterial(empresaId, [projeto.id]) : null,
+    verCusto ? materialSemBaixa(empresaId, projeto.id) : null,
     verCusto ? contarNotasSemObra(empresaId) : 0,
     // O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados (só sugere; os botões pedem a permissão)
     sugestaoDaObra(empresaId, projeto.id),
@@ -48,6 +49,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const custoReal = custoObra?.custo ?? null;
   const avisosCusto = custoObra ? {
     osSemMaterial: (osSemMaterial ?? []).map((o) => ({ osId: o.osId, numero: o.numero, etapa: o.etapa })),
+    semBaixa: semBaixa ?? undefined,
     notasSemObra: qtdNotasSemObra,
     acima: custoObra.comparacao.acima,
   } : null;

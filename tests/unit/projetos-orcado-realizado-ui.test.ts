@@ -156,11 +156,25 @@ describe("orçado × realizado", () => {
     expect(texto($("[data-aviso='acima']"))).toBe("Mão de obra: realizado R$ 6.600,00 de R$ 6.000,00 orçados (+R$ 600,00)");
     expect(texto($("[data-aviso='os-sem-material']"))).toBe("OS concluída sem material lançado: OS-1302 (Rede)");
     expect($("[data-aviso='notas-sem-obra'] a")!.getAttribute("href")).toBe("/estoque/notas?semObra=1");
+    expect($("[data-aviso='sem-baixa']")).toBeNull();
     // "Por capítulo" abre a aba de custo
     respostas["GET /api/projetos/p1/planilhas/custo"] = { status: 200, corpo: { planilha: "CUSTO", capitulos: [], total: 0, valorFechado: 30000, diasPrazo: 80, versao: "v1", medido: null } };
     respostas["GET /api/projetos/p1/planilhas/custo/apoio"] = { status: 200, corpo: { funcoes: [], catalogo: [], podeVerOrigem: false, capitulosPadrao: { capitulos: [], daEmpresa: false } } };
     await clicar($("[data-abrir-custo-capitulos]"));
     expect($("[data-orcado-realizado='capitulo']")).toBeTruthy();
+  });
+
+  it("material usado em campo que continua no estoque: o aviso conta os produtos e abre os materiais de cada OS", async () => {
+    const os = (n: number) => Array.from({ length: n }, (_, k) => ({ osId: `o${k + 1}`, numero: `OS-140${k + 1}` }));
+    const com = (semBaixa: unknown) => abrir(PROJETO(), permissoesTotais(), "resumo", false, { resultado: RESULTADO, comparacao: { ...COMP, margemReal: null }, avisosCusto: { osSemMaterial: [], notasSemObra: 0, acima: [], semBaixa } });
+    await com({ produtos: 1, os: os(2) });
+    expect(texto($("[data-aviso='sem-baixa']"))).toBe("Material usado em campo sem baixa no estoque, fora do custo real: 1 produto em OS-1401, OS-1402");
+    expect($("[data-aviso='sem-baixa'] a")!.getAttribute("href")).toBe("/ordens/o1?aba=movimentacoes");
+    expect(texto($("[data-margem='real']"))).toBe("Margem real até agora—");
+    await com({ produtos: 3, os: os(7) });
+    expect(texto($("[data-aviso='sem-baixa']"))).toContain("3 produtos em OS-1401, OS-1402, OS-1403, OS-1404, OS-1405 e mais 2 OS");
+    await com({ produtos: 0, os: [] });
+    expect($("[data-avisos-custo-obra]")).toBeNull();
   });
 
   it("na aba Planilha de custo: por capítulo, com o Não previsto", async () => {
