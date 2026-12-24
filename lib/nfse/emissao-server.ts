@@ -28,6 +28,7 @@ import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss }
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { servicoUnico } from "@/lib/nfse/motivo";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
@@ -533,7 +534,7 @@ const SELECT_NOTA = {
   contaReceber: { select: { id: true, numero: true } },
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },
-  itens: { select: { descricao: true, valorTotal: true } },
+  itens: { select: { servicoId: true, descricao: true, valorTotal: true } },
   eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
@@ -547,6 +548,7 @@ export async function listarNotas(empresaId: string, filtro: { medicaoId?: strin
     medicao: n.medicao ? { id: n.medicao.id, numero: n.medicao.numero, rotulo: rotuloMedicao(n.medicao) } : null,
     statusLabel: LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status,
     valorServicos: Number(n.valorServicos), valorDesconto: Number(n.valorDesconto), aliquotaIss: n.aliquotaIss != null ? Number(n.aliquotaIss) : null,
+    servicoId: servicoUnico(n.itens),
     itens: n.itens.map((i) => ({ descricao: i.descricao, valorTotal: Number(i.valorTotal) })),
   }));
 }

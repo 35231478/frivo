@@ -256,6 +256,25 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     mudarUrl({ novo: null, ...Object.fromEntries(Object.keys(doLink?.valores ?? {}).map((k) => [k, null])) }, true);
   });
 
+  // Atalho "?editar=<id>&campo=<campo>" (o botão do motivo da falha de uma nota): abre o registro uma vez, já no campo
+  const [campoDoLink, setCampoDoLink] = useState<string | null>(null);
+  const abriuEditarDaUrl = useRef(false);
+  useEffect(() => {
+    const id = sp.get("editar");
+    if (abriuEditarDaUrl.current || !id) return;
+    abriuEditarDaUrl.current = true;
+    const campo = sp.get("campo");
+    mudarUrl({ editar: null, campo: null }, true);
+    if (!podeCad("editar")) return;
+    void fetch(`/api/cadastros/${entidade}/${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const item = r.ok ? await r.json() : null;
+        if (!item?.id) { toast(`${Titulo} não encontrad${def.feminino ? "a" : "o"}.`, "erro"); return; }
+        setCampoDoLink(def.campos.some((c) => c.key === campo) ? campo : null); setEditando(item);
+      })
+      .catch(() => toast("Sem conexão. Tente de novo.", "erro"));
+  });
+
   // Itens por página: a preferência lembrada vale ao abrir (se a URL não disser outro)
   // Filtros lembrados (aba, busca, ordem, itens por página): o mesmo hook de todas as listas — sair e voltar no mesmo
   // dia mantém o que foi escolhido; a preferência de itens por página vem junto
@@ -725,7 +744,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         />
       ) : (
         <FormularioCadastro
-          def={def} titulo={Titulo} editando={editando} emJanela={padraoCa} origem={origemClone} onFechar={() => { setEditando(null); setOrigemClone(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
+          def={def} titulo={Titulo} editando={editando} emJanela={padraoCa} origem={origemClone} campoInicial={campoDoLink} onFechar={() => { setEditando(null); setOrigemClone(null); setCampoDoLink(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
           maisAcoes={situacaoForaDaLinha ? (i) => maisAcoes(i) : undefined} valoresNovo={valoresNovo} esconder={esconder}
           podeSituacao={(i) => podeCad(i.ativo ? "inativar" : "reativar")}
           onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
@@ -1012,7 +1031,7 @@ export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: 
 
 /* ───────── Painel de criar/editar ───────── */
 export function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao, emJanela,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao, emJanela, campoInicial,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
@@ -1029,6 +1048,8 @@ export function FormularioCadastro({
   esconder?: CadastroPadraoProps["esconder"];
   /** Quem pode inativar ou reativar vê o interruptor de situação no formulário em tela cheia */
   podeSituacao?: (item: Item) => boolean;
+  /** O campo que recebe o foco ao abrir (o link do motivo da falha de uma nota) */
+  campoInicial?: string | null;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -1046,6 +1067,7 @@ export function FormularioCadastro({
     erros.limparTudo();
     setAbertura((n) => n + 1);
     setForm({ ...Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : origem ? valorDoClone(c) : vazioParaForm(def, c)])), ...(!item && valoresNovo) });
+    if (item && campoInicial) erros.focar(campoInicial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 

@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroPlugNotas } from "@/lib/nfse/plugnotas";
-import { arquivoDisponivel, atalhoDoMotivo, lerDestinatarios, nomeArquivoNfe } from "@/lib/nfe/arquivos-nfe";
+import { arquivoDisponivel, atalhoDoMotivo, atalhoNoCampo, juntarAjuda, lerDestinatarios, nomeArquivoNfe } from "@/lib/nfe/arquivos-nfe";
 import { baixarArquivoNfe, enviarEmailNfe } from "@/lib/nfe/plugnotas-nfe";
 
 describe("arquivos da nota", () => {
@@ -38,7 +38,8 @@ describe("destinatários do e-mail", () => {
 describe("atalho do motivo da falha", () => {
   const origem = { link: "/orcamentos/o1?aba=cobranca", rotulo: "ORC-2410" };
   it("destinatário → cliente; NCM/CFOP → regras fiscais; emitente → Dados fiscais; o resto → a origem", () => {
-    expect(atalhoDoMotivo("Rejeição 232: IE do destinatário não informada", origem, "c1")).toEqual({ link: "/clientes/c1/editar", rotulo: "Editar o cliente" });
+    const cliente = { link: "/clientes/c1/editar", rotulo: "Editar o cliente" };
+    expect(atalhoDoMotivo("Rejeição 232: IE do destinatário não informada", origem, "c1")).toEqual(cliente);
     expect(atalhoDoMotivo("Rejeição 778: Informado NCM inexistente", origem, "c1")).toEqual({ link: "/configuracoes/nfe-produto", rotulo: "Abrir as regras fiscais" });
     expect(atalhoDoMotivo("Rejeição 280: Certificado Transmissor inválido", origem, "c1")).toEqual({ link: "/configuracoes/dados-fiscais", rotulo: "Abrir Dados fiscais" });
     expect(atalhoDoMotivo("Rejeição 539: Duplicidade de NF-e", origem, "c1")).toEqual({ link: origem.link, rotulo: "Abrir ORC-2410 e enviar de novo" });
@@ -94,5 +95,25 @@ describe("PlugNotas: arquivos e e-mail", () => {
     expect(chamadas[0]).toMatchObject({ url: `${SANDBOX}/nfe/pn-1/email`, metodo: "POST", json: { destinatarios: ["a@x.com.br", "b@x.com.br"] } });
     resposta = () => new Response(JSON.stringify({ error: { message: "E-mail inválido" } }), { status: 400 });
     expect((await erroDe(enviarEmailNfe("pn-1", ["a@x.com.br"])))?.message).toMatch(/E-mail inválido/);
+  });
+});
+
+describe("a rejeição com o jeito de resolver", () => {
+  it("junta a sugestão do emissor, sem repetir nem inventar", () => {
+    expect(juntarAjuda("Rejeicao: IE do destinatario nao informada", "Informe a inscrição estadual no cadastro.")).toBe("Rejeicao: IE do destinatario nao informada. Como resolver: Informe a inscrição estadual no cadastro.");
+    expect(juntarAjuda("Rejeicao: x.", "")).toBe("Rejeicao: x.");
+    expect(juntarAjuda("Rejeicao: x. Faça y.", "Faça y.")).toBe("Rejeicao: x. Faça y.");
+    expect(juntarAjuda("", "")).toBe("");
+  });
+});
+
+describe("o atalho do cliente abre no campo da rejeição", () => {
+  const cliente = { link: "/clientes/c1/editar", rotulo: "Editar o cliente" };
+  it("campo conhecido, desconhecido e atalho que não é do cliente", () => {
+    expect(atalhoNoCampo(cliente, "Rejeição 232: IE do destinatário não informada")).toEqual({ link: "/clientes/c1/editar?campo=inscricaoEstadual", rotulo: "Corrigir inscrição estadual do cliente" });
+    expect(atalhoNoCampo(cliente, "CEP do destinatário inválido")).toEqual({ link: "/clientes/c1/editar?campo=cep", rotulo: "Corrigir CEP do cliente" });
+    expect(atalhoNoCampo(cliente, "Destinatário bloqueado na UF")).toEqual(cliente);
+    const regra = { link: "/configuracoes/nfe-produto", rotulo: "Abrir as regras fiscais" };
+    expect(atalhoNoCampo(regra, "NCM do CEP")).toEqual(regra);
   });
 });
