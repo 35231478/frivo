@@ -15,7 +15,7 @@ import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rap
 import { rtPadrao } from "@/lib/rt/registro";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
-import { contratoSchema, MAX_DESCRICAO_SERVICOS, type ContratoInput } from "@/lib/validations";
+import { contratoSchema, MAX_DESCRICAO_SERVICOS, MAX_NOME_CONTRATO, type ContratoInput } from "@/lib/validations";
 import { novoLocalDoCliente, temEndereco, textoEndereco, unidadeDoCliente, type EnderecoCliente, type NovoLocal } from "@/lib/contratos/local-padrao";
 import { descricaoContratoDaObra, idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 import { Button } from "@/components/ui/button";
@@ -333,6 +333,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
+          nome: base.nome ?? "",
+          replicarDescricaoOs: base.replicarDescricaoOs ?? false,
           // RT
           artVencimento: toDateInput(base.artVencimento),
           exibirRTPDF: base.exibirRTPDF ?? false,
@@ -771,6 +773,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 )}
               </div>
             </FormField>
+            <FormField label="Nome do contrato" name="nome" dica="Para achar o contrato certo quando o cliente tem mais de um. Aparece na lista, na pesquisa e ao abrir uma OS.">
+              <Input {...register("nome")} maxLength={MAX_NOME_CONTRATO} placeholder="Ex.: Lojas do centro" data-nome-do-contrato />
+            </FormField>
           </FormGrid>
         </FormSection>
       </div>
@@ -1196,6 +1201,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             {descricaoVal.length}/{MAX_DESCRICAO_SERVICOS}
           </p>
         </FormField>
+        <ToggleSwitch label="Replicar descrição nas ordens de serviço" dica="A descrição dos serviços vai junto na descrição das OS que o plano de manutenção gerar daqui em diante. As já geradas não mudam."
+          description="" checked={!!watch("replicarDescricaoOs")} onChange={(v) => setValue("replicarDescricaoOs", v, { shouldDirty: true })} />
         <FormField label="Observações internas" name="observacoes" dica="Cláusulas especiais, restrições e acordos adicionais. Ficam no contrato, não vão ao cliente.">
           <Textarea {...register("observacoes")} rows={4} />
         </FormField>

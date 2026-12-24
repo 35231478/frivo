@@ -14,6 +14,8 @@ export const STATUS_VIGENTES = ["ATIVO", "EM_RENOVACAO"] as const;
 export interface ContratoDoCliente {
   id: string;
   numero: string;
+  /** O apelido do contrato, quando tem */
+  nome?: string | null;
   status: string;
   /** "AAAA-MM-DD" */
   inicio: string;
@@ -51,7 +53,9 @@ export function contratoDoAtendimento(contratos: readonly ContratoDoCliente[], u
 }
 
 /** O rótulo do contrato no campo: "CT-0012" (+ o status quando não é Ativo) */
-export const rotuloContrato = (c: Pick<ContratoDoCliente, "numero" | "status">) => (c.status === "EM_RENOVACAO" ? `${c.numero} (em renovação)` : c.numero);
+export const rotuloContrato = (c: Pick<ContratoDoCliente, "numero" | "nome" | "status">) => `${numeroENome(c)}${c.status === "EM_RENOVACAO" ? " (em renovação)" : ""}`;
+/** "CT-40 · Lojas do centro" (sem nome, só o número) */
+export const numeroENome = (c: { numero: string; nome?: string | null }) => (c.nome ? `${c.numero} · ${c.nome}` : c.numero);
 
 /** A regra como a tela recebe (GET /api/contratos/atendimento e o aceite na gaveta): o número já vem como rótulo */
 export interface RegraContratoTela {

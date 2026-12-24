@@ -376,6 +376,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (sp.busca) {
     where.OR = [
       { numero: { contains: sp.busca, mode: "insensitive" } },
+      // como no Field: o nome do contrato e o texto da descrição
+      { nome: { contains: sp.busca, mode: "insensitive" } },
+      { descricaoServicos: { contains: sp.busca, mode: "insensitive" } },
       { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
       // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
       { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },

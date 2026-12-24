@@ -124,6 +124,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     return {
       id: c.id,
       numero: c.numero,
+      nome: c.nome,
       cliente: nomeExibido(c.cliente),
       clienteLogo: c.cliente.logo ?? null,
       periodicidade: c.periodicidade,

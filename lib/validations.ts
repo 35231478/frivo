@@ -329,6 +329,8 @@ export const equipamentoSchema = z.object({
 
 /** Limite da descrição dos serviços do contrato (contador "x/1000" no formulário). */
 export const MAX_DESCRICAO_SERVICOS = 1000;
+/** O mesmo limite do Field */
+export const MAX_NOME_CONTRATO = 50;
 
 /**
  * Contrato. Campos que saíram do formulário (NFS-e, itens inclusos, visitas, "exibir RT na NFS-e")
@@ -434,6 +436,9 @@ export const contratoSchema = z.object({
   observacaoNota: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable()).optional(),
 
   // Escopo: só a descrição (itens inclusos e visitas saíram do formulário; o já gravado fica como está)
+  // Como no Field: o apelido do contrato e a descrição que vai para as OS do plano. Ausente = não mexe
+  nome: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().max(MAX_NOME_CONTRATO, `Nome do contrato: no máximo ${MAX_NOME_CONTRATO} caracteres.`).nullable()).optional(),
+  replicarDescricaoOs: z.boolean().optional(),
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
 
   // Responsabilidade técnica
