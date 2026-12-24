@@ -63,6 +63,7 @@ import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
 import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
+import { assumirVisita, devolverVisita } from "@/lib/tecnico/assumir-visita-server";
 import { gravarRecado } from "@/lib/os/continuidade-server";
 import { RECADO_MAX } from "@/lib/os/continuidade";
 
@@ -192,6 +193,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("desvincularEquipamento"), dados: desvincularSchema }).strict(),
   // A9: "Quem está com você hoje?", os presentes da atividade (lib/equipes/presentes-server)
   z.object({ ...base, tipo: z.literal("presentes"), dados: z.object({ tecnicoIds: z.array(id).min(1).max(50) }).strict() }).strict(),
+  // Assumir visita (24/12): a de um colega da equipe, e o desfazer (lib/tecnico/assumir-visita-server)
+  z.object({ ...base, tipo: z.literal("assumirVisita"), dados: z.object({ deTecnicoId: id }).strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("devolverVisita"), dados: z.object({}).strict() }).strict(),
   // A13: o primeiro acesso guiado (dados conferidos ou aviso ao escritório, Pix, ciência da LGPD) — sempre sem OS
   z.object({ ...base, tipo: z.literal("primeiroAcesso"), dados: registroPrimeiroAcessoSchema }).strict(),
   // Fotos do veículo pelo app: as fotos pedidas pelo escritório ("Pedir fotos ao responsável") — sempre sem OS; o
@@ -347,6 +351,11 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
   // P-23: o reenvio da recusada — também só "a sua" (a regra é a da despesa, não da atividade)
   if (op.tipo === "despesaReenviar") return reenviarDespesa(ator, op.dados);
+  // Assumir visita: a visita ainda é do colega (o contexto da execução a recusaria); as regras são conferidas lá
+  if (op.tipo === "assumirVisita" || op.tipo === "devolverVisita") {
+    const quem = { empresaId: ator.empresaId, usuarioId: ator.usuarioId, tecnicoId: ator.escopo.tecnicoId };
+    return op.tipo === "assumirVisita" ? assumirVisita(quem, op.atividadeId, op.dados) : devolverVisita(quem, op.atividadeId);
+  }
   // CHAT-1: mensagem SEM OS ("chego em 10 minutos"): só na conversa do técnico com o escritório
   // CHAT-2: a conversa do encarregado (quem pode escrever para quem é conferido lá; sem OS também)
   if (op.tipo === "comentario" && op.dados.canal === "ENCARREGADO" && op.atividadeId === SEM_OS) return escreverNoEncarregado(ator, null, op.dados);

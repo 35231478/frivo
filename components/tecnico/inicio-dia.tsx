@@ -43,6 +43,8 @@ import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
 import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, textoNaoIniciadas, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
+import { LinhaDaAssumida } from "@/components/tecnico/visitas-da-equipe";
+import type { VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -242,10 +244,11 @@ export function AvisoConexaoInicio({ lista, onTentar, atualizando }: { lista: Li
  * A OS de agora (em andamento; sem nenhuma, a próxima do dia), em destaque. O botão grande: "Continuar" depois de
  * chegar; antes, "Cheguei" (P-17: com outra OS em andamento, a seguinte fica sem o "Cheguei" e o botão abre a OS).
  */
-export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento, deOutroDia = false }: {
+export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento, deOutroDia = false, assumida }: {
   c: CartaoTela; fila: OperacaoFila[]; guardado?: Guardado | null; listaEm?: number | null;
   emAndamento: boolean; outraEmAndamento: boolean; comentariosNovos?: number; andamento?: DadosAndamento | null;
   /** A visita que atravessou a meia-noite: a hora sai com o dia ("31/12 23:00") */ deOutroDia?: boolean;
+  /** Assumida de um colega: o "Desfazer" embaixo do cartão, até ele começar */ assumida?: VisitaDaEquipe;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
@@ -350,6 +353,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         </div>
       </section>
       {registro && <RegistroAviso evento={registro.evento} aviso={registro.aviso} agora={agora} linha className="px-1" />}
+      {assumida && estado === "antes" && <LinhaDaAssumida v={assumida} className="pl-1" />}
     </div>
   );
 }
@@ -420,8 +424,9 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
 /* ───────── depois e concluídas ───────── */
 
 /** A OS que vem depois (ou já encerrada), compacta: a hora, o tipo e a unidade; tocar abre a OS */
-export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 0 }: {
+export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 0, assumida }: {
   c: CartaoTela; fila: OperacaoFila[]; guardado?: Guardado | null; listaEm?: number | null; comentariosNovos?: number;
+  /** Assumida de um colega: de quem veio e o "Desfazer", no mesmo cartão, até começar */ assumida?: VisitaDaEquipe;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
@@ -433,9 +438,9 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
   const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar });
   return (
-    <li className="anim-inicio-entra" data-cartao={c.atividadeId} data-estado={estado}>
+    <li className={cn(CARTAO, "anim-inicio-entra")} data-cartao={c.atividadeId} data-estado={estado}>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-corpo-cartao
-        className={cn(CARTAO, "toque-inicio w-full min-h-[60px] flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target")}>
+        className="toque-inicio w-full min-h-[60px] rounded-card flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target">
         <span className={cn("w-[4.5rem] shrink-0 tabular-nums leading-tight", encerrada ? "text-ink-muted" : "text-ink")}>
           <span className={cn("block font-bold", c.hora ? "text-base" : "text-xs")} data-hora>{c.hora ?? "Sem hora"}</span>
           <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
@@ -452,6 +457,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         </span>
         <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
       </button>
+      {assumida && estado === "antes" && <LinhaDaAssumida v={assumida} className="ml-4 pl-[5.25rem] pr-1 -mt-2" />}
     </li>
   );
 }

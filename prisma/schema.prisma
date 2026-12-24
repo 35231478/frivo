@@ -955,6 +955,9 @@ model Configuracao {
   /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
   /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
   appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
+  /// Assumir visita (24/12): pelo app, o técnico assume a visita de hoje, ainda não iniciada, de um colega da mesma equipe.
+  /// Nasce DESLIGADO (lib/tecnico/assumir-visita)
+  appAssumirVisita         Boolean @default(false) @map("app_assumir_visita")
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
   appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
