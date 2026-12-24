@@ -39,7 +39,9 @@ describe("cliente por cima da lista (como no Field)", () => {
   it("topo: Atualizado, Mais ações (Imprimir, Inativar sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
-    expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
+    // um X só à vista: ao lado do nome no celular, no fim das ações no computador
+    expect(cab.match(/<BotaoFechar fechar=\{painel\.fechar\}/g)).toHaveLength(2);
+    expect(cab).toMatch(/onClick=\{fechar\}[^>]*data-fechar-cliente/);
     const mais = fonte("components/clientes/mais-acoes-cliente.tsx");
     // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
     expect(mais).toMatch(/window\.print\(\)/);

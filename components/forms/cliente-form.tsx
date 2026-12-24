@@ -622,7 +622,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         ) : (
           <CabecalhoCliente
             titulo={nomeExibido}
-            subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
+            subtitulo={isEditing ? subtituloDoCliente(initialData!, consulta) : []}
             voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
             sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
             itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}

@@ -1289,6 +1289,8 @@ export type OsPrazoInput = z.infer<typeof osPrazoSchema>;
  */
 export const clienteContextoSchema = clienteSchema.pick({
   telefone: true, celular: true, email: true,
+  // 23/12: o que se edita direto na Geral do cliente aberto, como no Field (lib/clientes/dados-geral)
+  nome: true, nomeFantasia: true, observacoes: true,
   // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
   tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
 }).partial().strict();

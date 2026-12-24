@@ -1,24 +1,32 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogoUpload } from "@/components/forms/logo-upload";
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
-import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
+import { toast } from "@/components/ui/avisos";
+import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
+import { Textarea } from "@/components/ui/textarea";
+import { CAMPOS_DA_GERAL, camposMudados, corpoDaGeral, documentoDaGeral, errosDaGeral, valoresDaGeral, type CampoDaGeral, type ClienteDaGeral } from "@/lib/clientes/dados-geral";
+import { lerErroDaApi, type ErrosDeCampo } from "@/lib/forms/erros";
+import { NOME_CLIENTE_MAX } from "@/lib/validations";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 
 /**
  * O bloco "Dados do cliente" da Geral, como no Field: a imagem (Trocar e Excluir gravam na hora), os marcadores (gravam
- * na hora), o nome, o CPF/CNPJ, o telefone, o celular e o e-mail do próprio cadastro (IN-10) e as observações.
- * O resto se edita pelo "Editar" do cabeçalho (IN-11: um só), porque o cadastro completo confere o CNPJ, a inscrição
- * estadual e o endereço juntos (docs/os-field/cliques-cadastros.md).
+ * na hora) e, editáveis ali mesmo, o nome, o CPF/CNPJ, o telefone, o celular, o e-mail e as observações (linha 112).
+ * Mudou algum, aparecem Cancelar e Salvar; grava só o que mudou (PATCH, com as mesmas conferências do cadastro completo).
+ * O resto (fiscal, endereço, cobrança) continua no "Editar" do cabeçalho. Sem a permissão, os dados são só texto.
  */
 export function DadosDoClienteField({ cliente, podeEditar }: {
-  cliente: {
-    id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; observacoes?: string | null; logo?: string | null; marcadores?: { marcador: Marcador }[] | null;
-    telefone?: string | null; celular?: string | null; email?: string | null;
-  };
+  cliente: ClienteDaGeral & { id: string; logo?: string | null; marcadores?: { marcador: Marcador }[] | null };
   podeEditar: boolean;
 }) {
   const nome = cliente.nomeFantasia || cliente.nome;
-  const obs = cliente.observacoes?.trim();
   return (
     <section className="rounded-card border border-surface-border bg-white p-4 sm:p-5 space-y-4" data-dados-cliente-field>
       <h2 className="text-sm font-semibold text-ink">Dados do cliente</h2>
@@ -28,34 +36,108 @@ export function DadosDoClienteField({ cliente, podeEditar }: {
       ) : null}
       {/* Os marcadores, como as etiquetas do Field: entre a imagem e o nome; gravam na hora */}
       <MarcadoresOs osId={null} rota={`/api/clientes/${cliente.id}/marcadores`} iniciais={(cliente.marcadores ?? []).map((v) => v.marcador)} podeEditar={podeEditar} className="" />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="Nome" valor={nome} dado="nome" />
-        <Campo rotulo="CPF/CNPJ" valor={cliente.cpfCnpj ? formatarCpfCnpj(cliente.cpfCnpj) : ""} dado="documento" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-4" data-contato-do-cadastro>
-        <Campo rotulo="Telefone" valor={telefoneDaTela(cliente.telefone)} dado="telefone" />
-        <Campo rotulo="Celular" valor={telefoneDaTela(cliente.celular)} dado="celular" />
-        <Campo rotulo="E-mail" valor={cliente.email?.trim() ?? ""} dado="email" className="sm:col-span-2" />
-      </div>
-      <Campo rotulo="Observações" valor={obs ?? ""} dado="observacoes" multilinha />
+      {podeEditar ? <CamposDaGeral cliente={cliente} /> : <TextoDaGeral cliente={cliente} />}
     </section>
   );
 }
 
-function Campo({ rotulo, valor, dado, multilinha, className }: { rotulo: string; valor: string; dado: string; multilinha?: boolean; className?: string }) {
+function CamposDaGeral({ cliente }: { cliente: ClienteDaGeral & { id: string } }) {
+  const router = useRouter();
+  const caixa = useRef<HTMLDivElement>(null);
+  const [base, setBase] = useState(() => valoresDaGeral(cliente));
+  const [valores, setValores] = useState(base);
+  const [erros, setErros] = useState<ErrosDeCampo>({});
+  const [salvando, setSalvando] = useState(false);
+  useAvisoSairSemSalvar(caixa);
+
+  const mudancas = camposMudados(base, valores);
+  const mudou = Object.keys(mudancas).length > 0;
+  // O cadastro mudou por fora (o "Editar", outra pessoa): a tela acompanha, sem perder o que está sendo digitado
+  const deFora = JSON.stringify(valoresDaGeral(cliente));
+  const mexendo = useRef(false);
+  mexendo.current = mudou;
+  useEffect(() => {
+    if (mexendo.current) return;
+    const novo = JSON.parse(deFora) as typeof base;
+    setBase(novo); setValores(novo);
+  }, [deFora]);
+
+  const trocar = (campo: CampoDaGeral) => (e: { target: { value: string } }) => {
+    const v = e.target.value;
+    setValores((a) => ({ ...a, [campo]: v }));
+    setErros((a) => { const { [campo]: _, ...resto } = a; return resto; });
+  };
+  function cancelar() { setValores(base); setErros({}); marcarFormularioSalvo(); }
+
+  async function salvar() {
+    if (!mudou || salvando) return;
+    const locais = errosDaGeral(cliente.tipoPessoa, mudancas);
+    if (Object.keys(locais).length) { setErros(locais); return; }
+    const corpo = corpoDaGeral(cliente.tipoPessoa, mudancas);
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/clientes/${cliente.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const resposta = await res.json().catch(() => null);
+      if (!res.ok) {
+        const e = lerErroDaApi(resposta);
+        const { nomeFantasia, ...campos } = e.campos;
+        setErros(nomeFantasia ? { ...campos, nome: nomeFantasia } : campos);
+        if (!Object.keys(e.campos).length) toast(e.geral ?? "Não foi possível salvar.", "erro");
+        return;
+      }
+      // Volta como o servidor gravou (o nome com a caixa certa)
+      const gravado = valoresDaGeral({ ...cliente, ...corpo, ...resposta });
+      setBase(gravado); setValores(gravado); setErros({});
+      marcarFormularioSalvo();
+      toast("Cliente atualizado.", "sucesso");
+      router.refresh();
+    } catch {
+      toast("Sem conexão. As alterações não foram salvas.", "erro");
+    } finally { setSalvando(false); }
+  }
+
+  const doc = documentoDaGeral(cliente.tipoPessoa);
+  const comum = (campo: CampoDaGeral) => ({ value: valores[campo], onChange: trocar(campo), "data-campo-cliente": campo });
   return (
-    <div className={`min-w-0 ${className ?? ""}`}>
-      <p className="text-xs font-medium text-ink-muted mb-1">{rotulo}</p>
-      <p className={`rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink break-words ${multilinha ? "min-h-[4.5rem] whitespace-pre-wrap" : ""}`} data-campo-cliente={dado}>
-        {valor || <span className="text-ink-subtle">—</span>}
-      </p>
+    // Este bloco fica dentro do formulário da ficha: o Enter salva daqui, sem enviar o de fora
+    <div ref={caixa} className="space-y-4" data-campos-geral
+      onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); void salvar(); } }}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Nome" required error={erros.nome}><Input {...comum("nome")} maxLength={NOME_CLIENTE_MAX} caixa="nome" /></FormField>
+        <FormField label={doc.rotulo} formato={doc.formato} error={erros.cpfCnpj}>
+          <Input {...comum("cpfCnpj")} maxLength={40} inputMode={doc.formato ? "numeric" : undefined} />
+        </FormField>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-4" data-contato-do-cadastro>
+        <FormField label="Telefone" formato="telefone" error={erros.telefone}><PhoneInput {...comum("telefone")} inputMode="tel" /></FormField>
+        <FormField label="Celular" formato="telefone" error={erros.celular}><PhoneInput {...comum("celular")} inputMode="tel" /></FormField>
+        <FormField label="E-mail" formato="email" error={erros.email} className="sm:col-span-2"><Input {...comum("email")} type="email" inputMode="email" /></FormField>
+      </div>
+      <FormField label="Observações" error={erros.observacoes}><Textarea {...comum("observacoes")} rows={3} /></FormField>
+      {mudou && (
+        <div className="flex items-center justify-end gap-2 border-t border-surface-border bg-white pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pb-3" data-salvar-geral>
+          <Button type="button" variant="secondary" onClick={cancelar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" onClick={() => void salvar()} loading={salvando}>Salvar</Button>
+        </div>
+      )}
     </div>
   );
 }
 
-/** O número como a tela mostra: com DDD formatado quando tem 10 ou 11 dígitos; senão, como foi gravado */
-function telefoneDaTela(v: string | null | undefined): string {
-  const t = (v ?? "").trim();
-  const d = t.replace(/\D/g, "");
-  return d.length === 10 || d.length === 11 ? formatarTelefone(d) : t;
+/** Quem não edita clientes vê os dados como texto, sem caixa de campo */
+function TextoDaGeral({ cliente }: { cliente: ClienteDaGeral }) {
+  const valores = valoresDaGeral(cliente);
+  const rotulos: Record<CampoDaGeral, string> = {
+    nome: "Nome", cpfCnpj: documentoDaGeral(cliente.tipoPessoa).rotulo, telefone: "Telefone", celular: "Celular", email: "E-mail", observacoes: "Observações",
+  };
+  return (
+    <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2" data-texto-geral>
+      {CAMPOS_DA_GERAL.map((c) => (
+        <div key={c} className={c === "observacoes" ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+          <dt className="text-xs text-ink-muted">{rotulos[c]}</dt>
+          <dd className="text-sm text-ink break-words whitespace-pre-wrap" data-campo-cliente={c}>{valores[c] || <span className="text-ink-subtle">—</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
