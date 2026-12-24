@@ -226,6 +226,38 @@ describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQ
     await prisma.integracaoInter.delete({ where: { empresaId: "e1" } });
   });
 
+  it("dois bancos ligados e o certificado de um vencido: o lote emite pelo outro e a conta do banco parado diz o motivo", async () => {
+    const { criptografar } = await import("@/lib/crypto");
+    const forge = (await import("node-forge")).default;
+    const k = forge.pki.rsa.generateKeyPair({ bits: 1024, e: 0x10001 }), c = forge.pki.createCertificate();
+    c.publicKey = k.publicKey; c.serialNumber = "01"; c.validity.notBefore = new Date("2020-01-01T12:00:00Z"); c.validity.notAfter = new Date("2021-01-10T12:00:00Z");
+    c.setSubject([{ name: "commonName", value: "TESTE" }]); c.setIssuer([{ name: "commonName", value: "Banco Teste" }]); c.sign(k.privateKey, forge.md.sha256.create());
+    const vencido = criptografar(forge.pki.certificateToPem(c));
+    await prisma.integracaoInter.create({ data: { empresaId: "e1", ativo: true, ambiente: "PRODUCAO", clientId: "cid", clientSecret: criptografar("S"), certificado: vencido, chavePrivada: criptografar("K"), contaBancariaId: "kInter" } });
+    const { emitirBoletosDoLote } = await import("@/lib/financeiro/lote-boletos-server");
+    const { bloqueioDeTodosOsBancos } = await import("@/lib/bancos");
+    const doItau = await novaConta({ contaBancariaId: "kItau" }), doInter = await novaConta({ contaBancariaId: "kInter" });
+    const MOTIVO = "O certificado do Banco Inter venceu em 10/01/2021: envie o novo em Configurações › Banco Inter.";
+    const r = await emitirBoletosDoLote("e1", [doInter, doItau], "u1");
+    expect(r.feitas.map((f) => f.id)).toEqual([doItau]);
+    expect(r.ignoradas.map((i) => [i.id, i.motivo])).toEqual([[doInter, MOTIVO]]);
+    expect([(await conta(doItau)).boletoBanco, (await conta(doInter)).boletoId]).toEqual(["ITAU", null]);
+    // Nenhum dos dois emite: a janela mostra a causa e nada é chamado
+    const itau = (data: object) => prisma.integracaoBancaria.update({ where: { empresaId_banco: { empresaId: "e1", banco: "ITAU" } }, data });
+    const { certificado } = await integ();
+    await itau({ certificado: vencido });
+    await expect(emitirBoletosDoLote("e1", [doInter], "u1")).rejects.toThrow(MOTIVO);
+    // Só o Inter ligado: o bloqueio de sempre. Inter em dia e Itaú vencido: há banco que emite
+    await itau({ ativo: false });
+    expect(await bloqueioDeTodosOsBancos("e1")).toBe(MOTIVO);
+    await itau({ ativo: true });
+    await prisma.integracaoInter.update({ where: { empresaId: "e1" }, data: { certificado: criptografar("C") } });
+    expect(await bloqueioDeTodosOsBancos("e1")).toBeNull();
+    await prisma.integracaoInter.delete({ where: { empresaId: "e1" } });
+    await itau({ certificado });
+    expect(await bloqueioDeTodosOsBancos("e1")).toBeNull();
+  });
+
   it("alterar vencimento (a linha muda com o fator) e cancelar com baixa no banco; erro do banco em português com o campo", async () => {
     const id = await novaConta({ contaBancariaId: "kItau" });
     await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
