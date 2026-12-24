@@ -14091,6 +14091,34 @@ model RelatorioPersonalizado {
   @@map("relatorios_personalizados")
 }
 
+/// Cadastro público da empresa (/teste-gratis): o pedido fica aqui até a pessoa confirmar o e-mail pelo link. Só então
+/// a empresa, o 1º administrador e o teste grátis são criados. No banco fica só o hash do token.
+model CadastroPublico {
+  id             String    @id @default(cuid())
+  /// Só os 14 dígitos
+  cnpj           String
+  razaoSocial    String    @map("razao_social")
+  nomeFantasia   String?   @map("nome_fantasia")
+  emailEmpresa   String    @map("email_empresa")
+  telefone       String?
+  /// O responsável, que vira o 1º administrador
+  nome           String
+  email          String
+  planoId        String    @map("plano_id")
+  cupom          String?
+  tokenHash      String    @unique @map("token_hash")
+  expiraEm       DateTime  @map("expira_em")
+  confirmadoEm   DateTime? @map("confirmado_em")
+  empresaId      String?   @map("empresa_id")
+  aceiteTermosEm DateTime  @map("aceite_termos_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+
+  @@index([cnpj])
+  @@index([email])
+  @@index([criadoEm])
+  @@map("cadastros_publicos")
+}
+
 /// Rotinas automáticas e avisos que chegam de fora (docs/rotinas/README.md): uma linha por rodada da rotina
 /// agendada (empresaId vazio) e uma por falha de aviso de fora. A tela do dono (/admin/rotinas) lê daqui.
 /// SQL: prisma/sql/2027-07-01_rotinas_execucoes.sql

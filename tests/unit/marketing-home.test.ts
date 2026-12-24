@@ -201,24 +201,27 @@ describe("home de vendas: página", () => {
   });
 });
 
+// A página é assíncrona (com o cadastro público ligado ela lê os planos); desligado, como aqui, é a provisória
+const paginaTeste = async () => renderToStaticMarkup(await TesteGratisPage({ searchParams: Promise.resolve({}) }));
+
 describe("teste grátis (destino provisório do CTA) e rodapé institucional", () => {
-  it("sem WhatsApp configurado: o pedido de acesso é por e-mail, com assunto e mensagem prontos", () => {
-    const p = render(TesteGratisPage);
+  it("sem WhatsApp configurado: o pedido de acesso é por e-mail, com assunto e mensagem prontos", async () => {
+    const p = await paginaTeste();
     expect(p).toContain("data-teste-gratis-provisorio");
     expect(p.match(/data-passos-teste/g)).toHaveLength(1);
-    expect(p).toContain("Por e-mail, com o nome da sua empresa.");
+    expect(p).toContain("Por e-mail, com o nome da empresa.");
     expect(p).not.toContain("wa.me");
     expect(p).toMatch(/<a href="mailto:contato@termofrioengenharia\.com\.br\?subject=Teste%20gr%C3%A1tis%20do%20Frivo&amp;body=[^"]+"[^>]*data-pedir-acesso="email"[^>]*class="[^"]*bg-acento/);
     expect(p).toContain('data-print="01-dashboard"');
     expect(viewportTeste).toMatchObject({ maximumScale: 5, userScalable: true });
   });
 
-  it("com WhatsApp configurado: ele vira o botão principal, com a mensagem pronta; o e-mail continua", () => {
+  it("com WhatsApp configurado: ele vira o botão principal, com a mensagem pronta; o e-mail continua", async () => {
     vi.stubEnv("WHATSAPP_VENDAS", "62912345678");
-    const p = render(TesteGratisPage);
+    const p = await paginaTeste();
     expect(p).toMatch(/<a href="https:\/\/wa\.me\/5562912345678\?text=Quero%20testar%20o%20Frivo[^"]*"[^>]*data-pedir-acesso="whatsapp"[^>]*class="[^"]*bg-acento/);
     expect(p).toMatch(/data-pedir-acesso="email"[^>]*class="[^"]*bg-white/);
-    expect(p).toContain("Pelo WhatsApp ou por e-mail, com o nome da sua empresa.");
+    expect(p).toContain("Pelo WhatsApp ou por e-mail, com o nome da empresa.");
   });
 
   it("o rodapé das páginas institucionais usa o mesmo contato (sem os colchetes de antes)", () => {

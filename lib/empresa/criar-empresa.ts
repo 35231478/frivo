@@ -74,7 +74,11 @@ export type ResultadoNovaEmpresa =
   | { ok: true; empresaId: string; adminEmail: string; perfis: number; tiposOs: number }
   | { ok: false; status: number; erro: string };
 
-export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa> {
+/**
+ * `trocarSenha`: true (padrão) na "Nova empresa" do super admin, que digita a senha inicial; false no cadastro público,
+ * em que a própria pessoa cria a senha depois de confirmar o e-mail.
+ */
+export async function criarEmpresa(d: NovaEmpresa, o: { trocarSenha?: boolean } = {}): Promise<ResultadoNovaEmpresa> {
   const cnpj = formatarCnpj(d.cnpj);
   // O login procura o e-mail em todas as empresas: o do 1º administrador não pode existir em nenhuma
   const [cnpjEmUso, emailEmUso] = await Promise.all([cnpjDeOutraEmpresa(d.cnpj), emailDeLoginEmUso(d.admin.email)]);
@@ -104,7 +108,7 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       const perfilAdmin = await tx.perfilAcesso.findFirst({ where: { empresaId: empresa.id, tipo: "ADMINISTRADOR" }, select: { id: true } });
       await tx.usuario.create({
         // trocarSenha: a senha inicial é do super admin; no 1º login o sistema só abre a tela de troca
-        data: { empresaId: empresa.id, nome: d.admin.nome, email: d.admin.email, senha, trocarSenha: true, role: "ADMIN", ativo: true, perfilAcessoId: perfilAdmin?.id ?? null },
+        data: { empresaId: empresa.id, nome: d.admin.nome, email: d.admin.email, senha, trocarSenha: o.trocarSenha ?? true, role: "ADMIN", ativo: true, perfilAcessoId: perfilAdmin?.id ?? null },
       });
       return { ok: true as const, empresaId: empresa.id, adminEmail: d.admin.email, perfis, tiposOs };
     });
