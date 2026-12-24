@@ -75,7 +75,7 @@ export function ComprasDetalheView(p: ComprasDetalheViewProps) {
 
 function Produtos({ linhas, total, comprado, semItens, periodo }: NonNullable<ComprasDetalheViewProps["produtos"]> & { periodo: PeriodoTela }) {
   /** Cada compra de um produto (sem ele, as de todos) */
-  const compras = (chave: string | null, medida: string | undefined, v: number, texto: string) => (
+  const compras = (chave: string | null, medida: string, v: number, texto: string) => (
     <NumeroRegistros href={hrefDosRegistros({ fonte: "itens-compra", periodo, medida, valor: v, campos: chave ? { item: chave } : undefined })} valor={v} texto={texto} />
   );
   const maiorPct = Math.max(1, ...linhas.map((l) => l.percentual));
@@ -110,7 +110,7 @@ function Produtos({ linhas, total, comprado, semItens, periodo }: NonNullable<Co
                       {l.chave.startsWith("d:") ? l.nome : <Link href={`/estoque/${l.chave}`} className="hover:text-acento hover:underline">{l.nome}</Link>}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{compras(l.chave, "quantidade", l.quantidade, qtd(l.quantidade, l.unidade))}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{compras(l.chave, undefined, l.notas, String(l.notas))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.notas}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.fornecedores}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{compras(l.chave, "liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
@@ -127,7 +127,7 @@ function Produtos({ linhas, total, comprado, semItens, periodo }: NonNullable<Co
                 <tr className="bg-surface-alt/40 font-semibold" data-produto-compra="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
                   <td className={celula} />
-                  <td className={celula}>{compras(null, undefined, total.notas, String(total.notas))}</td>
+                  <td className={celula}>{total.notas}</td>
                   <td className={celula}>{total.fornecedores}</td>
                   <td className={celula}>{compras(null, "liquido", total.valor, valor(total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />

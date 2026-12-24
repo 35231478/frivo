@@ -66,7 +66,12 @@ describe("o número abre os registros dele", () => {
   it("sem lista com o mesmo total, sem endereço: campo sem pílula e registro sem data; média, percentual e saldo não abrem", () => {
     expect(hrefDosRegistros({ fonte: "vendas", periodo: ANO, campos: { venda: "Fatura 1" } })).toBeNull();
     expect(hrefDosRegistros({ fonte: "lancamentos", periodo: ANO, campos: { dia: "" } })).toBeNull();
-    expect(["liquido", "vendas", "clientes"].map((m) => medidaAbreRegistros("vendas", m))).toEqual([true, true, true]);
+    expect(["liquido", "vendas"].map((m) => medidaAbreRegistros("vendas", m))).toEqual([true, true]);
+    // A contagem de outra coisa que não a linha da lista não abre: 12 vendas seriam 15 itens
+    expect(medidaAbreRegistros("vendas", "clientes")).toBe(false);
+    expect(medidaAbreRegistros("itens-venda", "vendas")).toBe(false);
+    expect(medidaAbreRegistros("itens-compra", "notas")).toBe(false);
+    expect(medidaAbreRegistros("lancamentos", "lancamentos")).toBe(true);
     expect(["percentual", "ticket", "atraso"].map((m) => medidaAbreRegistros("vendas", m))).toEqual([false, false, false]);
     expect(medidaAbreRegistros("caixa", "saldo")).toBe(false);
     // Toda fonte tem a lista de destino

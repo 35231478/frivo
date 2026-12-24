@@ -38,7 +38,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
   const servico = p.tipo === "servico";
   const maiorPct = Math.max(1, ...p.linhas.map((l) => l.percentual));
   /** Cada venda de um serviço ou produto (sem ele, as de todos do tipo) */
-  const itens = (l: LinhaItemVendido | null, medida: string | undefined, v: number, texto: string) => (
+  const itens = (l: LinhaItemVendido | null, medida: string, v: number, texto: string) => (
     <NumeroRegistros href={hrefDosRegistros({ fonte: "itens-venda", periodo: p.periodo, fixos: { tipo: [servico ? "Serviço" : "Produto"] }, medida, valor: v, campos: l ? { item: l.chave } : undefined })} valor={v} texto={texto} />
   );
 
@@ -100,7 +100,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
                   <tr key={l.chave} className="hover:bg-surface-alt/40" data-item-vendido={l.chave}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.nome}</th>
                     <td className={cn(celula, "text-ink-muted")}>{itens(l, "quantidade", l.quantidade, qtd(l.quantidade))}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{itens(l, undefined, l.vendas, String(l.vendas))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.clientes}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{itens(l, "liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
@@ -119,7 +119,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
                 <tr className="bg-surface-alt/40 font-semibold" data-item-vendido="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
                   <td className={celula}>{itens(null, "quantidade", p.total.quantidade, qtd(p.total.quantidade))}</td>
-                  <td className={celula}>{itens(null, undefined, p.total.vendas, String(p.total.vendas))}</td>
+                  <td className={celula}>{p.total.vendas}</td>
                   <td className={celula}>{p.total.clientes}</td>
                   <td className={celula}>{itens(null, "liquido", p.total.valor, valor(p.total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />

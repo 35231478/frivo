@@ -88,8 +88,13 @@ export function hrefDaAnalise(o: { periodo: PeriodoDoRelatorio; base: Base; filt
   return hrefLancamentosCentros({ ...periodoDosRegistros(o.periodo, o.mes ? doMes(o.mes) : null), base: o.base, filtros: marcar, tipo: o.tipo });
 }
 
-/** Só o que se soma ou se conta abre a lista: média, percentual e saldo do dia são contas sobre ela */
+/** O que cada linha da lista é: contar isso é contar as linhas */
+const REGISTRO_DA_FONTE: Partial<Record<Fonte, string>> = { lancamentos: "lancamento", caixa: "lancamento" };
+/**
+ * Só o que se soma ou conta as linhas da lista: média, percentual e saldo do dia são contas sobre ela, e "12 vendas" numa
+ * lista de itens abriria 15 linhas.
+ */
 export function medidaAbreRegistros(fonte: Fonte, id: string): boolean {
   const c = CAMPOS[fonte].find((x) => x.id === id);
-  return ehMedida(c) && ("soma" in c.conta || "distintos" in c.conta);
+  return ehMedida(c) && ("soma" in c.conta || ("distintos" in c.conta && c.conta.distintos === REGISTRO_DA_FONTE[fonte]));
 }
