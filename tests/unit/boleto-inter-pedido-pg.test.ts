@@ -195,10 +195,12 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
   ] as const)("chaves desligadas (%s): o caminho de antes", (_nome, geral, daEmpresa) => {
     beforeEach(async () => { vi.stubEnv("BOLETO_INTER_CONFIRMAR", geral); await chaves(daEmpresa, daEmpresa, daEmpresa); });
 
-    it("o código da emissão de sempre é o mesmo, letra por letra: só entrou o desvio marcado", () => {
+    it("o código da emissão de sempre é o mesmo, letra por letra: só entraram o desvio marcado e o combinado do Itaú", () => {
       const fonte = readFileSync(path.join(RAIZ, "lib/financeiro/boleto-server.ts"), "utf8");
       const ini = fonte.indexOf("export async function emitirBoletoDaConta"), fim = fonte.indexOf("const SELECAO_EMITIDA") - "export ".length;
-      const antes = fonte.slice(ini, fim).replace(/  \/\/ \[pedido-confirmado\][\s\S]*?\/\/ \[\/pedido-confirmado\]\n\n/, "");
+      const antes = fonte.slice(ini, fim).replace(/  \/\/ \[pedido-confirmado\][\s\S]*?\/\/ \[\/pedido-confirmado\]\n\n/, "")
+        // o combinado do Itaú no evento: vazio nos outros bancos
+        .replace(/    \/\/ Itaú: o combinado fica no evento[^\n]*\n    const combinado = banco\.id === "ITAU"\n[^\n]* : "";\n/, "").replace('"}${combinado}`, usuarioId', '"}`, usuarioId');
       expect(createHash("sha256").update(antes.trim()).digest("hex")).toBe("0a396f7a616cf3b143b584c9abad975ea6ec08fa960dfa47a15cb7b41f973623");
     });
 
