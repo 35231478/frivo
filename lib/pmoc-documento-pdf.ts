@@ -218,6 +218,16 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
     legenda(d, LEGENDA_SITUACAO.map(([s, sigla, rotulo]) => ({ sigla, rotulo, tom: TOM_SITUACAO[s] }))); // DOC-80: sem a frase que explica o link da manutenção realizada (o link continua)
   }
 
+  if (c.execucoes.length) {
+    d.titulo("Registro das execuções");
+    d.tabela(
+      [{ titulo: "Mês", largura: 40 }, { titulo: "Data de execução", largura: 64 }, { titulo: "Ordem de serviço", largura: 58 }, { titulo: "Serviço", largura: d.util - 432 },
+        { titulo: "Equipamentos", largura: 76, direita: true }, { titulo: "Executado por", largura: 90 }, { titulo: "Aprovado por", largura: 104 }],
+      c.execucoes.map((x) => [x.mes, x.data, x.os, x.servico, String(x.equipamentos), x.executadoPor, x.aprovadoPor]),
+      { links: c.execucoes.map((x) => [null, null, x.osHref]) },
+    );
+  }
+
   d.titulo("Pendências");
   if (!c.pendencias.length) { d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
   const pendencias = agruparPendencias(c.pendencias);
@@ -240,12 +250,13 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
   d.espaco(2); // DOC-80: sem o parágrafo que explica a seção
   for (const p of m.planejamento) {
     // O tipo com as primeiras atividades
-    d.garantir(28 + Math.min(ITENS_NA_QUEBRA, p.atividades.length || 1) * 16);
+    d.garantir(28 + (p.servicos.length ? d.linhas(`Periodicidade: ${p.servicos.join(", ")}.`, d.util - 8, 9).length * 13 + 4 : 0) + Math.min(ITENS_NA_QUEBRA, p.atividades.length || 1) * 16);
     d.caixa(MARGEM, d.y, d.util, 20, C.acentoClaro);
     d.escrever(d.caber(p.tipo, d.util - 130, 9.5, d.negrito), MARGEM + 8, d.y + 5.5, { tamanho: 9.5, fonte: d.negrito, cor: cor(acento.hover) });
     const n = p.equipamentos === 1 ? "1 equipamento" : `${p.equipamentos} equipamentos`;
     d.escrever(n, d.largura - MARGEM - 8 - d.normal.widthOfTextAtSize(n, 8.25), d.y + 6, { tamanho: 8.25, cor: cor(acento.hover) });
     d.y += 20; d.espaco(8);
+    if (p.servicos.length) d.paragrafo(`Periodicidade: ${p.servicos.join(", ")}.`, { tamanho: 9, x: MARGEM + 8, depois: 4 });
     if (!p.atividades.length && !p.formularios.length) d.paragrafo("Checklist deste tipo de equipamento ainda não cadastrado.", { tamanho: 9, cor: C.apoio, x: MARGEM + 8, depois: 4 });
     const alturas = p.atividades.map((a) => d.linhas(a, d.util - 34, 9).length * 12.5 + 3);
     p.atividades.forEach((a, i) => {

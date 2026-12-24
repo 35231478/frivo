@@ -11,7 +11,7 @@
  * segundos) não conta. Nada aqui muda o que o servidor grava.
  */
 
-const CHAVE = "frivo:tecnico:desvio-relogio";
+export const CHAVE_DESVIO = "frivo:tecnico:desvio-relogio";
 /** Abaixo disso a diferença é ruído (rede, arredondamento do cabeçalho Date): o relógio do aparelho vale */
 export const DESVIO_MINIMO_MS = 2 * 60_000;
 
@@ -19,7 +19,7 @@ let desvio: number | null = null;
 
 function lerGuardado(): number {
   try {
-    const v = Number(globalThis.localStorage?.getItem(CHAVE));
+    const v = Number(globalThis.localStorage?.getItem(CHAVE_DESVIO));
     return Number.isFinite(v) ? v : 0;
   } catch { return 0; }
 }
@@ -41,14 +41,22 @@ export function registrarHoraDoServidor(dataHttp: string | null | undefined, rec
   const d = servidor - recebidoEm;
   const novo = Math.abs(d) < DESVIO_MINIMO_MS ? 0 : d;
   desvio = novo;
-  try { globalThis.localStorage?.setItem(CHAVE, String(novo)); } catch { /* sem armazenamento: vale só nesta sessão */ }
+  try { globalThis.localStorage?.setItem(CHAVE_DESVIO, String(novo)); } catch { /* sem armazenamento: vale só nesta sessão */ }
 }
 
 /** A hora de agora pelo relógio acertado (o do aparelho quando não há diferença conhecida) */
 export const agoraAcertado = (): Date => new Date(Date.now() + desvioDoRelogio());
+/**
+ * A mesma hora em milissegundos. 24/12: é ela que diz que dia é HOJE no app. Pela hora do aparelho, um celular um dia
+ * atrasado via as OS de hoje como "dia futuro" (sem "Cheguei") e o adiantado perguntava se era mesmo para chegar. No
+ * servidor não há diferença guardada: é a hora dele.
+ */
+export const agoraMs = (): number => Date.now() + desvioDoRelogio();
+/** Um instante anotado pelo relógio do aparelho (a hora em que a lista desceu), mostrado na hora certa */
+export const horaCertaDe = (msDoAparelho: number): number => msDoAparelho + desvioDoRelogio();
 
 /** Só para testes: esquece a diferença guardada */
 export function esquecerDesvio(): void {
   desvio = null;
-  try { globalThis.localStorage?.removeItem(CHAVE); } catch { /* nada */ }
+  try { globalThis.localStorage?.removeItem(CHAVE_DESVIO); } catch { /* nada */ }
 }

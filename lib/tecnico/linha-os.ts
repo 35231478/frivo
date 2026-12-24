@@ -2,6 +2,7 @@
  * O MEU DIA em lista (piloto do padrão visual do app, docs/padrao-visual-app-tecnico.md): as regras puras do
  * cabeçalho e da linha da OS. Rótulo e número, sem frase; a cor só diz o estado.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { partesBR } from "@/lib/fuso";
 import { corPermitidaTipoOs } from "@/lib/os/cor-tipo-os";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
@@ -11,7 +12,7 @@ const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 /** A data curta do cabeçalho, no dia de Brasília: "Sex, 4 dez". */
-export function dataCurtaBR(d: Date | number = new Date()): string {
+export function dataCurtaBR(d: Date | number = agoraMs()): string {
   const p = partesBR(d);
   return `${DIAS[p.diaSemana]}, ${p.dia} ${MESES[p.mes]}`;
 }

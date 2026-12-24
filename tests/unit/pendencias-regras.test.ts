@@ -125,7 +125,7 @@ describe("catálogo do painel", () => {
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
       artsVencidas: "arts", artsVencendo: "arts",
       // Proposta 5.4: os contratos vencendo, para quem decide o contrato (Contratos › Editar, o grupo dos reajustes)
-      contratosVencendo: "reajustes",
+      contratosVencendo: "reajustes", contratosVencidos: "reajustes",
       // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)
       documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
       // Licitações, PR C: as datas críticas para quem vê Licitações; o documento antes da sessão pede ver os dois módulos

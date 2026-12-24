@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  descontoGravavel, descricaoDaLinha, descricaoItemUnico, itensDaCobranca, problemaDosItens, reajustarItens,
+  descontoGravavel, descricaoDaLinha, descricaoItemUnico, itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, reajustarItens,
   servicoPrincipal, subtotalDoItem, totaisDoContrato, type ItemContrato,
 } from "@/lib/contratos/itens";
 import { descricaoItemContrato } from "@/lib/financeiro/contrato-previsao";
@@ -94,5 +94,22 @@ describe("reajuste com itens", () => {
     const p = reajustarItens([item({ valorUnitario: 1000 })], { tipo: "PERCENTUAL", valor: 10 }, valorReajustado(900, 10));
     expect(p.desconto).toEqual({ tipo: "PERCENTUAL", valor: 10 });
     expect(p.liquido).toBe(990);
+  });
+});
+
+describe("contrato que cobra não fica sem o que cobrar", () => {
+  const sem = { tipo: null, valor: null };
+  const it0 = { servicoId: null, descricao: "Visita mensal", quantidade: 1, valorUnitario: 0 };
+  it("Ativo sem item: o erro cai nos itens; os que não cobram passam", () => {
+    expect(problemaDoContratoSemValor({ status: "ATIVO", itens: [], desconto: sem })?.campo).toBe("itens");
+    for (const status of ["AGUARDANDO_ASSINATURA", "SUSPENSO", "ENCERRADO", "CANCELADO", "VENCIDO"]) {
+      expect(problemaDoContratoSemValor({ status, itens: [], desconto: sem })).toBeNull();
+    }
+  });
+  it("item a R$ 0,00 é o contrato sem cobrança; com o faturamento automático ligado, falta o valor", () => {
+    expect(problemaDoContratoSemValor({ status: "ATIVO", itens: [it0], desconto: sem })).toBeNull();
+    expect(problemaDoContratoSemValor({ status: "ATIVO", faturamentoAutomatico: true, itens: [{ ...it0, valorUnitario: 10 }, it0], desconto: sem })).toBeNull();
+    expect(problemaDoContratoSemValor({ status: "ATIVO", faturamentoAutomatico: true, itens: [it0], desconto: sem })?.campo).toBe("itens.0.valorUnitario");
+    expect(problemaDoContratoSemValor({ status: "ATIVO", faturamentoAutomatico: true, itens: [{ ...it0, valorUnitario: 10 }], desconto: { tipo: "PERCENTUAL", valor: 100 } })?.campo).toBe("desconto");
   });
 });

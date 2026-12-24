@@ -6,6 +6,7 @@
 import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { valoresDaCompetencia } from "@/lib/contratos/valor-parcela-server";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -46,6 +47,9 @@ export function nfDaMedicao(notas: { status: string; numero: string | null }[], 
   // NF registrada à mão: só quando nenhuma nota foi emitida aqui (o nº de uma nota cancelada não vira "manual")
   return nfManual && !notas.length ? { numero: nfManual, situacao: "MANUAL" } : null;
 }
+
+/** O contrato automático que não cobra na competência (trimestral, anual, fora da vigência) */
+const SEM_COBRANCA = "Sem cobrança neste mês";
 
 type Cartao = { q: number; v: number };
 export type ResumoFaturamentoContratos = { contratos: Cartao; concluidas: Cartao; andamento: Cartao; atencao: Cartao };
@@ -117,16 +121,20 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     });
   };
 
+  // Trocou a repetição no meio da vigência: vale como ele cobra neste mês (lib/contratos/troca-repeticao)
+  const noMes = new Map((await contratosNaCompetencia(prisma, contratos, ano, mes)).map((c) => [c.id, c]));
   for (const c of contratos) {
-    const cobra = contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c));
-    linhaDe(c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : "Sem cobrança neste mês");
+    const ct = noMes.get(c.id);
+    const cobra = !!ct && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct));
+    linhaDe(ct ?? c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : SEM_COBRANCA);
   }
   // Execuções de contratos que deixaram de ser automáticos (ou de estar ativos) continuam visíveis
   for (const e of execucoes) if (!vistos.has(e.contratoId)) linhaDe(e.contrato, null);
 
+  // O valor é o que a competência cobra: o anual fora do mês dele conta na quantidade, e não em reais
   const cartao = (f: (l: LinhaFaturamentoContrato) => boolean): Cartao => {
     const ls = linhas.filter(f);
-    return { q: ls.length, v: Math.round(ls.reduce((a, l) => a + l.valor, 0) * 100) / 100 };
+    return { q: ls.length, v: Math.round(ls.reduce((a, l) => a + (l.previsto === SEM_COBRANCA ? 0 : l.valor), 0) * 100) / 100 };
   };
   const resumo: ResumoFaturamentoContratos = {
     contratos: cartao(() => true),
@@ -149,11 +157,12 @@ export type ContratoManualDoMes = {
 };
 
 export async function contratosManuaisDoMes(empresaId: string, ano: number, mes: number): Promise<ContratoManualDoMes[]> {
-  const contratos = (await prisma.contrato.findMany({
+  const manuais = await prisma.contrato.findMany({
     where: { empresaId, status: "ATIVO", faturamentoAutomatico: false },
     select: { id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     orderBy: { numero: "asc" },
-  })).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
+  });
+  const contratos = (await contratosNaCompetencia(prisma, manuais, ano, mes)).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   if (!contratos.length) return [];
   const ids = contratos.map((c) => c.id);
   const viva = { status: { not: "CANCELADA" as const } };

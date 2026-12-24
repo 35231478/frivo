@@ -78,7 +78,7 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } });
   if (!empresa) throw new ErroNota("Empresa não encontrada. Atualize a página.", 404);
   if (!mesmaRaizCnpj(nfe.destinatario.documento, empresa.cnpj))
-    throw new ErroNota(`Esta NF foi emitida para ${nfe.destinatario.documento ? `o CNPJ/CPF ${formatarCpfCnpj(nfe.destinatario.documento)}` : "outro destinatário"}${nfe.destinatario.nome ? ` (${nfe.destinatario.nome})` : ""}, não para a sua empresa.`);
+    throw new ErroNota(`Esta NF foi emitida para ${nfe.destinatario.documento ? `o CNPJ/CPF ${formatarCpfCnpj(nfe.destinatario.documento)}` : "outro destinatário"}${nfe.destinatario.nome ? ` (${nfe.destinatario.nome})` : ""}, não para esta empresa.`);
 
   const repetida = await prisma.notaCompra.findFirst({
     where: { empresaId, chaveAcesso: nfe.chave },

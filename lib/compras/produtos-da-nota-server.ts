@@ -1,12 +1,13 @@
 /** O produto do cadastro como a tela da nota de compra usa: o achado na busca e o sugerido para o item sem vínculo. */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { custosMedios } from "@/lib/estoque/custo";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { produtoParecido } from "@/lib/compras/conciliacao";
 
 export const SELECT_PRODUTO_DA_NOTA = {
-  id: true, codigo: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true,
+  id: true, codigo: true, sku: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true,
   origemMercadoria: true, unidadeTributavel: true, conversoesCompra: SELECT_CONVERSOES,
 } satisfies Prisma.ProdutoSelect;
 
@@ -16,7 +17,7 @@ export const COMPRAVEL = { ativo: true, kit: { is: null } } satisfies Prisma.Pro
 export async function paraConciliacao(empresaId: string, produtos: readonly Prisma.ProdutoGetPayload<{ select: typeof SELECT_PRODUTO_DA_NOTA }>[]) {
   const custos = await custosMedios(empresaId, produtos.map((p) => p.id));
   return produtos.map((p) => ({
-    id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldo: Number(p.saldo),
+    id: p.id, codigo: codigoDoProduto(p), nome: p.nome, unidade: p.unidade, saldo: Number(p.saldo),
     preco: p.valorPadrao == null ? null : Number(p.valorPadrao), margemVenda: p.margemVenda == null ? null : Number(p.margemVenda),
     custo: custos.get(p.id) ?? null, conversoes: conversoesDe(p),
     fiscal: { ncm: p.ncm, cest: p.cest, gtin: p.gtin, origemMercadoria: p.origemMercadoria, unidadeTributavel: p.unidadeTributavel },

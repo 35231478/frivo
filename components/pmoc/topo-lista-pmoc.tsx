@@ -11,7 +11,7 @@ import { PmocConfigModal } from "@/components/pmoc/pmoc-config-botao";
 
 /**
  * O ALTO DO PMOC (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita Filtros (Status,
- * Só com OS atrasadas e Inativos, com etiquetas), Mais ações (Configurações do PMOC, para quem edita) e o primário
+ * Só com OS atrasadas, Sem renovação publicada e Inativos, com etiquetas), Mais ações (Configurações do PMOC, para quem edita) e o primário
  * Novo PMOC (para quem cria).
  */
 export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
@@ -28,6 +28,7 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
       render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={status} />,
     },
     { id: "atrasadas", label: "OS atrasadas", params: ["atrasadas"], etiqueta: () => "Só com OS atrasadas", render: () => <FiltroCanceladosUrl navegar={navegar} param="atrasadas" rotulo="Só com OS atrasadas" /> },
+    { id: "semRenovacao", label: "Renovação", params: ["semRenovacao"], etiqueta: () => "Sem renovação publicada", render: () => <FiltroCanceladosUrl navegar={navegar} param="semRenovacao" rotulo="Sem renovação publicada" /> },
     { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Com os inativos", render: () => <FiltroCanceladosUrl navegar={navegar} param="inativos" rotulo="Mostrar inativos" /> },
   ];
   return (

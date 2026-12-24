@@ -159,6 +159,8 @@ export interface ItemBruto {
   liquido?: number;
   /** O produto do cadastro (o custo médio) */
   produtoId?: string;
+  /** De onde o produto saiu do estoque: a fatura, o orçamento ou a OS */
+  saiuPor?: { medicaoId?: string | null; orcamentoId?: string | null; ordemServicoId?: string | null };
 }
 
 export interface ItemVendido extends ItemBruto {
@@ -183,6 +185,15 @@ export function repartir(total: number, pesos: readonly number[]): number[] {
   const ordem = exatos.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r || a.i - b.i);
   for (let k = 0; falta > 0 && k < ordem.length; k++, falta--) base[ordem[k].i] += 1;
   return base;
+}
+
+/**
+ * A quantidade de um item na fatura cobrada em mais de uma conta (vários contratos juntos): cada conta leva a parte
+ * dela, pelo valor, e a soma das contas é a quantidade da fatura, sem sobra de centésimo.
+ */
+export function quantidadeDaConta(quantidade: number, contas: readonly { id: string; valor: number }[], contaId: string): number {
+  const k = contas.findIndex((c) => c.id === contaId);
+  return k < 0 ? quantidade : repartir(cent(quantidade), contas.map((c) => cent(c.valor)))[k] / 100;
 }
 
 /** Os itens de uma venda com a parte do valor e da situação de cada um (a soma é a venda) */

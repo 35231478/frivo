@@ -38,7 +38,7 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
   const orcamentos = await prisma.orcamento.findMany({
     where: { AND: [where, local ? { unidadeId: local } : {}] },
     select: {
-      id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true,
+      id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, valorMensal: true, validadeEm: true, tokenPublico: true,
       enviadoEm: true, visualizadoEm: true, assinadoEm: true, assinadoPor: true, recusadoEm: true, recusadoPor: true, recusaMotivo: true,
       criadoEm: true, unidade: { select: { nome: true } },
     },

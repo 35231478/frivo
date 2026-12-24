@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
@@ -10,7 +11,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { cn, whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -60,7 +61,7 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoNaoRenegociar, motivoTextoDesfazer } from "@/lib/financeiro/renegociacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
-  ORIGEM_RECEBIMENTO, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
+  ORIGEM_RECEBIMENTO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
 } from "@/lib/financeiro/perda-estorno";
 import {
   descricaoParaCobranca, motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
@@ -95,6 +96,8 @@ export interface ContaAcoes {
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
+  /** A conta da cobrança foi encerrada ou inativada: o recebimento não a sugere */
+  contaBancariaInativa?: boolean;
   /** O nome do centro de custo (o Editar mostra como texto, com o lápis) */
   centroCustoNome?: string | null;
   /** Nova receita: competência, código de referência e NSU */
@@ -363,7 +366,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           <div className="space-y-2" data-cobranca-email-sistema>
             <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
             <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
-            {erroEmail && <p className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
+            {erroEmail && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
           </div>
         ) : (
           <>
@@ -384,7 +387,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         <p className="text-sm text-ink-muted">Nenhum banco de boleto ligado. Ligue o Banco Inter ou o Itaú em Configurações › Integrações bancárias.</p>
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Fechar</Button>
-          <Link href={hrefSecaoConfig("banco-inter")} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold"><Settings className="w-4 h-4" /> Configurar</Link>
+          <LinkSePode semAcesso={null} href={hrefSecaoConfig("banco-inter")} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold"><Settings className="w-4 h-4" /> Configurar</LinkSePode>
         </div>
       </Modal>
 
@@ -398,7 +401,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       {/* PR B: o "Informar recebimento" do Conta Azul, empilhado por cima do detalhe (Cancelar volta um nível) */}
       {!onPainel && conta.id && (
         <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
-          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: contaSugerida(conta) }}
           boletoValendo={boletoAindaVale(conta)}
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
@@ -827,7 +830,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               </FormField>
               <FormField label="Origem">
                 <p className="text-sm py-2" data-origem-leitura>
-                  {origem ? <Link href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></Link> : <span className="text-ink-muted">Lançamento manual</span>}
+                  {origem ? <LinkSePode href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></LinkSePode> : <span className="text-ink-muted">Lançamento manual</span>}
                 </p>
               </FormField>
               <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{recorrente ? "Sim" : "Não"}</p></FormField>
@@ -1020,6 +1023,9 @@ export function MarcarPerda({ conta, onPronto, onCancelar }: {
   );
 }
 
+/** Onde o dinheiro entra: a conta da cobrança; sem ela, ou se foi encerrada, a padrão */
+const contaSugerida = (c: ContaAcoes) => (c.contaBancariaInativa ? "" : c.contaBancariaId) || c.contaPadraoId || "";
+
 /** Reverter perda: volta a receber, ou o cliente pagou (registra o recebimento da recuperação) */
 function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const perdido = Number(conta.valorPerda ?? 0) || Math.max(0, Math.round((conta.valor - (conta.valorRecebido ?? 0)) * 100) / 100);
@@ -1027,7 +1033,7 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   const [valor, setValor] = useState<number | null>(perdido);
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
+  const [contaBancariaId, setContaBancariaId] = useState(contaSugerida(conta));
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -1154,7 +1160,8 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
     if (bloqueio) { setConciliado(bloqueio); return; }
     if (e) { setErro(e); return; }
     const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
-    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} O valor volta a faltar.`, "sucesso");
+    const falta = lista?.find((r) => r.id === escolhido)?.origem === RECUPERACAO_POSTERIOR ? "O valor volta para a perda." : "O valor volta a faltar.";
+    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} ${falta}`, "sucesso");
     onPronto();
   }
   const linha = (id: string, rotulo: string, detalhe: string, valor: number, bloqueio: string | null) => (
@@ -1236,7 +1243,7 @@ function SemFormaDePagar() {
   return (
     <p className="mt-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" role="status" data-sem-forma-de-pagar>
       Mensagem sem forma de pagamento.{" "}
-      <Link href={`${hrefSecaoConfig("empresa")}#chave-pix`} className="font-semibold underline">Informar chave PIX</Link>
+      <LinkSePode semAcesso={null} href={`${hrefSecaoConfig("empresa")}#chave-pix`} className="font-semibold underline">Informar chave PIX</LinkSePode>
     </p>
   );
 }

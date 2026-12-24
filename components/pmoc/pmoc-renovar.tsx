@@ -18,6 +18,7 @@ import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const nomeDoMes = (m: number) => new Date(Date.UTC(2000, m - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
 /**
  * "Renovar": cria o plano da próxima vigência, em rascunho, já com os equipamentos ativos e o
@@ -40,6 +41,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
   useEffect(() => { if (abrirAoMontar) abrir(); }, []);
   const [previa, setPrevia] = useState<PreviaRenovacao | null>(null);
   const [form, setForm] = useState({ nome: "", dataInicio: "", dataExpiracao: "" });
+  const [novos, setNovos] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
   const { salvando: renovando, comecar, terminar, vaiSair } = useSalvarUmaVez();
 
@@ -51,7 +53,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
   if (!pode("pmoc", "criar")) return null;
 
   async function abrir() {
-    setErro(""); setPrevia(null); setAberto(true);
+    setErro(""); setPrevia(null); setNovos(new Set()); setAberto(true);
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/renovacao`);
       const d = await res.json().catch(() => ({}));
@@ -63,12 +65,12 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
     if (!comecar()) return;
     setErro("");
     try {
-      const res = await fetch(`/api/pmocs/${pmocId}/renovacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const res = await fetch(`/api/pmocs/${pmocId}/renovacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(novos.size ? { equipamentosNovos: [...novos] } : {}) }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC. Tente de novo."); return; }
       vaiSair();
       setAberto(false);
-      router.push(`/pmoc/${d.id}?renovado=1`);
+      router.push(`/pmoc/${d.id}?renovado=1`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
@@ -117,6 +119,12 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                   <InputData aria-label="Data de expiração da nova vigência" value={form.dataExpiracao} onChange={(iso) => setForm((f) => ({ ...f, dataExpiracao: iso }))} />
                 </FormField>
               </div>
+              {previa.contrato && datasOk && previa.contrato.fim && previa.contrato.fim < form.dataExpiracao && (
+                <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-contrato-antes>
+                  O contrato {previa.contrato.numero} termina em {dataBR(previa.contrato.fim)}{previa.contrato.reajusteMes ? ` e tem reajuste em ${nomeDoMes(previa.contrato.reajusteMes)}` : ""}.
+                  {pode("contratos", "editar") && <> <a href={`/contratos/${previa.contrato.id}?acao=renovar`} target="_blank" rel="noopener noreferrer" className="font-semibold underline" data-renovar-contrato>Renovar o contrato</a></>}
+                </p>
+              )}
               {avisos.map((a) => <p key={a} className="text-xs text-atencao-texto" data-aviso-vigencia>{a}</p>)}
               {!plano ? <p className="text-sm text-ink-muted" data-sem-datas>Informe as duas datas, com a expiração depois do início.</p> : (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -124,7 +132,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                     <h4 className="text-sm font-semibold text-ok-texto flex items-center gap-1.5"><Check className="w-4 h-4" /> O que vai</h4>
                     <ul className="text-sm text-ink space-y-1.5">
                       <li>Cliente, unidade, responsável técnico e texto técnico.</li>
-                      <li data-equipamentos-vao>{plural(plano.equipamentoIds.length, "equipamento ativo", "equipamentos ativos")}.</li>
+                      <li data-equipamentos-vao>{plural(plano.equipamentoIds.length, "equipamento ativo", "equipamentos ativos")}{novos.size > 0 && ` e ${plural(novos.size, "novo", "novos")}`}.</li>
                       <li><span data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</span>
                         {plano.itens.length > 0 && (
                           <ul className="text-xs text-ink-muted space-y-1 mt-1.5 pl-3 border-l border-ok/30">
@@ -160,6 +168,28 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                 </div>
               )}
             </>
+          )}
+          {previa && previa.novos.length > 0 && (
+            <fieldset className="border border-surface-border rounded-lg px-3 py-2.5" data-novos-do-local>
+              <legend className="px-1 text-sm font-semibold text-ink">Equipamentos do local fora do plano</legend>
+              {previa.novos.length > 1 && (
+                <label className="flex items-center gap-2 min-h-[36px] text-sm text-ink border-b border-surface-linha pb-1 mb-1">
+                  <input type="checkbox" className="w-4 h-4 accent-acento" checked={novos.size === previa.novos.length} data-incluir-todos
+                    onChange={(e) => setNovos(new Set(e.target.checked ? previa.novos.map((x) => x.id) : []))} /> Incluir os {previa.novos.length}
+                </label>
+              )}
+              <ul className="max-h-40 overflow-y-auto">
+                {previa.novos.map((x) => (
+                  <li key={x.id}>
+                    <label className="flex items-center gap-2 min-h-[36px] text-sm text-ink">
+                      <input type="checkbox" className="w-4 h-4 accent-acento shrink-0" checked={novos.has(x.id)} data-incluir-novo={x.id}
+                        onChange={(e) => setNovos((s) => { const n = new Set(s); if (e.target.checked) n.add(x.id); else n.delete(x.id); return n; })} />
+                      <span className="min-w-0">{x.rotulo} <span className="text-ink-muted">· {x.local}</span></span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
           )}
           {erro && (previa ? <p role="alert" className="text-sm text-atrasado-texto" data-erro-renovacao>{erro}</p> : <ErroAoCarregar compacto oque="a renovação" motivo={erro} onTentar={() => void abrir()} data-erro-renovacao />)}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">

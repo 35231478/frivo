@@ -82,8 +82,8 @@ describe("código do produto, rótulo e busca", () => {
     expect(casaCodigo(null, "1")).toBe(false);
   });
   it("seletor mostra o código antes do nome (e o inativo atual continua marcado)", () => {
-    const ops = opcoesCadastro([{ id: "p1", nome: "Gás", codigo: 15, ativo: true }, { id: "p2", nome: "Velho", codigo: 2, ativo: false }, { id: "c", nome: "Sem código" }], ["p2"]);
-    expect(ops.map((o) => o.rotulo)).toEqual(["15 · Gás", "2 · Velho (inativo)", "Sem código"]);
+    const ops = opcoesCadastro([{ id: "p1", nome: "Gás", codigo: 15, ativo: true }, { id: "p2", nome: "Velho", codigo: 2, ativo: false }, { id: "c", nome: "Sem código" }, { id: "s", nome: "Capacitor", codigo: 1, sku: "CAP-35" }], ["p2"]);
+    expect(ops.map((o) => o.rotulo)).toEqual(["15 · Gás", "2 · Velho (inativo)", "Sem código", "CAP-35 · Capacitor"]);
   });
   it("lista: digitar só o número acha o produto pelo código; serviço busca o código como texto", () => {
     expect(whereCadastro(CADASTROS.produtos, "e1", { ativo: "todos", q: "15" }).OR).toContainEqual({ codigo: 15 });

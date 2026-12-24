@@ -121,7 +121,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
 
   it("o pagamento mostra o erro na tela e não confirma nada", () => {
     // PR C: o InformarPagamento devolve o erro ao PainelInformar, que o mostra e não fecha
-    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ (?:janela\?\.close\(\); )?const e = await res\.json\(\)[^;]*; return e\.erro \?\? "Não foi possível registrar o pagamento\. Tente de novo\."; \}/);
+    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ (?:janela\?\.close\(\); )?const e = await res\.json\(\)[^;]*; return fraseDoErro\(e, "Não foi possível registrar o pagamento\. Tente de novo\."\); \}/);
     expect(ler("components/financeiro/detalhe/painel-informar.tsx")).toContain("if (e) setErro(e);");
   });
 });

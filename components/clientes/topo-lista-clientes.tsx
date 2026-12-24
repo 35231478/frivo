@@ -45,12 +45,14 @@ const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, 
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] }, children }: {
+export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, podeMapa = true, situacoes, lugares = { cidades: [], paises: [] }, children }: {
   podeCriar: boolean; marcadores?: { value: string; label: string; cor: string }[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
   /** "Novo cadastro" aparece para quem cria cliente ou grava fornecedor */
   podeNovoCadastro?: boolean;
+  /** "Ver no mapa" é de quem vê clientes */
+  podeMapa?: boolean;
   /** A contagem de cada situação, com a aba e os filtros de agora */
   situacoes: { ativo: number; inativo: number };
   /** As cidades e os países que a empresa usa (opções do Mais filtros) */
@@ -154,7 +156,8 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
     })) } satisfies BotaoDoTopo] : []),
   ];
   const maisAcoes: AcaoLista[] = [
-    { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } },
+    // O mapa pede Clientes no servidor: quem vê só fornecedores não o abre
+    ...(podeMapa ? [{ id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } } satisfies AcaoLista] : []),
   ];
 
   return (

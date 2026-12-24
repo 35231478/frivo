@@ -16,6 +16,7 @@ import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { OutrasAcoesContrato } from "@/components/contratos/outras-acoes-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { dataDaChave } from "@/lib/contratos/renovacao";
 import { IrParaSecao } from "@/components/contratos/ir-para-secao";
 import { BlocoRecolhido } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
@@ -47,6 +48,7 @@ import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Data = Date | string;
 
@@ -129,6 +131,8 @@ export interface ContratoVisualizacaoProps {
   os: OsDoContrato | null;
   /** Item 5: os planos ligados, para o cronograma só leitura. null = sem PMOC para a pessoa ou a empresa */
   cronogramas: PlanoDoCronograma[] | null;
+  /** O contrato segue em vigor e os planos já venceram (lib/contratos/locais) */
+  visitasParadas?: { locais: number; desde: string } | null;
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
@@ -136,6 +140,20 @@ export interface ContratoVisualizacaoProps {
 }
 
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
+/** O contrato renovado sem renovar os planos continua cobrando e para de gerar visita: fica à vista, fora do Atendimento */
+function FaixaVisitasParadas({ contratoId, locais, desde }: { contratoId: string; locais: number; desde: string }) {
+  return (
+    <div className="rounded-card border border-atencao/20 bg-atencao-claro px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-visitas-paradas={locais}>
+      <CalendarClock className="w-5 h-5 shrink-0 text-atencao-texto" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-atencao-texto">{locais === 1 ? "1 local" : `${locais} locais`} sem visita programada desde {dataDaChave(desde)}.</p>
+        <p className="text-xs text-ink-muted">O plano de manutenção venceu e não gera mais OS. Renove o plano.</p>
+      </div>
+      <a href={`/contratos/${contratoId}?aba=planos`} className="btn-outline !px-3 !py-1.5">Ver planos</a>
+    </div>
+  );
+}
+
 const NO_ATENDIMENTO = ["acompanhamento", "escopo", "planos", "cronograma", "os", "agendamentos", "ocorrencias", "rt"];
 
 /**
@@ -163,11 +181,14 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
       <IrParaSecao secao={p.abaInicial ?? null} />
       <div className="space-y-4">
         {p.renovacao?.situacao && <FaixaRenovacao dados={p.renovacao} />}
+        {p.visitasParadas && <FaixaVisitasParadas contratoId={c.id} {...p.visitasParadas} />}
 
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />
           <Recorrencia {...p} />
+          {/* Como no Conta Azul: o que se vende vem logo depois da recorrência; reajuste e multa, embaixo */}
           <ItensDaVisualizacao c={c} />
+          <ReajusteEMulta {...p} />
         </div>
 
         <div className="card-padded space-y-8" data-secao="faturamento">
@@ -263,7 +284,7 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Vendedor responsável", vendedor],
       ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-      ["Origem", c.origemOrcamento ? <Link key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
+      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode> : null],
       ["Cadastrado em", formatarData(c.criadoEm)],
       ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />
@@ -277,11 +298,10 @@ function textoRepetir(repeticao: Repeticao): string {
   return passo === 1 ? "1 mês" : `${passo} meses`;
 }
 
-function Recorrencia({ contrato: c, podeEditar }: ContratoVisualizacaoProps) {
+function Recorrencia({ contrato: c }: ContratoVisualizacaoProps) {
   const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   const restante = contratoContaComoAtivo(c.status) && c.dataFim ? textoRestante(chaveDiaCivil(c.dataFim), chaveDiaCivil(hojeDiaCivil())) : null;
   return (
-    <>
       <Secao id="vigencia" titulo="Configurações de recorrência" icone={<CalendarDays className="w-3.5 h-3.5" />} colunas={4} linhas={[
         ["Repetir venda a cada", textoRepetir(c)],
         ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
@@ -289,6 +309,12 @@ function Recorrencia({ contrato: c, podeEditar }: ContratoVisualizacaoProps) {
         ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
         ["Valor total da vigência", c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
       ]} />
+  );
+}
+
+function ReajusteEMulta({ contrato: c, podeEditar }: ContratoVisualizacaoProps) {
+  return (
+    <>
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
         {!c.reajusteAtivo ? (
           <p className="text-sm text-ink-muted" data-reajuste-desligado>Sem reajuste anual.</p>
@@ -356,16 +382,16 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     {l.equipamentos.map((e) => (
                       <li key={e.id} className="py-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                         <Thermometer className="w-3.5 h-3.5 text-ink-subtle self-center" aria-hidden />
-                        <Link href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
+                        <LinkSePode href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</LinkSePode>
                         <span className="min-w-0 text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
                       </li>
                     ))}
                   </ul>
                 )}
                 {l.equipamentos && l.total > l.equipamentos.length && (
-                  <Link href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
+                  <LinkSePode semAcesso={null} href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
                     Ver os {l.total} equipamentos deste local
-                  </Link>
+                  </LinkSePode>
                 )}
               </li>
             ))}
@@ -568,16 +594,19 @@ function Linhas({ linhas, colunas = 2 }: { linhas: Linha[]; colunas?: 2 | 4 }) {
   );
 }
 
+/** O valor sem "R$", para a coluna cujo título já diz (R$) */
+const valorBR = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** No celular a linha da tabela vira bloco: o nome da coluna fica em cima do número */
 const ROTULO_CEL = "max-md:before:block max-md:before:text-[11px] max-md:before:font-normal max-md:before:text-ink-muted";
 
 /** Os itens de serviço do contrato (como na venda recorrente): serviço, detalhe, quantidade, valor unitário e subtotal */
-function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
+export function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
   const gravados = c.itens ?? [];
   const linhas = itensDaCobranca({ ...c, servicoId: null, itens: gravados.map((i) => ({ ...i, servicoId: null })) });
   const totais = totaisDoContrato(linhas, { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null });
   return (
-    <FormSection title="Itens da venda" icon={<ClipboardList className="w-3.5 h-3.5" />}>
+    <FormSection title="Itens da venda" icon={<ClipboardList className="w-3.5 h-3.5" />} dica="Itens e valores da próxima venda prevista.">
       {linhas.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum item neste contrato." texto="Sem itens, o contrato não gera cobrança." data-sem-itens />
       ) : (
@@ -596,15 +625,17 @@ function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
               <tbody className="max-md:block">
                 {linhas.map((it, i) => {
                   const sv = gravados[i]?.servico;
+                  // O detalhe igual ao nome do serviço não se repete: no computador fica "—"; no celular, só ele
+                  const repetido = !!sv && it.descricao.trim() === sv.nome.trim();
                   return (
                     <tr key={gravados[i]?.id ?? i} className="border-b border-surface-linha last:border-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:py-2" data-item-contrato>
-                      <td className="md:py-2 pr-3 text-ink max-md:order-3 max-md:text-xs">{sv ? `${sv.codigo ? `${sv.codigo} · ` : ""}${sv.nome}` : <span className="text-ink-muted">Sem serviço do catálogo</span>}</td>
-                      <td className="md:py-2 pr-3 text-ink break-words max-md:order-1">{it.descricao}</td>
+                      <td className={cn("md:py-2 pr-3 text-ink max-md:order-3 max-md:text-xs", repetido && "max-md:invisible")}>{sv ? `${sv.codigo ? `${sv.codigo} · ` : ""}${sv.nome}` : <span className="text-ink-muted">Sem serviço do catálogo</span>}</td>
+                      <td className="md:py-2 pr-3 text-ink break-words max-md:order-1">{repetido ? <><span className="md:hidden">{it.descricao}</span><span className="text-ink-muted max-md:hidden">—</span></> : it.descricao}</td>
                       <td className="md:py-2 md:pr-3 text-right tabular-nums max-md:order-4 max-md:text-xs max-md:text-ink-muted">
                         {it.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}<span className="md:hidden"> × {formatarMoeda(it.valorUnitario)}</span>
                       </td>
-                      <td className="py-2 pr-3 text-right tabular-nums max-md:hidden">{formatarMoeda(it.valorUnitario)}</td>
-                      <td className="md:py-2 text-right tabular-nums max-md:order-2">{formatarMoeda(subtotalDoItem(it))}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums max-md:hidden">{valorBR(it.valorUnitario)}</td>
+                      <td className="md:py-2 text-right tabular-nums max-md:order-2"><span className="md:hidden">R$ </span>{valorBR(subtotalDoItem(it))}</td>
                     </tr>
                   );
                 })}

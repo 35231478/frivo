@@ -28,6 +28,7 @@ import {
 } from "@/lib/pmoc-ocorrencias";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const TOM_GRAVIDADE: Record<GravidadeOcorrencia, TomStatus> = { BAIXA: "previsto", MEDIA: "atencao", ALTA: "atrasado", CRITICA: "atrasado-solido" };
 const TOM_SITUACAO: Record<SituacaoOcorrencia, TomStatus> = { ABERTA: "atencao", EM_ANDAMENTO: "acento", RESOLVIDA: "ok" };
@@ -169,9 +170,9 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, situacao
                   {(o.orcamento || o.osCorretiva) && (
                     <p className="text-xs flex items-center gap-x-4 gap-y-1 flex-wrap" data-gerados>
                       {o.orcamento && (
-                        <Link href={`/orcamentos/${o.orcamento.id}`} className="text-primary-600 hover:underline" data-orcamento-gerado={o.orcamento.id}>
+                        <LinkSePode href={`/orcamentos/${o.orcamento.id}`} className="text-primary-600 hover:underline" data-orcamento-gerado={o.orcamento.id}>
                           Orçamento {o.orcamento.codigo} · {LABELS_STATUS_ORCAMENTO[o.orcamento.status] ?? o.orcamento.status}
-                        </Link>
+                        </LinkSePode>
                       )}
                       {o.osCorretiva && (
                         <Link href={`/ordens/${o.osCorretiva.id}`} className="text-primary-600 hover:underline" data-os-gerada={o.osCorretiva.id}>
@@ -278,7 +279,7 @@ function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocor
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento. Tente de novo."); return; }
       vaiSair();
-      router.push(`/orcamentos/${d.id}`);
+      router.push(`/orcamentos/${d.id}`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (
@@ -325,7 +326,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
       vaiSair();
-      router.push(`/ordens/${d.id}`);
+      router.push(`/ordens/${d.id}`); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
   return (

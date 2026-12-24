@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -103,7 +104,7 @@ export function FormDocumento({ inicial, pessoas, sites, onSalvo, onCancelar }: 
           <Input value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={500} placeholder="Opcional" />
         </Campo>
       </div>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-documento>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-documento>{erro}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {site && (
           <a href={site} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex items-center gap-1 text-sm font-medium text-acento hover:underline" data-emitir-form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
@@ -20,6 +21,7 @@ import { AlertCircle } from "lucide-react";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
@@ -177,6 +179,10 @@ export function MedicaoForm({
     if (servicos.length === 0 && produtos.length === 0) {
       return setErro("Adicione ao menos um serviço ou produto.");
     }
+    // A linha sem descrição não ia para o servidor, e o valor dela sumia do total sem aviso
+    if ([...servicos, ...produtos].some((l) => !l.descricao.trim() && Number(l.valorUnitario) > 0)) {
+      return setErro("Item com valor e sem descrição: informe a descrição ou exclua a linha.");
+    }
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       return setErro("Informe o motivo da alteração do preço de tabela.");
     }
@@ -222,7 +228,7 @@ export function MedicaoForm({
       const res = await gravarConferindoMudanca(url, payload, method);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");
+        setErro(fraseDoErro(err, "Não foi possível salvar. Tente de novo.", (_, i) => itens[i]?.descricao));
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -247,7 +253,7 @@ export function MedicaoForm({
     <form id={idForm} onSubmit={salvar} className="space-y-6">
 
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">
+        <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           {erro}
         </div>
@@ -260,7 +266,7 @@ export function MedicaoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          <FormGrid cols={2}>
+          <FormGrid cols={3}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
                 options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
@@ -286,8 +292,6 @@ export function MedicaoForm({
                 </p>
               )}
             </FormField>
-          </FormGrid>
-          <FormGrid cols={2}>
             <FormField label="Mês de referência">
               <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))}>
                 {MESES_PT.map((m, i) => (

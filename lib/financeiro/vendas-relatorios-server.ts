@@ -16,7 +16,7 @@ import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server"
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { rotuloNumero } from "@/lib/financeiro/margem";
 import {
-  itensVendidos, relacaoVendas, situacaoDaUrl, tipoItemDaUrl, type ItemBruto,
+  itensVendidos, quantidadeDaConta, relacaoVendas, situacaoDaUrl, tipoItemDaUrl, type ItemBruto,
 } from "@/lib/financeiro/vendas-detalhe";
 import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -178,7 +178,13 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   if (!vendas.length) return new Map();
   const contas = await db.contaReceber.findMany({
     where: { empresaId, id: { in: vendas.map((v) => v.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } } },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } },
+      // As contas da mesma fatura (a de vários contratos tem uma por contrato): a quantidade é da fatura, não de cada conta
+      medicao: { select: { contasReceber: {
+        where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] },
+        select: { id: true, valor: true }, orderBy: { id: "asc" },
+      } } },
+    },
   });
   // O orçamento cobrado em mais de uma conta (a entrada e o saldo): cada uma leva a parte dela da quantidade
   const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
@@ -192,7 +198,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const [itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
     medicoes.length ? db.medicaoItem.findMany({
       where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { id: true, medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+      select: { id: true, medicaoId: true, orcamentoId: true, ordemServicoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
@@ -240,7 +246,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id }) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
@@ -249,7 +255,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
       const doItem = (i: { quantidade: unknown; valorTotal: unknown }) => ({ quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) });
       itens = [
         ...servicos.map((i, k): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, ...doItem(i), ...precos.servicos[k] })),
-        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId }) })),
+        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId, saiuPor: { orcamentoId: c.orcamentoId } }) })),
         // O mesmo nome da linha na fatura (lib/faturamento/fatura.ts)
         ...(porOrcDesp.get(c.orcamentoId) ?? []).map((i): ItemBruto => {
           const nome = i.frete ? i.descricao.trim() : `Despesa — ${i.descricao.trim()}`;
@@ -262,7 +268,9 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         quantidade: Number(i.quantidade), valorTotal: totalDaConta(Number(i.quantidade), Number(i.valorUnitario)),
       }));
     }
-    saida.set(c.id, itens);
+    const daFatura = c.medicaoId ? c.medicao?.contasReceber ?? [] : [];
+    const irmas = daFatura.map((x) => ({ id: x.id, valor: Number(x.valor) }));
+    saida.set(c.id, irmas.length > 1 ? itens.map((i) => ({ ...i, quantidade: quantidadeDaConta(i.quantidade, irmas, c.id) })) : itens);
   }
   return saida;
 }

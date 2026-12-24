@@ -274,7 +274,8 @@ describe("lista", () => {
     await tela();
     const d = linhaTabela("nD");
     expect($("[data-situacao]", d)!.getAttribute("data-tom")).toBe("atrasado");
-    expect(txt($("[data-motivo]", d))).toBe("E-SP 105: o código de serviço 140601 não é permitido.");
+    expect(txt($("[data-motivo]", d))).toBe("A prefeitura não aceita o código deste serviço. Confira o código na lista de serviços da cidade.");
+    expect($("[data-motivo]", d)!.getAttribute("title")).toBe("E-SP 105: o código de serviço 140601 não é permitido.");
   });
 
   it("celular: as mesmas notas em cartões (sem tabela cortada)", async () => {
@@ -548,17 +549,26 @@ describe("a nota em tela própria", () => {
     expect($('[data-item="detalhes"]', await abrirMenu("nD"))!.getAttribute("href")).toBe("/financeiro/notas-fiscais/nD");
   });
 
+  it("nota autorizada: os impostos retidos e o líquido de verdade no painel", async () => {
+    await telaNota({ ...DETALHE, status: "CONCLUIDO", motivo: null, valorServicos: 1000, valorDesconto: 0, issRetido: false, retencoes: [{ chave: "ir", rotulo: "IRRF", valor: 15 }, { chave: "inss", rotulo: "INSS", valor: 110 }] });
+    const g = $("[data-gaveta-nota]", document.body)!;
+    expect($$("[data-retido]", g).map(txt)).toEqual(["IRRF (R$)R$ 15,00", "INSS (R$)R$ 110,00"]);
+    expect(txt($('[data-total-nota="subtraem"]', g))).toBe("Impostos que subtraem na nota−R$ 125,00");
+    expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 875,00");
+    expect($("[data-totais-sem-retencoes]", g)).toBeNull();
+  });
+
   it("mostra o motivo, dados fiscais, valores, discriminação, itens, histórico e ações do status", async () => {
     await telaNota(DETALHE);
     const g = $("[data-gaveta-nota]", document.body)!;
-    expect(txt($("[data-gaveta-motivo]", g))).toBe("Motivo da rejeiçãoE-SP 105: o código de serviço 140601 não é permitido.");
+    expect(txt($("[data-gaveta-motivo]", g))).toMatch(/^Motivo da rejeiçãoA prefeitura não aceita o código deste serviço\..*E-SP 105: o código de serviço 140601 não é permitido\./);
     // blocos do Conta Azul, com os totais ao lado
     expect($$("[data-bloco-nota]", g).map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "historico"]);
     expect(txt(g)).toContain("código municipal 140601");
     expect(txt($("[data-gaveta-iss]", g))).toBe("ISS (%)5%");
     expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 270,00");
     expect(txt($('[data-total-nota="desconto"]', g))).toBe("Desconto incondicionado−R$ 30,00");
-    expect($('[data-total-nota="inss"]', g)).toBeNull(); // a nota emitida não guarda as retenções federais
+    expect($('[data-total-nota="inss"]', g)).toBeNull(); // nota recusada: as retenções ficam na fatura
     expect($("[data-totais-sem-retencoes]", g)).toBeTruthy();
     expect(txt($("[data-gaveta-discriminacao]", g))).toBe("Instalação de equipamento de ar-condicionado. | Instalação split 18k");
     expect($$("[data-gaveta-historico] li", g).map(txt)).toEqual([
@@ -575,6 +585,7 @@ describe("a nota em tela própria", () => {
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["pdf", "xml", "origem"]);
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect(txt($("[data-gaveta-rps]", document.body))).toBe("RPS77 · série 1");
+    expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
   it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
@@ -602,6 +613,7 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-nota]", document.body)).toBeTruthy();
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reconsultar", "origem"]);
+    expect(txt($("[data-gaveta-sem-resposta]", document.body))).toBe("A prefeitura ainda não respondeu. O Frivo consulta todo dia: não emita outra nota no lugar desta.");
   });
 });
 

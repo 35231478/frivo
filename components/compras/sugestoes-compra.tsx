@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { motivoDoPreco, semPrecoSugerido, type SugestaoCompra } from "@/lib/compras/sugestao-compra";
+import { MAXIMO_SUGESTOES, motivoDoPreco, semPrecoSugerido, type SugestaoCompra } from "@/lib/compras/sugestao-compra";
 
 const VAZIO: SugestaoCompra[] = [];
 
@@ -40,13 +40,14 @@ export function SugestoesCompra({ itens, jaNaLista, onUsar }: {
   onUsar: (s: SugestaoCompra) => void;
 }) {
   const [dispensada, setDispensada] = useState(false);
+  const [todas, setTodas] = useState(false);
   const alvo = itens.filter((s) => !jaNaLista(s));
   if (dispensada || alvo.length === 0) return null;
   return (
     <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-ink-muted" data-sugestoes-compra>
       <Lightbulb className="h-3.5 w-3.5 shrink-0 text-ink-subtle" aria-hidden />
-      <span>O estoque está no mínimo ou abaixo nestes produtos, com o último fornecedor e preço praticado:</span>
-      {alvo.map((s) => (
+      <span data-total-sugestoes={alvo.length}>{alvo.length === 1 ? "1 produto no mínimo ou abaixo" : `${alvo.length} produtos no mínimo ou abaixo`}, já descontados os pedidos em aberto:</span>
+      {(todas ? alvo : alvo.slice(0, MAXIMO_SUGESTOES)).map((s) => (
         <button
           key={s.produtoId}
           type="button"
@@ -59,11 +60,17 @@ export function SugestoesCompra({ itens, jaNaLista, onUsar }: {
         >
           {s.nome}
           <span className="text-ink-muted">faltam {formatarQtd(s.faltam)} {s.unidade}</span>
+          {s.aCaminho > 0 && <span className="text-ink-muted" data-a-caminho={s.aCaminho}>· {formatarQtd(s.aCaminho)} em pedido</span>}
           {s.valorUnitario == null
             ? <span className="text-ink-subtle" data-sem-preco>· {semPrecoSugerido(s).rotulo}</span>
             : <span className="tabular-nums text-ink-muted">· {formatarMoeda(s.valorUnitario)}</span>}
         </button>
       ))}
+      {alvo.length > MAXIMO_SUGESTOES && (
+        <button type="button" onClick={() => setTodas(!todas)} className="font-semibold text-acento hover:underline" data-ver-mais-sugestoes>
+          {todas ? "Ver menos" : `Ver mais ${alvo.length - MAXIMO_SUGESTOES}`}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setDispensada(true)}

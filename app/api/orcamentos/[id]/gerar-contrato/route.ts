@@ -1,5 +1,6 @@
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
-import { itensDaCobranca } from "@/lib/contratos/itens";
+import { itensDaCobranca, servicoPrincipal } from "@/lib/contratos/itens";
+import { itensDaPropostaNoContrato } from "@/lib/contratos/itens-do-orcamento";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
@@ -34,7 +35,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
   const orcamento = await prisma.orcamento.findFirst({
     where: { id, empresaId },
-    include: { contratoGerado: { select: { id: true, numero: true } } },
+    include: {
+      contratoGerado: { select: { id: true, numero: true } },
+      servicos: { orderBy: { ordem: "asc" } }, produtos: { orderBy: { ordem: "asc" } }, despesas: { orderBy: { ordem: "asc" } },
+    },
   });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
@@ -50,6 +54,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "A proposta precisa estar aprovada pelo cliente para ser convertida." }, { status: 400 });
   }
 
+  // O contrato nasce Ativo e cobra: proposta antiga sem o valor mensal não vira contrato vazio
+  if (!(Number(orcamento.valorMensal) > 0)) {
+    return NextResponse.json({ erro: "A proposta está sem o valor mensal. Informe em Editar antes de converter." }, { status: 400 });
+  }
+
   // Unidades cobertas: derivadas dos equipamentos selecionados na proposta; sem equipamento escolhido, o local da proposta
   let unidadeIds = orcamento.equipamentosCobertos.length
     ? [...new Set(
@@ -63,6 +72,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     unidadeIds = [orcamento.unidadeId];
 
   const repeticao = { periodicidade: orcamento.frequenciaContrato ?? ("MENSAL" as const), intervaloMeses: orcamento.intervaloContrato };
+  const itensDaProposta = itensDaPropostaNoContrato(orcamento);
   const r = await prisma.$transaction(async (tx) => {
     // Dois cliques ou duas pessoas: a proposta fica travada até o contrato nascer, e quem chega depois é levado a ele
     await tx.$executeRaw`SELECT id FROM orcamentos WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
@@ -80,6 +90,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         periodicidade: repeticao.periodicidade,
         intervaloMeses: repeticao.intervaloMeses,
         valorMensal: orcamento.valorMensal,
+        servicoId: itensDaProposta ? servicoPrincipal(itensDaProposta) : null,
         // O total da vigência é o mesmo do cadastro de contrato: valor da cobrança × cobranças na vigência (indeterminado =
         // sem total). Antes ia o total dos itens da proposta, que não é o valor do contrato.
         valorTotal: valorTotalDaVigencia(
@@ -107,8 +118,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
-    // Contratos (itens, 15/12): o valor da proposta vira o item único do contrato (o valor da cobrança é a soma dos itens)
-    await gravarItensDoContrato(tx, novo.id, itensDaCobranca(novo));
+    // Os itens aprovados vão para o contrato quando somam o valor da cobrança (o serviço da nota vem deles). Sem itens, ou
+    // com outro valor mensal combinado, o valor vira o item único (15/12: o valor da cobrança é a soma dos itens)
+    await gravarItensDoContrato(tx, novo.id, itensDaProposta ?? itensDaCobranca(novo));
 
     // Anotações 01/12 (D): a ART do cadastro escolhida na proposta passa a cobrir o contrato (o item; o número vira espelho)
     if (orcamento.artId && (await tx.art.findFirst({ where: { id: orcamento.artId, empresaId, clienteId: orcamento.clienteId }, select: { id: true } }))) {
@@ -129,7 +141,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
         // O dia do cliente vai de 1 a 28; o 29, 30 e o último dia do mês ficam só no contrato
         ...(orcamento.diaFaturamento && orcamento.diaFaturamento <= 28 ? { diaFaturamento: orcamento.diaFaturamento } : {}),
         ...(orcamento.condicaoPagamento ? { condicaoPagamento: orcamento.condicaoPagamento } : {}),
-        exigePcAntesNf: orcamento.exigePcAntesNf,
+        // Só liga: a proposta sem a marca não tira a exigência que o cadastro do cliente já tinha
+        ...(orcamento.exigePcAntesNf ? { exigePcAntesNf: true } : {}),
       },
     });
 

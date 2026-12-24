@@ -8,7 +8,7 @@ import { vinculosDaOs } from "@/lib/os/ficha/vinculos-field";
 import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
-import { conferirEFaturar, faturadaPorInteiro } from "@/lib/os/painel-conferir";
+import { conferirEFaturar, faturadaPorInteiro, ROTULO_CONFERIR, ROTULO_CONFERIR_E_FATURAR } from "@/lib/os/painel-conferir";
 import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -215,7 +215,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     try {
       const res = await fetch(`/api/ordens/${os.id}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) { vaiSair(); router.push(`/financeiro/faturas/${data.id}`); }
+      if (res.ok) { vaiSair(); router.push(`/financeiro/faturas/${data.id}`); router.refresh(); }
       else setErroAcao(data.erro ?? "Não foi possível gerar a medição. Tente de novo.");
     } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { terminarMedicao(); }
   }
@@ -258,6 +258,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // QA-04: sem nada a cobrar, não há nota a emitir
   const podeNfse = os.status === "CONCLUIDA" && !os.nadaACobrar && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal");
 
+  // A mesma pessoa confere e fatura (o painel Conferir e a aba Cobrança dizem o mesmo)
+  const faturarJunto = conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) || faturadaPorInteiro(os) });
+  const conferirAntes = os.conferencia?.espera && pode("ordens", "conferirMateriais")
+    ? { rotulo: faturarJunto ? ROTULO_CONFERIR_E_FATURAR : ROTULO_CONFERIR, abrir: () => irAoDestino({ tipo: "conferir" }) } : null;
+
   // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
   const comPendencia = abasComPendencia(central.falta);
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
@@ -267,7 +272,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const itensDaOs = (tipo: "SERVICO" | "PRODUTO") => (
-    <OsOrcamento key={tipo} soTipo={tipo} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} contratoId={os.contrato?.id ?? null} verCusto={verCusto} regraMateriais={os.regraMateriais}
+    <OsOrcamento key={tipo} soTipo={tipo} onIrMovimentacoes={temEstoque ? () => { trocarAba("movimentacoes"); setAbrirMateriais((v) => v + 1); } : undefined} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} contratoId={os.contrato?.id ?? null} verCusto={verCusto} regraMateriais={os.regraMateriais}
       modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
       situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
   );
@@ -337,7 +342,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
     ),
     cobranca: () => (
-      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} materiaisCampo={os.modoMateriaisCampo ?? null} emGarantia={!!os.emGarantia} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
+      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} materiaisCampo={os.modoMateriaisCampo ?? null} emGarantia={!!os.emGarantia} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} conferirAntes={conferirAntes} />
     ),
     anexos: () => (
       <div className="space-y-4">
@@ -415,7 +420,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), logo abaixo */}
           {conferindo && (
             <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
-              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) || faturadaPorInteiro(os) })}
+              faturarJunto={faturarJunto}
               onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}

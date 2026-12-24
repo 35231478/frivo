@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
@@ -269,7 +271,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível criar o local. Tente de novo.")); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
         if (unico) { vaiSair(); aoSalvarUnico?.(nova); return; }
@@ -282,7 +284,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
@@ -431,14 +433,14 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   if (unico) return (
     <div className="space-y-3">
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert" data-erro-enderecos>{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert" data-erro-enderecos>{erro}</div>}
       {editando && renderFormInline()}
     </div>
   );
 
   return (
     <div className="space-y-3" data-sem-aviso>
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
 
       {ordenadas.length === 0 && !editando && (
         <PrimeiraVez compacto frase="Nenhum local cadastrado." data-enderecos-vazio />

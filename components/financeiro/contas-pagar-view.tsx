@@ -56,6 +56,7 @@ import {
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
 const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
@@ -405,7 +406,7 @@ function ContasPagarCorpo({
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden order-first" data-menu-topo-celular>
+          <div className="md:hidden order-last" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
@@ -548,7 +549,7 @@ function ContasPagarCorpo({
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
                     conta: <span className="text-ink" data-conta-bancaria>{c.contaBancariaNome ?? "—"}</span>,
                     obra: c.projetoId && c.projetoNumero
-                      ? <Link prefetch={false} href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
+                      ? <LinkSePode prefetch={false} href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</LinkSePode>
                       : <span className="text-ink-subtle">—</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoPagamento ? formatarData(c.previsaoPagamento) : "—"}</span>,
                     nota: <TextoOuLink texto={c.notaCompra?.numero ?? null} href={c.notaCompra && `/estoque/notas/${c.notaCompra.id}`} />,
@@ -669,9 +670,9 @@ function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categ
           {c.fornecedor.nome}<MarcasFornecedor c={c} />
         </span>
         {c.notaCompra ? (
-          <Link prefetch={false} href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-acento hover:underline" data-origem-conta>
+          <LinkSePode prefetch={false} href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-acento hover:underline" data-origem-conta>
             <FileText className="w-3 h-3 shrink-0" /><span className="truncate">NF {c.notaCompra.numero}</span>
-          </Link>
+          </LinkSePode>
         ) : c.pedidoCompra ? (
           <span className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-ink-muted" title={`Pedido ${c.pedidoCompra.numero}`} data-origem-conta>
             <ShoppingCart className="w-3 h-3 shrink-0" /><span className="truncate">Pedido {c.pedidoCompra.numero}</span>

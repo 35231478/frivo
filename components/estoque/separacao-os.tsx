@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Check, PackageOpen, Undo2 } from "lucide-react";
@@ -43,6 +44,7 @@ const COLUNAS_SEPARACAO: ColunaPro[] = [
 ];
 
 export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
+  const router = useRouter();
   const [dados, setDados] = useState<SeparacaoDaOs>(inicial);
   const { os, materiais, resumo } = dados;
   const podeVerOs = usePermissoes().pode("ordens", "visualizar");
@@ -65,6 +67,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação. Tente de novo."); return false; }
       setDados(d.separacao);
+      router.refresh();
       setAgora(Object.fromEntries((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.falta > 0).map((m) => [m.id, texto(m.falta)])));
       if (d.avisos?.length) toast(`${rotulo}. ${d.avisos.join(" ")}`, "info");
       else toast(rotulo);
@@ -147,7 +150,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold text-ink">{m.descricao}</p>
-                          <p className="text-xs text-ink-subtle truncate">{origemDoMaterial(m.item, m.kitNome)}</p>
+                          {origemDoMaterial(m.item, m.kitNome, m.descricao) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m.item, m.kitNome, m.descricao)}</p>}
                         </div>
                         <StatusPill tom={TOM_SITUACAO_MATERIAL[m.situacao]} tamanho="sm">{LABEL_SITUACAO_MATERIAL[m.situacao]}</StatusPill>
                       </div>
@@ -186,7 +189,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                   material: (
                     <span className="block min-w-0">
                       <span className="block font-medium text-ink truncate">{m.descricao}</span>
-                      <span className="block text-xs text-ink-subtle truncate">{origemDoMaterial(m.item, m.kitNome)}</span>
+                      {origemDoMaterial(m.item, m.kitNome, m.descricao) && <span className="block text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m.item, m.kitNome, m.descricao)}</span>}
                       {aviso && <span className="text-xs text-atrasado-texto flex items-center gap-1 mt-0.5" data-falta-saldo><AlertTriangle className="w-3.5 h-3.5" /> {aviso}</span>}
                     </span>
                   ),

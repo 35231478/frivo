@@ -340,6 +340,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     // A razão social (nome) da empresa mora em Informações fiscais; o nome da pessoa física, nos Dados gerais
     rhf: errors, abaDoCampo: (c) => (c === "nome" ? (ehPessoaFisica(tipoPessoa) ? "geral" : "fiscais") : CAMPO_SECAO[c]), abrirAba: abrirSecao,
   });
+  // "?campo=cep" (o botão do motivo da falha de uma nota): abre a seção do campo e deixa o cursor nele
+  const campoDoLink = searchParams.get("campo");
+  useEffect(() => {
+    if (!consulta && campoDoLink && (campoDoLink === "nome" || CAMPO_SECAO[campoDoLink])) erros.focar(campoDoLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
   // e o nome já digitado acompanha o campo obrigatório do novo tipo (nome completo ou nome fantasia)
   const tipoAnterior = useRef(tipoPessoa);
@@ -699,12 +705,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </section>
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
-                  <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
-                    {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
-                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
-                      titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
-                      onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
-                  </fieldset>
+                  {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
+                  <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                    titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
+                    onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                 </aside>
               </div>
               {/* Só o Frivo, no lugar natural, depois dos blocos do Field: a próxima manutenção combinada (retorno programado,
@@ -814,7 +818,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
         <SecaoCadastro {...secao("adicionais")} titulo="Informações adicionais" icone={<IdCard className="w-4 h-4" />}
           resumo={LABELS_SEGMENTO[watch("segmento") ?? ""]}>
-          <FormGrid cols={3}>
+          <FormGrid cols={4}>
             {!empresa && (
               <FormField label="Apelido" name="nomeFantasia">
                 <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
@@ -854,8 +858,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </div>
               </FormField>
             )}
-            {perfis.cliente && (
-              <FormGrid>
+            <FormGrid cols={4}>
+              {perfis.cliente && (<>
                 <FormField label="Optante pelo Simples Nacional?" dica="Ao marcar Sim, não há retenção de PIS, Cofins e CSLL nas notas de serviço deste cliente.">
                   <div className="flex gap-2" role="radiogroup" aria-label="Optante pelo Simples Nacional">
                     {[{ v: true, r: "Sim" }, { v: false, r: "Não" }].map((o) => (
@@ -881,9 +885,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     ))}
                   </div>
                 </FormField>
-              </FormGrid>
-            )}
-            <FormGrid>
+              </>)}
               <FormField label="Indicador de Inscrição estadual">
                 <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
                   <option value="CONTRIBUINTE">Contribuinte</option>
@@ -891,16 +893,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   <option value="NAO_CONTRIBUINTE">Não contribuinte</option>
                 </Select>
               </FormField>
-            </FormGrid>
-            <FormGrid>
               <FormField label="Inscrição estadual"><Input {...register("inscricaoEstadual")} placeholder="Isento ou número" /></FormField>
               <FormField label="Inscrição municipal"><Input {...register("inscricaoMunicipal")} placeholder="Número" /></FormField>
-            </FormGrid>
-            {perfis.cliente && (
-              <FormGrid>
+              {perfis.cliente && (
                 <FormField label="Inscrição SUFRAMA"><Input {...register("inscricaoSuframa")} placeholder="Número (Zona Franca)" /></FormField>
-              </FormGrid>
-            )}
+              )}
+            </FormGrid>
           </div>
         </SecaoCadastro>
 
@@ -909,7 +907,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         <SecaoCadastro {...secao("endereco")} titulo={soFornecedor ? "Endereço" : "Endereço principal"} icone={<MapPin className="w-4 h-4" />} dica={soFornecedor ? undefined : DICA_ENDERECO_PRINCIPAL}
           resumo={[watch("cidade"), watch("estado")].filter(Boolean).join(", ")}>
           <div className="space-y-4" data-endereco-principal>
-            <FormGrid cols={3}>
+            <FormGrid cols={4}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
               <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
@@ -919,15 +917,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
                 <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
               </FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
               <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
               <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
               {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
-              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
+              <FormField label="Cidade" name="cidade">
                 <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
                   onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
               </FormField>

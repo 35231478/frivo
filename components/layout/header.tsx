@@ -1,11 +1,13 @@
 "use client";
 
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
+import { cn } from "@/lib/utils";
 import { sair } from "@/lib/sair";
 import { IconeConversas } from "@/components/chat/icone-conversas";
 import { FrivoIA } from "@/components/ia/frivo-ia";
 import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { hrefChecklistsComAlertas, hrefDocumentosVencendo, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { usePathname } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState } from "react";
@@ -165,7 +167,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "vendas-vendedores": "Vendas por vendedor",
   "vendas-relacao": "Relação de vendas",
   "vendas-itens": "Serviços e produtos vendidos",
-  dre: "DRE",
+  dre: "DRE Gerencial",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   "impostos-notas": "Impostos por nota fiscal",
@@ -174,10 +176,10 @@ const ROTULOS_ROTA: Record<string, string> = {
   "posicao-contas": "Posição de contas por cliente/fornecedor",
   "situacao-contratos": "Situação dos contratos",
   "situacao-orcamentos": "Situação dos orçamentos",
-  retencoes: "Retenções",
+  retencoes: "Retenções na fonte",
   margem: "Margem de lucro",
   "analise-centros": "Análise por centros de custo",
-  "categorias-mensal": "Receitas e despesas por categoria",
+  "categorias-mensal": "Gráfico de receitas e despesas por categoria",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -225,6 +227,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   for (const seg of segs) {
     acc += "/" + seg;
     const label =
+      // Uma página com dois relatórios (recebimentos e pagamentos): o nome do que está aberto vem dela
+      (seg === "baixas" ? nomes.get(seg) : undefined) ??
       ROTULOS_ROTA[seg] ??
       // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
       (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
@@ -410,36 +414,45 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
         <Menu className="w-5 h-5" />
       </button>
 
-      {/* Breadcrumb */}
-      <nav className="hidden sm:flex items-center gap-1.5 text-sm min-w-0">
-        {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
-        <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
-          {usuario.empresaNome}
-        </Link>
+      {/* O caminho, numa linha. O nome da tela sai sempre inteiro: a pesquisa encolhe primeiro (o bloco da direita cede antes)
+          e, se ainda faltar espaço, somem a empresa e depois o meio, do começo para o fim. Cada parte que não cabe quebra
+          para a linha de baixo, fora da vista; ao chegar nela pelo teclado, ela aparece */}
+      <nav
+        className="hidden sm:flex flex-row-reverse flex-wrap justify-end content-start gap-x-1.5 gap-y-4 h-6 leading-6 text-sm min-w-0 overflow-hidden"
+        aria-label="Caminho" data-trilha onBlur={(e) => { e.currentTarget.scrollTop = 0; }}
+      >
+        {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total"). Abaixo de 1100 px ele nunca cabe:
+            sai de vez, para a pesquisa não encolher por causa dele */}
+        <span className={cn(PARTE_DA_TRILHA, "max-[1099px]:hidden")} style={{ order: breadcrumb.length }}>
+          <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
+            {usuario.empresaNome}
+          </Link>
+          {breadcrumb.length > 0 && <SetaDaTrilha />}
+        </span>
         {breadcrumb.map((item, idx) => {
           const isLast = idx === breadcrumb.length - 1;
           return (
-            <span key={item.href} className="flex items-center gap-1.5 min-w-0">
-              <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+            <span key={item.href} className={PARTE_DA_TRILHA} style={{ order: breadcrumb.length - 1 - idx }}>
               {isLast ? (
-                <span className="font-semibold text-ink truncate" title={item.label}>{item.label}</span>
+                <span className="font-semibold text-ink truncate" title={item.label} data-trilha-tela>{item.label}</span>
               ) : !item.temPagina ? (
                 <span className="text-ink-muted truncate" title={item.label} data-trilha-sem-pagina>{item.label}</span>
               ) : (
-                <Link
+                <LinkSePode
                   href={item.href}
                   title={item.label}
                   className="text-ink-muted hover:text-primary-600 transition-colors truncate"
                 >
                   {item.label}
-                </Link>
+                </LinkSePode>
               )}
+              {!isLast && <SetaDaTrilha />}
             </span>
           );
         })}
       </nav>
 
-      <div className="flex items-center gap-1 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 sm:shrink-[999]">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
 
@@ -501,6 +514,10 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
     </header>
   );
 }
+
+/** Uma parte do caminho: nunca encolhe por causa das outras; só corta se, sozinha, passar da linha inteira */
+const PARTE_DA_TRILHA = "flex items-center gap-1.5 max-w-full shrink-0 whitespace-nowrap";
+const SetaDaTrilha = () => <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />;
 
 /** A medição da nota mais recente (onde ficam as notas); sem ela, a lista de medições */
 const hrefMedicao = (id: string | null | undefined) => (id ? `/financeiro/medicoes/${id}` : "/financeiro/medicoes");

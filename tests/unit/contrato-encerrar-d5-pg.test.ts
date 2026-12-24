@@ -80,13 +80,39 @@ describe.skipIf(!URL_PG)("Encerrar com proporcional e multa sugeridos (D5, Postg
     const m = await prisma.contaReceber.findUnique({ where: { id: r.json.multa.id } });
     expect([Number(m.valor), m.dataVencimento.toISOString().slice(0, 10), m.dataCompetencia.toISOString().slice(0, 10), m.categoria]).toEqual([450, "2027-03-31", "2027-03-10", "Multas recebidas"]);
     expect(await multas(ct.numero)).toBe(1);
-    // o histórico de situação do contrato diz qual conta é a da multa
-    const h = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: id, statusNovo: "ENCERRADO" } });
-    expect(semNbsp(h.motivo)).toBe(`Multa de rescisão de R$ 450,00 lançada: ${m.numero}.`);
-    expect(r.json.historico.motivo).toBe(h.motivo);
     // a criação fica na linha do tempo da multa
     const ev = await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: m.id, tipo: "CRIADA" } });
     expect(ev.detalhe).toBe(`Multa de rescisão confirmada ao encerrar o contrato ${ct.numero}`);
+    // e o Histórico do contrato diz o que foi cobrado ao encerrar
+    const h = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: id, statusNovo: "ENCERRADO" } });
+    expect(semNbsp(h.motivo)).toBe(`Cobrado ao encerrar: proporcional do mês R$ 300,00 e multa de rescisão R$ 450,00 (${m.numero})`);
+    expect(r.json.historico.motivo).toBe(h.motivo);
+    // a multa aparece uma vez só
+    expect(h.motivo.match(/[Mm]ulta/g)).toHaveLength(1);
+  });
+
+  it("a visita atrasada que ninguém começou não é dita em andamento; a volta diz as cobranças que entram", async () => {
+    const id = await novo();
+    const os = await prisma.ordemServico.create({ data: { empresaId: "e1", clienteId: "c1", contratoId: id, criadoPorId: "uAdmin", numero: "OS-ATRASADA", descricao: "Preventiva", status: "AGENDADA", previsaoConclusao: new Date("2027-02-04T15:00:00Z") } });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: os.id, titulo: "Preventiva", status: "AGENDADA", dataAgendada: new Date("2027-02-04T15:00:00Z") } });
+    const saida = await chamarRota("contratos/[id]/impacto", "GET", undefined, { id }, "?status=SUSPENSO");
+    expect(saida.json.avisos).toContain(`Tem 1 OS atrasada que não começou (${os.numero}): continua na agenda até concluir ou cancelar.`);
+    expect(saida.json.avisos.join()).not.toMatch(/em andamento/);
+    expect((await chamarRota("contratos/[id]/status", "PATCH", { status: "SUSPENSO" }, { id })).status).toBe(200);
+    const volta = await chamarRota("contratos/[id]/impacto", "GET", undefined, { id }, "?status=ATIVO");
+    expect(volta.json.avisos.map(semNbsp)).toEqual(["Entram 9 cobranças previstas a partir de 04/2027 (R$ 8.100,00)."]);
+  });
+
+  it("assinado dois meses depois do início: avisa das cobranças de antes, que a previsão não cria", async () => {
+    const id = await novo({ status: "AGUARDANDO_ASSINATURA" });
+    expect(await prisma.contaReceber.count({ where: { contratoId: id } })).toBe(0);
+    const volta = await chamarRota("contratos/[id]/impacto", "GET", undefined, { id }, "?status=ATIVO");
+    expect(volta.json.avisos.map(semNbsp)).toEqual([
+      "Entram 10 cobranças previstas a partir de 03/2027 (R$ 9.000,00).",
+      "2 cobranças de 01/2027 a 02/2027 (R$ 1.800,00) já passaram e não entram na previsão: cobre pelo Faturar o mês.",
+    ]);
+    expect((await chamarRota("contratos/[id]/status", "PATCH", { status: "ATIVO" }, { id })).status).toBe(200);
+    expect(await prisma.contaReceber.count({ where: { contratoId: id, status: "PREVISTO" } })).toBe(10);
   });
 
   it("multa percentual: sobre as cobranças que saem (abr a dez = 9 × R$ 900)", async () => {

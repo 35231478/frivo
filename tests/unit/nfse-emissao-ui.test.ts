@@ -97,6 +97,20 @@ async function montar(props: Record<string, unknown> = { medicaoId: "m1", origem
 const abrirModal = async () => { await montar(); await clicar(document.querySelector('[data-acao="emitir-nfse"]')); };
 
 describe("as notas da medição", () => {
+  // Caçada, 39ª volta: a fatura cancelada na mesma tela continuava com "Emitir NFS-e" até recarregar a página
+  it("a fatura foi cancelada com a tela aberta: o quadro busca de novo e o Emitir NFS-e sai", async () => {
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    lista = { medicaoId: "m1", podeEmitir: true, medicaoCancelada: false, notas: [] };
+    await montar({ medicaoId: "m1", origem: "MEDICAO", recarregarQuando: "PC_RECEBIDO" });
+    expect(document.querySelector('[data-acao="emitir-nfse"]')).not.toBeNull();
+    lista = { ...lista, medicaoCancelada: true };
+    const filho = createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO", recarregarQuando: "CANCELADA" });
+    await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: FISCAL, children: filho })); });
+    await esperar();
+    expect(document.querySelector('[data-acao="emitir-nfse"]')).toBeNull();
+  });
+
   it("autorizada: nº, código de verificação, PDF/XML pelo nosso servidor; valor com desconto; Homologação; conta a receber", async () => {
     await montar();
     const n = nota("n1");
@@ -275,6 +289,13 @@ describe("o modal Emitir NFS-e", () => {
     expect(confirmar().disabled).toBe(true);
     await digitar(t, "x".repeat(2000));
     expect(confirmar().disabled).toBe(false);
+  });
+
+  it("cliente do exterior: o aviso sem o atalho de completar cadastro", async () => {
+    previa.tomador = { ...previa.tomador, tipoPessoa: "ESTRANGEIRA", cpfCnpj: "AR30712345678" };
+    previa.pendencias = [{ area: "tomador", texto: "Cliente estrangeiro.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a fatura" }];
+    await abrirModal();
+    expect(texto(modal()!.querySelector('[data-pendencia="tomador"]'))).toBe("• Cliente estrangeiro.");
   });
 
   it("o que falta: lista com o link para corrigir; item sem serviço → escolher o serviço liga e recarrega", async () => {

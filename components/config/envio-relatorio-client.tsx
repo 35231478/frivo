@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,7 @@ import {
  * mensagem, com os campos automáticos e a prévia ao lado. Sem Configurações › gerenciar: só leitura.
  */
 export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigEnvio; podeEditar: boolean }) {
+  const router = useRouter();
   const [modo, setModo] = useState<ModoEnvio>(inicial.modo);
   const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_PADRAO);
   const [salvando, setSalvando] = useState(false);
@@ -41,6 +44,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setMensagem(j.mensagem ?? MENSAGEM_PADRAO);
       toast("Envio do relatório salvo.");
+      router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
@@ -82,7 +86,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
       <GavetaVariaveis aberta={gaveta} onFechar={() => setGaveta(false)} onInserir={podeEditar ? inserir : undefined}
         variaveis={CAMPOS_MENSAGEM.map((c) => ({ marca: `{{${c.campo}}}`, exemplo: DADOS_EXEMPLO[c.campo], origem: ORIGEM_CAMPO[c.campo] }))} />
 
-      {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-envio-config>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-envio-config>{erro}</p>}
       {!erro && !lido.success && <p className="text-sm text-atrasado">{lido.error.issues[0]?.message ?? MSG_SEM_LINK}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">

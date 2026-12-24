@@ -201,6 +201,19 @@ export function errosPorAba(campos: ErrosDeCampo, abaDoCampo: (nome: string) => 
   return r;
 }
 
+/**
+ * A frase do erro para a tela que só tem a faixa do topo (sem o campo marcado). O "Dados inválidos" genérico não diz o
+ * que corrigir: aqui sai a mensagem do primeiro campo e, na tabela, a linha dela ("Limpeza: Quantidade alta demais.").
+ */
+export function fraseDoErro(corpo: unknown, padrao?: string, nomeDaLinha: (lista: string, i: number) => string | null | undefined = () => null): string {
+  const e = lerErroDaApi(corpo, padrao);
+  if (e.geral) return e.geral;
+  const [campo, mensagem] = Object.entries(e.campos)[0] ?? ["", padrao ?? "Não foi possível salvar. Tente de novo."];
+  const m = /^(\w+)\.(\d+)\./.exec(campo);
+  const linha = m ? nomeDaLinha(m[1], Number(m[2]))?.trim() || `Linha ${Number(m[2]) + 1}` : null;
+  return linha ? `${linha}: ${mensagem}` : mensagem;
+}
+
 /** Os erros do react-hook-form (aninhados) → { "a.b.0.c": mensagem } */
 export function camposDoRhf(errors: unknown, prefixo = ""): ErrosDeCampo {
   const r: ErrosDeCampo = {};
