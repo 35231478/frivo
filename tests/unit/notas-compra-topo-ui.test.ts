@@ -44,13 +44,14 @@ async function montar(props: Record<string, unknown> = {}) {
 }
 
 describe("Notas de compra: o alto da lista", () => {
-  it("uma linha: título, total, busca, Mais filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
+  it("o título com o total e Importar NF de compra em cima, a pesquisa e Mais filtros no painel da lista; o campo do XML só aparece na gaveta", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Notas de compras");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("12");
-    expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
-    expect(topo.querySelector("[data-mais-filtros]")).toBeTruthy();
+    expect(topo.querySelector("[data-busca-lista]")).toBeNull();
+    expect($("[data-painel-lista] [data-linha-pesquisa] input")).toBeTruthy();
+    expect($("[data-painel-lista] [data-mais-filtros]")).toBeTruthy();
     expect($("[data-upload-xml]")).toBeNull();
     expect(txt(topo.querySelector("[data-importar-xml]"))).toContain("Importar NF de compra");
     await clicar(topo.querySelector("[data-importar-xml]"));

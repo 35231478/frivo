@@ -553,7 +553,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-acento" }))} />
   ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />;
   // Página no padrão do Conta Azul: filtros, quadros, barra de seleção e tabela num painel só (auditoria, linha 682)
-  const noPainel = !!titulo && contaAzul;
+  const noPainel = !!titulo && (contaAzul || padraoCa);
   const Caixa = noPainel ? PainelDaLista : Fragment;
   // Com os três blocos em cima (padraoCa), a lista encosta neles; no painel, a moldura é a dele
   const moldura = noPainel ? "" : cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
@@ -573,7 +573,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         {titulo ? (
           <AltoPaginaCadastro
             titulo={titulo} voltar={voltar} def={def} entidade={entidade} ajuda={ajuda} total={dados?.total} carregando={carregando && !!dados}
-            busca={campoBusca}
+            busca={noPainel ? null : campoBusca} semFiltros={noPainel}
             navegar={mudarUrl} sp={sp} maisOpcoes={maisOpcoes} semFiltro={filtroFixo}
             atualizar={atualizar ? () => void carregar() : undefined}
             // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
@@ -628,7 +628,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
 
         <Caixa>
         {noPainel && <FiltrosNoPainel def={def} sp={sp} navegar={mudarUrl} semFiltro={filtroFixo} busca={campoBusca} />}
-        {noPainel && <div className={cn("print:hidden", def.faixas && "px-3 py-2")}>{abasDoAlto}</div>}
+        {noPainel && !padraoCa && <div className={cn("print:hidden", def.faixas && "px-3 py-2")}>{abasDoAlto}</div>}
         {contaAzul && (edicao ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm print:hidden" data-barra-edicao>
             <span className="tabular-nums text-ink" aria-live="polite">{mudadas.length} {mudadas.length === 1 ? "registro alterado" : "registros alterados"}</span>
@@ -664,7 +664,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             {cartoesEmGrupos ? <CartoesEmGrupos itens={itens} def={cartoesEmGrupos} editar={podeCad("editar") ? setEditando : null} acoes={(i) => acoes(i, true)} /> : (<>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
-            <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3", noPainel && "p-3")} data-cartoes>
+            <ul className={cn("sm:hidden space-y-2", padraoCa && !noPainel && "pt-3", noPainel && "p-3")} data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
@@ -892,12 +892,14 @@ function FiltrosNoPainel({ def, sp, navegar, semFiltro, busca }: {
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
  * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
-function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha, maisOpcoes = [] }: {
+function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, semFiltros, editarEmPlanilha, maisOpcoes = [] }: {
   titulo: string; voltar?: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
   busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
   atualizar?: () => void; novo: ReactNode; abas: ReactNode; maisOpcoes?: AcaoLista[];
   /** Filtros que a tela já aplica sozinha */
   semFiltro?: Record<string, string>;
+  /** A pesquisa e os filtros ficam no painel da lista (FiltrosNoPainel) */
+  semFiltros?: boolean;
   /** Padrão Conta Azul: troca a tabela pelas células editáveis (só na tabela do computador) */
   editarEmPlanilha?: () => void;
   /** Baixar e Importar planilha, no Mais ações */
@@ -953,11 +955,11 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
         larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
-        maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
+        maisFiltros={!semFiltros && filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={novo}
       />
-      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
+      {!semFiltros && filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       {abas}
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>

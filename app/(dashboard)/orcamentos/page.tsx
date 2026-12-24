@@ -112,7 +112,7 @@ export default async function OrcamentosPage({
     return (
       <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
         <div className="space-y-3">
-          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />} />
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />}>
           <div className="card overflow-hidden">
             <ConteudoUrl>
               <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
@@ -123,6 +123,7 @@ export default async function OrcamentosPage({
               </div>
             )}
           </div>
+          </TopoListaOrcamentos>
         </div>
       </ListaUrl>
     );
@@ -206,8 +207,7 @@ export default async function OrcamentosPage({
             ...servicosUsados.map((s) => ({ value: chaveCatalogo("SERVICO", s.id), label: s.nome })),
           ] },
         ]}
-      />
-
+      >
       <div className="card overflow-hidden">
         <ConteudoUrl>
         <QuadrosOrcamentos resumo={resumo} />
@@ -327,6 +327,7 @@ export default async function OrcamentosPage({
           </div>
         )}
       </div>
+      </TopoListaOrcamentos>
     </div>
     </ListaUrl>
     <BarraAcoesMassa lugar="celular" extra={extra(true)} />
