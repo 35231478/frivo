@@ -159,6 +159,7 @@ describe.skipIf(!URL_PG)("Contrato por 14 meses com o relógio simulado (Postgre
       "Cancela 6 previsões de cobrança em aberto (R$ 7.200,00): o que já foi faturado ou recebido não muda.",
       "Fica 1 cobrança deste mês ou de antes (R$ 1.200,00), ainda não faturada: sai no Faturar o mês.",
       "Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.",
+      "Continua em aberto 1 cobrança já emitida (R$ 1.200,00): receba ou cancele em Contas a receber.", // maio, vencida
     ]);
     expect((await mudarStatus("SUSPENSO", "Inadimplência")).status).toBe(200);
     const c = await cobrancas();

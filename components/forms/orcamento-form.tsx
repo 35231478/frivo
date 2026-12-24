@@ -658,7 +658,9 @@ function Formulario({
   const [descontosPavimento, setDescontosPavimento] = useState<DescontoDoPavimento[]>(() => (r ? r.descontosPavimento : lerDescontosPorPavimento(inicial?.descontosPavimento)?.pavimentos) ?? []);
   const comPavimento = useMemo(() => repartirPorPavimento({ pavimentos: descontosPavimento, geral: desconto ?? { valor: 0, tipo: "VALOR" } }, itensDoCalculo.servicos, itensDoCalculo.produtos), [descontosPavimento, desconto, itensDoCalculo]);
   const descontos = comPavimento.gravar ? comPavimento.colunas : desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
-  const descontosDosPavimentos = useMemo(() => ({ lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
+  const destinoAtual = useRef<{ pavimento: string | null; ambiente: string | null } | null>(null);
+  const noDestino = (l: ItemTabela): ItemTabela => ({ ...l, ...destinoAtual.current });
+  const descontosDosPavimentos = useMemo(() => ({ destinoAtual, lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
     setDescontosPavimento(l);
     // Registro antigo com um desconto em cada lista: ao usar o do pavimento, os dois viram um só, com a mesma soma
     if (!desconto) setDesconto({ valor: round2(calcularOrcamento({ ...itensDoCalculo, ...descontoGravado }).descontoTotal), tipo: "VALOR" });
@@ -771,7 +773,7 @@ function Formulario({
       const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
       const l: ItemTabela = { id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, observacao };
       const t = tabelaPreco?.itens[c.id];
-      return t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l;
+      return noDestino(t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l);
     };
     const texto = textoDaMedida(medida);
     const semVazias = (l: ItemTabela[]) => l.filter((x) => x.descricao.trim() || x.valorUnitario || x.catalogoId);
@@ -1396,11 +1398,11 @@ function Formulario({
       {!simples && <fieldset disabled={!!aprovada?.travaItens} className="card-padded min-w-0" data-itens-da-venda>
         <SugestoesItens
           tipo="SERVICO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(servicos)}
-          onUsar={(s) => setServicos((prev) => [...prev, linhaDaSugestao(s)])}
+          onUsar={(s) => { const l = noDestino(linhaDaSugestao(s)); setServicos((prev) => [...prev, l]); }}
         />
         <SugestoesItens
           tipo="PRODUTO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(produtos)}
-          onUsar={(s) => setProdutos((prev) => [...prev, linhaDaSugestao(s)])}
+          onUsar={(s) => { const l = noDestino(linhaDaSugestao(s)); setProdutos((prev) => [...prev, l]); }}
         />
         {modoVenda === "ORCAMENTO" && (
           <div className="mb-3 flex justify-end" data-faixa-medir>
