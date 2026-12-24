@@ -11,6 +11,8 @@ import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
+import { itensDoLado } from "@/lib/checklist/lado-unidade";
+import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
@@ -228,7 +230,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
 
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras] = await Promise.all([
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados] = await Promise.all([
     // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
     tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
     respostasDoChecklist(empresaId, { atividadeId }),
@@ -251,6 +253,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
     contarFotosGerais(osId, atividadeId),
+    // VRF e multi-split: a interna não responde o compressor, a externa não responde o filtro (lib/checklist/lado-unidade)
+    ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id)),
   ]);
   const audios = new Set(comAudio);
   const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
@@ -271,7 +275,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const equipamentos: EquipamentoExecucao[] = vinculos.map((v) => {
     const e = v.equipamento;
     const minhas = respostas.filter((r) => r.equipamentoId === e.id);
-    const ativosDoTipo = itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId);
+    const lado = lados.get(e.id) ?? null;
+    const ativosDoTipo = itensDoLado(itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId), lado, (id) => minhas.some((r) => r.itemId === id));
     const ids = new Set(ativosDoTipo.map((i) => i.id));
     // Itens respondidos que não estão mais no checklist do tipo (removidos, ou o tipo mudou): ficam à mostra, sem exigir
     const antigos = minhas.filter((r) => !ids.has(r.itemId)).map((r) => ({
@@ -297,7 +302,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
         .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
     } : null;
 
-    const equipamento = apresentarEquipamento(e);
+    const equipamento = { ...apresentarEquipamento(e), ...(lado && { lado }) };
     const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario }, comLocal);
     paraConclusao.push(entrada);
     const faltas = faltasEquipamento(entrada);

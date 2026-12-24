@@ -22,6 +22,7 @@ import { aplicarCorrecaoNaTela, dadosDaCorrecao, temCampoDaFolha } from "@/lib/t
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
+import { itensDoLado } from "@/lib/checklist/lado-unidade";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import { horaDoToque } from "@/lib/tecnico/relogio";
 import type { ItemTela,
@@ -116,7 +117,7 @@ function novoEquipamento(r: RetratoAtividade, id: string, feito: boolean): Equip
   if (!u) return null;
   const { tipoEquipamentoId, qr: _qr, ...equipamento } = u;
   return {
-    vinculoId: null, feito, observacao: null, equipamento, itens: tipoEquipamentoId ? (r.checklistsPorTipo[tipoEquipamentoId] ?? []) : [],
+    vinculoId: null, feito, observacao: null, equipamento, itens: tipoEquipamentoId ? itensDoLado(r.checklistsPorTipo[tipoEquipamentoId] ?? [], equipamento.lado) : [],
     respostas: {}, fotos: [], formulario: null, faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false, pendente: true,
   };
 }
