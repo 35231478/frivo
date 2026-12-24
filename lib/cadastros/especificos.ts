@@ -1,3 +1,4 @@
+import { mesmoNome } from "@/lib/busca-sem-acento";
 import { garantirLocalPrincipal, saldosPorLocal } from "@/lib/estoque/locais-server";
 import { chaveSigla, UNIDADES_PADRAO } from "@/lib/estoque/unidades-medida";
 import { garantirUnidades, produtosComUnidade } from "@/lib/estoque/unidades-medida-server";
@@ -51,6 +52,7 @@ import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
+import { feriadosNacionais } from "@/lib/dias-uteis";
 import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
@@ -341,9 +343,9 @@ const usuarios: RegrasCadastro = {
 
 /* ───────────────────────── Tipos de equipamento ───────────────────────── */
 /** Nome único entre os tipos ATIVOS (um inativo com o mesmo nome não impede: reative-o ou use outro). */
-async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string, db: Pick<typeof prisma, "tipoEquipamentoCustom"> = prisma) {
+async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string, db: Pick<typeof prisma, "tipoEquipamentoCustom" | "$queryRaw"> = prisma) {
   return !!(await db.tipoEquipamentoCustom.findFirst({
-    where: { empresaId, ativo: true, nome: { equals: nome, mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { id: true },
+    where: { empresaId, ativo: true, ...(await mesmoNome("tipoEquipamentoCustom", empresaId, nome, db)), ...(exceto && { id: { not: exceto } }) }, select: { id: true },
   }));
 }
 
@@ -941,7 +943,7 @@ const kitsMaterial: RegrasCadastro = {
 /** Nome único na empresa, sem diferença de maiúsculas/minúsculas (ativa ou inativa). */
 async function contaBancariaComNome(empresaId: string, nome: string, exceto?: string) {
   return prisma.contaBancaria.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    where: { empresaId, ...(await mesmoNome("contaBancaria", empresaId, nome)), ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1083,7 +1085,7 @@ const contasBancarias: RegrasCadastro = {
 /** Nome único na empresa, sem diferença de maiúsculas/minúsculas (ativo ou inativo). */
 async function centroComNome(empresaId: string, nome: string, exceto?: string) {
   return prisma.centroCusto.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    where: { empresaId, ...(await mesmoNome("centroCusto", empresaId, nome)), ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1126,6 +1128,33 @@ const categoriasProduto: RegrasCadastro = {
   },
 };
 
+/* ───────── Feriados ───────── */
+const diaDe = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+/** O dia já é feriado: nacional (já conta) ou outro do cadastro, na mesma data ou que repete no mesmo dia e mês */
+async function feriadoRepetido(empresaId: string, data: unknown, todoAno: boolean, exceto?: string): Promise<string | null> {
+  const dia = diaDe(data), diaMes = dia.slice(5);
+  const nacional = todoAno ? [2027, 2028].every((ano) => feriadosNacionais(ano).has(`${ano}-${diaMes}`)) : feriadosNacionais(Number(dia.slice(0, 4))).has(dia);
+  if (nacional) return "Esta data é feriado nacional e já conta sem cadastro.";
+  const outros = await prisma.feriado.findMany({ where: { empresaId, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, data: true, todoAno: true, ativo: true } });
+  const o = outros.find((f) => diaDe(f.data) === dia || ((f.todoAno && (todoAno || dia >= diaDe(f.data))) && diaDe(f.data).slice(5) === diaMes));
+  return o ? `Esta data já é do feriado “${o.nome}”${o.ativo ? "" : " (inativo: reative-o)"}.` : null;
+}
+const feriados: RegrasCadastro = {
+  async criar(dados, ator) {
+    const rep = await feriadoRepetido(ator.empresaId, dados.data, dados.todoAno === true);
+    if (rep) return falha(409, rep, "data");
+    return { ok: true, item: await prisma.feriado.create({ data: { nome: String(dados.nome), data: dados.data as Date, todoAno: dados.todoAno === true, empresaId: ator.empresaId } }) };
+  },
+  async editar(existente, dados, ator) {
+    const data = dados.data ?? existente.data, todoAno = (dados.todoAno ?? existente.todoAno) === true;
+    if (diaDe(data) !== diaDe(existente.data) || todoAno !== existente.todoAno) {
+      const rep = await feriadoRepetido(ator.empresaId, data, todoAno, existente.id);
+      if (rep) return falha(409, rep, "data");
+    }
+    return { ok: true, item: await prisma.feriado.update({ where: { id: existente.id }, data: dados as { nome?: string; data?: Date; todoAno?: boolean } }) };
+  },
+};
+
 /* ───────── Estoque: unidades de medida e locais de estoque ───────── */
 async function unidadeRepetida(empresaId: string, sigla: string, exceto?: string): Promise<string | null> {
   const todas = await prisma.unidadeMedida.findMany({ where: { empresaId, ...(exceto && { id: { not: exceto } }) }, select: { sigla: true, nome: true, ativo: true } });
@@ -1156,8 +1185,8 @@ const unidadesMedida: RegrasCadastro = {
   },
 };
 
-const localComNome = (empresaId: string, nome: string, exceto?: string) => prisma.localEstoque.findFirst({
-  where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, ativo: true },
+const localComNome = async (empresaId: string, nome: string, exceto?: string) => prisma.localEstoque.findFirst({
+  where: { empresaId, ...(await mesmoNome("localEstoque", empresaId, nome)), ...(exceto && { id: { not: exceto } }) }, select: { nome: true, ativo: true },
 });
 const msgLocal = (l: { nome: string; ativo: boolean }) => `Já existe o local de estoque “${l.nome}”${l.ativo ? "" : " (inativo: reative-o)"}.`;
 const locaisEstoque: RegrasCadastro = {
@@ -1296,7 +1325,7 @@ const msgNatureza = (n: { nome: string; ativo: boolean }) =>
 async function naturezaComNome(empresaId: string, nome: unknown, exceto?: string) {
   if (typeof nome !== "string") return null;
   return prisma.naturezaOperacao.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { NOT: { id: exceto } } : {}) },
+    where: { empresaId, ...(await mesmoNome("naturezaOperacao", empresaId, nome)), ...(exceto ? { NOT: { id: exceto } } : {}) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1459,8 +1488,8 @@ const motivosUrgencia: RegrasCadastro = {
  */
 function nomeUnico(modelo: "osMarcador" | "classificacaoAtividade", rotulo: string): RegrasCadastro {
   const t = () => (modelo === "osMarcador" ? prisma.osMarcador : prisma.classificacaoAtividade) as any;
-  const igual = (empresaId: string, nome: string, fora?: string) =>
-    t().findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(fora ? { id: { not: fora } } : {}) } });
+  const igual = async (empresaId: string, nome: string, fora?: string) =>
+    t().findFirst({ where: { empresaId, ...(await mesmoNome(modelo, empresaId, nome)), ...(fora ? { id: { not: fora } } : {}) } });
   return {
     criar: async (dados, ator) => {
       const nome = String(dados.nome ?? "").trim();
@@ -1486,6 +1515,7 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "os-marcadores": nomeUnico("osMarcador", "um marcador"),
   "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
+  feriados,
   "naturezas-operacao": naturezasOperacao,
   "regras-fiscais": regrasFiscais,
   "series-nfe": seriesNfe,

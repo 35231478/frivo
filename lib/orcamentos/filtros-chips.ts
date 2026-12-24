@@ -9,7 +9,7 @@ import { ETAPAS_CICLO, LABELS_ETAPA, whereEtapa, type EtapaCiclo } from "@/lib/o
 export const MOEDAS = [{ value: "BRL", label: "Real (R$)" }] as const;
 export const MOEDA_PADRAO = "BRL";
 
-export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId"] as const;
+export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "catalogo"] as const;
 export type ParamChip = (typeof PARAMS_CHIPS)[number];
 
 /** "a,b,,c" → ["a","b","c"] (sem repetidos e sem vazios) */
@@ -21,6 +21,13 @@ export function lerLista(v: string | null | undefined): string[] {
 export function escreverLista(valores: string[]): string | null {
   const l = [...new Set(valores.filter(Boolean))];
   return l.length ? l.join(",") : null;
+}
+
+/** O filtro Produto/Serviço guarda os dois cadastros num parâmetro só: "s-<id do serviço>" e "p-<id do produto>" */
+export const chaveCatalogo = (tipo: "SERVICO" | "PRODUTO", id: string) => `${tipo === "SERVICO" ? "s" : "p"}-${id}`;
+export function lerCatalogo(v: string | null | undefined): { servicos: string[]; produtos: string[] } {
+  const l = lerLista(v), dos = (letra: string) => l.filter((x) => x.startsWith(`${letra}-`)).map((x) => x.slice(2)).filter(Boolean);
+  return { servicos: dos("s"), produtos: dos("p") };
 }
 
 /** As situações do chip, na ordem do ciclo */
@@ -48,6 +55,12 @@ export function condicoesChips(sp: Partial<Record<ParamChip, string | undefined>
   if (contratantes.length) c.push({ contratanteId: { in: contratantes } });
   const autores = lerLista(sp.criadoPorId);
   if (autores.length) c.push({ criadoPorId: { in: autores } });
+  // Produto/Serviço (como no Conta Azul): com qualquer um dos itens escolhidos
+  const { servicos, produtos } = lerCatalogo(sp.catalogo);
+  if (servicos.length || produtos.length) c.push({ OR: [
+    ...(servicos.length ? [{ servicos: { some: { servicoId: { in: servicos } } } }] : []),
+    ...(produtos.length ? [{ produtos: { some: { produtoId: { in: produtos } } } }] : []),
+  ] });
   return c;
 }
 

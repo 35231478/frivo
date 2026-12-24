@@ -19,10 +19,11 @@ import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulo
  */
 
 export const ENTIDADES = [
-  "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores",
+  "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores", "equipes",
   // Cadastros padronizados (lib/cadastros/registro.ts)
   "produtos", "servicos", "cargos", "categorias-financeiras", "perfis-acesso", "modelos-encargos",
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "marcas", "kits-material",
+  "tipos-os", "motivos-pausa", "unidades-medida", "locais-estoque", "os-marcadores", "classificacoes-atividade",
   // Etiquetas QR (lib/qrcodes/regras.ts)
   "qrcodes",
   // Faturas: só seleção e exportar (cancelar segue pelo detalhe, um a um)
@@ -155,6 +156,13 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["equipes", "gerenciar"]], impacto: "Os colaboradores voltam às listas e seletores." },
     },
   },
+  equipes: {
+    modulo: "equipes", singular: "equipe", plural: "equipes",
+    acoes: {
+      inativar: { rotulo: "Inativar", feito: "inativadas", permissao: [["equipes", "excluir"]], perigo: true, comMotivo: true, impacto: "As equipes saem da lista e dos campos de escolher. Colaboradores, líder e veículos continuam vinculados." },
+      reativar: { rotulo: "Reativar", feito: "reativadas", permissao: [["equipes", "gerenciar"]], impacto: "As equipes voltam à lista e aos campos de escolher." },
+    },
+  },
   // Cadastros padronizados: inativar/reativar com a permissão do registro (lib/cadastros/registro.ts)
   produtos: {
     ...acoesCadastro("produto", "produtos"),
@@ -195,6 +203,12 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
   marcas: acoesCadastro("marca", "marcas", true),
   "kits-material": acoesCadastro("kit de produtos", "kits de produtos"),
+  "tipos-os": acoesCadastro("tipo de OS", "tipos de OS"),
+  "motivos-pausa": acoesCadastro("motivo de pausa", "motivos de pausa"),
+  "unidades-medida": acoesCadastro("unidade de medida", "unidades de medida", true),
+  "locais-estoque": acoesCadastro("local de estoque", "locais de estoque"),
+  "os-marcadores": acoesCadastro("marcador", "marcadores"),
+  "classificacoes-atividade": acoesCadastro("classificação", "classificações", true),
   // QR Codes: as três com "QR Codes › gerenciar" (a mesma permissão das ações da linha e das rotas /api/qrcodes)
   qrcodes: {
     modulo: "qrcodes", singular: "etiqueta", plural: "etiquetas",

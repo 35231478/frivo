@@ -33,3 +33,7 @@ export const ORIGEM_MERCADORIA: Record<string, string> = {
 export const rotuloOrigem = (o: string | null | undefined) => (o == null || o === "" ? null : `${o} · ${ORIGEM_MERCADORIA[o] ?? "?"}`);
 /** NCM 8 dígitos como 8415.10.11 */
 export const formatarNcm = (n: string | null | undefined) => (n && /^\d{8}$/.test(n) ? `${n.slice(0, 4)}.${n.slice(4, 6)}.${n.slice(6)}` : n ?? null);
+
+/** A nota ligada à compra na lista de Compras, como no Conta Azul: "NF-e 75584-1"; a de serviço, "Série 5 / NFS-e 6622" */
+export const etiquetaNota = (n: { numero: string; serie?: string | null; servico?: boolean }) =>
+  n.servico ? `${n.serie ? `Série ${n.serie} / ` : ""}NFS-e ${n.numero}` : `NF-e ${n.numero}${n.serie ? `-${n.serie}` : ""}`;

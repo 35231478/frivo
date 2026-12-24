@@ -23,6 +23,13 @@ export const arred4 = (n: number) => casas(n, 4);
 export const mesmaUnidade = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
+/**
+ * A unidade tributável da nota que serve para o produto. Quando ela só repete a embalagem do fornecedor (CX, PC) e o
+ * produto usa outra unidade, não vale: gravada no cadastro, a nota de venda sairia tributada em caixa.
+ */
+export const unidadeTributavelDoProduto = (tributavel: string | null, daNota: string, doProduto: string) =>
+  tributavel && (mesmaUnidade(tributavel, doProduto) || !mesmaUnidade(tributavel, daNota)) ? tributavel : null;
+
 export const fatorValido = (f: unknown): f is number => typeof f === "number" && Number.isFinite(f) && f > 0 && f <= FATOR_MAX;
 
 /** Item da nota na unidade do produto. */

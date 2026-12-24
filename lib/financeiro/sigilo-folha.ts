@@ -16,7 +16,7 @@ import type { Prisma } from "@prisma/client";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
+import { SEM_CLASSIFICACAO, idsDoFiltro, parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 
 export const ROTULO_FOLHA = "Folha de pagamento";
 export const MSG_FOLHA = "Lançamento de folha: é preciso a permissão Custo de pessoal.";
@@ -116,23 +116,32 @@ const semNome = <T extends LinhaComValor>(g: T[], id: string): T => ({
   valor: g.reduce((s, l) => s + cent(l.valor), 0) / 100, centroCustoId: comum(g, (l) => l.centroCustoId), agrupadas: g.length,
 });
 
+/** A categoria e o centro do resto: nenhum do cadastro e também não "sem categoria", que é um filtro */
+const FORA_DO_FILTRO = "fora-do-filtro";
+
 /**
  * Com filtro de categoria ou centro, a conta de folha com rateio vira duas linhas antes de juntar: a parte do filtro,
  * que fica com a categoria e o centro dele, e o resto, que não passa no filtro. A soma das duas é a linha, então o saldo
- * não muda, e a folha juntada mostra a mesma parte que a lista de quem vê a folha.
+ * não muda, e a folha juntada mostra a mesma parte que a lista de quem vê a folha. Com mais de uma categoria ou centro
+ * no filtro, uma linha para cada.
  */
 export function separarParteDaFolha<T extends LinhaComValor & { rateio?: unknown; encargo?: unknown }>(
   linhas: readonly T[], ehFolha: (l: T) => boolean, rateioDe: (l: T) => readonly LinhaRateio[] | null | undefined, f: { categoria?: string; centro?: string },
 ): T[] {
   if (!temFiltroDeClassificacao(f)) return [...linhas];
+  const ou = (ids: readonly string[]) => (ids.length ? ids : [undefined]);
+  const pedidos = ou(idsDoFiltro(f.categoria)).flatMap((categoria) => ou(idsDoFiltro(f.centro)).map((centro) => ({ categoria, centro })));
+  const id = (pedido: string | undefined, daLinha: string | null) => (pedido === undefined ? daLinha : pedido === SEM_CLASSIFICACAO ? null : pedido);
   return linhas.flatMap((l) => {
     const rateio = ehFolha(l) ? rateioDe(l) : null;
     if (!rateio || !temRateio(rateio)) return [l];
     // O encargo da baixa tem categoria própria: do rateio, só os centros
-    const parte = cent(parteFiltrada(l.valor, rateio, f, !!l.encargo)), resto = cent(l.valor) - parte;
+    const daParte = l.encargo ? pedidos.filter((p, i) => pedidos.findIndex((x) => x.centro === p.centro) === i) : pedidos;
+    const partes = daParte.map((p) => ({ ...p, valor: cent(parteFiltrada(l.valor, rateio, p, !!l.encargo)) })).filter((p) => p.valor);
+    const resto = cent(l.valor) - partes.reduce((s, p) => s + p.valor, 0);
     return [
-      ...(parte ? [{ ...l, valor: parte / 100, rateio: undefined, categoriaId: (!l.encargo && f.categoria) || l.categoriaId, centroCustoId: f.centro || l.centroCustoId }] : []),
-      ...(resto ? [{ ...l, valor: resto / 100, rateio: undefined, categoriaId: null, centroCustoId: null }] : []),
+      ...partes.map((p) => ({ ...l, valor: p.valor / 100, rateio: undefined, categoriaId: l.encargo ? l.categoriaId : id(p.categoria, l.categoriaId), centroCustoId: id(p.centro, l.centroCustoId) })),
+      ...(resto ? [{ ...l, valor: resto / 100, rateio: undefined, categoriaId: FORA_DO_FILTRO, centroCustoId: FORA_DO_FILTRO }] : []),
     ];
   });
 }

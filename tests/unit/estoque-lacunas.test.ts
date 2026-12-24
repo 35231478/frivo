@@ -7,6 +7,7 @@
  *  - abas do estoque: Disponível, Reservado, Esgotado, Todos.
  */
 import { describe, expect, it } from "vitest";
+import { entradasPorProduto } from "@/lib/estoque/custo";
 import { calcularMovimento, custoMedioMovel, lancamentoManualSchema, valorDoLancamento } from "@/lib/estoque/regras";
 import { abaterParcelas, descontoEmReais, parcelasDoRecebimento, ratearRecebimento, recebimentoSchema } from "@/lib/compras/recebimento";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
@@ -31,6 +32,23 @@ describe("custo médio móvel com ajuste e devolução", () => {
   });
   it("devolução que zera o saldo mantém o médio (nada a ponderar)", () => {
     expect(custoMedioMovel([{ quantidade: 5, custoUnitario: 8, saldoApos: 5 }, { quantidade: -5, custoUnitario: 8, saldoApos: 0 }])).toBe(8);
+  });
+  it("o separado para OS ainda é da empresa: pesa na compra e na devolução seguintes", () => {
+    // 10 a 40, tudo separado (saldo 0); chegam 10 a 50 → 45, e não 50: 20 × 45 = 400 + 500
+    const compra = { quantidade: 10, custoUnitario: 40, saldoApos: 10 }, chega = { quantidade: 10, custoUnitario: 50, saldoApos: 10, separado: 10 };
+    expect(custoMedioMovel([compra, chega])).toBe(45);
+    // devolver as 10 a 50 desfaz: sobram as 10 separadas, a 40
+    expect(custoMedioMovel([compra, chega, { quantidade: -10, custoUnitario: 50, saldoApos: 0, separado: 10 }])).toBe(40);
+  });
+  it("o separado em cada momento sai do razão: separar soma; usar e devolver a sobra tiram", () => {
+    const m = (tipo: string, quantidade: number, saldoApos: number, custoUnitario: number | null = null) => ({ produtoId: "p", tipo, quantidade, saldoApos, custoUnitario });
+    const l = entradasPorProduto([
+      m("ENTRADA", 10, 10, 40), m("RESERVA", -6, 4), m("ENTRADA", 4, 8, 50), // 6 separadas
+      m("RESERVA", 4, 12), m("SAIDA", -4, 8), m("ENTRADA", 1, 9, 50), // usou 4: restam 2 separadas
+      m("DEVOLUCAO", 2, 11), m("ENTRADA", 1, 12, 50), // devolveu a sobra
+    ]).get("p")!;
+    // A saída do consumo não tem custo de compra: a consulta não a traz; aqui ela não muda o médio
+    expect(l.filter((e) => e.mov.tipo === "ENTRADA").map((e) => e.separado)).toEqual([0, 6, 2, 0]);
   });
   it("custo inválido é ignorado", () => {
     expect(custoMedioMovel([{ quantidade: 4, custoUnitario: 5, saldoApos: 4 }, { quantidade: 4, custoUnitario: Number.NaN, saldoApos: 8 }])).toBe(5);

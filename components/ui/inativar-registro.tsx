@@ -144,7 +144,7 @@ export function InativarRegistro({
         <button
           type="button" onClick={abrir} data-inativar-registro={ativo ? "inativar" : "reativar"} {...atributos}
           className={cn(
-            "inline-flex items-center gap-1.5 text-sm border rounded-lg px-3 py-2 transition-colors bg-white",
+            "inline-flex items-center gap-1.5 text-sm border rounded-lg px-3 py-2 min-h-[44px] transition-colors bg-white",
             ativo ? "text-atrasado border-atrasado/20 hover:bg-atrasado-claro" : "text-ok-texto border-ok/20 hover:bg-ok-claro",
             className,
           )}

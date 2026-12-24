@@ -12,6 +12,7 @@ import {
   Image as ImageIcon, Images, Info, List, ListChecks, PenLine, Phone, Plus, Smartphone, ToggleLeft, Trash2, Type, X,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
@@ -470,7 +471,6 @@ function LinhaOpcao({ id, somenteLeitura, n, i, marcador, children }: {
 /** Unidade e faixa esperada do número (fora da faixa o app só alerta) */
 function ConfigNumero({ c, n, onChange }: { c: PerguntaTela; n: number; onChange: (f: (c: PerguntaTela) => PerguntaTela) => void }) {
   const cfg = configNumero(c.opcoes);
-  const num = (v: string) => { const x = Number(v.replace(",", ".")); return v.trim() === "" || !Number.isFinite(x) ? null : x; };
   const gravar = (parcial: Partial<typeof cfg>) => onChange((x) => ({ ...x, opcoes: opcoesDoNumero({ ...configNumero(x.opcoes), ...parcial }) }));
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted" data-config-numero>
@@ -478,9 +478,9 @@ function ConfigNumero({ c, n, onChange }: { c: PerguntaTela; n: number; onChange
         <Input value={cfg.unidade} onChange={(e) => gravar({ unidade: e.target.value })} placeholder="psi, °C, A…" aria-label={`Pergunta ${n}, unidade`} className="h-7 w-24 text-sm" data-unidade />
       </label>
       <span className="inline-flex items-center gap-1.5">Esperado de
-        <Input type="number" value={cfg.min ?? ""} onChange={(e) => gravar({ min: num(e.target.value) })} aria-label={`Pergunta ${n}, mínimo esperado`} className="h-7 w-20 text-sm" data-minimo />
+        <InputNumero valor={cfg.min ?? null} onChange={(min) => gravar({ min })} aria-label={`Pergunta ${n}, mínimo esperado`} className="h-7 w-20 text-sm" data-minimo />
         a
-        <Input type="number" value={cfg.max ?? ""} onChange={(e) => gravar({ max: num(e.target.value) })} aria-label={`Pergunta ${n}, máximo esperado`} className="h-7 w-20 text-sm" data-maximo />
+        <InputNumero valor={cfg.max ?? null} onChange={(max) => gravar({ max })} aria-label={`Pergunta ${n}, máximo esperado`} className="h-7 w-20 text-sm" data-maximo />
       </span>
     </div>
   );
