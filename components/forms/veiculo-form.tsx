@@ -45,7 +45,6 @@ import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVen
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
-import { InputDinheiro } from "@/components/ui/input-dinheiro";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
