@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { MSG_EXCLUIR_NOTA, STATUS_NOTA_EXCLUIVEL } from "@/lib/nfse/central";
+import { MSG_EXCLUIR_IMPORTADA, MSG_EXCLUIR_NOTA, ORIGEM_IMPORTADA, STATUS_NOTA_EXCLUIVEL } from "@/lib/nfse/central";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 /**
@@ -18,11 +18,19 @@ export async function excluirNotaComFalha(empresaId: string, notaId: string, usu
   const nota = await prisma.notaFiscal.findFirst({
     where: { id: notaId, empresaId },
     select: {
-      id: true, status: true, motivo: true, tomadorNome: true, ordemServicoId: true,
+      id: true, status: true, origem: true, medicaoId: true, numero: true, motivo: true, tomadorNome: true, ordemServicoId: true,
       itens: { select: { medicaoItem: { select: { ordemServicoId: true } } } },
     },
   });
   if (!nota) return { ok: false, status: 404, erro: "Nota não encontrada. Atualize a página." };
+  if (nota.origem === ORIGEM_IMPORTADA && nota.status === "CONCLUIDO") {
+    const saiu = nota.medicaoId ? 0 : await prisma.$transaction(async (tx) => {
+      const { count } = await tx.notaFiscal.deleteMany({ where: { id: nota.id, empresaId, origem: ORIGEM_IMPORTADA, status: "CONCLUIDO", medicaoId: null } });
+      if (count) await registrarTrilha({ empresaId, usuarioId, grupo: "NOTA", acao: `Excluiu a NFS-e ${nota.numero ?? ""} importada de`, nome: nota.tomadorNome, mudancas: [] }, tx);
+      return count;
+    });
+    return saiu ? { ok: true } : { ok: false, status: 409, erro: MSG_EXCLUIR_IMPORTADA.comFatura };
+  }
   const excluiveis: readonly string[] = STATUS_NOTA_EXCLUIVEL;
   if (!excluiveis.includes(nota.status)) return { ok: false, status: 409, erro: MSG_EXCLUIR_NOTA.soComFalha };
 

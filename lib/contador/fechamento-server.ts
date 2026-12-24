@@ -26,7 +26,7 @@ import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanil
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
-import { wherePeriodo } from "@/lib/nfse/central";
+import { WHERE_COM_ARQUIVO, wherePeriodo } from "@/lib/nfse/central";
 import { STATUS_VIVOS, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
@@ -45,14 +45,15 @@ const STATUS_NFE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "DENEGADO"];
 
 /** As NF-e de produto que valem para o contador: só as de produção (as de homologação são teste) */
 export const NFE_DO_PACOTE = (empresaId: string) => ({ empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null } });
+export const SELECT_NFSE_DO_PACOTE = { id: true, numero: true, status: true, ambiente: true, plugnotasId: true, origem: true, xmlUrl: true } as const;
 export const SELECT_NFE = { id: true, status: true, serie: true, numero: true } as const;
 
 /** As notas emitidas antes do mês e canceladas nele: no pacote do mês delas foram como autorizadas */
 export async function canceladasDepoisDoMes(empresaId: string, instante: { gte?: Date; lt?: Date }) {
-  const quando = { empresaId, ambiente: "PRODUCAO", status: "CANCELADO", plugnotasId: { not: null }, canceladaEm: instante, autorizadaEm: { lt: instante.gte } };
+  const quando = { empresaId, ambiente: "PRODUCAO", status: "CANCELADO", canceladaEm: instante, autorizadaEm: { lt: instante.gte } };
   const [nfse, nfe] = await Promise.all([
-    prisma.notaFiscal.findMany({ where: quando, select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true }, orderBy: { canceladaEm: "asc" } }),
-    prisma.notaFiscalProduto.findMany({ where: quando, select: SELECT_NFE, orderBy: { canceladaEm: "asc" } }),
+    prisma.notaFiscal.findMany({ where: { ...quando, AND: [WHERE_COM_ARQUIVO] }, select: SELECT_NFSE_DO_PACOTE, orderBy: { canceladaEm: "asc" } }),
+    prisma.notaFiscalProduto.findMany({ where: { ...quando, plugnotasId: { not: null } }, select: SELECT_NFE, orderBy: { canceladaEm: "asc" } }),
   ]);
   return { nfse, nfe };
 }
