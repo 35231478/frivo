@@ -13,6 +13,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { temModulo, empresasComModulo } from "@/lib/modulos/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { emModoTecnico } from "@/lib/tecnico/modo";
@@ -31,7 +32,7 @@ import {
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { textoDoPedido } from "@/lib/tecnico/medidas";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
-import { soAtivas } from "@/lib/rotinas/servidor";
+import { falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { URL_ORCAMENTOS_A_FAZER } from "@/lib/alertas/pendencias";
 
 const DIA_MS = 86_400_000;
@@ -405,10 +406,16 @@ export async function processarAvisosPendencias(agora = new Date()) {
     if (!a.avisoEm && a.criadoEm.getTime() >= agora.getTime() - DIAS_AVISO_NOVA * DIA_MS && a.prazoEm.getTime() >= agora.getTime()) juntar(a.empresaId, "NOVA", a.id);
     if (!a.avisoVencidaEm && a.prazoEm.getTime() < agora.getTime()) juntar(a.empresaId, "VENCIDA", a.id);
   }
-  for (const g of grupos.values()) {
+  for (const g of enquantoDerTempo([...grupos.values()])) {
     const campo = g.etapa === "NOVA" ? "novas" : "vencidas";
-    if (g.ids.length === 1) { if ((await semDerrubarPendencia(() => avisarPendencia(g.ids[0], g.etapa, agora)))?.enviados) r[campo]++; }
-    else r[campo] += (await semDerrubarPendencia(() => avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora))) ?? 0;
+    // A falha de uma empresa não para as outras e fica registrada (aviso ao administrador)
+    try {
+      if (g.ids.length === 1) { if ((await avisarPendencia(g.ids[0], g.etapa, agora)).enviados) r[campo]++; }
+      else r[campo] += (await avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora)) ?? 0;
+    } catch (e) {
+      console.error("[orcamento-a-fazer]", g.empresaId, (e as Error)?.message);
+      await falhaNaRotina(g.empresaId, e);
+    }
   }
   return r;
 }

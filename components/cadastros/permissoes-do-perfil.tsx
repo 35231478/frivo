@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { Dica } from "@/components/ui/dica";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { EXPLICACAO_MODULO } from "@/lib/perfis/explicacoes";
 import { resumoDoPerfil, secoesVisiveis } from "@/lib/perfis/matriz";
 import type { Permissoes } from "@/lib/permissoes";
 
@@ -26,7 +28,7 @@ export function PermissoesDoPerfil({ nome, permissoes }: { nome: string; permiss
         <SecaoRecolhivel key={s.label} titulo={s.label} fechada={i > 0}>
           <ul className="space-y-1.5">
             {s.modulos.map((m) => (
-              <li key={m.id} className="text-sm"><span className="text-ink">{m.label}</span><span className="block text-xs text-ink-muted">{m.acoes.join(", ")}{m.limitado ? " (só os próprios)" : ""}</span></li>
+              <li key={m.id} className="text-sm"><span className="text-ink">{m.label}{" "}<Dica rotulo={m.label} texto={EXPLICACAO_MODULO[m.id]} /></span><span className="block text-xs text-ink-muted">{m.acoes.join(", ")}{m.limitado ? " (só os próprios)" : ""}</span></li>
             ))}
           </ul>
         </SecaoRecolhivel>

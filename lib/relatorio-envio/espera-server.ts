@@ -4,6 +4,7 @@
  * (/api/cron/relatorios-em-espera), manda. A chave de cada envio automático é única: nada sai duas vezes.
  */
 import { prisma } from "@/lib/prisma";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { horarioDeMensagem } from "@/lib/mensagens/horario";
 import { configDoEnvio, relatoriosDaOsConcluida } from "@/lib/relatorio-envio/server";
 import type { Contexto } from "@/lib/rotinas/servidor";
@@ -33,7 +34,7 @@ export async function enviarRelatoriosEmEspera(ctx: Pick<Contexto, "porEmpresa">
   });
   let enviados = 0;
   await ctx.porEmpresa(new Set(espera.map((e) => e.ordemServico.empresaId)), async (empresaId) => {
-    for (const e of espera) if (e.ordemServico.empresaId === empresaId) enviados += await relatoriosDaOsConcluida(e.ordemServicoId, empresaId, e.usuarioId);
+    for (const e of enquantoDerTempo(espera.filter((x) => x.ordemServico.empresaId === empresaId))) enviados += await relatoriosDaOsConcluida(e.ordemServicoId, empresaId, e.usuarioId);
   });
   return { ordens: espera.length, enviados };
 }

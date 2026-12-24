@@ -16,6 +16,9 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { SecaoAtencao, SecaoEquipe, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { AtualizarSozinha } from "@/components/dashboard/atualizar-sozinha";
+import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
+import { horaBR } from "@/lib/fuso";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
@@ -75,7 +78,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const verOs = podeVer("ordens");
   const operacaoDeHoje = dia === hoje && visiveis.some((b) => b.id === "operacao");
   const [dados, implantacao, primeirosPassos, recentes, foraDoBloco] = await Promise.all([
-    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia }),
+    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia, atendimento: temModulo("whatsapp") ? papelNoAtendimento({ id: user.id!, permissoes, role: user.role }) : null }),
     implantacaoP,
     passosP,
     listarRecentes(user, RECENTES_NO_INICIO).catch(() => []),
@@ -111,6 +114,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="max-lg:flex max-lg:flex-col max-lg:gap-6 lg:space-y-6" data-visao-geral data-painel="operacional">
+      <AtualizarSozinha />
       {/* As faixas finas do topo: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
       <div className="space-y-2 empty:hidden">
         <ConviteNotificacoes />
@@ -121,7 +125,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Início</h1>
-          <p className="text-sm text-ink-muted" data-linha-do-dia>{linhaDoInicio(hoje, deHoje ? deHoje.filter((a) => a.situacao !== "CANCELADA").length : null)}</p>
+          <p className="text-sm text-ink-muted" data-linha-do-dia>{linhaDoInicio(hoje, deHoje ? deHoje.filter((a) => a.situacao !== "CANCELADA").length : null)}{" · "}<span className="whitespace-nowrap tabular-nums" data-atualizado>atualizado às {horaBR(new Date())}</span></p>
         </div>
         {temModulo(MODULO_IA) && <ResumoDeHoje />}
         <div className="flex flex-wrap items-center gap-2">

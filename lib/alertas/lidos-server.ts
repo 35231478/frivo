@@ -15,3 +15,10 @@ export async function mudarLidos(usuarioId: string, hoje: string, fn: (lidos: Li
     if (valor) await tx.preferenciaUsuario.upsert({ where: onde, create: { usuarioId, chave: CHAVE_SINO_LIDOS, valor }, update: { valor } });
   });
 }
+
+/** O que a pessoa leu hoje no sino. Uma falha aqui conta tudo: nunca esconde nem derruba a tela */
+export async function lidosDoUsuario(usuarioId: string, hoje: string): Promise<LidosDoSino> {
+  const p = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId, chave: CHAVE_SINO_LIDOS } }, select: { valor: true } })
+    .catch((erro) => { console.error("[sino] lidos", (erro as Error)?.name); return null; });
+  return lerLidos(p?.valor, hoje);
+}

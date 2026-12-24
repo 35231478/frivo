@@ -6,7 +6,8 @@ import { Headset } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, SelectFiltro } from "@/components/listagem/listagem-ui";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { SeletorDeLocal } from "@/components/portal/seletor-de-local";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaBR } from "@/components/portal/portal-ui";
 import { ConteudoLinhaOs, textoDaVisita } from "@/components/portal/linha-os-portal";
@@ -137,7 +138,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
         </div>
         <div className="flex flex-col sm:flex-row gap-2 lg:ml-auto">
           {opcoesLocal.length > 1 && (
-            <SelectFiltro valor={local} onChange={setLocal} vazio="Todos os locais" rotulo="Local" opcoes={opcoesLocal} className="min-h-[36px] sm:max-w-[220px]" />
+            <SeletorDeLocal valor={local} onChange={setLocal} locais={opcoesLocal} className="min-h-[36px] sm:max-w-[220px]" />
           )}
           <div className="sm:w-72"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar chamado" rotulo="Pesquisar chamado" /></div>
         </div>

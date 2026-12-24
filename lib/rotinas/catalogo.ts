@@ -4,8 +4,8 @@
  *
  *  - `cron` é o mesmo do vercel.json (horário UTC); o teste confere os dois.
  *  - `acao` é o que o administrador da empresa faz quando a rotina falha nela, e `href` leva à tela onde se faz.
- *  - `registrada: false`: a rotina existe, mas não grava aqui. É o caso da conferência dos boletos, que está no
- *    caminho do Inter (só leitura nesta frente); a tela mostra o que a integração bancária já guarda.
+ *  - `registrada: false`: não grava aqui. É o caso do aviso de pagamento do Inter; a tela mostra o que a integração
+ *    bancária já guarda.
  */
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
@@ -77,13 +77,12 @@ export const ROTINAS = {
   },
   "conferir-boletos": {
     nome: "Conferência dos boletos no banco", origem: "AGENDADA", caminho: "/api/cron/conferir-boletos", cron: "13 12 * * *",
-    acao: "Confira o cartão do banco em Integrações bancárias.", href: "/configuracoes/integracoes/inter", registrada: false,
-    observacao: "Caminho do Inter: não grava aqui. A situação vem do cartão de cada banco.",
+    acao: "Confira o cartão do banco em Integrações bancárias.", href: "/configuracoes/integracoes/inter",
   },
   "boletos-pendentes": {
     nome: "Boletos sem resposta do banco", origem: "AGENDADA", caminho: "/api/cron/boletos-pendentes", cron: "*/15 0-2,9-23 * * *",
     acao: "Confira as contas com aviso de boleto em Contas a receber.", href: "/financeiro/contas-receber?boleto=problema&periodo=todos",
-    observacao: "De 15 em 15 minutos, das 6h à meia-noite. Só as empresas com o pedido confirmado do Inter ligado.",
+    observacao: "Das 6h à meia-noite. Só as empresas com o pedido confirmado do Inter ligado.",
   },
   "regua-cobranca": {
     nome: "Régua de cobrança", origem: "AGENDADA", caminho: "/api/cron/regua-cobranca", cron: "31 12 * * 1-6",
@@ -149,8 +148,10 @@ export function horarioDaRotina(d: Pick<DefRotina, "cron">): string | null {
   return h.length ? h.join(", ") : null;
 }
 
-/** "7 10 * * *" (UTC) → "07:07" em Brasília (UTC-3, sem horário de verão desde 2019). "1-6": de segunda a sábado */
+/** "7 10 * * *" (UTC) → "07:07" em Brasília; com passo no minuto, "De 15 em 15 min" (UTC-3, sem horário de verão desde 2019). "1-6": de segunda a sábado */
 export function horarioBrasilia(cron?: string): string | null {
+  const passo = cron?.match(/^\*\/(\d{1,2}) /);
+  if (passo) return `De ${passo[1]} em ${passo[1]} min`;
   const m = cron?.match(/^(\d{1,2}) (\d{1,2}) \* \* (?:\*|1-6)$/);
   if (!m) return null;
   const h = (Number(m[2]) - 3 + 24) % 24;

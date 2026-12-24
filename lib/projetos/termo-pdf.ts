@@ -1,12 +1,13 @@
 /**
  * PROJETOS / OBRAS (O-5, PR C) — o TERMO DE ENTREGA da obra em PDF (pdf-lib, a maquinaria de lib/pdf/desenho), em A4:
- * a empresa, a obra e o cliente no alto, a data da entrega, os equipamentos entregues (com a garantia e o start-up), as
- * pendências justificadas, a garantia da obra e o bloco de assinatura (assinado: o nome, o documento, a data e a imagem
+ * a empresa, a obra e o cliente no alto, a data da entrega, os equipamentos entregues (com a garantia e o start-up), o
+ * teste de pressão e vácuo, as pendências justificadas, a garantia da obra e o bloco de assinatura (assinado: o nome, o documento, a data e a imagem
  * da assinatura). Gerado na hora, sempre com o estado guardado do termo. NUNCA custos nem valores.
  */
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { Desenho } from "@/lib/pdf/desenho";
 import type { TermoEntrega } from "@/lib/projetos/entrega-server";
+import { LABEL_MEDIDA_TESTE, medidasPresentes } from "@/lib/projetos/teste-pressao";
 import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { abrirPdfDaObra, alturaAssinatura, assinaturaDoCliente, dataBR, dataHoraBR } from "@/lib/projetos/pdf-comum";
 
@@ -22,6 +23,16 @@ function equipamentos(d: Desenho, t: TermoEntrega) {
       { titulo: "Start-up", largura: 64 },
     ],
     t.equipamentos.map((e) => [e.nome, e.fabricante || "—", e.capacidade ?? "—", e.numeroSerie ?? "—", e.tag ?? "—", e.ambiente ?? "—", dataBR(e.garantiaAte), e.startup]),
+  );
+}
+
+/** D-62: só os equipamentos com teste, e só as medidas que alguém respondeu */
+function testes(d: Desenho, t: TermoEntrega) {
+  const medidas = medidasPresentes(t.testes), u = d.util, larguraMedida = medidas.length > 2 ? 78 : 100;
+  d.titulo("Teste de pressão e vácuo");
+  d.tabela(
+    [{ titulo: "Equipamento", largura: u - 122 - larguraMedida * medidas.length }, { titulo: "TAG", largura: 58 }, ...medidas.map((m) => ({ titulo: LABEL_MEDIDA_TESTE[m], largura: larguraMedida })), { titulo: "Data", largura: 64 }],
+    t.testes.map((x) => [x.nome, x.tag ?? "—", ...medidas.map((m) => x.medidas[m] ?? "—"), dataBR(x.dia)]),
   );
 }
 
@@ -47,6 +58,7 @@ async function folhasDoTermo(t: TermoEntrega, ajustes: AjustesFolhas) {
     ? "Declaramos entregues a obra e os equipamentos relacionados abaixo, instalados e em funcionamento, nas condições descritas neste termo."
     : "Declaramos entregue a obra identificada acima, nas condições descritas neste termo.", { tamanho: 9.5, depois: 8 });
   if (t.equipamentos.length) equipamentos(d, t);
+  if (t.testes.length) testes(d, t);
   if (t.pendenciasJustificadas.length) pendencias(d, t);
   // A garantia vai com a assinatura: a folha final nunca tem só a assinatura
   d.manterJunto(70 + alturaAssinatura(!!t.assinatura, !!t.assinatura?.assinaturaUrl));

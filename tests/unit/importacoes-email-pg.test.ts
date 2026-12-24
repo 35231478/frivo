@@ -3,7 +3,7 @@
  * `email.received` assinado como o Resend assina, a API do Resend (lista de anexos e download) respondida aqui, sem rede.
  *  - desligado (404) sem a configuração no servidor; assinatura errada: 401 e nada entra;
  *  - remetente autorizado: o PDF e o XML da NF-e vão para a fila da empresa certa, com a origem e o remetente; o XML é
- *    lido na hora, o PDF espera alguém pedir; o tipo não aceito e o grande demais ficam de fora e aparecem na recusa;
+ *    lido na hora e o boleto em PDF também (pelo código de barras); outro PDF espera alguém pedir; o tipo não aceito e o grande demais ficam de fora e aparecem na recusa;
  *  - o mesmo aviso de novo (o Resend reenvia) não duplica; remetente fora da lista, caixa desligada e endereço
  *    desconhecido não entram; falha na API do Resend: 502 (o Resend reenvia);
  *  - a configuração da caixa: endereço sorteado, lista validada, trocar o endereço, e só para quem lança.
@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { Webhook } from "standardwebhooks";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
@@ -218,6 +219,27 @@ describe.skipIf(!URL_PG)("Importações: e-mail de entrada pelo Resend (recebime
       .toBe("ana@contabil.test: nenhum PDF, foto ou XML entrou: o e-mail não tinha anexo.");
     apiFora = true;
     expect((await avisar({ emailId: "em6", from: "ana@contabil.test", to: [caixaE1] })).status).toBe(502);
+  });
+
+  it("boleto em PDF: valor, vencimento e código lidos na chegada, sem IA; o fornecedor, só o que está no cadastro", async () => {
+    await prisma.caixaEmailImportacao.update({ where: { empresaId: "e1" }, data: { ativa: true } });
+    await prisma.fornecedor.create({ data: { id: "f-pecas", empresaId: "e1", nome: "Peças do Vale", documento: "11.444.777/0001-61" } });
+    // O mesmo CNPJ existe em outra empresa: não entra
+    await prisma.fornecedor.create({ data: { id: "f-e2", empresaId: "e2", nome: "Da outra", documento: "11222333000181" } });
+    const boleto = async (linha: string, cnpj: string) => {
+      const pdf = await PDFDocument.create(), fonte = await pdf.embedFont(StandardFonts.Helvetica), pagina = pdf.addPage([595, 300]);
+      pagina.drawText(`Beneficiario CNPJ ${cnpj} Pagador CNPJ 12.345.678/0001-90`, { x: 30, y: 240, size: 9, font: fonte });
+      pagina.drawText(linha, { x: 30, y: 200, size: 10, font: fonte });
+      return Buffer.from(await pdf.save());
+    };
+    emails.set("em-boleto", [
+      anexo("b1", "zz-boleto-1.pdf", "application/pdf", await boleto("00191111111111111111511170000001416260000018735", "11.444.777/0001-61")),
+      anexo("b2", "zz-boleto-2.pdf", "application/pdf", await boleto("23791111111111111111511170000134216260000379672", "11.222.333/0001-81")),
+    ]);
+    expect((await avisar({ emailId: "em-boleto", from: "ana@contabil.test", to: [caixaE1] })).json).toMatchObject({ recebidos: 2 });
+    const [um, dois] = await prisma.documentoImportado.findMany({ where: { empresaId: "e1", nome: { startsWith: "zz-boleto" } }, orderBy: { nome: "asc" } });
+    expect(um).toMatchObject({ leituraErro: null, leitura: { tipo: "BOLETO", valor: 187.35, vencimento: "2026-11-10", codigoBarras: "00194162600000187351111111111111111117000000", fornecedorNome: "Peças do Vale", fornecedorDocumento: "11444777000161" } });
+    expect(dois).toMatchObject({ leituraErro: "O fornecedor não foi lido. Use Ler de novo ou escolha em Criar despesa.", leitura: { valor: 3796.72, fornecedorNome: null, fornecedorDocumento: null } });
   });
 
   it("gerar outro endereço: o antigo para de receber na hora", async () => {

@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { ClipboardCheck } from "lucide-react";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { auth } from "@/lib/auth";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,6 +30,7 @@ export async function TelaImplantacao() {
         description="O passo a passo para começar a usar o Frivo"
         dica="Siga a ordem: as planilhas se ligam (cliente pelo CNPJ/CPF, colaborador pelo CPF). Cada etapa mostra o que já está cadastrado e abre os modelos e o desfazer das importações."
         backHref="/configuracoes?aba=empresa"
+        actions={<Link href={hrefSecaoConfig("conferencia-mudanca")} scroll={false} className="btn-secondary inline-flex items-center gap-2 text-sm" data-abrir-conferencia><ClipboardCheck className="w-4 h-4" aria-hidden /> Conferência da mudança</Link>}
       />
       <PainelImplantacao etapas={etapas} progresso={progresso} lotes={lotes} />
     </div>

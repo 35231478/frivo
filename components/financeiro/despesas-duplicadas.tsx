@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCheck, CopyCheck, ExternalLink } from "lucide-react";
+import { CheckCheck, CopyCheck, ExternalLink } from "lucide-react";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
+import { PageHeader } from "@/components/ui/page-header";
 import { formatarMoeda } from "@/lib/utils";
 import { LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { API_DESPESAS_DUPLICADAS, MSG_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
@@ -49,24 +51,19 @@ export function DespesasDuplicadas({ grupos }: { grupos: GrupoNaTela[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 min-w-0">
-        <Link href="/financeiro/contas-pagar" className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink shrink-0" aria-label="Voltar a Contas a pagar" data-voltar-contas-pagar><ArrowLeft className="w-5 h-5" /></Link>
-        <div className="min-w-0">
-          <h1 className="page-title">Despesas possivelmente duplicadas</h1>
-          <p className="text-sm text-ink-muted">{MSG_DUPLICADAS.explicacao}</p>
-        </div>
-      </div>
+      <PageHeader title="Despesas possivelmente duplicadas" dica={MSG_DUPLICADAS.explicacao} backHref="/financeiro/contas-pagar" />
 
+      <PainelDaLista>
       {grupos.length === 0 ? (
-        <div className="card px-4 py-10 text-center text-sm text-ink-muted" data-duplicadas-vazio>
+        <div className="px-4 py-10 text-center text-sm text-ink-muted" data-duplicadas-vazio>
           <CopyCheck className="w-8 h-8 mx-auto mb-2 text-ink-faint" aria-hidden />
           {MSG_DUPLICADAS.vazio}
         </div>
       ) : (
-        <ul className="space-y-3" data-grupos-duplicados>
+        <ul className="divide-y divide-surface-border" data-grupos-duplicados>
           {grupos.map((g) => (
-            <li key={g.chave} className="card overflow-hidden" data-grupo-duplicado={g.chave}>
-              <div className="flex items-start sm:items-center justify-between gap-3 px-4 py-3 border-b border-surface-border flex-col sm:flex-row">
+            <li key={g.chave} data-grupo-duplicado={g.chave}>
+              <div className="flex items-start sm:items-center justify-between gap-3 px-4 py-3 border-b border-surface-border bg-surface-alt/50 flex-col sm:flex-row">
                 <div className="min-w-0">
                   <p className="font-semibold text-ink sm:truncate" data-grupo-fornecedor>{g.fornecedor}</p>
                   <p className="text-sm text-ink-muted">
@@ -97,6 +94,7 @@ export function DespesasDuplicadas({ grupos }: { grupos: GrupoNaTela[] }) {
           ))}
         </ul>
       )}
+      </PainelDaLista>
     </div>
   );
 }

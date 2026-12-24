@@ -20,7 +20,7 @@ import { POST as loteReceber } from "@/app/api/contas-receber/lote/route";
  * Frivo IA, tarefas pelo chat (grupo 1): o Confirmar das contas a pagar e a receber. Cada tipo chama a rota da tela
  * (permissão, regras e histórico são os dela); aqui só se monta o pedido e a frase do que foi feito.
  */
-type Execucao = { ok: true; feito: FeitoIA; registro: string } | { ok: false; erro: string; status: number };
+type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[] } | { ok: false; erro: string; status: number };
 interface Ajuda {
   pedido: (caminho: string, dados: unknown) => NextRequest;
   erroDa: (r: Response) => Promise<string>;
@@ -42,7 +42,7 @@ async function despesa(d: Record<string, any>, a: Ajuda): Promise<Execucao> {
     const n = varias.length;
     const numeros = `${varias[0].numero} a ${varias[n - 1].numero}`, valor = moeda(d.conta.valorTotal);
     const texto = j.contas ? `${n} contas de ${valor} lançadas, de ${numeros}.` : `${n} parcelas lançadas, ${valor} no total, de ${numeros}.`;
-    return { ok: true, feito: { texto, href: hrefDetalhePagar(varias[0].id) }, registro: varias[0].id };
+    return { ok: true, feito: { texto, href: hrefDetalhePagar(varias[0].id) }, registro: varias[0].id, ids: varias.map((x) => x.id) };
   }
   const id = j.id!, href = hrefDetalhePagar(id);
   if (!d.pagamento) return { ok: true, feito: { texto: `Despesa ${j.numero} de ${moeda(d.conta.valorTotal)} lançada, vencimento ${dia(d.conta.dataVencimento)}.`, href }, registro: id };
@@ -74,7 +74,7 @@ async function lote(d: Record<string, any>, lado: "pagar" | "receber", ctx: Cont
     ? n === 1 ? `${j.feitas[0].numero} ${lado === "pagar" ? "paga" : "recebida"}, ${moeda(j.total)}.` : `${n} contas ${lado === "pagar" ? "pagas" : "recebidas"}, ${moeda(j.total)}.`
     : `${n === 1 ? `Vencimento da ${j.feitas[0].numero} alterado` : `Vencimento de ${n} contas alterado`}${v?.modo === "data" ? ` para ${dia(v.data)}` : ` em ${v?.dias} dias`}.`;
   const href = n === 1 ? (lado === "pagar" ? hrefDetalhePagar : hrefContaReceber)(j.feitas[0].id) : `${lado === "pagar" ? LISTA_PAGAR : LISTA_RECEBER}?periodo=todos`;
-  return { ok: true, feito: { texto: `${oQue}${fora}`, href }, registro: j.feitas.map((x) => x.id).join(",").slice(0, 200) };
+  return { ok: true, feito: { texto: `${oQue}${fora}`, href }, registro: j.feitas.map((x) => x.id).join(",").slice(0, 200), ids: j.feitas.map((x) => x.id) };
 }
 
 export async function executarContas(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda): Promise<Execucao | null> {

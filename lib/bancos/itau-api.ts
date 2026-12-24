@@ -10,8 +10,11 @@ import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { textoErroDeRede } from "@/lib/financeiro/inter-cobranca";
 import { faltasDoItau } from "@/lib/bancos/registro";
-import { HOSTS_ITAU, NOSSO_NUMERO_MAXIMO, idBeneficiarioItau, textoErroItau } from "@/lib/bancos/itau-regras";
+import { HOSTS_ITAU, NOSSO_NUMERO_MAXIMO, idBeneficiarioItau, semRotulo, textoErroItau } from "@/lib/bancos/itau-regras";
 import { itauSimulado, respostaItauSimulada } from "@/lib/bancos/itau-simulado";
+import { DICA_CONEXAO_ITAU, textoRedeItau } from "@/lib/bancos/itau-regras";
+import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { formatarData } from "@/lib/utils";
 
 export interface ConfigItau {
   integracaoId: string;
@@ -92,7 +95,7 @@ export function requisicaoItau(
       },
     );
     req.on("error", (err) => {
-      const claro = textoErroDeRede(err?.message);
+      const claro = textoRedeItau(err?.message) ?? textoErroDeRede(err?.message);
       if (claro) console.error("[itau] conexão", host, err?.message);
       reject(claro ? new Error(claro.replace("(Sandbox ou Produção)", "").replace(/\s+/g, " ")) : err);
     });
@@ -150,12 +153,15 @@ export function erroItau(acao: string, r: RespostaItau): Error {
 export async function testarConexaoItau(empresaId: string): Promise<{ ok: boolean; erro?: string }> {
   const { config } = await carregarConfigItau(empresaId);
   if (!config) return { ok: false, erro: "Integração incompleta: preencha credenciais, certificado e beneficiário." };
+  const cert = situacaoDoCertificadoPem(config.certificado);
+  if (cert?.vencido) return { ok: false, erro: `O certificado do Itaú venceu em ${formatarData(cert.validoAte)}: envie o novo.` };
   try {
     esquecerTokenDe(config);
     await tokenItau(config);
     return { ok: true };
   } catch (e) {
-    return { ok: false, erro: (e as Error)?.message || "Falha ao falar com o Itaú." };
+    const erro = (e as Error)?.message || "Falha ao falar com o Itaú.";
+    return { ok: false, erro: erro.startsWith("Não foi possível falar com o") ? `${erro} ${DICA_CONEXAO_ITAU}` : erro };
   }
 }
 
@@ -189,18 +195,44 @@ export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string;
  * O pedido do certificado da aplicação (1ª vez, guia do Itaú): o .csr vai em texto com o token temporário (vale 7
  * dias) e a resposta traz o Client Secret na primeira linha e o certificado (1 ano) depois. Nada disso vai para o log.
  */
-export async function solicitarCertificadoItau(tokenTemporario: string, clientId: string, csrPem: string): Promise<{ clientSecret: string; certificado: string }> {
-  const r = await requisicaoItau({ clientId }, HOSTS_ITAU.token, "/seguranca/v1/certificado/solicitacao", { method: "POST", token: tokenTemporario, texto: csrPem });
+export async function solicitarCertificadoItau(
+  tokenTemporario: string, clientId: string, csrPem: string, atual?: { certificado: string; chavePrivada: string } | null,
+): Promise<{ clientSecret: string | null; certificado: string }> {
+  // Certificado em dia do mesmo Client ID: é renovação, com endereço próprio na coleção do Itaú e o certificado atual na
+  // conexão. Se o banco não aceitar por ali, o mesmo token segue pelo pedido novo (recusado, ele não foi gasto)
+  const pedir = (caminho: string, cfg: Parameters<typeof requisicaoItau>[0]) =>
+    requisicaoItau(cfg, HOSTS_ITAU.token, `/seguranca/v1/certificado/${caminho}`, { method: "POST", token: tokenTemporario, texto: csrPem });
+  let r = atual ? await pedir("renovacao", { clientId, ...atual }) : null;
+  const renovou = r?.status === 200 || r?.status === 201;
+  // Sem resposta clara (5xx) o certificado pode ter saído: não pede outro por cima
+  if (!r || (r.status >= 400 && r.status < 500)) r = await pedir("solicitacao", { clientId });
   if (r.status === 401 || r.status === 403) throw new Error("O Itaú recusou o token temporário: ele vale 7 dias e só uma vez. Peça um novo ao gerente.");
   if (r.status !== 200 && r.status !== 201) throw new Error(`O Itaú não emitiu o certificado (${r.status}): ${textoErroItau(r.json)}`);
-  return lerRespostaDoCertificado(typeof r.json === "string" ? r.json : String(r.json ?? ""));
+  const lida = lerRespostaDoCertificado(r.json);
+  // A renovação pode trazer só o certificado: o Client Secret de antes continua valendo
+  if (!lida.clientSecret && !renovou) throw new Error(SEM_CERTIFICADO);
+  return lida;
 }
 
-/** "Secret: xxx" (ou só o segredo) na primeira linha e o PEM do certificado depois */
-export function lerRespostaDoCertificado(texto: string): { clientSecret: string; certificado: string } {
-  const pem = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(texto)?.[0];
-  const primeira = texto.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("-----")) ?? "";
-  const clientSecret = primeira.replace(/^(client[_ ]?)?secret\s*[:=]\s*/i, "").trim();
-  if (!pem || !clientSecret) throw new Error("A resposta do Itaú não trouxe o certificado e o Client Secret: tente de novo com um token novo.");
+const SEM_CERTIFICADO = "A resposta do Itaú não trouxe o certificado e o Client Secret: tente de novo com um token novo.";
+/** Todos os textos da resposta, com o nome do campo (a resposta pode vir em texto ou em JSON) */
+function textosDaResposta(v: unknown, campo = ""): { campo: string; texto: string }[] {
+  if (typeof v === "string") return [{ campo, texto: v }];
+  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => textosDaResposta(x, Array.isArray(v) ? campo : k));
+  return [];
+}
+
+/**
+ * O guia descreve texto: "Secret: xxx" (ou só o segredo) na primeira linha e o PEM do certificado depois. O token vale
+ * uma vez só; por isso a mesma leitura aceita JSON (um campo com o segredo e outro com o certificado), sem perder o pedido.
+ */
+export function lerRespostaDoCertificado(resposta: unknown): { clientSecret: string | null; certificado: string } {
+  const textos = textosDaResposta(resposta).map((t) => ({ ...t, texto: t.texto.replace(/\\r?\\n|\\n/g, "\n") }));
+  const comPem = textos.map((t) => ({ ...t, pem: /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(t.texto)?.[0] })).find((t) => t.pem);
+  const pem = comPem?.pem;
+  const segredo = textos.find((t) => /secret/i.test(t.campo) && !t.texto.includes("-----"))?.texto
+    ?? (pem ? comPem!.texto.replace(pem, "\n") : "").split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("-----")) ?? "";
+  const clientSecret = semRotulo(segredo) || null;
+  if (!pem) throw new Error(SEM_CERTIFICADO);
   return { clientSecret, certificado: `${pem}\n` };
 }

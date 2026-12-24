@@ -12,7 +12,7 @@ const TIPOS: [string, RegExp][] = [
   ["Obra", /^PROJETO_/],
   ["Orçamento", /^ORCAMENTO_/],
   ["Venda", /^VENDA_/],
-  ["Ordem de serviço", /^(OS_|TECNICO_|RELATORIO_SERVICO|VISITA_)/],
+  ["Ordem de serviço", /^(OS_|TECNICO_|RELATORIO_SERVICO|VISITA_|COMPROVANTE_VISITA)/],
   ["Contrato", /^(CONTRATO_|CARTA_REAJUSTE)/],
   ["Pedido de compra", /^PEDIDO_/],
   ["Acesso", /^(CONVITE_USUARIO|RECUPERACAO_SENHA|PORTAL_)/],

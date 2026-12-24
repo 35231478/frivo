@@ -71,8 +71,10 @@ export const lerFiltroQr = (sp: Record<string, string | undefined>): FiltroQr =>
  */
 export function filtrarQrcodes<T extends Pick<LinhaQr, "codigo" | "status" | "equipamento" | "cancelamento">>(lista: T[], f: FiltroQr): T[] {
   const q = semAcento(f.q);
+  // Situação que não existe (endereço antigo ou digitado): a lista abre sem ela, como as outras
+  const status = FILTROS_STATUS_QR.some((o) => o.valor === f.status) ? f.status : "";
   return lista.filter((x) => {
-    if (f.status === "" ? x.status === "cancelado" : x.status !== f.status) return false;
+    if (status === "" ? x.status === "cancelado" : x.status !== status) return false;
     if (f.vinculo === "vinculado" && !x.equipamento) return false;
     if (f.vinculo === "nao" && x.equipamento) return false;
     if (q && !semAcento(`${x.codigo} ${x.equipamento?.nome ?? ""} ${x.equipamento?.local ?? ""} ${x.cancelamento?.equipamento ?? ""}`).includes(q)) return false;
