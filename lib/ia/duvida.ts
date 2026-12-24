@@ -27,7 +27,7 @@ function comPeriodo(pergunta: string, expressao: string, rotulo: string): string
 }
 
 /* Pedido de ação: a data pode ser só texto ("anota que volta em janeiro"), e o cartão mostra a que vale */
-const PARA_FAZER = /\b(?:lanc(?:a|e|ar)|cri(?:a|e|ar)|abr(?:e|a|ir)|marc(?:a|ar)|marque|remarc(?:a|ar)|remarque|agendar|agende|cobr(?:a|e|ar)|cadastr(?:a|e|ar)|registr(?:a|e|ar)|anot(?:a|e|ar)|emit(?:e|a|ir)|ger(?:a|e|ar)|mud(?:a|e|ar)|adi(?:a|e|ar)|cancel(?:a|e|ar)|estorn(?:a|e|ar)|renov(?:a|e|ar)|prepar(?:a|e|ar)|envi(?:a|e|ar)|troc(?:a|ar)|troque|divid(?:e|a|ir)|parcel(?:a|e|ar)|baixa)\b/;
+const PARA_FAZER = /\b(?:lan[cs](?:a|e|ar)|poe|ponha|bot(?:a|e|ar)|coloc(?:a|ar)|coloque|cri(?:a|e|ar)|abr(?:e|a|ir)|marc(?:a|ar)|marque|remarc(?:a|ar)|remarque|agendar|agende|cobr(?:a|e|ar)|cadastr(?:a|e|ar)|registr(?:a|e|ar)|anot(?:a|e|ar)|emit(?:e|a|ir)|ger(?:a|e|ar)|mud(?:a|e|ar)|adi(?:a|e|ar)|cancel(?:a|e|ar)|estorn(?:a|e|ar)|renov(?:a|e|ar)|prepar(?:a|e|ar)|envi(?:a|e|ar)|troc(?:a|ar)|troque|divid(?:e|a|ir)|parcel(?:a|e|ar)|baixa)\b/;
 
 /** A pergunta com período de duas leituras: o que dizer e as opções, a mais antiga primeiro */
 export function duvidaDoPeriodo(pergunta: string, p: PeriodoFala): { resposta: string; opcoes: OpcaoIA[] } | null {
