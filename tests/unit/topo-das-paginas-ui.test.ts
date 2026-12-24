@@ -31,7 +31,7 @@ describe("topo das páginas do financeiro", () => {
     expect(comIcone).toEqual(["components/contratos/relatorio-contratos-client.tsx", "components/relatorios-operacional/relatorios-client.tsx"]);
   });
 
-  it("os botões da lista vão para a linha do título; em Configurações ficam na barra dela", async () => {
+  it("os botões da lista vão para a linha do título; sem noTopo, ficam na barra dela", async () => {
     const lista = (noTopo: boolean) => h("div", { id: "lista" }, h(AcoesDaPagina, { noTopo, children: h("button", { "data-novo": "" }, "Novo") }));
     await montar(h("div", null, h(PageHeader, { title: "Centros de custo", backHref: "/financeiro", actions: h(LugarDasAcoes) }), lista(true)));
     expect(document.querySelector("[data-acoes-cabecalho] [data-novo]")).not.toBeNull();
@@ -40,7 +40,10 @@ describe("topo das páginas do financeiro", () => {
     await montar(lista(false));
     expect(document.querySelector("#lista [data-novo]")).not.toBeNull();
     expect(ler("app/(dashboard)/financeiro/categorias/page.tsx")).toContain("<PlanoCategorias noTopo");
-    expect(ler("components/config/telas/centros-custo.tsx")).toContain("<CentrosCustoTela />");
+    // Centros de custo: o cabeçalho padrão dos cadastros, com os botões na linha do título nas duas entradas
+    for (const t of ["app/(dashboard)/financeiro/centros-custo/page.tsx", "components/config/telas/centros-custo.tsx"]) {
+      expect(ler(t), t).toContain('<CentrosCustoTela titulo="Centros de custo"');
+    }
   });
 
   it("a página da conta: Contas financeiras - nome da conta", () => {
