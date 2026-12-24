@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -197,7 +198,7 @@ export function AdmissaoConfigClient() {
       </section>
 
       {erro && (
-        <p className="flex items-start gap-1.5 text-sm text-atrasado-texto" data-config-erro>
+        <p ref={aVista} className="flex items-start gap-1.5 text-sm text-atrasado-texto" data-config-erro>
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {erro}
         </p>
       )}

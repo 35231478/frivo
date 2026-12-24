@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -377,7 +378,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
       </FormSection>
 
       {msg && (
-        <p role={msg.tipo === "erro" ? "alert" : "status"} data-mensagem={msg.tipo}
+        <p ref={aVista} role={msg.tipo === "erro" ? "alert" : "status"} data-mensagem={msg.tipo}
           className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-ok-texto" : msg.tipo === "aviso" ? "text-atencao-texto" : "text-atrasado")}>{msg.texto}</p>
       )}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">

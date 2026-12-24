@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -472,7 +473,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           ))}
         </div>
 
-        {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro>{erroGlobal}</div>}
+        {erroGlobal && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro>{erroGlobal}</div>}
 
         <Bloco numero={1} titulo="Identificação" descricao="Tipo, marca e modelo do equipamento.">
           <FormField label="Tipo de equipamento" required>
@@ -648,7 +649,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
       </div>
 
-      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 scroll-mt-40" role="alert" data-erro>{erroGlobal}</div>}
+      {erroGlobal && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 scroll-mt-40" role="alert" data-erro>{erroGlobal}</div>}
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">

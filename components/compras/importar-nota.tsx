@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,7 +73,7 @@ export function ImportarNota({ de }: { de?: string | null }) {
         <input ref={input} type="file" accept=".xml,.pdf,text/xml,application/xml,application/pdf" className="hidden" onChange={(e) => enviar(e.target.files?.[0])} data-input-xml />
       </div>
       {erro && (
-        <p role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
+        <p ref={aVista} role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
           <span>{erro.texto}{erro.notaId && <> <Link href={`/estoque/notas/${erro.notaId}${sufixo}`} className="font-semibold underline">Abrir a nota importada</Link></>}
             {erro.digitar && pode("compras", "gerenciar") && <> <Link href={erro.digitar} className="font-semibold underline" data-digitar-nota>Digitar a compra</Link></>}</span>

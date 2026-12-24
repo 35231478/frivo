@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
@@ -19,6 +20,7 @@ import { LABELS_TIPO_MEDICAO, MESES_PT, formatarMoeda } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
@@ -219,7 +221,7 @@ export function MedicaoForm({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");
+        setErro(fraseDoErro(err, "Não foi possível salvar. Tente de novo.", (_, i) => itens[i]?.descricao));
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -243,7 +245,7 @@ export function MedicaoForm({
     <form id={idForm} onSubmit={salvar} className="space-y-6">
 
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">
+        <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           {erro}
         </div>

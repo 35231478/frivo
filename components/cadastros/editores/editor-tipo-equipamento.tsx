@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useId, useState } from "react";
 import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, ListChecks } from "lucide-react";
@@ -105,7 +106,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
         <Button type="button" variant="secondary" onClick={fechar}>Fechar</Button>
       )}
     >
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-4">{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-4">{erro}</div>}
       {atual && atual.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2 mb-4">Tipo inativo: não aparece para novos equipamentos até ser reativado.</p>}
       {salvo && aba === "checklist" && <p className="text-sm bg-success-50 border border-success-200 text-success-700 rounded-lg px-3 py-2 mb-4">Tipo criado. Monte o checklist abaixo (ou feche).</p>}
 
@@ -275,7 +276,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
   return (
     <div className="space-y-3">
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-vinculos>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-vinculos>{erro}</div>}
 
       {/* Busca de formulário */}
       <div className="relative">

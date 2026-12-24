@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
         {" "}Os prazos já gravados nas OS não mudam.
       </p>
 
-      {msg && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
+      {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
           <VoltarAoPadrao aplicar={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }} />

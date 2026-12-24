@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
@@ -256,7 +258,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
   }
   return (
     <div className="space-y-4" data-cancelar-conta-avulsa>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-cancelar>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-cancelar>{erro}</div>}
       {/* FIN-09b: só a pergunta; o que acontece fica na (i) */}
       <p className="text-sm text-ink">
         Cancelar a conta {conta.numero}?{" "}
@@ -303,7 +305,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
       documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
       // Sem dados, só o Voltar; com o formulário, o rodapé é o dele (Voltar | Mais ▾ | Salvar), no pé do painel
       rodape={dados ? undefined : <Button variant="secondary" onClick={onCancelar} data-voltar-editar>Voltar</Button>}>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-editar>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-editar>{erro}</p>}
       {!dados && !erro && <p className="text-sm text-ink-muted" data-carregando-editar>Carregando…</p>}
       {dados && (
         <div data-editar-conta ref={formRef}>
@@ -337,7 +339,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
           valor: corpo.valor, jurosMulta: corpo.jurosMulta, multa: corpo.multa, desconto: corpo.desconto, dataPagamento: d.data, formaPagamento: d.formaPagamento,
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
       });
-      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento. Tente de novo."; }
+      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return fraseDoErro(e, "Não foi possível registrar o pagamento. Tente de novo."); }
       if (janela) janela.location.href = hrefReciboPagar(conta.id);
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
       const comJuros = [
@@ -534,7 +536,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
 
   return (
     <div className="space-y-4" data-estornar-pagamento-form>
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert">{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert">{erro}</div>}
       {conciliado && <AvisoConciliado bloqueio={conciliado} acao="estornar" ocupado={salvando} onDesfazer={() => void estornar(true)} />}
       <p className="text-sm text-ink-muted">
         Qual pagamento estornar?{" "}

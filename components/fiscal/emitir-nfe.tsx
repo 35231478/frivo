@@ -7,6 +7,7 @@
  * com o atalho para corrigir. Depois de enviada, acompanha a situação (consulta) e, com falha, envia de novo com o
  * mesmo número.
  */
+import { aVista } from "@/components/ui/a-vista";
 import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -314,7 +315,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     <Modal aberto={aberto} onFechar={onFechar} titulo="Emitir NF-e de produto" tamanho="lg">
       <div className="space-y-4" data-emitir-nfe={origem.tipo}>
         {!proposta && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Montando a nota…</p>}
-        {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-nfe>{erro}</div>}
+        {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-nfe>{erro}</div>}
 
         {proposta && acompanhamento.nota && (
           <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -200,7 +201,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
         </section>
       </fieldset>
 
-      {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-ocorrencias-config>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-ocorrencias-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
           <VoltarAoPadrao aplicar={restaurar} />

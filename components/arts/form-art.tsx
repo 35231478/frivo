@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,7 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
           <Input value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={500} placeholder="Opcional" />
         </Campo>
       </div>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-art>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-art>{erro}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancelar} disabled={ocupado}>Cancelar</Button>
         <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-art>{v.id ? "Salvar" : "Cadastrar ART"}</Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import Link from "next/link";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
@@ -205,7 +206,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         />
       </div>
 
-      {msg && <p role="alert" className="text-sm font-medium text-atrasado">{msg}</p>}
+      {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado">{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
           <VoltarAoPadrao aplicar={() => { setCfg(CONFIG_RELATORIO_PADRAO); setEspecialidades(true); setMsg(null); }} />

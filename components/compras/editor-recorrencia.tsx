@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,7 +95,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
   return (
     <div className="space-y-4" data-editor-recorrencia={edita?.id ?? "novo"}>
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert" data-erro-recorrencia>
+        <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert" data-erro-recorrencia>
           <AlertCircle className="w-4 h-4 shrink-0" />{erro}
         </div>
       )}

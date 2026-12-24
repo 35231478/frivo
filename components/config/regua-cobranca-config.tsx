@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_REGUA } from "@/lib/config/padroes";
 import { useCallback, useEffect, useState } from "react";
@@ -223,7 +224,7 @@ export function ReguaCobrancaConfig() {
       </fieldset>
 
       {leitura === "falhou" && <ErroAoCarregar compacto oque="a régua de cobrança" onTentar={() => { setLeitura("lendo"); setTentativa((n) => n + 1); }} data-regua-falha-leitura />}
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-regua-erro>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-regua-erro>{erro}</p>}
       {podeEditar && (
         <div className="flex flex-wrap justify-end gap-2">
           <VoltarAoPadrao disabled={leitura !== "ok"} fica="Os clientes fora da régua ficam como estão." aplicar={() => {

@@ -1,7 +1,7 @@
 "use client";
 
-import { ehFoto } from "@/lib/anexos-enviar";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { ehFoto } from "@/lib/anexos-enviar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
 import { useState, useRef, useEffect, KeyboardEvent, type ReactNode } from "react";
@@ -264,6 +264,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       if (irAoAcesso.current && !isEditing && salvo?.id) { marcarFormularioSalvo(); router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
+      marcarFormularioSalvo(); // gravou: o painel fecha sem perguntar "Descartar edições?", mesmo se a gravação demorou
       if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {

@@ -10,6 +10,7 @@
  * das cobranças originais). Desfazer: só enquanto nenhum dinheiro se mexeu nas cobranças novas.
  */
 import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { MSG_VALOR_ALTO, VALOR_MAX } from "@/lib/valor-minimo";
 import { comCentroUnico, distribuirRateio, motivoRateioInvalido, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
@@ -72,6 +73,7 @@ export function motivoEncargosInvalidos(saldo: number, e: Encargos): string | nu
   if (vals.some((v) => !Number.isFinite(v))) return "Juros, multa e desconto: informe valores em R$.";
   if (vals.some((v) => v < 0)) return "Juros, multa e desconto não podem ser negativos.";
   if (cent(e.desconto ?? 0) >= cent(saldo) + cent(e.juros ?? 0) + cent(e.multa ?? 0)) return "O desconto não pode zerar a renegociação.";
+  if (vals.some((v) => v > VALOR_MAX) || totalRenegociacao([saldo], e).total > VALOR_MAX) return MSG_VALOR_ALTO;
   return null;
 }
 
@@ -128,6 +130,7 @@ export function motivoParcelasInvalidas(plano: ParcelaRenegociada[]): string | n
     const vals = [p.juros ?? 0, p.multa ?? 0, p.desconto ?? 0];
     if (vals.some((v) => !Number.isFinite(v) || v < 0)) return `Parcela ${i + 1}: juros, multa e desconto não podem ser negativos.`;
     if (!(cent(valorDaParcela(p)) > 0)) return `Parcela ${i + 1}: o desconto não pode zerar a parcela.`;
+    if (vals.some((v) => v > VALOR_MAX) || valorDaParcela(p) > VALOR_MAX) return `Parcela ${i + 1}: valor alto demais. Confira os números digitados.`;
   }
   return null;
 }
