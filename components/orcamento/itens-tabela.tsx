@@ -19,7 +19,7 @@ import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
-import { AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
+import { AlcaDaLinha, AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
 
 export interface ItemTabela {
   id: string;            // uuid local
@@ -429,7 +429,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         </div>
       </div>
 
-      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista} data-itens-tabela>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -457,9 +457,10 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
             <FaixasAntes id={it.id} />
-            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha relative data-[cai=antes]:shadow-[inset_0_2px_0_0_theme(colors.acento.DEFAULT)] data-[cai=depois]:shadow-[inset_0_-2px_0_0_theme(colors.acento.DEFAULT)] gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
+                {!derivada && <AlcaDaLinha id={it.id} nome={partes.nome} />}
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
                   <NomeDoItem
                     valor={partes.nome}

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { agruparItens, emOrdem, grupoDaLinha, linhasComFaixas, linhasNaTela, posicoesValidas, proximoAmbiente, proximoPavimento } from "@/lib/orcamentos/grupos";
+import { agruparItens, copiarPavimento, emOrdem, grupoDaLinha, linhasComFaixas, linhasNaTela, moverLinha, passoDaLinha, posicoesValidas, proximoAmbiente, proximoPavimento } from "@/lib/orcamentos/grupos";
 import { montarValoresOrcamento } from "@/lib/orcamento-helpers";
 import { orcamentoSchema, type OrcamentoInput } from "@/lib/validations";
 import { itensParaOs } from "@/lib/orcamentos/gerar-os";
@@ -111,5 +111,46 @@ describe("o documento do cliente", () => {
     expect(h).toContain('data-grupo-documento="serviços"');
     expect(h).toContain('data-grupo-documento="produtos"');
     expect(tira(h)).toContain("R$ 3.950,00");
+  });
+});
+
+describe("mudar a ordem e copiar um pavimento", () => {
+  type L = { id: string; grupo: "SERVICO" | "PRODUTO"; pavimento?: string | null; ambiente?: string | null; derivada?: object; materiais?: { id: string }[] };
+  const i = (id: string, pavimento?: string, ambiente?: string, extra: Partial<L> = {}): L => ({ id, grupo: "SERVICO", pavimento, ambiente, ...extra });
+  const produto = (id: string, extra: Partial<L> = {}): L => ({ id, grupo: "PRODUTO", ...extra });
+  const ver = (l: L[] | null) => l?.map((x) => [x.id, x.pavimento, x.ambiente].filter(Boolean).join(" ")) ?? null;
+
+  it("sem pavimento: serviço entre serviços, produto entre produtos; a peça dos materiais não anda", () => {
+    const lista = [i("a"), i("b"), produto("x"), produto("y"), produto("p", { derivada: {} })];
+    expect(ver(moverLinha(lista, "b", { id: "a", depois: false }))).toEqual(["b", "a", "x", "y", "p"]);
+    expect(ver(moverLinha(lista, "x", { id: "y", depois: true }))).toEqual(["a", "b", "y", "x", "p"]);
+    expect(moverLinha(lista, "a", { id: "x", depois: false })).toBeNull();
+    expect(moverLinha(lista, "p", { id: "x", depois: false })).toBeNull();
+    expect(passoDaLinha(lista, "b", 1)).toBeNull();
+    expect(passoDaLinha(lista, "a", -1)).toBeNull();
+    expect(ver(passoDaLinha(lista, "b", -1))).toEqual(["b", "a", "x", "y"]);
+  });
+
+  it("com pavimento: a linha fica no grupo do lugar em que cai", () => {
+    const lista = [i("a", "Térreo", "Loja"), i("b", "Térreo", "Copa"), produto("x", { pavimento: "Cobertura" })];
+    expect(ver(moverLinha(lista, "x", { id: "a", depois: true }))).toEqual(["a Térreo Loja", "x Térreo Loja", "b Térreo Copa"]);
+    expect(ver(moverLinha(lista, "a", { grupo: { pavimento: "Cobertura", ambiente: null } }))).toEqual(["b Térreo Copa", "a Cobertura", "x Cobertura"]);
+    expect(ver(moverLinha(lista, "x", { grupo: { pavimento: "Térreo", ambiente: "Copa" } }))).toEqual(["a Térreo Loja", "x Térreo Copa", "b Térreo Copa"]);
+    expect(ver(moverLinha(lista, "a", { grupo: { pavimento: "Subsolo", ambiente: null } }))).toEqual(["b Térreo Copa", "x Cobertura", "a Subsolo"]);
+  });
+
+  it("pelas setas: troca dentro do grupo e, na ponta, passa para o vizinho", () => {
+    const lista = [i("a", "Térreo"), i("b", "Térreo"), i("c", "Cobertura")];
+    expect(ver(passoDaLinha(lista, "a", 1))).toEqual(["b Térreo", "a Térreo", "c Cobertura"]);
+    expect(ver(passoDaLinha(lista, "b", 1))).toEqual(["a Térreo", "b Cobertura", "c Cobertura"]);
+    expect(ver(passoDaLinha(lista, "c", -1))).toEqual(["a Térreo", "b Térreo", "c Térreo"]);
+  });
+
+  it("copia os itens com ambiente e materiais, com números novos, e deixa a peça de fora", () => {
+    let k = 0;
+    const lista = [i("a", "Térreo", "Loja", { materiais: [{ id: "m1" }] }), produto("p", { pavimento: "Térreo", ambiente: "Loja", derivada: {} }), i("c", "Cobertura")];
+    const copia = copiarPavimento(lista, " terreo", " 1º  pavimento ", () => `n${k++}`);
+    expect(copia).toEqual([{ id: "n0", grupo: "SERVICO", pavimento: "1º pavimento", ambiente: "Loja", ordem: undefined, materiais: [{ id: "n1" }] }]);
+    expect(lista[0].materiais).toEqual([{ id: "m1" }]);
   });
 });
