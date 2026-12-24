@@ -588,6 +588,19 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
+  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para o Mais ações", async () => {
+    await telaNota({ ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null });
+    const classe = (k: string) => $(`[data-gaveta-acoes] [data-gaveta="${k}"]`, document.body)!.className.split(" ");
+    expect(classe("pdf")).not.toContain("hidden");
+    for (const k of ["xml", "origem"]) expect(classe(k)).toEqual(expect.arrayContaining(["hidden", "sm:inline-flex"]));
+    const mais = $("[data-nota-mais-acoes]", document.body)!;
+    expect(mais.className).toContain("sm:hidden");
+    await clicar($("button", mais));
+    const itens = $$("[data-menu-acoes] [data-item]", document.body);
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["xml", "XML"], ["origem", "Abrir origem"]]);
+    expect(itens[1].getAttribute("href")).toMatch(/^\/financeiro\//);
+  });
+
   it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
     const emitida = { ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122" }), motivo: null };
     respostas["GET /api/fiscal/notas/nA/cancelamento"] = { status: 409, corpo: { erro: "Sem dados." } };

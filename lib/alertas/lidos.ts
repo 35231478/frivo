@@ -19,12 +19,12 @@ export const CHAVE_SINO_LIDOS = "sino:lidos";
 /**
  * Os avisos que fazem o NÚMERO do sino e, quando há, o campo com o registro mais recente (entra na
  * assinatura: um registro novo com a mesma contagem também volta a contar). As contas do dia não
- * entram (só o painel de pendências as mostra), nem a revisão chegando (só o painel de veículos).
+ * entram (só o painel de pendências as mostra).
  */
 export const AVISOS_DO_NUMERO = {
   prazosVencidos: null, etapasVencendoHoje: null, atendimentosAtraso: null, chamadosPortal: null, pedidosPendentes: null,
   atendimentoVencendo: null, atendimentoEstourado: null,
-  checklistPendente: null, checklistsComAlertas: "checklistAlertaId", checklistNaoVaiUsar: null, documentosVencendo: "documentoVencendoVeiculoId", veiculosManutencao: null,
+  checklistPendente: null, checklistsComAlertas: "checklistAlertaId", checklistNaoVaiUsar: null, documentosVencendo: "documentoVencendoVeiculoId", revisoesVeiculo: "revisaoVeiculoId", veiculosManutencao: null,
   boletosPagos: null, boletosAConferir: "boletoAConferirId", orcamentosRespondidos: "orcamentoRespondidoId", leadsSite: "leadSiteId", nfPedidos: "nfPedidoId",
   nfseAutorizadas: "nfseAutorizadaMedicaoId", nfseRejeitadas: "nfseRejeitadaMedicaoId", nfseAguardando: "nfseAguardandoMedicaoId",
   faturasAprovadas: "faturaAprovadaId", faturamentoContratos: null, reajustesContrato: null, separacoesPendentes: null, devolucoesPendentes: null,

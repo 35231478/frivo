@@ -176,6 +176,9 @@ export interface CategoriaDre {
   rotulo?: string;
   /** DRE gerencial: o grupo próprio da DRE em que a categoria aparece (vazio = o grupo do plano) */
   dreGrupoId?: string | null;
+  /** RECEITA ou DESPESA e a situação no plano: só para saber que grupo aparece zerado */
+  tipo?: string | null;
+  ativo?: boolean;
   /** Só nos grupos próprios da DRE (lib/financeiro/dre-config › planoConfigurado): a posição na linha */
   ordemDre?: number;
 }
@@ -183,7 +186,11 @@ export interface CategoriaDre {
 /** Os valores de cada coluna e o total no fim (12 meses e o ano, na DRE do ano), em reais (com o sinal: despesa negativa) */
 export type ValoresDre = number[];
 
-export interface NoDre { id: string; rotulo: string; valores: ValoresDre }
+export interface NoDre {
+  id: string; rotulo: string; valores: ValoresDre;
+  /** A linha Sem lançamentos: não é uma categoria */
+  vazia?: true;
+}
 export interface GrupoDre extends NoDre { categorias: NoDre[] }
 /** `secao`: o id da linha (o do sistema, o da linha criada pela empresa ou o de Não classificados) */
 export interface SecaoDreMontada extends NoDre { secao: string; grupos: GrupoDre[] }
@@ -214,6 +221,8 @@ function compararGruposDre(a: CategoriaDre, b: CategoriaDre): number {
 const reais = (centavos: number[]) => centavos.map((c) => Math.round(c) / 100);
 export const SEM_GRUPO_DRE = "Sem grupo";
 export const SEM_CATEGORIA_DRE = "Sem categoria";
+/** O grupo (ou a seção) sem valor no período, como no Conta Azul: uma linha zerada no lugar das categorias */
+export const SEM_LANCAMENTOS_DRE = "Sem lançamentos";
 
 /**
  * O rótulo do grupo na DRE: "02.1 Impostos sobre vendas" (o número da seção e a posição do grupo nela, no lugar do
@@ -245,6 +254,23 @@ export function classificarMovimentoDre(m: Pick<MovimentoDre, "tipo" | "categori
 }
 
 /**
+ * Os grupos que a DRE mostra mesmo sem valor: os próprios da DRE e os do plano que ainda têm categoria ativa neles. O
+ * grupo do plano cujas categorias foram todas para outro lugar em Configurar não aparece zerado.
+ */
+export function gruposDaEstrutura(categorias: readonly CategoriaDre[], itens: readonly ItemEstruturaDre[] = ESTRUTURA_PADRAO): { secao: string; grupo: CategoriaDre }[] {
+  const porId = new Map(categorias.map((c) => [c.id, c]));
+  const achados = new Map<string, { secao: string; grupo: CategoriaDre }>();
+  const incluir = (secao: string, grupo: CategoriaDre) => { if (secao !== LINHA_FORA.id && secao !== LINHA_SOLTA.id) achados.set(idLinhaGrupo(secao, grupo), { secao, grupo }); };
+  for (const c of categorias) {
+    if (c.grupo) { if (c.ordemDre !== undefined) incluir(linhaDaCategoria(null, c, "SAIDA", itens), c); continue; }
+    if (c.ativo === false) continue;
+    const { grupo, secao } = classificarMovimentoDre({ tipo: c.tipo === "RECEITA" ? "ENTRADA" : "SAIDA", categoriaId: c.id }, porId, itens);
+    if (grupo) incluir(secao, grupo);
+  }
+  return [...achados.values()];
+}
+
+/**
  * A DRE em colunas quaisquer (os meses do ano, os centros de custo…): `coluna` diz em que coluna cada valor entra (null
  * = fora), e a última coluna é o total das outras. A estrutura (seções, grupos, categorias e resultados) é a mesma.
  */
@@ -255,6 +281,8 @@ export function montarDreColunas(p: {
   coluna: (m: MovimentoDre) => number | null;
   /** As linhas e os totais da empresa (lib/financeiro/dre-config); sem isso, os do sistema */
   itens?: readonly ItemEstruturaDre[];
+  /** Os grupos que aparecem mesmo sem valor, com a linha Sem lançamentos (gruposDaEstrutura) */
+  vazios?: readonly { secao: string; grupo: CategoriaDre }[];
 }): Omit<Dre, "ano"> {
   const itens = p.itens ?? ESTRUTURA_PADRAO;
   const n = p.colunas + 1;
@@ -281,6 +309,11 @@ export function montarDreColunas(p: {
     quantidade += 1;
   }
 
+  for (const { secao, grupo } of p.vazios ?? []) {
+    if (!arvore.has(secao)) arvore.set(secao, new Map());
+    if (!arvore.get(secao)!.has(grupo.id)) arvore.get(secao)!.set(grupo.id, { grupo, cats: new Map() });
+  }
+
   const somaCentavos = (listas: number[][]) => listas.reduce((t, l) => t.map((x, i) => x + l[i]), zeros());
   const secaoMontada = ({ id: secao, nome, numero }: { id: string; nome: string; numero: string | null }): { montada: SecaoDreMontada; centavos: number[] } => {
     const grupos = [...(arvore.get(secao)?.values() ?? [])]
@@ -295,7 +328,9 @@ export function montarDreColunas(p: {
             id: idLinhaGrupo(secao, g.grupo),
             rotulo: rotuloGrupoDre(secao, k, g.grupo, numero),
             valores: reais(centavos),
-            categorias: cats.map((c) => ({ id: idLinhaCategoria(secao, g.grupo, c.cat), rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
+            categorias: cats.length
+              ? cats.map((c) => ({ id: idLinhaCategoria(secao, g.grupo, c.cat), rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) }))
+              : [{ id: `${idLinhaGrupo(secao, g.grupo)}:sem-lancamentos`, rotulo: SEM_LANCAMENTOS_DRE, valores: zeros(), vazia: true as const }],
           } satisfies GrupoDre,
         };
       });
@@ -355,4 +390,18 @@ export function hrefDre(base: BaseDre, ano: number, centro?: string | null): str
   const q = new URLSearchParams({ ano: String(ano) });
   if (centro) q.set("centro", centro);
   return `${base === "competencia" ? "/financeiro/relatorios/dre" : "/financeiro/relatorios/visao-de-caixa"}?${q.toString()}`;
+}
+
+/** O nome da linha pelo id ("Custos", "4.02 Custos dos serviços › Materiais"); null = a linha não está no relatório */
+export function rotuloDaLinhaDre(linhas: LinhaEstruturaDre[], id: string): string | null {
+  for (const l of linhas) {
+    if (l.tipo === "resultado") { if (l.id === id) return l.rotulo; continue; }
+    if (l.secao.id === id) return l.secao.rotulo;
+    for (const g of l.secao.grupos) {
+      if (g.id === id) return g.rotulo;
+      const c = g.categorias.find((x) => x.id === id);
+      if (c) return `${g.rotulo} › ${c.rotulo}`;
+    }
+  }
+  return null;
 }

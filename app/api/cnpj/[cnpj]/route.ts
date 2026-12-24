@@ -72,6 +72,8 @@ async function consultarBrasilApi(cnpj: string) {
     optanteSimples: optanteSimplesDe(data.opcao_pelo_simples),
     cnae: cnaeDe(data.cnae_fiscal),
     dataAbertura: diaDe(data.data_inicio_atividade),
+    situacao: String(data.descricao_situacao_cadastral ?? "").trim().toUpperCase(),
+    dataSituacao: diaDe(data.data_situacao_cadastral),
   };
 }
 
@@ -103,6 +105,8 @@ async function consultarReceitaWs(cnpj: string) {
     optanteSimples: optanteSimplesDe(data.simples?.optante),
     cnae: cnaeDe(data.atividade_principal?.[0]?.code),
     dataAbertura: diaDe(data.abertura),
+    situacao: String(data.situacao ?? "").trim().toUpperCase(),
+    dataSituacao: diaDe(data.data_situacao),
   };
 }
 

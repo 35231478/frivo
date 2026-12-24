@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { confirmar, enfileirar, filtrarItens, itemDoCodigo, lerQuantidade, loteDaFila, progresso, proximoAContar, quantidadeVista, type ItemParaContar } from "@/lib/estoque/contagem-fila";
-import { abrirContagemSchema, diferencaDoItem, horaDaContagem, registrarContagemSchema, resumoConferencia, rotuloLocal, valorDaDiferenca } from "@/lib/estoque/contagem";
+import { abrirContagemSchema, comHoraAcertada, diferencaDoItem, horaDaContagem, registrarContagemSchema, resumoConferencia, rotuloLocal, valorDaDiferenca } from "@/lib/estoque/contagem";
 import { calcularMovimento } from "@/lib/estoque/regras";
 import { PERMISSOES_DE_CAMPO, destinoModoTecnico, ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { montarPermissoes, moduloDaRota } from "@/lib/permissoes";
@@ -83,6 +83,16 @@ describe("a conta da conferência", () => {
     expect(horaDaContagem("2026-12-31T09:00:00Z", aberta, agora)).toBe(agora);
     expect(horaDaContagem("2027-01-02T09:00:00Z", aberta, agora)).toBe(agora);
     expect(horaDaContagem(undefined, aberta, agora)).toBe(agora);
+  });
+
+  it("com o relógio do celular errado, vale há quanto tempo foi contado", () => {
+    const agora = new Date("2027-01-01T12:00:00Z");
+    // contado há 2 horas, num celular 3 h atrasado e noutro um dia adiantado
+    for (const [contadoEm, noAparelho] of [["2027-01-01T07:00:00Z", "2027-01-01T09:00:00Z"], ["2027-01-02T10:00:00Z", "2027-01-02T12:00:00Z"]]) {
+      expect(comHoraAcertada([{ produtoId: "p", quantidade: 1, contadoEm }], noAparelho, agora)[0].contadoEm).toBe("2027-01-01T10:00:00.000Z");
+    }
+    const antigo = [{ produtoId: "p", quantidade: 1, contadoEm: "2027-01-01T10:00:00Z" }];
+    expect(comHoraAcertada(antigo, undefined, agora)).toBe(antigo);
   });
 
   it("a diferença aprovada é lançada com sinal, como AJUSTE de inventário (não leva o saldo a um valor)", () => {

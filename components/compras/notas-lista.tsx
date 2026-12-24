@@ -150,7 +150,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
   return (
     <>
       {pendentesAntes > 0 && (
-        <p className="text-sm text-atencao-texto" role="status" data-pendentes-antes={pendentesAntes}>
+        <p className="px-4 py-2 text-sm text-atencao-texto" role="status" data-pendentes-antes={pendentesAntes}>
           {pendentesAntes === 1 ? "1 nota de período anterior sem lançar." : `${pendentesAntes} notas de períodos anteriores sem lançar.`}{" "}
           <button type="button" className="font-semibold underline" onClick={() => navegar({ ...urlDoAtalho("todos"), situacao: "PENDENTES" })}>Ver notas</button>
         </p>

@@ -12,12 +12,12 @@ import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indice";
-import { formatarMoeda, LABELS_INDICE_REAJUSTE, cn } from "@/lib/utils";
+import { formatarData, formatarMoeda, LABELS_INDICE_REAJUSTE, cn } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import { MSG_PERCENTUAL, valorNovoDe } from "@/lib/contratos/reajuste";
 import { lerPercentual } from "@/lib/contratos/reajuste-lote";
-import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
+import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao, type RecusaRegistrada } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
 export interface ReajusteDaRenovacao {
@@ -48,6 +48,8 @@ export interface DadosRenovacao {
   aniversarioPendente?: string | null;
   /** O valor do contrato com os itens e o desconto: a prévia do percentual digitado (a conta do servidor) */
   valor?: { mensal: number; itens: readonly ItemContrato[]; desconto: DescontoContrato } | null;
+  /** O cliente já recusou renovar esta vigência (registrado em Outras ações) */
+  recusa?: RecusaRegistrada | null;
   /** O contrato pede o aceite do cliente: percentual digitado não vale aqui */
   exigeAceite?: boolean;
 }
@@ -96,7 +98,9 @@ export function FaixaRenovacao({ dados }: { dados: DadosRenovacao }) {
       <CalendarClock className={cn("w-5 h-5 shrink-0", vencido ? "text-atrasado-texto" : "text-atencao-texto")} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-semibold", vencido ? "text-atrasado-texto" : "text-atencao-texto")}>{quando}</p>
-        <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>
+        {dados.recusa
+          ? <p className="text-xs text-ink-muted break-words" data-recusa-renovacao>O cliente recusou a renovação em {formatarData(dados.recusa.em)}: {dados.recusa.motivo}</p>
+          : <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ORCAMENTO } from "@/lib/config/padroes";
 import { useState } from "react";
@@ -80,32 +81,31 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   const erros = useErrosDoFormulario();
   const mudou = <T,>(f: (v: T) => void) => (v: T) => { f(v); setMsg(null); };
 
+  const corpo = {
+    orcamentoValidadeDias: validade,
+    orcamentoGarantiaServico: garantiaServico,
+    orcamentoGarantiaPecas: garantiaPecas,
+    orcamentoNaoIncluso: naoIncluso,
+    orcamentoNormas: normas,
+    orcamentoMostrarMateriais: mostrarMateriais,
+    orcamentoCobrancaMateriais: cobranca,
+    pedidoClienteDiasAlerta: diasPedido,
+    pedidoLembretesAtivo: lembretes,
+    ...(reguaLida ? { pedidoLembretesDias: reguaLida } : {}),
+    orcamentoPendenciaDias: diasAFazer,
+    issAliquota: issTexto.trim() === "" ? 0 : issTexto,
+    aprovacaoGeraOs: geraOs,
+    aprovacaoGeraCobranca: geraCobranca,
+  };
+  const gravar = useGravarConfig("/api/configuracoes", corpo);
+
   async function salvar() {
     if (lembretes && !reguaLida) { setMsg(MSG_REGUA); return; }
     const erroIss = validarFormato("valor", issTexto);
     if (!erros.validar(erroIss ? { issAliquota: erroIss } : {})) return;
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orcamentoValidadeDias: validade,
-          orcamentoGarantiaServico: garantiaServico,
-          orcamentoGarantiaPecas: garantiaPecas,
-          orcamentoNaoIncluso: naoIncluso,
-          orcamentoNormas: normas,
-          orcamentoMostrarMateriais: mostrarMateriais,
-          orcamentoCobrancaMateriais: cobranca,
-          pedidoClienteDiasAlerta: diasPedido,
-          pedidoLembretesAtivo: lembretes,
-          ...(reguaLida ? { pedidoLembretesDias: reguaLida } : {}),
-          orcamentoPendenciaDias: diasAFazer,
-          issAliquota: issTexto.trim() === "" ? 0 : issTexto,
-          aprovacaoGeraOs: geraOs,
-          aprovacaoGeraCobranca: geraCobranca,
-        }),
-      });
+      const r = await gravar(corpo);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         if (j?.campos && typeof j.campos === "object") { erros.erroDaApi(j, "Não foi possível salvar. Tente de novo."); return; }

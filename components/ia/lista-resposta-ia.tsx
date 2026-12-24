@@ -31,8 +31,8 @@ export function ListaRespostaIA({ lista, aoAbrir }: { lista: ListaIA; aoAbrir?: 
             <li key={`${i.href}-${k}`}>
               <Link href={i.href} onClick={aoAbrir} className="flex items-start justify-between gap-3 px-3 py-2 hover:bg-surface-alt" data-item-lista-ia>
                 <span className="min-w-0">
-                  <span className="block text-sm text-ink truncate">{i.rotulo}</span>
-                  {i.detalhe && <span className="block text-xs text-ink-muted truncate">{i.detalhe}</span>}
+                  <span className="block text-sm text-ink break-words sm:truncate">{i.rotulo}</span>
+                  {i.detalhe && <span className="block text-xs text-ink-muted break-words sm:truncate">{i.detalhe}</span>}
                 </span>
                 {i.valor != null && <span className="text-sm text-ink tabular-nums shrink-0">{formatarMoeda(i.valor)}</span>}
               </Link>

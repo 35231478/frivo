@@ -63,7 +63,7 @@ function useContagem(contagemId: string) {
     if (!lote.length || !navigator.onLine) return true;
     setEnviando(true);
     try {
-      const r = await fetch(`/api/estoque/contagens/${contagemId}/itens`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens: lote }) });
+      const r = await fetch(`/api/estoque/contagens/${contagemId}/itens`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens: lote, agora: new Date().toISOString() }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         // A contagem foi concluída/cancelada por outro caminho: não adianta insistir

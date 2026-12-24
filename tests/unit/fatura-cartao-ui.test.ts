@@ -45,6 +45,24 @@ async function montar(props: Partial<Parameters<typeof FaturasCartao>[0]> = {}) 
 }
 
 describe("aba Faturas do cartão", () => {
+  it("Adicionar lançamento leva à Nova despesa com o cartão; sem permissão, não aparece", async () => {
+    await montar();
+    expect($("[data-adicionar-lancamento]")).toBeNull();
+    await montar({ hrefAdicionar: "/financeiro/contas-pagar/nova?cartao=c1" });
+    expect($("[data-adicionar-lancamento]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/nova?cartao=c1");
+  });
+
+  it("a parcela dos próximos meses: a fatura aparece como Futura e não se paga; a tela abre na de agora", async () => {
+    const faturas = faturasDoCartao([mov("x", "2027-01-10", 50, { emAberto: { contaId: "x" } }), mov("y", "2027-01-10", 50, { mesDaCompra: "2027-03", emAberto: { contaId: "y" } })], D, "2027-01-20");
+    const pagar = { cartaoId: "c1", hoje: "2027-01-20", contaPadraoId: null, contas: [] } as any;
+    await montar({ faturas, pagar });
+    expect($("[data-fatura]")!.dataset.fatura).toBe("2027-02");
+    expect($("[data-pagar-fatura]")).not.toBeNull();
+    await montar({ faturas, pagar, mes: "2027-03" });
+    expect($("[data-fatura-situacao]")!.textContent).toBe("Futura");
+    expect($("[data-pagar-fatura]")).toBeNull();
+  });
+
   it("abre na fatura a pagar: o ciclo, os totais, os lançamentos (o estorno com menos) e o pagamento", async () => {
     await montar();
     expect($("[data-fatura]")!.dataset.fatura).toBe("2027-01");
@@ -78,6 +96,20 @@ describe("aba Faturas do cartão", () => {
     expect($("[data-fatura-pagamentos]")).toBeNull();
   });
 
+  it("saldo anterior: na fechada, a linha e o total; na que passou, para onde foi; na aberta, o aviso do que falta na anterior", async () => {
+    const pagar = mov("p", "2026-12-10", 60, { origem: "TRANSFERENCIA", tipo: "ENTRADA", faturaMes: "2026-12", descricao: "Pagamento da fatura" });
+    const fs = faturasDoCartao([mov("a", "2026-12-01", 100), pagar, mov("b", "2027-01-02", 30)], D, "2027-01-20");
+    await montar({ faturas: fs, mes: "2027-01" });
+    expect($("[data-saldo-anterior]")!.textContent).toContain(formatarMoeda(40));
+    expect($("[data-fatura-total]")!.textContent).toBe(formatarMoeda(70));
+    expect($("[data-fatura-a-pagar]")!.textContent).toBe(formatarMoeda(70));
+    await montar({ faturas: fs, mes: "2026-12" });
+    expect($("[data-fatura-passou]")!.textContent).toBe(`Faltaram ${formatarMoeda(40)}, somados na fatura de jan/2027.`);
+    expect($('[data-fatura-situacao="PASSOU"]')!.textContent).toBe("Passou para a próxima");
+    await montar({ faturas: fs, mes: "2027-02" });
+    expect($("[data-fatura-falta-anterior]")!.textContent).toBe(`Faltam ${formatarMoeda(70)} da fatura de jan/2027.`);
+  });
+
   it("cartão sem os dias: o aviso com o link para editar", async () => {
     await montar({ faturas: null, aviso: MSG_FATURA.semDias });
     expect($("[data-faturas-aviso]")!.textContent).toContain(MSG_FATURA.semDias);
@@ -90,10 +122,10 @@ describe("aba Faturas do cartão", () => {
     expect($("[data-faturas-aviso] a")).toBeNull();
   });
 
-  it("a fatura que abre: a pedida; senão a mais antiga a pagar; senão a aberta", () => {
+  it("a fatura que abre: a pedida; senão a que está para pagar; senão a aberta", () => {
     const fs = faturasDoCartao([mov("a", "2026-10-01", 10), mov("b", "2026-11-01", 10)], D, "2027-01-20");
     expect(faturaInicial(fs, "2026-12")!.mes).toBe("2026-12");
-    expect(faturaInicial(fs, "1999-01")!.mes).toBe("2026-10");
+    expect(faturaInicial(fs, "1999-01")!.mes).toBe("2027-01"); // os 20,00 de out e nov passaram até a última fechada
     expect(faturaInicial(faturasDoCartao([], D, "2027-01-20"), null)!.mes).toBe("2027-02");
   });
 });

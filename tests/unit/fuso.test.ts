@@ -17,6 +17,7 @@ import { diasAteVencimento, statusVisualPagar, statusVisualReceber } from "@/lib
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import { ajustarFimDeSemana, dataAgendadaRecorrencia, ehOcorrencia, proximasOcorrencias } from "@/lib/recorrencia-helpers";
 import { condStatusVisualReceber, whereContratos, whereOrdens } from "@/lib/listas/filtros";
+import { condFaturaReceber } from "@/lib/financeiro/lista-receber";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 
 const VENC = "2026-10-28T00:00:00.000Z"; // dia civil 28/10 (como o banco devolve um vencimento)
@@ -115,7 +116,7 @@ describe("quem compara datas usa a regra", () => {
   it("filtros do banco: vencidas antes de HOJE (dia civil de Brasília), não do instante UTC", () => {
     const agora = H("2026-10-29T00:30:00Z"); // 21h30 de 28/10 em Brasília
     expect(condStatusVisualReceber("VENCE_HOJE", agora)).toEqual({ status: "A_RECEBER", dataVencimento: { gte: H(VENC), lt: H("2026-10-29T00:00:00Z") } });
-    expect(condStatusVisualReceber("VENCIDO", agora)).toEqual({ OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: H(VENC) } }] });
+    expect(condStatusVisualReceber("VENCIDO", agora)).toEqual({ OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: H(VENC) } }, { status: "PREVISTO", dataVencimento: { lt: H(VENC) }, ...condFaturaReceber() }] });
     expect(whereContratos("e1", { status: "VENCIDO" }, agora).dataFim).toEqual({ lt: H(VENC) });
     const w = whereOrdens("e1", { data: "2026-10-28" });
     expect(w.AND[0].OR).toEqual([

@@ -5,10 +5,11 @@
  *  - a montagem: débitos somam, créditos descontam, pagamentos abatem; a situação em cada momento;
  *  - as faturas sem lançamento entre duas com lançamento também aparecem; o limite corta as mais antigas.
  */
+import { dividirEmParcelas } from "@/lib/financeiro/parcelas";
 import { describe, expect, it } from "vitest";
 import {
   cartaoComDias, cicloDaFatura, diaNoMes, faturaDoDia, faturaPagaNoDia, faturasDoCartao, rotuloMesFatura, situacaoDaFatura, somarMeses,
-  type MovimentoCartao,
+  type MovimentoCartao, diasDoCartao, parcelasNasFaturas, vencimentoNoCartao,
 } from "@/lib/financeiro/fatura-cartao";
 
 const D5_V12 = { diaFechamento: 5, diaVencimento: 12 };
@@ -123,7 +124,8 @@ describe("as faturas do cartão", () => {
   it("sem pagamento depois do vencimento: vencida; as faturas do meio sem lançamento aparecem; o limite corta as antigas", () => {
     const fs = faturasDoCartao([mov("a", "2026-10-01", 10), mov("b", "2027-01-02", 20)], D5_V12, "2027-01-20");
     expect(fs.map((f) => [f.mes, f.situacao])).toEqual([
-      ["2027-02", "ABERTA"], ["2027-01", "VENCIDA"], ["2026-12", "SEM_LANCAMENTOS"], ["2026-11", "SEM_LANCAMENTOS"], ["2026-10", "VENCIDA"],
+      // Os 10,00 de outubro passam de fatura em fatura até a última fechada (saldo anterior)
+      ["2027-02", "ABERTA"], ["2027-01", "VENCIDA"], ["2026-12", "PASSOU"], ["2026-11", "PASSOU"], ["2026-10", "PASSOU"],
     ]);
     expect(faturasDoCartao([mov("a", "2026-10-01", 10)], D5_V12, "2027-01-20", 2).map((f) => f.mes)).toEqual(["2027-02", "2027-01"]);
   });
@@ -195,5 +197,80 @@ describe("o pagamento sem a fatura escolhida vai para a fatura certa (aviso do c
   it("pagamento em dia, com as anteriores pagas: igual a antes (a fatura que acabou de fechar)", () => {
     const f = por(faturasDoCartao([mov("fev", "2027-01-10", 100), pag("p1", "2027-02-08", 100)], D3_V10, "2027-02-20"));
     expect(f["2027-02"]).toMatchObject({ pago: 100, situacao: "PAGA" });
+  });
+});
+
+describe("o saldo anterior (padrão Conta Azul): o que falta soma na fatura seguinte", () => {
+  const pag = (id: string, dia: string, valor: number, faturaMes: string | null = null) => mov(id, dia, valor, { origem: "TRANSFERENCIA", tipo: "ENTRADA", faturaMes });
+  const por = (fs: ReturnType<typeof faturasDoCartao>) => Object.fromEntries(fs.map((f) => [f.mes, f]));
+  const cent = (n: number) => Math.round(n * 100);
+  // O exemplo da ajuda: paga 100 de 300; no mês seguinte, 200 + os lançamentos
+  const M = [mov("a", "2026-12-20", 300), pag("p", "2027-01-12", 100, "2027-01"), mov("b", "2027-01-20", 80.55)];
+
+  it("antes de a seguinte fechar, a dívida fica na fatura; depois, passa inteira e só se paga na nova", () => {
+    const antes = por(faturasDoCartao(M, D5_V12, "2027-01-30"));
+    expect(antes["2027-01"]).toMatchObject({ aPagar: 200, passou: 0, situacao: "PAGA_PARCIAL" });
+    expect(antes["2027-02"]).toMatchObject({ saldoAnterior: 0, total: 80.55, aPagar: 80.55, situacao: "ABERTA" });
+    const depois = por(faturasDoCartao(M, D5_V12, "2027-02-05"));
+    expect(depois["2027-01"]).toMatchObject({ aPagar: 0, passou: 200, situacao: "PASSOU" });
+    expect(depois["2027-02"]).toMatchObject({ saldoAnterior: 200, total: 280.55, aPagar: 280.55, situacao: "FECHADA" });
+  });
+
+  it("pagar a nova inteira quita tudo; a transferência comum depois disso não procura a antiga", () => {
+    const f = por(faturasDoCartao([...M, pag("q", "2027-02-10", 280.55, "2027-02"), mov("c", "2027-02-20", 10), pag("r", "2027-03-08", 10)], D5_V12, "2027-03-20"));
+    expect(f["2027-02"]).toMatchObject({ aPagar: 0, credito: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 10, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-01"].pagamentos.map((p) => p.id)).toEqual(["p"]);
+  });
+
+  it("o saldo inicial do cartão: negativo entra como saldo anterior da primeira fatura; positivo, como crédito", () => {
+    const deve = por(faturasDoCartao([mov("a", "2027-01-20", 50)], D5_V12, "2027-02-06", undefined, { dia: "2027-01-10", saldo: -250 }));
+    expect(deve["2027-02"]).toMatchObject({ saldoAnterior: 250, total: 300, aPagar: 300 });
+    const novo = faturasDoCartao([], D5_V12, "2027-01-20", undefined, { dia: "2027-01-10", saldo: -250 });
+    expect(novo).toMatchObject([{ mes: "2027-02", saldoAnterior: 250, aPagar: 250, situacao: "ABERTA" }]);
+    const credito = por(faturasDoCartao([mov("a", "2027-01-20", 50)], D5_V12, "2027-02-06", undefined, { dia: "2027-01-10", saldo: 20 }));
+    expect(credito["2027-02"]).toMatchObject({ creditoAnterior: 20, total: 50, aPagar: 30 });
+    // O pagamento sem fatura escolhida também quita o saldo inicial
+    const pago = por(faturasDoCartao([mov("a", "2027-01-20", 50), pag("p", "2027-02-06", 300)], D5_V12, "2027-02-07", undefined, { dia: "2027-01-10", saldo: -250 }));
+    expect(pago["2027-02"]).toMatchObject({ aPagar: 0, situacao: "PAGA" });
+  });
+
+  it("o que se deve em todas as faturas é sempre o saldo do cartão, no centavo", () => {
+    for (let s = 1; s <= 60; s++) {
+      let x = s * 7919; const n = (k: number) => (x = (x * 1103515245 + 12345) & 0x7fffffff) % k;
+      const abertura = { dia: "2026-10-01", saldo: (n(60000) - 40000) / 100 };
+      const ms: MovimentoCartao[] = []; let saldo = cent(abertura.saldo);
+      for (let i = 0; i < 25; i++) {
+        const dia = new Date(Date.parse("2026-10-01T00:00:00Z") + n(150) * 86_400_000).toISOString().slice(0, 10), v = (1 + n(30000)) / 100, t = n(10);
+        const mes = faturaDoDia(dia, D5_V12);
+        ms.push(t < 7 ? mov(`m${i}`, dia, v) : t === 7 ? mov(`m${i}`, dia, v, { tipo: "ENTRADA", origem: "RECEBIMENTO" }) : pag(`m${i}`, dia, v, t === 8 && mes > "2026-11" ? somarMeses(mes, -1) : null));
+        saldo += (t < 7 ? -1 : 1) * cent(v);
+      }
+      const fs = faturasDoCartao(ms, D5_V12, "2027-03-10", undefined, abertura);
+      const devendo = fs.reduce((a, f) => a + cent(f.aPagar), 0);
+      // Com dívida na fechada e crédito na aberta (pagamento adiantado a mais), os dois aparecem; a diferença é o saldo
+      expect(cent(fs[0].credito) - devendo, `semente ${s}`).toBe(saldo);
+    }
+  });
+});
+
+describe("o vencimento da compra no cartão", () => {
+  const d = { diaFechamento: 20, diaVencimento: 28 };
+  it("é o da fatura em que o dia cai: antes do fechamento, a do mês; no dia ou depois, a seguinte", () => {
+    expect(["2026-10-19", "2026-10-20", "2026-10-28", "2026-12-25"].map((x) => vencimentoNoCartao(x, d))).toEqual(["2026-10-28", "2026-11-28", "2026-11-28", "2027-01-28"]);
+    // Vence no começo do mês seguinte ao fechamento
+    expect(vencimentoNoCartao("2026-10-24", { diaFechamento: 25, diaVencimento: 5 })).toBe("2026-11-05");
+    expect(vencimentoNoCartao("2026-10-25", { diaFechamento: 25, diaVencimento: 5 })).toBe("2026-12-05");
+  });
+  it("as parcelas mensais: uma por fatura, também com vencimento 31 depois de fevereiro", () => {
+    const f = { diaFechamento: 20, diaVencimento: 31 };
+    const ps = dividirEmParcelas(300, 3, "2027-02-28", { tipo: "MENSAL" });
+    expect(parcelasNasFaturas(ps, f).map((p) => [p.vencimento, p.valor])).toEqual([["2027-02-28", 100], ["2027-03-31", 100], ["2027-04-30", 100]]);
+    // Outro 1º vencimento, escolhido pela pessoa: fica como ela pôs
+    expect(parcelasNasFaturas(dividirEmParcelas(200, 2, "2027-02-10", { tipo: "MENSAL" }), f).map((p) => p.vencimento)).toEqual(["2027-02-10", "2027-03-10"]);
+  });
+  it("só o cartão com os dois dias", () => {
+    expect(diasDoCartao({ tipo: "CARTAO_CREDITO", diaFechamento: "20", diaVencimento: 28 })).toEqual(d);
+    expect([diasDoCartao(null), diasDoCartao({ tipo: "CORRENTE", ...d }), diasDoCartao({ tipo: "CARTAO_CREDITO", diaFechamento: 20 })]).toEqual([null, null, null]);
   });
 });

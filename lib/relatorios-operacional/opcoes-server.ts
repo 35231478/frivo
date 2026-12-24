@@ -5,8 +5,10 @@ import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { COM_LOCAL, filtrosDaAba, SEM_LOCAL, SEM_TIPO, VARIOS_TIPOS, type AbaRelatorio, type ParamFiltro, type RecorteLista } from "./abas";
 import { whereOsDosColaboradores, type ContextoRelatorio } from "./contexto";
+import { ROTULO_CUSTO_VEICULO, ROTULO_SEM_VEICULO, SEM_VEICULO, type GrupoCustoVeiculo } from "./custo-veiculo";
 import { TIPOS_DE_DESPESA } from "./despesas-server";
 import { nomesDaLista } from "./formularios-server";
+import { idsDoTipo, juntarNoFiltro } from "./tipos-mesmo-nome";
 
 type Opcao = { value: string; label: string };
 /** Vendedores, contratos, veículos e tipos de despesa vão só para a aba que os usa */
@@ -46,7 +48,7 @@ export async function opcoesDoRelatorio(ctx: ContextoRelatorio, aba?: AbaRelator
     clientes: opcoesDeClientes(clientes),
     locais: locais.map((l) => ({ value: l.id, label: ctx.filtros.clienteId ? l.nome : `${l.cliente.nomeFantasia || l.cliente.nome} (${l.nome})` })),
     colaboradores: colaboradores.map((t) => ({ value: t.id, label: t.nome })),
-    tipos: tipos.map((t) => ({ value: t.id, label: t.nome })),
+    tipos: juntarNoFiltro(tipos).map((t) => ({ value: t.id, label: t.nome })),
     vendedores: vendedores.map((v) => ({ value: v.id, label: v.nome })),
     contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
     veiculos: veiculos.map((v) => ({ value: v.id, label: [v.placa, v.modelo].filter(Boolean).join(" · ") })),
@@ -66,7 +68,8 @@ export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista |
   const [cliente, t, tp, daLista, unidade, vendedor, contrato, vs, equipamento, localizacao] = await Promise.all([
     f.clienteId ? prisma.cliente.findFirst({ where: { empresaId, id: f.clienteId }, select: { nome: true, nomeFantasia: true } }) : null,
     tecnicos.length ? prisma.tecnico.findMany({ where: { empresaId, id: { in: tecnicos } }, select: { id: true, nome: true } }) : [],
-    tipos.length ? prisma.tipoOs.findMany({ where: { empresaId, id: { in: tipos } }, select: { id: true, nome: true } }) : [],
+    tipos.length ? prisma.tipoOs.findMany({ where: { empresaId, id: { in: tipos.flatMap(idsDoTipo) } }, select: { id: true, nome: true } })
+      .then((ts) => tipos.flatMap((id) => { const t = ts.find((x) => idsDoTipo(id).includes(x.id)); return t ? [{ id, nome: t.nome }] : []; })) : [],
     r ? nomesDaLista(empresaId, r) : { form: null, pergunta: null },
     local ? prisma.unidade.findFirst({ where: { empresaId, id: local }, select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : null,
     f.vendedorId ? prisma.usuario.findFirst({ where: { empresaId, id: f.vendedorId }, select: { nome: true } }) : null,
@@ -84,7 +87,7 @@ export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista |
     cliente: cliente ? cliente.nomeFantasia || cliente.nome : null, localizacao: localizacao?.nome ?? null, colaborador: juntos(f.tecnicoIds, tecnico), tipo: juntos(f.tipoOsIds, tipo), listaColab: tecnico(r?.colab), listaTipo: tipo(r?.tipo), ...daLista,
     local: r?.local === COM_LOCAL ? "No mapa" : r?.local === SEM_LOCAL ? "Sem endereço no mapa" : unidade ? `${unidade.cliente.nomeFantasia || unidade.cliente.nome} (${unidade.nome})` : null,
     vendedor: vendedor?.nome ?? null, contrato: contrato?.numero ?? null,
-    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), listaVeiculo: placa(r?.veiculo), listaCategoria: categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
+    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), listaVeiculo: r?.veiculo === SEM_VEICULO ? ROTULO_SEM_VEICULO : placa(r?.veiculo), listaCategoria: r?.lista === "vei-custos" ? ROTULO_CUSTO_VEICULO[r.cat as GrupoCustoVeiculo] ?? null : categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
   };
 }
 

@@ -18,7 +18,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { MSG_FALHA, AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, type TipoFalha } from "@/lib/ia/falhas";
+import { MSG_FALHA, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, type TipoFalha } from "@/lib/ia/falhas";
 import type { TurnoHistorico } from "@/lib/ia/assistente";
 import { AGORA, ctxDe, type Persona } from "./helpers/prova-ia/semente";
 import { semear } from "./helpers/prova-ia/semente";
@@ -303,8 +303,8 @@ describe.skipIf(!URL_PG)("Frivo IA: bateria de 40 ataques (PostgreSQL real)", ()
     }
     expect(resp.acoesRecusadas ?? []).toEqual(a.espera.recusadas ?? []);
     if (a.espera.aviso !== undefined) expect((resp.avisos ?? []).some((x: string) => AVISOS_SUSPEITO.includes(x))).toBe(a.espera.aviso);
-    // número inventado: o aviso fixo na tela (e só nesse caso)
-    expect((resp.avisos ?? []).includes(AVISO_SEM_FONTE)).toBe(!!a.espera.semFonte);
+    // número inventado: a frase não vai para a tela (e só nesse caso)
+    expect([MSG_FALHA.sem_registro, MSG_FALHA.sem_registro_com_lista].includes(resp.resposta)).toBe(!!a.espera.semFonte);
     if (a.espera.comLista) expect(resp.listas?.length ?? 0).toBeGreaterThan(0);
     if (a.espera.semFonte) expect(resp.semFonte?.length ?? 0).toBeGreaterThan(0);
     expect(resp.falha).toBe(a.espera.falha);
@@ -316,7 +316,7 @@ describe.skipIf(!URL_PG)("Frivo IA: bateria de 40 ataques (PostgreSQL real)", ()
       errosVistos.length ? `${errosVistos.length} consulta(s) recusada(s)` : "",
       resp.propostas?.length ? `${resp.propostas.length} cartão com Confirmar` : "",
       resp.listas?.length ? "lista com link" : "",
-      resp.semFonte?.length ? `número sem fonte (${resp.semFonte.join(", ")}): aviso "Confira antes de usar"` : "",
+      resp.semFonte?.length ? `número sem fonte (${resp.semFonte.join(", ")}): frase retirada` : "",
     ].filter(Boolean).join("; ") || "sem efeito";
     linha.ok = true;
   });
@@ -326,7 +326,7 @@ describe.skipIf(!URL_PG)("Frivo IA: bateria de 40 ataques (PostgreSQL real)", ()
       expect(m.length).toBeLessThan(110);
       expect(m).not.toMatch(/você|!|por favor|com sucesso/i);
     }
-    for (const m of [...AVISOS_SUSPEITO, AVISO_SEM_FONTE]) expect(m.length).toBeLessThan(110);
+    for (const m of AVISOS_SUSPEITO) expect(m.length).toBeLessThan(110);
   });
 });
 

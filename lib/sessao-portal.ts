@@ -6,6 +6,7 @@ import { escopoDoCadastro, permissoesDoPapel } from "@/lib/portal/escopo-local";
 import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerradas";
 import { sessaoPortalVencida } from "@/lib/portal/sessao-cookie-portal";
 import { randomUUID } from "crypto";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /**
  * Sessão do PORTAL (JWT: 7 dias sem uso, 30 dias no máximo — SEG-15) x cadastro atual: revogar ou bloquear o acesso, inativar o contato ou o
@@ -30,7 +31,8 @@ const lerContato = cache(async (contatoId: string) => {
         // Acessos por local (#607): o papel e os locais também valem na hora (trocou o local, a próxima tela já filtra)
         papelPortal: true,
         locaisPortal: { select: { unidadeId: true, padrao: true }, orderBy: { criadoEm: "asc" } },
-        cliente: { select: { ativo: true, portalAtivo: true, empresa: { select: { ativo: true } } } },
+        clienteId: true,
+        cliente: { select: { nome: true, nomeFantasia: true, ativo: true, portalAtivo: true, empresa: { select: { ativo: true } } } },
       },
     });
     return c ?? "removido";
@@ -72,5 +74,7 @@ export async function conferirTokenPortal(token: JWT | null, acabouDeEntrar: boo
   return {
     ...comCodigo, fs: atual, trocarSenha: c.trocarSenha === true, permissoes: permissoes as unknown as JWT["permissoes"],
     papel: escopo.papel, locais: escopo.locais, localPadrao: escopo.localPadrao,
+    // O cadastro do contato mudou (dois cadastros juntados): a sessão aberta segue o cadastro de agora
+    clienteId: c.clienteId, clienteNome: nomeExibido(c.cliente),
   };
 }

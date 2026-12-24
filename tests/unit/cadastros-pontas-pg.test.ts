@@ -175,8 +175,11 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
       "Tem 1 orçamento em aberto.",
       "Tem 1 conta a receber em aberto: a cobrança continua.",
     ]);
+    // o contrato suspenso também conta: pode voltar a valer
+    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "c2" })).json).toEqual({ bloqueio: null, avisos: ["Tem 1 contrato suspenso (CT-L4-002)."] });
     // cliente sem nada em andamento: nenhum aviso
-    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "c2" })).json).toEqual({ bloqueio: null, avisos: [] });
+    await prisma.cliente.create({ data: { id: "cLivre", empresaId: "e1", nome: "Cliente Sem Pendência" } });
+    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "cLivre" })).json).toEqual({ bloqueio: null, avisos: [] });
     // de outra empresa: 404 (sem dizer que existe)
     expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "cE2" })).status).toBe(404);
     // quem não pode inativar não consulta

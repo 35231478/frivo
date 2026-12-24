@@ -60,7 +60,9 @@ beforeEach(() => {
   chamadas.length = 0; nav.qs = ""; nav.replace.mockClear();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
-    const corpo = init.body ? JSON.parse(String(init.body)) : null;
+    // `antes` (o que a tela abriu, #2027) é da conferência de duas pessoas: tests/unit/config-ao-mesmo-tempo.test.ts
+    const { antes: _aberto, ...lido } = init.body ? JSON.parse(String(init.body)) : ({} as any);
+    const corpo = init.body ? lido : null;
     chamadas.push({ url, metodo, corpo });
     const u = new URL(url, "http://localhost");
     const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "Content-Type": "application/json" } });

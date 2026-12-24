@@ -10,7 +10,6 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { spDaListaContratos, whereContratos } from "@/lib/listas/filtros";
 import { DIAS_APLICADOS } from "@/lib/contratos/reajuste-server";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -21,6 +20,7 @@ import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
+import { vencimentosDosContratos } from "@/lib/contratos/proximo-vencimento-server";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -68,7 +68,6 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   // neles; o que a lista filtrada soma fica na faixa da tabela). Mesmas regras de lib/contratos/vigencia
   const somaDe = (cond: object) =>
     prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
-  const ABERTAS = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 
   const [contratos, agregadoFiltrado, gAtivos, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
     prisma.contrato.findMany({
@@ -76,12 +75,6 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       include: {
         cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
-        // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
-        contasReceber: {
-          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
-          orderBy: [{ dataVencimento: "asc" }, { id: "asc" }], take: 1,
-          select: { id: true, dataVencimento: true, valor: true, valorRecebido: true, status: true },
-        },
         // O cifrão da linha: o reajuste aplicado há pouco (os mesmos dias da tela de Reajustes)
         reajustes: {
           where: { situacao: "APLICADO", desfeitoEm: null, data: { gte: new Date(agora.getTime() - DIAS_APLICADOS * 86_400_000) } },
@@ -117,6 +110,8 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     todos: { q: qtd(gTodos), v: porMes(gTodos) },
   };
 
+  // Próximo vencimento: a mesma regra do contrato aberto
+  const vencimentos = veCobrancas ? await vencimentosDosContratos(empresaId, contratos.map((c) => c.id), agora) : null;
   const view = contratos.map((c) => {
     const fim = c.dataFim;
     const vencido = contratoVencido(c, agora);
@@ -137,9 +132,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       reajusteRecente: c.reajustes[0]
         ? { em: c.reajustes[0].data.toISOString(), percentual: Number(c.reajustes[0].percentual), de: Number(c.reajustes[0].valorAnterior), para: Number(c.reajustes[0].valorNovo) }
         : null,
-      proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
-        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
-        : null,
+      vencimentos: vencimentos?.get(c.id) ?? null,
       proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }
         : null,

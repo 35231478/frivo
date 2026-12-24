@@ -93,7 +93,7 @@ describe("rotina, SQL e Configurações", () => {
     await act(async () => (el.querySelector('[role="switch"], input[type="checkbox"]') as HTMLElement).click());
     expect(el.querySelector("[data-dia-gerar]")).not.toBeNull();
     await act(async () => (el.querySelector("[data-salvar-faturar-mes]") as HTMLElement).click());
-    expect(chamadas).toEqual([{ corte: 10, auto: true, dia: 5 }]);
+    expect(chamadas).toEqual([{ corte: 10, auto: true, dia: 5, antes: { corte: 10, auto: false, dia: 5 } }]);
     await act(async () => raiz.unmount());
     vi.unstubAllGlobals();
   });

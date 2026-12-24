@@ -1,7 +1,7 @@
 /**
  * REABRIR OS (pedido do Edione, 19/12; caso da OS-4479: o técnico concluiu por engano no app com 1 de vários aparelhos
  * feito e não havia como desfazer pelo sistema). Como no Field: na OS concluída e na atividade concluída, "Reabrir" no
- * menu "...", só para quem tem "Ordens de serviço › Reabrir OS" (ordens.reabrir; o Administrador tem por padrão).
+ * menu "...", só para quem tem "Ordens de serviço › Reabrir OS" (ordens.reabrir; o Administrador e o Supervisor têm por padrão).
  *
  *  - o motivo é obrigatório e vai para o histórico, com quem reabriu e quando;
  *  - a atividade volta para Em andamento e a OS segue o status automático;
