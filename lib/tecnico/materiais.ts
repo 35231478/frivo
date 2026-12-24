@@ -14,6 +14,9 @@
  */
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
+import { paraEstoque, paraUso, textoQuantidade as textoComUso, usoDoProduto } from "@/lib/estoque/unidade-uso";
+import { maisMenos, passoDaUnidade } from "@/lib/tecnico/materiais-concluir";
+import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 
 export const QTD_MAX = 99_999;
 export const DESCRICAO_MAX = 160;
@@ -49,8 +52,11 @@ export const MSG_SEM_MATERIAL = "Escolha no catálogo ou descreva o material.";
 export const materialRemoverSchema = z.object({ id: id.optional(), clientId: id.optional() }).strict()
   .refine((d) => !!d.id || !!d.clientId, "Diga qual material.");
 
+/** A unidade de USO do cadastro (tubo estocado em kg, usado em metro): digita-se nela; grava-se na de estoque */
+export interface UnidadeDeUso { unidadeUso?: string | null; fatorUso?: number | null }
+
 /** Como a linha aparece no app (sem valor nenhum). */
-export interface MaterialTela {
+export interface MaterialTela extends UnidadeDeUso {
   id: string | null; clientId: string; produtoId: string | null; descricao: string; unidade: string; quantidade: number;
   equipamentoId: string | null;
   /** Lançado por quem está com o aparelho: só esse remove (e só com a atividade aberta) */
@@ -63,13 +69,69 @@ export interface MaterialTela {
 }
 
 /** Produto do catálogo como vai para o aparelho: SEM preço e SEM custo. */
-export interface ProdutoCatalogo {
+export interface ProdutoCatalogo extends UnidadeDeUso {
   id: string; codigo: number | null; nome: string; unidade: string;
   /** A17: o código de barras (GTIN) do cadastro, para o leitor; ausente = catálogo antigo no aparelho */
   gtin?: string | null;
   /** D5 — o saldo do estoque (sem custo nem preço). null = o produto não controla estoque ou o módulo está desligado;
    *  ausente = catálogo antigo no aparelho. */
   saldo?: number | null;
+}
+
+/**
+ * O que o ESCRITÓRIO já lançou nesta OS (Produtos da OS): separado, à espera do uso, ou usado (já baixado). O técnico vê
+ * antes de lançar: o usado, lançado de novo em campo, baixava o mesmo material duas vezes.
+ */
+export interface MaterialDoEscritorio extends UnidadeDeUso { produtoId: string | null; descricao: string; unidade: string; separado: number; usado: number }
+
+/** Quanto do produto o escritório já baixou nesta OS */
+export const usadoPeloEscritorio = (lista: readonly MaterialDoEscritorio[] | null | undefined, produtoId: string | null | undefined): number =>
+  (produtoId ? arred((lista ?? []).filter((m) => m.produtoId === produtoId).reduce((t, m) => t + m.usado, 0)) : 0);
+
+/** O aviso ao lançar em campo o que o escritório já baixou; nada quando não há o que avisar */
+export function avisoDoEscritorio(lista: readonly MaterialDoEscritorio[] | null | undefined, produtoId: string | null | undefined): string | null {
+  const usado = usadoPeloEscritorio(lista, produtoId);
+  if (!(usado > 0)) return null;
+  const m = lista!.find((x) => x.produtoId === produtoId)!;
+  return `O escritório já lançou ${textoQuantidade(usado, m.unidade, m)} nesta OS. Lançar só o que foi usado a mais.`;
+}
+
+/** O previsto sem o que o escritório já baixou (a quantidade desce; a linha zerada sai) */
+export function semOJaBaixado<T extends { produtoId: string | null; quantidade: number }>(linhas: readonly T[], lista: readonly MaterialDoEscritorio[] | null | undefined): T[] {
+  const resta = new Map<string, number>();
+  for (const m of lista ?? []) if (m.produtoId && m.usado > 0) resta.set(m.produtoId, arred((resta.get(m.produtoId) ?? 0) + m.usado));
+  if (!resta.size) return [...linhas];
+  return linhas.flatMap((l) => {
+    const ja = l.produtoId ? Math.min(resta.get(l.produtoId) ?? 0, l.quantidade) : 0;
+    if (!(ja > 0)) return [l];
+    resta.set(l.produtoId!, arred(resta.get(l.produtoId!)! - ja));
+    const quantidade = arred(l.quantidade - ja);
+    return quantidade > 0 ? [{ ...l, quantidade }] : [];
+  });
+}
+
+/** O planejado da OS com o que o escritório separou e ainda não foi usado (o que já está no planejado não repete) */
+export function comOSeparado(planejado: readonly MaterialPrevisto[] | null | undefined, lista: readonly MaterialDoEscritorio[] | null | undefined): MaterialPrevisto[] {
+  const ja = new Set((planejado ?? []).map((m) => m.produtoId).filter(Boolean));
+  const separados = new Map<string, MaterialPrevisto>();
+  for (const m of lista ?? []) {
+    if (!m.produtoId || !(m.separado > 0) || ja.has(m.produtoId)) continue;
+    const antes = separados.get(m.produtoId);
+    separados.set(m.produtoId, { chave: `p:${m.produtoId}|${m.unidade}`, produtoId: m.produtoId, descricao: m.descricao, unidade: m.unidade, quantidade: arred((antes?.quantidade ?? 0) + m.separado) });
+  }
+  return [...(planejado ?? []), ...separados.values()];
+}
+
+/** O + e o − do produto com unidade de uso andam na de uso (1 m a mais), e o que fica é a quantidade de estoque */
+export function andarQuantidade(estoque: number, unidade: string, p: UnidadeDeUso | null | undefined, dir: 1 | -1): number {
+  const uso = usoDoProduto({ ...p, unidade });
+  if (!uso) return maisMenos(estoque, unidade, dir);
+  return paraEstoque(maisMenos(paraUso(Number.isFinite(estoque) ? estoque : 0, uso.fator), uso.unidadeUso, dir), uso.fator);
+}
+/** A primeira quantidade ao escolher o produto: um passo da unidade em que se digita */
+export function quantidadeInicial(unidade: string, p: UnidadeDeUso | null | undefined): number {
+  const uso = usoDoProduto({ ...p, unidade });
+  return uso ? paraEstoque(passoDaUnidade(uso.unidadeUso) < 1 ? 1 : passoDaUnidade(uso.unidadeUso), uso.fator) : passoDaUnidade(unidade);
 }
 
 /* ───────── baixa ───────── */
@@ -136,16 +198,16 @@ export function disponivelParaUso(saldo: number | null | undefined, separado: nu
 }
 
 /** D5 — o aviso ao passar do saldo: lança mesmo assim (o escritório recebe o push "Estoque negativo"). */
-export function avisoSemSaldo(quantidade: number, disponivel: number | null, unidade: string): string | null {
+export function avisoSemSaldo(quantidade: number, disponivel: number | null, unidade: string, p?: UnidadeDeUso | null): string | null {
   if (disponivel == null || !(quantidade > 0) || !(arred(quantidade) > disponivel)) return null;
-  return `Saldo disponível: ${textoQuantidade(Math.max(0, disponivel), unidade)}. Vai ficar negativo; o escritório será avisado.`;
+  return `Saldo disponível: ${textoQuantidade(Math.max(0, disponivel), unidade, p)}. Vai ficar negativo; o escritório será avisado.`;
 }
 
 /** D5 — a linha de saldo embaixo do material escolhido. */
-export function textoSaldo(disponivel: number | null, separado: number, unidade: string): string | null {
+export function textoSaldo(disponivel: number | null, separado: number, unidade: string, p?: UnidadeDeUso | null): string | null {
   if (disponivel == null) return null;
-  const base = `Saldo disponível: ${textoQuantidade(disponivel, unidade)}`;
-  return separado > 0 ? `${base} (${textoQuantidade(separado, unidade)} separado para esta OS)` : base;
+  const base = `Saldo disponível: ${textoQuantidade(disponivel, unidade, p)}`;
+  return separado > 0 ? `${base} (${textoQuantidade(separado, unidade, p)} separado para esta OS)` : base;
 }
 
 /* ───────── catálogo no aparelho ───────── */
@@ -198,15 +260,16 @@ export function aplicarMaterial(lista: MaterialTela[], d: DadosMaterial, extra: 
     id: null, clientId: d.clientId, produtoId: d.produtoId ?? null,
     descricao: (p?.nome ?? d.descricao ?? "").trim(), unidade: (p?.unidade ?? d.unidade ?? "un").trim() || "un",
     quantidade: arred(d.quantidade), equipamentoId: d.equipamentoId ?? null, meu: true, criadoPor: null, pendente: true,
-    ...(d.doCliente && { doCliente: true }),
+    ...(d.doCliente && { doCliente: true }), ...(p?.unidadeUso && { unidadeUso: p.unidadeUso, fatorUso: p.fatorUso }),
   }];
 }
 
 export const removerMaterialDaLista = (lista: MaterialTela[], ref: { id?: string | null; clientId?: string | null }) =>
   lista.filter((m) => !((ref.clientId && m.clientId === ref.clientId) || (ref.id && m.id === ref.id)));
 
-/** "2,5 m", "1 un" */
-export const textoQuantidade = (q: number, unidade: string) => `${String(arred(q)).replace(".", ",")} ${unidade}`.trim();
+/** "2,5 m", "1 un"; com unidade de uso, as duas: "2 m · 0,246 kg" */
+export const textoQuantidade = (q: number, unidade: string, p?: UnidadeDeUso | null) =>
+  (usoDoProduto({ ...p, unidade }) ? textoComUso(q, { ...p, unidade }) : `${String(arred(q)).replace(".", ",")} ${unidade}`.trim());
 
 export const MSG_SO_O_SEU = "Só quem lançou o material pode remover. Fale com o escritório.";
 export const MSG_SOBRA_DEVOLVIDA = "A sobra deste material já voltou ao estoque: fale com o escritório.";

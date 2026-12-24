@@ -199,7 +199,7 @@ export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: str
 async function montarItens(empresaId: string, osIds: string[], toleranciaPct: number): Promise<Map<string, ItemFila>> {
   const saida = new Map<string, ItemFila>();
   if (!osIds.length) return saida;
-  const [ordens, materiais, previstos] = await Promise.all([
+  const [ordens, materiais, previstos, consumos] = await Promise.all([
     prisma.ordemServico.findMany({
       where: { id: { in: osIds }, empresaId },
       select: {
@@ -213,6 +213,11 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
       select: { id: true, ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidade: true, criadoPorId: true, corrigidoEm: true },
     }),
     previstoDasOs(empresaId, osIds, { soAtendidos: true }),
+    // O consumo informado pelo escritório (sem uso do campo ligado): o mesmo produto lançado em campo pode ter saído duas vezes
+    prisma.osMaterial.findMany({
+      where: { ordemServicoId: { in: osIds }, ordemServico: { empresaId }, produtoId: { not: null }, quantidadeConsumida: { gt: 0 }, usosCampo: { none: { removidoEm: null } } },
+      select: { ordemServicoId: true, produtoId: true, quantidadeConsumida: true },
+    }),
   ]);
   const produtoIds = [...new Set(materiais.map((m) => m.produtoId).filter((x): x is string => !!x))];
   const usuarioIds = [...new Set([...materiais.map((m) => m.criadoPorId), ...ordens.map((o) => o.materiaisConferidosPorId)].filter((x): x is string => !!x))];
@@ -224,6 +229,13 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
   const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
   const porOs = new Map<string, typeof materiais>();
   for (const m of materiais) porOs.set(m.ordemServicoId, [...(porOs.get(m.ordemServicoId) ?? []), m]);
+
+  const doEscritorio = new Map<string, Map<string, number>>();
+  for (const c of consumos) {
+    const daOs = doEscritorio.get(c.ordemServicoId) ?? new Map<string, number>();
+    daOs.set(c.produtoId!, arred((daOs.get(c.produtoId!) ?? 0) + Number(c.quantidadeConsumida)));
+    doEscritorio.set(c.ordemServicoId, daOs);
+  }
 
   for (const o of ordens) {
     const lancadas = porOs.get(o.id) ?? [];
@@ -240,7 +252,7 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
       tecnicos: [...new Set(o.atividades.map((a) => a.tecnico?.nome).filter((x): x is string => !!x))],
       lancados, previstos: previstosOs,
       destaques: destaquesDaOs({
-        tipoUsa, previstos: previstosOs, saldos, toleranciaPct,
+        tipoUsa, previstos: previstosOs, saldos, toleranciaPct, doEscritorio: doEscritorio.get(o.id),
         lancados: lancados.map((l) => ({ produtoId: l.produtoId, nome: l.descricao, unidade: l.unidade, quantidade: l.quantidade })),
       }),
       conferidoEm: o.materiaisConferidosEm?.toISOString() ?? null,

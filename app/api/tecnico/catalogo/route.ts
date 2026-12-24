@@ -27,7 +27,7 @@ export async function GET() {
     prisma.produto.findMany({
       where: { empresaId, ativo: true, kit: { is: null } },
       orderBy: { nome: "asc" },
-      select: { id: true, codigo: true, nome: true, unidade: true, gtin: true, controlaEstoque: true },
+      select: { id: true, codigo: true, nome: true, unidade: true, gtin: true, controlaEstoque: true, unidadeUso: true, fatorUso: true },
     }),
     Promise.all([temModulo(empresaId, "estoque"), controlaEstoqueDoVeiculo(empresaId)]).then(([m, v]) => m && v),
   ]);
@@ -37,6 +37,8 @@ export async function GET() {
     const veiculoId = await veiculoDoTecnico(empresaId, tecnico?.id);
     if (veiculoId) saldos = await saldosDoVeiculo(empresaId, veiculoId);
   }
-  const produtos: ProdutoCatalogo[] = linhas.map(({ controlaEstoque, ...p }) => ({ ...p, saldo: controlaEstoque ? saldos.get(p.id) ?? null : null }));
+  const produtos: ProdutoCatalogo[] = linhas.map(({ controlaEstoque, unidadeUso, fatorUso, ...p }) => ({
+    ...p, saldo: controlaEstoque ? saldos.get(p.id) ?? null : null, ...(unidadeUso && fatorUso && { unidadeUso, fatorUso: Number(fatorUso) }),
+  }));
   return NextResponse.json({ produtos }, { headers: { "Cache-Control": "private, no-store" } });
 }

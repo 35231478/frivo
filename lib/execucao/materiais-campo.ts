@@ -27,7 +27,7 @@ import { prepararCobrancaCampo, sincronizarItemCampo, type CobrancaCampo } from 
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import {
   deltaBaixaDireta, escolherSeparacao, identificado, MSG_EQUIP_FORA, MSG_SEM_MATERIAL, MSG_MATERIAL_REMOVIDO, MSG_PRODUTO_INVALIDO, MSG_SO_O_SEU, MSG_SOBRA_DEVOLVIDA,
-  planoAjusteConsumo, separadoParaUso, textoQuantidade, type DadosMaterial, type MaterialTela, type SeparacaoCandidata,
+  planoAjusteConsumo, separadoParaUso, textoQuantidade, type DadosMaterial, type MaterialDoEscritorio, type MaterialTela, type SeparacaoCandidata,
 } from "@/lib/tecnico/materiais";
 import { temModulo } from "@/lib/modulos/servidor";
 import { controlaEstoqueDoVeiculo } from "@/lib/estoque/estoque-veiculo";
@@ -278,7 +278,40 @@ async function retirar(lida: Linha, usuarioId: string, historico: string | null)
 export async function materiaisDaAtividade(empresaId: string, atividadeId: string, usuarioId: string): Promise<MaterialTela[]> {
   const linhas = await prisma.atividadeMaterial.findMany({ where: { empresaId, atividadeId, removidoEm: null }, orderBy: { criadoEm: "asc" }, select: SELECT_LINHA });
   const nomes = await nomesDeUsuarios(empresaId, linhas.map((l) => l.criadoPorId));
-  return linhas.map((l) => apresentar(l, usuarioId, l.criadoPorId ? nomes.get(l.criadoPorId) ?? null : null));
+  const usos = await unidadesDeUso(empresaId, linhas.map((l) => l.produtoId));
+  return linhas.map((l) => ({ ...apresentar(l, usuarioId, l.criadoPorId ? nomes.get(l.criadoPorId) ?? null : null), ...(l.produtoId && usos.get(l.produtoId)) }));
+}
+
+/** A unidade de uso dos produtos que têm uma (tubo em kg, usado em metro) */
+async function unidadesDeUso(empresaId: string, ids: (string | null)[]) {
+  const unicos = [...new Set(ids.filter((x): x is string => !!x))];
+  const ps = unicos.length ? await prisma.produto.findMany({ where: { empresaId, id: { in: unicos }, unidadeUso: { not: null } }, select: { id: true, unidadeUso: true, fatorUso: true } }) : [];
+  return new Map(ps.map((p) => [p.id, { unidadeUso: p.unidadeUso, fatorUso: p.fatorUso == null ? null : Number(p.fatorUso) }]));
+}
+
+/**
+ * O que o ESCRITÓRIO já lançou nesta OS: o separado à espera do uso e o usado. O consumo informado pelo próprio campo
+ * fica de fora (já está nos materiais da atividade). Sem o módulo Estoque não há separação: nada.
+ */
+export async function materiaisDoEscritorio(empresaId: string, osId: string): Promise<MaterialDoEscritorio[]> {
+  if (!(await temModulo(empresaId, "estoque"))) return [];
+  const linhas = await prisma.osMaterial.findMany({
+    where: {
+      ordemServicoId: osId, ordemServico: { empresaId }, usosCampo: { none: { removidoEm: null } },
+      OR: [{ estadoSeparacao: "SEPARADO", quantidadeSeparada: { gt: 0 } }, { quantidadeConsumida: { gt: 0 } }],
+    },
+    orderBy: [{ ordem: "asc" }, { id: "asc" }],
+    select: { produtoId: true, descricao: true, unidade: true, estadoSeparacao: true, quantidadeSeparada: true, quantidadeConsumida: true },
+  });
+  const usos = await unidadesDeUso(empresaId, linhas.map((l) => l.produtoId));
+  return linhas.map((l) => {
+    const usado = arred(Number(l.quantidadeConsumida));
+    return {
+      produtoId: l.produtoId, descricao: l.descricao, unidade: l.unidade, usado,
+      separado: l.estadoSeparacao === "SEPARADO" && !(usado > 0) ? arred(Number(l.quantidadeSeparada)) : 0,
+      ...(l.produtoId && usos.get(l.produtoId)),
+    };
+  });
 }
 
 /**

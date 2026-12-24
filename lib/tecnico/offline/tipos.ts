@@ -11,7 +11,7 @@ import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import type { AceiteRetrato, RecusaDaOs } from "@/lib/os/aceite";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import type { MaterialTela } from "@/lib/tecnico/materiais";
+import type { MaterialDoEscritorio, MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
@@ -241,6 +241,8 @@ export interface ExecucaoTela {
   materiais?: MaterialTela[];
   /** D5 — separado para esta OS que o próximo uso de cada produto consome (produtoId → quantidade); ausente em retratos antigos */
   separado?: Record<string, number>;
+  /** O que o escritório já separou ou usou nesta OS (para não lançar de novo); ausente em retratos antigos */
+  doEscritorio?: MaterialDoEscritorio[];
   /** Comentários da OS (conversa interna com o escritório); ausente em retratos antigos */
   comentarios?: ComentarioTela[];
   /** D1: a pausa aberta (null = em execução); ausente em retratos antigos */

@@ -635,7 +635,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
         // Dia inteiro simulado (22/12): o material planejado da OS ("O que levar") já vem na lista; a OS dividida em
         // visitas fica de fora (o planejado é da OS inteira)
-        planejado={r.cartao.visita ? null : r.cartao.materiais ?? null}
+        planejado={r.cartao.visita ? null : r.cartao.materiais ?? []}
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
         // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
         pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
@@ -1081,6 +1081,8 @@ export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
 export const MSG_RASCUNHO_RESUMO = "Texto sugerido com o que foi registrado. Confira antes de concluir.";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
+/** Com material já baixado pelo escritório, o botão do passo é "Não usei outro material" */
+export const MSG_TRAVA_OUTRO_MATERIAL = "Confirme os materiais ou toque em Não usei outro material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
 export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null }) =>
   `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}`;
@@ -1358,7 +1360,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} planejado={planejado} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
-          {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
+          {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{x.doEscritorio?.some((m) => m.usado > 0) ? MSG_TRAVA_OUTRO_MATERIAL : MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
           <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}
             data-resumo-origem={editado !== null ? "tecnico" : automatico !== textoBase ? "ia" : "base"}>
             {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
