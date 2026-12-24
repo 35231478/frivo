@@ -77,7 +77,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
           </div>
           <div className="flex items-center gap-3">
             <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
-            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} baixas={contasParaBaixar(f).length} />}
+            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} baixas={contasParaBaixar(faturas, f.mes).length} />}
           </div>
         </div>
 

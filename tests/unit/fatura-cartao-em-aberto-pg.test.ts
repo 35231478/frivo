@@ -117,12 +117,19 @@ describe.skipIf(!URL_PG)("pagar a fatura com compras em aberto (PostgreSQL real)
     expect((await saldosDaEmpresa("e1", em("2026-11-28"))).porConta.get("cartao")).toBe(0);
   });
 
+  it("a fatura que ninguém pagou vai junto quando a seguinte é paga", async () => {
+    // Dez (166,66) fica sem pagar e passa para jan
+    expect(await fatura("2027-01", "2027-01-21")).toMatchObject({ saldoAnterior: 166.66, aPagar: 333.32 });
+    expect((await s.pagarFatura("e1", "u1", "cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-28", valor: 333.32 }, em("2027-01-28"))).ok).toBe(true);
+    expect([(await conta("p3")).status, (await conta("p4")).status, (await conta("p5")).status]).toEqual(["PAGO_TOTAL", "PAGO_TOTAL", "PENDENTE"]);
+  });
+
   it("a baixa que não pode (mês fechado, conta travada) desfaz também a transferência", async () => {
     const pagar = await import("@/lib/financeiro/pagamento-pagar-server");
     const { ErroConta } = await import("@/lib/financeiro/erro-conta");
     const spy = vi.spyOn(pagar, "registrarPagamentoPagar").mockRejectedValueOnce(new ErroConta(409, "Mês fechado."));
     const antes = await prisma.transferenciaConta.count();
-    expect(await s.pagarFatura("e1", "u1", "cartao", { mes: "2026-12", contaOrigemId: "cc", data: "2026-12-20", valor: 50 }, em("2026-12-20"))).toMatchObject({ ok: false, status: 409, erro: "Mês fechado." });
+    expect(await s.pagarFatura("e1", "u1", "cartao", { mes: "2027-02", contaOrigemId: "cc", data: "2027-02-20", valor: 50 }, em("2027-02-20"))).toMatchObject({ ok: false, status: 409, erro: "Mês fechado." });
     expect(await prisma.transferenciaConta.count()).toBe(antes);
     spy.mockRestore();
   });
