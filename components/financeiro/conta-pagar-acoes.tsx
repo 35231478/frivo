@@ -15,7 +15,8 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt } from "lucide-react";
+import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt, ShieldCheck, ShieldX } from "lucide-react";
+import { motivoNaoDecidir, motivoSemAprovacao, type SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
@@ -55,10 +56,13 @@ export interface ContaPagarAcao {
   formaPagamento?: string | null;
   /** Parcela de um parcelado: o menu diz "Editar parcela", como no receber */
   ehParcela?: boolean;
+  /** Aprovar pagamento: null = a empresa não exige (ou não há mais o que aprovar) */
+  situacaoAprovacao?: SituacaoAprovacao | null;
+  lancadaPorMim?: boolean;
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
-export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "estornar";
+export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "estornar" | "recusar";
 type ModalPagar = Exclude<AcaoPagar, "pagar" | "editar" | "boleto">;
 
 /**
@@ -84,6 +88,11 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   // Pagar, editar e cancelar mexem em dinheiro: só para quem tem Financeiro › fluxo de caixa
   // (a mesma permissão que o servidor exige nas rotas). Ver detalhes e histórico são leitura.
   const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");
+  // Aprovar pagamento: só com a exigência ligada, para quem tem a permissão própria
+  const podeAprovar = usePermissoes().pode("financeiro", "aprovarPagamento");
+  const podeDecidir = !!conta.situacaoAprovacao && podeAprovar;
+  const naoAprovar = motivoNaoDecidir("aprovar", conta) ?? undefined, naoRecusar = motivoNaoDecidir("recusar", conta) ?? undefined;
+  const semAprovacao = motivoSemAprovacao(conta.situacaoAprovacao) ?? undefined;
   const [modal, setModal] = useState<ModalPagar | null>(null);
   const [estornarId, setEstornarId] = useState<string | null>(null);
   const fechar = () => { setModal(null); setEstornarId(null); };
@@ -104,9 +113,9 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   }, [onPainel, ctlPainel.atual, motivoFechada]); // eslint-disable-line react-hooks/exhaustive-deps
   const pronto = () => { fechar(); router.refresh(); onAlterada?.(); };
 
-  // P7: Marcar / Desmarcar como agendado, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
+  // P7: Marcar / Desmarcar como agendado e Aprovar, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
   const [agendando, setAgendando] = useState(false);
-  const agendar = async (acao: "agendar" | "desagendar") => {
+  const noLote = async (acao: "agendar" | "desagendar" | "aprovar", feito: string) => {
     if (agendando) return;
     setAgendando(true);
     try {
@@ -114,12 +123,14 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       const d = await r.json().catch(() => ({}));
       const ignorada = d.ignoradas?.[0]?.motivo as string | undefined;
       if (!r.ok || ignorada) { toast(d.erro ?? ignorada ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
-      toast(acao === "agendar" ? `Conta ${conta.numero} agendada.` : `Conta ${conta.numero} sem agendamento.`);
+      toast(`Conta ${conta.numero} ${feito}.`);
       router.refresh(); onAlterada?.();
     } catch {
       toast("Sem conexão: nada foi alterado. Tente de novo.", "erro");
     } finally { setAgendando(false); }
   };
+  const agendar = (acao: "agendar" | "desagendar") => noLote(acao, acao === "agendar" ? "agendada" : "sem agendamento");
+  const aprovar = () => noLote("aprovar", "aprovada");
 
   // CE-04: cancelada por engano volta a valer (a origem que impede vem do servidor, com o motivo)
   const reabrir = () => reabrirCancelada(`/api/contas-pagar/${conta.id}/reabrir`, conta.numero, pronto);
@@ -141,7 +152,14 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   // os do Frivo (histórico, estorno, boleto, repetir) ficam antes do Cancelar
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
-      {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
+      {podeDecidir && !finalizada && (
+        <>
+          {conta.situacaoAprovacao !== "APROVADA" && <ItemMenu icone={ShieldCheck} onClick={() => { f(); void aprovar(); }} desabilitado={!!naoAprovar} motivo={naoAprovar} id="aprovar">Aprovar pagamento</ItemMenu>}
+          {conta.situacaoAprovacao !== "RECUSADA" && <ItemMenu icone={ShieldX} onClick={() => { f(); abrir("recusar"); }} desabilitado={!!naoRecusar} motivo={naoRecusar} id="recusar">Recusar pagamento</ItemMenu>}
+          <SeparadorMenu />
+        </>
+      )}
+      {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} desabilitado={!!semAprovacao} motivo={semAprovacao} id="pagar">Informar pagamento</ItemMenu>}
       {/* A paga também abre: a categoria, a competência e o centro de custo mudam sem estorno */}
       {podeMexer && conta.status !== "CANCELADO" && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{conta.ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
@@ -192,6 +210,10 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
         <EstornarPagamento conta={conta} inicial={estornarId} onPronto={pronto} onCancelar={fechar} />
       </Modal>
 
+      <Modal aberto={modal === "recusar"} onFechar={fechar} titulo={`Recusar pagamento da conta ${conta.numero}`} folha>
+        <RecusarPagamento conta={conta} onPronto={pronto} onCancelar={fechar} />
+      </Modal>
+
       <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg" folha>
         <TornarRecorrente
           conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valor: conta.valorLancado ?? conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
@@ -208,7 +230,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
     </>
   );
 
-  return { podeMexer, finalizada, podeEstornar, agendando, agendar, abrir, itens, modais };
+  return { podeMexer, finalizada, podeEstornar, agendando, agendar, podeDecidir, naoAprovar, naoRecusar, semAprovacao, aprovar, abrir, itens, modais };
 }
 
 /**
@@ -230,6 +252,39 @@ export function ContaPagarAcoes({ conta, contaPadraoId, onDetalhes, onPainel }: 
       </div>
       {acoes.modais}
     </>
+  );
+}
+
+/** Recusar pagamento: pede o motivo, que fica no detalhe e no histórico; a rota é a do lote, com uma conta */
+function RecusarPagamento({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao; onPronto: () => void; onCancelar: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function recusar() {
+    const invalido = motivoPedidoInvalido("recusar", { motivo });
+    if (invalido) { setErro(invalido); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch("/api/contas-pagar/lote", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "recusar", ids: [conta.id], motivo: motivo.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      const ignorada = d.ignoradas?.[0]?.motivo as string | undefined;
+      if (!res.ok || ignorada) { setErro(d.erro ?? ignorada ?? "Não foi possível recusar. Tente de novo."); return; }
+      toast(`Pagamento da conta ${conta.numero} recusado.`);
+      onPronto();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+  return (
+    <div className="space-y-4" data-recusar-pagamento>
+      <FormField label="Motivo" required error={erro || undefined}>
+        <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo da recusa" data-motivo-recusa />
+      </FormField>
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
+        <Button variant="danger" loading={salvando} onClick={recusar} data-confirmar-recusa><ShieldX className="w-4 h-4" /> Recusar pagamento</Button>
+      </div>
+    </div>
   );
 }
 

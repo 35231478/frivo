@@ -9,6 +9,7 @@ import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { ajusteDoTotal, conferirEncargosPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { exigirAprovada } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { formatarMoeda } from "@/lib/utils";
 import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 
@@ -44,6 +45,8 @@ export interface NovoPagamentoPagar {
   usuarioId?: string | null;
   /** A pessoa informou na tela: o mesmo valor, na mesma data e na mesma conta, já registrado hoje, é recusado com quem e a hora */
   conferirRepetida?: boolean;
+  /** A despesa de campo paga com o dinheiro da empresa: já saiu na rua e tem a aprovação dela (Aprovar despesas) */
+  aprovadaNoCampo?: boolean;
 }
 
 /**
@@ -60,6 +63,8 @@ async function registrarPagamentoPagarSemTrava(tx: Tx, p: { empresaId: string; c
   const conta = await contaTravada(tx, p.empresaId, p.contaId);
   if (conta.status === "CANCELADO") throw new ErroConta(400, "Conta cancelada");
   const d = p.pagamento;
+  // Aprovar pagamento: com a exigência ligada, a baixa só sai da aprovada, por qualquer caminho
+  if (!d.aprovadaNoCampo) await exigirAprovada(tx, p.empresaId, conta.id);
   if (d.conferirRepetida && Number(conta.saldoRestante) > 0) {
     const igual = await tx.pagamentoContaPagar.findFirst({
       where: {

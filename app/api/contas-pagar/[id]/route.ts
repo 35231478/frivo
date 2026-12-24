@@ -10,6 +10,7 @@ import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancamento-conciliado";
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
+import { voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -325,6 +326,8 @@ async function editar(req: NextRequest, { params }: Params) {
     if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouPagar(id, existente.atualizadoEm)), { status: 409 });
     throw e;
   }
+  // Mudou o valor, o fornecedor ou os dados de pagamento da já aprovada: volta para aprovação (com as próximas, se elas mudaram)
+  await voltarParaAprovacao(empresaId, { ...(!alcance && { ids: [id] }), usuarioId: guard.session.user.id });
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   // Na paga nada do dinheiro mudou: a situação e a data do pagamento ficam como estão
   const conta = ehPagaPorInteiro(existente) ? await prisma.contaPagar.findUnique({ where: { id }, include: { pagamentos: true } }) : await recalcularContaPagar(id);

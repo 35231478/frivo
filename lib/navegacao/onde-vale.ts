@@ -48,6 +48,7 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   comissoes: [{ rotulo: "Desempenho", href: "/desempenho" }, PAGAR],
   "categorias-financeiras": [RECEBER, PAGAR],
   "centros-custo": [RECEBER, PAGAR, CONTRATOS, { rotulo: "DRE", href: "/financeiro/relatorios/dre" }],
+  "aprovar-pagamento": [PAGAR, { rotulo: "Conciliação" }],
   "faturar-mes": [{ rotulo: "Faturar o mês", href: "/financeiro/faturar" }],
   cobrancas: [RECEBER, { rotulo: "Boleto" }],
   "regua-cobranca": [RECEBER, EMAIL, { rotulo: "WhatsApp ao cliente" }],

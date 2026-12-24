@@ -26,6 +26,8 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financeiro-server";
+import { MSG_APROVACAO } from "@/lib/financeiro/aprovacao-pagamento";
+import { exigeAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { agendarJunto, comLoteDePush } from "@/lib/push/eventos";
 import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
@@ -798,6 +800,8 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "LANCAMENTO");
       return { itemId: item.id, contaId: conta.id };
     }
+    // Aprovar pagamento: o lançamento novo nasceria pago, sem ninguém aprovar
+    if (await exigeAprovacao(p.empresaId, tx)) throw new ErroConta(409, MSG_APROVACAO.criarPaga);
     const conta = await tx.contaPagar.create({
       data: {
         empresaId: p.empresaId, numero: await proximoNumeroContaPagar(p.empresaId, tx), descricao,

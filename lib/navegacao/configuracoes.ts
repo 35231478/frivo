@@ -222,6 +222,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Receitas e despesas por obra, área ou frota", termos: ["custo"] },
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
+          // Aprovar pagamento (24/12): a conta a pagar só recebe baixa depois de aprovada por outra pessoa
+          { id: "aprovar-pagamento", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: BadgeCheck, label: "Aprovar pagamento", dica: "Exigir a aprovação de outra pessoa antes de pagar uma conta", termos: ["aprovação", "aprovar", "contas a pagar", "alçada", "recusar", "autorizar"] },
           // Cobrança C1: a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, com o aviso dos limites legais
           { id: "cobrancas", cartao: { label: "Cobrança", dica: "Multa e juros do atraso e os lembretes automáticos de vencimento" }, href: "/configuracoes", modulo: "configuracoes", icone: BadgePercent, label: "Multa e juros", dica: "Multa e juros padrão do boleto e do Pix", termos: ["multa", "juros", "atraso", "boleto", "Pix", "encargos", "cobrança"] },
           // Cobrança C2: a régua de cobrança automática (lembretes por e-mail antes e depois do vencimento)

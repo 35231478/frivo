@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes" | "aprovarPagamento"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia" | "aprovarDespesas"
   | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -53,6 +53,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   conciliar: "Conciliar extrato",
   emitirNfe: "Emitir NF-e",
   fecharMes: "Fechar e reabrir o mês",
+  aprovarPagamento: "Aprovar pagamento",
   cancelarNfse: "Cancelar NFS-e",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
@@ -194,7 +195,10 @@ export const SECOES: SecaoDef[] = [
       // (lib/nfse/cancelamento-server). Separada de "fiscal": quem emite não cancela sem o dono ligar. Perfil gravado antes
       // não a tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre;
       // o Financeiro novo nasce com ela.
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse", "fecharMes"] },
+      // "aprovarPagamento" = aprovar e recusar a conta a pagar quando a empresa exige (Configurações › Aprovar pagamento;
+      // lib/financeiro/aprovacao-pagamento). Nenhum perfil pronto nasce com ela: o dono liga em Perfis de acesso; o
+      // administrador tem sempre. Ninguém aprova a conta que lançou, nem o administrador.
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse", "fecharMes", "aprovarPagamento"] },
     ],
   },
   {

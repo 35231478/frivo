@@ -81,6 +81,9 @@ export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   CANCELADA: "Excluiu a despesa",
   DESCANCELADA: "Reabriu a despesa",
   DUPLICIDADE_CONFERIDA: "Conferiu que não é duplicada a despesa",
+  APROVADA: "Aprovou o pagamento da despesa",
+  RECUSADA: "Recusou o pagamento da despesa",
+  VOLTOU_APROVACAO: "Voltou para aprovação a despesa",
 };
 
 export const TIPOS_EVENTO_RECEITA = Object.keys(ACAO_EVENTO_RECEITA);

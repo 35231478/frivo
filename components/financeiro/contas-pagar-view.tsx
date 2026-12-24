@@ -9,6 +9,7 @@ import Link from "next/link";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ROTULO_APROVACAO, SITUACOES_APROVACAO, seloComAprovacao, type SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { CARTAO_VENCIDO, ClipeDoAnexo, LINHA_VENCIDA, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
 import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
@@ -104,6 +105,8 @@ export interface ContaPagarView {
   contaBancariaNome?: string | null; projetoId?: string | null; projetoNumero?: string | null;
   /** P7: marcada como agendada (quando); a situação mostra "Agendado" até ser paga */
   agendadoEm?: string | null;
+  /** Aprovar pagamento: só com a exigência da empresa ligada */
+  situacaoAprovacao?: SituacaoAprovacao | null; lancadaPorMim?: boolean;
   /** As colunas do Conta Azul e o clipe da linha */
   codigoReferencia?: string | null; origem?: OrigemPagar; anexos?: AnexoDaLinha[];
 }
@@ -126,7 +129,7 @@ export interface FiltrosPagar {
   previsto?: string;
   /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
   contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
-  recorrencia?: string; boleto?: string; agendado?: string; valorMin?: string; valorMax?: string;
+  recorrencia?: string; boleto?: string; agendado?: string; aprovacao?: string; valorMin?: string; valorMax?: string;
   /** Data de cadastro (de/até): quando a despesa foi criada no sistema ("Data do lançamento" é a competência) */
   cadDe?: string; cadAte?: string;
   /** PR C: a conta aberta no painel "Detalhes da despesa" (?conta=), lida pelo servidor (não é filtro) */
@@ -153,6 +156,8 @@ interface PropsPagar {
   contaPadraoId?: string | null;
   /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
   abas?: AbaDaTela[];
+  /** A empresa exige aprovar o pagamento: o selo, o filtro e as ações aparecem */
+  exigeAprovacao?: boolean;
 }
 
 /** O boleto que venceu no fim de semana ou feriado, no dia útil seguinte */
@@ -185,16 +190,16 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 const NAVEGACAO_PAGAR = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
 /** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
-const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "previsto", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax", "cadDe", "cadAte"];
+const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "previsto", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "aprovacao", "valorMin", "valorMax", "cadDe", "cadAte"];
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, porConta = [], podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, porConta = [], podeImportarNf, contaPadraoId, abas = [], exigeAprovacao = false,
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
-    chave: "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor", navegacao: NAVEGACAO_PAGAR,
+    chave: filtros.aprovacao ? "contas-pagar-aprovacao" : "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor", navegacao: NAVEGACAO_PAGAR,
   });
   const router = useRouter();
   // PR C: o detalhe do lançamento (painel por cima da lista), o mesmo do receber: abrir põe ?conta= no endereço
@@ -203,6 +208,7 @@ function ContasPagarCorpo({
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const { pode, podeVer } = usePermissoes();
   const podeLote = pode("financeiro", "fluxoCaixa");
+  const podeAprovar = exigeAprovacao && pode("financeiro", "aprovarPagamento");
   // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova despesa), com o módulo Frivo IA
   const comIa = useModulos().tem("frivoIa");
   // Importar › Comprovantes de pagamento: o PDF do banco com um comprovante por página
@@ -211,7 +217,7 @@ function ContasPagarCorpo({
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
-  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(situacaoPagar(c.status, c.dataVencimento, c.agendadoEm)) })), [contas]);
+  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: seloComAprovacao(situacaoNaTela(situacaoPagar(c.status, c.dataVencimento, c.agendadoEm)), c.situacaoAprovacao) })), [contas]);
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const totaisSelecao = useMemo(() => totaisPagar(selecionadas.map(naLista)), [selecionadas]);
@@ -221,7 +227,7 @@ function ContasPagarCorpo({
       id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorLancado: c.valorLancado, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
       contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null, formaPagamento: c.formaPagamento ?? null,
-      ehParcela: c.ehParcela,
+      ehParcela: c.ehParcela, situacaoAprovacao: c.situacaoAprovacao, lancadaPorMim: c.lancadaPorMim,
     }} contaPadraoId={contaPadraoId} onDetalhes={() => abrirDetalhe(c.id)} onPainel={(p) => abrirComPainel(c.id, p)} />
   );
   const caixa = (c: ContaPagarView) => <CheckboxSelecao id={c.id} rotulo={c.numero} />;
@@ -333,6 +339,12 @@ function ContasPagarCorpo({
         <option value="NAO">Não agendadas</option>
       </select>
     ) },
+    ...(exigeAprovacao ? [{ id: "aprovacao", label: "Aprovação", params: ["aprovacao"], etiqueta: () => textoEtiqueta("Aprovação", ROTULO_APROVACAO[filtros.aprovacao as SituacaoAprovacao]), render: () => (
+      <select {...sel("aprovacao", "Aprovação")}>
+        <option value="">Todas</option>
+        {SITUACOES_APROVACAO.map((s) => <option key={s} value={s}>{ROTULO_APROVACAO[s]}</option>)}
+      </select>
+    ) } satisfies FiltroDef] : []),
     { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Vinculado a boleto", filtros.boleto === "SIM" ? "Sim" : "Não"), render: () => simNao("boleto", "Vinculado a boleto") },
     { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
       <div className="flex gap-2">
@@ -359,9 +371,9 @@ function ContasPagarCorpo({
   const barraSelecao = (celular = false): ReactNode => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
-      {podeLote && (
+      {(podeLote || podeAprovar) && (
           <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
-            onEditar={(id) => abrirComPainel(id, "editar")} />
+            aprovar={podeAprovar} soAprovar={!podeLote} onEditar={podeLote ? (id) => abrirComPainel(id, "editar") : undefined} />
       )}
       {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
       {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
@@ -504,7 +516,7 @@ function ContasPagarCorpo({
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
-                { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
+                { id: "situacao", titulo: "Situação", largura: exigeAprovacao ? 164 : 136, ordenar: "situacao" },
                 // Do Frivo, no "Colunas", desligadas
                 { id: "numero", titulo: "Nº", largura: 112, classe: "truncate", oculta: true, ordenar: "numero" },
                 { id: "categoria", titulo: "Categoria", largura: 160, oculta: true },
