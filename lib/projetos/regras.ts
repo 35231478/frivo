@@ -40,6 +40,8 @@ const dataValida = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T
 
 export const SITUACOES = ["EM_ORCAMENTO", "APROVADO", "EM_EXECUCAO", "PAUSADO", "ENTREGUE", "ENCERRADO", "CANCELADO"] as const;
 export type Situacao = (typeof SITUACOES)[number];
+/** A obra em curso: tem avanço esperado e o quadro "Hoje na obra" */
+export const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO", "PAUSADO"];
 
 export const LABEL_SITUACAO: Record<Situacao, string> = {
   EM_ORCAMENTO: "Em orçamento", APROVADO: "Aprovada", EM_EXECUCAO: "Em execução", PAUSADO: "Pausada",
