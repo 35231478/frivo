@@ -40,6 +40,8 @@ import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { AvisoOsMarcadas } from "@/components/veiculos/aviso-os-marcadas";
+import type { OsMarcada } from "@/lib/veiculos/os-marcadas-server";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
@@ -87,7 +89,7 @@ function formatarPlaca(v: string): string {
 
 const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [] }: {
   initialData?: any;
   /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
   diasAviso?: number;
@@ -97,6 +99,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   contasDespesa?: Record<string, ContaDaDespesa>;
   /** D-44: quem cria conta a pagar lança a manutenção no Financeiro */
   lancaManutencao?: boolean;
+  /** As OS por fazer que saem com o veículo: em manutenção ou inativo, o Status avisa */
+  osMarcadas?: OsMarcada[];
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -548,6 +552,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   </Select>
                 </FormField>
               </FormGrid>
+              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} />}
               {/* "Inativo" no seletor faz o mesmo que o botão Inativar: impacto, bloqueio e motivo */}
               {isEditing && <AvisoInativacaoStatus url={`/api/veiculos/${veiculoId}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
               <FormGrid cols={3}>

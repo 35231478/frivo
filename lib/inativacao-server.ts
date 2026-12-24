@@ -264,6 +264,8 @@ export async function impactoVeiculo(id: string, empresaId: string): Promise<Imp
   const avisos: string[] = [];
   if (v._count.checklists || v._count.manutencoes)
     avisos.push(`O histórico (${plural(v._count.checklists, "checklist", "checklists")}, ${plural(v._count.manutencoes, "manutenção", "manutenções")}) é preservado.`);
+  const marcadas = await prisma.ordemServico.count({ where: { empresaId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, atividades: { some: { veiculoId: id, status: "AGENDADA" } } } });
+  if (marcadas) avisos.push(`${plural(marcadas, "OS marcada continua", "OS marcadas continuam")} com este veículo: troque o veículo na OS.`);
   if (v.responsavel) avisos.push(`O responsável (${v.responsavel.nome}) continua vinculado.`);
   if (v.equipe) avisos.push(`Continua vinculado à equipe ${v.equipe.nome}.`);
   if (v.colaboradoresPadrao.length)
