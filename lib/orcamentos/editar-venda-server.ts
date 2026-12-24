@@ -187,7 +187,7 @@ async function refazerItensDaOs(tx: Tx, osId: string, orcamentoId: string, usuar
   const orc = await tx.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, include: ITENS });
   const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { osPrevistoDoOrcamento: true } });
   await tx.osItemOrcamento.deleteMany({ where: { ordemServicoId: osId } });
-  await copiarItensParaOs(tx, osId, itensParaOs(orc.servicos, orc.produtos));
+  await copiarItensParaOs(tx, empresaId, osId, itensParaOs(orc.servicos, orc.produtos));
   if (cfg?.osPrevistoDoOrcamento ?? true) await tx.ordemServico.update({ where: { id: osId }, data: { quantidadePrevista: previstoDoOrcamento(orc) } });
   await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Itens atualizados", detalhes: `Itens refeitos: a venda ${codigo} foi editada.` } });
 }
