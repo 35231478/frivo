@@ -10,7 +10,9 @@ Varredura de 24/12/2026, em 1440 e 390, segundo `docs/padrao-celular.md`.
 | Kits de produtos vazio | "Nenhum produto cadastrado" e "Novo produto" | "Nenhum kit de produtos cadastrado" e "Novo kit de produtos" |
 | Tabelas de preço, no celular | Situação repetida no cartão e no masculino | Uma vez só, "Inativa" |
 | Categorias financeiras e Contas financeiras, no celular | Até quatro botões empilhados | Um botão cheio; o resto no ⋮ |
+| Perfis de acesso | Duplicar era mais um ícone na linha | No menu Ações |
+| Cartão do celular | O nome comprido passava por baixo dos botões | O nome quebra antes deles |
 
-Ficam como estão: Formulários (outra frente) e a lista vazia de Equipes e Colaboradores, que vem no #1592.
+Ficam como estão: Formulários (outra frente) e a lista vazia de Equipes e Colaboradores, que já veio no #1592.
 
 Prints em `docs/varredura/prints/cadastros-topo/`. Sem SQL.
