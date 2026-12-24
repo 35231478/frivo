@@ -127,7 +127,8 @@ describe.skipIf(!URL_PG)("O valor abre os lançamentos que o formam (PostgreSQL 
       dataCompetencia: dia("2027-01-10"), dataVencimento: dia("2027-01-20"),
     } });
     try {
-      expect((await em("2027-01-15T15:00:00.000Z", { ano: "2027" })).RECEITA_BRUTA).toBe(4200);
+      // Em toda periodicidade: a Anual comparava janeiro com os doze meses, e a Trimestral, com três
+      for (const periodicidade of ["mensal", "bimestral", "trimestral", "semestral", "anual"]) expect((await em("2027-01-15T15:00:00.000Z", { ano: "2027", periodicidade })).RECEITA_BRUTA, periodicidade).toBe(4200);
       const beta = (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026", centro: "ccB" }, {}, AGORA)).receitaBruta.at(-1)!;
       expect([beta > 0, (await em("2028-01-03T15:00:00.000Z", { ano: "2027", centro: "ccB" })).RECEITA_BRUTA]).toEqual([true, beta]);
     } finally { await prisma.contaPagar.deleteMany({ where: { numero: "CP-2027" } }); }
