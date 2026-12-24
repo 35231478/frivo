@@ -1,4 +1,7 @@
 import { valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
+import { mesesDaTroca } from "@/lib/contratos/troca-repeticao";
+import { contasDaTroca } from "@/lib/contratos/troca-repeticao-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +23,7 @@ import { agendarPush, comLoteDePush, notificarOsCancelada } from "@/lib/push/eve
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
   type CobrancaContrato, camposDaCobranca, competenciasDoContrato, contratoCobraNaCompetencia, detalheCancelamento, mudouClassificacao, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
-  descricaoDaCobranca, passoCobranca, planoSincronizacao, valorMensalDe, vencimentoDaCompetencia,
+  descricaoDaCobranca, passoCobranca, planoSincronizacao, repeticaoDoPasso, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { mensalidadesDaFatura } from "@/lib/contratos/itens";
@@ -693,8 +696,15 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
   const catContrato = await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
 
   const vigente = await valoresVigentes(prisma, [contrato]);
+  // Trocou a repetição no meio da vigência: o mês já coberto por uma cobrança feita não ganha outra, e a avulsa do ritmo
+  // antigo que a suspensão cancelou volta com a retomada, pelo valor dela (lib/contratos/troca-repeticao)
+  const { cobertos, avulsos } = mesesDaTroca(contrato, (await contasDaTroca(prisma, [contrato])).get(contrato.id) ?? [], { comCanceladas: true });
+  const competencias = [
+    ...competenciasDoContrato(contrato.dataInicio, contrato.dataFim, undefined, passo).filter((c) => !cobertos.has(c.ano * 12 + c.mes - 1)).map((c) => ({ ...c, avulsa: 0 })),
+    ...[...avulsos].map(([i, meses]) => ({ ano: Math.floor(i / 12), mes: (i % 12) + 1, avulsa: meses })),
+  ];
   let criadas = 0;
-  for (const { ano, mes } of competenciasDoContrato(contrato.dataInicio, contrato.dataFim, undefined, passo)) {
+  for (const { ano, mes, avulsa } of competencias) {
     const mes0 = mes - 1;
     // Da competência CORRENTE em diante (o mês atual ainda vai ser faturado pelo gerar-mes;
     // meses já passados não nascem)
@@ -719,11 +729,14 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
       // REVIVE — não nasce uma segunda linha (a competência é única por contrato). A que a
       // pessoa cancelou à mão continua cancelada.
       if (existente.status === "CANCELADO" && !existente.medicaoId && !existente.excluidaEm && await canceladaPeloContrato(existente)) {
+        const proprio = await valorProprioDaConta(prisma, existente.id);
+        if (avulsa && proprio == null) continue; // a de antes desta regra: o valor do ritmo antigo não está guardado
+        const comoCobra = avulsa ? { ...contrato, ...repeticaoDoPasso(avulsa) } : contrato;
         const r = await prisma.contaReceber.updateMany({
           where: { id: existente.id, status: "CANCELADO", medicaoId: null },
           data: {
             // FX-11: o valor combinado só para esta parcela volta com ela
-            status: "PREVISTO", valor: (await valorProprioDaConta(prisma, existente.id)) ?? vigente(contrato.id, ano, mes), dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
+            status: "PREVISTO", valor: proprio ?? vigente(contrato.id, ano, mes), dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(comoCobra, ano, mes),
             // PR2: volta com a classificação e o pagamento de hoje do contrato. A observação digitada no financeiro fica;
             // a que o encerramento antigo escrevia (motivo) sai, e no lugar vazio entra a observação de pagamento do contrato
             ...semObservacao(camposDaCobranca(contrato, catContrato)),
@@ -883,15 +896,25 @@ async function cancelarPrevisaoDoContrato(c: { id: string; empresaId: string }, 
  */
 export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: CobrancaContrato, usuarioId?: string | null, reajuste?: { desde: { ano: number; mes: number } }) {
   const contrato = await prisma.contrato.findUnique({ where: { id: contratoId }, include: { cliente: { select: { diaFaturamento: true } } } });
-  if (!contrato || !contratoGeraFinanceiro(contrato.status)) return { atualizadas: 0, canceladas: 0, preservadas: 0 };
+  if (!contrato || !contratoGeraFinanceiro(contrato.status)) return { atualizadas: 0, canceladas: 0, preservadas: 0, troca: { cobertos: [], avulsos: [] } };
   const abertas = await prisma.contaReceber.findMany({
     where: previsoesAbertasDoContrato(contratoId),
     select: { id: true, refAno: true, refMes: true, valor: true, dataVencimento: true, descricao: true },
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
   });
   const hojeBR = partesBR();
+  const troca = mesesDaTroca(contrato, (await contasDaTroca(prisma, [contrato])).get(contrato.id) ?? []);
+  const avulsos = new Set(troca.avulsos.keys());
   const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
-    reajuste && { desde: reajuste.desde, valorAnterior: valorMensalDe(antes) });
+    reajuste && { desde: reajuste.desde, valorAnterior: valorMensalDe(antes) }, { cobertos: new Set(troca.cobertos.keys()), avulsos });
+  // A avulsa do ritmo antigo guarda o valor dela (a fatura cancelada e a retomada devolvem este, e não o da grade nova)
+  const daTroca = abertas.filter((p) => p.refAno != null && p.refMes != null && avulsos.has(p.refAno * 12 + p.refMes - 1));
+  for (const p of daTroca) {
+    if (Number(p.valor) === valorMensalDe(contrato) || (await valorProprioDaConta(prisma, p.id)) != null) continue;
+    await prisma.contaReceberEvento.create({
+      data: { empresaId: contrato.empresaId, contaReceberId: p.id, tipo: "EDITADA", detalhe: detalheSoEstaParcela(contrato.numero, valorMensalDe(contrato), Number(p.valor)), usuarioId: usuarioId ?? null },
+    });
+  }
 
   let canceladas = 0;
   for (const c of plano.cancelar) {
@@ -935,14 +958,16 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
   // D1/D5: mudou a periodicidade ou a referência da nota → o "Ref." das previsões que ficam acompanha
   const mudouPeriodo = passoCobranca(antes) !== passoCobranca(contrato)
     || (antes.nfseReferencia ?? "CORRENTE") !== contrato.nfseReferencia;
-  const canceladasIds = new Set(plano.cancelar.map((c) => c.id));
+  const canceladasIds = new Set([...plano.cancelar, ...daTroca].map((c) => c.id));
   for (const p of mudouPeriodo ? abertas : []) {
     if (p.refAno == null || p.refMes == null || canceladasIds.has(p.id)) continue;
     const descricao = descricaoDaCobranca(contrato, p.refAno, p.refMes);
     if (p.descricao === descricao) continue;
     await prisma.contaReceber.updateMany({ where: { id: p.id, status: "PREVISTO", medicaoId: null }, data: { descricao } });
   }
-  return { atualizadas, canceladas, preservadas: plano.preservadas };
+  // Os meses já cobertos que ainda interessam a quem trocou: do atual em diante, dentro da vigência
+  const cobertos = [...troca.cobertos.keys()].filter((i) => i >= hojeBR.ano * 12 + hojeBR.mes && contratoCobraNaCompetencia(contrato.dataInicio, contrato.dataFim, Math.floor(i / 12), (i % 12) + 1, passoCobranca(contrato)));
+  return { atualizadas, canceladas, preservadas: plano.preservadas, troca: { cobertos, avulsos: [...avulsos] } };
 }
 
 /**

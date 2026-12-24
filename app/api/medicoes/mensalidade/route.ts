@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, descricaoItemContrato, passoCobranca, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { valoresPrevistos, valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { cobrancaDoContrato, contaLancadaDoContrato } from "@/lib/faturamento/medicao-contrato-server";
 
@@ -29,12 +30,14 @@ export async function GET(req: NextRequest) {
   // O mesmo valor do Faturar o mês: a parcela prevista da competência; sem ela, o valor do contrato naquele mês
   const valor = valorMensalDe(ct) > 0
     ? (await valoresPrevistos(prisma, [ct.id], ano, mes)).get(ct.id) ?? (await valoresVigentes(prisma, [ct]))(ct.id, ano, mes) : 0;
-  const cobra = valor > 0 && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct));
+  // Trocou a repetição no meio da vigência: vale como ele cobra neste mês (lib/contratos/troca-repeticao)
+  const [noMes] = await contratosNaCompetencia(prisma, [ct], ano, mes);
+  const cobra = valor > 0 && !!noMes && contratoCobraNaCompetencia(noMes.dataInicio, noMes.dataFim, ano, mes, passoCobranca(noMes));
   // A medição viva da competência ou, sem ela, a conta já lançada fora de medição (QA-32)
   const medicao = await cobrancaDoContrato(prisma, ct.id, ano, mes);
   const conta = medicao ? null : await contaLancadaDoContrato(prisma, ct.id, ano, mes);
   return NextResponse.json({
-    linha: cobra ? { descricao: descricaoItemContrato(ct, ano, mes), valor, servicoId: ct.servicoId } : null,
+    linha: cobra ? { descricao: descricaoItemContrato(noMes, ano, mes), valor, servicoId: ct.servicoId } : null,
     jaCobrado: medicao ? { tipo: "medicao", id: medicao.id, numero: medicao.numero }
       : conta ? { tipo: "conta", id: conta.id, numero: conta.numero } : null,
   });
