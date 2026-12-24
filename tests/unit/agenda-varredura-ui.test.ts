@@ -100,7 +100,7 @@ describe("CAL-02 e CAL-03: o que a página lê e manda", () => {
   it("sem a lista inteira de clientes: só os das OS do período e o do filtro; uma rodada de leituras", () => {
     expect(pagina).not.toMatch(/prisma\.cliente\.findMany\(\{\s*where:\s*\{\s*empresaId,\s*ativo/);
     expect(pagina).toMatch(/clienteFiltro \? prisma\.cliente\.findMany\(\{ where: \{ empresaId, id: clienteFiltro \}/);
-    expect(pagina).toMatch(/const \[ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas\] = await Promise\.all\(\[/);
+    expect(pagina).toMatch(/const \[ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas, equipes\] = await Promise\.all\(\[/);
     expect(pagina).toContain("tiposCadastro: tiposOs.map(");
     expect(pagina).toMatch(/<SolicitacoesGaveta [^>]*tiposOs=\{/);
   });

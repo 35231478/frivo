@@ -122,7 +122,7 @@ describe("Calendário — os filtros COMBINADOS (E entre eles)", () => {
     expect(contarAtivos(com({ clienteId: "c", tecnicoId: "t" }))).toBe(2);
     expect(contarAtivos(com({ numero: "   " })), "só espaço não é filtro").toBe(0);
     const todos = com({
-      clienteId: "c", tipos: ["t"], numero: "1", unidadeId: "u", tecnicoId: "te",
+      clienteId: "c", tipos: ["t"], numero: "1", unidadeId: "u", tecnicoId: "te", equipeId: "e",
       status: ["A"], prioridade: ["P"], projetoId: "p",
     });
     expect(contarAtivos(todos)).toBe(CHAVES_FILTRO.length);
@@ -133,10 +133,10 @@ describe("Calendário — os filtros na URL", () => {
   const url = (q: string) => new URLSearchParams(q);
 
   it("lê e grava de volta sem perder nada", () => {
-    const lidos = lerFiltrosDaUrl(url("clienteId=c1&tipos=t1,t2&numero=147&unidadeId=u1&tecnicoId=te1&status=ABERTA&prioridade=ALTA,URGENTE"));
+    const lidos = lerFiltrosDaUrl(url("clienteId=c1&tipos=t1,t2&numero=147&unidadeId=u1&tecnicoId=te1&equipeId=e1&status=ABERTA&prioridade=ALTA,URGENTE"));
     expect(lidos).toEqual({
       clienteId: "c1", tipos: ["t1", "t2"], numero: "147", unidadeId: "u1",
-      tecnicoId: "te1", status: ["ABERTA"], prioridade: ["ALTA", "URGENTE"], projetoId: "",
+      tecnicoId: "te1", equipeId: "e1", status: ["ABERTA"], prioridade: ["ALTA", "URGENTE"], projetoId: "",
     });
     const p = gravarFiltrosNaUrl(new URLSearchParams(), lidos);
     expect(lerFiltrosDaUrl(p)).toEqual(lidos);

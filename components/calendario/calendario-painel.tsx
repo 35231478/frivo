@@ -6,6 +6,8 @@ import { cn, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CalendarioGrid, type CelulaDia, type CardOs } from "@/components/calendario/calendario-grid";
+import { CalendarioDia, type EquipeDaAgenda } from "@/components/calendario/calendario-dia";
+import type { VisaoAgenda } from "@/lib/calendario/grid";
 import {
   CHAVES_FILTRO, FILTROS_VAZIOS, cardCasa, contarAtivos, gravarFiltrosNaUrl, lerFiltrosDaUrl,
   type FiltrosCalendario,
@@ -25,8 +27,12 @@ interface Opcoes {
 const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
 export function CalendarioPainel({
-  celulas, eventosPorDia, opcoes,
-}: { celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes?: number }) {
+  celulas, eventosPorDia, opcoes, view = "mensal", hoje = "", equipes = [],
+}: {
+  celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes?: number; view?: VisaoAgenda;
+  /** O dia de hoje em Brasília (a linha do agora, na visão Dia) */ hoje?: string;
+  /** As equipes ativas: o filtro e as colunas do Dia */ equipes?: EquipeDaAgenda[];
+}) {
   const pathname = usePathname();
   const sp = useSearchParams();
 
@@ -161,6 +167,9 @@ export function CalendarioPainel({
             <div className="md:flex-1 md:min-w-[128px]">
               <SelectTecnico options={opcoes.tecnicos} value={filtros.tecnicoId} onChange={(v) => set("tecnicoId", v)} placeholder="Técnico" />
             </div>
+            {equipes.length > 0 && (
+              <BuscaSelect className="md:flex-1 md:min-w-[128px]" rotulo="Equipe" value={filtros.equipeId} onChange={(v) => set("equipeId", v)} options={equipes.map((e) => ({ value: e.id, label: e.nome }))} placeholder="Equipe" />
+            )}
             <button
               type="button"
               onClick={() => setMostrarMais((v) => !v)}
@@ -186,7 +195,9 @@ export function CalendarioPainel({
         )}
       </div>
 
-      <CalendarioGrid celulas={celulas} eventosPorDia={eventosPorDia} opcoes={opcoes} dimmedIds={filtrando ? dimmedIds : undefined} />
+      {view === "diaria"
+        ? <CalendarioDia dia={celulas[0].dateKey} feriado={celulas[0].feriado ?? null} hoje={hoje} cards={eventosPorDia[celulas[0].dateKey] ?? []} equipes={equipes} equipeId={filtros.equipeId} dimmedIds={filtrando ? dimmedIds : undefined} />
+        : <CalendarioGrid celulas={celulas} eventosPorDia={eventosPorDia} opcoes={opcoes} dimmedIds={filtrando ? dimmedIds : undefined} />}
     </>
   );
 }

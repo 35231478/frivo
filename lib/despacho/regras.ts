@@ -22,6 +22,8 @@ export const MSG_SEM_HORARIO = "Sem horário marcado: informe a hora.";
 export const MSG_SEM_AGENDAMENTO = "Sem agendamento: informe o dia.";
 /** Outra pessoa mudou a visita enquanto o lote rodava */
 export const MSG_VISITA_MUDOU = "Visita alterada por outra pessoa. Atualize a lista e tente de novo.";
+/** Agenda: dois despachantes. O cartão arrastado já estava noutro dia, hora ou equipe */
+export const MSG_AGENDA_MUDOU = "Visita alterada por outra pessoa. A Agenda foi atualizada; mova de novo.";
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
 
@@ -68,5 +70,31 @@ export function condPassouDoHorario(agora: Date): Prisma.AtividadeOsWhereInput {
     status: "AGENDADA",
     semHorario: false,
     dataAgendada: { gte: inicioHojeBR(agora), lt: agora },
+  };
+}
+
+/** Uma equipe para a troca: todos os membros e os aptos (ativos e com competência no tipo da visita) */
+export interface EquipeNaTroca { id: string; liderId: string | null; membros: string[]; aptos: string[] }
+
+/**
+ * AGENDA, VISÃO DIA: a visita vai da coluna de uma equipe para a de outra. Saem os membros da equipe `de` (menos quem também
+ * é de outra equipe que fica na visita) e entram os aptos da `para`; quem foi acrescentado à mão fica. Da coluna "Sem equipe"
+ * (`de` nulo) sai todo mundo: a equipe assume. O responsável passa a ser o líder da equipe nova ou o primeiro apto dela.
+ */
+export function trocaDeEquipe(
+  atual: { tecnicoIds: string[]; equipeIds: string[] }, troca: { de: string | null; para: string }, equipes: EquipeNaTroca[],
+): { tecnicoIds: string[]; responsavelId: string | null; equipeId: string; equipeIds: string[] } {
+  const achar = (id: string) => equipes.find((e) => e.id === id);
+  const ficam = atual.equipeIds.filter((id) => id !== troca.de && id !== troca.para);
+  const presos = new Set(ficam.flatMap((id) => achar(id)?.membros ?? []));
+  const saem = new Set(troca.de ? achar(troca.de)?.membros ?? [] : atual.tecnicoIds);
+  const nova = achar(troca.para);
+  const aptos = nova?.aptos ?? [];
+  // Sem ninguém apto na equipe nova, a lista volta vazia: quem grava recusa com o motivo, em vez de deixar a visita sem dono
+  const restantes = aptos.length ? atual.tecnicoIds.filter((t) => !saem.has(t) || presos.has(t)) : [];
+  return {
+    tecnicoIds: [...new Set([...aptos, ...restantes])],
+    responsavelId: nova?.liderId && aptos.includes(nova.liderId) ? nova.liderId : aptos[0] ?? null,
+    equipeId: troca.para, equipeIds: [troca.para, ...ficam],
   };
 }
