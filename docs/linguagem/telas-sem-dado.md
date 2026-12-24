@@ -159,7 +159,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Despesas de campo · Despesas | `components/financeiro/despesas-campo-view.tsx` | sim: “Nenhuma despesa excluída nos últimos 90 dias.” | sim | sim | sim |
 | DRE e Visão de caixa · DRE | `components/financeiro/dre-view.tsx` | não se aplica: a DRE sempre mostra as linhas; o aviso fica no topo | sem pesquisa | página | página |
 | Extrato · Impressão | `app/(dashboard)/financeiro/extrato/imprimir/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
-| Fatura · Notas | `components/fiscal/nfse-notas.tsx` | sim: “Nenhuma nota emitida.” | sem pesquisa | sim | sim |
+| Fatura · Notas | `components/fiscal/nfse-notas.tsx` | sim: “Emissão de NFS-e não configurada.” | sem pesquisa | sim | sim |
 | Faturamento de contratos | `components/financeiro/faturamento-contratos-view.tsx` | sim: “Nenhum contrato com faturamento automático.” | sim | página | página |
 | Faturar o mês | `components/financeiro/faturar-mes-view.tsx` | sim: “Nenhuma fatura gerada.” | sim | página | página |
 | Faturas | `app/(dashboard)/financeiro/faturas/page.tsx` | sim: “Nenhuma fatura emitida.” | sim | página | página |
@@ -184,6 +184,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Nova receita · Repetição | `components/financeiro/lancamento/bloco-repeticao.tsx` | não se aplica: a prévia espera a repetição e o vencimento | sem pesquisa | página | página |
 | Obra · Plano de recebimento | `components/projetos/projeto-financeiro.tsx` | sim: “Nenhuma linha.” | sem pesquisa | página | sim |
 | Orçamento · NF-e | `components/fiscal/emitir-nfe.tsx` | sim: “ORCAMENTO” | sem pesquisa | página | sim |
+| Ordem de serviço · Cobrança | `components/os/os-financeiro.tsx` | sim: “Nenhum serviço nem produto nesta OS.” | sem pesquisa | página | não se aplica: os itens vêm com a OS, que já carregou |
 | Pacote do contador | `components/contador/pacote-contador.tsx` | sim: “Nenhum pacote enviado.” | sem pesquisa | página | página |
 | Painel financeiro | `app/(dashboard)/financeiro/page.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Relação de vendas | `components/financeiro/relacao-vendas-view.tsx` | a mesma do período | sim | página | página |

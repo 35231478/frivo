@@ -54,6 +54,7 @@ interface TabsProps {
   /** Modo controlado (opcional): a aba ativa vem de fora e muda por `onChange`. */
   active?: string;
   onChange?: (id: string) => void;
+  /** O conteúdo da aba; `null` quando ela só filtra a lista logo abaixo (sem o painel vazio, que gastava 20 px) */
   children: (activeTab: string) => React.ReactNode;
 }
 
@@ -62,6 +63,7 @@ export function Tabs({ tabs, defaultTab, active: ativaControlada, onChange, chil
   const active = ativaControlada ?? interna;
   const setActive = (id: string) => { if (ativaControlada === undefined) setInterna(id); onChange?.(id); };
   const faixa = useFaixaDeAbas<HTMLDivElement>(active);
+  const conteudo = children(active);
 
   return (
     <div>
@@ -83,7 +85,7 @@ export function Tabs({ tabs, defaultTab, active: ativaControlada, onChange, chil
           ))}
         </nav>
       </div>
-      <div className="pt-5">{children(active)}</div>
+      {conteudo != null && <div className="pt-5">{conteudo}</div>}
     </div>
   );
 }
