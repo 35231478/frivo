@@ -31,8 +31,8 @@ export class ErroDocumento extends Error {
 /** Teto de documentos por colaborador: uma pasta de RH inteira cabe em muito menos. */
 export const DOCUMENTOS_POR_COLABORADOR_MAX = 120;
 
-const MSG_NAO_ENCONTRADO = "Documento não encontrado";
-const MSG_SEM_DISCIPLINAR = "Sem permissão para esta ação";
+const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
+const MSG_SEM_DISCIPLINAR = "Sem permissão para esta ação. Fale com o administrador.";
 /** Sem "Documentos do colaborador › disciplinar", o documento disciplinar não existe para a pessoa (404) */
 const semDisciplinar = (podeDisciplinar: boolean) =>
   podeDisciplinar ? {} : { OR: [{ categoria: null }, { categoria: { not: CATEGORIA_DISCIPLINAR } }] };
@@ -90,7 +90,7 @@ async function idsComArquivo(ids: readonly string[]): Promise<Set<string>> {
 /** O colaborador existe NESTA empresa? Devolve o id, ou estoura 404. */
 async function exigirColaborador(colaboradorId: string, empresaId: string): Promise<string> {
   const t = await prisma.tecnico.findFirst({ where: { id: colaboradorId, empresaId }, select: { id: true } });
-  if (!t) throw new ErroDocumento("Colaborador não encontrado", 404);
+  if (!t) throw new ErroDocumento("Colaborador não encontrado. Atualize a página.", 404);
   return t.id;
 }
 
@@ -112,7 +112,7 @@ function lerVencimento(valor: unknown): Date | null {
   const texto = typeof valor === "string" ? valor.trim() : "";
   if (!texto) return null;
   const d = diaCivilDeChave(texto.slice(0, 10));
-  if (!d) throw new ErroDocumento("Data de validade inválida", 400);
+  if (!d) throw new ErroDocumento("Data de validade inválida. Confira o campo.", 400);
   return d;
 }
 
@@ -136,7 +136,7 @@ export async function anexarDocumento(
   // Categoria vazia é "Outros"; categoria que NÃO EXISTE é erro. Engolir e arquivar em "Outros"
   // seria pôr o papel na gaveta errada sem ninguém ficar sabendo (o PATCH já recusava).
   const pedida = typeof dados.categoria === "string" ? dados.categoria.trim() : "";
-  if (pedida && !categoriaValida(pedida)) throw new ErroDocumento("Categoria inválida", 400);
+  if (pedida && !categoriaValida(pedida)) throw new ErroDocumento("Categoria inválida. Escolha outra.", 400);
   const categoria = pedida || CATEGORIA_PADRAO;
   if (ehDisciplinar({ categoria }) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_SEM_DISCIPLINAR, 403);
   const vencimento = lerVencimento(dados.dataVencimento);
@@ -194,7 +194,7 @@ export async function alterarDocumento(
   const dado: { categoria?: string; nome?: string; dataVencimento?: Date | null } = {};
 
   if (dados.categoria !== undefined && dados.categoria !== null) {
-    if (!categoriaValida(dados.categoria)) throw new ErroDocumento("Categoria inválida", 400);
+    if (!categoriaValida(dados.categoria)) throw new ErroDocumento("Categoria inválida. Escolha outra.", 400);
     if (ehDisciplinar({ categoria: dados.categoria }) && !podeDisciplinar) throw new ErroDocumento(MSG_SEM_DISCIPLINAR, 403);
     // Só a `categoria` muda. O `tipo` de um documento da ADMISSÃO é o protocolo do link (qual
     // documento pedido aquele arquivo atende) — mexer nele faria a admissão perder a conta do que

@@ -5,12 +5,12 @@ import { Eye, Pencil, Plus } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { EditorModeloEmail, type ModeloEmail, type RemetenteDaEmpresa } from "@/components/config/editor-modelo-email";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
 import { tipoDoModelo, ultimaEdicao } from "@/lib/email-modelo";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "Remetente, assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
 const COLUNAS = "sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_9.5rem_4.5rem_5rem] sm:items-center sm:gap-3";
@@ -34,9 +34,9 @@ export function EmailTemplatesClient() {
     setCarregando(true); setErroCarga("");
     try {
       const r = await fetch("/api/email/templates");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail.")); return; }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail. Tente de novo.")); return; }
       const d = await r.json().catch(() => null);
-      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail."); return; }
+      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail. Tente de novo."); return; }
       setTemplates(d);
     } catch { setErroCarga("Sem conexão: os modelos de e-mail não foram carregados. Tente de novo."); } finally { setCarregando(false); }
   }
@@ -54,7 +54,7 @@ export function EmailTemplatesClient() {
     setCarregando(true);
     try {
       const res = await fetch("/api/email/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurarPadroes: true }) });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão. Tente de novo."), "erro"); return; }
       const d = await res.json();
       const lista = Array.isArray(d) ? d : [];
       const novos = lista.length - templates.length;
@@ -68,7 +68,7 @@ export function EmailTemplatesClient() {
       const res = await fetch(`/api/email/templates/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
       const j = await res.json().catch(() => null);
       // Gravação nunca falha em silêncio (UX-3)
-      if (!res.ok || !j) return { erro: j?.erro ?? "Não foi possível salvar o modelo.", campo: j?.campo };
+      if (!res.ok || !j) return { erro: j?.erro ?? "Não foi possível salvar o modelo. Tente de novo.", campo: j?.campo };
       setTemplates((p) => p.map((x) => (x.id === j.id ? j : x)));
       setEditando(null);
       toast("Modelo de e-mail salvo.");
@@ -82,15 +82,13 @@ export function EmailTemplatesClient() {
   );
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
-  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
+  if (erroCarga) return <ErroAoCarregar oque="os modelos de e-mail" motivo={erroCarga} onTentar={() => void carregar()} />;
 
   return (
     <div className="space-y-4" data-modelos-email>
       {templates.length === 0 ? (
-        <div className="text-center py-10 border border-dashed border-surface-border rounded-xl space-y-3" data-sem-modelos>
-          <p className="text-sm text-ink-muted">Nenhum modelo próprio: os e-mails saem com o texto padrão.</p>
-          {podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />}
-        </div>
+        <PrimeiraVez frase="Nenhum modelo próprio." texto="Os e-mails saem com o texto padrão."
+          acao={podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />} data-sem-modelos />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

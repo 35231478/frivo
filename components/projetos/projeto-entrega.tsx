@@ -27,6 +27,7 @@ import {
 } from "@/lib/projetos/entrega";
 import type { EntregaTela } from "@/lib/projetos/entrega-server";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Pendencia = EntregaTela["pendencias"][number];
 const TOM_PENDENCIA: Record<string, "atencao" | "ok" | "previsto"> = { ABERTA: "atencao", RESOLVIDA: "ok", JUSTIFICADA: "previsto" };
@@ -62,7 +63,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     setErro("");
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega."); return; }
+    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega. Tente de novo."); return; }
     setDados(d);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -84,7 +85,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
 
   if (!dados) {
     return erro
-      ? <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-entrega>{erro}</p>
+      ? <ErroAoCarregar oque="a entrega" motivo={erro} onTentar={() => void carregar()} data-erro-entrega />
       : <p className="text-sm text-ink-muted">Carregando…</p>;
   }
   const podeCadastrar = podeEditar && pode("equipamentos", "criar");
@@ -95,7 +96,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     if (!(await confirmar({ titulo, mensagem, confirmarTexto: "Remover", perigo: true }))) return;
     const r = await fetch(url, { method: "DELETE" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível remover.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível remover. Tente de novo.", "erro"); return; }
     toast(feito); atualizar();
   }
   const removerEquipamento = (e: EntregaTela["equipamentos"][number]) => void remover(`${base}/equipamentos?equipamentoId=${e.id}`, "Remover o equipamento da obra?",
@@ -116,7 +117,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
           )}
         </div>
         {dados.equipamentos.length ? <ListaEquipamentos equipamentos={dados.equipamentos} aoRemover={podeEditar ? removerEquipamento : null} /> : !cadastrando && (
-          <p className="text-sm text-ink-muted" data-sem-equipamentos>Nenhum equipamento na obra.{dados.doCampo.length ? ` ${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : ""}</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento na obra." texto={dados.doCampo.length ? `${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : undefined} data-sem-equipamentos />
         )}
         {cadastrando && <CadastroLote projetoId={projeto.id} dados={dados} onFechar={() => setCadastrando(false)} onSalvo={() => { setCadastrando(false); atualizar(); }} />}
       </section>
@@ -138,7 +139,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted">Sem equipamentos para o start-up.</p>}
+        ) : <PrimeiraVez compacto frase="Nenhum equipamento para o start-up." />}
       </section>
 
       {/* ───── as pendências (punch list) ───── */}
@@ -176,7 +177,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted" data-sem-pendencias-obra>Nenhuma pendência.</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma pendência." data-sem-pendencias-obra />}
       </section>
 
       {/* ───── o termo de entrega e a garantia ───── */}
@@ -297,7 +298,7 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/equipamentos`, { method: "POST", ...json(corpo) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cadastrar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cadastrar. Tente de novo."); return; }
       toast(d.avisoQr ?? textoCadastroLote(d.criados + d.vinculados), d.avisoQr ? "info" : "sucesso");
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -400,7 +401,7 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids] }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(`${d.numero} gerada.`);
       onGerada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -622,7 +623,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(base, { method: "PUT", ...json({ novoLink: true }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link. Tente de novo."); return; }
       toast("Novo link gerado.");
     } finally { setEnviando(null); }
   }
@@ -640,7 +641,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(`${base}/anexar`, { method: "POST", body: f });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível anexar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível anexar. Tente de novo."); return; }
       toast("Termo anexado. Obra entregue.");
       onFeito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(null); }
@@ -731,7 +732,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar. Tente de novo."); return; }
       if (cancelaAoEntregar) {
         const c = await cancelarFuturasDaObra(projetoId, motivoEntrega);
         toast(`Obra entregue. ${c.texto}`, c.ok ? "sucesso" : "erro");

@@ -57,7 +57,7 @@ async function prepararFotos(d: Desenho, dias: DiaCliente[], lerFoto: LerFotoDia
   return { porItem, fora: total - noPdf, total };
 }
 
-const tituloDe = (i: DiaCliente["itens"][number]) => [`${i.osNumero} — ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
+const tituloDe = (i: DiaCliente["itens"][number]) => [`${i.osNumero} · ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
 
 export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaCliente[], lerFoto: LerFotoDiario) {
   d.secao(numero, "Diário de obra");

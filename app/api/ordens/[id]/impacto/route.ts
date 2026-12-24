@@ -15,6 +15,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ bloqueio: await motivoBloqueioInativacao(id), avisos: [] });
 }

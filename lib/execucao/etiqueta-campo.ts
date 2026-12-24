@@ -52,7 +52,7 @@ export async function preencherPelaEtiqueta(ctx: ContextoExecucao, equipamentoId
       externaMarca: true, externaModelo: true, externaNumeroSerie: true, ligadaAId: true, tipoEquipamento: { select: { nome: true } },
     },
   });
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
 
   const ehExterno = ehUnidadeExterna({ chave: eq.tipo, nome: eq.tipoEquipamento?.nome });
   // A seção da externa só existe no cadastro que não é a externa e não está ligado a uma condensadora

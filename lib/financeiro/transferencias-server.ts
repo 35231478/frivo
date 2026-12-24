@@ -24,7 +24,7 @@ export type ResultadoTransferencia =
   | { ok: true; id: string }
   | { ok: false; status: number; erro: string; campos?: Record<string, string>; repetida?: true };
 
-const naoEncontrada: ResultadoTransferencia = { ok: false, status: 404, erro: "Transferência não encontrada." };
+const naoEncontrada: ResultadoTransferencia = { ok: false, status: 404, erro: "Transferência não encontrada. Atualize a página." };
 
 /** O dia gravado: o dia civil à meia-noite UTC (como as outras datas de dia do financeiro) */
 const diaGravado = (data: string) => new Date(`${data}T00:00:00Z`);

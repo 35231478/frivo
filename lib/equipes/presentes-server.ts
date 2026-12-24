@@ -77,7 +77,7 @@ export interface PedidoPresentes {
  */
 export async function gravarPresentes(p: PedidoPresentes): Promise<ResultadoAcao<RetratoPresentes>> {
   const [a, cfg] = await Promise.all([lerAtividade(p.empresaId, p.atividadeId), carregarConfigApp(p.empresaId)]);
-  if (!a || (p.osId && a.ordemServicoId !== p.osId)) return { ok: false, status: 404, erro: "Atividade não encontrada" };
+  if (!a || (p.osId && a.ordemServicoId !== p.osId)) return { ok: false, status: 404, erro: "Atividade não encontrada. Atualize a página." };
   if (a.status === "CANCELADA") return { ok: false, status: 409, erro: MSG_PRESENTES_CANCELADA };
   if (p.canal === "app") {
     if (!cfg.perguntarPresentes) return { ok: false, status: 403, erro: MSG_PRESENTES_DESLIGADO };

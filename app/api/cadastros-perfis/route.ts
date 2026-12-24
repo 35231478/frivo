@@ -32,11 +32,11 @@ class ComAviso extends Error { constructor(readonly avisos: { nome: string; avis
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
   const permite = { clienteEditar: p("clientes", "editar"), clienteCriar: p("clientes", "criar"), fornecedor: podePerfilFornecedor(p) };
-  if (!permite.clienteEditar && !permite.clienteCriar && !permite.fornecedor) return NextResponse.json({ erro: "Sem permissão para mudar etiquetas." }, { status: 403 });
+  if (!permite.clienteEditar && !permite.clienteCriar && !permite.fornecedor) return NextResponse.json({ erro: "Sem permissão para mudar etiquetas. Fale com o administrador." }, { status: 403 });
   const quem = { empresaId: u.empresaId, usuarioId: u.id, usuarioNome: u.name };
   const corpo = await req.json().catch(() => null);
 
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   if (d.success) {
     // Desfazer: as mesmas permissões da troca (uma etiqueta Cliente pede Clientes; Fornecedor, quem grava fornecedores)
     const negado = d.data.desfazer.some((x) => (x.op === "perfil-cliente" ? !permite.clienteEditar : !permite.fornecedor));
-    if (negado) return NextResponse.json({ erro: "Sem permissão para desfazer esta troca." }, { status: 403 });
+    if (negado) return NextResponse.json({ erro: "Sem permissão para desfazer esta troca. Fale com o administrador." }, { status: 403 });
     const n = await prisma.$transaction(async (tx) => {
       let feitos = 0;
       for (const x of d.data.desfazer as Desfazer[]) if (await desfazerTroca(tx, quem, x)) feitos++;
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   }
 
   const t = troca.safeParse(corpo);
-  if (!t.success) return NextResponse.json({ erro: "Pedido inválido." }, { status: 400 });
+  if (!t.success) return NextResponse.json({ erro: "Dados inválidos. Atualize a página e tente de novo." }, { status: 400 });
   const { itens, perfil, marcar, confirmar } = t.data;
   try {
     const resultados = await prisma.$transaction(async (tx) => {
