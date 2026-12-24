@@ -405,7 +405,7 @@ export function MeuDia() {
         .catch(() => { /* sem sinal no meio: a próxima abertura completa */ });
     }
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
-    if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores, ...(x.dados.naoIniciadas ?? [])].map((c) => c.atividadeId));
+    if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
     // (g1-07: uma vez por dia; a tela de materiais busca o atual quando abre)
     if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
