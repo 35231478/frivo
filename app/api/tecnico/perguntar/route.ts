@@ -5,7 +5,7 @@ import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
-import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
 import { ORIGEM_CAMPO, perguntarNoCampo } from "@/lib/ia/campo-server";
@@ -29,7 +29,7 @@ const erro = (texto: string, status: number) => NextResponse.json({ erro: texto 
 /**
  * Frivo IA no app do técnico: a pergunta por voz ou digitada, com resposta curta. Só consulta, e só o que o app já
  * mostra a ele (lib/ia/campo-server). Guardas: as do app (Ordens › Visualizar, módulo App do técnico, colaborador
- * ligado ao login), o módulo Frivo IA, o limite do teste e o de perguntas por hora. Cada pergunta fica em ia_uso com a
+ * ligado ao login), o módulo Frivo IA, o limite do teste, o de gasto do mês e o de perguntas por hora. Cada pergunta fica em ia_uso com a
  * origem app_pergunta. O que as listas do celular respondem nem chega aqui (lib/ia/campo).
  */
 export async function POST(req: NextRequest) {
@@ -50,8 +50,9 @@ export async function POST(req: NextRequest) {
   if (atividadeId && !(await prisma.atividadeOs.findFirst({ where: { AND: [{ id: atividadeId, empresaId }, escopo] }, select: { id: true } }))) return erro(MSG_FORA_DO_ESCOPO, 403);
 
   if (!process.env.ANTHROPIC_API_KEY) return erro(MSG_FALHA.sem_chave, 503);
-  const limiteDoTeste = await conferirIaNoTeste(empresaId);
-  if (limiteDoTeste) return erro(limiteDoTeste, 429);
+  // Os pedidos do teste grátis e o limite de gasto do mês, na mesma porta das outras perguntas
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) return erro(limite, 429);
   if ((await perguntasNaUltimaHora(u.id)) >= LIMITE_POR_HORA) return erro(`Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.`, 429);
 
   const permissoes = (u.permissoes ?? {}) as Permissoes;
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const falha = e instanceof ErroIA ? e : new ErroIA(MSG_FALHA.fora_do_ar, 502);
     if (!(e instanceof ErroIA)) console.error("[frivo-ia] app: erro inesperado:", e);
-    await registrarUso({ ctx, pergunta: `[app] ${pergunta}`, erro: falha.message, duracaoMs: Date.now() - inicio, origem: ORIGEM_CAMPO });
+    await registrarUso({ ctx, pergunta: `[app] ${pergunta}`, erro: falha.message, gasto: falha.gasto, duracaoMs: Date.now() - inicio, origem: ORIGEM_CAMPO });
     return erro(falha.message, falha.status);
   }
 }
