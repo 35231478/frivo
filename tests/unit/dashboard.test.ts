@@ -2,11 +2,12 @@
  * Painel (Visão geral, 18/12): fuso de Brasília, seções por permissão e módulo, preferência do usuário, largura na
  * grade e consultas (sempre filtradas pela empresa; só as seções pedidas são consultadas; seção com erro não derruba as outras).
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
-import { PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
+import { montarPermissoes, PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 import {
-  aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, PREF_PADRAO,
+  aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, PREF_PADRAO,
   prefPadrao, serializarPreferencia, soFinanceiro,
 } from "@/lib/dashboard/blocos";
 
@@ -236,5 +237,24 @@ describe("consultas do dashboard", () => {
     expect(dados["receber-pagar"].receber).toBeNull();
     expect(dados["receber-pagar"].pagar.vencidos).toEqual({ valor: 0, quantidade: 0 });
     expect(chamadas.some((c) => c.alvo.startsWith("contaReceber."))).toBe(false);
+  });
+});
+
+describe("quem atende e não tem o financeiro vê primeiro as solicitações e as visitas do dia (24/12)", () => {
+  const atende = { dashboard: ["visualizar"], clientes: ["visualizar", "criar"], ordens: ["visualizar", "criar", "editar"] };
+  it("vale para quem trata a solicitação, sem o financeiro e sem gerenciar a equipe", () => {
+    expect(diaPrimeiro(montarPermissoes(atende as never), "OPERADOR")).toBe(true);
+    expect(diaPrimeiro(montarPermissoes({ ...atende, financeiro: ["visualizar"] } as never), "OPERADOR")).toBe(false);
+    expect(diaPrimeiro(montarPermissoes({ ...atende, ordens: ["visualizar"] } as never), "OPERADOR")).toBe(false);
+    expect(diaPrimeiro(PRESETS.SUPERVISOR, "OPERADOR")).toBe(false);
+    expect(diaPrimeiro(permissoesTotais(), "ADMIN")).toBe(false);
+  });
+  it("na página: Sua semana sai de cima das seções, e no celular a lista do dia vem antes da equipe", () => {
+    const pagina = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
+    const [antes, blocos, depois] = ["{!primeiroODia && suaSemana}", "data-dashboard-blocos", "{primeiroODia && suaSemana}"].map((t) => pagina.indexOf(t));
+    expect(antes).toBeGreaterThan(0);
+    expect(blocos).toBeGreaterThan(antes);
+    expect(depois).toBeGreaterThan(blocos);
+    expect(pagina).toContain('ORDEM_CELULAR, operacao: "max-lg:order-2", equipe: "max-lg:order-3"');
   });
 });
