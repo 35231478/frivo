@@ -16,7 +16,7 @@ const TODAS = { exata: true, aproximada: true } as PreferenciasConciliacao, EXAT
 
 describe("a linha do banco e a compra no cartão", () => {
   // O nome na linha do banco é o do fornecedor (#2211: com o nome de outra pessoa, a mesma data também fica "Quase lá")
-  const c = { tipo: "SAIDA" as const, origem: "PAGAR" as const, nome: "Loja de Peças Fictícia", descricao: "Peças", valor: 199.99, dia: "2026-11-28", compra: "2026-10-21", ciclo: { de: "2026-10-20", ate: "2026-11-19" } };
+  const c = { tipo: "SAIDA" as const, origem: "PAGAR_ABERTA" as const, nome: "Loja de Peças Fictícia", descricao: "Peças", valor: 199.99, dia: "2026-11-28", compra: "2026-10-21", ciclo: { de: "2026-10-20", ate: "2026-11-19" } };
   const linha = (d: string) => ({ dia: d, valor: -199.99, descricao: "LOJA DE PECAS FICTICIA" });
   it("no dia da compra é exata; no resto do ciclo, aproximada; fora dele, não serve", () => {
     expect([combina(linha("2026-10-21"), c, EXATA), grauDoPar(linha("2026-10-21"), c)]).toEqual([true, "ENCONTRAMOS"]);
