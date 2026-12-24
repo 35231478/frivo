@@ -13,6 +13,7 @@ import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { MenuTopoCelular } from "@/components/ui/menu-topo-celular";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { permissaoCriarCadastro, permissaoEditarCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -168,14 +169,14 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         </div>
         <div className="flex gap-2 sm:ml-auto shrink-0">
           {/* No celular, só o Cadastrar fica à vista: planilha e categorias padrão vão para o ⋮ */}
-          <BaixarPlanilha entidade="categorias-financeiras" className="hidden sm:inline-flex" />
-          {podeCriar && <span className="hidden sm:contents"><ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} /></span>}
-          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="hidden sm:inline-flex" data-configurar-padrao>
+          <BaixarPlanilha entidade="categorias-financeiras" className="hidden md:inline-flex" />
+          {podeCriar && <span className="hidden md:contents"><ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} /></span>}
+          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="hidden md:inline-flex" data-configurar-padrao>
             <Settings2 className="w-4 h-4" /> Configurar categorias padrão
           </Button>
           {podeCriar && (
             <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
-              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover flex-1 sm:flex-none"
+              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover"
               gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
                 <>
@@ -185,8 +186,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               )}
             </MenuAcoes>
           )}
-          <span className="sm:hidden" data-mais-opcoes-categorias>
-            <MenuAcoes rotulo="Mais opções">
+          <MenuTopoCelular>
               {(fechar) => (
                 <>
                   {podeCriar && <ItemMenu id="importar-planilha" icone={FileUp} onClick={() => { fechar(); setImportando(true); }}>Importar planilha</ItemMenu>}
@@ -194,8 +194,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
                   <ItemMenu id="configurar-padrao" icone={Settings2} onClick={() => { fechar(); setPadraoAberto(true); }}>Configurar categorias padrão</ItemMenu>
                 </>
               )}
-            </MenuAcoes>
-          </span>
+          </MenuTopoCelular>
           <GavetaImportacao entidade="categorias-financeiras" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => void carregar()} />
         </div>
       </div>
