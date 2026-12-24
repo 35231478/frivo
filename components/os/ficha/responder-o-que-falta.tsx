@@ -12,7 +12,7 @@ export const faltaResponder = (resposta: { pendencias?: unknown[]; semEquipament
 export function ResponderOQueFalta({ osId, atividadeId, novaAba = false }: { osId: string; atividadeId: string; novaAba?: boolean }) {
   return (
     <Link href={`/ordens/${osId}/atividades/${atividadeId}/executar`} data-responder-o-que-falta={atividadeId} {...(novaAba && { target: "_blank", rel: "noopener" })}
-      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-surface-border bg-white px-3 py-2 max-md:min-h-11 text-sm font-semibold text-ink hover:border-primary-300 hover:text-primary-600">
+      className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-surface-border bg-white px-3 py-2 max-md:min-h-11 text-sm font-semibold text-ink hover:border-primary-300 hover:text-primary-600">
       <ClipboardList className="w-4 h-4" aria-hidden /> Responder o que falta
     </Link>
   );
