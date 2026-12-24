@@ -15,13 +15,13 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { PRESETS, permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
+import { PRESETS, montarPermissoes, permissoesTotais, permissoesVazias, type Acao, type Permissoes } from "@/lib/permissoes";
 import { PERMISSOES_PORTAL } from "@/lib/utils";
 import { MODULOS_CATALOGO } from "@/lib/modulos/catalogo";
 import { exigirBancoLocal } from "@/scripts/vendas/banco-local";
 import { SENHA_DEMO } from "@/scripts/vendas/demo-dados";
 import { exigirBancoDeTeste } from "./seguranca.mjs";
-import { CANARIOS, PERFIS_CANARIO, emailCanario, idCanario, marcaCanario } from "./isolamento-catalogo.mjs";
+import { CANARIOS, PERFIS_CANARIO, PERMISSOES_VENDEDOR, emailCanario, idCanario, marcaCanario } from "./isolamento-catalogo.mjs";
 
 type Campo = (typeof Prisma.dmmf.datamodel.models)[number]["fields"][number];
 const MODELOS = Prisma.dmmf.datamodel.models;
@@ -172,7 +172,7 @@ async function main() {
       await tx.empresaModulo.createMany({ data: MODULOS_CATALOGO.map((m) => ({ empresaId, modulo: m.id, ativo: true })) });
       for (const p of PERFIS_CANARIO) {
         if (p.id === "administrador") continue;
-        const permissoes: Permissoes = p.preset === "NADA" ? permissoesVazias() : p.preset === "TUDO" ? permissoesTotais() : PRESETS[p.preset];
+        const permissoes: Permissoes = p.preset === "NADA" ? permissoesVazias() : p.preset === "TUDO" ? permissoesTotais() : p.preset === "VENDEDOR" ? montarPermissoes(PERMISSOES_VENDEDOR as Record<string, Acao[]>) : PRESETS[p.preset];
         const perfilId = `can${k.toLowerCase()}0Perfil${p.id}`;
         await tx.perfilAcesso.create({ data: { id: perfilId, empresaId, nome: `${marcaCanario(k)} ${p.nome}`, tipo: (p.preset in PRESETS ? p.preset : "PERSONALIZADO") as "PERSONALIZADO", permissoes: permissoes as unknown as Prisma.InputJsonValue, cor: "#0f766e" } });
         await tx.usuario.create({ data: { id: `can${k.toLowerCase()}0Usuario${p.id}`, empresaId, nome: `${marcaCanario(k)} ${p.nome}`, email: emailCanario(k, p.id), senha, role: p.id === "tecnico" ? "TECNICO" : "OPERADOR", perfilAcessoId: perfilId } });

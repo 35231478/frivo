@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
 import { LancamentosDoMes } from "@/components/folha/lancamentos-do-mes";
 import { FormSection } from "@/components/ui/form-field";
+import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { folhaAtual } from "@/lib/folha/server";
 import { valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { competenciaAtual } from "@/lib/folha/lancamentos-server";
@@ -34,13 +35,13 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
   if (!c) notFound();
   const podeCadastro = pode(user.permissoes, "equipes", "visualizar", user.role);
   // Os lançamentos do mês (o mesmo componente da gaveta da lista); a sugestão da hora extra vem do custo do mês
-  const linha = c.ativo ? (await folhaAtual(user.empresaId, competenciaAtual())).linhas.find((l) => l.id === c.id) : undefined;
+  const linha = (await folhaAtual(user.empresaId, competenciaAtual())).linhas.find((l) => l.id === c.id);
 
   return (
     <div >
       <PageHeader
         title={c.nome}
-        description={`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : " · inativo"}`}
+        description={`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : ` · ${linha?.demitidoNoMes ? DEMITIDO_NO_MES : "inativo"}`}`}
         dica={AJUDA}
         backHref="/financeiro/custo-pessoal"
         actions={podeCadastro ? <Link href={`/colaboradores/${c.id}/editar`} className="btn-secondary text-sm">Cadastro completo</Link> : undefined}
