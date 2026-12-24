@@ -42,7 +42,7 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
     const mais = fonte("components/clientes/mais-acoes-cliente.tsx");
     // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
-    expect(mais).toMatch(/window\.print\(\)/);
+    expect(mais).toContain("href={`/clientes/${id}/ficha`}");
     expect(mais).toMatch(/Imprimir/);
     // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (rótulos padrão do botão)
     expect(mais).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);

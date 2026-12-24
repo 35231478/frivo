@@ -2519,6 +2519,11 @@ model Contrato {
 
   // Escopo
   descricaoServicos String?        @map("descricao_servicos")
+  /// Como no Field: a OS que o plano do contrato gera leva a descrição do contrato (lib/pmoc-cronograma-server)
+  replicarDescricaoOs Boolean      @default(false) @map("replicar_descricao_os")
+  /// Como no Field: o apelido do contrato ("Lojas do centro"), para distinguir os do mesmo cliente. Opcional.
+  /// SQL dos dois: prisma/sql/2027-07-13_contrato_nome_replicar_descricao.sql
+  nome              String?
   itensInclusos     Json?          @map("itens_inclusos")
   qtdVisitas        Int?           @map("qtd_visitas")
   periodoVisitas    PeriodoVisita? @map("periodo_visitas")
@@ -7160,6 +7165,8 @@ model Fornecedor {
   /// Sem cliente ligado, os contatos e os marcadores são daqui; ligado, valem os do cliente
   contatos          FornecedorContato[]
   marcadores        FornecedorMarcadorVinculo[]
+  /// D-44: as manutenções de veículo feitas por ele
+  manutencoesVeiculo VeiculoManutencao[]
   conversoesCompra  ProdutoConversaoCompra[]
 
   @@unique([empresaId, documento])
@@ -8595,10 +8602,17 @@ model VeiculoManutencao {
   proximaData    DateTime?             @map("proxima_data")
   proximaKm      Int?                  @map("proxima_km")
   anexoUrl       String?               @map("anexo_url") @db.Text
+  /// D-44: a oficina ou a loja (prisma/sql/2027-07-13_manutencao_veiculo_financeiro.sql)
+  fornecedorId   String?               @map("fornecedor_id")
+  /// D-44: a conta a pagar lançada por esta manutenção (sem FK, como em VeiculoDocumento: cancelada, o vínculo é ignorado)
+  contaPagarId   String?               @map("conta_pagar_id")
   criadoEm       DateTime              @default(now()) @map("criado_em")
 
-  veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  veiculo    Veiculo     @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
 
+  @@index([fornecedorId])
+  @@index([contaPagarId])
   @@map("veiculo_manutencoes")
 }
 
@@ -8614,6 +8628,8 @@ model VeiculoDocumento {
   valor          Decimal?             @db.Decimal(12, 2)
   /// A conta a pagar gerada por este documento (sem FK: a conta é do Financeiro; some ou cancelada, o vínculo é ignorado)
   contaPagarId   String?              @map("conta_pagar_id")
+  /// D-36: o início da validade (seguro, IPVA, licenciamento) é a competência da conta gerada. Vazio = vale o vencimento
+  dataInicioValidade DateTime?        @map("data_inicio_validade") @db.Date
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
   veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)

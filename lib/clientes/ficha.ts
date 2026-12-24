@@ -117,6 +117,12 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
   return secoes.filter((s) => s.linhas.length > 0);
 }
 
+/** O título da ficha no papel e o nome do arquivo */
+export function tituloDaFicha(c: Pick<ClienteDaFicha, "perfilCliente" | "fornecedor">): string {
+  const p = perfisDoCliente(c);
+  return p.fornecedor && !p.cliente ? "Ficha do fornecedor" : "Ficha do cliente";
+}
+
 /** "Rua das Flores, 120 — sala 3 · Centro · São Paulo/SP · CEP 01000-000" (só o que existe) */
 export function enderecoEmUmaLinha(u: EnderecoDaFicha): string {
   const rua = [texto(u.logradouro), texto(u.numero)].filter(Boolean).join(", ");
@@ -126,9 +132,9 @@ export function enderecoEmUmaLinha(u: EnderecoDaFicha): string {
   return [rua + (comp ? ` — ${comp}` : ""), texto(u.bairro), cidade, cep ? `CEP ${cep}` : ""].filter(Boolean).join(" · ");
 }
 
-/** Principal primeiro, depois pelo nome — a mesma ordem da edição. */
+/** Principal primeiro, depois pelo nome ("Unidade 2" antes de "Unidade 10"). */
 export function emOrdem<T extends { principal?: boolean | null; nome: string }>(xs: T[]): T[] {
-  return [...xs].sort((a, b) => Number(!!b.principal) - Number(!!a.principal) || a.nome.localeCompare(b.nome, "pt-BR"));
+  return [...xs].sort((a, b) => Number(!!b.principal) - Number(!!a.principal) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
 }
 
 /** Os meios de contato de uma pessoa, na ordem em que se usa: telefone, WhatsApp, e-mail. */

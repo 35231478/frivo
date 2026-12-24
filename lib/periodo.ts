@@ -53,8 +53,11 @@ export interface Periodo {
 }
 /** "7d": os Relatórios do Operacional abrem nos últimos 7 dias, como no Field */
 export type PadraoPeriodo = "mes" | "todos" | "criadas" | "7d";
-/** O período lido da URL no servidor (lerPeriodo), sem os instantes (os Date não passam para o cliente) */
-export type PeriodoTela = Omit<Periodo, "gte" | "lt" | "ref" | "dias"> & Partial<Pick<Periodo, "ref" | "dias">>;
+/**
+ * O período lido da URL no servidor (lerPeriodo), sem os instantes (os Date não passam para o cliente). `ref` e `dias` são
+ * obrigatórios: as setas da barra contam a partir deles, e sem eles a tela caía em "Hoje", "Este ano"... (monte com periodoTela).
+ */
+export type PeriodoTela = Omit<Periodo, "gte" | "lt">;
 /** O que a página manda para a tela (tira os Date) */
 export const periodoTela = (p: Periodo): PeriodoTela => ({ tipo: p.tipo, mes: p.mes, de: p.de, ate: p.ate, ref: p.ref, dias: p.dias, rotulo: p.rotulo });
 

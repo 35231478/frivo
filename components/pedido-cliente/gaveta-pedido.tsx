@@ -16,9 +16,9 @@ import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface AlvoPedido { osIds?: string[]; orcamentoIds?: string[]; /** A fatura: as OS e orçamentos dela (e ela mesma, a de contrato) */ medicaoId?: string }
 
-interface ItemAlvo { tipo: "os" | "orcamento"; id: string; numero: string; valor: number; aguardando: boolean; pedido: { id: string; numero: string } | null; liberado: boolean }
+interface ItemAlvo { tipo: "os" | "orcamento"; id: string; numero: string; valor: number | null; aguardando: boolean; pedido: { id: string; numero: string } | null; liberado: boolean }
 interface Alvos {
-  itens: ItemAlvo[]; mesmoCliente: boolean; total: number; podeLiberar: boolean;
+  itens: ItemAlvo[]; mesmoCliente: boolean; /** null = sem permissão para ver valores */ total: number | null; podeLiberar: boolean;
   cliente: { nome: string; comprasNome: string | null; comprasEmail: string | null; comprasTelefone: string | null } | null;
 }
 
@@ -36,7 +36,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   const router = useRouter();
   const [alvos, setAlvos] = useState<Alvos | null>(null);
   /** Na correção, tudo o que o pedido já cobre (não só a OS por onde a gaveta abriu) */
-  const [coberto, setCoberto] = useState<{ numeros: string[]; total: number } | null>(null);
+  const [coberto, setCoberto] = useState<{ numeros: string[]; total: number | null } | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [numero, setNumero] = useState("");
@@ -77,8 +77,8 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   }, [aberto, chaveAlvo, pedidoId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorNum = lerValorPedido(valor);
-  const total = coberto?.total ?? alvos?.total ?? 0;
-  const alerta = useMemo(() => (alvos && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total) : null), [alvos, valorNum, total]);
+  const total = coberto ? coberto.total : alvos?.total ?? null;
+  const alerta = useMemo(() => (alvos && total != null && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total) : null), [alvos, valorNum, total]);
   const numeroOk = limparNumeroPedido(numero);
   const valorOk = valorNum === null || (!Number.isNaN(valorNum) && valorNum >= 0);
   const aguardando = (alvos?.itens ?? []).filter((i) => i.aguardando);
@@ -149,7 +149,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
               {alvos.cliente && <p className="font-semibold text-ink">{alvos.cliente.nome}</p>}
               <p className="text-ink-muted">
                 {(coberto?.numeros.length ? coberto.numeros : alvos.itens.map((i) => i.numero)).join(", ")}
-                <span className="text-ink"> · Total {reais(total)}</span>
+                {total != null && <span className="text-ink"> · Total {reais(total)}</span>}
               </p>
               {alvos.cliente && (alvos.cliente.comprasNome || alvos.cliente.comprasEmail || alvos.cliente.comprasTelefone) && (
                 <p className="text-xs text-ink-muted" data-contato-compras-gaveta>

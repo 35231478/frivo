@@ -185,7 +185,7 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     // 1.000 com 10% de desconto = 900 na nota; ISS retido 2% = 18,00 (e não 20,00)
     const orc = await novoOrcamento({ servicos: [{ servicoId: "sISS", v: 1000 }], desconto: 10 });
     const m = await medicao((await faturarOrc(orc.id)).json.id);
-    expect([Number(m.valorTotal), Number(m.valorLiquido), Number(m.retIssAliquota), Number(m.valorRetencoes)]).toEqual([1000, 900, 2, 18]);
+    expect([Number(m.valorTotal), Number(m.valorLiquido), Number(m.retIssAliquota), Number(m.valorRetencoes)]).toEqual([900, 900, 2, 18]);
     expect(Number((await vivas({ medicaoId: m.id }))[0].valor)).toBe(882);
   });
 
@@ -347,6 +347,41 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(p.grupos[0].discriminacao).toMatch(new RegExp(`Ref\\.: Fatura nº ${m.numero.replace(/^MED-/, "")}$`));
     // Liberada (PC_RECEBIDO): nenhuma pendência de status da medição
     expect(p.pendencias.join(" ")).not.toMatch(/aprova/i);
+  });
+
+  it("desconto do orçamento com peça e despesa: a base da NFS-e, a retenção e o líquido são os do orçamento, ao centavo", async () => {
+    const { previaEmissao } = await import("@/lib/nfse/emissao-server");
+    // Serviços 3 × 333,33 e 199,99 com 7,5% de desconto e ISS de 5%; peça de 480 sem desconto
+    const orc = await novoOrcamento({ servicos: [{ servicoId: "sISS", v: 333.33, q: 3 }, { servicoId: "sISS", v: 199.99 }], produtos: [{ v: 32, q: 15 }], desconto: 7.5, iss: 5 });
+    const t = calcularOrcamento({ servicos: [{ quantidade: 3, valorUnitario: 333.33, valorTotal: 999.99 }, { quantidade: 1, valorUnitario: 199.99, valorTotal: 199.99 }],
+      produtos: [{ quantidade: 15, valorUnitario: 32, valorTotal: 480 }], descontoServicos: 7.5, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 5 });
+    const m = await medicao((await faturarOrc(orc.id)).json.id);
+    expect([Number(m.valorTotal), Number(m.descontoValor), Number(m.valorLiquido)]).toEqual([t.totalGeral, 0, t.totalGeral]);
+    const p = await previaEmissao("e1", m.id);
+    expect(p.grupos).toHaveLength(1);
+    expect([p.grupos[0].valorServicos, p.grupos[0].valorDesconto]).toEqual([t.totalServicos, 0]);
+    expect(p.produtos).toEqual({ quantidade: 1, valor: 480 });
+    // ISS retido de 2% sobre os serviços aprovados; a conta é o total geral menos o retido
+    const retido = Math.round(t.totalServicos * 2) / 100;
+    expect(Number(m.valorRetencoes)).toBe(retido);
+    expect(Number((await vivas({ medicaoId: m.id }))[0].valor)).toBeCloseTo(t.totalGeral - retido, 2);
+  });
+
+  it("rascunho editado: a linha que não mudou guarda o total aprovado; mudou a quantidade, vale a conta nova", async () => {
+    // 15 × 30,48 = 457,20, e o aprovado é 457,14
+    const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: `MED-2026-9${seq()}`, tipo: "ADICIONAL", status: "RASCUNHO", valorTotal: 1657.14, valorLiquido: 1657.14, tokenPublico: `tok-ed-${Math.random()}`,
+      itens: { create: [
+        { tipo: "SERVICO", servicoId: "sSN", descricao: "Instalação", quantidade: 1, valorUnitario: 1200, valorTotal: 1200, ordem: 0 },
+        { tipo: "PRODUTO", descricao: "Tubo de cobre", quantidade: 15, valorUnitario: 30.48, valorTotal: 457.14, ordem: 1 },
+      ] } } });
+    const corpo = async (qtd: number) => ({ clienteId: "c1", tipo: "ADICIONAL", descontoValor: 0, descontoPercent: 0,
+      itens: (await medicao(m.id)).itens.map((i: any) => ({ id: i.id, tipo: i.tipo, servicoId: i.servicoId, descricao: i.descricao, quantidade: i.tipo === "PRODUTO" ? qtd : 1, valorUnitario: Number(i.valorUnitario) })) });
+    expect((await chamar("medicoes/[id]", "PUT", { id: m.id }, await corpo(15))).status).toBe(200);
+    const igual = await medicao(m.id);
+    expect([Number(igual.valorLiquido), Number(igual.itens[1].valorTotal)]).toEqual([1657.14, 457.14]);
+    expect((await chamar("medicoes/[id]", "PUT", { id: m.id }, await corpo(10))).status).toBe(200);
+    const mudou = await medicao(m.id);
+    expect([Number(mudou.valorLiquido), Number(mudou.itens[1].valorTotal)]).toEqual([1504.8, 304.8]);
   });
 
   // ═══════════ Cadastro do serviço ═══════════
