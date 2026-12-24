@@ -466,7 +466,7 @@
 "465";"Novo cadastro (cliente)";"Documento repetido";"Avisa que o documento já existe e deixa decidir";"Recusa o cadastro com erro no campo";"incomoda";"corrigido, já no master (PR #1328)"
 "466";"Novo cadastro (cliente)";"Rodapé";"Cancelar à esquerda e um Salvar à direita";"Cancelar, Salvar e continuar e Salvar ficam juntos à direita";"detalhe";"em PR #1532"
 "467";"Novo cadastro (cliente)";"Editar";"Editar abre a mesma tela cheia do cadastro novo";"Editar abre como página comum, com menu lateral";"incomoda";"em PR #1532"
-"468";"Fornecedores";"Cadastro";"Usa o mesmo formulário completo do cliente, em tela cheia";"Abre uma gaveta com cinco campos: nome, documento, telefone, e-mail e observações";"muda o trabalho da pessoa";"corrigido, já no master (PR #1328)"
+"468";"Fornecedores";"Cadastro";"Usa o mesmo formulário completo do cliente, em tela cheia";"Abre uma gaveta com cinco campos: nome, documento, telefone, e-mail e observações";"muda o trabalho da pessoa";"corrigido, já no master (PR #1328); Contatos e Marcadores também em quem é só fornecedor, em PR #NNNN"
 "469";"Fornecedores";"Cadastro";"Tem endereço completo";"Não há endereço do fornecedor";"muda o trabalho da pessoa";"em PR #1532"
 "470";"Fornecedores";"Cadastro";"Tem informações fiscais, como inscrição estadual e razão social";"Não há dados fiscais do fornecedor";"incomoda";"em PR #1532"
 "471";"Fornecedores";"Botões do topo";"Imprimir fica à vista";"Não há como imprimir a lista";"detalhe";"em PR #1510"

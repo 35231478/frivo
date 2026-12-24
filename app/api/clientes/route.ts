@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
-  const marcadorIds = await marcadoresValidos(empresaId, marcadoresPedidos);
+  const marcadorIds = await marcadoresValidos(empresaId, marcadoresPedidos, idFornecedor);
   if (!marcadorIds) return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
 
   // Anexos chegam como data URL: o tipo gravado vem do conteúdo, não do que foi declarado

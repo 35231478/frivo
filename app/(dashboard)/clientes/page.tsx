@@ -76,7 +76,7 @@ export default async function ClientesPage({
   // A mesma busca e situação, sem a aba: a contagem de cada aba
   const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
-  // existem no cliente (segmento, marcador, situação financeira) deixam esses de fora.
+  // existem no cliente (segmento e situação financeira) deixam esses de fora.
   const whereAvulsos = ve.fornecedores ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, filtroSp)) : null;
   // A faixa Ativo, Inativo e Todos: a aba e os filtros de agora, nas duas situações
   const { where: whereSituacoes } = whereClientes(empresaId, { ...filtroSp, inativos: "todos" }, semAcento, ve);
@@ -126,7 +126,7 @@ export default async function ClientesPage({
   let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
   const colunaUnica = ehColunaDaOrdemUnica(ordem.campo) ? ordem.campo : null;
   const porNome = !ordem.campo || ordem.campo === "nome";
-  const selAvulso = { id: true, nome: true, documento: true, telefone: true, email: true, ativo: true, perfilFornecedor: true } as const;
+  const selAvulso = { id: true, nome: true, documento: true, telefone: true, email: true, ativo: true, perfilFornecedor: true, marcadores: { select: { marcador: { select: { nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } } } as const;
   /** Corta a página da fila já ordenada e lê só as linhas dela */
   const carregarPagina = async (fila: readonly { tipo: "cliente" | "fornecedor"; id: string }[]) => {
     const { skip, take } = janela(pagina, porPagina);
@@ -331,7 +331,7 @@ function DiaDaVisita({ dia }: { dia: Date | null }) {
   return dia ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarData(dia)}</span> : <span className="text-ink-subtle">-</span>;
 }
 
-type Avulso = { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean };
+type Avulso = { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean; marcadores: { marcador: { nome: string; cor: string } }[] };
 const VAZIO = <span className="text-ink-subtle">-</span>;
 
 /** Tela única: a linha de quem existe só como fornecedor (abre no mesmo formulário; sem visitas, OS nem locais) */
@@ -352,7 +352,7 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
       email: <EmailDaLinha email={f.email} />,
       situacao: <Situacao ativo={f.ativo} />,
       telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : null,
-      primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
+      primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: f.marcadores.length ? <MarcadoresNaLista marcadores={f.marcadores.map((v) => v.marcador)} /> : VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
       acoes: <AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>,
     },
   };
