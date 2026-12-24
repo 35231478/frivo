@@ -11,11 +11,13 @@ import { lerDinheiro, limparDigitacaoDinheiro, textoDinheiro } from "@/lib/ui/di
  * Aceita "1850", "1850,5", "1.850,50" e "1850.50". O valor é o número em reais (null quando vazio). O componente único para
  * dinheiro daqui em diante (docs/contas-receber/proposta.md, 1.2).
  */
-export function InputDinheiro({ valor, onChange, className, semPrefixo, ...props }: {
+export function InputDinheiro({ valor, onChange, className, semPrefixo, comCaixa, ...props }: {
   valor: number | null;
   onChange: (valor: number | null) => void;
   /** Sem o "R$" na frente (célula de tabela cujo cabeçalho já diz "Valor (R$)") */
   semPrefixo?: boolean;
+  /** O "R$" numa caixa cinza e o número logo depois dela (receita e despesa, como no Conta Azul) */
+  comCaixa?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
   const [texto, setTexto] = useState(() => textoDinheiro(valor));
   const focado = useRef(false);
@@ -26,11 +28,12 @@ export function InputDinheiro({ valor, onChange, className, semPrefixo, ...props
   }, [valor]);
   return (
     <div className="relative">
-      {!semPrefixo && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>R$</span>}
+      {comCaixa && <span className="pointer-events-none absolute left-px inset-y-px z-[1] w-10 flex items-center justify-center rounded-l-[7px] border-r border-surface-border bg-surface-alt text-xs font-medium text-ink-muted" aria-hidden data-caixa-moeda>R$</span>}
+      {!semPrefixo && !comCaixa && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>R$</span>}
       <Input
         {...props}
         type="text" inputMode="decimal" autoComplete="off" placeholder={props.placeholder ?? "0,00"}
-        className={cn(!semPrefixo && "pl-9", "text-right tabular-nums", className)}
+        className={cn(comCaixa ? "pl-[52px]" : cn(!semPrefixo && "pl-9", "text-right"), "tabular-nums", className)}
         value={texto}
         // Ao entrar, o valor fica selecionado (o Input faz isso com todo campo de valor): digitar troca o valor inteiro
         onFocus={(e) => { focado.current = true; props.onFocus?.(e); }}

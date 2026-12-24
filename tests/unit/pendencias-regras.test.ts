@@ -79,7 +79,7 @@ describe("catálogo do painel", () => {
     const fora = (x: object) => ({ foraDoNumero: { contasPagarHoje: 0, contasReceberHoje: 0, ...x } });
     expect(h("relatorioSemContato", fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes/c1/editar?aba=comunicacao");
     expect(h("relatorioSemContato", fora({ relatoriosSemContato: 23, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes?relatorio=sem_contato&perfil=todos&inativos=todos");
-    expect(h("chamadosPortal", { chamadosPortal: 1 })).toBe("/ordens?origem=PORTAL_CLIENTE,WHATSAPP&status=AGUARDANDO_ATENDIMENTO&periodo=todos");
+    expect(h("chamadosPortal", { chamadosPortal: 1 })).toBe("/solicitacoes");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
     expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");

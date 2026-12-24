@@ -210,6 +210,11 @@ describe.skipIf(!URL_PG)("PC-2 — pedido do cliente no portal + lembretes (Post
     expect(await ps.contarPedidosConferir("e1")).toEqual({ pedidosConferir: 1, pedidoConferirId: pedido1, pedidoConferirOsId: "oA1", pedidoConferirOrcamentoId: null });
     expect((await ps.contarPedidosConferir("e2")).pedidosConferir).toBe(0);
     expect(await ps.osEmConferencia("e1")).toEqual(["oA1"]);
+    // Linha 732, tela irmã: o número do filtro rápido da lista de OS é o que ela mostra ao clicar, com a pesquisa
+    const { carregarListaOs } = await import("@/lib/os/lista-server");
+    const conferir = async (busca?: string) => (await carregarListaOs("e1", { periodo: "todos", ...(busca && { busca }) })).resumoPedido?.conferir;
+    expect(await conferir()).toBe(1);
+    expect(await conferir("nada com este texto")).toBe(0);
     // em conferência: o portal mostra e não deixa escolher de novo
     const itens = await ps.pendentesDoCliente("e1", "cA", DIA(20));
     expect(itens.filter((i) => i.emConferencia).map((i) => [i.id, i.emConferencia!.numero])).toEqual([["orcA", "4500123"], ["oA1", "4500123"]]);

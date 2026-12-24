@@ -35,6 +35,7 @@ import { toast } from "@/components/ui/avisos";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { versaoDe } from "@/lib/equipamento/versao";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 
 type EquipamentoLigavel = { id: string; nome?: string | null; marca?: string | null; modelo?: string | null; localizacao?: string | null; tipoChave?: string | null; tipo?: { nome?: string | null } | null };
@@ -151,7 +152,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   const [aba, setAba] = useState<Aba>(abaInicialValida);
   const faixaDeAbas = useFaixaDeAbas<HTMLDivElement>(aba);
   const erros = useErrosDoFormulario({ abaDoCampo: ABA_DO_CAMPO, abrirAba: (a) => setAba(a as Aba) });
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
 
   // Os valores como estão no banco (data URL antiga ou "arquivo:"): voltam iguais ao salvar; a tela mostra por srcFoto
   const [fotos, setFotos] = useState<string[]>(initialData?.fotos ?? []);
@@ -329,8 +330,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       ...(form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte && { garantiaAte: "O fim da garantia deve ser depois do início." }),
     })) return;
 
-    setSalvando(true);
-    let saindo = false; // a página vai carregar de novo: o botão fica em "salvando" (um 2º clique duplicaria)
+    if (!comecar()) return;
     try {
       const tipoCustomId = form.tipo.startsWith(PREFIXO_CUSTOM) ? form.tipo.slice(PREFIXO_CUSTOM.length) : null;
       const payload = {
@@ -380,8 +380,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       // Cadastro novo: abre a ficha do equipamento criado (ou volta à origem do ?de=: o PMOC, a ficha da evaporadora),
       // carregando a página de novo. Pelo router (push e logo depois refresh), a ida para a ficha (rota interceptada
       // pela camada da lista) era cancelada, como no cliente e no orçamento (abrirFichaCriada)
+      vaiSair();
       if (!isEditing) {
-        saindo = true;
         abrirFichaCriada(rotaInternaSegura(voltar) ?? (salvo?.id ? `/equipamentos/${salvo.id}` : "/equipamentos"));
         return;
       }
@@ -389,7 +389,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       // a navegação suave de /editar para a ficha ficaria presa na rota interceptada (o mesmo do cliente)
       if (isEditing && !painel) window.location.assign(destino);
       else { router.push(destino); router.refresh(); }
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { if (!saindo) setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   const tipoLabel = form.tipo ? (opcoesTipo.find((o) => o.value === form.tipo)?.label ?? LABELS_TIPO_EQUIPAMENTO[form.tipo] ?? null) : null;
