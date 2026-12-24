@@ -42,7 +42,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
                 {a.rotulo}
               </ItemMenu>
             ))}
-            <ItemMenu id="mais-imprimir" icone={Printer} onClick={() => { fechar(); setTimeout(() => window.print(), 0); }} dados={{ "data-exportar-cliente": "" }}>
+            <ItemMenu id="mais-imprimir" icone={Printer} href={`/clientes/${id}/ficha`} onClick={fechar} dados={{ "data-exportar-cliente": "" }}>
               Imprimir
             </ItemMenu>
             {podeInativar && (

@@ -10,11 +10,11 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export async function contratosVigentesDoCliente(empresaId: string, clienteId: string, db: Db = prisma, hoje = chaveHojeBR()): Promise<ContratoDoCliente[]> {
   const linhas = await db.contrato.findMany({
     where: { empresaId, clienteId, status: { in: [...STATUS_VIGENTES] as never } },
-    select: { id: true, numero: true, status: true, dataInicio: true, dataFim: true, unidades: { select: { unidadeId: true } } },
+    select: { id: true, numero: true, nome: true, status: true, dataInicio: true, dataFim: true, unidades: { select: { unidadeId: true } } },
     orderBy: { criadoEm: "desc" },
   });
   return linhas
-    .map((c) => ({ id: c.id, numero: c.numero, status: c.status, inicio: chaveDiaCivil(c.dataInicio), fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, unidadeIds: c.unidades.map((u) => u.unidadeId) }))
+    .map((c) => ({ id: c.id, numero: c.numero, nome: c.nome, status: c.status, inicio: chaveDiaCivil(c.dataInicio), fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, unidadeIds: c.unidades.map((u) => u.unidadeId) }))
     .filter((c) => c.inicio <= hoje && (!c.fim || c.fim >= hoje));
 }
 

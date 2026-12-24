@@ -220,6 +220,8 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
   /* ───────── ART ───────── */
   it("ART: o arquivo entra no fim do documento; anexar, trocar e excluir ficam no histórico do plano", async () => {
     const id = await plano();
+    // o mesmo plano, já salvo com os dados do formulário: só a ART muda daqui em diante
+    expect((await chamar("plano", "PUT", { id, corpo: corpoPlano() })).status).toBe(200);
     const semArt = (await paginasDe((await chamar("documento", "GET", { id })).bytes!)).length;
     const art = dataUrl(await pdfDeTeste(2), "application/pdf");
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: art, artArquivoNome: "ART 2027.pdf" }) })).status).toBe(200);
