@@ -47,6 +47,7 @@ import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Data = Date | string;
 
@@ -262,7 +263,7 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Vendedor responsável", vendedor],
       ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-      ["Origem", c.origemOrcamento ? <Link key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
+      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode> : null],
       ["Cadastrado em", formatarData(c.criadoEm)],
       ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />
@@ -355,16 +356,16 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     {l.equipamentos.map((e) => (
                       <li key={e.id} className="py-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                         <Thermometer className="w-3.5 h-3.5 text-ink-subtle self-center" aria-hidden />
-                        <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
+                        <LinkSePode href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</LinkSePode>
                         <span className="text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
                       </li>
                     ))}
                   </ul>
                 )}
                 {l.equipamentos && l.total > l.equipamentos.length && (
-                  <Link href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
+                  <LinkSePode semAcesso={null} href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
                     Ver os {l.total} equipamentos deste local
-                  </Link>
+                  </LinkSePode>
                 )}
               </li>
             ))}

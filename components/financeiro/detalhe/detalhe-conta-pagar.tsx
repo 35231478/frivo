@@ -2,7 +2,6 @@
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
@@ -36,6 +35,7 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import type { DetalhePagar } from "@/lib/financeiro/conta-pagar-detalhe-server";
 import { ROTULOS_LANCAMENTO, movimentosDoPagar, quadroDeValores, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
@@ -161,9 +161,9 @@ function Documento({ d }: { d: DetalhePagar }) {
       {vinculos.length > 0 && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1" data-detalhe-origem={d.origem}>
           {vinculos.map((v) => (
-            <Link key={v.href} href={v.href} className="inline-flex items-center gap-1 font-semibold text-acento hover:underline" data-vinculo={v.href}>
+            <LinkSePode key={v.href} href={v.href} className="inline-flex items-center gap-1 font-semibold text-acento hover:underline" data-vinculo={v.href}>
               {v.icone} {v.rotulo}
-            </Link>
+            </LinkSePode>
           ))}
         </span>
       )}
@@ -279,7 +279,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
   const fornecedor = d.reembolso
-    ? <Link href={`/colaboradores/${d.reembolso.tecnico.id}/editar`} className="text-acento hover:underline" data-favorecido-colaborador={d.reembolso.tecnico.id}>{d.reembolso.tecnico.nome}</Link>
+    ? <LinkSePode href={`/colaboradores/${d.reembolso.tecnico.id}/editar`} className="text-acento hover:underline" data-favorecido-colaborador={d.reembolso.tecnico.id}>{d.reembolso.tecnico.nome}</LinkSePode>
     : <span data-fornecedor-conta>{d.fornecedor.nome}{d.fornecedor.documento && <span className="block text-xs">{formatarCpfCnpj(d.fornecedor.documento)}</span>}</span>;
 
   const quadro = useMemo(() => quadroDeValores({
@@ -480,7 +480,7 @@ function CamposDoFrivo({ d, onAlterada }: { d: DetalhePagar; onAlterada: () => v
           <PausarRepeticao regra={d.recorrencia} onFeito={onAlterada} />
         </Campo>
       )}
-      {d.projeto && <Campo rotulo="Obra"><Link href={`/projetos/${d.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{d.projeto.numero} — {d.projeto.titulo}</Link></Campo>}
+      {d.projeto && <Campo rotulo="Obra"><LinkSePode href={`/projetos/${d.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{d.projeto.numero} — {d.projeto.titulo}</LinkSePode></Campo>}
     </>
   );
 }
@@ -492,12 +492,12 @@ function Reembolso({ r, aberta }: { r: NonNullable<DetalhePagar["reembolso"]>; /
       <p className="text-sm text-ink flex flex-wrap items-center gap-1.5">
         <UserRound className="w-4 h-4 text-acento" aria-hidden />
         <strong className="font-semibold">Favorecido:</strong>
-        <Link href={`/colaboradores/${r.tecnico.id}/editar`} className="text-acento hover:underline">{r.tecnico.nome}</Link>
+        <LinkSePode href={`/colaboradores/${r.tecnico.id}/editar`} className="text-acento hover:underline">{r.tecnico.nome}</LinkSePode>
         <span className="text-ink-muted">· colaborador</span>
       </p>
       {r.tipo && (r.pendentes || !r.destino ? aberta && (
         <p className="text-sm rounded-lg bg-atencao-claro px-3 py-2 text-atencao-texto" data-dados-pendentes>
-          Dados de pagamento pendentes: cadastre o PIX ou a conta na <Link href={`/colaboradores/${r.tecnico.id}/editar?secao=pagamento`} className="underline font-medium">ficha do colaborador</Link>.
+          Dados de pagamento pendentes: cadastre o PIX ou a conta na <LinkSePode href={`/colaboradores/${r.tecnico.id}/editar?secao=pagamento`} className="underline font-medium">ficha do colaborador</LinkSePode>.
         </p>
       ) : (
         <p className="text-sm text-ink" data-destino-pagamento>Pagar para: {r.destino}</p>

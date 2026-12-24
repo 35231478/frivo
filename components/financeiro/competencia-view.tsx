@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
@@ -131,7 +132,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
     <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
-      extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
+      extra={l.origemFrivo && <LinkSePode prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</LinkSePode>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>

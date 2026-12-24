@@ -9,7 +9,6 @@
  */
 import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -30,6 +29,7 @@ import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -198,7 +198,7 @@ export function ListaPendencias({ pendencias, aoCompletar }: { pendencias: Pende
           <li key={i} className="text-sm text-atencao-texto">
             {p.texto}
             {clienteDaPendencia(p) && aoCompletar ? <> <CompletarCliente clienteId={clienteDaPendencia(p)!} aoSalvar={aoCompletar} className="underline font-semibold" /></>
-              : p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
+              : p.link && <> <LinkSePode semAcesso={null} href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</LinkSePode></>}
           </li>
         ))}
       </ul>

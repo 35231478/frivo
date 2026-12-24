@@ -20,6 +20,7 @@ import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import type { OrcamentoAEscolher } from "@/lib/garantia/orcamento-server";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 // No celular o selo quebra em duas linhas: numa só, passava por baixo dos botões do topo
 const SELO = "inline-flex items-center gap-1 text-[11px] leading-tight font-semibold px-2 py-0.5 rounded-lg sm:rounded-full sm:whitespace-nowrap [&>svg]:shrink-0";
@@ -159,7 +160,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
       )}
       {garantia.orcamentosACobrar.map((o) => (
         <p key={o.id} className="text-ink" data-garantia-orcamento={o.id}>
-          O orçamento {o.valor === null ? o.codigo : <><Link href={`/orcamentos/${o.id}?aba=cobranca`} className="font-semibold text-primary-600 hover:underline">{o.codigo}</Link> ({formatarMoeda(o.valor)})</>} continua para faturar.
+          O orçamento {o.valor === null ? o.codigo : <><LinkSePode href={`/orcamentos/${o.id}?aba=cobranca`} className="font-semibold text-primary-600 hover:underline">{o.codigo}</LinkSePode> ({formatarMoeda(o.valor)})</>} continua para faturar.
         </p>
       ))}
       {equipamentos.map((e, i) => (verOutras || (!verServico && i === 0)) && (

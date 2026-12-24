@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { redirect } from "next/navigation";
 import { ArrowRight, Building2 } from "lucide-react";
 import { pode, type Acao } from "@/lib/permissoes";
@@ -36,12 +36,12 @@ export default async function ContasFinanceirasPage() {
         podeVerDetalhe={p("financeiro", "fluxoCaixa")} preferencias={preferencias}
       />
       {/* As integrações ficam em Configurações, fora do perfil somente leitura (Contador) */}
-      {!u.somenteLeitura && <Link href={hrefSecaoConfig("banco-inter")} data-link-inter
+      {!u.somenteLeitura && <LinkSePode semAcesso={null} href={hrefSecaoConfig("banco-inter")} data-link-inter
         className="flex items-center gap-2 bg-white rounded-card border border-surface-border px-4 py-3 text-sm text-ink hover:bg-surface-alt transition-colors">
         <Building2 className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
         <span className="flex-1">Integrações bancárias</span>
         <ArrowRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-      </Link>}
+      </LinkSePode>}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const qtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
@@ -34,13 +35,13 @@ export function OrigemPedido({ pedido, className }: { pedido: Pick<PedidoTela, "
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-1", className)} data-origem-pedido={origem.tipo}>
       {origem.os ? (
-        <>OS <Link href={`/ordens/${origem.os.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.os.numero}</Link>
-          {origem.orcamento && <span className="text-ink-muted"> (orçamento <Link href={`/orcamentos/${origem.orcamento.id}`} className="font-mono hover:underline">{origem.orcamento.codigo}</Link>)</span>}
+        <>OS <LinkSePode href={`/ordens/${origem.os.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.os.numero}</LinkSePode>
+          {origem.orcamento && <span className="text-ink-muted"> (orçamento <LinkSePode href={`/orcamentos/${origem.orcamento.id}`} className="font-mono hover:underline">{origem.orcamento.codigo}</LinkSePode>)</span>}
         </>
       ) : origem.orcamento ? (
-        <>Orçamento <Link href={`/orcamentos/${origem.orcamento.id}`} className="font-mono font-semibold text-acento hover:underline">{origem.orcamento.codigo}</Link></>
+        <>Orçamento <LinkSePode href={`/orcamentos/${origem.orcamento.id}`} className="font-mono font-semibold text-acento hover:underline">{origem.orcamento.codigo}</LinkSePode></>
       ) : origem.obra ? (
-        <>Obra <Link href={`/projetos/${origem.obra.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.obra.numero}</Link></>
+        <>Obra <LinkSePode href={`/projetos/${origem.obra.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.obra.numero}</LinkSePode></>
       ) : (
         <>Avulso{pedido.motivo ? <span className="text-ink-muted"> — {pedido.motivo}</span> : null}</>
       )}

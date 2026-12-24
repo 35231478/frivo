@@ -23,6 +23,7 @@ import { EmailsInput } from "@/components/ui/emails-input";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -453,7 +454,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   <li key={i} className="flex flex-wrap items-baseline gap-x-2" data-pendencia={p.area}>
                     <span className="text-atrasado-texto">• {p.texto}</span>
                     {p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
-                      : p.link && <a href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></a>}
+                      : p.link && <LinkSePode semAcesso={null} href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></LinkSePode>}
                   </li>
                 ))}
               </ul>

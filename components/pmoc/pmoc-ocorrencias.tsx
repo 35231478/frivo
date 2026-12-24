@@ -27,6 +27,7 @@ import {
   type FiltroOcorrencias, type FiltroSituacao, type GravidadeOcorrencia, type OcorrenciaPmoc, type OrdemDaOcorrencia, type SituacaoOcorrencia,
 } from "@/lib/pmoc-ocorrencias";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const TOM_GRAVIDADE: Record<GravidadeOcorrencia, TomStatus> = { BAIXA: "previsto", MEDIA: "atencao", ALTA: "atrasado", CRITICA: "atrasado-solido" };
 const TOM_SITUACAO: Record<SituacaoOcorrencia, TomStatus> = { ABERTA: "atencao", EM_ANDAMENTO: "acento", RESOLVIDA: "ok" };
@@ -166,9 +167,9 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
                   {(o.orcamento || o.osCorretiva) && (
                     <p className="text-xs flex items-center gap-x-4 gap-y-1 flex-wrap" data-gerados>
                       {o.orcamento && (
-                        <Link href={`/orcamentos/${o.orcamento.id}`} className="text-primary-600 hover:underline" data-orcamento-gerado={o.orcamento.id}>
+                        <LinkSePode href={`/orcamentos/${o.orcamento.id}`} className="text-primary-600 hover:underline" data-orcamento-gerado={o.orcamento.id}>
                           Orçamento {o.orcamento.codigo} · {LABELS_STATUS_ORCAMENTO[o.orcamento.status] ?? o.orcamento.status}
-                        </Link>
+                        </LinkSePode>
                       )}
                       {o.osCorretiva && (
                         <Link href={`/ordens/${o.osCorretiva.id}`} className="text-primary-600 hover:underline" data-os-gerada={o.osCorretiva.id}>

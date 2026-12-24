@@ -32,6 +32,7 @@ import {
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -313,7 +314,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
           <dt className="text-ink-muted">Aberta</dt><dd className="text-ink">{dataHora(l.criadoEm)} ({dias(l.diasAberta)})</dd>
           <dt className="text-ink-muted">Com</dt><dd className="text-ink">{l.responsaveis.join(", ") || "Ninguém"}</dd>
           {l.os && <><dt className="text-ink-muted">OS de origem</dt><dd><Link href={`/ordens/${l.os.id}`} className="text-primary-600 hover:underline font-mono">{l.os.numero}</Link></dd></>}
-          {l.orcamento && <><dt className="text-ink-muted">Orçamento</dt><dd><Link href={`/orcamentos/${l.orcamento.id}`} className="text-primary-600 hover:underline font-mono">{l.orcamento.codigo}</Link></dd></>}
+          {l.orcamento && <><dt className="text-ink-muted">Orçamento</dt><dd><LinkSePode href={`/orcamentos/${l.orcamento.id}`} className="text-primary-600 hover:underline font-mono">{l.orcamento.codigo}</LinkSePode></dd></>}
           {l.corretiva && <><dt className="text-ink-muted">Corretiva</dt><dd><Link href={`/ordens/${l.corretiva.id}`} className="text-primary-600 hover:underline font-mono">{l.corretiva.numero}</Link></dd></>}
           {l.dispensaMotivo && <><dt className="text-ink-muted">Dispensada</dt><dd className="text-ink break-words">{l.dispensaMotivo}</dd></>}
         </dl>
@@ -528,7 +529,7 @@ function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; a
           {grupos.map((g) => (
             <li key={`${g[0].clienteId}:${g[0].unidadeId}`} className="flex items-center justify-between gap-3 py-2">
               <span className="text-sm text-ink min-w-0 break-words">{[g[0].cliente, g[0].unidade].filter(Boolean).join(" · ")} <span className="text-ink-muted">({g.length})</span></span>
-              <Link href={`/orcamentos/novo?ocorrencias=${g.map((l) => l.id).join(",")}`} target="_blank" className={cn(LINK_BOTAO, "shrink-0")}><FilePlus2 className="w-4 h-4" /> Orçamento</Link>
+              <LinkSePode semAcesso={null} href={`/orcamentos/novo?ocorrencias=${g.map((l) => l.id).join(",")}`} target="_blank" className={cn(LINK_BOTAO, "shrink-0")}><FilePlus2 className="w-4 h-4" /> Orçamento</LinkSePode>
             </li>
           ))}
         </ul>

@@ -34,6 +34,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
 import { Button } from "@/components/ui/button";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 interface ContratoView {
   id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
@@ -286,7 +287,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                 ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atencao-claro text-atencao-texto whitespace-nowrap">Vencendo</span>
                 : <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap", COR_STATUS[ct.status])}>{LABELS_STATUS[ct.status] ?? ct.status}</span>,
               proximaOs: ct.proximaOs
-                ? <Link prefetch={false} href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
+                ? <LinkSePode prefetch={false} href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</LinkSePode>
                 : <span className="text-xs text-ink-subtle">—</span>,
               acoes: (
                 <span className="inline-flex items-center justify-end gap-1.5">

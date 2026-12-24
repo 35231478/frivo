@@ -6,7 +6,6 @@
  * Só homologação (sandbox do PlugNotas).
  */
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -19,6 +18,7 @@ import type { PropostaDevolucao } from "@/lib/nfe/devolucao-nfe-server";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { totalDaConta } from "@/lib/arredondar";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 const lerQtd = (t: string) => (t.trim() === "" ? 0 : numeroDigitado(t) ?? NaN);
@@ -87,7 +87,7 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
           <>
             {dados.pendencias.length > 0 && (
               <ul className="rounded-lg bg-atencao-claro text-atencao-texto text-sm px-3 py-2 space-y-1" data-pendencias-devolucao>
-                {dados.pendencias.map((p, i) => <li key={i}>{p.texto}{p.link && <> <Link href={p.link} className="font-semibold underline">{p.rotuloLink ?? "Abrir"}</Link></>}</li>)}
+                {dados.pendencias.map((p, i) => <li key={i}>{p.texto}{p.link && <> <LinkSePode semAcesso={null} href={p.link} className="font-semibold underline">{p.rotuloLink ?? "Abrir"}</LinkSePode></>}</li>)}
               </ul>
             )}
             <p className="text-sm text-ink">{dados.nota.cliente}</p>
