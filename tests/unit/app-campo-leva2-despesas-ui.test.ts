@@ -134,7 +134,7 @@ async function abrirApp(endereco = "/tecnico", config = CONFIG_APP_PADRAO) {
 }
 const fechar = () => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; };
 const salvar = () => $<HTMLButtonElement>("[data-salvar-despesa]")!;
-/** Na OS, a despesa fica no menu "Mais ações" (⋯) do rodapé */
+/** Na OS, a despesa fica no menu "Mais opções" (⋯) do rodapé */
 /** Nova tela inicial (direção A): no Meu dia, a despesa fora de OS fica na gaveta do "+" acima da barra de baixo */
 const abrirMais = async () => {
   await esperarAte(() => !!$("[data-botao-mais]") || !!$("[data-gaveta-mais]"), "o +");

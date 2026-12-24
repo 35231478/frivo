@@ -17,7 +17,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId, "financeiro");
   if (semModulo) return semModulo;
-  if (!sessao.user.permissoes?.verBoletos) return NextResponse.json({ erro: "Sem permissão para ver boletos." }, { status: 403 });
+  if (!sessao.user.permissoes?.verBoletos) return NextResponse.json({ erro: "Sem permissão para ver boletos. Fale com a empresa." }, { status: 403 });
 
   const { id } = await params;
   const conta = await prisma.contaReceber.findFirst({

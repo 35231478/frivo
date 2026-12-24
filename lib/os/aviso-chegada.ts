@@ -43,7 +43,7 @@ export const CAUSA_AVISO: Record<CausaAvisoNaoSaiu, { texto: string; acao: strin
   CLIENTE_SEM_EMAIL: { texto: "O cliente não tem e-mail para avisos de OS.", acao: "Cadastrar o e-mail do cliente", onde: "cliente" },
   LOCAL_SEM_CONTATO: { texto: "Nenhum contato recebe os avisos de OS deste local.", acao: "Escolher quem recebe", onde: "cliente" },
   EMPRESA_SEM_EMAIL: { texto: "O e-mail da empresa não está configurado.", acao: "Configurar o e-mail da empresa", onde: "email" },
-  FALHA_ENVIO: { texto: "O envio do e-mail falhou.", acao: "Conferir o e-mail da empresa", onde: "email" },
+  FALHA_ENVIO: { texto: "O e-mail não saiu. Tente de novo.", acao: "Conferir o e-mail da empresa", onde: "email" },
 };
 
 /** Um aviso que não saiu, como a OS mostra */

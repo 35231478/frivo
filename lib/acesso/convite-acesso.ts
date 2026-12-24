@@ -97,7 +97,7 @@ export async function criarConvite(p: {
       tipo: "CONVITE_USUARIO", para: p.usuario.email,
       variaveis: { usuario_nome: p.usuario.nome, link_definir_senha: link, validade_convite: `${VALIDADE_CONVITE_HORAS} horas` },
       referenciaId: p.usuario.id, referenciaTipo: "USUARIO",
-    }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Erro no envio." }));
+    }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Não foi possível enviar. Tente de novo." }));
     emailEnviado = r.ok;
     if (r.ok) await prisma.conviteAcesso.update({ where: { id: convite.id }, data: { emailEnviado: true } });
     else erroEmail = "erro" in r && r.erro ? r.erro : "E-mail não enviado.";

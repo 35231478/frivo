@@ -97,7 +97,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   // O dia e a hora: os pedidos, ou os que a visita já tem
   const atual = ativ.dataAgendada ? partesBR(ativ.dataAgendada) : null;
   const dia = p.dia ? lerDia(p.dia) : ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null;
-  if (!dia) return falha(p.dia ? 400 : 422, p.dia ? "Data inválida." : MSG_SEM_AGENDAMENTO);
+  if (!dia) return falha(p.dia ? 400 : 422, p.dia ? "Data inválida. Confira o dia, o mês e o ano." : MSG_SEM_AGENDAMENTO);
   let hh: number; let mm: number;
   // Só vale enquanto a visita está sem hora: se alguém marcou a hora nesse meio tempo, a hora marcada fica
   const semHora = !!p.manterSemHora && !p.hora && ativ.semHorario && !!atual;

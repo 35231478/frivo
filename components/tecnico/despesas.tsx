@@ -34,7 +34,7 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
-export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
+export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais opções › Lançar despesa desta OS.";
 /** g4-16: com "exige OS", Minhas despesas não tem o "Lançar despesa" (sem OS não lança): diz onde lançar */
 export const MSG_LANCE_PELA_OS = "Lance a despesa pela OS.";
 
@@ -78,7 +78,7 @@ export function despesasDoAparelho(fila: OperacaoFila[], servidor: DespesaTela[]
       id: null, clientId: d.clientId, categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, meio: meioGravado(d.pagamento, d.meio), descricao: d.descricao ?? null,
       litros: d.litros, veiculoId: d.veiculoId,
       osNumero: null, situacao: "PENDENTE" as const, motivoRecusa: null, pendente: true, fotoLocal: d.foto, atividadeFila: o.atividadeId,
-      ...(o.estado === "erro" && { erroEnvio: o.erro ?? "Recusada pelo servidor." }),
+      ...(o.estado === "erro" && { erroEnvio: o.erro ?? "O escritório não recebeu. Tente de novo." }),
     }];
   });
 }
@@ -94,8 +94,8 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
     if (o.tipo !== "despesaEditar" && o.tipo !== "despesaExcluir" && o.tipo !== "despesaReenviar") continue;
     const alvo = o.dados.clientId;
     if (o.estado === "erro") {
-      const erro = o.tipo === "despesaReenviar" ? `Reenvio não enviado: ${o.erro ?? "recusado pelo servidor."}`
-        : `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "recusada pelo servidor."}`;
+      const erro = o.tipo === "despesaReenviar" ? `Reenvio não enviado: ${o.erro ?? "envie de novo."}`
+        : `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "envie de novo."}`;
       lista = lista.map((d) => (d.clientId === alvo ? { ...d, erroCorrecao: erro } : d));
       continue;
     }
@@ -349,7 +349,7 @@ export function podeLancarDespesa(config: Pick<ConfigApp, "lancarDespesas" | "po
   return comOs || !config.politicaDespesas.exigeOs;
 }
 
-export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void }) {
+export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais opções" da OS: o menu fecha junto */ aoFechar?: () => void }) {
   const { config, usuario } = useTecnico();
   const [aberto, setAberto] = useState(false);
   if (!podeLancarDespesa(config, usuario, !!atividadeId)) return null;

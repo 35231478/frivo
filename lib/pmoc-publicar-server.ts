@@ -27,8 +27,8 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
     d.artId ? prisma.art.findFirst({ where: { id: d.artId, empresaId, clienteId: contrato.clienteId }, select: { id: true, numero: true } }) : null,
     d.responsavelTecnicoId ? prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true, nome: true, crea: true } }) : null,
   ]);
-  if (d.artId && !art) throw new ErroPublicar("ART não encontrada neste cliente.", 404, "artId");
-  if (d.responsavelTecnicoId && !rt) throw new ErroPublicar("Responsável técnico não encontrado.", 404, "responsavelTecnicoId");
+  if (d.artId && !art) throw new ErroPublicar("ART não encontrada neste cliente. Atualize a página.", 404, "artId");
+  if (d.responsavelTecnicoId && !rt) throw new ErroPublicar("Responsável técnico não encontrado. Atualize a página.", 404, "responsavelTecnicoId");
 
   return prisma.$transaction(async (tx) => {
     const doContrato = await rtEArtDoContrato(empresaId, contratoId);

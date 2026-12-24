@@ -275,7 +275,7 @@ export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: DocsDaAdmissao
   if (etapa === "BANCO") {
     // Conta OU PIX: quem recebe por PIX não precisa digitar agência e conta
     const temConta = !vazio(f.banco) && !vazio(f.agencia) && !vazio(f.conta);
-    if (!temConta && vazio(f.pixChave)) falta.push("Banco, agência e conta — ou a chave PIX");
+    if (!temConta && vazio(f.pixChave)) falta.push("Banco, agência e conta, ou a chave PIX");
   }
   if (etapa === "DEPENDENTES") {
     f.dependentes.forEach((d, i) => {

@@ -91,7 +91,7 @@ export function FormAplicarFiscalMassa({ valor: f, onChange }: { valor: FormApli
             <select value={f.issRetido} onChange={(e) => muda("issRetido", e.target.value as FormAplicarFiscal["issRetido"])} className={SELECT}>
               <option value="">{NAO_ALTERAR}</option>
               <option value="false">Não</option>
-              <option value="true">Sim — o tomador retém e recolhe o ISS</option>
+              <option value="true">Sim: o tomador retém e recolhe o ISS</option>
             </select>
           </FormField>
         </div>

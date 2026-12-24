@@ -287,7 +287,7 @@ describe("C1 — o plano no portal", () => {
     expect(txt($("[data-art-sem-arquivo]"))).toBe("Arquivo da ART não anexado ao plano. Peça a cópia à empresa responsável.");
     expect(txt($("[data-laudos-portal]"))).toContain("Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.");
     document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [] }));
-    expect(txt($("[data-pmoc-vazio]"))).toBe("Nenhum plano de manutenção (PMOC) publicado para os seus locais.");
+    expect(txt($("[data-pmoc-vazio]"))).toBe("Nenhum plano de manutenção (PMOC) publicado para os locais deste acesso.");
   });
 });
 

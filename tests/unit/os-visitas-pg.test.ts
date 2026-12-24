@@ -240,7 +240,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect(await tenta({ tecnicoIds: ["t3"] })).toEqual([400, "Um ou mais técnicos são inválidos ou estão inativos."]);
     expect(await tenta({ tecnicoIds: ["tE2"] })).toEqual([400, "Um ou mais técnicos são inválidos ou estão inativos."]);
     expect(await tenta({ tecnicoIds: ["t4"] })).toEqual([400, "Sem competência neste tipo de OS: Elaine Paz."]);
-    expect(await tenta({ tecnicoIds: ["t1"], equipeId: "nao-existe" })).toEqual([400, "Equipe inválida ou inativa."]);
+    expect(await tenta({ tecnicoIds: ["t1"], equipeId: "nao-existe" })).toEqual([400, "Equipe inválida ou inativa. Escolha outra."]);
     expect(await tenta({ tecnicoIds: ["t1"], veiculoId: "vE2" })).toEqual([400, "Veículo inválido. Escolha outro."]);
     expect(await prisma.atividadeOs.count({ where: { ordemServicoId: osId } })).toBe(1);
     expect(await prisma.osPlanoVisitas.count()).toBe(0);
@@ -411,7 +411,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect(vs.flatMap(lote).sort()).toEqual(faixa(1, 60));
     expect((await historico(osId)).at(-1)).toBe("Dia retirado das visitas | 16/11/2026: os equipamentos foram para as outras 3 visitas.");
     // recusas com mensagem
-    expect((await chamar("POST", osId, { acao: "INCLUIR_DIA", dia: "2026-11-17" })).json.erro).toBe("Já existe uma visita pendente nesse dia.");
+    expect((await chamar("POST", osId, { acao: "INCLUIR_DIA", dia: "2026-11-17" })).json.erro).toBe("Já existe uma visita pendente nesse dia. Escolha outro dia.");
     expect((await chamar("POST", osId, { acao: "MOVER_VISITA", visitaId: vs[0].id, dia: "2026-11-10" })).json.erro).toBe("Esse dia já passou.");
     expect(await chamar("POST", osId, { acao: "TIRAR_DIA", visitaId: "nao-existe" })).toMatchObject({ status: 400 });
   });
@@ -454,7 +454,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
 
   it("quando não dá para planejar: OS cancelada, sem atividade com 2 equipamentos, ajuste sem plano → 409 com a mensagem", async () => {
     const cancelada = await novaOs({ os: { status: "CANCELADA" } });
-    expect(await chamar("POST", cancelada.osId, P25)).toMatchObject({ status: 409, json: { erro: "OS cancelada: visitas não podem ser planejadas." } });
+    expect(await chamar("POST", cancelada.osId, P25)).toMatchObject({ status: 409, json: { erro: "OS cancelada: reabra a OS para planejar visitas." } });
     const pequena = await novaOs({ equipamentos: ["q001"] });
     const semOrigem = "Para planejar visitas, a OS precisa de uma atividade agendada, ainda não iniciada, com 2 equipamentos ou mais.";
     expect((await chamar("GET", pequena.osId)).json).toMatchObject({ bloqueio: semOrigem, origem: null });

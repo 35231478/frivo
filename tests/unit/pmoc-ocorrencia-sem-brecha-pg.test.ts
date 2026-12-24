@@ -113,7 +113,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrência sem brecha (PostgreSQL real)", ()
   });
 
   describe("a OS sem equipamento", () => {
-    it("vira a ocorrência do local no plano vigente (Geral da unidade), com o problema e a gravidade da prioridade", async () => {
+    it("vira a ocorrência do local no plano vigente (Geral do local), com o problema e a gravidade da prioridade", async () => {
       const osId = await novaOs("Cliente relata cheiro de queimado no corredor", []);
       const [o] = await ocorrencias({ ordemServicoId: osId });
       expect(o).toMatchObject({ pmocId: "p1", equipamentoId: null, origem: "OS", descricao: "Cliente relata cheiro de queimado no corredor", gravidade: "ALTA", situacao: "ABERTA", vistaEm: null, ativo: true });
@@ -121,11 +121,11 @@ describe.skipIf(!URL_PG)("PMOC — ocorrência sem brecha (PostgreSQL real)", ()
       // Rodar de novo não duplica
       await auto.sincronizarOcorrenciasDaOs(osId, "e1");
       expect(await ocorrencias({ ordemServicoId: osId })).toHaveLength(1);
-      // E entra no documento do plano como "Geral da unidade"
+      // E entra no documento do plano como "Geral do local"
       const { carregarDocumento } = await import("@/lib/pmoc-documento-server");
       const { montarDocumento } = await import("@/lib/pmoc-documento");
       const doc = montarDocumento((await carregarDocumento({ id: "p1", empresaId: "e1" }))!.dados);
-      expect(doc.ocorrencias).toEqual([expect.objectContaining({ equipamento: "Geral da unidade", descricao: "Cliente relata cheiro de queimado no corredor", gravidade: "Alta" })]);
+      expect(doc.ocorrencias).toEqual([expect.objectContaining({ equipamento: "Geral do local", descricao: "Cliente relata cheiro de queimado no corredor", gravidade: "Alta" })]);
     });
 
     it("a situação segue a OS (concluída: resolvida; cancelada: sai)", async () => {
@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrência sem brecha (PostgreSQL real)", ()
       await prisma.ordemServico.create({ data: { id: "osAntiga", numero: "OS-991", empresaId: "e1", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Chamado antigo sem equipamento", criadoEm: dia(diasDeHoje(-10)) } });
       const p = await chamar("pmocs/[id]/ocorrencias/periodo", "GET", { id: "p1" });
       expect(p.status).toBe(200);
-      expect(p.json.itens.filter((i: any) => i.os?.id === "osAntiga")).toEqual([expect.objectContaining({ equipamento: "Geral da unidade", origem: "OS", chave: "O:osAntiga:local" })]);
+      expect(p.json.itens.filter((i: any) => i.os?.id === "osAntiga")).toEqual([expect.objectContaining({ equipamento: "Geral do local", origem: "OS", chave: "O:osAntiga:local" })]);
       expect((await chamar("pmocs/[id]/ocorrencias/periodo", "POST", { id: "p1" })).status).toBe(200);
       expect(await ocorrencias({ ordemServicoId: "osAntiga" })).toEqual([expect.objectContaining({ equipamentoId: null, pmocId: "p1" })]);
       await chamar("pmocs/[id]/ocorrencias/periodo", "POST", { id: "p1" });

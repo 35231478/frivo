@@ -392,7 +392,7 @@ describe("Perfil › Localização (LGPD: o que a posição faz, dito na tela pr
       await esperarAte(() => !!$("[data-detalhes-localizacao]"), "detalhes");
     };
     await montar(LIGADO);
-    expect(texto($("[data-lgpd-chegada]"))).toBe("Chegada: a até 150 m do local de uma OS de hoje, o app pergunta pela chegada. A comparação fica no celular. Na primeira chegada a um local sem posição no cadastro, a posição do celular passa a ser a do local.");
+    expect(texto($("[data-lgpd-chegada]"))).toBe("A até 150 m do local de uma OS de hoje, o app pergunta pela chegada. A comparação fica no celular. Local sem posição no cadastro recebe a do celular na primeira chegada.");
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar({ ...LIGADO, raioChegadaM: 0 });
     expect($("[data-lgpd-chegada]")).toBeNull();

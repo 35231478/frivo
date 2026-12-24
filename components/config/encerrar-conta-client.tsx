@@ -140,7 +140,7 @@ function Confirmar({ empresa, prazoDias, confirmarCom, backups }: Props) {
       // A página inteira recarrega: a sessão agora é somente leitura
       if (r.ok) { window.location.reload(); return; }
       setConfirmacao("");
-      erros.erroDaApi(d, "Não foi possível encerrar a conta.");
+      erros.erroDaApi(d, "Não foi possível encerrar a conta. Tente de novo.");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     setEnviando(false);
   }

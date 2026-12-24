@@ -275,7 +275,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_HISTORICO[d.evento], criadoEm: registradoEm,
-      detalhes: `"${atividade.titulo}": ${jaAvisado ? `horário registrado; ${detalhe}` : status === "ENVIADO" ? `cliente avisado por e-mail (${para})` : `horário registrado; cliente não avisado — ${detalhe}`} ${DO_APP}`.slice(0, 1000),
+      detalhes: `"${atividade.titulo}": ${jaAvisado ? `horário registrado; ${detalhe}` : status === "ENVIADO" ? `cliente avisado por e-mail (${para})` : `horário registrado; cliente não avisado: ${detalhe}`} ${DO_APP}`.slice(0, 1000),
     },
   });
   // Leva campo (item 18): "Cheguei" longe do endereço da OS, confirmado no app — fica para o escritório conferir

@@ -28,7 +28,7 @@ test("contas a receber: o menu ⋮ da linha abre e oferece Informar recebimento"
     await page.goto(BASE + "/financeiro/contas-receber", { waitUntil: "load" });
     await page.waitForTimeout(2500);
     // O menu fecha em qualquer rolagem: rola até o botão antes de clicar (como faz quem usa o mouse)
-    const mais = page.locator("main tr").filter({ hasText: /Previsto|A receber|Atrasad/ }).first().getByRole("button", { name: "Mais ações" });
+    const mais = page.locator("main tr").filter({ hasText: /Previsto|A receber|Atrasad/ }).first().getByRole("button", { name: "Mais opções" });
     if (!(await mais.count())) return t.skip("nenhuma conta em aberto no mês corrente da demonstração");
     await mais.scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
@@ -72,7 +72,7 @@ test("QA-63: no celular, Informar recebimento mostra Confirmar e Cancelar sem ro
   try {
     await page.goto(BASE + "/financeiro/contas-receber", { waitUntil: "load" });
     await page.waitForTimeout(2500);
-    const mais = page.getByRole("button", { name: "Mais ações" }).filter({ visible: true });
+    const mais = page.getByRole("button", { name: "Mais opções" }).filter({ visible: true });
     let achou = false;
     for (let i = 0; i < Math.min(await mais.count(), 8) && !achou; i++) {
       await mais.nth(i).scrollIntoViewIfNeeded();

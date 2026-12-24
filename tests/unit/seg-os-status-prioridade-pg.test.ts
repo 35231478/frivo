@@ -2,7 +2,7 @@
  * SEG-21 (varredura de segurança 18/12) — o PUT da OS não validava status e prioridade.
  *
  * Antes: `PUT /api/ordens/<id>` com `status: "X"` (ou uma prioridade fora da lista, ou um corpo que não é objeto)
- * chegava ao Prisma e a rota respondia 500. Agora: 400 no campo ("Status inválido." / "Prioridade inválida."),
+ * chegava ao Prisma e a rota respondia 500. Agora: 400 no campo ("Situação inválida. Escolha outra." / "Prioridade inválida. Escolha outra."),
  * nada muda na OS, e os valores da lista continuam funcionando.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run tests/unit/seg-os-status-prioridade-pg
  */
@@ -53,7 +53,7 @@ describe.skipIf(!URL_PG)("SEG-21: status e prioridade da OS conferidos (PostgreS
   it("status fora da lista: 400 no campo, a OS não muda", async () => {
     for (const status of ["X", "concluida", 3, null]) {
       const r = await editar(JSON.stringify({ status }));
-      expect([r.status, r.json?.campos?.status]).toEqual([400, "Status inválido."]);
+      expect([r.status, r.json?.campos?.status]).toEqual([400, "Situação inválida. Escolha outra."]);
     }
     expect(await os()).toEqual({ status: "ABERTA", prioridade: "NORMAL" });
   });
@@ -61,7 +61,7 @@ describe.skipIf(!URL_PG)("SEG-21: status e prioridade da OS conferidos (PostgreS
   it("prioridade fora da lista: 400 no campo, a OS não muda", async () => {
     for (const prioridade of ["MAXIMA", "", null]) {
       const r = await editar(JSON.stringify({ prioridade }));
-      expect([r.status, r.json?.campos?.prioridade]).toEqual([400, "Prioridade inválida."]);
+      expect([r.status, r.json?.campos?.prioridade]).toEqual([400, "Prioridade inválida. Escolha outra."]);
     }
     expect(await os()).toEqual({ status: "ABERTA", prioridade: "NORMAL" });
   });

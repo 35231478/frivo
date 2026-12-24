@@ -380,7 +380,7 @@ export const NOTA_SEM_REGISTRO =
  * conversa sobre o número. Sem jargão: quem lê o relatório não precisa saber o que é "SLA".
  */
 export const NOTA_CAUSA_CLIENTE =
-  "Os prazos com causa do cliente — falta de acesso ao local, ausência do responsável ou pendência dele — ficam fora do percentual, como prevê o contrato. Eles continuam listados, com o motivo à vista: nada é escondido, apenas não é cobrado de quem não causou.";
+  "Os prazos com causa do cliente (sem acesso ao local, ausência do responsável ou pendência dele) ficam fora do percentual, como prevê o contrato. Eles continuam listados, com o motivo.";
 
 /** "12 de 13 prazos cumpridos" · "nenhum prazo medido" */
 export function textoMedidos(c: Contagem): string {

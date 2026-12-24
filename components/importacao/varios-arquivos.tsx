@@ -39,7 +39,7 @@ async function pedir(url: string, arquivo: File, etapa?: "previa" | "confirmar")
   try {
     const r = await fetch(url, { method: "POST", body: fd });
     const d = await r.json().catch(() => ({}));
-    return { ok: r.ok, d, erro: r.ok ? "" : (d.erro as string) ?? "Não foi possível ler a planilha." };
+    return { ok: r.ok, d, erro: r.ok ? "" : (d.erro as string) ?? "Não foi possível ler a planilha. Confira o arquivo." };
   } catch { return { ok: false, d: {} as any, erro: "Sem conexão. Tente de novo." }; }
 }
 
@@ -70,7 +70,7 @@ export function VariosArquivos({ liberados, onImportado }: { liberados: Assunto[
     mudar(id, { estado: "conferindo", texto: undefined });
     const { ok, d, erro } = await pedir(`/api/importacao/${i.assunto}`, i.arquivo, "previa");
     const r = d.analise?.resumo as Resumo | undefined;
-    if (!ok || !r) { mudar(id, { estado: "olhar", resumo: undefined, texto: d.ligar ? "Falta ligar uma coluna obrigatória." : erro }); return null; }
+    if (!ok || !r) { mudar(id, { estado: "olhar", resumo: undefined, texto: d.ligar ? "Falta ligar uma coluna obrigatória. Escolha a coluna em Conferir." : erro }); return null; }
     if (r.erros) { mudar(id, { estado: "olhar", resumo: r, texto: "Nenhuma linha entra enquanto houver erro." }); return null; }
     mudar(id, { estado: "pronta", resumo: r });
     return r;
@@ -99,7 +99,7 @@ export function VariosArquivos({ liberados, onImportado }: { liberados: Assunto[
     for (const n of novos) {
       const { ok, d, erro } = await pedir("/api/importacao/reconhecer", n.arquivo);
       if (!ok) mudar(n.id, { estado: "recusada", texto: erro });
-      else if (d.assunto && !liberados.includes(d.assunto)) mudar(n.id, { estado: "recusada", texto: `Sem permissão para importar ${nomeDoAssunto(d.assunto)}.` });
+      else if (d.assunto && !liberados.includes(d.assunto)) mudar(n.id, { estado: "recusada", texto: `Sem permissão para importar ${nomeDoAssunto(d.assunto)}. Fale com o administrador.` });
       else mudar(n.id, { assunto: d.assunto, linhas: d.linhas, estado: "espera" });
     }
     await conferirLivres();

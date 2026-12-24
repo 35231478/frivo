@@ -123,7 +123,7 @@ describe("tela de ARTs", () => {
 
   it("a renovação: abre com a configuração e grava a chave, os dias e o e-mail do escritório", async () => {
     await abrirTela();
-    // Renovação da ART fica no Mais ações
+    // Renovação da ART fica no Mais opções
     await clicar($("[data-mais-acoes]"));
     await clicar($("[data-config-art]"));
     await digitar($("[data-campo-aviso-dias]"), "45");

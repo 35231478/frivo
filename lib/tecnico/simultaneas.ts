@@ -20,7 +20,7 @@ import { unidadeGenerica } from "@/lib/tecnico/inicio-dia";
 export const MODOS_SIMULTANEAS = ["UMA", "MESMO_LOCAL", "LIVRE"] as const;
 export type ModoSimultaneas = (typeof MODOS_SIMULTANEAS)[number];
 export const SIMULTANEAS_PADRAO: ModoSimultaneas = "MESMO_LOCAL";
-export const modoSimultaneasSchema = z.enum(MODOS_SIMULTANEAS, { errorMap: () => ({ message: "Opção de OS simultâneas inválida." }) });
+export const modoSimultaneasSchema = z.enum(MODOS_SIMULTANEAS, { errorMap: () => ({ message: "Opção de OS simultâneas inválida. Escolha outra." }) });
 
 export const ROTULO_SIMULTANEAS: Record<ModoSimultaneas, string> = {
   UMA: "Uma OS por vez",

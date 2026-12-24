@@ -67,9 +67,9 @@ export interface DadosTopo {
 }
 
 /**
- * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
+ * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais opções,
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
- * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais ações) e o Compartilhar só compartilha.
+ * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais opções) e o Compartilhar só compartilha.
  */
 export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: {
   topo: DadosTopo;
@@ -177,7 +177,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   );
 }
 
-/** No celular, a resposta mais comum fica à vista; no computador continua em Mais ações */
+/** No celular, a resposta mais comum fica à vista; no computador continua em Mais opções */
 function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
@@ -202,15 +202,15 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   // A venda aberta fala de venda; o registro é o mesmo
   const venda = !!topo.venda;
   const podeReabrir = pode("orcamentos", "editar") && reabrir.tipo !== "nao";
-  const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
-  const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
+  const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos. Fale com o administrador." : null;
+  const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos. Fale com o administrador." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
   const trava = travaDaLinha(topo);
   const decidir = useDecidirDesconto(topo);
   const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda, trava);
   // Aprovado não reabre: o caminho é virar venda (que se edita) ou clonar
   const motivoLapis = topo.etapa === "APROVADO" && motivoEditar
-    ? (venda ? "Editar a venda aprovada pede Orçamentos › Editar e Aprovar." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
+    ? (venda ? "Sem permissão para editar a venda aprovada. Fale com o administrador." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar"), travaDesconto: trava });
   const [aprovando, setAprovando] = useState(false);
   // O cliente assina no aparelho do vendedor: o mesmo aceite do link, para quem envia o orçamento
@@ -281,15 +281,15 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         )}
         <CancelarOrcamento id={topo.id} codigo={topo.codigo} venda={venda} aprovado={topo.etapa === "APROVADO"} aberto={cancelando} onFechar={() => setCancelando(false)} onCancelado={() => router.refresh()} />
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
-        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
+        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais opções */}
         {resposta.aprovou && (
           <button type="button" onClick={() => setAprovando(true)} disabled={ocupado} data-registrar-aprovacao="topo"
             className={cn(BOTAO, "hidden lg:inline-flex text-primary-700 border-primary-200 hover:bg-primary-50")}>
             <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
           </button>
         )}
-        <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
-          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
+        <MenuAcoes rotulo="Mais opções" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
+          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais opções</span></>}>
           {(f) => (
             <>
               <ItensMenuDesconto desconto={topo.desconto ?? null} decidir={decidir} fechar={f} />
@@ -297,7 +297,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Abrir o link do cliente</ItemMenu>
               {/* Frente F, item 1: um orçamento novo com o conteúdo deste, para o mesmo cliente ou para outro cliente ou local */}
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
-                desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
+                desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}
                 dados={{ "data-clonar-orcamento": "" }}>{venda ? "Clonar venda" : "Clonar orçamento"}</ItemMenu>
               {(assina || resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
               {assina && (
@@ -311,7 +311,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               )}
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
-                motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
+                motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar. Fale com o administrador."}
                 onClick={() => { f(); setCancelando(true); }}>{venda ? "Cancelar venda" : "Cancelar orçamento"}</ItemMenu>
               <ItemExcluirRegistro fechar={f} tipo="orcamento" id={topo.id} nome={topo.codigo} voltarPara="/orcamentos" />
             </>

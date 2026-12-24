@@ -202,7 +202,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await tela({ contas: contas.map((c) => (["cr4", "cr5"].includes(c.id) ? { ...c, formaPagamento: "PIX" } : c.id === "cr1" ? { ...c, formaPagamento: "BOLETO" } : c)) });
     await marcar(["cr1", "cr4", "cr5"]);
     await abrirAcao("boletos");
-    expect(txt($("[data-resumo-lote] [data-por-pix] > p"))).toBe("1 das 2 é de cliente que paga por Pix. O boleto sai mesmo assim. Para deixar de fora, desmarcar na lista.");
+    expect(txt($("[data-resumo-lote] [data-por-pix] > p"))).toBe("1 das 2 é de cliente que paga por Pix. O boleto sai mesmo assim. Para deixar de fora, desmarque na lista.");
     expect(txt($("[data-por-pix] details p"))).toBe("CR-5");
     expect(txt($("[data-confirmar-lote]"))).toBe("Emitir boletos (2)");
     await clicar($("[data-confirmar-lote]"));

@@ -18,7 +18,7 @@ export const MOTIVO_REABRIR_MAX = 500;
 
 export const MSG_MOTIVO_CURTO = `Explique por que a OS está sendo reaberta (mínimo ${MOTIVO_REABRIR_MIN} caracteres).`;
 export const MSG_MOTIVO_LONGO = `Motivo com no máximo ${MOTIVO_REABRIR_MAX} caracteres.`;
-export const MSG_SEM_PERMISSAO_REABRIR = "Sem permissão para reabrir OS (Ordens de serviço › Reabrir OS).";
+export const MSG_SEM_PERMISSAO_REABRIR = "Sem permissão para reabrir OS (Ordens de serviço › Reabrir OS). Fale com o administrador.";
 export const MSG_NADA_CONCLUIDO = "Não há atividade concluída para reabrir nesta OS.";
 export const MSG_ATIVIDADE_NAO_CONCLUIDA = "Só a atividade concluída pode ser reabrida.";
 /** A troca de situação pela edição não tira mais a atividade de Concluída: o caminho é o Reabrir (pede o motivo) */

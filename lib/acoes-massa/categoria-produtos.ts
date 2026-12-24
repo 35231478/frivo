@@ -21,7 +21,7 @@ export function prepararDefinirCategoria(entrada: Record<string, unknown>): { ok
 
 export async function definirCategoriaProduto(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const atual = await prisma.produto.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { categoriaProdutoId: true } });
-  if (!atual) return falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+  if (!atual) return falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
   const nova = (ctx.dados?.categoriaProdutoId as string | null | undefined) ?? null;
   if ((atual.categoriaProdutoId ?? null) === nova) return ok("Já estava assim");
   const r = await editarCadastro(CADASTROS.produtos, {

@@ -392,7 +392,7 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
     expect(prod("pGas")).toMatchObject({ valorPadrao: 985.57, margemVenda: 30 });
     expect(prod("pCap")).toMatchObject({ valorPadrao: 38.9, margemVenda: null }); // sem preço na linha: nunca muda sozinho
     const h = await detalheNota(id);
-    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota — R$ 985,57 (margem de 30,0% sobre a venda).");
+    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota: R$ 985,57 (margem de 30,0% sobre a venda).");
   });
 
   it("por margem com conversão (1 UN = 11,35 kg): o preço sai do custo POR KG desta nota", async () => {
@@ -666,7 +666,7 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(h).toContain("Parcelas ajustadas aqui (a NF trazia outras).");
     expect(h).toContain(`value="${BOLETO_CAIXA.linha}"`);
     expect(h).toContain('data-situacao-preco="rascunho"');
-    expect(sp(texto(h))).toContain("Novo preço — vai para o produto ao confirmar e lançar");
+    expect(sp(texto(h))).toContain("Novo preço: vai para o produto ao confirmar e lançar");
   });
 
   it("resultado: categoria, centro, forma e contas com boleto (link para o detalhe); preço definido na nota no lugar do aviso de custo", async () => {
@@ -679,7 +679,7 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(sp(texto(h))).toContain("Categoria: Materiais e peças Centro de custo: Obra Shopping Norte Forma: Boleto");
     expect(h).toContain("data-conta-boleto");
     expect(h).toMatch(new RegExp(`href="/financeiro/contas-pagar/${contasDa(id)[0].id}"`));
-    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota — R$ 1.200,00 (preço fixo).");
+    expect(sp(texto(h))).toContain("Gás R410A 11,35 kg: preço de venda definido nesta nota: R$ 1.200,00 (preço fixo).");
     expect(h).not.toContain("data-avisos-custo");
   });
 });

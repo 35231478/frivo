@@ -170,7 +170,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const motivo = lerMotivo(await req.json().catch(() => ({})));
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await inativarVeiculo(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrado" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Registro não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }
 

@@ -279,4 +279,4 @@ export const MSG_SO_O_SEU = "Só quem lançou o material pode remover. Fale com 
 export const MSG_SOBRA_DEVOLVIDA = "A sobra deste material já voltou ao estoque: fale com o escritório.";
 export const MSG_MATERIAL_REMOVIDO = "Este material foi retirado da OS.";
 export const MSG_EQUIP_FORA = "Este equipamento não está nesta atividade.";
-export const MSG_PRODUTO_INVALIDO = "Produto não encontrado no catálogo.";
+export const MSG_PRODUTO_INVALIDO = "Produto não encontrado no catálogo. Atualize a tela.";

@@ -15,6 +15,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const semPermissao = m ? await recusaPeloPortal(m.empresaId, m.projeto.clienteId) : null;
   if (semPermissao) return semPermissao;
   const parsed = recusaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   return tratarMedicao(async () => NextResponse.json(await recusarPeloLink(token, { ...parsed.data, ip: ipDaRequisicao(req.headers) })));
 }

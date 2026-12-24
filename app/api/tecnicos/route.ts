@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala });
   // Veículo padrão (opcional) precisa ser da mesma empresa
   if (veiculoId && !(await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true } })))
-    return erroNoCampo("veiculoId", "Veículo inválido.");
+    return erroNoCampo("veiculoId", "Veículo inválido. Escolha outro.");
   // Cargo, perfil de acesso e competências (tipos de OS) precisam ser da mesma empresa
   try {
     await Promise.all([

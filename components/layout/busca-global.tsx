@@ -149,7 +149,7 @@ export function BuscaGlobal() {
             {termo.length < MIN_LETRAS_BUSCA ? (
               <p className="px-4 py-3 text-ink-muted" data-busca-global-aviso>Digite ao menos {MIN_LETRAS_BUSCA} letras.</p>
             ) : erro ? (
-              <ErroAoCarregar compacto mensagem="Não foi possível pesquisar." onTentar={() => setTentativa((n) => n + 1)} data-busca-global-erro />
+              <ErroAoCarregar compacto mensagem="Não foi possível pesquisar. Tente de novo." onTentar={() => setTentativa((n) => n + 1)} data-busca-global-erro />
             ) : grupos === null ? (
               <p className="px-4 py-3 text-ink-muted" data-busca-global-buscando>Buscando...</p>
             ) : grupos.length === 0 ? (

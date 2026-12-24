@@ -24,7 +24,7 @@ export const MOTIVO_DEVOLVIDO = "O e-mail voltou: o endereço não existe ou rec
 /** Com mais de um endereço no envio, o provedor não diz qual deles voltou */
 export function detalheDevolvida(para: string): string {
   const varios = para.includes(",");
-  return `E-mail para ${para}. ${varios ? "Pelo menos um dos endereços não existe ou recusou a mensagem" : "O endereço não existe ou recusou a mensagem"}. Conferir o e-mail de cobrança no cadastro do cliente.`;
+  return `E-mail para ${para}. ${varios ? "Pelo menos um dos endereços não existe ou recusou a mensagem" : "O endereço não existe ou recusou a mensagem"}. Confira o e-mail de cobrança no cadastro do cliente.`;
 }
 
 /**

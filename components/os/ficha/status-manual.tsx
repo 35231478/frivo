@@ -77,7 +77,7 @@ export function PainelAjusteStatus({ os, manual, onAtualizado, onFechar }: { os:
     if (!d) return;
     onAtualizado(d);
     onFechar();
-    toast(d.statusManual ? "Status ajustado manualmente — o automático fica pausado nesta OS." : "É o que os fatos dizem: a OS segue no automático.", "info");
+    toast(d.statusManual ? "Status ajustado manualmente. O automático fica pausado nesta OS." : "É o que os fatos dizem: a OS segue no automático.", "info");
     router.refresh();
   }
   async function voltarAuto() {

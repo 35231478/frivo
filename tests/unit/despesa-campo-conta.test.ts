@@ -60,8 +60,8 @@ describe("o meio, o seletor e os textos", () => {
       .toBe("Despesa de campo de Ana Lima em 10/12/2026, na OS 1234, paga com cartão da empresa. Gerada na aprovação; a despesa e esta conta são o mesmo registro.");
   });
   it("a prévia: cartão entra na fatura; caixa e banco, direto; sem conta, pede a conta", () => {
-    expect(previaDespesaEmpresa(cartao, "2026-12-10")).toBe("Nasce a conta a pagar já paga no cartão Visa final 1234, em 10/12/2026: entra na fatura do cartão, com o comprovante.");
-    expect(previaDespesaEmpresa(caixa, "2026-12-10")).toBe("Nasce a conta a pagar já paga em Caixa da loja, em 10/12/2026, com o comprovante.");
+    expect(previaDespesaEmpresa(cartao, "2026-12-10")).toBe("A conta a pagar é criada como paga no cartão Visa final 1234, em 10/12/2026: entra na fatura do cartão, com o comprovante.");
+    expect(previaDespesaEmpresa(caixa, "2026-12-10")).toBe("A conta a pagar é criada como paga em Caixa da loja, em 10/12/2026, com o comprovante.");
     expect(previaDespesaEmpresa(null, "2026-12-10")).toBe("Escolha a conta ou o cartão que pagou.");
   });
 });

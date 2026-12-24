@@ -63,7 +63,7 @@ export function BibliotecaFormularios<F extends Copia>({ aberto, onFechar, ativo
     setImportando(m.id);
     try {
       const r = await fetch("/api/formularios/biblioteca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modelo: m.id }) });
-      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível importar o formulário."), "erro"); return; }
+      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível importar o formulário. Tente de novo."), "erro"); return; }
       onImportado(await r.json());
       toast("Formulário importado. Defina os vínculos para ele aparecer na OS.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setImportando(null); }

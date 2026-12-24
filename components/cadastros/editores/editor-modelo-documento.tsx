@@ -212,7 +212,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
               {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
             </Select>
           </FormField>
-          <FormField label="Validade (dias)" name="validadeDias" dica="A partir da entrega. Em branco, o documento não vence — e nenhum aviso nasce.">
+          <FormField label="Validade (dias)" name="validadeDias" dica="A partir da entrega. Em branco, o documento não vence e não gera aviso.">
             <Input value={validadeDias} onChange={(e) => setValidadeDias(e.target.value.replace(/\D/g, "").slice(0, 4))}
               inputMode="numeric" placeholder="Ex.: 180" data-campo-validade
               aria-describedby={undefined} maxLength={String(VALIDADE_DIAS_MAX).length} />
@@ -241,7 +241,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
             <span>
               Pede assinatura do colaborador
               <span className="block text-xs text-ink-subtle">
-                Sem assinatura, o papel já nasce guardado na ficha. Com ela, só entra depois de assinado.
+                Sem assinatura, o documento entra direto na ficha. Com ela, só depois de assinado.
               </span>
             </span>
           </label>

@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { id: anexoId, orcamento: { tokenPublico: token, status: { not: "CANCELADO" }, ...ONDE_DESCONTO_LIVRE } },
     select: { ...SELECT_ARQUIVO_ANEXO_ORCAMENTO, empresaId: true, orcamento: { select: SELECT_VALIDADE_ORCAMENTO } },
   });
-  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(anexo.orcamento)) return respostaLinkVencido();
   return respostaDoArquivo(anexo.empresaId, linhaDoAnexo(anexo), req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }

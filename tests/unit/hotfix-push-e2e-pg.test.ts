@@ -148,7 +148,7 @@ describe.skipIf(!URL_PG)("hotfix push + comentários — web-push de verdade, Po
     expect([p.headers["content-encoding"], p.headers.ttl, p.headers.urgency]).toEqual(["aes128gcm", "43200", "high"]);
     expect(decifrar(p)).toEqual({ titulo: "Notificações ligadas", corpo: "Teste ponta a ponta", url: "/", tag: "teste" });
     const envio = await prisma.pushEnvio.findFirst({ where: { chave: "e2e-1" } });
-    expect([envio.aparelhos, envio.falhas, envio.resultados]).toEqual([1, 0, [{ aparelho: "adm-cel", servico: "127.0.0.1:" + servico.porta, ok: true, status: 201, motivo: "Aceito pelo serviço de push." }]]);
+    expect([envio.aparelhos, envio.falhas, envio.resultados]).toEqual([1, 0, [{ aparelho: "adm-cel", servico: "127.0.0.1:" + servico.porta, ok: true, status: 201, motivo: "Notificação enviada." }]]);
     expect((await prisma.pushSubscription.findUnique({ where: { id: "adm-cel" } })).ultimoStatus).toBe(201);
   });
 
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("hotfix push + comentários — web-push de verdade, Po
     expect(await prisma.pushSubscription.findUnique({ where: { id: "adm-chave-velha" } })).toBeNull();
     expect(await prisma.pushSubscription.findUnique({ where: { id: "adm-expirado" } })).toBeNull();
     const instavel = await prisma.pushSubscription.findUnique({ where: { id: "adm-instavel" } });
-    expect([instavel.falhas, instavel.ultimoStatus, instavel.ultimoErro]).toEqual([1, 500, "Erro temporário no serviço de push (500). (internal)"]);
+    expect([instavel.falhas, instavel.ultimoStatus, instavel.ultimoErro]).toEqual([1, 500, "A notificação não saiu. Tente de novo em instantes. (internal)"]);
     await prisma.pushSubscription.deleteMany({ where: { id: "adm-instavel" } });
   });
 

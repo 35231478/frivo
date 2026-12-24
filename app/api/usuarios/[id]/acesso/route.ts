@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   // Perdeu o celular: o administrador desliga o 2FA da pessoa (a própria pessoa desliga em Meu perfil, com a senha)
   if (body?.acao === "zerar-2fa") {
-    if (!doisFatoresLigado(u)) return NextResponse.json({ erro: "A verificação em duas etapas desta pessoa já está desligada." }, { status: 409 });
+    if (!doisFatoresLigado(u)) return NextResponse.json({ erro: "A verificação em duas etapas já está desligada. Atualize a página." }, { status: 409 });
     await desativarDoisFatores(u.id, eu.id);
     await trilha("Zerou a verificação em duas etapas de", ["Verificação em duas etapas: Sim → Não"]);
     return resposta();

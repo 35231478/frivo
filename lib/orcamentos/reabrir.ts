@@ -24,6 +24,6 @@ export function validarNovaValidade(status: string, validadeEm: unknown, hoje: s
   if (status !== "RASCUNHO") return { status: 409, mensagem: "Só o rascunho muda a validade por aqui: use Reabrir." };
   if (typeof validadeEm !== "string" || !DIA.test(validadeEm) || Number.isNaN(Date.parse(`${validadeEm}T00:00:00Z`)))
     return { status: 400, mensagem: "Informe a nova validade." };
-  if (validadeEm < hoje) return { status: 400, mensagem: "A nova validade não pode ser antes de hoje." };
+  if (validadeEm < hoje) return { status: 400, mensagem: "A nova validade não pode ser antes de hoje. Informe hoje ou um dia depois." };
   return null;
 }

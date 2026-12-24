@@ -82,7 +82,7 @@ export function valorDe(v: unknown): number | null | "invalido" {
 }
 const valor = z.unknown().transform((v, ctx) => {
   const n = valorDe(v);
-  if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido." }); return z.NEVER; }
+  if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido. Confira o campo." }); return z.NEVER; }
   return n;
 });
 
@@ -96,8 +96,8 @@ export const licitacaoSchema = z.object({
   numero: textoObrigatorio(60, "Informe o número."),
   orgao: textoObrigatorio(200, "Informe o órgão."),
   objeto: textoObrigatorio(2000, "Informe o objeto."),
-  modalidade: opcaoDe(MODALIDADES, "Modalidade inválida."),
-  regulamento: opcaoDe(REGULAMENTOS, "Regulamento inválido."),
+  modalidade: opcaoDe(MODALIDADES, "Modalidade inválida. Escolha outra."),
+  regulamento: opcaoDe(REGULAMENTOS, "Regulamento inválido. Escolha outro."),
   portal: textoOpcional(120),
   linkEdital: textoOpcional(500).refine((v) => v == null || linkValido(v), "Link inválido. Use https://…"),
   valorEstimado: valor,
@@ -106,11 +106,11 @@ export const licitacaoSchema = z.object({
   sessaoEm: z.string().trim().optional().nullable().transform((v, ctx) => {
     if (!v) return null;
     const d = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? deLocalBR(v) : null;
-    if (!d) { ctx.addIssue({ code: "custom", message: "Data e hora inválidas." }); return z.NEVER; }
+    if (!d) { ctx.addIssue({ code: "custom", message: "Data e hora inválidas. Confira a data e a hora." }); return z.NEVER; }
     return d;
   }),
   /** Só ao cadastrar (depois, a etapa muda por "Mover") */
-  etapa: z.string().trim().optional().nullable().transform((v) => v || "TRIAGEM").refine((v) => ehAberta(v), "Etapa inválida."),
+  etapa: z.string().trim().optional().nullable().transform((v) => v || "TRIAGEM").refine((v) => ehAberta(v), "Etapa inválida. Escolha outra."),
   responsavelId: z.string().trim().optional().nullable().transform((v) => v || null),
   observacao: textoOpcional(1000),
 });
@@ -131,7 +131,7 @@ export const encerrarSchema = z.object({
   valorProposta: valor,
   valorVencedor: valor,
   vencedor: textoOpcional(200),
-  motivo: opcaoDe(MOTIVOS, "Motivo inválido."),
+  motivo: opcaoDe(MOTIVOS, "Motivo inválido. Escolha outro."),
   resultadoObs: textoOpcional(500),
 }).refine((d) => d.resultado !== "PERDIDA" || !!d.motivo, { path: ["motivo"], message: "Informe o motivo da perda." });
 export type EncerrarInput = z.infer<typeof encerrarSchema>;

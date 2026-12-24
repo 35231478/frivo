@@ -21,7 +21,7 @@ const atividadeSchema = z.object({
   tecnicoId: z.string().optional(),
   dataAgendada: z.string().optional(),
   /** Prazo próprio da atividade: dia "AAAA-MM-DD" (vazio = sem prazo) */
-  prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Prazo inválido.").optional().or(z.literal("")),
+  prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Prazo inválido. Confira o campo.").optional().or(z.literal("")),
   duracaoMin: z.number().optional(),
   observacao: z.string().optional(),
   status: z.string().optional(),

@@ -29,7 +29,7 @@ import { normalizarEmailLogin } from "@/lib/acesso/email-unico";
 export interface AtorDoPerfil { id: string; role?: string; permissoes: Permissoes }
 
 export const MSG_SEM_PERMISSAO_PERFIL = "Só quem gerencia Configurações troca o perfil de acesso.";
-export const MSG_PERFIL_ALEM_DO_SEU = "Não é possível atribuir um perfil com acessos além dos seus.";
+export const MSG_PERFIL_ALEM_DO_SEU = "O perfil escolhido tem mais acessos que o próprio usuário. Escolha outro ou fale com o administrador.";
 export const MSG_LOGIN_ALEM_DO_SEU = "O login deste colaborador tem acessos além dos seus: só um administrador pode alterá-lo.";
 export const MSG_PROPRIO_PERFIL = "Não é possível alterar o próprio perfil de acesso. Peça a outro administrador.";
 export const MSG_LOGIN_DO_PAINEL = "O e-mail é de um usuário do painel: o perfil dele é trocado em Configurações › Usuários.";

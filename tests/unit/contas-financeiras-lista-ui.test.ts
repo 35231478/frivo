@@ -237,7 +237,7 @@ describe("A lista de contas financeiras", () => {
   it("Editar e Excluir escritos na linha, como no Conta Azul, com o nome da conta no rótulo; o Editar abre a gaveta, não a página", async () => {
     await montar([ITAU, PRINCIPAL]);
     const acoes = celula("itau", "acoes")!;
-    expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau", "Mais ações de QA Conta Itau"]);
+    expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau", "Mais opções de QA Conta Itau"]);
     expect($$("a", acoes)).toHaveLength(0);
     expect(txt($("[data-editar-conta]", acoes))).toBe("Editar");
     expect(txt($("[data-excluir-conta]", acoes))).toBe("Excluir");

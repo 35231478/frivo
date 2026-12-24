@@ -146,7 +146,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(
 const $$ = (sel: string) => [...caixa.querySelectorAll(sel)] as HTMLElement[];
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 /**
- * "Concluir atividade": o botão principal do rodapé ou, com equipamento ainda por fazer, o item do menu "Mais ações"
+ * "Concluir atividade": o botão principal do rodapé ou, com equipamento ainda por fazer, o item do menu "Mais opções"
  * (A18: o ⋯ fica na barra fina do topo e a folha abre no body, fora da barra)
  */
 const concluirAtividade = async () => {
@@ -631,7 +631,7 @@ describe("acesso só de consulta (OS › Visualizar; varredura do app, 22/12)", 
     } finally { usuarioDoTeste = USUARIO; }
   });
 
-  it("OS em andamento: o 'Mais ações' não oferece Pausar (o servidor recusa e a pausa ficava em 'Não enviado' para sempre)", async () => {
+  it("OS em andamento: o 'Mais opções' não oferece Pausar (o servidor recusa e a pausa ficava em 'Não enviado' para sempre)", async () => {
     usuarioDoTeste = { ...USUARIO, podeGravar: false };
     try {
       ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
@@ -1124,7 +1124,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await esperarAte(() => !!$("[data-destino-concluir]"), "equipamento completo");
     await clicar($("[data-vista=equipamento] button"));
     await esperarAte(() => !!$("[data-vista=os]"), "na OS de novo");
-    await concluirAtividade(); // outro equipamento por fazer: o principal é "Próximo"; concluir fica no "Mais ações"
+    await concluirAtividade(); // outro equipamento por fazer: o principal é "Próximo"; concluir fica no "Mais opções"
     // Item 14 (D3): com o outro por fazer, o Concluir pelo menu confirma antes ("Falta 1"); seguir abre o Concluir
     expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("1");
     await clicar($("[data-seguir-para-concluir]"));
@@ -1678,7 +1678,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(barra.hasAttribute("data-rotulos")).toBe(true);
     const nome = (sel: string) => { const b = barra.querySelector(sel)!; return [b.getAttribute("aria-label"), texto(b.querySelector("[data-rotulo-barra]"))]; };
     expect(nome("[data-abrir-camera-rapida]")).toEqual(["Câmera rápida", "Câmera"]);
-    expect(nome("[data-mais-acoes]")).toEqual(["Mais ações", "Mais"]);
+    expect(nome("[data-mais-acoes]")).toEqual(["Mais opções", "Mais"]);
     expect(nome("[data-abrir-comentarios]")).toEqual(["Comentários", "Chat"]);
     // o rótulo é só para quem vê: o leitor de tela lê o aria-label (sem repetir)
     expect([...barra.querySelectorAll("[data-rotulo-barra]")].every((r) => r.getAttribute("aria-hidden") === "true")).toBe(true);

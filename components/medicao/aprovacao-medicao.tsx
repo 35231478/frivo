@@ -44,7 +44,7 @@ export function AprovacaoMedicao({ token, documento = "medicao", nomeSugerido }:
   async function confirmar() {
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe o nome completo.");
-    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
+    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido: confira os dígitos.");
     if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Assine no quadro para confirmar.");
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
 
@@ -58,7 +58,7 @@ export function AprovacaoMedicao({ token, documento = "medicao", nomeSugerido }:
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (foiRespondido(err)) { if (documento === "fatura") setAprovada(true); else mostrarResultado(); } // a resposta de antes se perdeu: a página mostra o que vale
-        setErro(err.erro ?? "Não foi possível registrar a aprovação.");
+        setErro(err.erro ?? "Não foi possível registrar a aprovação. Confira a internet e envie de novo.");
         return;
       }
       if (documento === "fatura") setAprovada(true);

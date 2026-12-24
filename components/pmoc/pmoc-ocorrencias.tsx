@@ -524,7 +524,7 @@ function FormularioOcorrencia({ pmocId, ocorrencia, equipamentos, ordens, aoFech
           <FormField label="Data" required>
             <InputData aria-label="Data da ocorrência" value={form.data} onChange={(iso) => set("data", iso)} />
           </FormField>
-          <FormField label="Equipamento" hint="Dos equipamentos AVAC deste plano. Sem equipamento, a ocorrência é geral da unidade.">
+          <FormField label="Equipamento" hint="Dos equipamentos AVAC deste plano. Sem equipamento, a ocorrência é geral do local.">
             <Select aria-label="Equipamento" value={form.equipamentoId} onChange={(e) => set("equipamentoId", e.target.value)} data-campo-equipamento>
               <option value="">{ROTULO_GERAL}</option>
               {opcoesEquipamento.map((e) => <option key={e.id} value={e.id}>{e.rotulo}</option>)}

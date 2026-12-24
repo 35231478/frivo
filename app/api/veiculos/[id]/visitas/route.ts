@@ -74,9 +74,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!e.u) return e.resposta;
   const { u, veiculo } = e;
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos." }, { status: 400 });
   const { para, ids, manutencao } = lido.data;
-  if (manutencao && !pode(u.permissoes, "veiculos", "gerenciar", u.role)) return NextResponse.json({ erro: "Sem permissão para mudar o status do veículo." }, { status: 403 });
+  if (manutencao && !pode(u.permissoes, "veiculos", "gerenciar", u.role)) return NextResponse.json({ erro: "Sem permissão para mudar o status do veículo. Fale com o administrador." }, { status: 403 });
   const novo = await prisma.veiculo.findFirst({ where: { id: para, empresaId: u.empresaId, status: "ATIVO", NOT: { id: veiculo.id } }, select: { id: true, placa: true } });
   if (!novo) return NextResponse.json({ erro: "Veículo inválido. Escolha outro." }, { status: 400 });
   const trocadas = await prisma.$transaction(async (tx) => {

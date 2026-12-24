@@ -10,7 +10,7 @@ import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const t = await carregarTermo({ token });
-  if (!t) return NextResponse.json({ erro: "Termo não encontrado." }, { status: 404 });
+  if (!t) return NextResponse.json({ erro: "Termo não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await termoVencidoNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("termo", token));
   return respostaPdfArquivo(await gerarPdfTermo(t), !new URL(req.url).searchParams.get("baixar"));
 }

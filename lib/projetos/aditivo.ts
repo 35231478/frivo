@@ -83,15 +83,15 @@ export const MSG_MOTIVO = "Informe o motivo.";
 export const MSG_TIPOS = "Marque o tipo do aditivo.";
 export const MSG_PRAZO = "Informe o novo prazo final.";
 export const MSG_PRAZO_IGUAL = "O novo prazo é igual ao prazo atual.";
-export const MSG_PRAZO_ANTES_INICIO = "O novo prazo não pode ser antes do início da obra.";
+export const MSG_PRAZO_ANTES_INICIO = "O novo prazo não pode ser antes do início da obra. Confira as datas.";
 export const MSG_SEM_ITENS = "Lance ao menos um item novo ou uma alteração de quantidade.";
 export const MSG_ITENS_SEM_TIPO = "Marque Escopo ou Valor para lançar itens.";
 export const MSG_DESCRICAO = "Informe a descrição.";
 export const MSG_QUANTIDADE = "Informe a quantidade.";
 export const MSG_DIFERENCA = "Informe o acréscimo ou a supressão.";
-export const MSG_PRECO = "Preço inválido.";
-export const MSG_CUSTO = "Custo inválido.";
-export const MSG_ITEM_REPETIDO = "O item já está neste aditivo.";
+export const MSG_PRECO = "Preço inválido. Confira o campo.";
+export const MSG_CUSTO = "Custo inválido. Confira o campo.";
+export const MSG_ITEM_REPETIDO = "O item já está neste aditivo. Escolha outro.";
 export const MSG_ITEM = "Escolha o item.";
 export const MSG_CAPITULO = "Informe o capítulo.";
 
@@ -115,7 +115,7 @@ const numeroOuVazio = <T extends number | null>(msg: string, vazio: T, min?: num
 });
 
 const linhaSchema = z.object({
-  tipo: z.enum(TIPOS_LINHA, { errorMap: () => ({ message: "Tipo de linha inválido." }) }),
+  tipo: z.enum(TIPOS_LINHA, { errorMap: () => ({ message: "Tipo de linha inválido. Escolha outro." }) }),
   itemId: texto(60),
   capitulo: texto(200),
   codigo: texto(40),
@@ -161,7 +161,7 @@ export type AditivoInput = z.infer<typeof aditivoSchema>;
 
 export const CANAIS_ENVIO_ADITIVO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalEnvioAditivo = (typeof CANAIS_ENVIO_ADITIVO)[number];
-export const enviarAditivoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_ADITIVO, { errorMap: () => ({ message: "Canal de envio inválido." }) }) });
+export const enviarAditivoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_ADITIVO, { errorMap: () => ({ message: "Canal de envio inválido. Atualize a página e tente de novo." }) }) });
 export const MSG_MOTIVO_CANCELAMENTO_ADITIVO = "Informe o motivo do cancelamento.";
 export const cancelarAditivoSchema = z.object({
   motivo: z.string({ required_error: MSG_MOTIVO_CANCELAMENTO_ADITIVO }).trim().min(3, MSG_MOTIVO_CANCELAMENTO_ADITIVO).max(500, "Até 500 caracteres."),

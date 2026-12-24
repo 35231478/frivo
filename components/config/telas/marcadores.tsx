@@ -11,7 +11,7 @@ export function TelaMarcadores() {
     <div data-tela-cadastro-lista>
       <CadastroPadrao
         entidade="os-marcadores" titulo="Marcadores"
-        ajuda="As etiquetas que marcam a OS (Dados da OS › Marcadores) e filtram a lista. Também pode ser criado na própria OS (Marcadores › Adicionar). Inativar tira o marcador das novas escolhas; as OS já marcadas seguem com ele. Excluir só quando nenhuma OS usa."
+        ajuda="Marcam a OS e filtram a lista. Inativo sai das novas escolhas e continua nas OS já marcadas. Só exclui o que nenhuma OS usa."
       />
     </div>
   );
@@ -23,7 +23,7 @@ export function TelaClassificacoes() {
     <div data-tela-cadastro-lista>
       <CadastroPadrao
         entidade="classificacoes-atividade" titulo="Classificações da atividade"
-        ajuda="O que a atividade é para a empresa (Dados da atividade › Classificação). Também pode ser criada na própria OS (+ Nova classificação). Inativar tira a classificação das novas escolhas; as atividades já classificadas seguem com ela. Excluir só quando nenhuma atividade usa."
+        ajuda="O que a atividade é para a empresa. Inativa sai das novas escolhas e continua nas atividades já classificadas. Só exclui a que nenhuma atividade usa."
       />
     </div>
   );

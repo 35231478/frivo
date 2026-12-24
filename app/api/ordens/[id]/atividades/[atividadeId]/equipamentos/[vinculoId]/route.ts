@@ -37,7 +37,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     where: { id: vinculoId, atividadeId, atividade: { ordemServicoId: id, empresaId: session.user!.empresaId } },
     select: { id: true, equipamentoId: true, atividade: { select: { status: true } } },
   });
-  if (!vinculo) return NextResponse.json({ erro: "Equipamento não encontrado na atividade" }, { status: 404 });
+  if (!vinculo) return NextResponse.json({ erro: "Equipamento não encontrado na atividade. Atualize a página." }, { status: 404 });
   if (STATUS_BLOQUEADOS.includes(vinculo.atividade.status)) return NextResponse.json({ erro: MSG_BLOQUEADA }, { status: 409 });
 
   const ctx = await carregarContexto(atorDaSessao(session), atividadeId, { osId: id, canal: "escritorio" });

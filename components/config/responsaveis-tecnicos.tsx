@@ -101,7 +101,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
       if (form.telefone.replace(/\D/g, "").length < 10) daTela.telefone = "Informe o telefone.";
     }
     if (!crea) daTela.numero = "Informe o número do registro.";
-    if (form.email.trim() && !RE_EMAIL.test(form.email.trim())) daTela.email = "E-mail inválido.";
+    if (form.email.trim() && !RE_EMAIL.test(form.email.trim())) daTela.email = "E-mail inválido: confira o endereço.";
     if (form.rnp && form.rnp.length !== RNP_DIGITOS) daTela.rnp = MSG_RNP;
     if (Object.keys(daTela).length) { setErros(daTela); return; }
 

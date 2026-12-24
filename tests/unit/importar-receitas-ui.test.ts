@@ -204,7 +204,7 @@ describe("tela: Importar receitas e despesas", () => {
     expect(($("[data-novo='pes:DESPESA|posto beta'] input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
     // Marcado sem o documento: diz o que falta e não deixa seguir
     await digitar(cliente.querySelector("[data-campo=documento-novo]") as HTMLInputElement, "123");
-    expect(txt($("[data-pendencia]"))).toBe("CNPJ ou CPF inválido.");
+    expect(txt($("[data-pendencia]"))).toBe("CNPJ ou CPF inválido: confira os dígitos.");
     expect(($("[data-acao=continuar]") as HTMLButtonElement).disabled).toBe(true);
     await digitar(cliente.querySelector("[data-campo=documento-novo]") as HTMLInputElement, "11.222.333/0001-81");
     await clicar($("[data-acao=continuar]"));

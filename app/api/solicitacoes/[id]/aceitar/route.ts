@@ -64,22 +64,22 @@ export async function POST(req: NextRequest, { params }: Params) {
   const [y, mo, di, h, mi] = d.dataHora.split(/[-T:]/).map(Number);
   // A data/hora escolhida é de Brasília (o servidor roda em UTC: antes gravava 3 h antes)
   const quando = instanteBR(y, mo - 1, di, h, mi);
-  if (Number.isNaN(quando.getTime())) return erroNoCampo("dataHora", "Data inválida.");
+  if (Number.isNaN(quando.getTime())) return erroNoCampo("dataHora", "Data inválida. Confira o dia, o mês e o ano.");
 
   // Tudo precisa ser do mesmo cliente/empresa
   const unidadeId = d.unidadeId || null;
   if (unidadeId && !(await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId: os.clienteId, empresaId }, select: { id: true } })))
-    return erroNoCampo("unidadeId", "Endereço inválido para este cliente.");
+    return erroNoCampo("unidadeId", "Endereço inválido para este cliente. Escolha outro.");
   const equipamentoId = d.equipamentoId || null;
   if (equipamentoId && !(await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId, unidade: { clienteId: os.clienteId } }, select: { id: true } })))
-    return erroNoCampo("equipamentoId", "Equipamento inválido para este cliente.");
+    return erroNoCampo("equipamentoId", "Equipamento inválido para este cliente. Escolha outro.");
   // Loja de Módulos: com Contratos desligado o contrato escolhido é ignorado (o chamado vira OS do mesmo jeito)
   const contratoId = (await temModulo(empresaId, "contratos")) ? d.contratoId || null : null;
   if (contratoId && !(await prisma.contrato.findFirst({ where: { id: contratoId, empresaId, clienteId: os.clienteId }, select: { id: true } })))
-    return erroNoCampo("contratoId", "Contrato inválido para este cliente.");
+    return erroNoCampo("contratoId", "Contrato inválido para este cliente. Escolha outro.");
   const tipoOsId = d.tipoOsId || null;
   if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId, ativo: true }, select: { id: true } })))
-    return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
+    return erroNoCampo("tipoOsId", "Tipo de OS inválido. Escolha outro.");
   // Quem executa é obrigatório (equipe OU colaboradores); veículo puxado da equipe/colaborador ou escolhido
   const corpo = parsed.data as any;
   const def = lerDefinicao(corpo);

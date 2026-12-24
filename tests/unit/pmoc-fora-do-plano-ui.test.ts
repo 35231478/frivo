@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Item 4 (PMOC 12/2026) na tela da OS, num DOM de verdade (o servidor é um substituto; as regras e o banco estão em
- * pmoc-ocorrencia-sem-brecha-pg): o aviso "Este equipamento não está no plano de manutenção — incluir?", o link para o
+ * pmoc-ocorrencia-sem-brecha-pg): o aviso "Este equipamento não está no plano de manutenção.", o link para o
  * plano vigente do local, o "Incluir no plano" (pede PMOC › Editar), a recusa da regra de um plano vigente por
  * equipamento à vista, e o aviso que some sem o módulo ou sem ver PMOC.
  */
@@ -74,7 +74,7 @@ async function abrir(permissoes: Permissoes = permissoesTotais(), desligados: st
 describe("OS num equipamento fora do plano vigente do local", () => {
   it("o aviso com a pergunta, cada equipamento, o link para o plano e o Incluir no plano", async () => {
     await abrir();
-    expect(texto($("[data-fora-do-plano]"))).toContain("Este equipamento não está no plano de manutenção — incluir?");
+    expect(texto($("[data-fora-do-plano]"))).toContain("Este equipamento não está no plano de manutenção.");
     expect($$("[data-fora-do-plano-equipamento]").map((li) => texto(li))).toEqual([
       expect.stringContaining("Split copa · plano vigente do local: PMOC 2027 — Sede"),
       expect.stringContaining("Split sala nova"),

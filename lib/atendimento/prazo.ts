@@ -52,7 +52,7 @@ const horas = (nome: string) => z.preprocess(
 
 /** Uma linha do contrato: a prioridade e as horas que ela promete */
 export const regraAtendimentoSchema = z.object({
-  prioridade: z.enum(PRIORIDADES, { errorMap: () => ({ message: "Prioridade inválida." }) }),
+  prioridade: z.enum(PRIORIDADES, { errorMap: () => ({ message: "Prioridade inválida. Escolha outra." }) }),
   comparecerHoras: horas("Comparecer"),
   resolverHoras: horas("Resolver"),
   soHorarioComercial: z.boolean().default(false),

@@ -8,14 +8,14 @@ import { definirAtivoCadastro, definirAtivoCliente, falha, ok, type ContextoItem
 import { excluirCliente, excluirFornecedorAvulso, type ResultadoExclusao } from "@/lib/clientes/exclusao-server";
 import { idDoAvulso, podePerfilFornecedor } from "@/lib/clientes/perfis";
 
-const SEM_PERMISSAO = falha("sem_permissao", "Sem permissão para mudar fornecedor (Financeiro › Fluxo de caixa ou Configurações)");
+const SEM_PERMISSAO = falha("sem_permissao", "Sem permissão para mudar fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador.");
 const doResultado = (r: ResultadoExclusao): ResultadoItem => (r.ok ? ok() : falha(r.status === 404 ? "nao_encontrado" : "bloqueado", r.erro));
 
 /** Só com a permissão de gravar fornecedor, só da empresa e só quem não tem cliente ligado */
 async function fornecedorAvulso(id: string, ctx: ContextoItem, fazer: () => Promise<ResultadoItem>): Promise<ResultadoItem> {
   if (!podePerfilFornecedor((m, a) => pode(ctx.permissoes, m, a, ctx.role))) return SEM_PERMISSAO;
   const f = await prisma.fornecedor.findFirst({ where: { id, empresaId: ctx.empresaId, clienteId: null }, select: { id: true } });
-  return f ? fazer() : falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+  return f ? fazer() : falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
 }
 
 export function definirAtivoDoCadastro(id: string, ativo: boolean, ctx: ContextoItem): Promise<ResultadoItem> {

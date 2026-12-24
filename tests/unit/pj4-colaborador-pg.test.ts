@@ -101,7 +101,7 @@ describe.skipIf(!URL_PG)("PJ4 — colaborador (PostgreSQL real)", () => {
     expect(curto.json.erro).toBe("Nome deve ter pelo menos 2 caracteres");
     expect(curto.json.detalhes.fieldErrors.nome).toEqual(["Nome deve ter pelo menos 2 caracteres"]);
     const email = await rota("api/tecnicos/[id]", "PUT", { ...base(0), email: "nao-e-email" }, { id });
-    expect(email).toMatchObject({ status: 400, json: { erro: "E-mail inválido" } });
+    expect(email).toMatchObject({ status: 400, json: { erro: "E-mail inválido: confira o endereço." } });
     const ausente = await rota("api/tecnicos", "POST", { nome: "Carlos Oliveira", cpf: CPFS[3] });
     expect(ausente.json.erro).toBe("Dados inválidos. Confira os campos e tente de novo.");
   });

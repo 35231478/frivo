@@ -125,7 +125,7 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
         ))}
       </dl>
       {avisoIa && <p className="text-sm text-atencao-texto" data-aviso-ia-teste={ia!.fase}>{avisoIa}</p>}
-      {noLimite && <p className="text-sm text-atencao-texto" data-no-limite>No limite do plano. Quem já está cadastrado continua; para cadastrar mais, mude de plano.</p>}
+      {noLimite && <p className="text-sm text-atencao-texto" data-no-limite>No limite do plano. Para cadastrar mais, mude de plano.</p>}
     </div>
   );
 }
@@ -600,7 +600,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
           <EscolhaDaForma nome="atual" forma={forma} onForma={setForma} />
           {forma === "CARTAO" && assinatura?.formaPagamento === "CARTAO" && (
             <p className="text-sm text-ink" data-trocar-cartao>
-              {aPagar ? "O cartão novo é informado na página do Asaas, ao pagar a fatura em aberto." : "O cartão novo é informado ao pagar a próxima fatura, quando ela for gerada."}
+              {aPagar ? "Informe o cartão novo ao pagar a fatura em aberto." : "Informe o cartão novo ao pagar a próxima fatura."}
             </p>
           )}
           <RodapeJanela>
@@ -622,7 +622,7 @@ function BackupDaConta() {
     <section className="bg-white border border-surface-border rounded-card shadow-card" data-backup>
       <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 py-4 border-b border-surface-border">Backup da conta</h2>
       <div className="p-4 sm:p-5 space-y-4">
-        <p className="text-sm text-ink">Cópia completa dos dados da empresa em um arquivo. Só o administrador gera.</p>
+        <p className="text-sm text-ink">Todos os dados da empresa em um arquivo. Só o administrador gera.</p>
         <Link href={hrefSecaoConfig("exportar-dados")} className="btn-secondary" data-fazer-backup>Fazer backup da conta</Link>
       </div>
     </section>

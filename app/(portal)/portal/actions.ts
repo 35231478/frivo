@@ -27,8 +27,8 @@ export async function portalLogin(_prev: LoginState, formData: FormData): Promis
       // Y12: o erro devolve o e-mail digitado — a tela o preserva (só a senha é redigitada)
       // #607, item e: a senha está certa, mas a empresa bloqueou o acesso
       if (codigoDoErro(e) === "bloqueado-pela-empresa") return { erro: "Acesso ao portal bloqueado. Fale com a empresa.", email };
-      if (minutos) return { erro: `Muitas tentativas sem sucesso. Por segurança, aguarde ${minutos} min e tente de novo.`, email };
-      return { erro: "E-mail ou senha inválidos.", email };
+      if (minutos) return { erro: `Muitas tentativas. Aguarde ${minutos} min e tente de novo.`, email };
+      return { erro: "E-mail ou senha inválidos. Confira os dois e tente de novo.", email };
     }
     throw e; // redirect (NEXT_REDIRECT) deve propagar
   }

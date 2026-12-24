@@ -428,7 +428,7 @@ export function motivoNaoDescartarNota(n: NotaDescarte): string | null {
 /* ───────── Nota de compra descartada: restaurar (Leva I.2) ───────── */
 
 export const MSG_DESCARTE_SEM_XML = "Este descarte é de antes de guardar o XML da nota: importe o XML de novo.";
-export const MSG_DESCARTE_JA_RESTAURADO = "Esta nota já foi restaurada.";
+export const MSG_DESCARTE_JA_RESTAURADO = "Esta nota já foi restaurada. Atualize a página.";
 
 /**
  * Restaurar reimporta a nota pelo XML guardado no descarte (o mesmo caminho da importação). Não dá

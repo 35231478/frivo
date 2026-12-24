@@ -288,7 +288,7 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     for (const dados of [{}, [], { ...removido.dados, fotos: undefined }, { ...removido.dados, vinculo: null }]) {
       await prisma.osEquipamentoRemovido.update({ where: { id: removido.id }, data: { dados: JSON.parse(JSON.stringify(dados)) } });
       expect(await chamar("ordens/[id]/equipamentos-removidos/[removidoId]", "POST", { id: "osA", removidoId: removido.id }))
-        .toEqual({ status: 400, json: { erro: "O registro removido está incompleto e não pode ser recuperado." } });
+        .toEqual({ status: 400, json: { erro: "O registro está incompleto e não pode ser recuperado. Preencha de novo." } });
     }
     expect(await vinculado(x)).toBeNull();
     await prisma.osEquipamentoRemovido.update({ where: { id: removido.id }, data: { dados: removido.dados } });

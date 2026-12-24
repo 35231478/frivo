@@ -163,7 +163,7 @@ describe("salvar", () => {
     expect(cel(0, 1, "quantidade")!.getAttribute("aria-invalid")).toBe("true");
     expect(texto($("[data-erros-planilha] p"))).toBe("2 campos para corrigir");
     expect($$("[data-erros-planilha] li").map(texto)).toEqual([
-      "Dutos e difusão, linha 1 (Descrição): Informe a descrição.", "Dutos e difusão, linha 2 (Quantidade): Quantidade inválida.",
+      "Dutos e difusão, linha 1 (Descrição): Informe a descrição.", "Dutos e difusão, linha 2 (Quantidade): Quantidade inválida. Confira o campo.",
     ]);
     expect(document.activeElement).toBe(cel(0, 0, "descricao"));
     await clicar($$("[data-erros-planilha] li button")[1]);

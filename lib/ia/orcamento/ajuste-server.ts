@@ -218,7 +218,7 @@ export async function pedirAjuste(op: {
 }): Promise<ResultadoPedido> {
   if (!op.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroConversa(MSG_INDISPONIVEL, 503, "ANTHROPIC_API_KEY não configurada");
   const o = await lerOrcamento(op.empresaId, op.orcamentoId);
-  if (!o) throw new ErroIA("Orçamento não encontrado", 404);
+  if (!o) throw new ErroIA("Orçamento não encontrado. Atualize a página.", 404);
   if (o.status !== "RASCUNHO") throw new ErroIA(MSG_SO_RASCUNHO, 409);
   const antes = retratoDe(o);
   const refs = refsDoRetrato(antes);
@@ -375,7 +375,7 @@ export async function aplicarAjusteSalvo(empresaId: string, orcamentoId: string,
   if (!a) throw new ErroAjuste(MSG_AJUSTE_NAO_ENCONTRADO, 404);
   if (a.status !== "PROPOSTO") throw new ErroAjuste(MSG_JA_DECIDIDO, 409);
   const o = await lerOrcamento(empresaId, orcamentoId);
-  if (!o) throw new ErroAjuste("Orçamento não encontrado", 404);
+  if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   if (o.status !== "RASCUNHO") throw new ErroAjuste(MSG_SO_RASCUNHO, 409);
   // A prévia foi calculada sobre o orçamento daquele momento: mudou depois, a conta não vale mais
   if (o.atualizadoEm > a.criadoEm) throw new ErroAjuste(MSG_MUDOU_DESDE_PREVIA, 409);
@@ -410,7 +410,7 @@ export async function desfazerAjuste(empresaId: string, orcamentoId: string, aju
   if (!a) throw new ErroAjuste(MSG_AJUSTE_NAO_ENCONTRADO, 404);
   if (a.status !== "APLICADO" || !a.versaoAntesId) throw new ErroAjuste("Este ajuste não está aplicado.", 409);
   const o = await lerOrcamento(empresaId, orcamentoId);
-  if (!o) throw new ErroAjuste("Orçamento não encontrado", 404);
+  if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   if (o.status !== "RASCUNHO") throw new ErroAjuste(MSG_SO_RASCUNHO, 409);
   if (!a.orcamentoEmAplicado || o.atualizadoEm.getTime() !== a.orcamentoEmAplicado.getTime()) throw new ErroAjuste(MSG_MUDOU_DESDE_AJUSTE, 409);
   const v = await prisma.orcamentoVersao.findFirst({ where: { id: a.versaoAntesId, empresaId, orcamentoId } });
@@ -427,7 +427,7 @@ export interface VersaoNaTela { id: string; numero: number; nome: string; origem
 
 export async function guardarVersao(empresaId: string, orcamentoId: string, nome: string, usuarioId: string) {
   const o = await lerOrcamento(empresaId, orcamentoId);
-  if (!o) throw new ErroAjuste("Orçamento não encontrado", 404);
+  if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   return prisma.$transaction((tx) => criarVersao(tx, o, retratoDe(o), nome, "MANUAL", usuarioId));
 }
 
@@ -435,7 +435,7 @@ export async function restaurarVersao(empresaId: string, orcamentoId: string, ve
   const v = await prisma.orcamentoVersao.findFirst({ where: { id: versaoId, empresaId, orcamentoId } });
   if (!v) throw new ErroAjuste(MSG_VERSAO_NAO_ENCONTRADA, 404);
   const o = await lerOrcamento(empresaId, orcamentoId);
-  if (!o) throw new ErroAjuste("Orçamento não encontrado", 404);
+  if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   if (o.status !== "RASCUNHO") throw new ErroAjuste(MSG_SO_RASCUNHO, 409);
   return gravarRetrato(o, v.dados as unknown as RetratoOrcamento, quem, { nome: `Antes de restaurar a versão ${v.numero}`, origem: "RESTAURAR" }, {
     motivoPrecoTabela, evento: { tipo: "VERSAO_RESTAURADA", detalhe: `Versão ${v.numero}: ${curto(v.nome, 200)}` },

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Prova das funções (linha 55): em Notas recebidas, "Mais ações" leva ao pacote do contador; só para quem gerencia */
+/** Prova das funções (linha 55): em Notas recebidas, "Mais opções" leva ao pacote do contador; só para quem gerencia */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -21,7 +21,7 @@ async function montar(props: Record<string, unknown>) {
   root = createRoot(caixa);
   await act(async () => { root!.render(createElement(ListaUrl as any, { chave: "t", qAtual: "", lembrarFiltros: false }, createElement(TopoRecebidas as any, { total: 0, podeAtualizar: true, ...props }))); });
 }
-const botao = () => [...document.querySelectorAll("button")].find((b) => /Mais ações/.test(b.textContent ?? "") || /Mais ações/.test(b.getAttribute("aria-label") ?? ""));
+const botao = () => [...document.querySelectorAll("button")].find((b) => /Mais opções/.test(b.textContent ?? "") || /Mais opções/.test(b.getAttribute("aria-label") ?? ""));
 afterEach(async () => { await act(async () => root?.unmount()); document.body.innerHTML = ""; });
 
 describe("Notas recebidas: Enviar ao contador", () => {
@@ -32,7 +32,7 @@ describe("Notas recebidas: Enviar ao contador", () => {
     expect(a.textContent).toContain("Enviar ao contador");
     expect(a.getAttribute("href")).toContain("secao=contador");
   });
-  it("sem a permissão, e sem reprocessar, não há Mais ações", async () => {
+  it("sem a permissão, e sem reprocessar, não há Mais opções", async () => {
     await montar({});
     expect(botao()).toBeUndefined();
   });

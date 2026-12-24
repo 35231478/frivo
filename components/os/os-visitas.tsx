@@ -310,7 +310,7 @@ function DialogoPlanejar({ estado, enviando, erro, onFechar, onConfirmar }: {
           </label>
         )}
         {trocar && (
-          <FormField label="Quem executa" hint="Opcional. Em branco, as visitas nascem sem quem execute, para distribuir depois.">
+          <FormField label="Quem executa" hint="Opcional. Em branco, as visitas ficam sem técnico, para distribuir depois.">
             <SeletorExecucao opcoes={opcoes} tipoOsId={estado.tipoOsId ?? ""} valor={executor} onChange={setExecutor} />
           </FormField>
         )}

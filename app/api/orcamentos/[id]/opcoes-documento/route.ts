@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Opções inválidas" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Opções inválidas. Atualize a página e tente de novo." }, { status: 400 });
 
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { status: true, validadeEm: true } });
   if (!o) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });

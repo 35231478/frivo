@@ -34,16 +34,16 @@ export async function registrarOcorrencia(r: Registrar): Promise<{ id: string }>
   let unidadeId = r.unidadeId ?? null;
   if (r.equipamentoId) {
     const eq = await prisma.equipamento.findFirst({ where: { id: r.equipamentoId, empresaId: r.empresaId, unidade: { clienteId: r.clienteId } }, select: { unidadeId: true } });
-    if (!eq) throw new ErroOcorrencias("Equipamento não encontrado neste cliente.", 400);
-    if (unidadeId && unidadeId !== eq.unidadeId) throw new ErroOcorrencias("O equipamento é de outra unidade.", 400);
+    if (!eq) throw new ErroOcorrencias("Equipamento não encontrado neste cliente. Atualize a página.", 400);
+    if (unidadeId && unidadeId !== eq.unidadeId) throw new ErroOcorrencias("O equipamento é de outro local. Escolha outro.", 400);
     unidadeId = eq.unidadeId;
   } else if (unidadeId) {
     const un = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId: r.clienteId, cliente: { empresaId: r.empresaId } }, select: { id: true } });
-    if (!un) throw new ErroOcorrencias("Unidade não encontrada neste cliente.", 400);
+    if (!un) throw new ErroOcorrencias("Local não encontrado neste cliente. Atualize a página.", 400);
   }
   if (r.ordemServicoId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: r.ordemServicoId, empresaId: r.empresaId, clienteId: r.clienteId }, select: { id: true } });
-    if (!os) throw new ErroOcorrencias("OS não encontrada neste cliente.", 400);
+    if (!os) throw new ErroOcorrencias("OS não encontrada neste cliente. Atualize a página.", 400);
   }
   const { id } = await abrirOcorrencia({
     empresaId: r.empresaId, tipo: r.tipo, origem: r.origem, descricao: r.descricao, gravidade: r.gravidade ?? GRAVIDADE_DO_TIPO[r.tipo],

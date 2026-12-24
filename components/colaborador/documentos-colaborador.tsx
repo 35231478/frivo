@@ -328,8 +328,8 @@ export function DocumentosColaborador({
         <Modal aberto onFechar={() => setVerContrato(false)} titulo="Contrato assinado" tamanho="lg">
           <p className="text-sm text-ink-muted mb-3">
             Assinado em {formatarData(contratoAssinado.assinadoEm)}
-            {contratoAssinado.assinadoPor ? ` por ${contratoAssinado.assinadoPor}` : ""}. É o texto congelado no
-            momento da assinatura — mudar o modelo depois não altera este.
+            {contratoAssinado.assinadoPor ? ` por ${contratoAssinado.assinadoPor}` : ""}. O texto é o do
+            momento da assinatura: mudar o modelo depois não altera este.
           </p>
           <pre className="whitespace-pre-wrap text-sm text-ink bg-surface-alt border border-surface-border rounded-lg p-4 max-h-[60vh] overflow-y-auto font-sans">
             {contratoAssinado.texto}
@@ -523,7 +523,7 @@ function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
         body: JSON.stringify({ categoria, nome: nome.trim(), arquivoUrl: arquivo.dataUrl, dataVencimento: validade || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível anexar o documento."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível anexar o documento. Tente de novo."); return; }
       toast("Documento anexado.");
       onPronto(d.documento as DocumentoLinha);
     } catch {
@@ -597,7 +597,7 @@ function ModalAlterar({ colaboradorId, doc, podeDisciplinar, onFechar, onPronto 
         body: JSON.stringify({ categoria, nome: nome.trim(), dataVencimento: validade || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível editar o documento."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível editar o documento. Tente de novo."); return; }
       toast("Documento salvo.");
       onPronto(d.documento as DocumentoLinha);
     } catch {

@@ -122,7 +122,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
   function updateField(field: keyof ContatoFormData, value: any) { setForm((f) => ({ ...f, [field]: value })); }
 
   async function salvar() {
-    if (!form.nome.trim()) { setErro("Nome do contato é obrigatório."); return; }
+    if (!form.nome.trim()) { setErro("Informe o nome do contato."); return; }
     setSalvando(true); setErro("");
     try {
       if (editando === "novo") {
@@ -183,7 +183,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         </FormGrid>
         <FormGrid>
           <FormField label="WhatsApp"><WhatsAppInput value={form.whatsapp} onChange={(e: any) => updateField("whatsapp", e.target.value)} placeholder="(00) 00000-0000" /></FormField>
-          {(comMatricula || form.matricula) && <FormField label="Matrícula" dica="A matrícula do servidor no órgão. Sai na fatura quando o contato é o fiscal do contrato."><Input value={form.matricula} onChange={(e) => updateField("matricula", e.target.value)} maxLength={40} /></FormField>}
+          {(comMatricula || form.matricula) && <FormField label="Matrícula" dica="O número de matrícula no órgão. Sai na fatura quando o contato é o fiscal do contrato."><Input value={form.matricula} onChange={(e) => updateField("matricula", e.target.value)} maxLength={40} /></FormField>}
         </FormGrid>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={cancelar}>Cancelar</Button>

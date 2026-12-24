@@ -178,7 +178,7 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     await clicar($("[data-alternar-modelo]"));
     expect(chamadas.filter((c) => c.metodo === "PATCH").at(-1)!.corpo).toEqual({ ativo: false });
     await esperarAte(() => !!$("[data-modelo-inativo]"), "aviso de inativo");
-    expect(texto($("[data-modelo-inativo]"))).toBe("Modelo inativo: não vale para as próximas OS. As OS que já começaram com ele seguem com ele.");
+    expect(texto($("[data-modelo-inativo]"))).toBe("Modelo inativo: não vale para as próximas OS.");
   });
 
   it("no 'Novo modelo', o tipo de OS que já está em outro modelo ativo vem travado, dizendo qual (um tipo de OS, um modelo)", async () => {

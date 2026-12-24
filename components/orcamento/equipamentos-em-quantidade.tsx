@@ -64,7 +64,7 @@ export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar
         body: JSON.stringify({ unidadeId, tipo: custom ? "OUTRO" : f.tipo, tipoEquipamentoId: custom, marca: f.marca.trim(), modelo: f.modelo.trim(), capacidade: f.capacidade.trim() || undefined, nome: f.nome.trim() || undefined, quantidade: q }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setCampos(d.campos ?? {}); setErro(d.erro ?? "Não foi possível cadastrar os equipamentos."); return; }
+      if (!res.ok) { setCampos(d.campos ?? {}); setErro(d.erro ?? "Não foi possível cadastrar os equipamentos. Tente de novo."); return; }
       onCadastrados(d.ids);
       // No "Adicionar e continuar", a contagem fica na própria janela: um aviso por lote cobriria os campos no celular
       if (modo === "fechar") { toast(d.ids.length === 1 ? "1 equipamento cadastrado e marcado." : `${d.ids.length} equipamentos cadastrados e marcados.`); onFechar(); return; }

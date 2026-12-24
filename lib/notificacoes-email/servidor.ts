@@ -45,5 +45,5 @@ export async function enviarEmailAoUsuario(
 ): Promise<ResultadoEmailUsuario> {
   if ((await desligaramEmail([usuario.id], tipo)).size) return { ok: false, erro: "A pessoa desligou este aviso por e-mail.", desligado: true };
   const r = await enviarEmailInterno(empresaId, usuario.email, assunto, html);
-  return r.ok ? { ok: true } : { ok: false, erro: r.erro ?? "Erro no envio." };
+  return r.ok ? { ok: true } : { ok: false, erro: r.erro ?? "Não foi possível enviar. Tente de novo." };
 }

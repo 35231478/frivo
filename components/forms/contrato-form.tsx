@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
+import { Dica } from "@/components/ui/dica";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { porCobranca, type ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
@@ -764,7 +765,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
             </div>
           </FormField>
-          <FormField label="Valor total (R$)" hint="Soma das cobranças da vigência" dica="As cobranças já feitas pelo valor de cada uma e as próximas pelo valor atual.">
+          <FormField label="Valor total (R$)" dica="Soma das cobranças da vigência: as já feitas pelo valor de cada uma e as próximas pelo valor atual.">
             <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-total>
               {valorTotalCalc != null ? formatarMoeda(valorTotalCalc) : "—"}
               {passo > 1 && cobrancasNaVigencia != null && <span className="ml-1.5 text-xs font-normal text-ink-muted">({cobrancasNaVigencia} {cobrancasNaVigencia === 1 ? "cobrança" : "cobranças"})</span>}
@@ -789,13 +790,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
       Preenchido com a licitação <strong className="font-mono">{daLicitacao.numeroLicitacao}</strong>
       {daLicitacao.porMes ? ` (quantidades por mês, ${daLicitacao.meses} meses de ata)` : ""}.{" "}
-      {!daLicitacao.porMes && !totalDividido ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
-      {!daLicitacao.precoFinal ? "Preços da proposta: o valor final ainda não foi repartido. " : ""}
+      {!daLicitacao.porMes && !totalDividido ? "Ajuste as quantidades para a cobrança. " : ""}
+      {!daLicitacao.precoFinal ? "O valor final ainda não foi repartido nos itens. " : ""}
       Confira antes de salvar.
     </p>
   ) : modelo ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-duplicado={modelo.id}>
-      Cópia do contrato <strong className="font-mono">{modelo.numero}</strong>. Confira o cliente, as datas e o número antes de salvar.
+      Cópia do contrato <strong className="font-mono">{modelo.numero}</strong>. Confira os dados antes de salvar.
     </p>
   ) : null;
 
@@ -947,7 +948,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </>)}
           </p>
           {venceAntes && (
-            <p className="text-xs text-atencao-texto" data-vence-antes>A cobrança já sai vencida: o vencimento cai antes do dia da geração.</p>
+            <p className="text-xs text-atencao-texto" data-vence-antes>A cobrança já sai vencida. Mude o vencimento ou o dia da geração.</p>
           )}
         </FormSection>
       </div>
@@ -972,7 +973,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           />
           <ToggleSwitch
             label="Aprovar sem esperar o cliente"
-            dica="Ligada: a medição do contrato já nasce aprovada (a conta a receber sai na hora). Desligada: a medição vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
+            dica="Ligada: a medição do contrato é criada aprovada e a conta a receber sai na hora. Desligada: a medição vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
             checked={aprovacaoAutomaticaVal}
             onChange={(v) => setValue("aprovacaoAutomatica", v, { shouldDirty: true })}
             disabled={!podeAutomatizar || !faturamentoAutomaticoVal}
@@ -1000,7 +1001,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               </div>
               {nfseSoQuandoPagoVal && (
                 <p className="text-xs text-ink-muted" data-nfse-quando-pago-aviso>
-                  A cobrança fica liberada para receber logo na aprovação; a nota sai na rodada do dia seguinte ao pagamento.
+                  A nota sai no dia seguinte ao pagamento.
                 </p>
               )}
             </div>
@@ -1021,12 +1022,12 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </div>
           {podeAutomatizar && !temNfse && (
             <p className="py-2 text-xs text-ink-muted" data-nfse-desligada>
-              O módulo NFS-e está desligado: a cobrança espera a NF registrada à mão na medição.
+              Módulo NFS-e desligado: registre a NF à mão na medição.
             </p>
           )}
           {podeAutomatizar && temNfse && (!podeNfseAuto || !podeBoletoAuto) && (
             <p className="py-2 text-xs text-ink-muted" data-automacao-sem-permissao-etapa>
-              {!podeNfseAuto && !podeBoletoAuto ? "A NFS-e e o boleto automáticos pedem as permissões Financeiro › Fiscal e Contas a receber." : !podeNfseAuto ? "A NFS-e automática pede a permissão Financeiro › Fiscal." : "O boleto automático pede a permissão Financeiro › Contas a receber."}
+              {!podeNfseAuto && !podeBoletoAuto ? "Faltam as permissões Financeiro › Fiscal e Contas a receber." : !podeNfseAuto ? "Falta a permissão Financeiro › Fiscal." : "Falta a permissão Financeiro › Contas a receber."}
             </p>
           )}
           {!podeAutomatizar && (
@@ -1071,7 +1072,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         <div data-campo-nome="unidadeIds" data-campo-com-erro={erros.erroDe("unidadeIds") ? "" : undefined}>
         <FormSection title="Locais cobertos pelo contrato" icon={<MapPin className="w-3.5 h-3.5" />}>
           {!clienteIdSelecionado ? (
-            <p className="text-sm text-ink-muted py-3">{watch("clienteId") ? "Cadastro ainda sem locais. A inclusão é feita no contrato, depois de salvar." : "Selecione o cliente primeiro."}</p>
+            <p className="text-sm text-ink-muted py-3">{watch("clienteId") ? "Cliente sem locais. Inclua depois de salvar." : "Selecione o cliente primeiro."}</p>
           ) : (
             <div className="space-y-4">
               {/* Locais do contrato (com excluir) */}
@@ -1082,7 +1083,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-ink">{localPendente.nome}</p>
                       <p className="text-xs text-ink-subtle">{textoEndereco(localPendente) || "Sem endereço"}</p>
-                      <p className="text-[11px] text-ink-muted mt-0.5">Endereço do cadastro do cliente; vira um local do cliente ao salvar.</p>
+                      <p className="text-[11px] text-ink-muted mt-0.5">Vira um local do cliente ao salvar.</p>
                     </div>
                     <button type="button" onClick={() => setLocalPendente(null)} className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title="Excluir este local" aria-label={`Excluir ${localPendente.nome}`} data-excluir-local="pendente">
                       <Trash2 className="w-4 h-4" />
@@ -1226,7 +1227,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
 
         {temPmoc && (
           <FormSection title="Equipamentos, visitas e PMOC" icon={<CalendarClock className="w-3.5 h-3.5" />} dica="A OS periódica é gerada pelo plano de manutenção (PMOC), com o cronograma por equipamento. O vínculo com este contrato é feito no plano.">
-            {planosManutencao ?? <p className="text-sm text-ink-muted" data-planos-depois>Salve o contrato para criar o plano de manutenção, com os equipamentos e as visitas.</p>}
+            {planosManutencao ?? <p className="text-sm text-ink-muted" data-planos-depois>Salve o contrato para criar o plano de manutenção.</p>}
           </FormSection>
         )}
       </BlocoRecolhido>
@@ -1335,7 +1336,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
             {naVenda?.onProposta && (
-              <ToggleSwitch label="Mandar antes como proposta" description="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
+              <ToggleSwitch label="Mandar antes como proposta" dica="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
             )}
           </div>
         )}
@@ -1354,7 +1355,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 <input type="radio" checked={faturamentoAdicionaisVal === "CONSOLIDADO"} onChange={() => setValue("faturamentoAdicionais", "CONSOLIDADO")} className="accent-primary-600" />
                 Consolidados na fatura do mês
               </span>
-              <span className="text-xs text-ink-muted">Os serviços do mês entram junto da mensalidade na medição do contrato.</span>
+              <span className="text-xs text-ink-muted">Entram junto da mensalidade.</span>
             </label>
           </div>
         </div>
@@ -1377,7 +1378,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               );
             })}
           </div>
-          <p className="text-xs text-ink-muted">O material só entra na cobrança depois de conferido pelo escritório na OS.</p>
+          <p className="text-xs text-ink-muted">O material é cobrado depois de conferido na OS.</p>
         </div>
 
         {/* REEMBOLSO: só um aviso na aprovação da despesa de campo; nada é faturado sozinho */}

@@ -148,11 +148,11 @@ describe("envio rastreável (tela do orçamento)", () => {
     }));
   };
 
-  it("quem só visualiza orçamentos: sem enviar, WhatsApp nem copiar link; diz o motivo (o PDF fica em Mais ações)", async () => {
+  it("quem só visualiza orçamentos: sem enviar, WhatsApp nem copiar link; diz o motivo (o PDF fica em Mais opções)", async () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar({ status: "ENVIADO", etapa: "ENVIADO" }, montarPermissoes({ orcamentos: ["visualizar"] }));
     for (const sel of ["[data-enviar-email]", "[data-enviar-whatsapp]", "[data-copiar-link]", "[data-marcar-recusado]", "[data-voltar-rascunho]"]) expect($(sel), sel).toBeNull();
-    expect($("[data-sem-envio]")?.textContent).toBe("Sem permissão para enviar orçamentos.");
+    expect($("[data-sem-envio]")?.textContent).toBe("Sem permissão para enviar orçamentos. Fale com o administrador.");
     expect(document.body.textContent).not.toContain("Gerar PDF");
   });
   const ENVIAR = "POST /api/orcamentos/o1/enviar";
@@ -200,7 +200,7 @@ describe("envio rastreável (tela do orçamento)", () => {
     expect($("[data-enviar-email]")?.textContent).toContain("Reenviar por e-mail");
     respostas[ENVIAR] = { status: 200, corpo: { whatsappUrl: null } };
     await clicar($("[data-enviar-whatsapp]"));
-    expect($("[data-feedback-envio]")?.textContent).toContain("Cliente sem telefone/WhatsApp cadastrado");
+    expect($("[data-feedback-envio]")?.textContent).toContain("Cliente sem telefone nem WhatsApp");
     respostas[ENVIAR] = { status: 200, corpo: { emailEnviado: false, mailtoUrl: null, erroEmail: null } };
     await clicar($("[data-enviar-email]"));
     expect($("[data-feedback-envio]")?.textContent).toContain("Cliente sem e-mail cadastrado");

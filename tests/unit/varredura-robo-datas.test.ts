@@ -46,7 +46,7 @@ describe("ROBO-04: data que não existe no calendário", () => {
     expect(diaQueExiste("2026-12-21T03:00:00.000Z")).toBe(true);
     for (const v of ["2026-02-30", "2027-02-29", "abc", "21/12/2026", "", "2026-12-21abc"]) expect(diaQueExiste(v), v).toBe(false);
     expect(pagamentoContaPagarSchema.safeParse({ valor: 10, dataPagamento: "2026-02-30" }).error?.issues[0]).toMatchObject({ path: ["dataPagamento"], message: "Data do pagamento inválida. Confira o dia, o mês e o ano." });
-    expect(pagamentoContaPagarSchema.safeParse({ valor: 10, dataPagamento: "" }).error?.issues[0]?.message).toBe("Data é obrigatória");
+    expect(pagamentoContaPagarSchema.safeParse({ valor: 10, dataPagamento: "" }).error?.issues[0]?.message).toBe("Informe a data.");
     expect(pagamentoContaPagarSchema.safeParse({ valor: 10, dataPagamento: "2026-12-21" }).success).toBe(true);
     expect(contaReceberUpdateSchema.safeParse({ previsaoRecebimento: "2026-11-31" }).success).toBe(false);
     expect(contaReceberUpdateSchema.safeParse({ previsaoRecebimento: null }).success).toBe(true);

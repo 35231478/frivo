@@ -59,7 +59,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-recorrencia>{erro}</div>}
       {/* FIN-09b: uma frase; o detalhe fica na (i) */}
       <p className="text-sm text-ink-muted" data-aviso-tornar>
-        As próximas nascem a partir da conta <strong className="text-ink">{conta.numero}</strong>.{" "}
+        As próximas são criadas a partir da conta <strong className="text-ink">{conta.numero}</strong>.{" "}
         <Dica rotulo="Repetir esta conta" texto="A conta continua como está: mesmo número, mesmos pagamentos, mesmo histórico. Ela passa a ser a primeira ocorrência." />
       </p>
 

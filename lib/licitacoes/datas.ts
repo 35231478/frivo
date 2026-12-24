@@ -138,7 +138,7 @@ export const dataSchema = z.object({
   responsavelId: z.string().trim().optional().nullable().transform((v) => v || null),
 }).superRefine((d, ctx) => {
   if (d.tipo === "OUTRA" && !d.descricao) ctx.addIssue({ code: "custom", path: ["descricao"], message: "Diga que data é." });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dia) || !quandoDe(d.dia)) ctx.addIssue({ code: "custom", path: ["dia"], message: "Data inválida." });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dia) || !quandoDe(d.dia)) ctx.addIssue({ code: "custom", path: ["dia"], message: "Data inválida. Confira o dia, o mês e o ano." });
   else if (d.hora && !quandoDe(d.dia, d.hora)) ctx.addIssue({ code: "custom", path: ["hora"], message: "Hora inválida. Use o formato 00:00." });
 }).transform((d) => {
   const q = quandoDe(d.dia, d.hora)!;
@@ -146,4 +146,4 @@ export const dataSchema = z.object({
 });
 export type DataInput = z.infer<typeof dataSchema>;
 
-export const concluirSchema = z.object({ concluida: z.boolean({ required_error: "Dados inválidos. Confira os campos e tente de novo.", invalid_type_error: "Dados inválidos." }) });
+export const concluirSchema = z.object({ concluida: z.boolean({ required_error: "Dados inválidos. Confira os campos e tente de novo.", invalid_type_error: "Dados inválidos. Confira os campos e tente de novo." }) });

@@ -201,7 +201,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
                   <FormField label="Data">
                     <span data-pedido-data><InputData value={data} onChange={setData} aria-label="Data do pedido" /></span>
                   </FormField>
-                  <FormField label="Valor (R$)" error={tentou && !valorOk ? "Valor inválido." : undefined}>
+                  <FormField label="Valor (R$)" error={tentou && !valorOk ? "Valor inválido. Confira o campo." : undefined}>
                     <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" data-pedido-valor error={tentou && !valorOk} />
                   </FormField>
                 </div>

@@ -57,13 +57,13 @@ export type CanalEnvioRelatorio = (typeof CANAIS_ENVIO_RELATORIO)[number];
 export const LABEL_CANAL_RELATORIO: Record<CanalEnvioRelatorio, string> = { WHATSAPP: "por WhatsApp", EMAIL: "por e-mail", LINK: "pelo link copiado" };
 
 const dataOpcional = z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim() || null)
-  .refine((v) => v === null || (ISO.test(v) && !Number.isNaN(Date.parse(v))), "Data inválida.");
+  .refine((v) => v === null || (ISO.test(v) && !Number.isNaN(Date.parse(v))), "Data inválida. Confira o dia, o mês e o ano.");
 export const envioRelatorioSchema = z.object({
-  canal: z.enum(CANAIS_ENVIO_RELATORIO, { errorMap: () => ({ message: "Canal de envio inválido." }) }),
+  canal: z.enum(CANAIS_ENVIO_RELATORIO, { errorMap: () => ({ message: "Canal de envio inválido. Atualize a página e tente de novo." }) }),
   de: dataOpcional, ate: dataOpcional,
   ...opcoesDiarioEnvio,
 }).superRefine((d, ctx) => { if (d.de && d.ate && d.ate < d.de) ctx.addIssue({ code: "custom", path: ["ate"], message: MSG_PERIODO_RELATORIO }); });
-export const configRelatorioSchema = z.object({ financeiro: z.boolean({ invalid_type_error: "Valor inválido." }).optional(), novoLink: z.literal(true).optional() });
+export const configRelatorioSchema = z.object({ financeiro: z.boolean({ invalid_type_error: "Valor inválido. Confira o campo." }).optional(), novoLink: z.literal(true).optional() });
 
 export function mensagemRelatorio(d: { obra: string; periodo: string; url: string; empresa: string }): string {
   return `${saudacao()}\n\nSegue o relatório da obra ${d.obra} (${d.periodo.charAt(0).toLowerCase()}${d.periodo.slice(1)}), com o avanço, as etapas e as ordens de serviço:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;

@@ -65,15 +65,14 @@ export function DetalhesLocalizacao() {
   const hora = (ms: number | null) => (ms ? horaBR(ms) : null);
   return (
     <div className="space-y-3 text-sm text-ink" data-detalhes-localizacao>
-      <p>A empresa vê no mapa a última posição deste celular, com o horário e o nível da bateria.</p>
-      <p className="text-ink-muted">A leitura só acontece com o app aberto. Com o app fechado, nada é lido.</p>
-      <p className="text-ink-muted" data-fora-do-expediente={rastreio.fora ? "agora" : ""}>Fora do expediente, nada é lido nem aparece no mapa. Visita em andamento conta como expediente.</p>
-      <p className="text-ink-muted" data-quando-le>Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
+      <p>A empresa vê a última posição deste celular, com o horário e a bateria.</p>
+      <p className="text-ink-muted" data-quando-le>A leitura é só com o app aberto: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
+      <p className="text-ink-muted" data-fora-do-expediente={rastreio.fora ? "agora" : ""}>Fora do expediente, nada é lido. Visita em andamento conta como expediente.</p>
       {/* Chegada pelo GPS (segunda rodada, item 5): o que mais a posição faz, dito aqui (e não no meio da tela) */}
       {raioNoAparelho(config) > 0 && (
         <p className="text-ink-muted" data-lgpd-chegada>
-          Chegada: a até {raioNoAparelho(config)} m do local de uma OS de hoje, o app pergunta pela chegada. A comparação fica no celular.
-          Na primeira chegada a um local sem posição no cadastro, a posição do celular passa a ser a do local.
+          A até {raioNoAparelho(config)} m do local de uma OS de hoje, o app pergunta pela chegada. A comparação fica no celular. Local sem posição no cadastro
+          recebe a do celular na primeira chegada.
         </p>
       )}
       <dl className="rounded-card border border-surface-border bg-white divide-y divide-surface-border">
@@ -81,9 +80,9 @@ export function DetalhesLocalizacao() {
         <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">Último envio</dt><dd className="font-semibold" data-ultimo-envio>{hora(rastreio.ultimoEnvioEm) ?? "—"}</dd></div>
         {rastreio.aEnviar > 0 && <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">No celular, a enviar</dt><dd className="font-semibold" data-posicoes-a-enviar>{rastreio.aEnviar}</dd></div>}
       </dl>
-      {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.</p>}
-      {semGps && <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-ink-muted" data-localizacao-sem-gps>O celular não informou a posição na última tentativa. O app tenta de novo sozinho.</p>}
-      <p className="text-xs text-ink-muted">Quem liga e desliga é a empresa, em Configurações › Equipe de campo › App do colaborador.</p>
+      {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>Localização bloqueada: nada é enviado. Libere a permissão no navegador.</p>}
+      {semGps && <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-ink-muted" data-localizacao-sem-gps>O celular não informou a posição. O app tenta de novo sozinho.</p>}
+      <p className="text-xs text-ink-muted">A empresa liga e desliga em Configurações › Equipe de campo › App do colaborador.</p>
     </div>
   );
 }

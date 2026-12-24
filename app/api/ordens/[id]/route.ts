@@ -173,7 +173,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const atividadeId: string | undefined = body?.atividadeId || undefined;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data ?? "");
   // Os campos da gaveta "Editar a OS" (o arrastar do calendário só lê o `erro`)
-  if (!m) return erroNoCampo("visitaData", "Data inválida.");
+  if (!m) return erroNoCampo("visitaData", "Data inválida. Confira o dia, o mês e o ano.");
   const [, ys, ms, ds] = m;
   const y = Number(ys), mo = Number(ms) - 1, d = Number(ds);
   // Hora opcional ("HH:mm", relógio de Brasília). Vazia/ausente = mantém a que estava (o arrastar).
@@ -267,8 +267,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // SEG-21 (varredura de segurança 18/12): corpo, status e prioridade conferidos antes de gravar (antes, um status ou
   // uma prioridade fora da lista chegava ao banco e a rota respondia 500)
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
-  if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
+  if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Situação inválida. Escolha outra.");
+  if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida. Escolha outra.");
   // Duas pessoas na mesma OS: a gaveta manda só o que mudou; o campo que as duas mudaram, pergunta antes de gravar
   const conferir = !!body.antes && body.gravarPorCima !== true;
   if (conferir) {
@@ -278,7 +278,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { status, prioridade, descricao, observacoes, unidadeId, contratoId, responsavelId, previsaoConclusao, prazoExecucao } = body;
   // O prazo de execução é um DIA (o "Prazo para concluir"); a data prevista é agenda — campos diferentes
   const prazoDigitado = prazoExecucao === undefined ? undefined : lerPrazoDigitado(prazoExecucao);
-  if (prazoExecucao !== undefined && prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
+  if (prazoExecucao !== undefined && prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido. Confira o campo.");
   // A25: quantos equipamentos a OS deve atender (vazio = não informado)
   const previstoDigitado = body.quantidadePrevista === undefined ? undefined : lerPrevistoDigitado(body.quantidadePrevista);
   if (body.quantidadePrevista !== undefined && previstoDigitado === undefined)
@@ -306,7 +306,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // OS igual ao Field (parte 7): o Tipo de OS da própria OS ("" ou null tira). Só um tipo da empresa
   const tipoOsId: string | null | undefined = body.tipoOsId === undefined ? undefined : (body.tipoOsId || null);
   if (tipoOsId && (typeof tipoOsId !== "string" || !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }))))
-    return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
+    return erroNoCampo("tipoOsId", "Tipo de OS inválido. Escolha outro.");
 
   // Decisão de 22/12: a situação de uma OS concluída só muda com "Reabrir OS" (os campos seguem com Editar)
   const mudaSituacao = (status !== undefined && status !== existente.status) || (body.voltarAutomatico === true && existente.statusManual);

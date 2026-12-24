@@ -68,7 +68,7 @@ export const CONFIG_PMOC_PADRAO: ConfigPmoc = { diasAviso: DIAS_AVISO_VENCIMENTO
 export const CANAIS_ENVIO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalEnvio = (typeof CANAIS_ENVIO)[number];
 export const envioSchema = z.object({
-  canal: z.enum(CANAIS_ENVIO, { errorMap: () => ({ message: "Canal de envio inválido." }) }),
+  canal: z.enum(CANAIS_ENVIO, { errorMap: () => ({ message: "Canal de envio inválido. Atualize a página e tente de novo." }) }),
   /** PMOC C4: com o mês ("AAAA-MM"), vai o RELATÓRIO MENSAL; sem, o documento do plano */
   mes: z.string().nullish(),
   /** Plano de vários locais: o documento (ou o relatório) só deste local, ao responsável por ele */

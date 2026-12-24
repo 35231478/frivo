@@ -322,7 +322,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: banco, boleto, nota e con
     expect(p.linhas).toEqual([
       "Cliente: Hospital Santa Clara", "CR-r1: R$ 3.200,00, venceu em 10/11/2026", "CR-r2: R$ 1.000,00, venceu em 05/12/2026", "Total do acordo: R$ 4.200,00",
       "Parcelas: 4, R$ 1.050,00 em 10/01/2027; R$ 1.050,00 em 10/02/2027; R$ 1.050,00 em 10/03/2027; R$ 1.050,00 em 10/04/2027",
-      "As contas de hoje ficam como renegociadas, e nasce uma conta nova",
+      "As contas de hoje ficam como renegociadas, e uma conta nova é criada",
     ]);
     const r = await confirmar(p.token);
     const nova = await prisma.contaReceber.findFirst({ where: { empresaId: "e1", clienteId: "c1", status: "PARCELADO" } });

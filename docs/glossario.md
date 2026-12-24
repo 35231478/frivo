@@ -120,6 +120,7 @@ O teste `tests/unit/glossario.test.ts` lê esta tabela e reprova qualquer termo 
 | Gravar | Salvar | |
 | Buscar | Pesquisar | |
 | Procurar | Pesquisar | |
+| Mais ações | Mais opções | No rodapé do registro aberto, Outras ações. |
 | Finalizar | Concluir | |
 | Desativar | Inativar | "Desativar o link"; "Desativar a verificação"; "Desativar neste aparelho" |
 | Frivo Técnico | Frivo | |

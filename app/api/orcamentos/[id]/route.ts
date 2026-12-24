@@ -100,7 +100,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (!podeMudarStatus(existente.status, novo)) {
       const motivo = novo === "APROVADO"
         ? "A aprovação é feita pelo cliente, com assinatura, no link do orçamento."
-        : `Não é possível mudar o orçamento de ${existente.status} para ${novo}.`;
+        : "O orçamento não pode mudar para esta situação. Atualize a página.";
       return NextResponse.json({ erro: motivo }, { status: 400 });
     }
     if (novo === "ENVIADO" && diaCivilPassou(existente.validadeEm)) {

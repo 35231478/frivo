@@ -744,7 +744,7 @@ function Formulario({
     try {
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço.", "erro"); return; }
+      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço. Tente de novo.", "erro"); return; }
       const padrao = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
       // Vistoria: os metros medidos valem no lugar do comprimento do kit (os materiais já entram recalculados)
       const medidos = d.metros ? item.metrosMedidos ?? null : null;
@@ -828,7 +828,7 @@ function Formulario({
         body: JSON.stringify({ osId: osDaIa, nome: nome.trim() || null, servicos: itens(servicos), produtos: itens(produtos) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição.", "erro"); return; }
+      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição. Tente de novo.", "erro"); return; }
       if (!descricao.trim()) {
         setDescricao(d.descricao);
         setSugestaoIa(null);
@@ -1316,10 +1316,10 @@ function Formulario({
           {clienteId && (
             <div data-destinatario>
               <FormGrid cols={2}>
-                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Unidade (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
+                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Local (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
                   ? "Com equipamentos marcados, o contrato cobre os locais deles. Sem nenhum marcado, cobre este local."
                   : osOrigem
-                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
+                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento vale para o mesmo local.`
                   : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
@@ -1327,7 +1327,7 @@ function Formulario({
                       <SeletorLocal value={unidadeId} onChange={setUnidadeId} locais={destinos.unidades} vazio="Endereço do cliente" disabled={!!osOrigem}
                         atributos={{ "data-unidade-orcamento": "", "data-unidade-da-os": osOrigem ? "" : undefined }} />
                     </div>
-                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
+                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar o local selecionado" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>
                 </FormField>
                 <FormField label="A/C (aos cuidados de)" dica="Contato do cliente que recebe a proposta.">
@@ -1359,7 +1359,7 @@ function Formulario({
                 loading={gerandoIa}
                 disabled={!iaDisponivel}
                 data-gerar-descricao-ia
-                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens — revise antes de salvar" : "IA não configurada"}
+                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens. Revise antes de salvar" : "IA não configurada"}
               >
                 {descricao.trim() ? <RefreshCw className="w-3.5 h-3.5" aria-hidden /> : <Sparkles className="w-3.5 h-3.5" aria-hidden />}
                 {descricao.trim() ? "Gerar outra descrição (IA)" : "Gerar descrição profissional (IA)"}

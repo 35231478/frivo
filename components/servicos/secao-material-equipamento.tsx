@@ -70,8 +70,8 @@ export function SecaoMaterialEquipamento({ campos, mudar, item, copiaDe }: Grupo
     if (!base) return;
     let vivo = true;
     fetch(`/api/cadastros/servicos/${base.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) { const l = paraEdicao(d.materiaisEquipamento); setLinhas(l); if (!item && l.length) mudar(campo.key, JSON.stringify(paraCorpo(l))); } else setErro(d?.erro ?? "Não foi possível carregar o material do campo."); })
-      .catch(() => { if (vivo) setErro("Erro de conexão ao carregar o material do campo."); })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) { const l = paraEdicao(d.materiaisEquipamento); setLinhas(l); if (!item && l.length) mudar(campo.key, JSON.stringify(paraCorpo(l))); } else setErro(d?.erro ?? "Não foi possível carregar o material do campo. Tente de novo."); })
+      .catch(() => { if (vivo) setErro("Sem conexão: o material do campo não foi carregado. Tente de novo."); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

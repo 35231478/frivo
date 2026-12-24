@@ -16,7 +16,7 @@ export interface LinhaNegociacao {
 export const travaDaLinha = (l: Pick<LinhaNegociacao, "desconto">) => travaDoDesconto({ descontoAprovacao: l.desconto?.situacao });
 type Pode = { editar: boolean; aprovar: boolean };
 
-const SEM_EDITAR = "Sem permissão para editar orçamentos.";
+const SEM_EDITAR = "Sem permissão para editar orçamentos. Fale com o administrador.";
 
 /** Por que o Editar não abre (null = abre). A venda com nota ou recebimento abre e diz o motivo na própria tela */
 export function motivoEditarNaLista(l: LinhaNegociacao, p: Pode): string | null {

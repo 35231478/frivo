@@ -107,7 +107,7 @@ export function laudoSchema(agora = new Date()) {
   return z.object({
     dataColeta: z.string({ required_error: "Informe a data da coleta." }).trim()
       .refine(dataValida, "Informe a data da coleta.")
-      .refine((s) => s <= hoje, "A data da coleta não pode ser no futuro."),
+      .refine((s) => s <= hoje, "A data da coleta não pode ser no futuro. Informe hoje ou um dia anterior."),
     laboratorio: z.string({ required_error: "Informe o laboratório." }).trim()
       .min(2, "Informe o laboratório.").max(LABORATORIO_MAX, `O laboratório vai até ${LABORATORIO_MAX} caracteres.`),
     validade: z.string({ required_error: "Informe a validade do laudo." }).trim().refine(dataValida, "Informe a validade do laudo."),

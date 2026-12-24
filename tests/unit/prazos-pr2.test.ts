@@ -184,7 +184,7 @@ describe("Tipo de OS — o prazo padrão no cadastro", () => {
     expect((editar(null) as any).data.prazoExecucaoDias).toBeNull();
     expect((editar("0") as any).data.prazoExecucaoDias).toBe(0);
     expect((editar(365) as any).data.prazoExecucaoDias).toBe(365);
-    expect(erro(editar("-1"))).toBe("Prazo padrão: não pode ser negativo.");
+    expect(erro(editar("-1"))).toBe("Prazo padrão: não pode ser negativo. Informe zero ou mais.");
     expect(erro(editar("366"))).toBe("Prazo padrão: no máximo 365 dias.");
     expect(erro(editar("1.5"))).toBe("Prazo padrão: use dias inteiros.");
     expect(erro(editar("abc"))).toBe("Prazo padrão: informe um número de dias.");

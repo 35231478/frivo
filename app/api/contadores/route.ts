@@ -24,7 +24,7 @@ export async function GET() {
 
 const schema = z.object({
   nome: z.string().trim().min(2, "Informe o nome do contador.").max(120, "Nome muito longo."),
-  email: z.string().trim().toLowerCase().email("E-mail inválido.").max(200, "E-mail muito longo."),
+  email: z.string().trim().toLowerCase().email("E-mail inválido: confira o endereço.").max(200, "E-mail muito longo."),
 });
 
 export async function POST(req: NextRequest) {

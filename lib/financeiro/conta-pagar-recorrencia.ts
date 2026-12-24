@@ -117,7 +117,7 @@ export const ROTULO_TERMINO: Record<TerminoId, string> = {
   DATA: "Até um mês",
   OCORRENCIAS: "Termina após",
 };
-export const AJUDA_TERMINO = `As contas nascem todas de uma vez, até ${MAX_OCORRENCIAS} ocorrências.`;
+export const AJUDA_TERMINO = `As contas são criadas todas de uma vez, até ${MAX_OCORRENCIAS} ocorrências.`;
 
 /** O formulário guarda texto (é o que o <input> devolve); `corpoDaRecorrencia` converte. */
 export interface FormRecorrencia {

@@ -101,7 +101,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
       const r = await fetch(`/api/atendimento/conversas/${encodeURIComponent(id)}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (n !== pedidoConversa.current) return;
-      if (!r.ok) { setErroConversa(j?.erro ?? "Não foi possível abrir a conversa."); setDetalhe(null); return; }
+      if (!r.ok) { setErroConversa(j?.erro ?? "Não foi possível abrir a conversa. Tente de novo."); setDetalhe(null); return; }
       setDetalhe(j); setErroConversa(null);
       // Aberta e à vista é lida: o que o cliente mandou deixa de ser "não lida" para quem está olhando
       if (j.conversa.naoLida && visivel()) {
@@ -319,7 +319,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       if (texto.trim()) fd.append("legenda", texto.trim());
       const r = await fetch(`/api/atendimento/conversas/${encodeURIComponent(c.id)}/mensagens`, { method: "POST", body: fd });
       const j = await r.json().catch(() => null);
-      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar o anexo.", "erro");
+      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar o anexo. Tente de novo.", "erro");
       else setTexto("");
       await aoMudar();
     } catch { toast("Sem conexão: o anexo não saiu. Tente de novo.", "erro"); } finally { setEnviando(false); if (arquivo.current) arquivo.current.value = ""; }

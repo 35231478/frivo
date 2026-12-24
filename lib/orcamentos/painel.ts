@@ -57,7 +57,7 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
     case "ENVIADO": case "VISUALIZADO": case "EXPIRADO": case "RECUSADO": return { tipo: "rascunho" };
     case "CANCELADO": return { tipo: "reativar" };
     case "RASCUNHO": return { tipo: "nao", motivo: "Já está em rascunho: use Editar." };
-    case "APROVADO": return { tipo: "nao", motivo: "Aprovado não reabre: a OS e a cobrança já nasceram dele." };
+    case "APROVADO": return { tipo: "nao", motivo: "Aprovado não reabre: já gerou a OS e a cobrança." };
     case "CONVERTIDO": return { tipo: "nao", motivo: "Convertido em contrato: não reabre." };
   }
 }
@@ -70,7 +70,7 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
  * desligado com o motivo. Enviar exige Orçamentos › editar, como a rota de envio.
  */
 export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean, venda = false, travaDesconto: string | null = null): string | null {
-  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos.";
+  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos. Fale com o administrador.";
   // Desconto acima do limite: nada vai ao cliente até aprovarem (lib/orcamentos/aprovacao-desconto)
   if (travaDesconto && etapa === "RASCUNHO") return travaDesconto;
   switch (etapa) {

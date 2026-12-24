@@ -6,7 +6,7 @@ import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 import { SELECT_ANEXO_LOCAL, anexosDoLocal, exigirLocal, localDaEmpresa } from "@/lib/localizacoes/anexos-server";
 
 type Params = { params: Promise<{ id: string }> };
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Local não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Local não encontrado. Atualize a página." }, { status: 404 });
 
 /** Os anexos do local (só os dados; o arquivo sai em /anexos/[anexoId]). Local de outra empresa: 404. */
 export async function GET(_: NextRequest, { params }: Params) {

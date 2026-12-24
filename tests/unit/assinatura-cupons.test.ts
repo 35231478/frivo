@@ -36,7 +36,7 @@ describe("cupons: o cadastro do painel", () => {
     expect(lerCupom({ codigo: "X", diasTeste: "121", tipoDesconto: "PERCENTUAL", valorDesconto: "100", planoId: "outro", validoAte: "2027-02-30", limiteUsos: "0" }, ["pC"]))
       .toEqual({ ok: false, erros: {
         codigo: expect.any(String), diasTeste: "De 1 a 120 dias, ou vazio.", valorDesconto: "De 1 a 99 (%).", planoId: "Escolha um dos planos.",
-        validoAte: "Data inválida.", limiteUsos: expect.any(String),
+        validoAte: "Data inválida. Confira o dia, o mês e o ano.", limiteUsos: expect.any(String),
       } });
     expect(lerCupom({ codigo: "GARANTIA", tipoDesconto: "PRECO_GARANTIDO" }, [])).toEqual({ ok: false, erros: { meses: "Informe por quantos meses o preço fica garantido." } });
     expect(lerCupom({ codigo: "NADA" }, [])).toEqual({ ok: false, erros: { tipoDesconto: "Dê dias de teste, um desconto ou os dois." } });

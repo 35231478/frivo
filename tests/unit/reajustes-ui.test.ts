@@ -117,7 +117,7 @@ describe("Reajustes a aplicar", () => {
     expect(linhasTabela()).toHaveLength(4);
   });
 
-  it("Ver contratos fica no Mais ações", async () => {
+  it("Ver contratos fica no Mais opções", async () => {
     await montar();
     await clicar(caixa.querySelector("[data-mais-acoes]")!);
     expect(document.querySelector("[data-ir-contratos]")!.getAttribute("href")).toBe("/contratos");

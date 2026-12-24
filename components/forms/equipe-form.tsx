@@ -103,7 +103,7 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
       });
       const e = await res.json().catch(() => ({}));
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
-      if (!res.ok) { setErro(fraseDoErro(e, "Não foi possível salvar a equipe.")); return; }
+      if (!res.ok) { setErro(fraseDoErro(e, "Não foi possível salvar a equipe. Tente de novo.")); return; }
       toast("Equipe salva.");
       router.push(voltarPara);
       router.refresh();

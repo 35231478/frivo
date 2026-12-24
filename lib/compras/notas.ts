@@ -666,7 +666,7 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
         const v = doItem[campo], atual = it.produto![campo];
         if (!v) continue;
         if (!atual) novos[campo] = v;
-        else if (atual.trim() !== v.trim()) avisos.push(`${it.produto!.nome}: ${rotulo} do cadastro (${atual}) é diferente da nota (${v}) — mantido o do cadastro.`);
+        else if (atual.trim() !== v.trim()) avisos.push(`${it.produto!.nome}: ${rotulo} do cadastro (${atual}) é diferente da nota (${v}). Fica o do cadastro.`);
       }
       if (Object.keys(novos).length) await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: novos });
     }

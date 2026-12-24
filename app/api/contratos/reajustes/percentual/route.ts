@@ -10,6 +10,6 @@ export async function POST(req: Request) {
   const guard = await exigirPermissao("contratos", "editar");
   if (guard.erro) return guard.resposta;
   const parsed = percentualSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return NextResponse.json(await informarPercentual(guard.session.user!.empresaId, parsed.data));
 }

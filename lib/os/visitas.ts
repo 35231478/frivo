@@ -207,7 +207,7 @@ export function incluirDia(visitas: VisitaAtual[], dia: string, hoje: string): R
   if (dia < hoje) return falha("Esse dia já passou.");
   const pendentes = pendentesEmOrdem(visitas);
   if (!pendentes.length) return falha("Não há visita pendente para repartir os equipamentos.");
-  if (pendentes.some((v) => v.dia === dia)) return falha("Já existe uma visita pendente nesse dia.");
+  if (pendentes.some((v) => v.dia === dia)) return falha("Já existe uma visita pendente nesse dia. Escolha outro dia.");
   return equilibrar(visitas, [...pendentes.map((v) => ({ id: v.id, dia: v.dia ?? dia })), { id: null, dia }], []);
 }
 

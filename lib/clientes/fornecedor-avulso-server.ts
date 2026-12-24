@@ -24,16 +24,16 @@ const contatoSchema = z.object({
   tipo: z.enum(["FINANCEIRO", "OPERACIONAL", "TECNICO", "DIRETORIA", "CONTRATUAL", "OUTRO"]).default("OUTRO"),
   telefone: textoCurtoOpcional(30),
   whatsapp: textoCurtoOpcional(30),
-  email: z.string().trim().max(200).email("E-mail inválido.").or(z.literal("")).optional().nullable(),
+  email: z.string().trim().max(200).email("E-mail inválido: confira o endereço.").or(z.literal("")).optional().nullable(),
   principal: z.boolean().default(false),
 });
 
 export const fornecedorAvulsoSchema = z.object({
-  nome: z.string().trim().min(1, "Nome é obrigatório.").max(200),
+  nome: z.string().trim().min(1, "Informe o nome.").max(200),
   tipoPessoa: z.enum(["FISICA", "JURIDICA", "ESTRANGEIRA"]).default("JURIDICA"),
   cpfCnpj: z.string().trim().max(40).optional().default(""),
   telefone: z.string().trim().max(30).optional().nullable(),
-  email: z.string().trim().max(200).email("E-mail inválido.").or(z.literal("")).optional().nullable(),
+  email: z.string().trim().max(200).email("E-mail inválido: confira o endereço.").or(z.literal("")).optional().nullable(),
   observacoes: z.string().trim().max(2000).optional().nullable(),
   codigo: textoCurtoOpcional(CODIGO_CADASTRO_MAX),
   rg: textoCurtoOpcional(20),

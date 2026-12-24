@@ -61,19 +61,19 @@ describe("Notas de compra: o alto da lista", () => {
   it("linha 660: quem cuida do fiscal atualiza a lista e reprocessa pela chave aqui; sem a busca ligada, só o Importar", async () => {
     await montar({ podeAtualizar: true, podeReprocessar: true });
     expect(txt($("[data-atualizar-recebidas]"))).toContain("Atualizar lista");
-    await clicar($("[data-cabecalho-lista] [aria-label='Mais ações']"));
+    await clicar($("[data-cabecalho-lista] [aria-label='Mais opções']"));
     await clicar($("[data-reprocessar-chave]"));
     expect($("[role='dialog']")).toBeTruthy();
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar();
     expect($("[data-atualizar-recebidas]")).toBeNull();
     expect($("[data-importar-xml]")).toBeTruthy();
-    expect($("[data-cabecalho-lista] [aria-label='Mais ações']")).toBeNull();
+    expect($("[data-cabecalho-lista] [aria-label='Mais opções']")).toBeNull();
   });
 
   it("quem gerencia as Configurações envia o pacote do mês ao contador, também com a busca desligada", async () => {
     await montar({ podeContador: true });
-    await clicar($("[data-cabecalho-lista] [aria-label='Mais ações']"));
+    await clicar($("[data-cabecalho-lista] [aria-label='Mais opções']"));
     expect($("[data-enviar-contador]")!.getAttribute("href")).toContain("secao=contador");
     expect($("[data-reprocessar-chave]")).toBeNull();
   });

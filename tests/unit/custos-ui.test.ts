@@ -185,7 +185,7 @@ describe("aba Custos do painel do dono", () => {
 
   it("sem o SQL: o aviso aparece; trocar o mês recarrega", async () => {
     const div = await montar(painel({ faltaSql: true }));
-    expect(div.querySelector("[data-falta-sql]")?.textContent).toContain("Falta aplicar o SQL dos custos");
+    expect(div.querySelector("[data-falta-sql]")?.textContent).toContain("Falta atualizar o banco");
     const sel = div.querySelector("[data-mes-custos]") as HTMLSelectElement;
     respostas = [{ status: 200, corpo: painel({ mes: "2026-11" }) }];
     await act(async () => { sel.value = "2026-11"; sel.dispatchEvent(new Event("change", { bubbles: true })); });

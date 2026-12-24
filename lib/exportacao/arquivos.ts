@@ -96,18 +96,18 @@ export interface DefArquivo {
 
 export const ARQUIVOS: readonly DefArquivo[] = [
   { id: "clientes", nome: "01-clientes.csv", parte: "cadastros", importacao: "clientes", descricao: "Clientes (razão social, CNPJ/CPF, endereço principal, contatos de cobrança)." },
-  { id: "unidades", nome: "02-unidades.csv", parte: "cadastros", importacao: "unidades", descricao: "Unidades / endereços de atendimento de cada cliente." },
+  { id: "unidades", nome: "02-unidades.csv", parte: "cadastros", importacao: "unidades", descricao: "Locais de atendimento de cada cliente, com o endereço." },
   { id: "contatos", nome: "03-contatos.csv", parte: "cadastros", importacao: "contatos", descricao: "Pessoas de contato dos clientes (sem a senha do portal)." },
-  { id: "equipamentos", nome: "04-equipamentos.csv", parte: "cadastros", importacao: "equipamentos", descricao: "Equipamentos de cada unidade (tipo, marca, modelo, série, capacidade)." },
+  { id: "equipamentos", nome: "04-equipamentos.csv", parte: "cadastros", importacao: "equipamentos", descricao: "Equipamentos de cada local (tipo, marca, modelo, série, capacidade)." },
   { id: "fornecedores", nome: "05-fornecedores.csv", parte: "cadastros", importacao: "fornecedores", descricao: "Fornecedores." },
   { id: "servicos", nome: "06-servicos.csv", parte: "cadastros", importacao: "servicos", descricao: "Catálogo de serviços (código, nome, valor padrão)." },
   { id: "produtos", nome: "07-produtos.csv", parte: "cadastros", importacao: "produtos", descricao: "Catálogo de produtos (código, nome, unidade, valor, Uso: Material ou Peça)." },
   { id: "estoque", nome: "08-estoque.csv", parte: "cadastros", importacao: "estoque", descricao: "Saldo de estoque de cada produto que controla estoque (com o último custo)." },
   { id: "colaboradores", nome: "09-colaboradores.csv", parte: "cadastros", importacao: "colaboradores", descricao: "Colaboradores: só o cadastro operacional (sem salário, senha, dados bancários ou documentos pessoais)." },
   { id: "veiculos", nome: "10-veiculos.csv", parte: "cadastros", importacao: "veiculos", descricao: "Veículos da frota." },
-  { id: "contratos", nome: "11-contratos.csv", parte: "cadastros", importacao: "contratos", descricao: "Contratos de manutenção (cliente, tipo, situação, vigência, valor, unidades cobertas)." },
-  { id: "pmocs", nome: "12-pmoc.csv", parte: "cadastros", importacao: "pmocs", descricao: "Planos PMOC (cliente, unidade, vigência, equipamentos, responsável técnico)." },
-  { id: "os", nome: "13-os.csv", parte: "operacao", descricao: "Ordens de serviço: cabeçalho (número, cliente, unidade, situação, datas, valores)." },
+  { id: "contratos", nome: "11-contratos.csv", parte: "cadastros", importacao: "contratos", descricao: "Contratos de manutenção (cliente, tipo, situação, vigência, valor, locais cobertos)." },
+  { id: "pmocs", nome: "12-pmoc.csv", parte: "cadastros", importacao: "pmocs", descricao: "Planos PMOC (cliente, local, vigência, equipamentos, responsável técnico)." },
+  { id: "os", nome: "13-os.csv", parte: "operacao", descricao: "Ordens de serviço: cabeçalho (número, cliente, local, situação, datas, valores)." },
   { id: "os_itens", nome: "14-os-itens.csv", parte: "operacao", descricao: "Itens de cada OS (serviços e produtos, quantidade, valores, executado)." },
   { id: "os_atividades", nome: "15-os-atividades.csv", parte: "operacao", descricao: "Atividades de cada OS (técnico, agendada, concluída, situação, resumo)." },
   { id: "orcamentos", nome: "16-orcamentos.csv", parte: "operacao", descricao: "Orçamentos: cabeçalho (código, cliente, situação, validade, totais)." },
@@ -178,7 +178,7 @@ export function leiaMe(i: InfoLeiaMe): string {
     "- Texto que começa com = + - ou @ sai com um apóstrofo na frente ('=...), para a planilha não o executar como",
     "  fórmula. A importação pela Implantação tira o apóstrofo: o valor volta igual ao original.",
     "- Os arquivos marcados [mesmas colunas da importação] podem ser importados em outra empresa pela Implantação",
-    "  (Configurações › Implantação), nesta ordem: clientes, unidades, contatos, equipamentos, fornecedores, serviços,",
+    "  (Configurações › Implantação), nesta ordem: clientes, locais, contatos, equipamentos, fornecedores, serviços,",
     "  produtos, estoque, colaboradores, veículos, contratos, PMOC, contas financeiras, categorias, centros de custo.",
     "",
     "O QUE NÃO ESTÁ AQUI",
@@ -203,7 +203,7 @@ export function nomeDoZip(empresa: string, parte: Parte | "completa", quando: Da
 
 /** A ⓘ da tela "Exportar dados" (texto de ajuda: mora aqui, não inline na tela). */
 export const DICA_EXPORTAR =
-  "Gera um .zip com uma planilha por cadastro (clientes, unidades, contatos, equipamentos, produtos e estoque, colaboradores, veículos, " +
+  "Gera um .zip com uma planilha por cadastro (clientes, locais, contatos, equipamentos, produtos e estoque, colaboradores, veículos, " +
   "contratos, PMOC), as OS e os orçamentos com os itens, e as contas a receber e a pagar, mais um LEIA-ME. As planilhas abrem no Excel " +
   "(CSV com ponto e vírgula) e os cadastros saem com as mesmas colunas da Implantação, para restaurar em outra empresa. Com fotos, " +
   "leva também as fotos das OS e dos equipamentos. Salários, documentos pessoais e outros anexos saem só no Backup da conta. O arquivo " +

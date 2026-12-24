@@ -59,7 +59,7 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {podeGerar && <Button onClick={() => setDialogo("gerar")} className="flex-1 sm:flex-none" data-gerar-os><CalendarPlus className="w-4 h-4" aria-hidden /> Gerar OS</Button>}
             {(podeReagendar || podeCancelar || podeLigar) && (
-              <MenuAcoes rotulo="Mais ações das OS" largura="min-w-60" dadosGatilho={{ "data-menu-os": "" }}
+              <MenuAcoes rotulo="Mais opções das OS" largura="min-w-60" dadosGatilho={{ "data-menu-os": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
@@ -107,7 +107,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
 
   async function salvarQtd() {
     const n = qtd.trim() ? numeroDigitado(qtd) : null;
-    if (qtd.trim() && (n === null || n < 0)) { toast("Quantidade inválida.", "erro"); return; }
+    if (qtd.trim() && (n === null || n < 0)) { toast("Quantidade inválida. Confira o campo.", "erro"); return; }
     if (n === o.quantidadeExecutada) return;
     setSalvando(true);
     try {
@@ -338,7 +338,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
   useEffect(() => {
     setImpacto(null); setFalhou(null);
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etapaId: etapaId || null, confirmar: false }) })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setImpacto(d.impacto); else setFalhou(d?.erro ?? "Não foi possível carregar."); }).catch(() => setFalhou("Sem conexão."));
+      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setImpacto(d.impacto); else setFalhou(d?.erro ?? "Não foi possível carregar. Tente de novo."); }).catch(() => setFalhou("Sem conexão. Tente de novo."));
   }, [url, etapaId, tentativa]);
 
   async function cancelar() {
@@ -400,7 +400,7 @@ function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => 
   const erros = useErrosDoFormulario();
   useEffect(() => {
     fetch(`/api/projetos/${projeto.id}/os/candidatas`)
-      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setCandidatas(d.os); else setFalhou(d?.erro ?? "Não foi possível carregar."); }).catch(() => setFalhou("Sem conexão."));
+      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setCandidatas(d.os); else setFalhou(d?.erro ?? "Não foi possível carregar. Tente de novo."); }).catch(() => setFalhou("Sem conexão. Tente de novo."));
   }, [projeto.id, tentativa]);
   const opcoesOs = (candidatas ?? []).map((c) => ({
     value: c.id, label: [c.numero, LABELS_STATUS_OS[c.status] ?? c.status, `aberta em ${dataBR(c.aberta)}`, c.local].filter(Boolean).join(" · "),

@@ -21,7 +21,7 @@ function naoResponde(status: string) {
   const frase = fraseDoOrcamentoRespondido(status);
   return frase
     ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
-    : NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+    : NextResponse.json({ erro: "Este orçamento não está aberto para resposta. Fale com a empresa." }, { status: 400 });
 }
 
 /**
@@ -35,11 +35,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const parsed = ajusteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const e = parsed.error.flatten().fieldErrors;
-    return NextResponse.json({ erro: e.nome?.[0] ?? e.comentario?.[0] ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: e.nome?.[0] ?? e.comentario?.[0] ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true, descontoAprovacao: true } });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
   if (orcamento.status !== "ENVIADO" || travaDoDesconto(orcamento)) return naoResponde(travaDoDesconto(orcamento) ? "" : orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });

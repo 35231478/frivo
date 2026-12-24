@@ -26,7 +26,7 @@ export async function portaVersoes(id: string, acao: "visualizar" | "editar"): P
   const fora = await escopoBarra("orcamento", id);
   if (fora) return { erro: fora };
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId: u.empresaId }, select: { status: true } });
-  if (!o) return { erro: NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 }) };
+  if (!o) return { erro: NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 }) };
   if (acao === "editar" && o.status === "CANCELADO") return { erro: NextResponse.json({ erro: "Orçamento cancelado. Reabra para guardar ou restaurar versões." }, { status: 409 }) };
   return { empresaId: u.empresaId, usuarioId: u.id, permissoes: u.permissoes, role: u.role };
 }
@@ -84,7 +84,7 @@ export function ladoDaVersao(r: RetratoOrcamento, o: Lido): LadoDaVersao {
 /** `de` e `para`: o id da versão, ou "atual" para o orçamento de agora */
 export async function compararDoOrcamento(empresaId: string, orcamentoId: string, de: string, para: string): Promise<Comparacao> {
   const o = await lerOrcamento(empresaId, orcamentoId);
-  if (!o) throw new ErroAjuste("Orçamento não encontrado", 404);
+  if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   const lado = async (qual: string) => {
     if (qual === "atual") return ladoDaVersao(retratoDe(o), o);
     const v = await prisma.orcamentoVersao.findFirst({ where: { id: qual, empresaId, orcamentoId }, select: { dados: true } });

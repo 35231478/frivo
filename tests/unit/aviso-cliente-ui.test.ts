@@ -188,7 +188,7 @@ const vista = () => $("[data-vista]")?.getAttribute("data-vista") ?? null;
 const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($("[data-abrir-detalhes]")); };
 /** OS aberta antes de chegar: o toque do evento no rodapé (o botão principal e o "Cheguei" ao lado) */
 const botaoRodape = (evento: EventoAviso) => $<HTMLButtonElement>(`[data-rodape-os] button[data-aviso="${evento}"]`);
-/** Os botões do rodapé da OS, na ordem (sem o ⋯ "Mais ações") */
+/** Os botões do rodapé da OS, na ordem (sem o ⋯ "Mais opções") */
 const acoesRodape = () => [...document.querySelectorAll("[data-rodape-os] button:not([data-mais-acoes])")].map((b) => texto(b));
 const avisosEnviados = () => enviadas.filter((o) => o.tipo === "avisoCliente");
 // sem a "visualizada" da 1ª abertura da OS (parte 14: teste próprio em app-tecnico-ui)

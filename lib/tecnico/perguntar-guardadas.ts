@@ -20,7 +20,7 @@ export const MAX_TENTATIVAS = 3;
 export const URL_PERGUNTAR = "/api/tecnico/perguntar";
 
 export const TXT = {
-  semResposta: "Sem resposta do servidor. Toque em Tentar de novo.",
+  semResposta: "Sem resposta. Toque em Tentar de novo.",
   falha: "Pergunta não respondida. Toque em Tentar de novo.",
 };
 

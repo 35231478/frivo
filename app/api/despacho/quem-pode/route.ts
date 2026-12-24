@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const u = guard.session.user!;
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos." }, { status: 400 });
   const { ids, exceto } = lido.data;
   const visitas = await prisma.atividadeOs.findMany({
     where: {

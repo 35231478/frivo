@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     });
     if (validas !== data.ordensServicoIds.length) {
       return NextResponse.json(
-        { erro: "Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente" },
+        { erro: "Há ordem de serviço de outro cliente. Confira as escolhidas." },
         { status: 400 }
       );
     }
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
     ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
     : null;
   if (data.osOrigemId && !osOrigem) {
-    return NextResponse.json({ erro: "A OS de origem é inválida ou não pertence a este cliente" }, { status: 400 });
+    return NextResponse.json({ erro: "A OS de origem é de outro cliente. Escolha outra." }, { status: 400 });
   }
   // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
   const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];

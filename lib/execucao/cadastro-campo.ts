@@ -238,6 +238,6 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
 
   return ok({
     equipamentoId: d.id, vinculoId: vinculo.id, qr, serieRepetida: repetidos.length, jaExistia: false,
-    aviso: avisos.length ? `${avisos.join(" ")} Cadastro mantido — o escritório foi avisado.` : null,
+    aviso: avisos.length ? `${avisos.join(" ")} Cadastro mantido. O escritório foi avisado.` : null,
   }, 201);
 }

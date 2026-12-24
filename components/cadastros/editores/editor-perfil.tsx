@@ -204,7 +204,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
         {perfilSomenteLeitura(tipo) && (
           <p className="flex items-center gap-1.5 text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-aviso-perfil-somente-leitura>
             Somente leitura: consulta o financeiro e o fiscal, sem alterar nada.
-            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões na matriz não libera nada além do modelo Contador. O servidor recusa qualquer alteração de quem tem este perfil, menos os dados da própria conta." />
+            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões não libera nada além do modelo Contador. Este perfil só altera os dados da própria conta." />
           </p>
         )}
 

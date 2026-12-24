@@ -255,10 +255,10 @@ describe("referência: cliente (telefone, e-mail e contatos) de dentro da OS e d
     expect(gravacoes()).toEqual([]);
     expect(painel()).toBeNull();
     await clicar($("[data-editar-no-contexto]"));
-    respostas["PATCH /api/clientes/c1"] = { status: 400, corpo: { erro: "E-mail inválido" } };
+    respostas["PATCH /api/clientes/c1"] = { status: 400, corpo: { erro: "E-mail inválido: confira o endereço." } };
     await digitar(campo("E-mail"), "errado");
     await salvar();
-    expect(txt(painel())).toContain("E-mail inválido");
+    expect(txt(painel())).toContain("E-mail inválido: confira o endereço.");
     expect(await toasts()).toEqual([]);
   });
 

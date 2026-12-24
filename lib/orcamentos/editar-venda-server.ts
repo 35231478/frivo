@@ -87,7 +87,7 @@ async function lerFatos(db: Db, empresaId: string, id: string) {
 /** A tela pergunta antes de abrir: por que esta venda aprovada não se edita (null = pode) */
 export async function conferirEdicaoDaVenda(empresaId: string, id: string): Promise<{ motivo: string | null; travaItens: string | null }> {
   const l = await lerFatos(prisma, empresaId, id);
-  if (!l) return { motivo: "Venda não encontrada.", travaItens: null };
+  if (!l) return { motivo: "Venda não encontrada. Atualize a página.", travaItens: null };
   return { motivo: motivoNaoEditarVenda(l.fatos), travaItens: motivoNaoMudar(l.fatos, { itens: true, valor: true, cliente: false }) };
 }
 
@@ -122,7 +122,7 @@ export async function editarVendaAprovada(p: {
       const vivas = (await faturamentoDaOrigem(tx, { orcamentoId: id }, 0)).faturas;
       for (const f of vivas) await travarMedicaoComCobrancas(tx, f.id);
       const lido = await lerFatos(tx, empresaId, id);
-      if (!lido) throw new RecusaVenda("Venda não encontrada.");
+      if (!lido) throw new RecusaVenda("Venda não encontrada. Atualize a página.");
       const { orc: antes, fatos, faturas, os } = lido;
       const naoEdita = motivoNaoEditarVenda(fatos);
       if (naoEdita) throw new RecusaVenda(naoEdita);

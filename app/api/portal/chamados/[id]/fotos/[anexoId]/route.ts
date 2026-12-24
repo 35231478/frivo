@@ -22,7 +22,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const p = sessao.user.permissoes;
-  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para ver os chamados." }, { status: 403 });
+  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para ver os chamados. Fale com a empresa." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
   const naoAchou = NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   const { id, anexoId } = await params;

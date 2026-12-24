@@ -719,7 +719,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const base = { tecnicoId: "t1", data: "2026-11-10", descricao: "Cliente ligou: sala ficou suja" };
     expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, tecnicoId: "t5" }))).toBe("404 Este colaborador não participa do Desempenho.");
     expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, tecnicoId: "tE2" }))).toBe("404 Este colaborador não participa do Desempenho.");
-    expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, data: "2026-11-15" }))).toBe("400 A data da reclamação não pode ser no futuro.");
+    expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, data: "2026-11-15" }))).toBe("400 A data da reclamação não pode ser no futuro. Informe hoje ou um dia anterior.");
     expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, osNumero: "OS-NAO-EXISTE" }))).toMatch(/^404 OS não encontrada/);
     expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, descricao: "curta" }))).toMatch(/^400 Descreva a reclamação/);
     const antes = await escore("Ana Dias");
@@ -1037,9 +1037,9 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     ]);
     expect(gravado.premios.map((x: any) => `${x.titulo}|${x.criterio}|${x.ganhadores.map((g: any) => g.tecnicoId)}`)).toEqual(["Kit de ferramentas|PRAZO|t1", "Vale-jantar|PRAZO|t1"]);
     // A prévia do mês passa a ser a folha gravada
-    expect(await previa()).toMatchObject({ situacao: "FECHADO", bloqueio: "Este mês já está fechado.", avisos: [], fechamento: { id: gravado.id, versao: 1 }, folha: { total: 1550 } });
+    expect(await previa()).toMatchObject({ situacao: "FECHADO", bloqueio: "Este mês já está fechado. Atualize a página.", avisos: [], fechamento: { id: gravado.id, versao: 1 }, folha: { total: 1550 } });
     // Fechar de novo: recusado, nada duplicado
-    expect(await erro(fechar(MES, true))).toBe("409 Este mês já está fechado.");
+    expect(await erro(fechar(MES, true))).toBe("409 Este mês já está fechado. Atualize a página.");
     expect(await versoes()).toEqual(["2026-11:1:FECHADO"]);
   });
 
@@ -1142,7 +1142,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const r = await reabrir("  Faltou revisar a ressalva da Bia  ");
     expect(r.json).toMatchObject({ id, situacao: "REABERTO", versao: 1, reabertoPor: "Ana Admin", reabertoEm: "2026-12-03T15:00:00.000Z", reaberturaMotivo: "Faltou revisar a ressalva da Bia", fechadoPor: "Gestora", total: 1550 });
     expect(await prisma.desempenhoFechamento.findUnique({ where: { id }, select: { reabertoPorId: true, fechadoPorId: true } })).toEqual({ reabertoPorId: "uA", fechadoPorId: "uG" });
-    expect(await erro(reabrir("Reabrindo de novo sem querer"))).toBe("409 Este fechamento já foi reaberto.");
+    expect(await erro(reabrir("Reabrindo de novo sem querer"))).toBe("409 Este mês já foi reaberto. Atualize a página.");
     expect(await prisma.desempenhoFechamentoLinha.count({ where: { fechamentoId: id } })).toBe(4); // a folha antiga continua gravada
     gestao();
     // O mês voltou a ser calculado: a atividade atrasada e a nota 1 da Ana (lançadas depois do fechamento) agora entram

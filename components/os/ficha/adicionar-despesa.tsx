@@ -133,7 +133,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
       };
       const r = await fetch(`/api/ordens/${osId}/despesas-campo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível lançar a despesa."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível lançar a despesa. Tente de novo."); return; }
       toast("Despesa lançada. Ela aguarda aprovação em Despesas de campo.");
       onLancada();
       onFechar();

@@ -172,7 +172,7 @@ describe("na tela", () => {
     await vi.waitFor(() => expect(txt($("[data-envio-falhas]"))).toContain("20 arquivos não enviados"), { timeout: 5000 });
     expect(servidor.nomes).toHaveLength(10);
     expect(servidor.pedidos, "sem internet, não insiste nos que faltam").toBe(11);
-    expect(txt($("[data-envio-falha]"))).toBe("“laudo 11.pdf”: Sem conexão: não foi enviado.");
+    expect(txt($("[data-envio-falha]"))).toBe("“laudo 11.pdf”: Sem conexão: não foi enviado. Tente de novo.");
     servidor.sem = false; rede.mockReturnValue(true);
     await act(async () => { window.dispatchEvent(new Event("online")); });
     await vi.waitFor(() => expect(servidor.nomes).toHaveLength(30), { timeout: 5000 });

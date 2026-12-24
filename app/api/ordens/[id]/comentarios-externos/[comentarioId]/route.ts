@@ -20,7 +20,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const { empresaId, id: usuarioId } = guard.session.user;
   const c = await prisma.osComentarioExterno.findFirst({ where: { id: comentarioId, ordemServicoId: id, empresaId }, select: { id: true, doCliente: true, texto: true, autorNome: true } });
-  if (!c) return NextResponse.json({ erro: "Comentário não encontrado." }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Comentário não encontrado. Atualize a página." }, { status: 404 });
   if (c.doCliente) return NextResponse.json({ erro: "A resposta do cliente não se exclui." }, { status: 409 });
   await prisma.$transaction([
     prisma.osComentarioExterno.delete({ where: { id: c.id } }),

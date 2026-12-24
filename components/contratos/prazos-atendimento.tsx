@@ -8,7 +8,7 @@ import { abrirPorPrioridade, voltarAoPrazoUnico, type HorasDigitadas, type Prazo
 export const DICA_PRAZO_ATENDIMENTO = "Em quantas horas, desde a abertura do chamado, o técnico comparece e o chamado é resolvido. Deixe em branco o que o contrato não promete.";
 
 /** O que já foi prometido a um chamado não muda (lib/atendimento/prazo-server): dito na tela, como no Field */
-export const DICA_PRAZO_DAQUI_EM_DIANTE = "Mudar o prazo vale para os chamados abertos daqui em diante. Os já abertos ficam com o prometido.";
+export const DICA_PRAZO_DAQUI_EM_DIANTE = "O novo prazo vale para os próximos chamados. Os já abertos mantêm o prazo anterior.";
 
 /**
  * PRAZO DE ATENDIMENTO do contrato. Começa simples — um prazo para todo chamado — e abre "por

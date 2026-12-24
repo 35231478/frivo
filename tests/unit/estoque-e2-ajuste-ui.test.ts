@@ -170,7 +170,7 @@ describe("conciliação: conversão, aviso de custo e preço", () => {
     expect($("[data-salvar-preco]")).toBeNull(); // rascunho: vai para o produto só ao lançar
     expect(txt("[data-sugestao-margem-alvo]")).toContain("Com a margem alvo de 30,0% e este custo, o preço seria R$ 150,00.");
     await clicar($("[data-usar-margem-alvo]"));
-    expect(txt("[data-situacao-preco]")).toBe("Novo preço — vai para o produto ao confirmar e lançar");
+    expect(txt("[data-situacao-preco]")).toBe("Novo preço: vai para o produto ao confirmar e lançar");
     expect(txt("[data-preco-venda] [data-preco]")).toBe("R$ 150,00");
     expect(txt("[data-preco-venda] [data-margem]")).toBe("30,0%");
     expect($('[data-aviso-custo="1"]')).toBeNull(); // a pessoa decidiu o preço: o aviso sobre o preço antigo sai
@@ -207,6 +207,6 @@ describe("conciliação: conversão, aviso de custo e preço", () => {
     expect(txt('[data-item="1"] [data-entra]')).toBe("Entra 27,2 kg · custo R$ 105,00/kg");
     // E2.1: produto novo também tem o preço na linha (criado com ele ao lançar)
     expect($('[data-preco-venda="novo"]')).not.toBeNull();
-    expect(txt("[data-situacao-preco]")).toBe("Produto novo — sem preço ainda");
+    expect(txt("[data-situacao-preco]")).toBe("Produto novo, sem preço");
   });
 });

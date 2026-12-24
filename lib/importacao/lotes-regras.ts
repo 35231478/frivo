@@ -48,7 +48,7 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   servicos: { delegate: "servico", model: "Servico", singular: "serviço", plural: "serviços", ordem: 1, permissao: CADASTROS.servicos.permissoes.inativar, falta: "inativar serviços" },
   fornecedores: { delegate: "fornecedor", model: "Fornecedor", singular: "fornecedor", plural: "fornecedores", ordem: 1, permissao: CADASTROS.fornecedores.permissoes.inativar, falta: "inativar fornecedores" },
   contatos: { delegate: "contatoCliente", model: "ContatoCliente", singular: "contato", plural: "contatos", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes" },
-  unidades: { delegate: "unidade", model: "Unidade", singular: "unidade", plural: "unidades", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes", ignorar: ["alteracoes", "anexos"] },
+  unidades: { delegate: "unidade", model: "Unidade", singular: "local", plural: "locais", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes", ignorar: ["alteracoes", "anexos"] },
   colaboradores: { delegate: "tecnico", model: "Tecnico", singular: "colaborador", plural: "colaboradores", ordem: 2, permissao: [["equipes", "excluir"]] },
   tiposEquipamento: { delegate: "tipoEquipamentoCustom", model: "TipoEquipamentoCustom", singular: "tipo de equipamento", plural: "tipos de equipamento", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },

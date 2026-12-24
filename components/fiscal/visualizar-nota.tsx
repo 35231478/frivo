@@ -78,7 +78,7 @@ export function TelaNota({ nota }: { nota: DetalheNota }) {
   );
 }
 
-/** Uma ação do rodapé da nota: botão no computador; no celular, a primeira é botão e as outras ficam no Mais ações */
+/** Uma ação do rodapé da nota: botão no computador; no celular, a primeira é botão e as outras ficam em Outras ações */
 interface AcaoDoRodape {
   id: string; rotulo: string; icone: typeof Ban;
   href?: string; novaAba?: boolean; onClick?: () => void;
@@ -231,13 +231,13 @@ function CorpoNota({ n }: { n: DetalheNota }) {
       <RodapeTelaCheia>
         <div className="flex items-center justify-between gap-2" data-gaveta-acoes>
           <SairDaTela rotulo="Voltar" aoSairFora={voltar} />
-          {/* No celular cabe uma ação ao lado do Voltar: a primeira. As outras vão para o Mais ações */}
+          {/* No celular cabe uma ação ao lado do Voltar: a primeira. As outras vão para Outras ações */}
           <div className="flex items-center gap-2 min-w-0">
             {acoes.map((x, i) => <BotaoDaNota key={x.id} acao={x} soComputador={i > 0} />)}
             {acoes.length > 1 && (
               <div className="sm:hidden shrink-0" data-nota-mais-acoes>
                 <MenuAcoes largura="min-w-56" classeGatilho="btn-secondary inline-flex items-center gap-1.5 text-sm whitespace-nowrap"
-                  gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}>
+                  gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Outras ações</>}>
                   {(fechar) => acoes.slice(1).map((x) => (
                     <ItemMenu key={x.id} id={x.id} icone={x.icone} href={x.href} novaAba={x.novaAba} perigo={x.perigo} desabilitado={x.ocupado}
                       onClick={x.onClick ? () => { fechar(); x.onClick?.(); } : fechar}>{x.rotulo}</ItemMenu>

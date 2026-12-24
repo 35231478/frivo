@@ -36,7 +36,7 @@ export function ResumoDeHoje() {
           <div className="py-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" /></div>
         ) : estado.fase === "erro" ? (
           <div className="space-y-3" data-resumo-erro-hoje>
-            <p role="alert" className="text-sm text-atrasado-texto">Não foi possível carregar o resumo.</p>
+            <p role="alert" className="text-sm text-atrasado-texto">Não foi possível carregar o resumo. Tente de novo.</p>
             <Button variant="secondary" onClick={() => void carregar()}>Tentar de novo</Button>
           </div>
         ) : estado.fase === "aviso" ? (

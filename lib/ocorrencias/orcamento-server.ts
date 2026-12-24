@@ -38,7 +38,7 @@ async function escolhidas(empresaId: string, ids: string[], tipos: TipoOcorrenci
   const livres = linhas.filter((l) => podeGerarOrcamento(etapaDaLinha(l), l.orcamento));
   if (!livres.length) throw new ErroOcorrencias("Nenhuma das pendências escolhidas pode ir para um orçamento agora (já têm orçamento valendo, corretiva ou estão encerradas).", 409);
   const locais = new Set(livres.map((l) => `${l.clienteId ?? ""}:${l.unidadeId ?? ""}`));
-  if (locais.size > 1) throw new ErroOcorrencias("Escolha pendências do mesmo local (cliente e unidade) para um orçamento.", 400);
+  if (locais.size > 1) throw new ErroOcorrencias("Escolha pendências do mesmo cliente e local para um orçamento.", 400);
   if (!livres[0].clienteId) throw new ErroOcorrencias("A pendência não tem cliente.", 400);
   return livres;
 }

@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const marca = marcaDoResumo(dados);
   if (!refazer && !resumoPrecisaRefazer(os, marca)) return NextResponse.json(corpo(os, { atividades }), { headers: SEM_CACHE });
 
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json(corpo(os, { atividades, motivo: "A IA não está ligada nesta instalação." }), { status: refazer ? 503 : 200, headers: SEM_CACHE });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json(corpo(os, { atividades, motivo: "Frivo IA indisponível. Fale com o suporte do Frivo." }), { status: refazer ? 503 : 200, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ator.usuarioId)) >= LIMITE_POR_HORA) {
     const motivo = `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`;
     return NextResponse.json(refazer ? { erro: motivo } : corpo(os, { atividades, motivo }), { status: refazer ? 429 : 200, headers: SEM_CACHE });

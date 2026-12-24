@@ -654,7 +654,7 @@ function MiniCadastro({
   async function salvar() {
     const falta = new Set(campos.filter((c) => c.visivel?.(valores) !== false && c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
     setFaltando(falta);
-    if (falta.size) { setErro("Preencha os campos obrigatórios."); return; }
+    if (falta.size) { setErro("Preencha os campos marcados."); return; }
     setSalvando(true); setErro("");
     try {
       const escondidos = new Set(campos.filter((c) => c.visivel?.(valores) === false).map((c) => c.nome));

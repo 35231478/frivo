@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const u = guard.session.user!;
   if (!pode(u.permissoes, "ordens", "visualizar", u.role) || !podeExportar(u.permissoes, u.role, "veiculos"))
-    return NextResponse.json({ erro: "Sem permissão para exportar." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para exportar. Fale com o administrador." }, { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const { viagens } = await carregarViagens(u.empresaId, u, sp, lerPeriodo(sp), { tudo: true });
   const xlsx = gerarXlsx([{

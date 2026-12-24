@@ -121,7 +121,7 @@ export function lerConfigNota(corpo: unknown): { ok: true; dados: ConfigNota } |
   if (texto(c.codigoNacional) && nacional.length !== 6) erros.codigoNacional = "O código nacional tem 6 dígitos.";
   d.codigoNacional = nacional || null;
   if (c.regime === "SIMPLES" || c.regime === "NORMAL") d.regime = c.regime;
-  else if (texto(c.regime)) erros.regime = "Regime inválido.";
+  else if (texto(c.regime)) erros.regime = "Escolha o regime.";
   d.issRetido = c.issRetido === true || c.issRetido === "sim" ? true : c.issRetido === false || c.issRetido === "nao" ? false : null;
   const situacao = texto(c.pisCofinsSituacao);
   if (situacao && operacaoDe(situacao) === null) erros.pisCofinsSituacao = "Situação inválida. Atualize a página e tente de novo.";

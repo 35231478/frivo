@@ -89,7 +89,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   if (item.orcamentoServicoId) return NextResponse.json({ erro: "Este item veio do orçamento aprovado: edite-o no orçamento." }, { status: 400 });
   if (item.materialId) return NextResponse.json({ erro: "Peça derivada: edite-a nos materiais do serviço." }, { status: 400 });
-  if (item.executado) return NextResponse.json({ erro: "Item já executado não pode ser alterado." }, { status: 400 });
+  if (item.executado) return NextResponse.json({ erro: "Item já executado não pode ser alterado. Atualize a página." }, { status: 400 });
   // E4.1: regravar o item apaga e recria o snapshot — com material já separado (reservado) a reserva ficaria órfã
   if (await itemTemMaterialSeparado(itemId)) return NextResponse.json({ erro: ERRO_ITEM_SEPARADO }, { status: 400 });
   const parsed = itemOsSchema.safeParse({ tipo: item.tipo, servicoId: item.servicoId, produtoId: item.produtoId, descricao: item.descricao, quantidade: Number(item.quantidade), valorUnitario: Number(item.valorUnitario), ...body });

@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { getPortalSession } from "@/lib/auth-portal";
 
-export const MSG_SEM_APROVAR_NO_PORTAL = "Sem permissão para aprovar faturas.";
+export const MSG_SEM_APROVAR_NO_PORTAL = "Sem permissão para aprovar faturas. Fale com a empresa.";
 
 /** 403 quando o contato do portal deste cliente não aprova; null = pode seguir */
 export async function recusaPeloPortal(empresaId: string, clienteId: string): Promise<Response | null> {

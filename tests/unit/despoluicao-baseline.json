@@ -8,8 +8,8 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 0,
-  "tom": 10,
-  "fraseLonga": 12,
+  "tom": 9,
+  "fraseLonga": 10,
   "orientacao": 11
  },
  "totaisExcecoes": {
@@ -35,7 +35,6 @@
   "tom": {
    "lib/acesso/sem-sessao.ts": 1,
    "lib/admissao/admissao-server.ts": 1,
-   "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
@@ -46,8 +45,7 @@
   "fraseLonga": {
    "components/financeiro/campos-recorrencia.tsx": 1,
    "components/fiscal/iss-municipios.tsx": 1,
-   "components/forms/configuracoes-client.tsx": 4,
-   "components/implantacao/importar-fotos-equipamentos.tsx": 1,
+   "components/forms/configuracoes-client.tsx": 3,
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,

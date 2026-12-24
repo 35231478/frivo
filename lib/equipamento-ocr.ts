@@ -110,7 +110,7 @@ export type LeituraPlaca = z.infer<typeof RespostaPlaca> & { naoLidos: ("setor" 
 export async function lerEtiqueta(dataUrl: unknown, empresaId?: string): Promise<LeituraEtiqueta> {
   const bruto = await chamarClaude(PROMPT_ETIQUETA, SCHEMA_ETIQUETA, lerDataUrl(dataUrl), empresaId);
   const r = RespostaEtiqueta.safeParse(bruto);
-  if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
+  if (!r.success) throw new ErroOcr("A leitura não deu certo. Tente de novo ou preencha os campos.", 502);
   const campos = r.data.campos;
   // tipo fora da lista vira null (o schema já restringe; aqui é defesa)
   if (campos.tipo && !(campos.tipo in LABELS_TIPO_EQUIPAMENTO)) campos.tipo = null;
@@ -158,7 +158,7 @@ export interface LeituraTipoFoto { tipo: string | null; duvidoso: boolean }
 export async function lerTipoPelaFoto(dataUrl: unknown, empresaId?: string): Promise<LeituraTipoFoto> {
   const bruto = await chamarClaude(PROMPT_FOTO_TIPO, SCHEMA_FOTO_TIPO, lerDataUrl(dataUrl), empresaId);
   const r = RespostaFotoTipo.safeParse(bruto);
-  if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
+  if (!r.success) throw new ErroOcr("A leitura não deu certo. Tente de novo ou preencha os campos.", 502);
   const tipo = r.data.e_equipamento && r.data.tipo && r.data.tipo in LABELS_TIPO_EQUIPAMENTO ? r.data.tipo : null;
   return { tipo, duvidoso: !tipo || r.data.duvidoso };
 }
@@ -166,7 +166,7 @@ export async function lerTipoPelaFoto(dataUrl: unknown, empresaId?: string): Pro
 export async function lerPlaca(dataUrl: unknown, empresaId?: string): Promise<LeituraPlaca> {
   const bruto = await chamarClaude(PROMPT_PLACA, SCHEMA_PLACA, lerDataUrl(dataUrl), empresaId);
   const r = RespostaPlaca.safeParse(bruto);
-  if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
+  if (!r.success) throw new ErroOcr("A leitura não deu certo. Tente de novo ou preencha os campos.", 502);
   const naoLidos = (["setor", "ambiente"] as const).filter((c) => !r.data[c]);
   return { ...r.data, naoLidos };
 }

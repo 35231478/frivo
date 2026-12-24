@@ -33,4 +33,4 @@ export const vazioCategoriaDoContrato = (padrao: { nome: string } | null | undef
 
 /** O aviso embaixo do campo quando o contrato não tem categoria e a empresa não tem padrão */
 export const AVISO_SEM_CATEGORIA_CONTRATO =
-  "Sem categoria aqui e sem categoria padrão na empresa: as contas a receber deste contrato vão nascer sem categoria.";
+  "Sem categoria aqui e sem categoria padrão na empresa: as contas a receber deste contrato ficam sem categoria.";

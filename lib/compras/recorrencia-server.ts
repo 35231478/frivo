@@ -61,7 +61,7 @@ export async function listarRecorrencias(empresaId: string): Promise<Recorrencia
 /** A regra como está gravada, na forma do que a tela manda (lib/ao-mesmo-tempo/config) */
 export async function recorrenciaGravada(empresaId: string, id: string) {
   const r = await prisma.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
-  if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
   const { fornecedor, ...t } = paraTela(r);
   return { ...t, fornecedorId: fornecedor?.id ?? null };
 }

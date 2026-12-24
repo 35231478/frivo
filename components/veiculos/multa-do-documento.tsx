@@ -34,7 +34,7 @@ export function MultaDoDocumento({ veiculoId, infracaoEm, condutorId, colaborado
       const r = await fetch(`/api/veiculos/${veiculoId}/historico?em=${encodeURIComponent(quando)}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (n !== pedido.current) return;
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível consultar o uso do veículo.", "erro"); return; }
+      if (!r.ok) { toast(j?.erro ?? "Não foi possível consultar o uso do veículo. Tente de novo.", "erro"); return; }
       const quem: QuemEstava | null = j.quem;
       setAchado(quem);
       const certo = quem?.certeza === "uso" ? quem.tecnicoId ?? "" : "";

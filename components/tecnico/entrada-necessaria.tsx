@@ -37,7 +37,7 @@ export function EntradaNecessaria({ motor, pendentes }: { motor: MotorSync; pend
       <Avisos />
       <div className="w-full max-w-sm bg-white rounded-card border border-surface-border p-6 space-y-4 text-center">
         <h1 className="text-lg font-bold text-ink">Nova entrada necessária</h1>
-        <p className="text-sm text-ink-muted">App sem contato com o servidor há {DIAS_NOVA_ENTRADA} dias ou mais.</p>
+        <p className="text-sm text-ink-muted">App sem sinal há {DIAS_NOVA_ENTRADA} dias ou mais. Entre de novo para continuar.</p>
         {total > 0 && (
           <p className="text-sm text-ink" data-guardadas={total}>
             {total === 1 ? "1 gravação guardada no celular." : `${total} gravações guardadas no celular.`} Envio automático após a entrada.

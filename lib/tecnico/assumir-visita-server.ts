@@ -108,7 +108,7 @@ async function trocarResponsavel(q: { empresaId: string; usuarioId: string }, at
   return prisma.$transaction(async (tx) => {
     await travarVisitaNoDia(tx, atividadeId, [de, para], chaveDiaBR(agora));
     const a = await tx.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: q.empresaId }, select: SELECT_TROCA });
-    if (!a) return { erro: "Visita não encontrada.", status: 404 };
+    if (!a) return { erro: "Visita não encontrada. Atualize a tela.", status: 404 };
     const motivo = await conferir(tx, a);
     if (motivo) return { erro: motivo, status: 409 };
     const atuais = [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);

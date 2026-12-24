@@ -19,7 +19,7 @@ import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { SemResultado } from "@/components/ui/sem-dado";
 
-const AJUDA = "O que os clientes retiveram (ISS, IRRF, PIS, COFINS, CSLL e INSS), pela competência, como na DRE; pelo vencimento ou pela baixa, a nota entra no primeiro dia. Use para conferir as guias com o contador.";
+const AJUDA = "O que os clientes retiveram: ISS, IRRF, PIS, COFINS, CSLL e INSS. Pela competência, como na DRE. Pelo vencimento ou pela baixa, a nota entra no primeiro dia.";
 const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const v = valorSemMoeda;

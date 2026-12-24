@@ -229,7 +229,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
 
       {painel.faltaSql && (
         <p className="text-sm rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" role="status" data-falta-sql>
-          Falta aplicar o SQL dos custos: preços não salvam e parte do uso não é medida.
+          Falta atualizar o banco: preços não salvam e parte do uso não é medida.
         </p>
       )}
 

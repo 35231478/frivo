@@ -135,7 +135,7 @@ export function motivoDoErro(codigo: unknown, detalhe?: string | null): string {
     case 131030: return "Este número não está na lista de destinatários permitidos do número de teste da Meta.";
     case 132000: case 132001: case 132005: case 132007: case 132012: return "O modelo não foi aceito pela Meta (nome, idioma ou variáveis).";
     case 190: return "O token de acesso do WhatsApp é inválido ou expirou: atualize em Configurações › WhatsApp.";
-    case 100: return detalhe ? `Parâmetro recusado pela Meta: ${detalhe}` : "Parâmetro recusado pela Meta.";
+    case 100: return detalhe ? `Parâmetro recusado pela Meta: ${detalhe}` : "A Meta recusou o modelo da mensagem. Confira o modelo em Configurações › WhatsApp.";
     case 368: case 131031: return "A conta do WhatsApp da empresa está bloqueada ou restrita pela Meta.";
     case 130429: case 80007: return "Limite de envios da Meta atingido: tente de novo em alguns minutos.";
     default: return detalhe ? `A Meta recusou: ${detalhe}` : "A Meta recusou a mensagem.";

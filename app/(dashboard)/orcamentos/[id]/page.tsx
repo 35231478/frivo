@@ -336,7 +336,7 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Moeda">Real (R$)</Campo>
             {/* R5: a OS (a vistoria) de onde o orçamento nasceu */}
             {orcamento.osOrigem && (
-              <Campo rotulo="Nasceu da vistoria">
+              <Campo rotulo="Criado na vistoria">
                 <span data-os-origem={orcamento.osOrigem.id} className="inline-flex items-center gap-2">
                   {podeVerOs ? (
                     <Link href={`/ordens/${orcamento.osOrigem.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{orcamento.osOrigem.numero}</Link>

@@ -117,7 +117,7 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     if (despesa) motivos.push(...motivosDaDespesaImportada({ ...(l as { status: string }), pagamentosDeFora: cont.pagamentos ?? 0 }));
     // A unidade principal é o endereço do cliente: só sai junto com ele
     if (entidade === "unidades" && l.principal && !apagando.has(`clientes:${l.clienteId}`))
-      motivos.push("é a unidade principal de um cliente que fica");
+      motivos.push("é o local principal de um cliente que fica");
     saida.set(String(l.id), motivos);
   }
   return saida;

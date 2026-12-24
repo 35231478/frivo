@@ -207,7 +207,7 @@ function ModalConfirmou({ r, podeOs, podeOrcamento, onFechar }: { r: RetornoACon
         <p className="text-sm text-ink-muted">
           Abre já preenchido com cliente, local, serviço e equipamentos. Ao salvar, o retorno fica como Confirmado.
         </p>
-        {!podeOs && !podeOrcamento && <p className="text-sm text-atrasado">Sem permissão para criar OS nem orçamento.</p>}
+        {!podeOs && !podeOrcamento && <p className="text-sm text-atrasado">Sem permissão para criar OS nem orçamento. Fale com o administrador.</p>}
         <div className="grid gap-2">
           {podeOs && (
             <Button type="button" onClick={() => router.push(urlDaConfirmacao("os", r.id))} data-confirmou-destino="os">

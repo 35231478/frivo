@@ -95,7 +95,7 @@ describe.skipIf(!URL_PG)("Adicionar despesa pelo escritório (PostgreSQL real)",
     comoEscritorio();
     expect(await lancar("osA", corpo({ atividadeId: "aB" }))).toMatchObject({ status: 422, json: { erro: "Escolha uma atividade desta OS." } });
     expect(await lancar("osA", corpo({ tecnicoId: "t3" }))).toMatchObject({ status: 422, json: { erro: "Escolha um colaborador ativo da empresa." } });
-    expect(await lancar("osA", corpo({ data: "2099-01-01" }))).toMatchObject({ status: 422, json: { erro: "A data não pode ser no futuro." } });
+    expect(await lancar("osA", corpo({ data: "2099-01-01" }))).toMatchObject({ status: 422, json: { erro: "A data não pode ser no futuro. Informe hoje ou um dia anterior." } });
     expect((await lancar("osX", corpo({ atividadeId: "aX" }))).status).toBe(409);
     expect((await lancar("osA", corpo({ pagamento: undefined }))).status).toBe(400);
     expect((await lancar("osNada", corpo())).status).toBe(404);

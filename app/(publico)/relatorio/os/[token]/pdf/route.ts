@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { token } = await params;
   const q = req.nextUrl.searchParams;
   const p = await pedidoDoPdfDaOs(token, urlBasePublica(req.nextUrl.origin));
-  if (p.tipo === "nao-encontrado" || p.tipo === "vazio") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (p.tipo === "nao-encontrado" || p.tipo === "vazio") return NextResponse.json({ erro: "Relatório não encontrado. Peça um novo link a quem enviou." }, { status: 404 });
   if (p.tipo === "cancelado") return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("relatorio", token)); // SEG-12
   if (p.tipo === "vencido") return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("relatorio", token)); // SEG-12: 180 dias desde o último envio
 

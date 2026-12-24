@@ -149,7 +149,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
           <div className="p-2 rounded-lg bg-primary-50"><FileBarChart className="w-4 h-4 text-primary-600" /></div>
           <div>
             <p className="text-sm font-bold text-ink">Relatório Geral da OS</p>
-            <p className="text-xs text-ink-muted">{geral ? "Um só, com o número da OS: cada atividade concluída é uma seção dele" : "Nasce quando a primeira atividade for concluída"}</p>
+            <p className="text-xs text-ink-muted">{geral ? "Um só, com o número da OS: cada atividade concluída é uma seção dele" : "É criado ao concluir a primeira atividade"}</p>
           </div>
         </div>
 

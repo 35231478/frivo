@@ -40,7 +40,7 @@ export function DefinirSenhaForm() {
         const d = await r.json().catch(() => ({}));
         if (r.ok) setUsuario(d);
         else if (r.status >= 500) { setErroLink("Não foi possível conferir o link. Tente de novo."); setSemResposta(true); }
-        else { setErroLink(d.erro ?? "Link inválido."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
+        else { setErroLink(d.erro ?? "Link inválido. Peça um novo em Esqueci minha senha."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
       })
       .catch(() => { setErroLink("Sem conexão. Tente de novo."); setSemResposta(true); })
       .finally(() => setConferindo(false));

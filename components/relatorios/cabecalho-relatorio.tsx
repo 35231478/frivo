@@ -43,7 +43,7 @@ export function VoltaDoRelatorio() {
 }
 export function MaisDoRelatorio({ aberto, alternar }: { aberto: boolean; alternar: () => void }) {
   return (
-    <button type="button" onClick={alternar} aria-expanded={aberto} aria-label="Mais ações" title="Mais ações" data-mais-do-relatorio
+    <button type="button" onClick={alternar} aria-expanded={aberto} aria-label="Mais opções" title="Mais opções" data-mais-do-relatorio
       className="md:hidden shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-surface-border bg-white text-ink print:hidden">
       <MoreHorizontal className="w-4 h-4" aria-hidden />
     </button>

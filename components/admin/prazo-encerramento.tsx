@@ -22,7 +22,7 @@ export function PrazoEncerramento({ inicial }: { inicial: number }) {
     try {
       const r = await fetch("/api/admin/encerramentos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prazoDias: n }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar o prazo."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar o prazo. Tente de novo."); return; }
       setSalvo(n!);
       toast("Prazo salvo.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }

@@ -315,7 +315,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
 
   const Ignoradas = ({ itens }: { itens: { id: string; numero: string; motivo: string }[] }) => itens.length === 0 ? null : (
     <div className="rounded-lg border border-surface-border" data-ignoradas>
-      <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-surface-border bg-surface-alt/60">Ignoradas — por quê</p>
+      <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-surface-border bg-surface-alt/60">Ignoradas: motivo de cada uma</p>
       <ul className="divide-y divide-surface-border max-h-56 overflow-y-auto">
         {itens.map((i) => (
           <li key={i.id} className="px-3 py-1.5 text-sm flex flex-wrap gap-x-2" data-ignorada={i.id}>
@@ -527,7 +527,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
         </p>
         {porPix.length > 0 && (
           <div className="text-atencao-texto" data-por-pix>
-            <p>{textoPorPix(porPix.length, nE)} O boleto sai mesmo assim. Para deixar de fora, desmarcar na lista.</p>
+            <p>{textoPorPix(porPix.length, nE)} O boleto sai mesmo assim. Para deixar de fora, desmarque na lista.</p>
             <details className="mt-1 text-xs text-ink-muted">
               <summary className="cursor-pointer select-none w-fit" data-ver-por-pix>Ver as contas por Pix</summary>
               <p className="mt-1 max-h-24 overflow-y-auto">{porPix.map((c) => c.numero).join(", ")}</p>

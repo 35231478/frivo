@@ -48,7 +48,7 @@ export async function conectarPeloEmbeddedSignup(empresaId: string, usuarioId: s
   try {
     token = await trocarCodigoPorToken(es.appId, process.env.META_APP_SECRET!, p.code);
   } catch (e) {
-    return { ok: false, status: 502, erro: `A Meta não confirmou a conexão: ${motivo(e)} Tente conectar de novo.` };
+    return { ok: false, status: 502, erro: `A Meta não confirmou a conexão: ${motivo(e).replace(/ (Tente|Conecte) de novo( em instantes)?\.$/, "")} Tente conectar de novo.` };
   }
   const cred: Credenciais = { phoneNumberId: p.phoneNumberId, wabaId: p.wabaId, token };
 

@@ -208,7 +208,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
   const aviso = !pendente ? !somenteLeitura && !semItens && (
     <p data-aviso-cronograma className="flex items-start gap-2 text-sm text-previsto-texto bg-previsto-claro px-4 py-2 border-b border-surface-border">
       <Info className="w-4 h-4 shrink-0 mt-0.5" />
-      <span>As mudanças no cronograma não alteram as OS já agendadas. Para atualizá-las, use “Reagendar atividades”.</span>
+      <span>Mudar o cronograma não altera as OS agendadas. Use “Reagendar atividades”.</span>
     </p>
   ) : (
     <p data-pendencias className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro px-4 py-2 border-b border-atencao/20">
@@ -231,7 +231,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
         <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-semibold text-ink flex items-center gap-1.5">Itens do cronograma ({dados.itens.length}) <Dica texto={AJUDA_SUBSTITUICAO} rotulo="Itens do cronograma" lado="direita" /></h2>
-            <p className="text-xs text-ink-muted" data-regra-substituicao>Uma OS por execução e por local. No mesmo mês, vale o item de maior intervalo.</p>
+            <p className="text-xs text-ink-muted" data-regra-substituicao>Uma OS por execução e por local.</p>
           </div>
           {!somenteLeitura && (
             <div className="flex flex-wrap items-center gap-2">
@@ -532,7 +532,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
               {FINS_DE_SEMANA.map((v) => <option key={v} value={v}>{LABELS_TRATAMENTO_FIM_SEMANA[v]}</option>)}
             </Select>
           </FormField>
-          <FormField label="Quem executa" name="executor" hint="As OS deste item já nascem com ele."
+          <FormField label="Quem executa" name="executor" hint="As OS deste item são criadas com ele."
             dica="Só aparecem os técnicos com competência neste tipo de OS e as equipes com alguém que a tenha.">
             <CampoExecutor rotulo="Quem executa" valor={f.executor} onChange={(v) => set("executor", v)} opcoes={opcoesExecutor} atual={executorAtual}
               vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : "O do plano (ninguém: atribuir na OS)"} />
@@ -543,10 +543,10 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
         <p data-proximas className="text-xs text-ink-muted">
           {proximas.length
             ? <>Próximas execuções: <strong className="text-ink">{proximas.slice(0, 4).map((d) => dataBR(d)).join(", ")}</strong>{proximas.length > 4 ? ` e mais ${proximas.length - 4}` : ""}. Vão até a expiração do plano ({dataBR(dataExpiracao)}).</>
-            : "Sem execução dentro da validade do plano com estes dados."}
+            : "Sem execução na validade do plano. Confira o mês e o intervalo."}
         </p>
         {outrosItens > 0 && (
-          <p data-aviso-substituicao className="text-xs text-ink-muted">No mês em que um item de maior intervalo atender o mesmo equipamento, este não gera OS.</p>
+          <p data-aviso-substituicao className="text-xs text-ink-muted">No mês de um item de maior intervalo, este não gera OS.</p>
         )}
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
@@ -581,7 +581,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
   return (
     <Modal aberto onFechar={onFechar} titulo="Reagendar atividades" tamanho="sm">
       <div className="space-y-4" data-modal-reagendar>
-        <p className="text-sm text-ink">A agenda fica igual ao cronograma. Só muda a OS que ainda não começou; nada é criado em dobro.</p>
+        <p className="text-sm text-ink">A agenda fica igual ao cronograma. OS que já começou não muda.</p>
         {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
         {linhas.length ? (
           <ul data-previa className="text-sm text-ink bg-surface-alt rounded-lg px-3 py-2 space-y-1 list-disc list-inside">
@@ -590,7 +590,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
         ) : <p data-previa-vazia className="text-sm text-ink-muted bg-surface-alt rounded-lg px-3 py-2">A agenda já está igual ao cronograma.</p>}
         {previa.mantidas > 0 && <p data-mantidas className="text-xs text-ink-muted">{plural(previa.mantidas, "OS em outro dia (à mão ou pela jornada) fica como está", "OS em outro dia (à mão ou pela jornada) ficam como estão")}.</p>}
         {previa.cancelar > 0 && !podeCancelarOs && (
-          <p data-sem-cancelar className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">Cancelar OS exige a permissão Ordens de serviço › Excluir. Essas OS ficam como estão.</p>
+          <p data-sem-cancelar className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">Sem permissão para cancelar OS: essas ficam como estão. Fale com o administrador.</p>
         )}
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={onFechar}>{linhas.length ? "Voltar" : "Fechar"}</Button>

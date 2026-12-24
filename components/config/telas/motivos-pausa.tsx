@@ -16,7 +16,7 @@ export function TelaMotivosPausa() {
       <CadastroPadrao
         entidade="motivos-pausa" titulo="Motivos de pausa"
         aviso={pode("configuracoes", "gerenciar") ? (recarregar) => <SugestaoOficina onAdicionado={recarregar} /> : undefined}
-        ajuda="O que o técnico escolhe ao pausar uma atividade no app. Impedimento avisa o escritório e permite encerrar a visita como “Não concluída — precisa voltar”. Intervalo (almoço) só para o relógio, sem contar como execução."
+        ajuda="O que o técnico escolhe ao pausar uma atividade no app. Impedimento avisa o escritório e permite encerrar a visita sem concluir. Intervalo só para o relógio."
       />
     </div>
   );

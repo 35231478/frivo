@@ -95,7 +95,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
         <div className="space-y-4" data-modal-renovar>
           <p className="text-sm text-ink-muted">
             <span>Cria o plano da próxima vigência, já com o cronograma. </span>
-            <span>Ele nasce em rascunho: nenhuma OS é gerada até publicar.</span>
+            <span>Ele fica em rascunho: nenhuma OS é gerada até publicar.</span>
           </p>
           {!previa && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
           {previa && (
@@ -131,7 +131,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                   <section className="border border-ok/20 bg-ok-claro rounded-lg px-3 py-2.5 space-y-1.5" data-vai>
                     <h4 className="text-sm font-semibold text-ok-texto flex items-center gap-1.5"><Check className="w-4 h-4" /> O que vai</h4>
                     <ul className="text-sm text-ink space-y-1.5">
-                      <li>Cliente, unidade, responsável técnico e texto técnico.</li>
+                      <li>Cliente, local, responsável técnico e texto técnico.</li>
                       <li data-equipamentos-vao>{plural(plano.equipamentoIds.length, "equipamento ativo", "equipamentos ativos")}{novos.size > 0 && ` e ${plural(novos.size, "novo", "novos")}`}.</li>
                       <li><span data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</span>
                         {plano.itens.length > 0 && (
