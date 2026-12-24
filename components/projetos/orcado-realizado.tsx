@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { reais } from "@/lib/projetos/planilha";
-import type { OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
+import type { MaterialSemBaixa, OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
 
 const margem = (m: number | null) => (m === null ? "—" : `${m.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const pctTexto = (p: number | null) => (p === null ? "—" : `${p.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
@@ -94,13 +94,16 @@ export function OrcadoRealizadoCartao({ c, porCapitulo = false, className, onAbr
 
 export interface AvisosCustoObra {
   osSemMaterial: { osId: string; numero: string; etapa: string | null }[];
+  /** Usado em campo e ainda no estoque: esse custo falta no realizado */
+  semBaixa?: MaterialSemBaixa;
   notasSemObra: number;
   acima: OrcadoRealizado["acima"];
 }
 
 /** Os avisos de custo da obra (não bloqueiam nada): só aparece com algum */
 export function AvisosCustoCartao({ avisos, className }: { avisos: AvisosCustoObra; className?: string }) {
-  const n = avisos.osSemMaterial.length + (avisos.notasSemObra ? 1 : 0) + avisos.acima.length;
+  const semBaixa = avisos.semBaixa?.produtos ? avisos.semBaixa : null;
+  const n = (semBaixa ? 1 : 0) + avisos.osSemMaterial.length + (avisos.notasSemObra ? 1 : 0) + avisos.acima.length;
   if (!n) return null;
   return (
     <section className={cn("card p-4 space-y-2 border-atencao/40", className)} data-avisos-custo-obra>
@@ -109,6 +112,15 @@ export function AvisosCustoCartao({ avisos, className }: { avisos: AvisosCustoOb
         {avisos.acima.map((a) => (
           <li key={a.chave} data-aviso="acima"><span className="text-atrasado-texto font-medium">{a.nome}</span>: realizado {reais(a.realizado)} de {reais(a.orcado)} orçados (+{reais(a.excesso)})</li>
         ))}
+        {semBaixa && (
+          <li data-aviso="sem-baixa">
+            {`Material usado em campo sem baixa no estoque, fora do custo real: ${semBaixa.produtos === 1 ? "1 produto" : `${semBaixa.produtos} produtos`} em `}
+            {semBaixa.os.slice(0, 5).map((o, k) => (
+              <span key={o.osId}>{k > 0 && ", "}<Link href={`/ordens/${o.osId}?aba=movimentacoes`} className="text-acento hover:underline">{o.numero}</Link></span>
+            ))}
+            {semBaixa.os.length > 5 && ` e mais ${semBaixa.os.length - 5} OS`}
+          </li>
+        )}
         {avisos.osSemMaterial.length > 0 && (
           <li data-aviso="os-sem-material">
             {avisos.osSemMaterial.length === 1 ? "OS concluída sem material lançado: " : `${avisos.osSemMaterial.length} OS concluídas sem material lançado: `}
