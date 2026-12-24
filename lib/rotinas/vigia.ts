@@ -92,13 +92,14 @@ export async function vigiarRotinas(agora: Date = new Date(), enviar?: Enviar): 
     });
     const faltas = await rotinasComFalta(agora);
     if (!faltas.length) return { faltas: 0, avisadas: 0 };
+    // sem-empresa: o SUPER_ADMIN é quem administra o Frivo, e o aviso é da rotina, sem dado de nenhuma empresa
     const donos = (await prisma.usuario.findMany({ where: { role: "SUPER_ADMIN", ativo: true }, select: { email: true, empresaId: true } })).filter((u) => u.email);
     if (!donos.length) return { faltas: faltas.length, avisadas: 0 };
     const chave = (f: FaltaRotina) => `aviso:${chaveDiaBR(agora)}:${f.id}`;
     const novas: FaltaRotina[] = [];
     for (const f of faltas) if (await reservarMarca(VIGIA, DO_FRIVO, chave(f))) novas.push(f);
     if (!novas.length) return { faltas: faltas.length, avisadas: 0 };
-    await prisma.rotinaMarca.deleteMany({ where: { rotina: VIGIA, criadaEm: { lt: new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000) } } });
+    await prisma.rotinaMarca.deleteMany({ where: { rotina: VIGIA, empresaId: DO_FRIVO, criadaEm: { lt: new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000) } } });
     let saiu = false;
     try {
       const [{ baseUrl }, { escaparHtml }, mandar] = await Promise.all([
