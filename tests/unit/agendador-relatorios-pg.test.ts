@@ -338,6 +338,54 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     }
   }, 120_000);
 
+  it("os das telas de trabalho: o mês do período, a folha fechada pela foto e a permissão de exportar da tela", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    await prisma.contrato.create({ data: { id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 850.5, dataInicio: new Date("2026-01-01T12:00:00Z"), faturamentoAutomatico: true, recorrencia: true } });
+    await prisma.produto.create({ data: { empresaId: "e1", nome: "Filtro G4", controlaEstoque: true, saldo: 3 } });
+    await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Bia", cpf: "1", telefone: "1", salario: 3000, folha: { create: { empresaId: "e1", regime: "CLT" } } } });
+    // Novembro foi fechado com 2.000,00: o reajuste para 3.000,00 veio depois
+    await prisma.folhaSnapshot.create({ data: { empresaId: "e1", competencia: "2026-11", colaboradorId: "t1", nome: "Bia", regime: "CLT", base: 2000, adicionais: 100, encargos: 700, beneficios: 50, descontos: 0, custoTotal: 2850, horasMes: 220, custoHora: 12.95 } });
+
+    const { tabelasDoRelatorio } = await import("@/lib/relatorios/geradores");
+    const { diasDoPeriodo, paramsDoPeriodo } = await import("@/lib/relatorios/agendador-periodos");
+    const { alcanceDoRelatorio } = await import("@/lib/relatorios/agendador");
+    const agora = new Date("2026-12-21T09:51:00Z"), quem = { id: "uAdm", permissoes: PRESETS.ADMINISTRADOR, role: "ADMIN" };
+    const sai = async (id: string, periodo: Parameters<typeof diasDoPeriodo>[0]) =>
+      (await tabelasDoRelatorio(id, { empresaId: "e1", sp: paramsDoPeriodo(alcanceDoRelatorio(id), diasDoPeriodo(periodo, "2026-12-21")), quem, agora }))[0];
+    const total = (t: Awaited<ReturnType<typeof sai>>) => t.secoes[0].linhas.at(-1)!.celulas;
+
+    const fat = await sai("faturamento-contratos", "mes-anterior");
+    expect(fat.arquivo).toBe("faturamento-contratos-2026-11");
+    expect(total(fat)[3]).toBe(850.5);
+    const man = await sai("manutencoes", "ano-anterior"); // leva o mês em que o período termina
+    expect(man).toMatchObject({ arquivo: "manutencoes-contratos-2025-12", filtros: ["Período: Dezembro de 2025"] });
+    expect((await sai("manutencoes", "mes-anterior")).filtros).toEqual(["Período: Novembro de 2026"]);
+    expect((await sai("posicao-estoque", "mes-anterior")).filtros[0]).toBe("Posição em 21/12/2026"); // sempre o dia do envio
+    expect((await sai("posicao-estoque", "mes-anterior")).secoes[0].linhas[0].celulas.slice(0, 4)).toEqual(["Filtro G4", null, "un", 3]);
+    expect((await sai("cumprimento-prazos", "semana-anterior")).filtros[0]).toContain("14/12/2026");
+    const fechada = await sai("custo-pessoal", "mes-anterior");
+    expect(fechada.arquivo).toBe("custo-pessoal-2026-11");
+    expect(total(fechada).slice(4, 10)).toEqual([2000, 100, 700, 50, 0, 2850]);
+    expect(total(await sai("custo-pessoal", "mes-atual"))[4]).toBe(3000);
+
+    // Pela rota: um e-mail com os cinco
+    const CINCO = ["faturamento-contratos", "posicao-estoque", "custo-pessoal", "manutencoes", "cumprimento-prazos"];
+    const r = await criar(base({ nome: "Fechamento da operação", relatorios: CINCO, formato: "XLSX" }));
+    expect(r.status, JSON.stringify(r.d)).toBe(201);
+    correio.enviados = [];
+    const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: r.d.agendamento.id, agora });
+    expect(e).toMatchObject({ situacao: "ENVIADO", pendencias: [], arquivos: ["faturamento-contratos-2026-11.xlsx", "posicao-estoque-2026-12-21.xlsx", "custo-pessoal-2026-11.xlsx", "manutencoes-contratos-2026-11.xlsx", "cumprimento-prazos-2026-12-21.xlsx"] });
+
+    // Quem vê a tela e não pode exportar por ela não agenda, e o que já estava agendado fica de fora
+    const pode = (permissoes: Parameters<typeof montarPermissoes>[0]) => servidor.agendaveisDe({ permissoes: montarPermissoes(permissoes) }, () => true).map((x) => x.id).filter((id) => CINCO.includes(id));
+    expect(pode({ relatorios: ["visualizar"], ordens: ["visualizar"] })).toEqual([]);
+    expect(pode({ relatorios: ["visualizar", "exportar"], ordens: ["visualizar"] })).toEqual(["cumprimento-prazos"]);
+    expect(pode({ financeiro: ["visualizar", "folha"] })).toEqual(["custo-pessoal"]);
+    como("uRec", "e1", SO_RECEBER);
+    expect((await criar(base({ relatorios: ["custo-pessoal"] }))).d.campos.relatorios).toMatch(/fora das permissões/);
+    await prisma.agendamentoRelatorio.delete({ where: { id: r.d.agendamento.id } });
+  }, 60_000);
+
   it("o relatório feito em Novo relatório personalizado aparece na lista, é aceito e sai no e-mail", async () => {
     como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
     const corpo = (relatorio: string) => ({ nome: "Do zero", itens: [{ relatorio, periodo: "mes-atual" }], formato: "XLSX", frequencia: "MENSAL", diaMes: 1, destinatarios: ["contador@escritorio.exemplo"] });

@@ -27,6 +27,7 @@ import { chipsDaUrl, filtroPeriodoDaUrl, niveisDaUrl, type ParamsRelacao } from 
 import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import { PARAMS_FORA_DO_FILTRO, PARAMS_PERIODO_RELATORIO } from "@/lib/financeiro/relatorios-personalizados";
+import { podeExportarOperacional } from "@/lib/relatorios/operacionais-server";
 import { tabelasDoRelatorio, temGerador } from "@/lib/relatorios/geradores";
 import { diasDoPeriodo, paramsDoPeriodo, periodoDoConjunto } from "@/lib/relatorios/agendador-periodos";
 import type { Quando } from "@/lib/relatorios/agendador-recorrencia";
@@ -56,9 +57,12 @@ export async function moduloLigadoDe(empresaId: string): Promise<(m: string) => 
   return (m) => mapa[m] !== false;
 }
 
+/** A pessoa abre o relatório e, nos que saem pelo Exportar de uma tela de trabalho, pode exportar por ela */
+const podeEnviar = (id: string, quem: Quem, ligado: (m: string) => boolean) => podeAbrirRelatorio(id, quem, ligado) && podeExportarOperacional(id, quem);
+
 /** Os relatórios agendáveis que a pessoa vê (vazio: o agendador não abre para ela) */
 export function agendaveisDe(quem: Quem, ligado: (m: string) => boolean) {
-  return RELATORIOS_AGENDAVEIS.filter((r) => podeAbrirRelatorio(r.id, quem, ligado));
+  return RELATORIOS_AGENDAVEIS.filter((r) => podeEnviar(r.id, quem, ligado));
 }
 
 /** Os relatórios personalizados da empresa: o de base decide quem abre e como é gerado */
@@ -76,7 +80,7 @@ const nomeDoItem = (relatorio: string, ps: Personalizados) => ps.get(idDoPersona
 
 /** Os relatórios de base que a pessoa abre: os do catálogo e os de "Novo relatório personalizado" (só dentro de um personalizado) */
 const basesDe = (quem: Quem, ligado: (m: string) => boolean) =>
-  new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeAbrirRelatorio(id, quem, ligado))]);
+  new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeEnviar(id, quem, ligado))]);
 
 /** Os personalizados que a pessoa pode agendar: o relatório de base é agendável e ela o abre */
 export async function personalizadosAgendaveis(empresaId: string, quem: Quem, ligado: (m: string) => boolean): Promise<RelatorioAgendavel[]> {
@@ -151,7 +155,7 @@ async function quemSaiu(empresaId: string, emails: string[]): Promise<Set<string
 
 /** Só mexe quem vê todos os relatórios do agendamento (o personalizado excluído não impede: não há o que ver) */
 const podeMexer = (relatorios: string[], ator: Quem, ligado: (m: string) => boolean, ps: Personalizados) =>
-  relatorios.every((r) => { const base = baseDoItem(r, ps); return base === null || podeAbrirRelatorio(base, ator, ligado); });
+  relatorios.every((r) => { const base = baseDoItem(r, ps); return base === null || podeEnviar(base, ator, ligado); });
 function conferirQuemMexe(relatorios: string[], ator: Quem, ligado: (m: string) => boolean, ps: Personalizados) {
   if (!podeMexer(relatorios, ator, ligado, ps)) throw new ErroAgendador(MSG_SEM_PERMISSAO, 403);
 }
@@ -367,7 +371,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     for (const item of itens) {
       const base = baseDoItem(item.relatorio, ps), nome = nomeDoItem(item.relatorio, ps);
       if (base === null) { pendencias.push(`${nome}: foi excluído de Relatórios › Personalizados`); continue; }
-      if (!podeAbrirRelatorio(base, quem, ligado)) {
+      if (!podeEnviar(base, quem, ligado)) {
         const falta = `${nome}: ${nomeQuem} não tem acesso a este relatório`;
         if (!pendencias.includes(falta)) pendencias.push(falta);
         continue;
