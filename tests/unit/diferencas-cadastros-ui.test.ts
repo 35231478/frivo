@@ -112,6 +112,20 @@ describe("Dados da empresa", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ dataFundacao: "2010-05-20", nomeFantasia: "Clima" });
   });
 
+  it("Minha empresa vende: Produto mostra a inscrição estadual, Serviço a municipal; sem nenhum, não salva", async () => {
+    await abrir();
+    const vende = (k: string) => $(`[data-vende="${k}"]`);
+    expect(campo("Inscrição estadual")).toBeTruthy(); expect($("[data-inscricao-municipal]")).toBeTruthy();
+    await clicar(vende("vendeProduto"));
+    expect(txt(document.body)).not.toContain("Inscrição estadual"); expect($("[data-inscricao-municipal]")).toBeTruthy();
+    await clicar(vende("vendeServico"));
+    await clicar($("[data-salvar-empresa]"));
+    expect(txt(document.body)).toContain("Marque Produto, Serviço ou os dois."); expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await clicar(vende("vendeServico"));
+    await clicar($("[data-salvar-empresa]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ vendeProduto: false, vendeServico: true });
+  });
+
   it("consulta que falha avisa no CNPJ e não apaga nada", async () => {
     respostas["GET /api/cnpj/11222333000181"] = { status: 404, corpo: { erro: "CNPJ não encontrado." } };
     await abrir(); await clicar($("[data-buscar-cnpj]"));

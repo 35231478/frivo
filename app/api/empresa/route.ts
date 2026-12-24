@@ -62,8 +62,11 @@ const empresaUpdateSchema = z.object({
     if (v > hojeBrasilia()) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A data de fundação não pode ser futura." }); return z.NEVER; }
     return d;
   }),
+  // O que a empresa vende: decide quais inscrições a tela mostra (o número gravado não muda)
+  vendeProduto: z.boolean().optional(),
+  vendeServico: z.boolean().optional(),
   responsavelTecnicoId: z.string().trim().transform((v) => v || null).optional().nullable(),
-});
+}).refine((d) => d.vendeProduto !== false || d.vendeServico !== false, { path: ["vendeProduto"], message: "Marque Produto, Serviço ou os dois." });
 
 export async function GET() {
   const session = await auth();
@@ -82,7 +85,7 @@ export async function GET() {
       cidade: true, estado: true, cep: true, latitude: true, longitude: true,
       ...(gerencia && {
         bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
-        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, responsavelTecnicoId: true,
+        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, vendeProduto: true, vendeServico: true, responsavelTecnicoId: true,
         plano: true,
       }),
     },

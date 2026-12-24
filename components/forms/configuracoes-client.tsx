@@ -144,6 +144,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
     dataFundacao: initialEmpresa.dataFundacao ? new Date(initialEmpresa.dataFundacao).toISOString().slice(0, 10) : "",
+    vendeProduto: initialEmpresa.vendeProduto ?? true,
+    vendeServico: initialEmpresa.vendeServico ?? true,
   });
   const [emp, setEmp] = useState(gravados);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
@@ -233,6 +235,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     else { const m = validarFormato("email", emp.email); if (m) e.email = m; }
     // CNPJ: só o trocado (o antigo, mesmo inválido, continua salvando os outros campos — a regra do servidor)
     if (digitos(emp.cnpj ?? "") !== digitos(initialEmpresa.cnpj ?? "")) { const m = validarFormato("cnpj", emp.cnpj); if (m) e.cnpj = m; }
+    if (!emp.vendeProduto && !emp.vendeServico) e.vendeProduto = "Marque Produto, Serviço ou os dois.";
     for (const [k, f] of [["telefone", "telefone"], ["celular", "telefone"], ["cep", "cep"]] as const) {
       const m = validarFormato(f, emp[k]); if (m) e[k] = m;
     }
@@ -283,7 +286,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <h2 className="text-lg font-semibold text-ink">Dados da empresa</h2>
         </div>
 
+        {/* No computador, o índice fica preso ao lado do formulário, como no Conta Azul; no celular, em cima */}
+        <div className="lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-8 space-y-6 lg:space-y-0">
         <IndiceEmpresa />
+        <div className="space-y-6 min-w-0">
         <ResumoDeErros />
         {!podeEditar && <SomenteLeitura />}
         <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
@@ -359,20 +365,30 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
             </FormField>
           </FormGrid>
-          <div data-campos-timbre>
+          {/* Como no Conta Azul: Produto mostra a inscrição estadual, e Serviço, a municipal */}
+          <FormField label="Minha empresa vende" name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
+            <div className="flex flex-wrap gap-x-6 min-h-[42px] items-center" data-empresa-vende>
+              {([["vendeProduto", "Produto"], ["vendeServico", "Serviço"]] as const).map(([k, rotulo]) => (
+                <label key={k} className="inline-flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="w-4 h-4 accent-acento" checked={emp[k]} onChange={(e) => updateEmp(k, e.target.checked)} data-vende={k} />{rotulo}
+                </label>
+              ))}
+            </div>
+          </FormField>
+          {(emp.vendeProduto || emp.vendeServico) && <div data-campos-timbre>
             <FormGrid>
-              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+              {emp.vendeProduto && <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
                 <CampoInscricaoEstadual value={emp.inscricaoEstadual} onChange={(v) => updateEmp("inscricaoEstadual", v)} />
-              </FormField>
+              </FormField>}
               {/* CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais; aqui ela só aparece */}
-              <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+              {emp.vendeServico && <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
                 <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-inscricao-municipal>
                   <span className={initialEmpresa.inscricaoMunicipal ? "text-ink" : "text-ink-subtle"}>{initialEmpresa.inscricaoMunicipal || "Não informada"}</span>
                   {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700" data-editar-inscricao-municipal>Editar em Dados fiscais</Link>}
                 </p>
-              </FormField>
+              </FormField>}
             </FormGrid>
-          </div>
+          </div>}
           <FormGrid cols={3}>
             <FormField label="Telefone" name="telefone" formato="telefone">
               <PhoneInput value={emp.telefone} onChange={(e: any) => updateEmp("telefone", e.target.value)} placeholder="(00) 0000-0000" />
@@ -451,6 +467,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <FormSection title="Responsáveis técnicos" dica={DICA_RTS}>
           <ResponsaveisTecnicos inicial={tecnicosRt} podeEditar={permissoes.pode("equipes", "gerenciar")} podePrincipal={podeEditar} />
         </FormSection>
+        </div>
+        </div>
       </div></ErrosDoFormulario>}
 
       {/* ========== PREFERÊNCIAS, POR ASSUNTO ========== */}
