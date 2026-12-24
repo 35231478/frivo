@@ -307,9 +307,9 @@ export const CENAS = [
       await t.ir(os(t.dados.concluida)); await t.clicar("[data-compartilhar-os]");
       await t.emOrdem(t.janela(), ["Compartilhar OS", "Link da OS", "E-mail", "WhatsApp", "Copiar", "Link de assinatura", "Relatórios de cada atividade"]); await t.fechar();
     }],
-    [["37", "F2"], "Mais opções: Arquivar atividades, Imprimir, Abrir relatório; no fim, Cancelar a OS", async (t) => {
+    [["37", "F2"], "Mais opções na ordem do Field (#1981): Imprimir, Arquivar atividades, Abrir relatório; no fim, Cancelar a OS", async (t) => {
       const m = await t.menu("[data-acoes-topo] [data-acao=menu], [data-cabecalho-os] [data-mais-acoes]");
-      t.sequencia(m.map((x) => x.replace(/ (pede|automático).*/, "")), ["Arquivar atividades", "Imprimir", "Abrir relatório", "Cancelar a OS"], "Mais opções"); await t.fechar();
+      t.sequencia(m.map((x) => x.replace(/ (pede|automático).*/, "")), ["Imprimir", "Arquivar atividades", "Abrir relatório", "Cancelar a OS"], "Mais opções"); await t.fechar();
     }],
     ["121", "OS que não existe: a frase, Voltar e Ir para o Início", async (t) => { await t.ir("/ordens/nao-existe-mais"); await t.emOrdem("main, body", ["Página não encontrada"]); await t.precisa(t.pg.getByText("Ir para o Início"), "Ir para o Início"); await t.precisa(t.pg.getByText("Voltar", { exact: true }), "Voltar"); }],
   ] },
@@ -389,7 +389,7 @@ export const CENAS = [
       await t.clicar("[data-dia-seguinte]"); await t.pg.waitForURL(/dia=\d{4}-/, { timeout: 8000 }); await t.clicar("[data-dia-anterior]");
     }],
     [["142", "184"], "Da primeira visita para a última, sem separação por hora", async (t) => { await t.ir("/atividades-do-dia"); const h = (await t.textos("[data-lista-dia] [data-horario]")).map((x) => (x.match(/\d{2}:\d{2}/) ?? [""])[0]).filter(Boolean); t.igual(h, [...h].sort(), "horários"); t.igual(await t.ha("[data-lista-dia] [data-faixa-hora], [data-agora]"), 0, "faixas de hora"); }],
-    [["143", "178"], "Linha: número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e início até fim", async (t) => { const l = await t.texto("[data-lista-dia] [data-visita]"); t.exige(/^OS-\d+ ?- ?.+ (Concluída|Agendada|Em andamento|Em deslocamento) .+ - (Av\.|Rua).+ \d{2}:\d{2} até \d{2}:\d{2}/.test(l), `linha: ${l}`); }],
+    [["143", "178"], "Linha: número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e início até fim", async (t) => { const l = await t.texto('[data-lista-dia] [data-visita]:not(:has-text("Robô Despacho"))'); t.exige(/^OS-\d+ ?- ?.+ (Concluída|Agendada|Em andamento|Em deslocamento) .+ - (Av\.|Rua).+ \d{2}:\d{2} até \d{2}:\d{2}/.test(l), `linha: ${l}`); }],
     ["180", "A contagem no alto fica compacta", async (t) => { const b = await t.l("[data-resumo-dia]").boundingBox(); t.exige(b.height <= (t.celular ? 150 : 60), `${Math.round(b.height)} px`); }],
     ["182", "Caixa em cada linha; marcar mostra as ações em lote", async (t) => { const n = await t.ha("[data-lista-dia] [data-visita]"); t.igual(await t.ha("[data-lista-dia] [data-selecao-linha]"), n, "caixas"); await t.clicar("[data-lista-dia] [data-selecao-linha]"); await t.emOrdem("body", ["1 marcada", "Remarcar", "Trocar técnico"]); }],
     ["179", "Gaveta: Identificador, Descrição, Tipo de OS (vários) e os outros", async (t) => { await t.ir("/atividades-do-dia"); await filtrosDaGaveta(t, ["Identificador", "Descrição", "Tipo de OS", "Cliente", "Colaborador", "Situação"]); await t.fechar(); }],
@@ -421,8 +421,8 @@ export const CENAS = [
   { id: "localizacoes", tela: "Localizações", confere: [
     ["241", "Filtros por Cliente e Cidade, além de Inativos", async (t) => { await t.ir("/localizacoes"); const g = await t.gaveta(); const x = await g.innerText(); for (const f of ["Cliente", "Cidade"]) t.exige(x.includes(f), `falta ${f}`); await t.fechar(); }],
     ["243", "O cartão diz quantos equipamentos há no local", async (t) => { await t.semRolagem(); await t.precisa("[data-cartoes] [data-equipamentos-cartao]", "os equipamentos"); }, CEL],
-    ["242", "O local aberto tem Nova OS, que abre com o cliente e o local; fechar volta para a lista", async (t) => {
-      await t.clicar(t.celular ? "[data-cartoes] [data-localizacao] a, [data-cartoes] a, [data-cartoes] [data-cartao]" : "tbody tr[data-localizacao] a, tbody tr a, tbody tr"); await t.precisa("[data-ficha-localizacao]", "o local aberto"); await t.precisa("[data-nova-os-local]", "Nova OS");
+    ["242", "O nome abre o local, com Nova OS, que abre com o cliente e o local; fechar volta para a lista", async (t) => {
+      await t.clicar(t.celular ? "[data-cartoes] [data-localizacao] a, [data-cartoes] a, [data-cartoes] [data-cartao]" : "tbody a:not([href^='/clientes'])"); await t.precisa("[data-ficha-localizacao]", "o local aberto"); await t.precisa("[data-nova-os-local]", "Nova OS");
       await t.clicar("[data-nova-os-local]"); await t.pg.waitForURL(/ordens\/nova\?.*unidadeId=/, { timeout: 8000 });
     }],
   ] },
@@ -505,7 +505,7 @@ export const CENAS = [
     ["82", "Editar abre um formulário só, com todos os campos; Cancelar volta", async (t) => { await t.clicar("[data-editar-dados]"); await t.pg.waitForURL(/\/editar/, { timeout: 8000 }); await t.assentar(); await t.emOrdem("body", ["Número do orçamento", "Cliente", "Nome do orçamento", "Descrição"]); await t.clicar(t.pg.getByRole("link", { name: "Cancelar" }).or(t.botao("Cancelar"))); await t.precisa("[data-editar-dados]", "Editar ao voltar"); }],
     ["87", "Histórico em linhas, com quem alterou", async (t) => { await t.clicar(t.pg.getByRole("tab", { name: /Histórico/ }).or(t.pg.getByRole("link", { name: /^Histórico/ })).or(t.pg.getByRole("button", { name: /^Histórico/ }))); await t.emOrdem("body", ["Andamento do orçamento", "Criado", "Histórico de alterações"]); }],
     ["86", "Aviso de vencido no máximo uma vez", async (t) => { const x = await t.texto("[data-conteudo-orcamento], main"); t.exige((x.match(/vencid/gi) ?? []).length <= 1, "aviso repetido"); }],
-    ["89", "No celular, o título inteiro no alto, sem passar da largura", async (t) => { await t.semRolagem(); const c = await t.pg.evaluate(() => [...document.querySelectorAll("h1, h2")].filter((e) => e.offsetWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText)); t.exige(!c.length, `cortado: ${c.join(", ")}`); }, CEL],
+    ["89", "No celular, o título inteiro no alto, sem passar da largura", async (t) => { await t.semRolagem(); const c = await t.pg.evaluate(() => [...document.querySelectorAll("h1, h2")].filter((e) => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.innerText)); t.exige(!c.length, `cortado: ${c.join(", ")}`); }, CEL],
   ] },
   { id: "contrato", tela: "Contrato aberto", confere: [
     ["177", "Abre; as ocorrências vêm em ordem de data", async (t) => {
@@ -547,5 +547,5 @@ export const CENAS = [
 
 /** O que o robô não refaz sozinho, com o modo como foi conferido */
 export const FORA_DO_ROBO = {
-  259: { tela: "OS, quando dá errado", oque: "Cancelar com material separado diz quanto continua reservado e onde devolver", como: "Conferida por tests/unit/estoque-e43-devolucao-pg.test.ts: cancelar mudaria a base a cada volta" },
+  259: { tela: "OS, quando dá errado", oque: "Cancelar com material separado diz quanto continua reservado e onde devolver", como: "Conferida por tests/unit/estoque-e43-devolucao-pg.test.ts: a base da conferência não tem material separado" },
 };

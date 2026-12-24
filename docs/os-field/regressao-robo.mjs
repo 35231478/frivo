@@ -12,11 +12,13 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { motivoBanco, motivoEndereco } from "../../tests/robo/seguranca.mjs";
-import { CENAS, FORA_DO_ROBO } from "./regressao-casos.mjs";
+import { CENAS as CENAS_FIELD, FORA_DO_ROBO } from "./regressao-casos.mjs";
+import { CENAS_DESPACHO } from "./despacho-casos.mjs";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3120";
 const PRINTS = process.env.E2E_PRINTS;
 const LARGURAS = [1440, 390].filter((w) => !process.env.E2E_LARGURA || String(w) === process.env.E2E_LARGURA);
+const CENAS = [...CENAS_FIELD, ...CENAS_DESPACHO];
 /** Quantas cenas ao mesmo tempo em cada largura */
 const JUNTAS = Number(process.env.E2E_JUNTAS ?? 2);
 
@@ -25,11 +27,11 @@ export class Diferente extends Error {}
 
 /** Uma tela em conferência */
 class Tela {
-  constructor(pg, w, dados) { Object.assign(this, { pg, w, dados, celular: w < 768 }); }
+  constructor(pg, w, dados, pessoa) { Object.assign(this, { pg, w, dados, pessoa, celular: w < 768 }); }
   exige(ok, motivo) { if (!ok) throw new Diferente(motivo); }
   async ir(rota) {
-    if (!this.celular) await this.pg.mouse.move(720, 4); // no canto, o ponteiro abre o menu lateral por cima da tela
     await this.pg.goto(BASE + rota, { waitUntil: "load" });
+    if (!this.celular) await this.pg.mouse.move(720, 4); // a página nova nasce com o ponteiro no canto, e ele abre o menu lateral por cima da tela
     await this.assentar();
   }
   /** Espera a tela ficar parada (nada muda por 250 ms) */
@@ -39,7 +41,8 @@ class Tela {
       const m = new MutationObserver((l) => { if (l.some((x) => !x.target.closest?.("[data-relogio],[aria-live]"))) ult = performance.now(); });
       m.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "open", "aria-busy", "disabled"] });
       const ver = () => {
-        const agora = performance.now(), ocupada = !!document.querySelector(".animate-spin, .animate-pulse, [aria-busy=true]");
+        const agora = performance.now(), // com uma pergunta aberta, o botão que a abriu segue girando: a tela já está esperando a pessoa
+          ocupada = !document.querySelector("[data-confirmacao]") && !!document.querySelector(".animate-spin, .animate-pulse, [aria-busy=true]");
         if ((agora - ult > 250 && !ocupada) || agora - ini > limite) { m.disconnect(); ok(); } else setTimeout(ver, 40);
       };
       ver();
@@ -121,32 +124,45 @@ async function main() {
   const dados = Object.fromEntries(Object.entries(DADOS).map(([k, q]) => [k, sql(q)[0]?.[0] ?? null]));
   const nav = await chromiumDaqui().launch(); const res = [];
   await Promise.all(LARGURAS.map(async (w) => {
-    const ctx = await nav.newContext({ viewport: { width: w, height: w < 768 ? 844 : 900 }, hasTouch: w < 768, isMobile: w < 768, timezoneId: "America/Sao_Paulo", locale: "pt-BR", acceptDownloads: true });
-    await ctx.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
-    const entrada = await ctx.newPage();
-    await entrada.goto(BASE + "/login"); await entrada.fill('input[type="email"]', process.env.E2E_ADMIN ?? "marina@polarclima.exemplo"); await entrada.fill('input[type="password"]', process.env.E2E_SENHA ?? "");
-    await Promise.all([entrada.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60000 }), entrada.click('button[type="submit"]')]);
-    await entrada.close();
-    const fila = cenas.filter((c) => !c.so || c.so === w);
+    const entrar = async (email) => {
+      const ctx = await nav.newContext({ viewport: { width: w, height: w < 768 ? 844 : 900 }, hasTouch: w < 768, isMobile: w < 768, timezoneId: "America/Sao_Paulo", locale: "pt-BR", acceptDownloads: true });
+      await ctx.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
+      const entrada = await ctx.newPage();
+      await entrada.goto(BASE + "/login"); await entrada.fill('input[type="email"]', email); await entrada.fill('input[type="password"]', process.env.E2E_SENHA ?? "");
+      await Promise.all([entrada.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60000 }), entrada.click('button[type="submit"]')]);
+      await entrada.close();
+      return ctx;
+    };
+    const ctx = await entrar(process.env.E2E_ADMIN ?? "marina@polarclima.exemplo");
+    /** Outra pessoa, na sessão dela (entra uma vez por largura) */
+    const outras = new Map();
+    const pessoa = async (email) => {
+      if (!outras.has(email)) outras.set(email, entrar(email));
+      const pg = await (await outras.get(email)).newPage(); pg.setDefaultTimeout(8000);
+      return new Tela(pg, w, dados);
+    };
+    // As mais longas primeiro: nenhuma fica sozinha no fim segurando a volta
+    const fila = cenas.filter((c) => !c.so || c.so === w).sort((a, b) => b.confere.length - a.confere.length);
     await Promise.all(Array.from({ length: JUNTAS }, async () => {
       for (let cena; (cena = fila.shift());) {
         const pg = await ctx.newPage(); pg.setDefaultTimeout(8000);
-        const erros = []; pg.on("pageerror", (e) => erros.push(limpo(e.message).slice(0, 160)));
-        const t = new Tela(pg, w, dados); let parou = null;
+        const comeco = Date.now(), erros = []; pg.on("pageerror", (e) => erros.push(limpo(e.message).slice(0, 160)));
+        const t = new Tela(pg, w, dados, pessoa); let parou = null;
         for (const [linhas, oque, conferir, so] of cena.confere) {
           if (so && so !== w) continue;
-          let motivo = null;
+          let motivo = null; const inicio = Date.now();
           try { if (parou) throw new Diferente(`a cena parou antes: ${parou}`); await conferir(t, pg); } catch (e) { motivo = limpo(e.message).slice(0, 300); if (oque.startsWith("Abre")) parou ??= motivo; if (!(e instanceof Diferente)) motivo = `não fechou: ${motivo}`; }
-          res.push({ cena: cena.id, tela: cena.tela, linhas: [linhas].flat().map(String), oque, w, ok: !motivo, motivo });
+          res.push({ cena: cena.id, tela: cena.tela, linhas: [linhas].flat().map(String), oque, w, ok: !motivo, motivo, ms: Date.now() - inicio });
           console.log(motivo ? "DIFERENTE" : "igual", w, cena.id, `[${[linhas].flat().join(" ")}]`, oque, motivo ? `| ${motivo}` : "");
         }
         res.push({ cena: cena.id, tela: cena.tela, linhas: [], oque: "Sem erro na página", w, ok: !erros.length, motivo: erros.join(" / ") || null });
+        console.log("cena", w, cena.id, `${((Date.now() - comeco) / 1000).toFixed(1)} s`);
         if (erros.length) console.log("ERRO", w, cena.id, erros.join(" / "));
         if (PRINTS) await pg.screenshot({ path: `${PRINTS}/${cena.id}-${w}.png` }).catch(() => {});
-        await pg.close();
+        await pg.close(); await t.outra?.pg.close();
       }
     }));
-    await ctx.close();
+    await ctx.close(); for (const c of outras.values()) await (await c).close();
   }));
   await nav.close();
   writeFileSync(saida, JSON.stringify(res, null, 1));
