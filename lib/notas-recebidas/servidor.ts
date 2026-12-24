@@ -94,6 +94,14 @@ export async function ativarBusca(empresaId: string): Promise<ResultadoBusca> {
   return buscarRecebidas(empresaId);
 }
 
+/**
+ * Desliga a busca: a rotina diária e o botão param de consultar, e nenhuma conta a pagar nasce sozinha. Só no Frivo: o
+ * cadastro do emitente no PlugNotas fica como está, e as notas já recebidas continuam na lista.
+ */
+export async function desativarBusca(empresaId: string) {
+  await prisma.empresaFiscal.updateMany({ where: { empresaId }, data: { recebidasAtiva: false, recebidasErro: null, recebidasErroEm: null } });
+}
+
 /* ───────── Buscar ───────── */
 
 export interface ResultadoBusca {

@@ -45,7 +45,7 @@ const deEncargos = (d: EncargosPorMeio): Textos => ({
 });
 
 /**
- * Configurações › Configurar cobranças (e a gaveta da tela Inadimplentes): a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
+ * Configurações › Multa e juros (e a gaveta da tela Inadimplentes): a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
  * limites legais. Salvar só depois de ler o que está gravado: antes (ou se a leitura falhar) os campos vazios
  * gravariam 0%. Editar: Configurações › gerenciar.
  */
@@ -164,7 +164,7 @@ export function GavetaCobrancas({ aberta, onFechar }: { aberta: boolean; onFecha
 function ConteudoGaveta({ onFechar }: { onFechar: () => void }) {
   const c = useCobrancas(onFechar);
   return (
-    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" setaVoltar alteracoesNaoSalvas={c.mudou}
+    <Drawer aberto onFechar={onFechar} titulo="Multa e juros" tamanho="media" setaVoltar alteracoesNaoSalvas={c.mudou}
       rodape={
         <>
           <Button type="button" variant="secondary" onClick={onFechar} data-cancelar-cobrancas>{c.podeEditar ? "Cancelar" : "Fechar"}</Button>

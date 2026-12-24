@@ -1476,7 +1476,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
-        ajuda: "Devolução sai com a finalidade de devolução e pede a nota de origem." },
+        ajuda: "Devolução não aparece na emissão. A nota de devolução sai em Notas fiscais, no menu da nota emitida." },
       { key: "destinatario", label: "Destinatário", tipo: "select", opcoes: [{ value: "", label: "Qualquer destinatário" }, ...DESTINATARIOS.map((d) => ({ value: d, label: ROTULO_DESTINATARIO[d] }))] },
       { key: "cfopDentroEstado", label: "CFOP dentro do estado", obrigatorio: true, placeholder: "Ex.: 5102" },
       { key: "cfopForaEstado", label: "CFOP para outro estado", obrigatorio: true, placeholder: "Ex.: 6102" },

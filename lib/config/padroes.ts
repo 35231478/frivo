@@ -25,6 +25,7 @@ export const PADRAO_ORCAMENTO = {
 
 export const PADRAO_ENCARGOS = { boletoMultaPercentual: 2, boletoJurosMesPercentual: 1, pixMultaPercentual: 2, pixJurosMesPercentual: 1 } as const;
 export const PADRAO_REGUA = { reguaCobrancaAtiva: false, reguaCobrancaMaxEnvios: 4 } as const;
+export const PADRAO_CONTRATO = { contratoAvisoDias: 60 } as const;
 export const PADRAO_FATURAR_MES = { faturarMesCorte: 10, faturarMesAuto: false, faturarMesDia: 5 } as const;
 
 /** Os avisos e lembretes por e-mail (EmailConfig). A conexão, o remetente e o "E-mails ativos" ficam como estão */

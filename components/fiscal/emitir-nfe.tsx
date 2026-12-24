@@ -226,6 +226,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const [desconto, setDesconto] = useState<number | null>(null);
   const [transporte, setTransporte] = useState<Transporte>(TRANSPORTE_VAZIO);
   const [verTransporte, setVerTransporte] = useState(false);
+  /** null = a pessoa não editou: o texto acompanha a natureza escolhida (o servidor o monta de novo) */
   const [info, setInfo] = useState<string | null>(null);
   const [enviada, setEnviada] = useState<NotaNfeTela | null>(null);
   const [versao, setVersao] = useState(0);
@@ -285,7 +286,6 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         }
         if (primeira.current && d.valores?.valorDesconto > 0) setDesconto(d.valores.valorDesconto);
         primeira.current = false;
-        setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
       } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
     }, proposta ? 450 : 0);
     return () => clearTimeout(t);
@@ -433,8 +433,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
               )}
             </section>
 
-            <FormField label="Informações complementares">
-              <Textarea rows={2} value={info ?? ""} onChange={(e) => setInfo(e.target.value)} maxLength={2000} data-campo="informacoes" />
+            <FormField label="Informações complementares" dica="Acompanha a natureza até ser editado. A observação da regra fiscal entra na nota mesmo com o campo apagado.">
+              <Textarea rows={2} value={info ?? proposta.informacoesComplementares ?? ""} onChange={(e) => setInfo(e.target.value)} maxLength={2000} data-campo="informacoes" />
             </FormField>
 
             <dl className="rounded-lg bg-surface-alt px-3 py-2 text-sm grid grid-cols-2 gap-y-1" data-totais-nfe>
