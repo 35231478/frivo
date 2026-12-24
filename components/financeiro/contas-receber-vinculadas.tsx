@@ -17,6 +17,8 @@ export interface ContaVinculada {
   valorRecebido?: number; parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Contratos PR3: "Parcela X de N" do contrato (derivado no servidor) */
   rotulo?: string | null;
+  /** Vem de uma fatura: a vencida aparece como vencida mesmo sem a nota */
+  faturada?: boolean;
 }
 
 /**
@@ -62,7 +64,7 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className, variante
       {variante === "lista" && (
         <ul className="divide-y divide-surface-linha border-y border-surface-border text-sm" data-lista-cobrancas>
           {contas.map((c) => {
-            const sv = statusVisualReceber(c.status, c.dataVencimento);
+            const sv = statusVisualReceber(c.status, c.dataVencimento, undefined, c.faturada);
             const linha = (
               <>
                 <span className="min-w-0 font-medium text-ink" data-parcela-contrato>{c.rotulo ?? rotuloParcela(c) ?? "Cobrança"}</span>
@@ -89,7 +91,7 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className, variante
         </ul>
       )}
       {variante === "vinculo" && contas.map((c) => {
-        const sv = situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento));
+        const sv = situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento, undefined, c.faturada));
         return (
           <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-conta-vinculada={c.id}>
             <Receipt className="w-4 h-4 text-acento shrink-0" aria-hidden />

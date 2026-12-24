@@ -439,17 +439,22 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
 
 /* ───────── Financeiro (UX-4/E4): o filtro roda no BANCO — nada some por corte de fatia ───────── */
 
+/** Tudo menos a conta de fatura com o vencimento passado (por extenso: o NOT do banco perderia a conta sem data) */
+const semFaturaVencida = (hoje: Date) => ({ OR: [
+  { dataVencimento: null }, { dataVencimento: { gte: hoje } },
+  { medicaoId: null, OR: [{ lancamentoId: null }, { lancamento: { medicaoId: null } }] },
+] });
 /** Condição Prisma de cada status VISUAL das contas a receber (mesma régua de statusVisualReceber). */
 export function condStatusVisualReceber(chave: string, agora = new Date()) {
   // Vencimento é dia civil: "hoje" pelo calendário de Brasília (vence hoje até a meia-noite BR)
   const hoje = hojeDiaCivil(agora);
   const amanha = hojeDiaCivil(agora, 1);
   switch (chave) {
-    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida
-    case "PREVISTO": return { OR: [{ status: "PREVISTO" }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
+    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida; a da fatura vencida é (contaDeFatura)
+    case "PREVISTO": return { OR: [{ status: "PREVISTO", ...semFaturaVencida(hoje) }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
     case "A_VENCER": return { status: "A_RECEBER", dataVencimento: { gte: amanha } };
     case "VENCE_HOJE": return { status: "A_RECEBER", dataVencimento: { gte: hoje, lt: amanha } };
-    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }] };
+    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }, { status: "PREVISTO", dataVencimento: { lt: hoje }, ...condFaturaReceber() }] };
     case "PAGO": return { status: "RECEBIDO" };
     case "CANCELADO": return { status: "CANCELADO" };
     // Baixa parcial: entrou uma parte e ainda falta (o status continua o do vencimento)
@@ -658,7 +663,7 @@ export function condCardPeriodoReceber(card: string, agora = new Date()) {
     case "VENCE_HOJE": return { status: { in: ["PREVISTO", "A_RECEBER"] }, dataVencimento: { gte: hoje, lt: amanha } };
     case "A_VENCER": case "A_RECEBER": return { OR: [
       // A previsão de outro dia (ou sem data) não é cobrança vencida (C6/F5): fica em "A vencer"
-      { status: "PREVISTO", OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] },
+      { status: "PREVISTO", AND: [{ OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] }, semFaturaVencida(hoje)] },
       { status: "A_RECEBER", OR: [{ dataVencimento: null }, { dataVencimento: { gte: amanha } }] },
     ] };
     case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };

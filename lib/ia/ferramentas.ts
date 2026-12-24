@@ -14,7 +14,7 @@ import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/cata
 import { z } from "zod";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
+import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
@@ -43,6 +43,7 @@ import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 import { enderecoEmLinha, localDoAtendimento } from "@/lib/tecnico/cartao";
 import { FERRAMENTAS_NUMEROS } from "@/lib/ia/ferramentas-numeros";
 import { FERRAMENTAS_CAMPO } from "@/lib/ia/ferramentas-campo";
+import { condStatusVisualReceber } from "@/lib/listas/filtros";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -343,7 +344,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const [resumo, vencidos] = await Promise.all([
         dadosFinanceiro(ctx.empresaId, agora),
         prisma.contaReceber.findMany({
-          where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: hojeDiaCivil(agora) } },
+          where: { empresaId: ctx.empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO", agora) as object] },
           select: { numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
       ]);
