@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertTriangle, Copy, MailCheck, Send, UserPlus, UserX, Users } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
@@ -30,6 +31,7 @@ interface Convite { contador: ContadorTela; link?: string; expiraEm?: string; em
  * exigindo, decisão do Edione de 22/12). Perfil antigo sem a exigência: a tela não promete o que não acontece.
  */
 export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDoisFatores = false }: { inicial: ContadorTela[]; limiteInicial: SituacaoDoLimite; empresaNome: string; exigeDoisFatores?: boolean }) {
+  const router = useRouter();
   const [contadores, setContadores] = useState(inicial);
   const [limite, setLimite] = useState(limiteInicial);
   const [convidando, setConvidando] = useState(false);
@@ -46,6 +48,7 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDois
       const res = await fetch(`/api/contadores/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir. Tente de novo." }); return null; }
+      router.refresh();
       return d;
     } catch { setErroLinha({ id, erro: "Sem conexão. Tente de novo." }); return null; } finally { setOcupado(null); }
   }
@@ -101,7 +104,7 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDois
       {convidando && (
         <FormConvite
           onCancelar={() => setConvidando(false)}
-          onConvidado={(d) => { trocar(d.contador); setLimite(d.limite); setConvite(d); setConvidando(false); }}
+          onConvidado={(d) => { trocar(d.contador); setLimite(d.limite); setConvite(d); setConvidando(false); router.refresh(); }}
         />
       )}
 
@@ -211,7 +214,7 @@ function AvisoDoConvite({ convite, empresaNome, onFechar }: { convite: Convite; 
           : <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-ok-texto" aria-hidden />}
         <span>
           {!link && reativado
-            ? <>Acesso de <strong>{contador.nome}</strong> reativado. Ele entra com a senha que já tinha (ou pelo “Esqueci minha senha”).</>
+            ? <>Acesso de <strong>{contador.nome}</strong> reativado. A senha é a mesma de antes, ou uma nova pelo “Esqueci minha senha”.</>
             : emailEnviado
               ? <>Convite enviado para <strong>{contador.email}</strong>. O link vale até {formatarDataHora(expiraEm)}.</>
               : <>O e-mail não saiu{erroEmail ? ` (${erroEmail.replace(/\.+$/, "")})` : ""}. Copie o link e mande para {contador.nome}; ele vale até {formatarDataHora(expiraEm)}.</>}
