@@ -236,8 +236,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     linhas: origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem !== true
       ? linhas.filter((l) => l.produtoId && (l.quantidade ?? 0) > 0 && (l.valorUnitario ?? 0) > 0).map(({ produtoId, quantidade, valorUnitario }) => ({ produtoId, quantidade, valorUnitario }))
       : undefined,
-    // Sem mexer, vale o frete da venda
-    valorFrete: frete ?? undefined, valorDesconto: desconto ?? 0,
+    // Sem mexer, valem o frete e o desconto da venda
+    valorFrete: frete ?? undefined, valorDesconto: desconto ?? (primeira.current ? undefined : 0),
     transporte: {
       modalidadeFrete: transporte.modalidadeFrete, transpNome: transporte.transpNome, transpCpfCnpj: transporte.transpCpfCnpj,
       transpInscricaoEstadual: transporte.transpInscricaoEstadual, transpEndereco: transporte.transpEndereco, transpCidade: transporte.transpCidade,
@@ -277,6 +277,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
           setTransporte((t) => (t.modalidadeFrete === 9 ? { ...t, modalidadeFrete: 0 } : t));
           setVerTransporte(true);
         }
+        if (primeira.current && d.valores?.valorDesconto > 0) setDesconto(d.valores.valorDesconto);
         primeira.current = false;
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
       } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
