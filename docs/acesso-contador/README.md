@@ -101,6 +101,8 @@ Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/conta
   - `notas-emitidas/canceladas-no-mes/`: a nota de mês anterior cancelada neste mês (o pacote do mês dela já foi).
 - **Antes de enviar:** a confirmação repete o que falta no mês: nota sem autorização, em homologação ou emitida fora do
   Frivo, despesa sem comprovante, conta sem categoria, nota recebida sem XML e movimento sem conciliar.
+  Também: fatura do mês sem NFS-e, mensalidade recebida antes do faturamento cuja nota automática não saiu, e mês reaberto
+  depois do último envio (o contador ficou com a versão anterior).
 - **Ficou de fora:** um arquivo que o PlugNotas não devolve não impede o pacote: entra na lista do LEIA-ME e no
   histórico ("Um arquivo ficou de fora").
 - **Enviar agora:** com confirmação. Um e-mail para cada contador com login ativo (convite pendente incluído), com o

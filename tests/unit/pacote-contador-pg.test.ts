@@ -424,6 +424,57 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     }
   });
 
+  it("receita do mês sem NFS-e e mês reaberto depois do envio: o aviso antes de enviar, e some quando se resolve", async () => {
+    const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
+    const agosto = async (empresaId = "e1") => {
+      const { faturasSemNota, mensalidadesSemNota, enviadoAntesDeReabrir } = await conferenciaDoMes(empresaId, "2026-08");
+      return { faturasSemNota, mensalidadesSemNota, enviadoAntesDeReabrir };
+    };
+    const NADA = { faturasSemNota: 0, mensalidadesSemNota: 0, enviadoAntesDeReabrir: false };
+    const fatura = (id: string, extra: object, conta: object) => prisma.medicao.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tokenPublico: `tok-${id}`, status: "PC_RECEBIDO", ...extra,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `CR-${id}`, descricao: "Serviço", valor: 1500, dataVencimento: new Date("2026-09-10"), status: "A_RECEBER", ...conta } },
+    } });
+    const contrato = (id: string, emitirNfseAuto: boolean) => prisma.contrato.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), emitirNfseAuto, faturamentoAutomatico: true, valorMensal: 990,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 990, dataVencimento: new Date("2026-08-05"), refAno: 2026, refMes: 8, status: "RECEBIDO" } },
+      execucoesFaturamento: { create: { empresaId: "e1", refAno: 2026, refMes: 8, situacao: "CANCELADA", erro: "Já cobrado na conta." } },
+    } });
+    try {
+      expect(await agosto()).toEqual(NADA);
+      await fatura("m1", {}, { dataCompetencia: new Date("2026-08-31"), status: "PREVISTO" }); // de agosto, prevista para setembro: conta (está na DRE)
+      await fatura("m2", {}, { dataCompetencia: new Date("2026-09-01") }); // de setembro
+      await fatura("m3", { nfNumero: "300" }, { dataCompetencia: new Date("2026-08-10") }); // com a nota
+      await fatura("m4", {}, { dataCompetencia: new Date("2026-08-10"), status: "CANCELADO" }); // cobrança cancelada
+      await contrato("ctA", true);
+      await contrato("ctB", false); // sem NFS-e automática: nada prometido
+      expect(await agosto()).toEqual({ ...NADA, faturasSemNota: 1, mensalidadesSemNota: 1 });
+      expect(await agosto("e2")).toEqual(NADA);
+
+      // Enviado, reaberto depois: o contador tem os arquivos de antes. Enviado de novo, o aviso sai
+      const envio = (criadoEm: string, situacao = "ENVIADO") => prisma.pacoteContadorEnvio.create({ data: { empresaId: "e1", competencia: "2026-08", situacao, criadoEm: new Date(criadoEm) } });
+      await envio("2026-09-02T12:00:00Z");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(false);
+      await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-08", acao: "REABRIR", motivo: "Nota cancelada", usuarioNome: "Marina", criadoEm: new Date("2026-09-05T12:00:00Z") } });
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(true);
+      await envio("2026-09-06T12:00:00Z", "FALHOU");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(true);
+      // O LEIA-ME do pacote novo não pede para enviar de novo
+      const leia = lerZip(new Uint8Array(await (await baixar("2026-08")).arrayBuffer()))["LEIA-ME.txt"].toString();
+      expect(leia).toContain("Uma fatura do mês sem NFS-e");
+      expect(leia).toContain("Uma mensalidade recebida antes do faturamento, sem NFS-e");
+      expect(leia).not.toContain("reaberto depois");
+      await envio("2026-09-07T12:00:00Z");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(false);
+    } finally {
+      await prisma.contaReceber.deleteMany();
+      await prisma.medicao.deleteMany();
+      await prisma.contrato.deleteMany();
+      await prisma.financeiroFechamento.deleteMany();
+      await prisma.pacoteContadorEnvio.deleteMany({ where: { competencia: "2026-08" } });
+    }
+  });
+
   it("multiempresa: a outra empresa vê só o histórico dela e o pacote dela só tem as notas dela", async () => {
     como("uAdm2", "e2", GERENTE, "ADMIN");
     expect((await (await rota.GET()).json()).envios).toEqual([]);

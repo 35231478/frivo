@@ -215,7 +215,8 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm }, semFolha);
   arquivos.push(...fechamento.arquivos);
   pendencias.push(...fechamento.pendencias);
-  const avisos = avisosDoFechamento(await conferenciaDoMes(empresaId, mes, agora), mes).map((a) => a.texto);
+  // O pacote que está sendo montado já é o de depois da reabertura
+  const avisos = avisosDoFechamento({ ...(await conferenciaDoMes(empresaId, mes, agora)), enviadoAntesDeReabrir: false }, mes).map((a) => a.texto);
 
   // A ordem das pastas fica estável (os downloads em paralelo chegam fora de ordem)
   arquivos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));

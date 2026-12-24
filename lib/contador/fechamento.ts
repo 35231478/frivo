@@ -7,6 +7,8 @@
  * anexos das contas baixadas no mês. A conferência não impede nada: diz o que vai faltar, e onde arrumar.
  */
 
+import { URL_RECEITAS_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
+
 export interface ContagensFechamento {
   /** O mês ainda não terminou (o de hoje) */
   mesAberto: boolean;
@@ -22,6 +24,12 @@ export interface ContagensFechamento {
   emHomologacao: number;
   /** Notas de mês anterior canceladas neste: o contador já tem a nota, e agora recebe o cancelamento */
   canceladasDepois: number;
+  /** Faturas do mês liberadas e ainda sem NFS-e: a receita entra na DRE sem nota no pacote */
+  faturasSemNota: number;
+  /** Mensalidades do mês recebidas antes do faturamento, de contrato com NFS-e automática: a rotina não emite a nota */
+  mensalidadesSemNota: number;
+  /** O pacote do mês foi enviado e, depois, o mês foi reaberto: o contador tem os arquivos de antes */
+  enviadoAntesDeReabrir: boolean;
   /** Faturas do mês com a nota emitida fora do Frivo (só o número registrado): o arquivo dela não vai no pacote */
   notaForaDoFrivo: number;
   /** Notas recebidas no mês sem o XML guardado */
@@ -48,6 +56,9 @@ const plural = (n: number, um: string, varios: string) => (n === 1 ? um : `${n} 
 export function avisosDoFechamento(c: ContagensFechamento, mes: string): AvisoFechamento[] {
   const a: AvisoFechamento[] = [];
   if (c.mesAberto) a.push({ id: "mesAberto", texto: "O mês ainda não terminou: o que for lançado até o fim só entra se baixar de novo.", href: `/financeiro/extrato?de=${mes}-01` });
+  if (c.enviadoAntesDeReabrir) a.push({ id: "enviadoAntesDeReabrir", texto: "O mês foi reaberto depois do último envio ao contador: envie o pacote de novo.", href: `/financeiro/fechamento?mes=${mes}` });
+  if (c.faturasSemNota) a.push({ id: "faturasSemNota", texto: `${plural(c.faturasSemNota, "Uma fatura", "faturas")} do mês sem NFS-e: a receita entra na DRE sem nota no pacote.`, href: URL_RECEITAS_SEM_NFSE });
+  if (c.mensalidadesSemNota) a.push({ id: "mensalidadesSemNota", texto: `${plural(c.mensalidadesSemNota, "Uma mensalidade recebida", "mensalidades recebidas")} antes do faturamento, sem NFS-e: a nota automática do contrato não saiu.`, href: `/financeiro/faturamento-contratos?mes=${mes}` });
   if (c.nfseComProblema) a.push({ id: "nfseComProblema", texto: `${plural(c.nfseComProblema, "Uma NFS-e", "NFS-e")} do mês sem autorização (rejeitada, interrompida ou na prefeitura): não ${c.nfseComProblema === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
   if (c.nfeComProblema) a.push({ id: "nfeComProblema", texto: `${plural(c.nfeComProblema, "Uma NF-e", "NF-e")} do mês sem autorização (rejeitada, denegada ou na SEFAZ): não ${c.nfeComProblema === 1 ? "entra" : "entram"} no pacote.`, href: LINK_NFE });
   if (c.emHomologacao) a.push({ id: "emHomologacao", texto: `${plural(c.emHomologacao, "Uma nota emitida", "notas emitidas")} em homologação, sem valor fiscal: não ${c.emHomologacao === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
