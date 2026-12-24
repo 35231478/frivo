@@ -41,7 +41,7 @@ export const contaNoTotal = (campo: string): boolean => ehAvisoDoNumero(campo) &
 export const NO_FIM_DA_ABA: readonly IdPendencia[] = [
   "contasPagarHoje", "contasReceberHoje", "certificadoBancoVencido", "certificadoBancoVencendo", "certificadoDigitalVencido", "certificadoDigitalVencendo",
   "pedidosCliente", "contratosVencidos", "contratosVencendo", "documentosEmpresaVencidos", "documentosEmpresaVencendo", "licitacoesDocumentoAntes",
-  "pmocOsAtrasadas", "laudosAusentes", "artsVencidas", "artsVencendo", "obrasAtrasadas", "medicoesAEmitir", "medicoesAguardando", "osObraSemMaterial", "notasSemObra", "obrasCustoAcima",
+  "pmocParaAprovar", "pmocDevolvidos", "pmocOsAtrasadas", "laudosAusentes", "artsVencidas", "artsVencendo", "obrasAtrasadas", "medicoesAEmitir", "medicoesAguardando", "osObraSemMaterial", "notasSemObra", "obrasCustoAcima",
   "cadastrosAConferir", "retornosAConfirmar", "relatorioSemContato", "avisosChegada", "semNotificacoes",
 ];
 
