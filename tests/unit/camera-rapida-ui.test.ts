@@ -419,6 +419,17 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(invalidas).toEqual([]);
   });
 
+  it("serviço SEM equipamento (duto, elétrica, obra, vistoria): a foto vai direto para Geral da OS, sem perguntar o equipamento", async () => {
+    ajustar = (r) => ({ ...r, execucao: { ...r.execucao, equipamentos: [], dispensaEquipamento: { motivo: "TIPO", texto: "Tipo sem equipamento" } } });
+    await abrirCamera();
+    await disparar(2);
+    await pronto();
+    await esperarAte(async () => (await gravadas("fotoOs")).length === 2, "as duas fotos em Geral da OS");
+    await esperarAte(() => !conferencia(), "a folha fecha sozinha");
+    expect(invalidas).toEqual([]);
+    expect(await guardadas()).toEqual([]);
+  });
+
   it("'Descartar': pede confirmação; confirmado, as fotos saem do aparelho e nada vai para a OS", async () => {
     await fotografarSemQr(2);
     await clicar(pendentes()[0].querySelector("[data-descartar-grupo]"));
@@ -464,10 +475,7 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(texto(modal)).toContain("Etiqueta QR lida.");
     const tipo = modal.querySelector<HTMLSelectElement>("select")!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(tipo, "AR_CONDICIONADO_SPLIT"); tipo.dispatchEvent(new Event("change", { bubbles: true })); });
-    for (const [campo, v] of [["[data-marca]", "LG"], ["[data-modelo]", "S4-Q12"]] as const) { // obrigatórios no app
-      const el = modal.querySelector<HTMLInputElement>(campo)!;
-      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); });
-    }
+    await clicar($("[data-etiqueta-ilegivel]")); // só há a etiqueta do Frivo: marca e modelo ficam para o escritório
     await clicar($("[data-salvar-equipamento]"));
     await esperarAte(async () => (await gravadas("foto")).length === 2, "fotos no equipamento novo");
     const [cadastro] = await gravadas("cadastrarEquipamento");

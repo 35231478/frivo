@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { plural } from "@/lib/texto/plural";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { fabricanteModelo, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import type { ContextoItem } from "@/lib/acoes-massa/regras";
 import { futurasComEquipamento, recolocarEquipamentoNasFuturas, retirarEquipamentoDasFuturas } from "@/lib/pmoc-futuras-server";
 
@@ -27,8 +28,9 @@ export type DadosTroca = z.infer<typeof trocaSchema>;
 
 export class ErroTroca extends Error { constructor(m: string, readonly status = 409) { super(m); } }
 
-const rotulo = (e: { nome?: string | null; marca: string; modelo: string; numeroSerie?: string | null }) =>
-  [e.nome || `${e.marca} ${e.modelo}`, e.nome && `${e.marca} ${e.modelo}`, e.numeroSerie && `S/N ${e.numeroSerie}`].filter(Boolean).join(" · ");
+/** A marca e o modelo podem faltar (esperam a visita): sem nome e sem eles, fica o tipo */
+const rotulo = (e: { nome?: string | null; marca: string; modelo: string; numeroSerie?: string | null; tipo: string; capacidade?: string | null; tipoEquipamento?: { nome: string } | null }) =>
+  [e.nome || fabricanteModelo(e) || nomeDoEquipamento(e), e.nome && fabricanteModelo(e), e.numeroSerie && `S/N ${e.numeroSerie}`].filter(Boolean).join(" · ");
 
 /** O que a troca faz, antes de confirmar. null = não é da empresa */
 export async function previaDaTroca(empresaId: string, id: string): Promise<{ local: string; avisos: string[] } | null> {
@@ -60,7 +62,7 @@ export async function trocarEquipamento(id: string, dados: DadosTroca, ctx: Cont
       const existe = await tx.equipamento.count({ where: { id, empresaId } });
       throw existe ? new ErroTroca("Equipamento inativo. Reative para trocar.") : new ErroTroca("Registro não encontrado. Atualize a página.", 404);
     }
-    const a = await tx.equipamento.findUniqueOrThrow({ where: { id } });
+    const a = await tx.equipamento.findUniqueOrThrow({ where: { id }, include: { tipoEquipamento: { select: { nome: true } } } });
     const n = await tx.equipamento.create({ data: {
       empresaId, unidadeId: a.unidadeId, tipo: a.tipo, tipoEquipamentoId: a.tipoEquipamentoId, nome: a.nome, setor: a.setor, localizacao: a.localizacao, ligadaAId: a.ligadaAId, projetoId: null,
       marca: dados.marca, modelo: dados.modelo, numeroSerie: vazio(dados.numeroSerie), patrimonio: vazio(dados.patrimonio), capacidade: vazio(dados.capacidade),

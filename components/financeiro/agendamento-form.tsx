@@ -13,10 +13,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { EVENTO_FORMULARIO_SALVO } from "@/lib/ui/sair-sem-salvar";
 import {
-  FORMATOS_AGENDAMENTO, MAX_DESTINATARIOS, MAX_ITENS, MAX_MENSAGEM, ROTULO_FORMATO_AGENDAMENTO,
+  FORMATOS_AGENDAMENTO, MAX_DESTINATARIOS, MAX_ITENS, MAX_MENSAGEM, ROTULO_FORMATO_AGENDAMENTO, mensagemDeFora,
   type DadosAgendamento, type FormatoAgendamento, type ItemAgendado, type RelatorioAgendavel,
 } from "@/lib/relatorios/agendador";
 import {
@@ -75,10 +75,21 @@ function Formulario({ inicial, id, agendaveis, desde }: Props) {
     setSalvando(true); setErros({}); setErro(null);
     try {
       const itens = linhas.filter((l) => l.relatorio).map(({ relatorio, periodo }) => ({ relatorio, periodo }));
-      const r = await fetch(id ? `/api/relatorios/agendamentos/${id}` : "/api/relatorios/agendamentos", {
-        method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d, itens }),
-      });
-      const j = await r.json().catch(() => ({}));
+      const gravar = async (conferirDestinatarios: boolean) => {
+        const r = await fetch(id ? `/api/relatorios/agendamentos/${id}` : "/api/relatorios/agendamentos", {
+          method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d, itens, conferirDestinatarios }),
+        });
+        return { r, j: await r.json().catch(() => ({})) };
+      };
+      let { r, j } = await gravar(true);
+      if (Array.isArray(j.deFora)) {
+        const segue = await confirmar({
+          titulo: j.deFora.length > 1 ? "E-mails fora da empresa" : "E-mail fora da empresa",
+          mensagem: mensagemDeFora(j.deFora), confirmarTexto: id ? "Salvar agendamento" : "Ativar agendamento", cancelarTexto: "Voltar",
+        });
+        if (!segue) return;
+        ({ r, j } = await gravar(false));
+      }
       if (!r.ok) { setErros(j.campos ?? {}); setErro(j.erro ?? "Agendamento não salvo. Tente de novo."); return; }
       toast(id ? "Agendamento salvo." : "Agendamento ativado.");
       window.dispatchEvent(new Event(EVENTO_FORMULARIO_SALVO));

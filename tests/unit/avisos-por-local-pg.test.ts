@@ -8,6 +8,7 @@
  *  - a aba Comunicação configurada continua valendo, mesmo quando o filtro deixa a lista vazia (não cai no legado);
  *  - o roteamento legado (sem a aba Comunicação) passa pelo mesmo filtro;
  *  - quem abriu o chamado recebe sempre (é o contato da OS);
+ *  - quem saiu (acesso por local inativado ou bloqueado) não recebe nada, nem o do chamado que abriu;
  *  - cliente sem ninguém com papel: tudo exatamente como antes.
  *
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/avisos-por-local-pg
@@ -16,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { recebeAvisoDoLocal } from "@/lib/portal/avisos-local";
+import { acessoEncerrado, recebeAvisoDoLocal } from "@/lib/portal/avisos-local";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_avisos_local_${process.pid}`;
@@ -38,6 +39,14 @@ describe("a regra (pura)", () => {
     expect(recebeAvisoDoLocal(rui, "ORDENS")).toBe(false);
     expect(recebeAvisoDoLocal(rui, "FINANCEIRO", { unidadeId: "uS" })).toBe(false);
     expect(recebeAvisoDoLocal({ papelPortal: "LOCAL" }, "ORDENS", { unidadeId: "uS" })).toBe(false);
+  });
+
+  it("quem saiu: só o Usuário de local sem senha ou bloqueado; o contato sem papel segue pelo que a empresa marcou", () => {
+    expect(acessoEncerrado({ papelPortal: "LOCAL", senha: null })).toBe(true);
+    expect(acessoEncerrado({ papelPortal: "LOCAL", senha: "hash", acessoBloqueadoEm: new Date() })).toBe(true);
+    expect(acessoEncerrado({ papelPortal: "LOCAL", senha: "hash", acessoBloqueadoEm: null })).toBe(false);
+    for (const papelPortal of [null, "ADMINISTRADOR"]) expect(acessoEncerrado({ papelPortal, senha: null })).toBe(false);
+    expect(recebeAvisoDoLocal({ papelPortal: "LOCAL", locais: ["uS"], saiu: true }, "ORDENS", { unidadeId: "uS" })).toBe(false);
   });
 
   it("cada envio passa o local do assunto (o filtro fica num lugar só, em lib/email)", () => {
@@ -85,13 +94,13 @@ describe.skipIf(!URL_PG)("avisos por local (PostgreSQL real)", () => {
       // Colégio: Carlos (Administrador), Paula (sem papel), Rui (Sul), Nina (Norte), Vera (Sul, só orçamentos)
       { id: "ctCarlos", empresaId: "e1", clienteId: "c1", nome: "Carlos", email: "carlos@x.test", whatsapp: "11911110000", papelPortal: "ADMINISTRADOR", principal: true },
       { id: "ctPaula", empresaId: "e1", clienteId: "c1", nome: "Paula", email: "paula@x.test" },
-      { id: "ctRui", empresaId: "e1", clienteId: "c1", nome: "Rui", email: "rui@x.test", whatsapp: "11922220000", papelPortal: "LOCAL" },
-      { id: "ctNina", empresaId: "e1", clienteId: "c1", nome: "Nina", email: "nina@x.test", whatsapp: "11933330000", papelPortal: "LOCAL" },
-      { id: "ctVera", empresaId: "e1", clienteId: "c1", nome: "Vera", email: "vera@x.test", papelPortal: "LOCAL" },
+      { id: "ctRui", empresaId: "e1", clienteId: "c1", nome: "Rui", email: "rui@x.test", whatsapp: "11922220000", papelPortal: "LOCAL", senha: "hash" },
+      { id: "ctNina", empresaId: "e1", clienteId: "c1", nome: "Nina", email: "nina@x.test", whatsapp: "11933330000", papelPortal: "LOCAL", senha: "hash" },
+      { id: "ctVera", empresaId: "e1", clienteId: "c1", nome: "Vera", email: "vera@x.test", papelPortal: "LOCAL", senha: "hash" },
       // Loja, sem a aba Comunicação (roteamento legado por tipo de contato)
-      { id: "ctLeo", empresaId: "e1", clienteId: "c2", nome: "Leo", email: "leo@x.test", tipo: "OPERACIONAL", papelPortal: "LOCAL" },
+      { id: "ctLeo", empresaId: "e1", clienteId: "c2", nome: "Leo", email: "leo@x.test", tipo: "OPERACIONAL", papelPortal: "LOCAL", senha: "hash" },
       { id: "ctLia", empresaId: "e1", clienteId: "c2", nome: "Lia", email: "lia@x.test", tipo: "OPERACIONAL" },
-      { id: "ctLuz", empresaId: "e1", clienteId: "c2", nome: "Luz", email: "luz@x.test", tipo: "FINANCEIRO", papelPortal: "LOCAL" },
+      { id: "ctLuz", empresaId: "e1", clienteId: "c2", nome: "Luz", email: "luz@x.test", tipo: "FINANCEIRO", papelPortal: "LOCAL", senha: "hash" },
       // Padaria: ninguém com papel (como todos os clientes de hoje)
       { id: "ctAna", empresaId: "e1", clienteId: "c3", nome: "Ana", email: "ana@x.test", whatsapp: "11944440000" },
     ] });
@@ -155,6 +164,27 @@ describe.skipIf(!URL_PG)("avisos por local (PostgreSQL real)", () => {
     expect(JSON.stringify(norte)).not.toContain("rui@x.test");
     expect(await whatsappParaAviso({ clienteId: "c1", unidadeId: "uS", cliente, contatoOrigem: null })).toBe("11922220000");
     expect(await whatsappParaAviso({ clienteId: "c1", unidadeId: "uN", cliente, contatoOrigem: null })).toBe("11933330000");
+  });
+
+  it("quem saiu não recebe: nem os avisos do local, nem o do chamado que abriu; reativado, volta a receber", async () => {
+    const { destinatariosDaOs, whatsappParaAviso } = await import("@/lib/execucao/aviso-cliente");
+    const { SELECT_ACESSO_DO_AVISO } = await import("@/lib/portal/avisos-local");
+    const cliente = { id: "c1", emailReceberOs: true, emailsCopia: [], celular: "1133334444" };
+    const lidos = async () => {
+      const rui = await prisma.contatoCliente.findUnique({ where: { id: "ctRui" }, select: { email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } });
+      const os = { unidadeId: "uS", cliente, contatoOrigem: rui };
+      return { emails: JSON.stringify(await destinatariosDaOs(os)), zap: await whatsappParaAviso({ ...os, clienteId: "c1" }) };
+    };
+    expect((await lidos()).emails).toContain("rui@x.test");
+    for (const saida of [{ senha: null }, { senha: "hash", acessoBloqueadoEm: new Date() }]) {
+      await prisma.contatoCliente.update({ where: { id: "ctRui" }, data: saida });
+      const r = await lidos();
+      expect(r.emails).not.toContain("rui@x.test");
+      expect(r.emails).toContain("carlos@x.test");
+      expect(r.zap).not.toBe("11922220000");
+    }
+    await prisma.contatoCliente.update({ where: { id: "ctRui" }, data: { senha: "hash", acessoBloqueadoEm: null } });
+    expect((await lidos()).zap).toBe("11922220000");
   });
 
   it("relatório: a lista de quem recebe segue o local da OS", async () => {

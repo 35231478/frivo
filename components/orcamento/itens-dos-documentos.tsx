@@ -9,7 +9,7 @@ import { ROTULO_FONTE } from "@/lib/ia/orcamento/preco";
  * dos documentos. Cada uma com a origem (documento e página, ou linha da planilha); a que ficou fora do cadastro entra
  * sem preço, marcada (o preço é da pessoa, nunca inventado). As linhas ficam nas tabelas, editáveis como qualquer
  * outra, e só entram no orçamento ao salvar; "Tirar estas linhas" tira de uma vez as que ainda estão lá.
- * Entrega C: para quem pode ver custo de compra, a linha diz se o preço veio do custo (e de onde), da tabela do
+ * Entrega C: para quem tem Ver custo e margem, a linha diz se o preço veio do custo (e de onde), da tabela do
  * cliente ou se ficou sem custo (o preço do cadastro, ou em branco).
  */
 export function ItensDosDocumentos({ linhas, onTirar }: { linhas: ItemTabela[]; onTirar: () => void }) {
@@ -57,7 +57,7 @@ export function ItensDosDocumentos({ linhas, onTirar }: { linhas: ItemTabela[]; 
   );
 }
 
-/** De onde veio o preço da linha (só com o custo, para quem pode ver custo de compra) */
+/** De onde veio o preço da linha (só com o custo, para quem tem Ver custo e margem) */
 function OrigemDoPreco({ custo }: { custo: NonNullable<NonNullable<ItemTabela["daLista"]>["custo"]> }) {
   if (custo.tabelaDoCliente) return <span className="ml-1.5 text-xs text-ink-muted" data-origem-preco="tabela">· preço da tabela do cliente</span>;
   if (custo.preco != null && custo.fonte) return <span className="ml-1.5 text-xs text-ok-texto" data-origem-preco="custo">· preço pelo custo ({ROTULO_FONTE[custo.fonte]})</span>;

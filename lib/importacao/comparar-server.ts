@@ -85,7 +85,8 @@ export async function compararComOFrivo(entidade: EntidadeImportacao, analise: A
     }
     const imp = importadoEm.get(a.id);
     const mexido = imp && a.atualizadoEm ? avisoMexidoNoFrivo(a.atualizadoEm, imp) : null;
-    l.muda = textoDasDiferencas(ds);
+    // O aviso do local que ocupa o Principal (lib/importacao/local-principal) fica antes do que muda
+    l.muda = [l.muda, textoDasDiferencas(ds)].filter(Boolean).join(" ");
     if (mexido) l.avisos = [...(l.avisos ?? []), mexido];
     mudou = true;
   }

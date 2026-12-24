@@ -1,11 +1,13 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,7 +60,8 @@ const paraGravar = (e: Estado) => ({
   descontosDescricao: e.descontosDescricao || null, observacoes: e.observacoes || null,
 });
 
-export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
+/** `rodape`: na página própria (tela cheia), as ações antes do Salvar; sem ele, dentro da ficha do colaborador, o Salvar fica no fim */
+export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: string; rodape?: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -267,10 +270,15 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
       </div>
 
       {erro && <p className="flex items-center gap-2 text-sm text-atrasado"><AlertCircle className="w-4 h-4" /> {erro}</p>}
-      <div className="flex items-center justify-end gap-3">
-
-        <Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar dados financeiros</Button>
-      </div>
+      {rodape ? (
+        <RodapeTelaCheia>
+          <RodapeAcoes>{rodape}<Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar</Button></RodapeAcoes>
+        </RodapeTelaCheia>
+      ) : (
+        <div className="flex items-center justify-end gap-3">
+          <Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar dados financeiros</Button>
+        </div>
+      )}
     </div>
   );
 }

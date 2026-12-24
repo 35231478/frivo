@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   it("33: trocar quem vai, sem dizer de novo o dia e a hora", async () => {
     const p = await preparar("33", "preparar_troca_tecnico", (f) => ({ os: daOs(f), tecnico: trecho(f, /(bruno)/) }), "Trocar técnico da visita");
-    expect(p.linhas).toEqual(["OS: OS-106, Bom Preço", "Visita: Preventiva, 17/12 às 14:00", "Entra: Bruno Teixeira", "Sai: Rafael Lima"]);
+    expect(p.linhas).toEqual(["OS: OS-106, Bom Preço", "Visita: Preventiva, 17/12 às 14:00", "Quem executa: Bruno Teixeira (antes: Rafael Lima)"]);
     expect(p.avisos).toEqual([]);
     expect(p.registros).toEqual([{ rotulo: "OS-106", href: "/ordens/o106" }]);
     const r = await confirmar(p.token);
@@ -196,7 +196,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   it("49: cancelar a visita, com o motivo no histórico; a OS continua", async () => {
     const p = await preparar("49", "preparar_cancelamento_visita", (f) => ({ os: daOs(f), motivo: trecho(f, /\d+ ?,? ?(a escola vai .+)/) }), "Cancelar visita", /^Motivo/);
-    expect(p.linhas).toEqual(["OS: OS-105, Escola Horizonte", "Visita: Preventiva, 16/12 às 08:00", "Quem iria: Ana Costa", "Motivo: a escola vai fechar"]);
+    expect(p.linhas).toEqual(["OS: OS-105, Escola Horizonte", "Visita: Preventiva, 16/12 às 08:00", "Quem iria: Ana Costa", "Situação: Cancelada (antes: Agendada)", "Motivo: a escola vai fechar"]);
     expect(p.avisos).toEqual(["A OS continua aberta, sem nenhuma visita marcada."]);
     const r = await confirmar(p.token);
     const os = await prisma.ordemServico.findUnique({ where: { id: "o105" } });

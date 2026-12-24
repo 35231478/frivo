@@ -18,7 +18,7 @@ import { diasAteDiaCivil } from "@/lib/fuso";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
-import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado, recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
 import { deQuem, motivoNaoUsarRemetente } from "@/lib/email-remetente";
 import { amostraParaLer } from "@/lib/email-variaveis";
@@ -262,7 +262,7 @@ export async function getContatosPorTipo(clienteId: string, tipo: TipoContato, f
   const contatos = await prisma.contatoCliente.findMany({
     where: { clienteId, tipo, ativo: true, NOT: { email: null } },
     orderBy: [{ principal: "desc" }, { nome: "asc" }],
-    select: { email: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } },
+    select: { email: true, ...SELECT_ACESSO_DO_AVISO, locaisPortal: { select: { unidadeId: true } } },
   });
   // Avisos por local (#607, item g): o Usuário de local só recebe o que é do local dele (lib/portal/avisos-local)
   const doAviso = filtro ? contatos.filter((c) => recebeAvisoDoLocal(paraAviso(c), filtro.comunicacao, filtro.alvo)) : contatos;
@@ -303,12 +303,12 @@ export async function getContatosComunicacao(
 function preferenciasDoAssunto(clienteId: string, tipo: TipoComunicacao) {
   return prisma.comunicacaoPreferencia.findMany({
     where: { clienteId, tipo, contato: { ativo: true } },
-    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } } } },
+    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true, ...SELECT_ACESSO_DO_AVISO, locaisPortal: { select: { unidadeId: true } } } } },
     orderBy: { contato: { principal: "desc" } },
   });
 }
 
-const paraAviso = (c: { papelPortal?: string | null; locaisPortal?: { unidadeId: string }[] | null }) => ({ papelPortal: c.papelPortal ?? null, locais: (c.locaisPortal ?? []).map((l) => l.unidadeId) });
+const paraAviso = (c: { papelPortal?: string | null; senha?: string | null; acessoBloqueadoEm?: Date | null; locaisPortal?: { unidadeId: string }[] | null }) => ({ papelPortal: c.papelPortal ?? null, saiu: acessoEncerrado(c), locais: (c.locaisPortal ?? []).map((l) => l.unidadeId) });
 
 /**
  * E-mails que devem receber um tipo de comunicação (canais EMAIL ou AMBOS).

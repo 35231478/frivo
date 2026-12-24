@@ -8,6 +8,7 @@ import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { ContadoresLista, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 type Opcao = { value: string; label: string };
 
@@ -20,7 +21,7 @@ export function TopoListaLeads({ total, ajuda, status }: { total: number; ajuda?
   const sp = useSearchParams();
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", sp.get("status"), status),
       render: () => <FiltroSelectUrl param="status" vazio="Todos" rotulo="Situação" className="w-full" opcoes={status} />,
     },
   ];

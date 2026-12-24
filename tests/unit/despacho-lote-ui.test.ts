@@ -23,12 +23,17 @@ vi.mock("next/navigation", () => ({
 let root: Root | null = null;
 let caixa: HTMLDivElement | null = null;
 const pedidos: { url: string; corpo: any }[] = [];
+const op = (id: string, nome: string, texto: string, livre = true) => ({ id, nome, texto, livre, km: null, noDia: 0 });
+const LIVRES = [
+  { id: "a1", sugerido: "t3", opcoes: [op("t3", "Caio", "Livre, a 2,3 km"), op("t2", "Rita", "Ocupado: OS-0014 às 10:00", false)] },
+  { id: "a2", sugerido: null, opcoes: [op("t2", "Rita", "Ocupado: OS-0014 às 10:00", false)] },
+];
 let respostaLote: unknown = { itens: [] };
 beforeEach(() => {
   nav.replace.mockClear(); nav.refresh.mockClear(); nav.qs = ""; pedidos.length = 0; localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     pedidos.push({ url: String(url), corpo: init?.body ? JSON.parse(String(init.body)) : null });
-    const corpo = String(url) === "/api/atividades/lote" ? respostaLote : { valor: null };
+    const corpo = String(url) === "/api/atividades/lote" ? respostaLote : String(url) === "/api/despacho/quem-pode" ? { itens: LIVRES } : String(url).startsWith("/api/despacho/proximo-dia") ? { dia: "2026-12-14" } : { valor: null };
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -67,6 +72,11 @@ const marcar = async (id: string) => {
   await clicar(cx);
 };
 
+const umTecnicoSo = async () => {
+  await act(async () => { const s = $<HTMLSelectElement>("[data-modo-troca]")!; s.value = "um"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await esperar();
+};
+
 describe("o dia do despachante na lista de Atividades", () => {
   it("sem marcar, sem barra; marcar mostra Remarcar e Trocar técnico; sem ordens › editar, sem caixas", async () => {
     await montar();
@@ -82,6 +92,21 @@ describe("o dia do despachante na lista de Atividades", () => {
     expect($("[data-selecao-pagina]")).toBeNull();
   });
 
+  it("técnico faltou: cada visita já vem com quem está livre e perto; a sem ninguém livre fica como está; o cliente só é avisado se marcar", async () => {
+    respostaLote = { itens: [{ id: "a1", rotulo: "OS-0012", ok: true }] };
+    await montar("tecnicoId=t1&hoje=1");
+    await clicar($("[data-selecao-pagina]"));
+    await clicar($("[data-lote-trocar-tecnico]"));
+    expect(pedidos.find((p) => p.url === "/api/despacho/quem-pode")!.corpo).toEqual({ ids: ["a1", "a2", "a3"], exceto: "t1" });
+    const linhaDe = (id: string) => $(`[data-distribuir-visita="${id}"]`)!;
+    expect(linhaDe("a1").querySelector("select")!.value).toBe("t3");
+    expect(txt(linhaDe("a1").querySelector("select")!.selectedOptions[0])).toBe("Caio (Livre, a 2,3 km)");
+    expect(txt(linhaDe("a2"))).toContain("Ninguém livre neste horário.");
+    expect($<HTMLInputElement>("[data-lote-avisar] input")!.checked).toBe(false);
+    await clicar($("[data-confirmar-lote]"));
+    expect(pedidos.find((p) => p.url === "/api/atividades/lote")!.corpo).toMatchObject({ acao: "trocar-tecnico", ids: ["a1"], de: "t1", destinos: { a1: "t3" }, avisarClientes: false });
+  });
+
   it("técnico faltou: marcar a página e trocar; quem sai vem do filtro; sem quem entra, o Confirmar diz o que falta", async () => {
     respostaLote = { itens: [{ id: "a1", rotulo: "OS-0012", ok: true }, { id: "a2", rotulo: "OS-0013", ok: true }, { id: "a3", rotulo: "OS-0014", ok: false, motivo: "A visita não é deste técnico." }] };
     await montar("tecnicoId=t1&hoje=1");
@@ -90,6 +115,7 @@ describe("o dia do despachante na lista de Atividades", () => {
     await clicar($("[data-lote-trocar-tecnico]"));
     expect(txt($("[data-janela-lote]"))).toContain("O dia e a hora não mudam");
     expect(txt($("[data-janela-lote]"))).toContain("João"); // quem sai: o filtrado
+    await umTecnicoSo();
     // Sem quem entra, o Confirmar fica parado e diz o que falta
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
     expect($("[data-confirmar-lote]")!.getAttribute("title")).toBe("Escolha quem sai e quem entra.");
@@ -102,6 +128,7 @@ describe("o dia do despachante na lista de Atividades", () => {
     await clicar($("[data-selecao-pagina]"));
     await clicar($("[data-lote-trocar-tecnico]"));
     expect(txt($("[data-janela-lote]"))).toContain("João"); // quem sai: o técnico com mais visitas marcadas
+    await umTecnicoSo();
     await clicar($$('[data-janela-lote] [role="combobox"]')[1]);
     await clicar($('[data-opcao="t3"]'));
     await clicar($("[data-confirmar-lote]"));
@@ -119,6 +146,13 @@ describe("o dia do despachante na lista de Atividades", () => {
     expect($<HTMLInputElement>("[data-lote-avisar] input")!.checked).toBe(true);
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
     expect($("[data-confirmar-lote]")!.getAttribute("title")).toBe("Informe o novo dia.");
+    // Um toque põe o próximo dia com expediente depois do dia da visita; o motivo vai junto
+    expect(pedidos.some((p) => p.url === "/api/despacho/proximo-dia?depois=2026-12-11")).toBe(true);
+    expect(txt($("[data-proximo-dia]"))).toBe("Próximo dia útil: segunda-feira, 14/12");
+    await clicar($("[data-proximo-dia]"));
+    await act(async () => { const i = $<HTMLInputElement>("[data-motivo-remarcar]")!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, "Chuva"); i.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar($("[data-confirmar-lote]"));
+    expect(pedidos.find((p) => p.url === "/api/atividades/lote")!.corpo).toMatchObject({ acao: "remarcar", dia: "2026-12-14", motivo: "Chuva", avisarClientes: true });
   });
 
   it("Passou do horário fica ao lado do Ver hoje, liga o filtro e vira etiqueta", async () => {

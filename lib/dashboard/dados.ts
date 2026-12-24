@@ -29,6 +29,9 @@ import { inicioAoVivo, type AtividadeAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { aoVivoLigado } from "@/lib/os/andamento-ao-vivo-server";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 
+/** Quantos técnicos o bloco Equipe hoje mostra; o resto fica no "+ N na agenda" */
+export const MAX_EQUIPE = 8;
+
 /** COM-1: "Ver só os próprios" — o escopo das OS / orçamentos de quem vê o painel (vazio = sem limite) */
 type EscopoOs = Prisma.OrdemServicoWhereInput;
 type EscopoOrc = Prisma.OrcamentoWhereInput;
@@ -57,7 +60,7 @@ export async function dadosOperacional(empresaId: string, agora = new Date(), eo
   return { abertas, agendadasHoje, atrasadas, concluidasMes, emAndamento };
 }
 
-export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: EscopoOs = {}) {
+export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: EscopoOs = {}, teto = MAX_EQUIPE) {
   // DSH-03: a mesma regra do dia de hoje na Agenda (sem atividade nem OS cancelada, com a visita em curso que atravessou
   // a meia-noite), para os dois números baterem
   const where = { empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { not: "CANCELADA" as const }, ordemServico: comEscopo({ status: { not: "CANCELADA" as const } } as EscopoOs, eo) };
@@ -103,7 +106,7 @@ export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: Es
     linhas.set(chave, l);
   }
   const lista = [...linhas.values()].sort((a, b) => b.total - a.total || comparaNatural(a.nome, b.nome));
-  return { linhas: lista.slice(0, 8), outros: Math.max(0, lista.length - 8), total: lista.reduce((s, l) => s + l.total, 0) };
+  return { linhas: lista.slice(0, teto), outros: Math.max(0, lista.length - teto), total: lista.reduce((s, l) => s + l.total, 0) };
 }
 
 export async function dadosSolicitacoes(empresaId: string, eo: EscopoOs = {}) {

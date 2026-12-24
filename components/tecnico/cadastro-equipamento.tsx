@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { DICA_ETIQUETA_ILEGIVEL, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 // Junto do app: sem sinal, o import na hora da foto não chegava e a etiqueta guardada para ler depois se perdia
@@ -256,6 +257,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [marca, setMarca] = useState(igual?.marca ?? "");
   const [modelo, setModelo] = useState(igual?.modelo ?? "");
   const [serie, setSerie] = useState("");
+  // Sem etiqueta ou com ela apagada: o cadastro sobe sem marca e modelo, com o aviso ao escritório
+  const [ilegivel, setIlegivel] = useState(false);
   const [capacidade, setCapacidade] = useState(igual?.capacidade ?? "");
   const [unidadeCap, setUnidadeCap] = useState<string>(igual?.unidadeCap || UNIDADES_CAPACIDADE[0]);
   // app-07: os usos de sala e setor do local (do servidor e os cadastros desta atividade na fila): ordenam as sugestões
@@ -518,7 +521,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     // A23, salvar sem esperar: com a etiqueta fotografada e a leitura por vir, a marca e o modelo entram dela (leiturasDepois)
     const l = leituras.equipamento;
     const vemDaEtiqueta = !!imagens.current.equipamento && (l?.tipo === "lendo" || (l?.tipo === "aviso" && !!l.esperaSinal));
-    if (faltam.length && !vemDaEtiqueta) { setErro(msgMarcaModelo(faltam)); return; }
+    if (faltam.length && !ilegivel && !vemDaEtiqueta) { setErro(msgMarcaModelo(faltam)); return; }
     setErro(""); setSalvando(true);
     const ou = (v: string) => v.trim() || undefined;
     const fotos = [fotoEquip, fotoEtiqueta, ehExterno ? null : fotoExterna].filter((f): f is string => !!f);
@@ -538,6 +541,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     // A16: o app tinha dado um tipo sem dúvida e o técnico gravou outro: a correção ensina o modelo
     const corrigidoDe = conhecimento ? tipoCorrigido(decisao, tipo) : null;
     if (corrigidoDe) dados.tipoCorrigidoDe = corrigidoDe;
+    if (ilegivel && faltam.length) dados.etiquetaIlegivel = true;
     try {
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
       salvo.current = true;
@@ -653,14 +657,23 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
 
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
-            <span className={rotulo}>Marca <span className="text-atrasado">*</span></span>
-            <input value={marca} onChange={(e) => { setMarca(e.target.value); setErro(""); }} maxLength={80} aria-label="Marca" aria-required data-marca placeholder="Ex.: LG" className={campo} />
+            <span className={rotulo}>Marca {!ilegivel && <span className="text-atrasado">*</span>}</span>
+            <input value={marca} onChange={(e) => { setMarca(e.target.value); setErro(""); }} maxLength={80} aria-label="Marca" aria-required={!ilegivel} data-marca placeholder="Ex.: LG" className={campo} />
           </label>
           <label className="block space-y-1">
-            <span className={rotulo}>Modelo <span className="text-atrasado">*</span></span>
-            <input value={modelo} onChange={(e) => { setModelo(e.target.value); setErro(""); }} maxLength={120} aria-label="Modelo" aria-required data-modelo className={campo} />
+            <span className={rotulo}>Modelo {!ilegivel && <span className="text-atrasado">*</span>}</span>
+            <input value={modelo} onChange={(e) => { setModelo(e.target.value); setErro(""); }} maxLength={120} aria-label="Modelo" aria-required={!ilegivel} data-modelo className={campo} />
           </label>
         </div>
+        {(ilegivel || !marca.trim() || !modelo.trim()) && (
+          <div className="flex items-center gap-2">
+            <button type="button" aria-pressed={ilegivel} onClick={() => { setIlegivel((v) => !v); setErro(""); }} data-etiqueta-ilegivel
+              className={`flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 rounded-card border px-3 text-sm font-semibold touch-target ${ilegivel ? "border-primary-600 bg-primary-50 text-primary-700" : "border-surface-border bg-white text-ink"}`}>
+              {ilegivel && <CheckCircle2 className="w-4 h-4" aria-hidden />} {ROTULO_ETIQUETA_ILEGIVEL}
+            </button>
+            <Dica rotulo={ROTULO_ETIQUETA_ILEGIVEL} texto={DICA_ETIQUETA_ILEGIVEL} lado="esquerda" />
+          </div>
+        )}
 
         <div className="space-y-1">
           <span className={rotulo}>Capacidade</span>

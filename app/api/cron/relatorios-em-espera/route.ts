@@ -18,5 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return responderRotina("relatorios-em-espera", (ctx) => enviarRelatoriosEmEspera(ctx));
+  return responderRotina("relatorios-em-espera", (ctx) => enviarRelatoriosEmEspera(ctx), req);
 }

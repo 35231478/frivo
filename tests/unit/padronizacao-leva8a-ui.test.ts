@@ -99,15 +99,18 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     expect(onPainel).toHaveBeenCalledWith("editar");
   });
 
-  it("conta já paga: nem com permissão se paga ou edita; Editar e Cancelar dizem o motivo", async () => {
-    await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } });
+  it("conta já paga: não se paga de novo; Editar abre (categoria, competência e centro de custo) e Cancelar diz o motivo", async () => {
+    const onPainel = vi.fn();
+    await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }, onPainel });
     // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
-    expect(await maisAcoes()).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
-    // CE-06: antes sumiam, sem dizer por quê
-    for (const id of ["editar", "cancelar"]) {
-      expect(itemDoMenu(id)!.getAttribute("aria-disabled"), id).toBe("true");
-      expect(itemDoMenu(id)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
-    }
+    expect(await maisAcoes()).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar"]);
+    // CE-06: antes sumia, sem dizer por quê
+    expect(itemDoMenu("cancelar")!.getAttribute("aria-disabled")).toBe("true");
+    expect(itemDoMenu("cancelar")!.getAttribute("title")).toMatch(/[Ee]storn/);
+    // O valor e as datas seguem travados no formulário (editar-despesa-ui); aqui, só abre
+    expect(itemDoMenu("editar")!.getAttribute("aria-disabled")).not.toBe("true");
+    await clicar(itemDoMenu("editar"));
+    expect(onPainel).toHaveBeenCalledWith("editar");
   });
 });
 

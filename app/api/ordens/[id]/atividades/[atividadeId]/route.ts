@@ -26,6 +26,7 @@ import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { recusaDeExcluir, textosDoRegistro } from "@/lib/os/registro-atividade";
 import { registroDaAtividade } from "@/lib/os/registro-atividade-server";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR, MSG_USE_REABRIR } from "@/lib/os/reabrir";
+import { EVENTO_CHEGADA } from "@/lib/os/aviso-chegada";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -352,7 +353,12 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (registro.length) return NextResponse.json({ erro: recusaDeExcluir(registro), registro }, { status: 409 });
 
   const retrato = await retratoDasVisitas(prisma, empresaId, { id: atividadeId });
-  await prisma.atividadeOs.delete({ where: { id: atividadeId } });
+  // O técnico já está no local ou começou (a tela de quem exclui pode estar de antes): o atendimento dele não some. A
+  // conferência vai na própria exclusão, para valer também se ele começar neste instante
+  const { count } = await prisma.atividadeOs.deleteMany({ where: { id: atividadeId, empresaId, OR: [
+    { status: "CANCELADA" }, { status: "AGENDADA", iniciadaEm: null, avisosCliente: { none: { evento: EVENTO_CHEGADA } } },
+  ] } });
+  if (!count) return NextResponse.json({ erro: "Atividade já iniciada não pode ser excluída. Para tirá-la do fluxo, mude a situação para Cancelada." }, { status: 409 });
   agendarPush(() => notificarVisitaCancelada(empresaId, retrato));
   await prisma.osHistorico.create({
     data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade excluída", detalhes: atividade.titulo },
