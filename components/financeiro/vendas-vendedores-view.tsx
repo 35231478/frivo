@@ -1,6 +1,5 @@
 "use client";
 
-import { BadgeDollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -36,7 +35,7 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-vendedores>
-      <CabecalhoRelatorio id="vendas-vendedores" icone={<BadgeDollarSign className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
+      <CabecalhoRelatorio id="vendas-vendedores" titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-vendedores>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />

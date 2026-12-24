@@ -57,8 +57,6 @@ export default async function FinanceiroDashboardPage() {
     venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui,
   };
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
-  // Como o "+ Nova venda" do Conta Azul, em cima do gráfico de vendas (a mesma permissão da tela da Nova fatura)
-  const novaFatura = podeVer("financeiro", "medicoes") && gravaAqui ? { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } : null;
   const largura = larguraNaGrade(visiveis);
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
   const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
@@ -69,10 +67,11 @@ export default async function FinanceiroDashboardPage() {
       { id: "fluxo-diario", rotulo: "Ver relatório", href: "/financeiro/fluxo-caixa" },
       { id: "fluxo-mensal", rotulo: "Fluxo de caixa mensal", href: hrefFluxoMensal(Number(hojeBR().slice(0, 4))) },
     ] : [],
-    vendas: podeVer("financeiro", "contasReceber") ? [
+    // A Nova fatura no menu: o título do gráfico fica só com o nome e o ⋮, como no Conta Azul (a permissão da tela dela)
+    vendas: [...(podeVer("financeiro", "medicoes") && gravaAqui ? [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] : []), ...(podeVer("financeiro", "contasReceber") ? [
       { id: "vendas-clientes", rotulo: TITULO_VENDAS_CLIENTES, href: URL_VENDAS_CLIENTES },
       { id: "vendas-vendedores", rotulo: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES },
-    ] : [],
+    ] : [])],
   };
 
   function renderizar(id: BlocoId) {
@@ -93,7 +92,7 @@ export default async function FinanceiroDashboardPage() {
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
       // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} novaFatura={novaFatura} menu={relatorios.vendas} />;
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} menu={relatorios.vendas} />;
       default: return null;
     }
   }

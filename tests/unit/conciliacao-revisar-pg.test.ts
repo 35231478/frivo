@@ -164,8 +164,11 @@ describe.skipIf(!URL_PG)("Conciliação: revisar valores e N:1 (PostgreSQL real)
     expect(longe.candidatos.some((x: any) => x.chave === "cr:crP")).toBe(false);
     expect(longe.fora.map((x: any) => x.chave)).toEqual(["cr:crP"]);
     expect((cand.fora ?? []).some((x: any) => x.chave === "cr:crP")).toBe(false);
-    // Com pesquisa, todo o período ou de outra empresa, nada à parte
-    expect((await buscarLancamentos("e1", item.P2, { de: "2026-12-20", ate: "2026-12-22", q: "x" }) as any).fora).toEqual([]);
+    // O nome procurado que o período não alcança vem à parte também; o nome que não existe e todo o período, nada
+    const { descricao } = await receita("crP");
+    expect((await buscarLancamentos("e1", item.P2, { de: "2026-12-20", ate: "2026-12-22", q: descricao }) as any).fora.map((x: any) => x.chave)).toEqual(["cr:crP"]);
+    expect((await buscarLancamentos("e1", item.P2, { de: "2026-12-01", ate: "2026-12-10", q: descricao }) as any).fora).toEqual([]);
+    expect((await buscarLancamentos("e1", item.P2, { de: "2026-12-20", ate: "2026-12-22", q: "não existe" }) as any).fora).toEqual([]);
     expect((await buscarLancamentos("e1", item.P2, {}) as any).fora).toEqual([]);
 
     expect(await conciliar("P2", ["cr:crP"])).toMatchObject({ status: 200 });

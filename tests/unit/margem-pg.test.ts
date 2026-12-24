@@ -115,9 +115,9 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
       id: "med2", empresaId: "e1", clienteId: "c2", contratoId: "ct1", numero: "MED-0002", status: "APROVADA", valorTotal: 3000, valorLiquido: 3000, tokenPublico: "t-2",
       itens: { create: [{ descricao: "Mensalidade", quantidade: 1, valorUnitario: 3000, valorTotal: 3000 }] },
     } });
-    await receber({ valor: 3000, dia: "2026-03-05", extra: { medicaoId: "med2", contratoId: "ct1", refAno: 2026, refMes: 3 } });
+    await receber({ valor: 3000, dia: "2026-03-05", extra: { clienteId: "c2", medicaoId: "med2", contratoId: "ct1", refAno: 2026, refMes: 3 } });
     // O orçamento cobrado direto (sem fatura): 2.500 para a OS-3
-    await receber({ valor: 2500, dia: "2026-03-20", extra: { orcamentoId: "orc1" } });
+    await receber({ valor: 2500, dia: "2026-03-20", extra: { clienteId: "c2", orcamentoId: "orc1" } });
     // A entrada da obra (a conta com a obra): 20.000 em fevereiro
     await receber({ valor: 20000, dia: "2026-02-20", extra: { projetoId: "obra1" } });
     // Fora: cancelada, outra empresa
@@ -211,6 +211,31 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     expect(outro.item).toBeNull();
   });
 
+  it("por cliente: a conta inteira no cliente dela, com a mensalidade, e os custos das OS e das obras dele", async () => {
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { ...MARCO, visao: "cliente" }, AGORA);
+    expect(m.linhas.map((l: any) => [l.rotulo, l.href])).toEqual([["Shopping Exemplo", "/clientes/c1"], ["Hospital Exemplo", "/clientes/c2"]]);
+    // Shopping: a fatura de 10.000 (9.500 + 500 retidos); a OS-1 (165 + 160 + 85,40) e a obra (300 da nota + 4.800)
+    expect(valores(m.linhas[0])).toEqual([10000, 465, 160, 85.4, 4800, 5510.4, 4489.6, 44.9]);
+    // Hospital: a mensalidade de 3.000 e o orçamento de 2.500; a OS-2 (40 + 80)
+    expect(valores(m.linhas[1])).toEqual([5500, 40, 80, 0, 0, 120, 5380, 97.8]);
+    // A receita de todos os clientes é a da DRE mais o retido
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const c = await competenciaDaEmpresa("e1", { de: "2026-03-01", ate: "2026-03-31" }, AGORA);
+    expect(m.total.receita).toBe(c.todas.filter((l: any) => l.lista === "receber").reduce((s: number, l: any) => s + l.valor, 0) + 500);
+  });
+
+  it("por técnico: a OS dividida pelas horas; o total é o da visão por OS; sem Custo de pessoal, abre por OS", async () => {
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { ...MARCO, visao: "tecnico" }, AGORA, undefined, true);
+    expect(m.linhas.map((l: any) => [l.rotulo, l.href])).toEqual([["Rita Campos (fictícia)", "/colaboradores/rita"], ["Sem técnico", ""]]);
+    expect(valores(m.linhas[0])).toEqual([10000, 205, 240, 85.4, 0, 530.4, 9469.6, 94.7]);
+    expect(valores(m.linhas[1])).toEqual([2500, 0, 0, 0, 0, 0, 2500, 100]);
+    const os = await margemDaEmpresa("e1", MARCO, AGORA);
+    expect(m.total).toEqual(os.total);
+    expect((await margemDaEmpresa("e1", { ...MARCO, visao: "tecnico" }, AGORA)).visao).toBe("os");
+  });
+
   it("só a empresa: a outra não vê nada da primeira", async () => {
     const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
     const m = await margemDaEmpresa("e2", MARCO, AGORA);
@@ -243,6 +268,12 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     const corpo = await csv.text();
     expect(corpo).toContain("OS-0001;Shopping Exemplo;6000,00;-165,00;-160,00;-85,40;-410,40;5589,60;93,2");
     expect(corpo).toContain("mar/2026;12500,00;-205,00;-240,00;-85,40;-530,40;11969,60;95,8");
+
+    // Por técnico: com Custo de pessoal sai a visão; só com o Fluxo de caixa, a por OS, sem o custo de ninguém
+    expect(await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text()).toContain("Rita Campos (fictícia);10000,00;-205,00;-240,00;-85,40;-530,40;9469,60;94,7");
+    logar("e1", montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }), "USUARIO");
+    const semCusto = await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text();
+    expect([semCusto.includes("Rita"), semCusto.includes("OS-0001")]).toEqual([false, true]);
 
     logar("e1", montarPermissoes({ financeiro: ["visualizar"] }), "USUARIO");
     expect((await GET(url("formato=pdf"))).status).toBe(403);
@@ -292,5 +323,23 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     await expect(obraParaGravar("obra1", "e1", { ...comDespesa, projetoId: null })).rejects.toThrow(/despesa de campo/);
     await prisma.despesaCampo.update({ where: { id: d.id }, data: { contaPagarId: null } });
     await prisma.contaPagar.delete({ where: { id: conta.id } });
+  });
+
+  it("linha 730: o desconto do contrato não sai da OS cobrada na mesma fatura", async () => {
+    await prisma.contrato.create({ data: {
+      id: "ct730", empresaId: "e1", clienteId: "c1", numero: "730", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: dia("2026-01-01"), valorMensal: 900, descontoTipo: "VALOR", desconto: 100,
+      itens: { create: [{ descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000 }] },
+    } });
+    await prisma.medicao.create({ data: {
+      id: "med730", empresaId: "e1", clienteId: "c1", contratoId: "ct730", numero: "MED-0730", status: "APROVADA", mes: 6, ano: 2026, valorTotal: 1500, descontoValor: 100, valorLiquido: 1400, tokenPublico: "t-730",
+      itens: { create: [
+        { descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000, valorTotal: 1000, ordem: 0 },
+        { descricao: "Limpeza", ordemServicoId: "os1", quantidade: 1, valorUnitario: 500, valorTotal: 500, ordem: 1 },
+      ] },
+    } });
+    await receber({ valor: 1400, dia: "2026-06-10", extra: { medicaoId: "med730" } });
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { mes: "2026-06" }, AGORA);
+    expect(m.linhas.map((l: any) => [l.id, l.receita])).toEqual([["os1", 500]]);
   });
 });
