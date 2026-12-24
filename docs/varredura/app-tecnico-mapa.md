@@ -262,6 +262,28 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Dia inteiro: confirmação do cliente na OS-1286 | "Confirmado por Teresa Almeida em 22/12/2026 às 13:33 · 5 de 5 estrelas" | ok |
 | Dia inteiro: aviso de chegada ao cliente | "Cliente não avisado da chegada do técnico" (o e-mail da empresa não está configurado na base local) | ok |
 
+## Cada tipo de serviço (24/12)
+
+Onze serviços de ponta a ponta, do "Cheguei" ao relatório. Toques, medições, faixas e perguntas:
+`docs/app-tecnico/cada-tipo-de-servico.md`. Prints: `docs/varredura/prints/app-tecnico/cada-tipo-de-servico/`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Equipamento | checklist de instalação, corretiva, desinstalação | corrigido | abria o da preventiva; agora há listas prontas por serviço |
+| Equipamento | VRF: itens da condensadora na evaporadora | corrigido | uma medição que não era dela travava a conclusão |
+| Equipamento | OS de um equipamento | corrigido | o problema relatado não aparecia |
+| Equipamento | Situação, na desinstalação | corrigido | não pergunta mais do aparelho que foi embora |
+| Câmera | foto em OS sem equipamento | corrigido | pedia para escolher o equipamento; vai direto para a OS |
+| Concluir | resumo de defeito consertado, serviço sem equipamento e desinstalação | corrigido | o cliente lia recomendação, "Serviço sem equipamento" e "Funcionando normalmente" |
+| Meu dia | cartão "Parado" com o motivo "Outro" | corrigido | mostra o que foi escrito |
+| Meu dia | aviso "reagendada" | corrigido | aparecia em OS concluída ontem |
+| Meu dia | "Equipamentos N de M" em dupla | corrigido | ficava parado no que o colega tinha feito antes |
+| Vistoria | Medir ambiente | ok | chega ao escritório |
+| Materiais | peça fora do veículo | ok | lançada pelo nome |
+| OS | retomar em outro dia | ok | volta com tudo que já tinha sido feito |
+| Relatório | fotos gerais sem equipamento | pendente | o escritório marca; aguarda decisão |
+| Equipamento | aparelho desinstalado no cadastro ativo | pendente | aguarda decisão |
+
 ## Decisões registradas
 
 - **Equipamentos do local "sem registro" ao concluir:** uma corretiva de 1 equipamento num colégio de 45 pergunta
