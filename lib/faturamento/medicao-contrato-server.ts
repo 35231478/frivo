@@ -429,7 +429,7 @@ async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<Result
   // Retenções herdadas dos serviços dos itens — a mesma regra do "Faturar" (sem serviço = sem retenção)
   const linhasRet = itens.map((it) => ({ ...it, contratoId: contratoDaLinha.get(it.ordem) ?? null }));
   const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
-  const passoUnico = unico ? passoCobranca(unico.periodicidade) : 1;
+  const passoUnico = unico ? passoCobranca(unico) : 1;
   const descricao = selecao
     ? `Fatura ${String(mes).padStart(2, "0")}/${ano}`
     : faturaUnica

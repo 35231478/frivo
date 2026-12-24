@@ -44,6 +44,17 @@ describe("o topo do relatório", () => {
     expect($("[data-cabecalho-relatorio] [data-exportar]")).toBeTruthy();
   });
 
+  it("no celular, só a volta, o título e os três pontos; os três pontos mostram e recolhem os outros botões", async () => {
+    const mais = $("[data-mais-do-relatorio]")!;
+    const recolhido = () => $("[data-acoes-relatorio]")!.className.includes("max-md:hidden");
+    expect($("[data-voltar-celular]")?.getAttribute("href")).toBe("/financeiro/relatorios");
+    expect([mais.getAttribute("aria-expanded"), recolhido()]).toEqual(["false", true]);
+    await clicar(mais);
+    expect([mais.getAttribute("aria-expanded"), recolhido()]).toEqual(["true", false]);
+    await clicar(mais);
+    expect(recolhido()).toBe(true);
+  });
+
   it("Atualizar, ao lado do período, pede os dados de novo", async () => {
     expect($("[data-periodo] [data-atualizar-relatorio]")).toBeTruthy();
     await clicar($("[data-atualizar-relatorio]"));
@@ -70,6 +81,8 @@ describe("a volta segue o que a pessoa abre", () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes(permissoes as any), children: createElement(CabecalhoRelatorio, { id: "giro-abc", icone: null, titulo: "Giro" }) })); });
     const a = $("[data-voltar-relatorios]");
+    // No celular, a seta ao lado do título leva ao mesmo lugar
+    expect($("[data-voltar-celular]")?.getAttribute("href") ?? null).toBe(a?.getAttribute("href") ?? null);
     return [a?.getAttribute("href") ?? null, a?.textContent?.trim() ?? null, !!$("[data-acessar-outro]")];
   };
   it("Financeiro volta a Relatórios; o almoxarife, à Situação de estoque; sem nenhum dos dois, sem link", async () => {

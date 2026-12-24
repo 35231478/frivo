@@ -17,7 +17,7 @@ import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original
 import { contaPagarUpdateSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
-import { erroNoCampo } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
@@ -108,7 +108,7 @@ async function editar(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const corpoLido = await req.json();
   const parsed = schemaEdicao.safeParse(corpoLido);
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
   const viraFolha = await recusaVirarFolha(guard.session.user!, d);
   if (viraFolha) return viraFolha;

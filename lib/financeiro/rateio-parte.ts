@@ -4,21 +4,22 @@
  * fica no detalhe da conta. A divisão é a mesma da DRE por centro de custo (dre-centros › dividirPeloRateio), então o
  * total da lista filtrada fecha com a coluna do centro e com a linha da categoria. Regras puras, sem Prisma.
  */
+import { SEM_CLASSIFICACAO } from "@/lib/financeiro/categoria";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { formatarMoeda } from "@/lib/utils";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
-/** A categoria e o centro do filtro (vazio = todos). Uma lista = qualquer um deles (os chips da Relação) */
+/** A categoria e o centro do filtro (vazio = todos). Uma lista, ou os ids separados por vírgula na URL = qualquer um deles */
 export interface FiltroClassificacao { categoria?: string | readonly string[] | null; centro?: string | readonly string[] | null }
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-const lista = (v: FiltroClassificacao["categoria"]): readonly string[] => (typeof v === "string" ? (v ? [v] : []) : v ?? []);
+export const idsDoFiltro = (v: FiltroClassificacao["categoria"]): readonly string[] => (typeof v === "string" ? v.split(",").filter(Boolean) : v ?? []);
+const lista = idsDoFiltro;
 
 export const temFiltroDeClassificacao = (f: FiltroClassificacao) => lista(f.categoria).length > 0 || lista(f.centro).length > 0;
 
-/** O id que vale por "sem centro de custo" (e "sem categoria") nas listas do filtro */
-export const SEM_CLASSIFICACAO = "sem";
+export { SEM_CLASSIFICACAO };
 
 /**
  * Quanto de `valor` é da categoria e do centro do filtro. Sem filtro, ou sem rateio, o valor inteiro (a conta só está na

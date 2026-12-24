@@ -2,8 +2,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { previsaoDoPedido } from "@/lib/compras/movimento";
-import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
+import { custosLevados, previsaoDoPedido } from "@/lib/compras/movimento";
+import { custosDe, itemComRecebido, recebimentosParaCustos } from "@/lib/compras/recebimento-calc";
 import type { CompraPrevista } from "@/lib/financeiro/extrato";
 
 /**
@@ -16,13 +16,13 @@ export async function previsoesDeCompra(empresaId: string, ate: string | null, d
     select: {
       id: true, numero: true, status: true, movimento: true, gerarFinanceiro: true, parcelas: true, prazoNecessario: true, categoriaId: true, centroCustoId: true, contaBancariaId: true,
       frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, fornecedor: { select: { nome: true } },
-      itens: { select: { quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+      itens: { select: { quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true, valorUnitario: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
+      recebimentos: { select: { frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, itens: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
     },
   });
   return pedidos.flatMap((p) => previsaoDoPedido({
     status: p.status, movimento: p.movimento, gerarFinanceiro: p.gerarFinanceiro, parcelas: p.parcelas, prazo: p.prazoNecessario ? chaveDiaCivil(p.prazoNecessario) : null,
-    custos: { frete: Number(p.frete), seguro: Number(p.seguro), impostos: Number(p.impostos), outrasDespesas: Number(p.outrasDespesas), desconto: Number(p.desconto) },
-    itens: p.itens.map((i) => ({ quantidade: Number(i.quantidade), valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), recebido: recebidoDoItem(i) })),
+    custos: custosDe(p), levados: custosLevados(recebimentosParaCustos(p.recebimentos)), itens: p.itens.map(itemComRecebido),
   }).filter((x) => !ate || x.vencimento <= ate).map((x) => ({
     pedidoId: p.id, numero: p.numero, fornecedor: p.fornecedor?.nome ?? "", dia: x.vencimento, valor: x.valor,
     categoriaId: p.categoriaId, centroCustoId: p.centroCustoId, contaBancariaId: p.contaBancariaId,

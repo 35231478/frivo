@@ -16,7 +16,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
-  "/configuracoes/frivo-ia", "/configuracoes/historico", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
+  "/configuracoes/frivo-ia", "/configuracoes/historico", "/configuracoes/horario-comercial", "/configuracoes/feriados", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
   "/configuracoes/kits-material", "/configuracoes/locais-estoque", "/configuracoes/unidades-medida", "/configuracoes/marcadores", "/configuracoes/marcas", "/configuracoes/classificacoes", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa", "/configuracoes/nfe-produto",
   "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
   "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/produtos/etiquetas", "/configuracoes/qr-code",

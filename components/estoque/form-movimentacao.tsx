@@ -26,7 +26,7 @@ import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Textarea } from "@/components/ui/textarea";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
-import { localPadrao, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
+import { localPadrao, quantidadeRegistrada, textoSaldoNoLocal, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
 import { DIAS_ATRAS, DICA_TIPO_MANUAL, exigeMotivo, LABEL_TIPO_MANUAL, TIPOS_MANUAIS, type TipoManual } from "@/lib/estoque/movimentacao-manual";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { PLANILHA } from "@/lib/planilha";
@@ -202,7 +202,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
         <div className="min-w-0">
           <p className="lg:hidden text-xs font-medium text-ink-muted">Saldo no local</p>
           <p className={cn(PLANILHA.numero, "py-2 text-sm", falta ? "text-atrasado-texto font-semibold" : "text-ink-muted")} title={nomeLocal(local)} data-saldo-local>
-            {!l.produtoId || !s ? "—" : soCusto ? formatarQtd(s.locais.reduce((t, x) => t + (x.quantidade ?? 0), 0)) : saldo == null ? "sem contagem" : formatarQtd(saldo)} {l.produtoId && s && saldo != null ? unidade : ""}
+            {!l.produtoId || !s ? "—" : soCusto ? formatarQtd(s.locais.reduce((t, x) => t + quantidadeRegistrada(x), 0)) : saldo == null ? textoSaldoNoLocal(noLocal!, unidade) : formatarQtd(saldo)} {l.produtoId && s && saldo != null ? unidade : ""}
           </p>
         </div>
         {soCusto ? (

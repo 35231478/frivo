@@ -83,10 +83,10 @@ describe.skipIf(!URL_PG)("Marcadores do cliente (PostgreSQL real)", () => {
     expect(await doCliente("c1")).toEqual(["Condomínio"]);
   });
 
-  it("quem cuida só de clientes lê a lista de marcadores; sem OS nem Clientes, não", async () => {
+  it("quem cuida só de clientes lê a lista de marcadores; sem OS, Clientes nem fornecedores, não", async () => {
     logar([["ordens", "visualizar"], ["ordens", "editar"]]);
     expect((await chamar("os-marcadores", "GET")).json.map((m: any) => m.id)).toEqual(["m2", "m1"]);
-    logar([["ordens", "visualizar"], ["clientes", "visualizar"]]);
+    logar([["ordens", "visualizar"], ["clientes", "visualizar"], ["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]]);
     expect((await chamar("os-marcadores", "GET")).status).toBe(403);
   });
 
