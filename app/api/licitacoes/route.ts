@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const parsed = licitacaoSchema.safeParse(textosDoForm(form));
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
   return responderLicitacao(async () => criarLicitacao(u.empresaId, u.id, parsed.data, await editalDoForm(form)), 201);

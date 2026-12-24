@@ -139,7 +139,7 @@ describe("a mensagem no e-mail", () => {
 
   it("o modelo de e-mail do relatório: editável em Modelos de e-mail, assunto com a empresa e o botão do link", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "RELATORIO_SERVICO")!;
-    expect(t).toMatchObject({ assunto: "Relatório de serviço — {{empresa_nome}}", corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" });
+    expect(t).toMatchObject({ assunto: "Relatório de serviço · {{empresa_nome}}", corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" });
     expect(VARIAVEIS_DISPONIVEIS).toContain("mensagem_relatorio");
     expect(TEMPLATES_PADRAO.filter((x) => x.tipo === "RELATORIO_SERVICO")).toHaveLength(1);
   });

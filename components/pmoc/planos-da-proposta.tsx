@@ -49,7 +49,7 @@ export function PlanosDaProposta({ contratoId, clienteId, locais, podeCriar, pod
     try {
       const res = await fetch("/api/pmocs/do-contrato", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos. Tente de novo."); return; }
       setCriados(d.criados ?? []);
       toast(resumoDosRascunhos(d));
       router.refresh();

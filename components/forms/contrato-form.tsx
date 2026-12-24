@@ -69,6 +69,7 @@ import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -543,7 +544,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
     if (!prazos.success) {
-      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido.";
+      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido. Confira o campo.";
       setErroPrazos(msg);
       erros.validar({ prazosAtendimento: msg });
       return;
@@ -568,7 +569,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         if (!unidadeIds.includes(id)) unidadeIds = [id, ...unidadeIds];
         setLocalPendente(null);
         setValue("unidadeIds", unidadeIds);
-      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
+      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente. Tente de novo." }); return; }
     }
     const payload: any = {
       // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora
@@ -1008,7 +1009,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   </div>
                 ))}
                 {!localPendente && unidadeIdsAtuais.length === 0 && (
-                  <p className="text-sm text-ink-muted">Nenhum local coberto ainda.</p>
+                  <PrimeiraVez compacto frase="Nenhum local coberto." />
                 )}
               </div>
 

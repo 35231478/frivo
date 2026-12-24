@@ -11,6 +11,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (g.resposta) return g.resposta;
   const { id, documentoId } = await params;
   const a = await documentoDoPortal(g.acesso, id, documentoId);
-  if (!a) return NextResponse.json({ erro: "Documento não encontrado." }, { status: 404 });
+  if (!a) return NextResponse.json({ erro: "Documento não encontrado. Atualize a página." }, { status: 404 });
   return respostaDoArquivo(g.acesso.empresaId, a, req.nextUrl.searchParams.get("inline") === "1");
 }

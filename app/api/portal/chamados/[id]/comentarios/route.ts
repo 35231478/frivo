@@ -25,7 +25,7 @@ const MSG_MUITAS_RESPOSTAS = (min: number) => `Muitas respostas em sequência. T
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
@@ -34,14 +34,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { empresaId, clienteId, id: contatoId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
-  if (!os) return NextResponse.json({ erro: "Chamado não encontrado." }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Chamado não encontrado. Atualize a página." }, { status: 404 });
   if (os.status === "CANCELADA") return NextResponse.json({ erro: "Este chamado foi cancelado e não recebe mais respostas." }, { status: 409 });
   // SEG-29: 30 respostas por hora por contato (LIMITES.PORTAL_COMENTARIO); só a resposta gravada conta
   const bloqueio = await conferirBloqueio("PORTAL_COMENTARIO", { usuarioId: contatoId });
   if (bloqueio.bloqueado) return NextResponse.json({ erro: MSG_MUITAS_RESPOSTAS(bloqueio.minutos) }, { status: 429 });
 
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const texto = String(form.get("texto") ?? "").trim().slice(0, TEXTO_MAX_COMENTARIO + 1);
   const arquivos = form.getAll("anexos").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f);
   const erro = erroDoComentario(texto, arquivos.map((f) => ({ tamanho: f.size })));

@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
   if (semModulo) return semModulo;
   const user = guard.session.user!;
-  if (!pode(user.permissoes as Permissoes, "orcamentos", "criar", user.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!pode(user.permissoes as Permissoes, "orcamentos", "criar", user.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, ocorrenciaId } = await params;
   void req;
   try {

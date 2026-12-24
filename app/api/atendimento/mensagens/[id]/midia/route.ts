@@ -18,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     where: { id, empresaId: g.empresaId, midiaSituacao: "OK" },
     select: { tipo: true, conteudo: true, chaveArquivo: true, midiaMime: true, midiaNome: true, midiaTamanho: true, conversa: { select: { atendenteId: true, situacao: true } } },
   });
-  if (!m || !podeVer(g.papel, m.conversa)) return NextResponse.json({ erro: "Arquivo não encontrado." }, { status: 404 });
+  if (!m || !podeVer(g.papel, m.conversa)) return NextResponse.json({ erro: "Arquivo não encontrado. Atualize a página." }, { status: 404 });
   const nome = m.midiaNome || `whatsapp.${extensaoDoTipo(m.midiaMime ?? "")}`;
   const naTela = m.tipo !== "documento";
   return respostaDoArquivo(g.empresaId, { conteudo: m.conteudo, chaveArquivo: m.chaveArquivo, tipo: m.midiaMime, nome, tamanho: m.midiaTamanho }, naTela);

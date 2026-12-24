@@ -10,11 +10,11 @@ import { cadastroComMesmoDocumento } from "@/lib/clientes/cadastro-existente-ser
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
   const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
-  if (!ve.clientes && !ve.fornecedores) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!ve.clientes && !ve.fornecedores) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const sp = new URL(req.url).searchParams;
   const tipo = sp.get("excetoTipo");
   const exceto = (tipo === "cliente" || tipo === "fornecedor") && sp.get("excetoId") ? { tipo, id: sp.get("excetoId")! } as const : undefined;

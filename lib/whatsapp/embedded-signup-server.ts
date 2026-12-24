@@ -37,7 +37,7 @@ export type ResultadoConectar =
   | { ok: true; contaId: string; avisos: string[] }
   | { ok: false; status: number; erro: string; campo?: string };
 
-const motivo = (e: unknown) => (e instanceof ErroMeta ? e.message : "Não foi possível falar com a Meta agora.");
+const motivo = (e: unknown) => (e instanceof ErroMeta ? e.message : "Não foi possível falar com a Meta agora. Tente de novo.");
 
 export async function conectarPeloEmbeddedSignup(empresaId: string, usuarioId: string | null, p: PedidoConectar, agora = new Date()): Promise<ResultadoConectar> {
   const es = embeddedSignup();

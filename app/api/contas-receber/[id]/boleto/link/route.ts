@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { id, empresaId: guard.session.user.empresaId, excluidaEm: null },
     select: { id: true, boletoId: true, boletoStatus: true, boletoPixCopiaECola: true },
   });
-  if (!c) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Conta não encontrada. Atualize a página." }, { status: 404 });
   if (!c.boletoId || c.boletoStatus !== "EMITIDO") return NextResponse.json({ link: null, qrPix: null });
   const base = (process.env.NEXTAUTH_URL ?? req.nextUrl.origin).replace(/\/$/, "");
   let qrPix: string | null = null;
