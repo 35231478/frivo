@@ -112,7 +112,16 @@ export type ContaReceberLote = ContaGestao & {
   rateio?: readonly LinhaRateio[] | null;
   /** Os recebimentos que ainda valem (não estornados): o "Definir como em aberto" estorna cada um */
   recebimentos?: readonly { origem: string; estornadoEm?: Date | string | null }[] | null;
+  /** Como o cliente paga esta conta: o Emitir boletos avisa quantas são por Pix */
+  formaPagamento?: string | null;
 };
+
+/** Emitir boletos: as que são de cliente que paga por Pix. Só avisa: a emissão continua valendo para todas as marcadas */
+export const contasPorPix = <T extends { id: string; formaPagamento?: string | null }>(contas: readonly T[], ids: readonly { id: string }[]): T[] => {
+  const vai = new Set(ids.map((i) => i.id));
+  return contas.filter((c) => vai.has(c.id) && c.formaPagamento === "PIX");
+};
+export const textoPorPix = (n: number, total: number) => (total === 1 ? "É de cliente que paga por Pix." : `${n} das ${total} ${n === 1 ? "é" : "são"} de cliente que paga por Pix.`);
 
 export const SEM_BOLETO = "Sem boleto emitido.";
 export const JA_EM_ABERTO = "Já está em aberto: não tem recebimento.";
