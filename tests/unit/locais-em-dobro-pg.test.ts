@@ -52,8 +52,8 @@ describe.skipIf(!URL_PG)("local em dobro (PostgreSQL real)", () => {
     const ls = await locais();
     expect(ls.map((u: any) => u.nome).sort()).toEqual(["Filial Norte", "Matriz", "Matriz 2"]);
     expect(ls.find((u: any) => u.id === principalId)).toMatchObject({ nome: "Matriz", principal: true, observacoes: "Portão 2", telefone: "(31) 3000-0000" });
-    // De novo, o mesmo arquivo: nenhum local a mais
-    expect((await planilha("unidades", linhas, "previa")).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 3, erros: 0 });
+    // De novo, o mesmo arquivo: já está igual (#1951), nada é gravado
+    expect((await planilha("unidades", linhas, "previa")).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0 });
     // O equipamento da planilha acha o local pelo nome novo e também por "Principal"
     const eq = await planilha("equipamentos", [["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "numero_serie"], [DOC, "Matriz", "Split", "Marca Fictícia", "MF-1", "FIC-1"], [DOC, "Principal", "Split", "Marca Fictícia", "MF-1", "FIC-2"]], "confirmar");
     expect(eq.json, eq.texto).toMatchObject({ ok: true, criados: 2 });
