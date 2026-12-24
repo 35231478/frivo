@@ -142,7 +142,7 @@ async function foraDaSoma(ctx: ContextoRelatorio): Promise<Pick<PainelCustos, "a
 
 /** `rodados`: os quilômetros de cada veículo no período (lib/veiculos/hodometro-server). Com o filtro Colaborador, null: o documento e a manutenção não são de ninguém */
 export async function painelCustos(ctx: ContextoRelatorio, rodados: ReadonlyMap<string, number | null> | null): Promise<PainelCustos | null> {
-  if (ctx.filtros.tecnicoId || ctx.soTecnicoId) return null;
+  if (ctx.filtros.tecnicoIds.length || ctx.soTecnicoId) return null;
   const frota = await lerFrota(ctx.empresaId);
   const [linhas, fora] = await Promise.all([lerCustos(ctx, frota), foraDaSoma(ctx)]);
   const porVeiculo = new Map<string | null, Record<GrupoCusto, number>>(), geral = zerados();
@@ -161,7 +161,7 @@ export async function painelCustos(ctx: ContextoRelatorio, rodados: ReadonlyMap<
 
 /** Os lançamentos que formaram o custo: de todos, de um veículo (ou SEM_VEICULO) ou de um grupo */
 export async function listaDeCustos(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todos: LinhaCustoRelatorio[]; valor: number }> {
-  if (ctx.filtros.tecnicoId || ctx.soTecnicoId) return { todos: [], valor: 0 };
+  if (ctx.filtros.tecnicoIds.length || ctx.soTecnicoId) return { todos: [], valor: 0 };
   const lidas = (await lerCustos(ctx, await lerFrota(ctx.empresaId)))
     .filter((l) => (!r.veiculo || (l.veiculoId ?? SEM_VEICULO) === r.veiculo) && (!r.cat || l.grupo === r.cat));
   return { todos: lidas.map((l) => ({ ...l, valor: l.valor / 100 })), valor: lidas.reduce((s, l) => s + l.valor, 0) / 100 };

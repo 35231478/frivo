@@ -29,7 +29,6 @@ import { assinaturasDosPlanos } from "@/lib/pmoc-assinatura-server";
 import { cpfMascarado } from "@/lib/pmoc-assinatura";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
-import { chaveDiaBR } from "@/lib/fuso";
 import { atendimentosDasOs, conteudoDosMeses, mudouDepoisDaAprovacao } from "@/lib/pmoc-aprovacao-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
