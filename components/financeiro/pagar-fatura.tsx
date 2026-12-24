@@ -19,6 +19,8 @@ export interface PagarFaturaProps {
   /** A fatura ("AAAA-MM") e o que falta pagar nela */
   mes: string;
   aPagar: number;
+  /** Quantas compras da fatura ainda sem baixa este pagamento quita */
+  baixas?: number;
   /** As contas de onde a fatura pode sair (ativas, não cartão) */
   contas: { id: string; nome: string }[];
   /** A conta de pagamento do cadastro do cartão (já vem escolhida) */
@@ -32,7 +34,7 @@ export interface PagarFaturaProps {
  * fatura, padrão Conta Azul); data = hoje (até hoje, como toda transferência). Na conta corrente,
  * o pagamento é conciliado como qualquer transferência.
  */
-export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje }: PagarFaturaProps) {
+export function PagarFatura({ cartaoId, mes, aPagar, baixas = 0, contas, contaPadraoId, hoje }: PagarFaturaProps) {
   const router = useRouter();
   const inicial = () => ({ contaOrigemId: contas.some((c) => c.id === contaPadraoId) ? contaPadraoId! : contas[0]?.id ?? "", data: hoje, valor: aPagar as number | null });
   const [aberto, setAberto] = useState(false);
@@ -66,7 +68,7 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
       <Button size="sm" onClick={abrir} data-pagar-fatura={mes}><Wallet className="w-4 h-4" /> Pagar fatura</Button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo={`Pagar fatura de ${rotuloMesFatura(mes)}`} tamanho="sm">
         <div className="space-y-4" data-janela-pagar-fatura>
-          <p className="text-sm text-ink-muted">Falta pagar <b className="text-ink tabular-nums">{formatarMoeda(aPagar)}</b>. O pagamento sai da conta escolhida e entra no cartão, nesta fatura.</p>
+          <p className="text-sm text-ink-muted">Falta pagar <b className="text-ink tabular-nums">{formatarMoeda(aPagar)}</b>. O pagamento sai da conta escolhida e entra no cartão, nesta fatura.{baixas > 0 && <span data-baixas-da-fatura> {MSG_PAGAR_FATURA.baixas(baixas)}</span>}</p>
           {contas.length === 0 ? (
             <p className="text-sm text-atencao-texto" data-sem-contas>Cadastre uma conta corrente, poupança ou caixa para pagar a fatura.</p>
           ) : (

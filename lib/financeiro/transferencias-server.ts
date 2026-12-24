@@ -3,6 +3,7 @@
  * só da empresa de quem chama. As regras são as de lib/financeiro/transferencias (as mesmas do formulário e dos testes).
  * Excluir não apaga: guarda quem e quando (`excluidaEm`), e a transferência sai de todas as somas.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -44,14 +45,18 @@ async function conferir(empresaId: string, d: TransferenciaDados, agora: Date, a
  * recusada com quem e a hora. As da mesma empresa entram em fila.
  */
 export async function criarTransferencia(
-  empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma, opcoes: { faturaMes?: string; conferirRepetida?: boolean } = {},
+  empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma, opcoes: {
+    faturaMes?: string; conferirRepetida?: boolean;
+    /** O que se grava junto, na mesma transação (o "Pagar fatura" dá a baixa nas compras): se falhar, nada fica */
+    junto?: (tx: Prisma.TransactionClient) => Promise<void>;
+  } = {},
 ): Promise<ResultadoTransferencia> {
   const campos = await conferir(empresaId, d, agora, null, db);
   if (campos) return { ok: false, status: 400, erro: Object.values(campos)[0], campos };
-  if (opcoes.conferirRepetida) {
+  if (opcoes.conferirRepetida || opcoes.junto) {
     return prisma.$transaction(async (tx): Promise<ResultadoTransferencia> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`transferencia:${empresaId}`}))`;
-      const igual = await tx.transferenciaConta.findFirst({
+      const igual = opcoes.conferirRepetida && await tx.transferenciaConta.findFirst({
         where: {
           empresaId, contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, data: diaGravado(d.data), valor: d.valor, excluidaEm: null,
           criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
@@ -59,8 +64,10 @@ export async function criarTransferencia(
         orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPor: { select: { nome: true } } },
       });
       if (igual) return { ok: false, status: 409, erro: msgRepetida(`Transferência de ${formatarMoeda(d.valor)}`, igual.criadoPor?.nome, igual.criadoEm), ...REPETIDA };
-      return criarTransferencia(empresaId, usuarioId, d, agora, tx, { faturaMes: opcoes.faturaMes });
-    }, { timeout: 20_000, maxWait: 10_000 });
+      const r = await criarTransferencia(empresaId, usuarioId, d, agora, tx, { faturaMes: opcoes.faturaMes });
+      if (r.ok) await opcoes.junto?.(tx);
+      return r;
+    }, { timeout: 60_000, maxWait: 10_000 });
   }
   const t = await db.transferenciaConta.create({
     data: {
