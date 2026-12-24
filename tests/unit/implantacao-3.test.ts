@@ -110,7 +110,7 @@ describe("estoque inicial (motor)", () => {
 /* ═════════════ Colaboradores ═════════════ */
 const ctxColab = (o: Partial<ContextoImportacao> = {}): ContextoImportacao => ({
   existentes: new Map([["cpf:90000000001", "t-velho"], ["id:t-velho", "t-velho"], ["id:t-d1", "t-d1"], ["id:t-d2", "t-d2"]]),
-  refs: { cargo: [{ valor: "cg-tec", rotulo: "Técnico de Refrigeração" }] }, podeAtualizar: true,
+  refs: { cargo: [{ valor: "cg-tec", rotulo: "Técnico de Refrigeração" }], tipoOs: [{ valor: "to-1", rotulo: "Instalação" }] }, podeAtualizar: true,
   mapas: { ambiguas: new Map([[`cpf:${CPF_B}`, "2"]]) },
   ...o,
 });
@@ -142,15 +142,15 @@ describe("colaboradores (motor)", () => {
   });
 
   it("sem telefone: entra com aviso só ao cadastrar (decisão do Zé); o existente não recebe aviso", () => {
-    const novo = validar("colaboradores", { nome: "X", cpf: CPF_A }, ctxColab());
+    const novo = validar("colaboradores", { nome: "X", cpf: CPF_A, tipos_os: "Todos" }, ctxColab());
     expect(novo).toMatchObject({ ok: true, avisos: [expect.stringMatching(/Sem telefone: o colaborador entra, mas o app e o WhatsApp precisam do telefone/)] });
     expect(validar("colaboradores", { nome: "Carlos", cpf: "90000000001" }, ctxColab())).toMatchObject({ ok: true, avisos: [] });
   });
 
   it("cargo: o ativo casa; o que não existe vira 'cargo novo' com aviso; o inativo é erro (não recria)", () => {
     const c = ctxColab({ mapas: { ...ctxColab().mapas, cargosInativos: new Map([["cargo antigo", "cg-off"]]) } });
-    expect(validar("colaboradores", { nome: "X", cpf: CPF_A, telefone: "31988880101", cargo: "TÉCNICO de refrigeração" }, c)).toMatchObject({ ok: true, avisos: [], dados: { cargoId: "cg-tec", cargoNovo: undefined } });
-    expect(validar("colaboradores", { nome: "X", cpf: CPF_A, telefone: "31988880101", cargo: " Encarregado " }, c))
+    expect(validar("colaboradores", { nome: "X", cpf: CPF_A, telefone: "31988880101", tipos_os: "Todos", cargo: "TÉCNICO de refrigeração" }, c)).toMatchObject({ ok: true, avisos: [], dados: { cargoId: "cg-tec", cargoNovo: undefined } });
+    expect(validar("colaboradores", { nome: "X", cpf: CPF_A, telefone: "31988880101", tipos_os: "Todos", cargo: " Encarregado " }, c))
       .toMatchObject({ ok: true, avisos: ["cargo “Encarregado” não existe: será criado em Configurações › Cargos."], dados: { cargoId: undefined, cargoNovo: "Encarregado" } });
     const r = validar("colaboradores", { nome: "X", cpf: CPF_A, telefone: "31988880101", cargo: "Cargo Antigo" }, c);
     expect(r.ok ? "" : r.erros.join(" ")).toMatch(/cargo “Cargo Antigo” está inativo/);
@@ -225,7 +225,7 @@ describe("permissões das planilhas novas", () => {
   });
   it("colaboradores nunca levam salário, acesso ou dados bancários (nem no modelo)", () => {
     const cols = IMPORTACOES.colaboradores.colunas.map((c) => c.chave);
-    expect(cols).toEqual(["nome", "cpf", "telefone", "email", "funcao", "equipe", "cargo", "crea", "especialidades", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "cep", "observacoes", "id_sistema"]);
+    expect(cols).toEqual(["nome", "cpf", "telefone", "email", "funcao", "equipe", "cargo", "crea", "tipos_os", "especialidades", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "cep", "observacoes", "id_sistema"]);
     for (const proibido of ["salario", "perfil", "senha", "banco", "agencia", "conta", "pix", "rg", "pis", "usuario"]) expect(cols).not.toContain(proibido);
   });
 });

@@ -996,6 +996,23 @@ export function lerEspecialidades(v: Celula, erros: string[]): string[] | undefi
   return r.data.length ? r.data : undefined;
 }
 
+/** Os tipos de OS que o colaborador executa (as Habilidades da ficha): nomes separados por ponto e vírgula, ou "Todos" */
+export function lerTiposOs(v: Celula, tipos: OpcaoRef[], erros: string[]): string[] | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  if (["todos", "todas"].includes(chaveNome(t))) {
+    if (!tipos.length) erros.push("tipos_os: nenhum tipo de OS ativo. Cadastre em Configurações › Tipos de OS.");
+    return tipos.length ? tipos.map((o) => o.valor) : undefined;
+  }
+  const ids = new Set<string>();
+  for (const nome of t.split(";").map((n) => n.trim()).filter(Boolean)) {
+    const o = opcao(nome, tipos, "tipos_os");
+    if (o.erro) erros.push(o.erro);
+    else if (o.valor) ids.add(o.valor);
+  }
+  return ids.size ? [...ids] : undefined;
+}
+
 /**
  * PJ4.2 (item 15) — o mesmo e-mail em duas linhas da planilha: a 2ª (e as seguintes) viram erro. O e-mail é login
  * (colaborador com acesso ao app; contato com acesso ao portal), e o login procura um só.
@@ -1040,6 +1057,7 @@ const colaboradores: DefImportacao = {
     { chave: "equipe", titulo: "equipe", ajuda: "Campo ou Administrativo (vazio = pela função)", exemplo: "Campo", opcoes: OPCOES_TIPO_EQUIPE.map((o) => o.rotulo), apelidos: ["tipo_equipe", "lotacao"] },
     { chave: "cargo", titulo: "cargo", ajuda: "Cargo (Configurações › Cargos). Se não existir, é criado e aparece no resultado para revisar.", exemplo: "Técnico de refrigeração", apelidos: ["funcao_cargo", "cargo_funcao"] },
     { chave: "crea", titulo: "crea", ajuda: "CREA/CFT (obrigatório para o responsável técnico)", exemplo: "", apelidos: ["cft", "registro_profissional"] },
+    { chave: "tipos_os", titulo: "tipos_os", ajuda: "Tipos de OS que executa, separados por ponto e vírgula, ou Todos. Sem eles, o colaborador não entra em OS. Vazio = não muda.", exemplo: "Todos", apelidos: ["tipo_os", "tipos_de_os", "habilidades", "habilidade"] },
     { chave: "especialidades", titulo: "especialidades", ajuda: "Separadas por ponto e vírgula (até 20). Vazio = não muda.", exemplo: "VRF; Chiller", apelidos: ["especialidade", "competencias_tecnicas"] },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "", apelidos: ["logradouro", "rua"] },
     { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "" },
@@ -1056,6 +1074,7 @@ const colaboradores: DefImportacao = {
   exportar: (t, refs) => ({
     nome: txt(t.nome), cpf: formatarDocumento(txt(t.cpf)), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
     equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: nomeLigado(t.cargo) || (t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : ""), crea: txt(t.crea),
+    tipos_os: ((t.competencias ?? []) as { nome: string }[]).map((c) => c.nome).join("; "),
     especialidades: Array.isArray(t.especialidades) ? (t.especialidades as string[]).join("; ") : "",
     endereco: txt(t.endereco), numero: txt(t.numero), complemento: txt(t.complemento), bairro: txt(t.bairro), cidade: txt(t.cidade),
     estado: txt(t.estado), cep: txt(t.cep), observacoes: txt(t.observacoes), id_sistema: txt(t.id),
@@ -1105,6 +1124,10 @@ const colaboradores: DefImportacao = {
     if (tipoFinal === "RESPONSAVEL_TECNICO" && !crea && !(idAtual && ctx.mapas?.creaColaborador?.has(idAtual)))
       erros.push(`crea: ${MSG_RT_SEM_CREA}`);
     const especialidades = lerEspecialidades(v.especialidades, erros);
+    const tipoOsIds = lerTiposOs(v.tipos_os, ctx.refs.tipoOs ?? [], erros);
+    // Quem é de campo e entra sem tipo de OS não aparece para escalar (a trava da execução): avisa já na prévia
+    if (novo && !tipoOsIds && ("tipoEquipe" in fn ? fn.tipoEquipe ?? "CAMPO" : "CAMPO") === "CAMPO" && !texto(v.tipos_os))
+      avisos.push("Sem tipos_os: o colaborador não pode ser escalado em OS. Preencha a coluna (ou Todos) ou marque as Habilidades na ficha.");
     // Cargo: um ativo da empresa; o que não existe é CRIADO na gravação (como na planilha da folha) e listado no
     // resultado para o gestor revisar; o inativo não é recriado nem reativado
     const nomeCargo = livre(v.cargo);
@@ -1124,7 +1147,7 @@ const colaboradores: DefImportacao = {
       dados: {
         nome: pNome(nome), cpf: formatarCpf(cpf!), telefone, email: email ? padronizarEmail(email) : undefined,
         ...("tipo" in fn ? { tipo: fn.tipo, tipoEquipe: fn.tipoEquipe as TipoEquipe | undefined } : {}),
-        cargoId: cargo.valor, cargoNovo, crea, especialidades,
+        cargoId: cargo.valor, cargoNovo, crea, tipoOsIds, especialidades,
         endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: livre(v.complemento), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf, cep: texto(v.cep), observacoes: pLivre(texto(v.observacoes)),
       },
@@ -1713,7 +1736,7 @@ const categoriasFinanceiras: DefImportacao = {
   colunas: [
     { chave: "tipo", titulo: "tipo", obrig: true, ajuda: "Receita ou Despesa", exemplo: "Receita", opcoes: ["Receita", "Despesa"], apelidos: ["tipo_da_categoria", "tipo_de_categoria", "natureza", "receita_despesa"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: `Nome da categoria (até ${MAX_NOME_CATEGORIA} caracteres)`, exemplo: "Contratos de manutenção", apelidos: ["categoria", "nome_da_categoria", "nome_categoria", "descricao", "subcategoria"] },
-    { chave: "grupo", titulo: "grupo", ajuda: "Nome de um grupo do plano, do mesmo tipo (Financeiro › Categorias). Vazio = fora de grupo", exemplo: "Receitas de Vendas e de Serviços", apelidos: ["categoria_pai", "grupo_da_categoria", "categoria_mae", "pai", "grupo_de_categorias", "categoria_superior"] },
+    { chave: "grupo", titulo: "grupo", ajuda: "Nome de um grupo do plano, do mesmo tipo (Financeiro › Categorias). Vazio = fora de grupo; na DRE, fica em Outras não operacionais", exemplo: "Receitas de Vendas e de Serviços", apelidos: ["categoria_pai", "grupo_da_categoria", "categoria_mae", "pai", "grupo_de_categorias", "categoria_superior"] },
   ],
   exportar: (c) => ({ tipo: c.tipo === "RECEITA" ? "Receita" : c.tipo === "DESPESA" ? "Despesa" : "", nome: txt(c.nome), grupo: txt((c.grupoPai as { nome?: string } | null)?.nome) }),
   validar(v, ctx) {
@@ -1741,8 +1764,11 @@ const categoriasFinanceiras: DefImportacao = {
     let grupoId: string | undefined;
     if (grupoTxt && tipo.valor) {
       grupoId = ctx.mapas?.gruposCategoria?.get(`${tipo.valor}|${chaveNome(grupoTxt)}`);
-      if (!grupoId) avisos.push(`grupo “${grupoTxt}” não existe no plano de ${tipo.valor === "RECEITA" ? "receitas" : "despesas"}: a categoria entra fora de grupo (organize em Financeiro › Categorias).`);
+      if (!grupoId) avisos.push(`grupo “${grupoTxt}” não existe no plano de ${tipo.valor === "RECEITA" ? "receitas" : "despesas"}: a categoria entra fora de grupo e, na DRE, em Outras não operacionais. Organize em Financeiro › Categorias.`);
     }
+    // Sem grupo, a DRE não sabe de que linha é: avisa antes de gravar (a que já existe fica como está)
+    if (!grupoTxt && tipo.valor && k && !ctx.existentes.has(`cat:${tipo.valor}|${k}`))
+      avisos.push("Sem grupo: na DRE, a categoria aparece em Outras não operacionais. Preencha a coluna grupo ou organize em Financeiro › Categorias.");
     if (erros.length) return { ok: false, erros, rotulo };
     return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId }, ...(avisos.length && { avisos }) };
   },

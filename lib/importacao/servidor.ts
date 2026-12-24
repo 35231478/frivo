@@ -205,10 +205,12 @@ export async function carregarContexto(
       break;
     }
     case "colaboradores": {
-      const [ts, cargos] = await Promise.all([
+      const [ts, cargos, tiposOs] = await Promise.all([
         prisma.tecnico.findMany({ where: { empresaId }, select: { id: true, cpf: true, tipo: true, tipoEquipe: true, crea: true } }),
         prisma.cargo.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+        prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
       ]);
+      refs.tipoOs = tiposOs.map((t) => ({ valor: t.id, rotulo: t.nome }));
       porId(ts);
       // O cadastro guarda o CPF como foi digitado: compara só os dígitos
       unicas(ts.map((t) => [`cpf:${t.cpf.replace(/\D/g, "")}`, t.id]));
@@ -374,7 +376,8 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
     case "colaboradores": return prisma.tecnico.findMany({
       where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take,
       // Nunca salário, dados bancários ou documentos pessoais: só as colunas da planilha
-      select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, cargo: { select: { nome: true } }, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true },
+      select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, cargo: { select: { nome: true } }, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true,
+        competencias: { where: { ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } } },
     });
     case "contratos":
     case "pmocs":
@@ -683,6 +686,11 @@ async function gravarEstoque(tx: Tx, l: LinhaAnalisada, dados: Record<string, un
 async function gravarColaborador(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string): Promise<Feito> {
   if (dados.cargoId) await validarRefEmpresa("cargo", dados.cargoId as string, empresaId, "Cargo", { novoAtivo: true, db: tx });
   delete dados.cargoNovo; // já virou cargoId (resolverCargos)
+  // Tipos de OS (Habilidades): só os ativos da empresa
+  const tipoOsIds = dados.tipoOsIds as string[] | undefined;
+  delete dados.tipoOsIds;
+  const tiposOs = tipoOsIds?.length ? await tx.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true } }) : [];
+  if (tipoOsIds?.some((id) => !tiposOs.some((t) => t.id === id))) throw new ErroLinha("tipos_os: um dos tipos de OS foi inativado ou excluído. Envie a planilha de novo.");
   if (l.status === "criar") {
     // Assinatura do Frivo: técnico de campo novo precisa de vaga no plano (a linha que passa do limite fica de fora)
     if ((dados.tipoEquipe ?? "CAMPO") === "CAMPO") {
@@ -690,7 +698,7 @@ async function gravarColaborador(tx: Tx, l: LinhaAnalisada, dados: Record<string
       if (semVaga) throw new ErroLinha(semVaga);
     }
     // Sem telefone entra vazio (a coluna é obrigatória), como na planilha da folha; a prévia avisou
-    const novo = await tx.tecnico.create({ data: { ...(dados as Prisma.TecnicoUncheckedCreateInput), telefone: (dados.telefone as string | undefined) ?? "", empresaId, ativo: true }, select: { id: true } });
+    const novo = await tx.tecnico.create({ data: { ...(dados as Prisma.TecnicoUncheckedCreateInput), telefone: (dados.telefone as string | undefined) ?? "", empresaId, ativo: true, ...(tipoOsIds && { competencias: { connect: tipoOsIds.map((id) => ({ id })) } }) }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
   const { cpf: _cpf, ...resto } = dados;
@@ -700,7 +708,12 @@ async function gravarColaborador(tx: Tx, l: LinhaAnalisada, dados: Record<string
   const atual = await tx.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
   const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
   if (login && (await emailDeLoginEmUso(String(resto.email), login.id, tx))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
-  await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
+  if (Object.values(resto).some((v) => v !== undefined) || !tipoOsIds) await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
+  // Vale a lista da planilha; o tipo inativo que a ficha ainda guarda não aparece nela e fica como está
+  if (tipoOsIds) await tx.tecnico.update({
+    where: { id: l.existenteId!, empresaId },
+    data: { competencias: { disconnect: tiposOs.filter((t) => !tipoOsIds.includes(t.id)), connect: tipoOsIds.map((id) => ({ id })) } },
+  });
   if (login) {
     await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
     // O convite que foi ao e-mail antigo deixa de valer
