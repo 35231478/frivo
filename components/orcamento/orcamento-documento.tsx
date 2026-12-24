@@ -4,7 +4,7 @@ import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDo
 import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
-import { descontosNoDocumento, lerDescontosPorPavimento, repartirPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
+import { descontosGravados, descontosNoDocumento, partesDosServicos } from "@/lib/orcamentos/desconto-pavimento";
 import { mesmoNome, emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
 import { calcularOrcamento, round2, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { PLANILHA } from "@/lib/planilha";
@@ -230,9 +230,10 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const despesas = orcamento.despesas ?? [];
   const t = calcularOrcamento(entrada);
   const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
-  const vc = versao === "cliente" ? versaoCliente(entrada) : null;
+  const doPavimento = descontosGravados(orcamento.descontosPavimento, orcamento.servicos, orcamento.produtos);
+  const vc = versao === "cliente" ? versaoCliente(entrada, doPavimento ? partesDosServicos(doPavimento, orcamento.servicos, orcamento.produtos) : undefined) : null;
   const grupoServicos: GrupoDoc = vc
-    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos }
+    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos, partesDoDesconto: vc.partesDoDesconto }
     : { itens: orcamento.servicos.map((s) => ({ quantidade: n(s.quantidade), valorUnitario: n(s.valorUnitario), valorTotal: n(s.valorTotal) })), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
@@ -609,6 +610,8 @@ export interface GrupoDoc {
   /** O centavo que nenhuma linha pôde levar (lib/orcamentos/calculo › versaoCliente) */
   arredondamento?: number;
   total: number;
+  /** Documento do cliente: o desconto dos serviços de cada pavimento e, por último, o da venda (calculo › versaoCliente) */
+  partesDoDesconto?: number[];
   /** Com desconto por pavimento: a soma dos pavimentos e o da venda, em linhas separadas */
   descontos?: { pavimentos: number; geral: number };
   /** Só na versão interna: o ISS em linha própria */
@@ -648,9 +651,9 @@ function somarGrupos(gs: GrupoDoc, gp: GrupoDoc): GrupoDoc {
 export function juntarPorPavimento(servicos: ItemDoc[], produtos: ItemDoc[], gs: GrupoDoc, gp: GrupoDoc, descontosPavimento?: unknown): { itens: ItemDoc[]; grupo: GrupoDoc; faixas: Faixa[][]; partes: (readonly [string, number])[] } {
   const valores = new Map<ItemDoc, GrupoDoc["itens"][number]>([...servicos.map((s, i) => [s, gs.itens[i]] as const), ...produtos.map((p, i) => [p, gp.itens[i]] as const)]);
   const linhas = linhasComFaixas(emOrdem(servicos, produtos), (l) => valores.get(l)?.valorTotal ?? 0);
-  // O desconto de cada pavimento, na proporção do que está à vista (com o ISS embutido, no documento do cliente)
-  const gravados = lerDescontosPorPavimento(descontosPavimento);
-  const d = gravados && descontosNoDocumento(repartirPorPavimento(gravados, servicos, produtos), { servicos: gs.desconto, produtos: gp.desconto });
+  // O desconto de cada pavimento como foi digitado (em %, sobre o que está à vista)
+  const gravados = descontosGravados(descontosPavimento, servicos, produtos);
+  const d = gravados && descontosNoDocumento(gravados, gs.partesDoDesconto);
   const doPavimento = (f: Faixa) => (f.nivel === "pavimento" && d?.porPavimento.find((p) => mesmoNome(p.pavimento, f.pavimento))?.valor) || undefined;
   return {
     itens: linhas.map((l) => l.item), faixas: linhas.map((l) => (d ? l.faixas.map((f) => ({ ...f, desconto: doPavimento(f) })) : l.faixas)),
