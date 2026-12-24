@@ -142,10 +142,12 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     const a = x.osId ? atendimento.get(`${x.osId}|${x.equipamentoId}`) : undefined;
     // DOC-84: quem atendeu e a observação, sem a data (a coluna Data já tem o dia)
     const feito = x.situacao === "REALIZADA" ? txt(a?.tecnico) : "";
+    // A data de execução, quando não é a da coluna (Portaria 3.523, Anexo I, item 5)
+    const dia = x.situacao === "REALIZADA" && a?.feitoEm ? chaveDiaBR(new Date(a.feitoEm)) : x.dia;
     return {
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), ...(variosLocais ? { local: txt(equipamento.get(x.equipamentoId)?.unidadeNome) || "—" } : {}),
       servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
-      atendimento: [feito, txt(a?.observacao)].filter(Boolean).join(". "),
+      atendimento: [feito, dia !== x.dia ? `Feita em ${dataBR(dia)}` : "", txt(a?.observacao)].filter(Boolean).join(". "),
     };
   });
 
