@@ -1,5 +1,6 @@
 "use client";
 
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useVoltarDoApp } from "@/components/tecnico/voltar-raiz";
 import { useEffect, useRef, useState } from "react";
 import { ProvedorBarraInterna } from "@/components/tecnico/barra-interna";
@@ -206,7 +207,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   useEffect(() => {
     if (!travadoPorteiro || !motor || adiantou.current) return;
     adiantou.current = true;
-    void baixarMeuDia(motor, () => chaveDiaBR(new Date())).catch(() => { /* sem sinal: o Meu dia tenta de novo ao abrir */ });
+    void baixarMeuDia(motor, () => chaveDiaBR(agoraMs())).catch(() => { /* sem sinal: o Meu dia tenta de novo ao abrir */ });
   }, [travadoPorteiro, motor]);
 
   // G12/UX-3: quem clicou num link do escritório foi trazido para cá — avisa em vez de só "piscar". Quem já ganhou

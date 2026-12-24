@@ -46,9 +46,16 @@ export interface SituacaoAndamento {
   minutos: number;
 }
 
+/** Começou em outro dia e já passou do limite: esquecida. Antes disso, é um atendimento que atravessou a meia-noite */
+const virouSemConcluir = (inicio: number, agora: number, limite: number) => chaveDiaBR(inicio) < chaveDiaBR(agora) && agora - inicio >= limiteHoras(limite) * H;
+
 /**
  * A atividade em andamento merece aviso ao técnico? Prioridade: começou em OUTRO DIA > o expediente de hoje
  * ACABOU > passou do LIMITE de horas. Só vale para EM_ANDAMENTO; sem início conhecido, nada.
+ *
+ * 24/12, atendimento de madrugada (a câmara fria das 22h às 2h): começar depois do expediente e virar o dia trabalhando
+ * não é esquecimento. O "outro dia" espera o limite de horas quando a visita só atravessou a meia-noite, e o "expediente
+ * encerrado" vale só para o que começou antes do fim dele.
  */
 export function situacaoAndamento(p: {
   status: string; inicio: Date | string | null; agora: Date | number; limiteHoras: number; jornada?: Jornada | null;
@@ -57,10 +64,10 @@ export function situacaoAndamento(p: {
   const inicio = new Date(p.inicio).getTime();
   const agora = typeof p.agora === "number" ? p.agora : p.agora.getTime();
   const minutos = Math.max(0, Math.floor((agora - inicio) / MIN));
-  if (chaveDiaBR(inicio) < chaveDiaBR(agora)) return { alerta: "outro-dia", minutos };
+  if (virouSemConcluir(inicio, agora, p.limiteHoras)) return { alerta: "outro-dia", minutos };
   const exp = expedienteDoDia(p.jornada, agora);
-  const { hora, minuto } = partesBR(agora);
-  if (exp && hora * 60 + minuto >= exp.fim) return { alerta: "fim-do-dia", minutos };
+  const minutoDoDia = (ms: number) => { const { hora, minuto } = partesBR(ms); return hora * 60 + minuto; };
+  if (exp && chaveDiaBR(inicio) === chaveDiaBR(agora) && minutoDoDia(agora) >= exp.fim && minutoDoDia(inicio) < exp.fim) return { alerta: "fim-do-dia", minutos };
   if (agora - inicio >= limiteHoras(p.limiteHoras) * H) return { alerta: "limite", minutos };
   return { alerta: null, minutos };
 }
@@ -97,12 +104,12 @@ export function textoAvisoDoDia(motivos: readonly MotivoAlerta[], limite: number
 
 /* ───────── conclusão com tempo suspeito ───────── */
 
-/** Concluir agora é suspeito? Passou do limite de horas desde o início, ou virou o dia. */
+/** Concluir agora é suspeito? Passou do limite de horas desde o início (24/12: só atravessar a meia-noite não é). */
 export function tempoSuspeito(inicio: Date | string | null, toque: Date | number, limite: number): boolean {
   if (!inicio) return false;
   const i = new Date(inicio).getTime();
   const t = typeof toque === "number" ? toque : toque.getTime();
-  return t - i >= limiteHoras(limite) * H || chaveDiaBR(i) < chaveDiaBR(t);
+  return t - i >= limiteHoras(limite) * H;
 }
 
 /**

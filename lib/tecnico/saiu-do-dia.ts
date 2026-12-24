@@ -10,6 +10,7 @@
  * que o outro deu: o que ele gravou sem sinal e nunca chegou a contar, o servidor não tem como saber.
  */
 
+import { diaDaAgendaGuardada } from "@/lib/tecnico/dia-sem-sinal";
 import type { ListaBaixada, MotorSync } from "@/lib/tecnico/offline/motor";
 
 /* ───────── D9 ───────── */
@@ -107,11 +108,20 @@ export function cabecalhoDoAntes(guardada: Parameters<typeof idsParaConferir>[0]
  * tempo (g1-06). Quando o porteiro ou o guia pediam a lista sem o cabeçalho "antes" e o Meu dia pegava carona nesse
  * pedido, o servidor nunca sabia o que tinha saído do dia: a OS reagendada ou cancelada sumia sem aviso.
  */
-export function baixarMeuDia<T>(
-  motor: Pick<MotorSync, "baixarLista">,
+export async function baixarMeuDia<T>(
+  motor: Pick<MotorSync, "baixarLista"> & Partial<Pick<MotorSync, "banco">>,
   hoje: () => string,
 ): Promise<ListaBaixada<T>> {
-  return motor.baixarLista<T>("meuDia", URL_MEU_DIA, (guardada) => cabecalhoDoAntes(guardada as Parameters<typeof idsParaConferir>[0], hoje()));
+  const x = await motor.baixarLista<T>("meuDia", URL_MEU_DIA, (guardada) => cabecalhoDoAntes(guardada as Parameters<typeof idsParaConferir>[0], hoje()));
+  if (!x.doAparelho || !x.dados || !motor.banco) return x;
+  // 24/12: sem sinal e com a lista de outro dia, o dia de hoje sai da Agenda guardada (lib/tecnico/dia-sem-sinal). Fica
+  // guardado: a próxima parada, a chegada pelo GPS e "O que levar" leem a mesma lista
+  const { banco } = motor;
+  const [agenda, fila] = await Promise.all([banco.ler<Parameters<typeof diaDaAgendaGuardada>[1]>("agenda").catch(() => null), banco.fila().catch(() => [])]);
+  const deHoje = diaDaAgendaGuardada(x.dados, agenda ?? null, fila, hoje());
+  if (!deHoje) return x;
+  await banco.gravar("meuDia", deHoje).catch(() => { /* banco fechado: vale só agora */ });
+  return { ...x, ...deHoje };
 }
 /** Notícia de mais de 14 dias não vale mais aviso; guarda no máximo 5 aparelhos por usuário */
 export const DIAS_NOTICIA = 14;

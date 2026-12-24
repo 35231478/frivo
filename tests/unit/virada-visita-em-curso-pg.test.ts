@@ -100,7 +100,7 @@ describe.skipIf(!URL_PG)("Visita em curso na virada (PostgreSQL real)", () => {
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it.each(VIRADAS)("virada %s: 'Cheguei' às 23:58 pelo app; às 00:02 a visita segue no app, no painel e na Agenda; concluída, sai", async (_nome, vespera, hoje) => {
+  it.each(VIRADAS)("virada %s: 'Cheguei' às 23:58 pelo app; às 00:02 a visita segue no app, no painel e na Agenda; concluída, sai do escritório e fica no app até o fim do dia", async (_nome, vespera, hoje) => {
     vi.setSystemTime(br(vespera, "23:58"));
     const id = await visita(vespera);
     comoTecnico();
@@ -127,9 +127,12 @@ describe.skipIf(!URL_PG)("Visita em curso na virada (PostgreSQL real)", () => {
     expect(await noPainel(vespera)).toEqual([id]);
 
     await prisma.atividadeOs.update({ where: { id }, data: { status: "CONCLUIDA", concluidaEm: new Date() } });
-    expect(await noApp()).toEqual([]);
+    // 24/12: no app ela fica o resto do dia, entre as concluídas (sumia assim que o técnico concluía); no escritório, sai
+    expect((await meuDia()).anteriores.map((c: any) => [c.atividadeId, c.status])).toEqual([[id, "CONCLUIDA"]]);
     expect(await noPainel(hoje)).toEqual([]);
     expect((await naAgenda(hoje, "semanal")).cartoes).toEqual([]);
+    vi.setSystemTime(new Date(br(hoje, "00:02").getTime() + 86_400_000));
+    expect(await noApp()).toEqual([]);
   });
 
   it.each(VIRADAS)("virada %s: chegada registrada sem início também segue, e a OS abre sem outro 'Cheguei'", async (_nome, vespera, hoje) => {

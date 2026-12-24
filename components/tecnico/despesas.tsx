@@ -1,5 +1,6 @@
 "use client";
 
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { BARRA_DIVIDIDA, CARTAO, TopoSubtela } from "@/components/tecnico/grade";
@@ -16,7 +17,7 @@ import { BotaoDitar, Miniatura } from "@/components/tecnico/captura";
 import { BotaoCamera, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { chaveHojeBR } from "@/lib/fuso";
+import { chaveDiaBR } from "@/lib/fuso";
 import {
   CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
   FORMAS_PAGAMENTO_APP, formaDaDespesa, meioGravado, type FormaPagamentoApp, type MeioDespesa,
@@ -367,7 +368,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const politica = config.politicaDespesas;
   // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
   const conhecidas = useDespesasConhecidas() ?? [];
-  const hoje = chaveHojeBR();
+  const hoje = chaveDiaBR(agoraMs());
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
   const [data, setData] = useState(corrigir?.data ?? hoje);

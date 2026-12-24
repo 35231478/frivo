@@ -8,6 +8,7 @@
  *    "Encerrar sem concluir" (precisa voltar: o escritório reagenda, com o motivo). Item 15 (A26): antes de
  *    encerrar, o "Recado para a próxima equipe" (opcional), que vai pela fila junto.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { useEffect, useState } from "react";
 import { Bell, PauseCircle, PlayCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,8 +45,8 @@ export function motivosDoRetrato(r: Pick<RetratoAtividade, "motivosPausa">): Mot
 }
 
 function useMinuto() {
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const [agora, setAgora] = useState(agoraMs);
+  useEffect(() => { const t = setInterval(() => setAgora(agoraMs()), 30_000); return () => clearInterval(t); }, []);
   return agora;
 }
 

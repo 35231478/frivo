@@ -355,6 +355,8 @@ export type OperacaoFila = Operacao & {
    * empresa estava "com conferência" quando o técnico salvou). Ausente = não muda a tela (só sugere, ou outra correção)
    */
   correcaoNaTela?: boolean;
+  /** Só no aparelho (não sobe): `em` já é a hora acertada pela do servidor (ausente = versão anterior do app) */
+  acertada?: boolean;
   /** Só no aparelho (não sobe). Item 15 (A26): o vínculo recusado com 409 diz onde cada equipamento já conta */
   conflitos?: ConflitoNaFila[] | null;
 };

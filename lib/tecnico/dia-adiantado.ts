@@ -13,6 +13,7 @@
  *
  * Só entra na tela a resposta do MESMO login da página e do dia de hoje (`usuarioId` e `dia` vêm do servidor).
  */
+import { CHAVE_DESVIO } from "@/lib/tecnico/relogio";
 import type { MotorSync } from "@/lib/tecnico/offline/motor";
 import { URL_MEU_DIA } from "@/lib/tecnico/saiu-do-dia";
 
@@ -29,7 +30,8 @@ export function scriptDoDia(usuarioId: string): string {
   const u = JSON.stringify(usuarioId).replace(/</g, "\\u003c");
   return `(function(){try{var u=${u},v=new URLSearchParams(location.search).get("ver");`
     + `if(navigator.onLine===false||(v&&v!=="dia"))return;`
-    + `var d=new Date(Date.now()-108e5).toISOString().slice(0,10),g=null;`
+    + `var x=0;try{x=Number(localStorage.getItem(${JSON.stringify(CHAVE_DESVIO)}))||0}catch(e){}`
+    + `var d=new Date(Date.now()+x-108e5).toISOString().slice(0,10),g=null;`
     + `try{g=localStorage.getItem(${JSON.stringify(CHAVE_DIA_NO_APARELHO)})}catch(e){}`
     + `if(g===u+":"+d)return;`
     + `window.__frivoDia={u:u,em:Date.now(),p:fetch(${JSON.stringify(URL_MEU_DIA)},{cache:"no-store"}).then(function(r){return r.ok&&!r.redirected?r.json():null}).catch(function(){return null})}`

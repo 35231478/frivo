@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { irPara } from "@/components/tecnico/contexto";
-import { useAgora } from "@/lib/ui/use-agora";
+import { useAgora } from "@/lib/tecnico/use-agora-certa";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { situacaoAndamento, textoAlerta, textoAvisoDoDia, type SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";

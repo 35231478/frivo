@@ -14,6 +14,7 @@
  *
  * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
@@ -62,11 +63,11 @@ export function equipamentosResolvidos(lista: readonly EquipamentoTela[]): { tot
 const resolvido = (e: EquipamentoTela) => (e.feito && e.completo) || naoAtendido(e);
 
 /** A execução da OS abre? Agendada só depois do "Cheguei"; qualquer outra situação, sim. `dia` = o dia agendado */
-export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): boolean {
+export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = agoraMs(), dia: string | null = null): boolean {
   return status !== "AGENDADA" || !!chegadaAberta(avisos, dia, agora);
 }
 
-export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): EstadoCartao {
+export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = agoraMs(), dia: string | null = null): EstadoCartao {
   if (status === "CONCLUIDA") return "concluida";
   if (status === "CANCELADA") return "cancelada";
   if (status !== "AGENDADA") return "em-andamento";
@@ -93,7 +94,7 @@ export function situacaoDoCartao(
   c: CartaoTela, fila: OperacaoFila[],
   op: { guardado?: Guardado | null; /** quando a lista foi baixada */ listaEm?: number | null; agora?: number } = {},
 ) {
-  const agora = op.agora ?? Date.now();
+  const agora = op.agora ?? agoraMs();
   const g = op.guardado ?? null;
   const minhas = fila.filter((o) => o.atividadeId === c.atividadeId).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const aEnviar = minhas.filter((o) => o.estado !== "enviada");

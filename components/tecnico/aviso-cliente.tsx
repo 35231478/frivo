@@ -1,6 +1,7 @@
 "use client";
 
-import { useAgora } from "@/lib/ui/use-agora";
+import { agoraMs } from "@/lib/tecnico/relogio";
+import { useAgora } from "@/lib/tecnico/use-agora-certa";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function useToqueAviso(atividadeId: string) {
   const tocados = useRef(new Set<string>());
 
   const tocar = useCallback(async (evento: EventoAviso, longe?: Longe | null, posicaoLocal?: PosicaoLocal | null): Promise<boolean> => {
-    const marca = `${evento}|${chaveDiaBR(Date.now())}`;
+    const marca = `${evento}|${chaveDiaBR(agoraMs())}`;
     if (!motor || tocados.current.has(marca)) return false;
     tocados.current.add(marca);
     setTocando(evento);
