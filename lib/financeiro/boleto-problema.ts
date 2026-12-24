@@ -11,6 +11,7 @@
  */
 import { condPedidoComAtencao } from "@/lib/financeiro/boleto-pedido";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { partesDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 
 export const BOLETO_PROBLEMA = "problema";
 /**
@@ -62,6 +63,22 @@ export function problemaDoBoleto(c: ContaComBoleto, agora = new Date()): Problem
   }
   if (c.boletoStatus === "VENCIDO" && aberta) return "VENCIDO";
   return null;
+}
+
+/**
+ * Pago a menor no Itaú: entrou só uma parte e o resto continua em aberto. O boleto do Itaú sai sem aceitar valor
+ * diferente (recebimento_divergente 03) e sem desconto: o que falta não é desconto combinado, é dinheiro a cobrar. No
+ * Inter fica a regra de sempre (o que veio a menos entra como desconto e a conta quita).
+ */
+export function partesDoBoletoPago(banco: string, saldo: number, recebido: number | null) {
+  const p = partesDoRecebimento(saldo, recebido);
+  return banco === "ITAU" && p.desconto > 0 ? { valor: recebido!, jurosMulta: 0, desconto: 0 } : p;
+}
+
+export const TEXTO_PAGO_A_MENOR = "Pago a menor no banco: o que falta segue em aberto. Informe o recebimento ou use Renegociar.";
+/** O que a marca da linha diz: o pago a menor também é "boleto pago e conta em aberto", com outra causa */
+export function textoDoProblema(c: ContaComBoleto, p: ProblemaBoleto): string {
+  return p === "PAGO_SEM_BAIXA" && c.recebimentos?.some((r) => r.origem === "BOLETO") ? TEXTO_PAGO_A_MENOR : TEXTO_PROBLEMA[p];
 }
 
 /** As mesmas regras, como condição do Prisma (filtro da lista e contagem do cartão) */
