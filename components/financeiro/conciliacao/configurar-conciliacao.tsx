@@ -42,7 +42,7 @@ type AbaConfigurar = "automacoes" | "preferencias";
 
 /**
  * Configuração da conciliação automática, em tela cheia como no Conta Azul: Automações (as regras) e Preferências (os
- * dois tipos de par, com Sugerir o par e Conciliar sozinho). Vale para todas as contas da empresa.
+ * dois tipos de par, com Sugerir o par e Ativar conciliação). Vale para todas as contas da empresa.
  */
 export function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boolean; onFechar: () => void; preferencias: PreferenciasComAutomatica }) {
   const [aba, setAba] = useState<AbaConfigurar>("automacoes");
@@ -93,13 +93,13 @@ function Preferencias({ preferencias, onFechar }: { preferencias: PreferenciasCo
       </div>
       <div className="rounded-card border border-surface-border divide-y divide-surface-border">
         <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_9rem] gap-4 bg-surface-alt px-4 py-2 text-xs font-medium text-ink-muted">
-          <span>Tipo de configuração</span><span>Regra</span><span className="text-center">Sugerir o par</span><span className="text-center">Conciliar sozinho</span>
+          <span>Tipo de configuração</span><span>Regra</span><span className="text-center">Sugerir o par</span><span className="text-center">Ativar conciliação</span>
         </div>
         {TIPOS_DE_PAR.map((t) => (
           <div key={t.id} className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_9rem] gap-x-4 gap-y-2 px-4 py-3 items-center" data-tipo-par={t.id}>
             <span className="text-sm font-medium text-ink">{t.titulo}</span>
             <span className="text-sm text-ink-muted">{t.regra}</span>
-            {([["Sugerir o par", t.sugerir], ["Conciliar sozinho", t.conciliar]] as const).map(([rotulo, campo]) => (
+            {([["Sugerir o par", t.sugerir], ["Ativar conciliação", t.conciliar]] as const).map(([rotulo, campo]) => (
               <span key={campo} className="flex items-center justify-between sm:justify-center gap-3">
                 <span className="sm:hidden text-sm text-ink">{rotulo}</span>
                 <Chave ligada={p[campo]} onMudar={(v) => setP((x) => ({ ...x, [campo]: v }))} rotulo={`${rotulo}: ${t.titulo}`} desabilitada={!podeConc} nome={campo} />
