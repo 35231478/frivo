@@ -56,12 +56,10 @@ const COLUNAS_DOCUMENTOS = colunas({
   medicaoNumero: "m.numero", medicaoAvulsa: "m.avulsa", orcamentoCodigo: "o.codigo", contratoNumero: "ct.numero", projetoNumero: "pj.numero", projetoMedicaoNumero: "pm.numero",
   temRenegociadas: "(c.id IN (SELECT n.renegociada_em_id FROM contas_receber n WHERE n.empresa_id = c.empresa_id AND n.renegociada_em_id IS NOT NULL))",
 });
-const JUNTAR_DOCUMENTOS = Prisma.sql`
-  LEFT JOIN medicoes m ON m.id = c.medicao_id
-  LEFT JOIN orcamentos o ON o.id = c.orcamento_id
-  LEFT JOIN contratos ct ON ct.id = c.contrato_id
-  LEFT JOIN projetos pj ON pj.id = c.projeto_id
-  LEFT JOIN projeto_medicoes pm ON pm.id = c.projeto_medicao_id`;
+const JUNTAR_DOCUMENTOS = Prisma.raw([
+  ["medicoes m", "m.id = c.medicao_id"], ["orcamentos o", "o.id = c.orcamento_id"], ["contratos ct", "ct.id = c.contrato_id"],
+  ["projetos pj", "pj.id = c.projeto_id"], ["projeto_medicoes pm", "pm.id = c.projeto_medicao_id"],
+].map(([tabela, chave]) => `LEFT JOIN ${tabela} ON ${chave}`).join(" "));
 
 export interface ReceberDaPlanilha extends DocumentosLidos {
   id: string; numero: string; descricao: string; status: StatusContaReceber; valor: number; valorRecebido: number; valorPerda: number | null; clienteCnpj: string | null;
