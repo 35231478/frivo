@@ -19,6 +19,7 @@
  *    (lib/ia/resumo-conclusao), delimitados e SEM tipo, capacidade, marca, modelo, TAG ou número de série.
  * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
  */
+import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 import { PESO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
   resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
@@ -196,6 +197,28 @@ export function textoResumoCliente(e: EntradaResumoCliente): string {
   return [
     linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
   ].filter(Boolean).join("\n");
+}
+
+/** Como começa e termina cada linha que `textoResumoCliente` monta */
+const LINHAS_DO_RESUMO: readonly RegExp[] = [
+  /^(.+ de \d+ equipamentos?|\d+ equipamentos? atendidos?)( em \d+ locais| no local .+| nos locais .+)?\.$/,
+  /^Serviço sem equipamento\.$/,
+  /^Serviços? extras?: .+\.$/,
+  /^Nenhum problema registrado\.$/,
+  /^\d+ equipamentos? sem problema registrado\.$/,
+  /^(Funcionando|Todos funcionando|\d+ equipamentos? funcionando) normalmente após o serviço\.$/,
+  /^\d+ equipamentos? (parados?|em atenção|não atendidos?): .+\.$/,
+  /^Recomendação: .+\.$/,
+];
+
+/**
+ * O resumo gravado na conclusão, quando tem algo ESCRITO pelo técnico (alguma linha que o app não monta sozinho); null =
+ * só o que o app montou, que se refaz com o que está registrado agora. Serve à OS reaberta (Concluir atividade).
+ */
+export function resumoComTextoDoTecnico(resumo: string | null | undefined): string | null {
+  const texto = (resumo ?? "").trim();
+  const escrito = (observacaoGeral(texto) ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !LINHAS_DO_RESUMO.some((r) => r.test(l)));
+  return escrito.length ? texto : null;
 }
 
 /* ───────── Os dados para a IA ───────── */
