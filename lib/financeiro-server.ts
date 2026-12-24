@@ -966,15 +966,18 @@ const EM_ORDEM_DE_DATA: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ previ
  * já andaram e seguem. Mesmos filtros de `encerrarFinanceiroDoContrato`, só que sem gravar nada.
  */
 export async function impactoSaidaDoContrato(contratoId: string, novoStatus: string, agora = new Date()) {
-  const [osACancelar, previsoes, ficam, osSeguem] = await Promise.all([
+  const [osACancelar, previsoes, ficam, abertas] = await Promise.all([
     prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: EM_ORDEM_DE_DATA }),
     prisma.contaReceber.aggregate({ where: previsoesQueSaemDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
     prisma.contaReceber.aggregate({ where: previsoesQueFicamDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
     prisma.ordemServico.findMany({
       where: { contratoId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, NOT: osFuturasIntocadasDoContrato(contratoId, agora) },
-      select: { numero: true }, orderBy: EM_ORDEM_DE_DATA,
+      select: { numero: true, status: true, atividades: { where: { status: { not: "AGENDADA" } }, select: { id: true }, take: 1 } }, orderBy: EM_ORDEM_DE_DATA,
     }),
   ]);
+  // A agendada em que ninguém mexeu e que não vai ser cancelada está com a data passada: não andou, só ficou para trás
+  const ficouParaTras = (o: (typeof abertas)[number]) => o.status === "AGENDADA" && !o.atividades.length;
+  const osSeguem = abertas.filter((o) => !ficouParaTras(o)), osAtrasadas = abertas.filter(ficouParaTras);
   return {
     osACancelar: osACancelar.map((o) => o.numero),
     previsoes: previsoes._count._all,
@@ -982,6 +985,7 @@ export async function impactoSaidaDoContrato(contratoId: string, novoStatus: str
     ficam: ficam._count._all,
     valorFicam: Number(ficam._sum.valor ?? 0),
     osSeguem: osSeguem.map((o) => o.numero),
+    osAtrasadas: osAtrasadas.map((o) => o.numero),
   };
 }
 
@@ -1039,11 +1043,13 @@ async function osCanceladasPeloContrato(contratoId: string, agora: Date) {
 }
 
 /**
- * O que a volta a ATIVO faria AGORA (o modal mostra antes de confirmar): as OS que voltam para a agenda
- * e quantas canceladas pelo contrato ficam como estão porque a data já passou.
+ * O que a entrada em ATIVO faria AGORA (o modal mostra antes de confirmar): as OS que voltam para a agenda, quantas
+ * canceladas pelo contrato ficam como estão porque a data já passou e as cobranças: as que entram na previsão (do mês
+ * atual em diante) e, no contrato que nunca cobrou (o que esperava a assinatura), os meses que já passaram.
  */
 export async function impactoVoltaDoContrato(contratoId: string, agora = new Date()) {
-  const [voltam, passadas] = await Promise.all([
+  const [cobrancas, voltam, passadas] = await Promise.all([
+    cobrancasDaEntradaEmAtivo(contratoId, agora),
     osCanceladasPeloContrato(contratoId, agora),
     prisma.ordemServico.count({
       where: {
@@ -1053,7 +1059,34 @@ export async function impactoVoltaDoContrato(contratoId: string, agora = new Dat
       },
     }),
   ]);
-  return { osVoltam: voltam.map((o) => o.numero), osPassadas: passadas };
+  return { osVoltam: voltam.map((o) => o.numero), osPassadas: passadas, ...cobrancas };
+}
+
+/** As competências que `gerarPrevisaoContratoContasReceber` criaria ou devolveria, e as de antes do mês atual que ela não cria */
+async function cobrancasDaEntradaEmAtivo(contratoId: string, agora: Date) {
+  const nada = { previstas: null, semPrevisao: null };
+  const c = await prisma.contrato.findUnique({ where: { id: contratoId } });
+  const valor = c ? valorMensalDe(c) : 0;
+  if (!c || valor <= 0 || !(await temModulo(c.empresaId, "financeiro"))) return nada;
+  const contas = await prisma.contaReceber.findMany({
+    where: { contratoId, refAno: { not: null }, refMes: { not: null } },
+    select: { id: true, refAno: true, refMes: true, status: true, medicaoId: true, valor: true, canceladaEm: true, excluidaEm: true },
+  });
+  const p = partesBR(agora), atual = p.ano * 12 + p.mes;
+  const indice = (x: { ano: number; mes: number }) => x.ano * 12 + x.mes - 1;
+  const daCompetencia = new Map(contas.map((x) => [indice({ ano: x.refAno!, mes: x.refMes! }), x]));
+  const grade = competenciasDoContrato(c.dataInicio, c.dataFim, undefined, passoCobranca(c));
+  let desde: { ano: number; mes: number } | null = null, quantas = 0, total = 0;
+  for (const comp of grade.filter((x) => indice(x) >= atual)) {
+    const conta = daCompetencia.get(indice(comp));
+    if (conta && (conta.status !== "CANCELADO" || conta.medicaoId || conta.excluidaEm || !(await canceladaPeloContrato(conta)))) continue;
+    desde ??= comp; quantas++; total += conta ? Number(conta.valor) : valor;
+  }
+  const passadas = contas.length ? [] : grade.filter((x) => indice(x) < atual);
+  return {
+    previstas: desde ? { quantas, valor: Math.round(total * 100) / 100, desde } : null,
+    semPrevisao: passadas.length ? { quantas: passadas.length, valor: Math.round(passadas.length * valor * 100) / 100, de: passadas[0], ate: passadas.at(-1)! } : null,
+  };
 }
 
 /**

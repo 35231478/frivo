@@ -85,3 +85,12 @@ export function valorConfirmado(v: unknown): number | null {
   if (!Number.isFinite(n) || n <= 0 || n > 99999999) return null;
   return r2(n);
 }
+
+/** A linha do Histórico: o que a pessoa confirmou cobrar ao encerrar. null = não cobrou nada */
+export function textoCobradoAoEncerrar(o: { proporcional: number | null; multa: { valor: number; numero: string } | null }): string | null {
+  const partes = [
+    o.proporcional != null ? `proporcional do mês ${formatarMoeda(o.proporcional)}` : null,
+    o.multa ? `multa de rescisão ${formatarMoeda(o.multa.valor)} (${o.multa.numero})` : null,
+  ].filter(Boolean);
+  return partes.length ? `Cobrado ao encerrar: ${partes.join(" e ")}` : null;
+}
