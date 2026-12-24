@@ -79,6 +79,20 @@ export function pisoDoTitulo(titulo: string, ordenavel = false): number {
   const maiorPalavra = Math.max(0, ...titulo.split(/\s+/).map((p) => p.length));
   return Math.ceil(Math.max((titulo.length * 7) / 2, maiorPalavra * 8) + 16 + (ordenavel ? 20 : 0));
 }
+/**
+ * O mesmo, com o título medido na tela: `linha`, a célula com o título numa linha só; `palavra`, com uma palavra por linha.
+ * O que sobra fora do texto (a seta, o respiro) sai das duas medidas, e o texto se divide em até duas linhas.
+ */
+export function pisoMedidoDoTitulo(titulo: string, linha: number, palavra: number): number {
+  const palavras = titulo.trim().split(/\s+/), tudo = palavras.join(" ").length;
+  const maior = Math.max(...palavras.map((p) => p.length));
+  if (palavras.length < 3 || maior >= tudo) return Math.ceil(palavra);
+  // A melhor quebra em duas linhas: a que deixa a linha mais comprida menor
+  let metade = tudo;
+  for (let i = 1; i < palavras.length; i++) metade = Math.min(metade, Math.max(palavras.slice(0, i).join(" ").length, palavras.slice(i).join(" ").length));
+  const texto = (linha - palavra) / (1 - maior / tudo);
+  return Math.ceil(Math.max(palavra, linha - texto + (texto * metade) / tudo + 4));
+}
 export function pisoDaColuna(titulo: string, largura: number, opcoes: { ordenavel?: boolean; minimo?: number; valor?: boolean } = {}): number {
   const doTitulo = pisoDoTitulo(titulo, opcoes.ordenavel);
   const base = opcoes.valor ? Math.max(PISO_VALOR, Math.round(largura * 0.7)) : Math.max(PISO_TEXTO, Math.round(largura * 0.55));

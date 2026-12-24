@@ -552,7 +552,11 @@ html:has(.app-tecnico-rolagem) body {
 /* A cópia das linhas que a TabelaPro mede para saber quanto cada coluna pede (components/listagem/tabela-pro.tsx) */
 [data-medindo-colunas] { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
 [data-medindo-colunas] > table { width: max-content; table-layout: auto; }
-[data-medindo-colunas] td, [data-medindo-colunas] td * { white-space: nowrap !important; }
+[data-medindo-colunas] :is(td, th, td *, th *) { white-space: nowrap !important; }
+[data-medindo-colunas] :is(th, th *) { overflow: visible !important; overflow-wrap: normal !important; }
+/* O título quebrado em cada palavra: a largura da palavra mais longa, com a seta e o respiro */
+[data-medindo-colunas] > table[data-por-palavra] { width: 0; }
+[data-medindo-colunas] > table[data-por-palavra] :is(th, th *) { white-space: normal !important; }
 
 /* As listas no papel (TabelaPro: contas a receber, contas a pagar e as outras): a folha manda, não as larguras da tela.
    Com as larguras fixas, a pessoa que liga mais colunas (Nº, Categoria, Centro de custo) tinha a tabela mais larga que

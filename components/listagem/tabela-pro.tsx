@@ -12,7 +12,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo } from "@/lib/listagem/caber";
+import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -395,19 +395,24 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
   // A coluna com folga cede para a que corta (lib/listagem/caber, folgaParaQuemCorta), pelo conteúdo desta página
-  const [conteudo, setConteudo] = useState<Map<string, number>>(SEM_MEDIDA);
+  const [{ conteudo, titulos }, setMedidas] = useState<MedidasDasColunas>(SEM_MEDIDAS);
   const comFolga = useMemo(() => {
     if (larguraReal || !conteudo.size || !(larguraCaixa > 0)) return SEM_MEDIDA;
     const fixada = (c: ColunaPro) => encolhidas.get(c.id) ?? larguraDesenho(c);
     const elasticas = visiveis.filter((c) => fixada(c) === undefined);
     // A coluna de ações (sem título) cede o que sobra ao lado do botão, mas nunca recebe; a de marcar não muda
     const deServico = (c: ColunaPro) => !!c.fixa && (c.cabecalho !== undefined || (conteudo.get(c.id) ?? 0) >= (fixada(c) ?? 0));
+    const titulo = (c: ColunaPro) => {
+      const t = titulos.get(c.id);
+      return t ? pisoMedidoDoTitulo(c.titulo, t.linha, t.palavra) : pisoDoTitulo(c.titulo, !!(c.ordenar && ordenacao));
+    };
     const resto = larguraCaixa - visiveis.reduce((s, c) => s + (fixada(c) ?? 0), 0);
     const novas = folgaParaQuemCorta(visiveis.map((c) => ({
       id: c.id, largura: fixada(c) ?? Math.max(c.reserva ?? LARGURA_ELASTICA, Math.floor(resto / elasticas.length)),
-      natural: conteudo.get(c.id) ?? 0,
+      // O título partido no meio da palavra também é corte
+      natural: Math.max(conteudo.get(c.id) ?? 0, c.fixa ? 0 : titulo(c)),
       // O conteúdo já está medido: de resto, basta o título caber (a elástica guarda a reserva dela)
-      piso: fixada(c) === undefined ? c.reserva ?? LARGURA_ELASTICA : Math.max(c.minimo ?? 0, c.fixa ? LARGURA_MIN : pisoDoTitulo(c.titulo, !!(c.ordenar && ordenacao))),
+      piso: fixada(c) === undefined ? c.reserva ?? LARGURA_ELASTICA : Math.max(c.minimo ?? 0, c.fixa ? LARGURA_MIN : titulo(c)),
       // A que a pessoa ajustou e a que a lista não deixa encolher ficam como estão
       parada: !conteudo.has(c.id) || deServico(c) || pref.larguras[c.id] !== undefined || (c.encolhe === false && fixada(c) !== undefined),
     })));
@@ -415,7 +420,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     for (const c of elasticas) novas.delete(c.id);
     return novas;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visiveis, encolhidas, conteudo, pref.larguras, larguraCaixa, larguraReal]);
+  }, [visiveis, encolhidas, conteudo, titulos, pref.larguras, larguraCaixa, larguraReal]);
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
     return comFolga.get(c.id) ?? encolhidas.get(c.id) ?? larguraDesenho(c);
@@ -541,7 +546,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     const chave = `${letra}|${visiveis.map((c) => c.id).join()}|${tabela.tBodies[0]?.textContent ?? ""}`;
     if (chave === medido.current) return;
     medido.current = chave;
-    setConteudo(larguraDoConteudo(tabela));
+    setMedidas(medirColunas(tabela));
   }, [linhas, visiveis, larguraCaixa, larguraReal, letra, rolagemRef]);
   const presas = useMemo(
     () => (transborda ? colunasPresas(visiveis, (c) => largura(c as ColunaPro), larguraVisivel) : null),
@@ -820,23 +825,38 @@ function useCabecalhoPreso(ligado: boolean) {
 }
 
 const SEM_MEDIDA: Map<string, number> = new Map();
+interface MedidasDasColunas { conteudo: Map<string, number>; titulos: Map<string, { linha: number; palavra: number }> }
+const SEM_MEDIDAS: MedidasDasColunas = { conteudo: SEM_MEDIDA, titulos: new Map() };
 /**
- * A largura que cada coluna pede para mostrar o conteúdo inteiro numa linha: uma cópia das linhas, fora da vista e sem
- * largura fixa (app/globals.css, [data-medindo-colunas]), medida e tirada antes de a tela ser desenhada.
+ * A largura que cada coluna pede para mostrar o conteúdo inteiro numa linha, e a do título: uma cópia das linhas e do
+ * cabeçalho, fora da vista e sem largura fixa (app/globals.css, [data-medindo-colunas]), medida e tirada antes de a tela
+ * ser desenhada. Medir o título, em vez de contar letras, acompanha a letra, a seta e o ⓘ que ele tiver.
  */
-function larguraDoConteudo(tabela: HTMLTableElement): Map<string, number> {
+function medirColunas(tabela: HTMLTableElement): MedidasDasColunas {
   const pai = tabela.parentElement, corpo = tabela.tBodies[0]?.cloneNode(true) as HTMLElement | undefined;
-  if (!pai || !corpo) return SEM_MEDIDA;
-  // Só as linhas de dados, sem ids nem nomes repetidos na página
+  if (!pai || !corpo) return SEM_MEDIDAS;
+  // Só as linhas de dados
   corpo.querySelectorAll("tr:not([data-linha])").forEach((e) => e.remove());
-  corpo.querySelectorAll("[id], [name]").forEach((e) => { e.removeAttribute("id"); e.removeAttribute("name"); });
   const caixa = document.createElement("div");
   caixa.setAttribute("data-medindo-colunas", ""); caixa.setAttribute("aria-hidden", "true"); caixa.inert = true;
-  const copia = document.createElement("table"); copia.className = PLANILHA.tabela;
-  copia.append(corpo); caixa.append(copia); pai.append(caixa);
-  const medidas = new Map([...(copia.rows[0]?.cells ?? [])].map((td) => [td.dataset.celula!, Math.ceil(td.getBoundingClientRect().width)]));
+  const copiar = (parte: Node | null | undefined, porPalavra = false) => {
+    const copia = document.createElement("table"); copia.className = PLANILHA.tabela;
+    if (porPalavra) copia.setAttribute("data-por-palavra", "");
+    if (parte) copia.append(parte);
+    // Sem ids nem nomes repetidos na página
+    copia.querySelectorAll("[id], [name]").forEach((e) => { e.removeAttribute("id"); e.removeAttribute("name"); });
+    copia.querySelectorAll<HTMLElement>("th").forEach((e) => e.removeAttribute("style"));
+    caixa.append(copia);
+    return copia;
+  };
+  const linhas = copiar(corpo), titulo = copiar(tabela.tHead?.cloneNode(true)), palavra = copiar(tabela.tHead?.cloneNode(true), true);
+  pai.append(caixa);
+  const px = (e: Element) => Math.ceil(e.getBoundingClientRect().width);
+  const conteudo = new Map([...(linhas.rows[0]?.cells ?? [])].map((td) => [td.dataset.celula!, px(td)]));
+  const porPalavra = [...(palavra.rows[0]?.cells ?? [])].map(px);
+  const titulos = new Map([...(titulo.rows[0]?.cells ?? [])].map((th, i) => [th.dataset.coluna!, { linha: px(th), palavra: porPalavra[i] }]));
   caixa.remove();
-  return medidas;
+  return { conteudo, titulos };
 }
 
 /**
