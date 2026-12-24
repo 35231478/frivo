@@ -160,7 +160,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       for (const id of ["status", "frequencia", "cliente", "servico", "forma", "ultimoReajuste", "aniversario", "vigencia", "valor", "cancelados"]) expect($(`[data-cartao-filtro='${id}']`), id).toBeTruthy();
       expect([...document.querySelectorAll("[data-cartao-filtro='status'] option")].map((o) => (o as HTMLOptionElement).value))
         .toEqual(["", "TODOS", "ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO", "VENCENDO", "VENCIDO"]);
-      // CO-20: a frequência oferece só o que o formulário do contrato aceita (sem Semanal e Quinzenal); "Outra" são os intervalos livres (#1725)
+      // CO-20: a frequência oferece só o que o formulário do contrato aceita (sem Semanal e Quinzenal); Outra junta os intervalos sem nome, como a cada 5 meses
       expect([...document.querySelectorAll("[data-cartao-filtro='frequencia'] option")].map((o) => (o as HTMLOptionElement).value))
         .toEqual(["", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "OUTRA"]);
       // tirar a etiqueta tira o filtro da URL (e só ele)
