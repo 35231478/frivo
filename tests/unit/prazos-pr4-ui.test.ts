@@ -302,7 +302,7 @@ describe("Configurações › Horário comercial", () => {
     await escrever($("input[aria-label='Fim do expediente — sábado']"), "12:00");
     expect(resumo()).toContain("segunda a sexta, das 8h às 18h; sábado, das 8h às 12h");
     await clicar($("[data-salvar-horario]"));
-    expect(gravacoes()).toEqual([{ url: URL, metodo: "PUT", corpo: { dias: [...PADRAO.dias, { dia: 6, inicio: "08:00", fim: "12:00" }] } }]);
+    expect(gravacoes()).toEqual([{ url: URL, metodo: "PUT", corpo: { dias: [...PADRAO.dias, { dia: 6, inicio: "08:00", fim: "12:00" }], antes: { dias: PADRAO.dias } } }]);
     expect(toasts()).toContain("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
     expect($("[data-erro-horario]")).toBeNull();
   });

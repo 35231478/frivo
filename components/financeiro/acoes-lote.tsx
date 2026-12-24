@@ -14,7 +14,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
-import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { ContextoItemSimples, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { BoletoAoReceber } from "@/components/financeiro/boleto-ao-receber";
 import { boletoAindaVale, cancelarBoletoAntes } from "@/lib/financeiro/boleto-ao-receber";
@@ -31,7 +31,7 @@ import {
  * (P7), as do Conta Azul: Definir como pago, Definir como em aberto, Marcar e Desmarcar como agendado, Alterar
  * vencimento e/ou previsão, Alterar valor, Alterar conta e Cancelar. Nas duas, o Editar do Conta Azul entra antes do
  * Cancelar: com 1 conta marcada, abre o Editar dela; com mais, a edição em lote (editar-lote). A ação que não serve
- * para nenhuma das marcadas fica apagada, com o motivo ao passar o mouse.
+ * para nenhuma das marcadas fica apagada, com o motivo ao passar o mouse; sem nada marcado, o menu abre com todas apagadas.
  * Cada uma abre um modal com o formulário e o RESUMO antes de confirmar ("X serão baixadas (R$ …), Y ignoradas: 1 já
  * recebida…"), calculado com as mesmas regras do servidor (lib/financeiro/acoes-lote). O servidor processa só as
  * elegíveis, numa transação, e devolve o que fez e o que ignorou: a janela fecha e um aviso no canto diz o resultado.
@@ -50,6 +50,9 @@ const DICA_VALOR_LOTE: Record<TipoLista, string> = {
   receber: "Só entra a conta em aberto, sem recebimento, sem boleto emitido e sem nota fiscal, como no Editar. Com rateio, as categorias acompanham o valor novo, na proporção.",
   pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
 };
+
+/** O menu aberto sem nada marcado: os itens aparecem apagados, com este motivo */
+const SEM_CONTAS = "Selecione as contas.";
 
 export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, motivoRenegociar, onEditar, onEmitirNfe, motivoNfe }: {
   lista: Lista; onConcluido: () => void;
@@ -102,6 +105,7 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
     el.scrollIntoView?.({ block: "nearest" });
   }, [emCima]);
   const n = lista.contas.length;
+  const semMarcadas = n ? null : SEM_CONTAS;
   return (
     <div ref={caixa} className="relative">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
@@ -111,9 +115,10 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
       </button>
       {aberto && (
         <div role="menu" ref={encaixar} className={cn("absolute max-lg:scroll-mb-20 scroll-mb-2 w-72 max-w-[calc(100vw-2rem)] bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", emCima ? "top-full mt-1 left-0" : "bottom-full mb-2 right-0")} data-menu-lote>
+          <ContextoItemSimples.Provider value>
           {ACOES_DA_LISTA[lista.tipo].map((a) => {
             const Icone = ICONE[a];
-            const apagada = motivoAcaoApagada(lista, a);
+            const apagada = semMarcadas ?? motivoAcaoApagada(lista, a);
             return (
               <Fragment key={a}>
                 {/* Os que só o Frivo tem ficam no fim, depois dos do Conta Azul */}
@@ -123,26 +128,24 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
                 {/* O "Editar" do Conta Azul, o penúltimo (antes do Excluir, que no Frivo é Cancelar). Com 1 conta marcada,
                     abre o Editar dela (empilhado por cima do detalhe); com mais, a edição em lote (só o preenchido muda) */}
                 {a === "conta" && onEditar && (
-                  <button type="button" role="menuitem" data-acao-lote="editar"
-                    onClick={() => { setAberto(false); if (n === 1) onEditar(lista.contas[0].id); else setEditando(true); }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap text-ink hover:bg-surface-alt">
-                    <Pencil className="w-3.5 h-3.5 shrink-0" /> Editar
-                  </button>
+                  <ItemMenu id="editar" dados={{ "data-acao-lote": "editar" }} icone={Pencil} desabilitado={!!semMarcadas} motivo={semMarcadas}
+                    onClick={() => { setAberto(false); if (n === 1) onEditar(lista.contas[0].id); else setEditando(true); }}>Editar</ItemMenu>
                 )}
                 {a === "cobranca" && onRenegociar && (
-                  <ItemMenu id="renegociar" dados={{ "data-acao-lote": "renegociar" }} icone={Handshake} desabilitado={!!motivoRenegociar} motivo={motivoRenegociar}
+                  <ItemMenu id="renegociar" dados={{ "data-acao-lote": "renegociar" }} icone={Handshake} desabilitado={!!(semMarcadas ?? motivoRenegociar)} motivo={semMarcadas ?? motivoRenegociar}
                     onClick={() => { setAberto(false); onRenegociar(); }}>Renegociar</ItemMenu>
                 )}
               </Fragment>
             );
           })}
           {onEmitirNfe && (
-            <ItemMenu id="nfe" dados={{ "data-abrir-nfe-lote": "" }} icone={FileText} desabilitado={!!motivoNfe} motivo={motivoNfe} onClick={() => { setAberto(false); onEmitirNfe(); }}>Emitir NF-e</ItemMenu>
+            <ItemMenu id="nfe" dados={{ "data-abrir-nfe-lote": "" }} icone={FileText} desabilitado={!!(semMarcadas ?? motivoNfe)} motivo={semMarcadas ?? motivoNfe} onClick={() => { setAberto(false); onEmitirNfe(); }}>Emitir NF-e</ItemMenu>
           )}
+          </ContextoItemSimples.Provider>
         </div>
       )}
       <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`} folha>
-        {editando && <EditarEmLote tipo={lista.tipo} contas={lista.contas} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
+        {editando && <EditarEmLote partes={[{ tipo: lista.tipo, contas: lista.contas }]} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
       </Modal>
       {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
           botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}

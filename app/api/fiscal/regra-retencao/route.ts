@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -23,9 +24,14 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
-  const v = validarRegra(await req.json().catch(() => ({})));
+  const envio = await lerEnvioDaRota(req);
+  const v = validarRegra(envio.corpo ?? {});
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
-  const regraRetencao = JSON.parse(JSON.stringify(v.regra));
+  const atual = await prisma.configuracao.findUnique({ where: { empresaId }, select: { regraRetencao: true } });
+  const { dados: regra, recusa } = conferirConfig(envio, v.regra, lerRegra(atual?.regraRetencao), { csrf: "PIS, COFINS e CSLL", irrf: "IRRF", aliquotas: "Alíquotas" },
+    (b) => { const r = validarRegra(b); return r.ok ? r.regra : null; });
+  if (recusa) return recusa;
+  const regraRetencao = JSON.parse(JSON.stringify(regra));
   await prisma.configuracao.upsert({ where: { empresaId }, update: { regraRetencao }, create: { empresaId, regraRetencao } });
-  return NextResponse.json({ regra: v.regra });
+  return NextResponse.json({ regra });
 }

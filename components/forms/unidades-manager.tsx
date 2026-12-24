@@ -2,12 +2,15 @@
 
 import { aVista } from "@/components/ui/a-vista";
 import { fraseDoErro } from "@/lib/forms/erros";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useCallback, useRef } from "react";
 
 import { enderecoDoCep } from "@/lib/cep";
+import { avisoDaSituacao } from "@/lib/clientes/consulta-cnpj";
+import { CampoNumero } from "@/components/ui/campo-numero";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
@@ -34,8 +37,9 @@ import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderec
 import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -125,6 +129,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // PMOC PR C (C3): o local cujos laudos da qualidade do ar estão abertos
   const [laudosDe, setLaudosDe] = useState<string | null>(laudos?.abrir && unidadesIniciais.some((u) => u.id === laudos.abrir) ? laudos.abrir : null);
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
+  const [buscaLocal, setBuscaLocal] = useState("");
   useEffect(() => { onLocais?.(unidades); }, [unidades, onLocais]);
   const [inativas, setInativas] = useState<Unidade[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
@@ -187,16 +192,17 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     setErro("");
   }
 
+  const doLocal = (u: UnidadeComLocal): UnidadeFormData => ({
+    cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
+    nome: u.nome, principal: u.principal,
+    logradouro: u.logradouro ?? "", numero: u.numero ?? "",
+    complemento: u.complemento ?? "", bairro: u.bairro ?? "",
+    cidade: u.cidade ?? "", estado: u.estado ?? "", cep: u.cep ?? "",
+    latitude: u.latitude, longitude: u.longitude,
+    telefone: u.telefone ?? "", observacoes: u.observacoes ?? "", exigePedido: (u as { exigePedido?: string | null }).exigePedido ?? "",
+  });
   function abrirEditar(u: UnidadeComLocal) {
-    setForm({
-      cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
-      nome: u.nome, principal: u.principal,
-      logradouro: u.logradouro ?? "", numero: u.numero ?? "",
-      complemento: u.complemento ?? "", bairro: u.bairro ?? "",
-      cidade: u.cidade ?? "", estado: u.estado ?? "", cep: u.cep ?? "",
-      latitude: u.latitude, longitude: u.longitude,
-      telefone: u.telefone ?? "", observacoes: u.observacoes ?? "", exigePedido: (u as { exigePedido?: string | null }).exigePedido ?? "",
-    });
+    setForm(doLocal(u));
     // o CNPJ que o local já tem não é consultado de novo ao abrir (só se mudar, ou pelo botão)
     cnpjConsultado.current = (u.cnpj ?? "").replace(/\D/g, "");
     setEditando(u.id);
@@ -208,6 +214,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // Locais (07/12): a consulta do CNPJ preenche razão social, fantasia e o endereço vazio; o nome dado fica
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
   const cnpjConsultado = useRef("");
+  /** CNPJ do local baixado, inapto ou suspenso na Receita (com os dígitos a que o aviso se refere) */
+  const [situacaoCnpj, setSituacaoCnpj] = useState<{ digitos: string; aviso: string } | null>(null);
   async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
     if (!cnpjValido(digitos)) { setErro("CNPJ inválido. Confira o campo."); return; }
     cnpjConsultado.current = digitos;
@@ -216,6 +224,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       const res = await fetch(`/api/cnpj/${digitos}`);
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
+      const aviso = avisoDaSituacao(d);
+      setSituacaoCnpj(aviso ? { digitos, aviso } : null);
       setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
     } catch { setErro("Falha na consulta do CNPJ. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
@@ -283,10 +293,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         const antes = unidades.find((u) => u.id === editando);
         const junto = !!antes && !!enderecoCliente && perguntarAtualizarEnderecoPrincipal(antes, form, enderecoCliente)
           && await confirmar({ ...PERGUNTA_ENDERECO_PRINCIPAL });
-        const res = await fetch(`/api/unidades/${editando}`, {
-          method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
-        });
+        const res = await gravarConferindoMudanca(`/api/unidades/${editando}`, { ...payload, ...(junto && { atualizarEnderecoCliente: true }), ...(antes && { antes: { ...doLocal(antes), clienteId } }) });
         if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
@@ -328,8 +335,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     if (!a.principal && b.principal) return 1;
     return comparaNatural(a.nome, b.nome);
   });
+  const vistas = ordenadas.filter((u) => u.id === editando || localCombina(u, buscaLocal));
   // Cliente com dezenas de locais: a lista sai em lotes, e o local aberto na edição ou recém-salvo sempre aparece
-  const lotes = useLotes(ordenadas.length, "", { garantir: Math.max(...[editando, salvo].map((id) => ordenadas.findIndex((u) => u.id === id))) });
+  const lotes = useLotes(vistas.length, buscaLocal.trim(), { garantir: Math.max(...[editando, salvo].map((id) => vistas.findIndex((u) => u.id === id))) });
 
   function renderFormInline() {
     return (
@@ -360,11 +368,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                 <Search className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Consultar</span>
               </Button>
             </div>
+            {situacaoCnpj && situacaoCnpj.digitos === form.cnpj.replace(/\D/g, "") && <p role="status" className="mt-1 text-xs font-medium text-atencao-texto" data-situacao-cnpj>{situacaoCnpj.aviso}</p>}
           </FormField>
           <FormField label="Contato responsável" dica="Um dos contatos do cliente, cadastrados no quadro Contatos da ficha.">
             <Select value={form.contatoResponsavelId} onChange={(e) => updateField("contatoResponsavelId", e.target.value)}
               aria-label="Contato responsável pelo local" data-local-contato>
               <option value="">Nenhum</option>
+              {form.contatoResponsavelId && !contatos.some((c) => c.id === form.contatoResponsavelId) && <option value={form.contatoResponsavelId}>Contato inativo</option>}
               {contatos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </Select>
           </FormField>
@@ -389,9 +399,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
-          <FormField label="Número">
-            <Input value={form.numero} onChange={(e) => updateField("numero", e.target.value)} />
-          </FormField>
+          <CampoNumero valor={form.numero} onValor={(v) => updateField("numero", v)} />
           <FormField label="Complemento">
             <Input value={form.complemento} onChange={(e) => updateField("complemento", e.target.value)} />
           </FormField>
@@ -453,9 +461,16 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       )}
 
       {/* Leva H: lista enxuta — nome, selo Principal e o endereço numa linha; as ações ao lado (sem sanfona) */}
-      {ordenadas.length > 0 && (
+      {ordenadas.length > LOCAIS_SEM_BUSCA && (
+        <div className="flex items-center gap-3">
+          <Input value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder="Pesquisar nome, endereço, CEP ou CNPJ" aria-label="Pesquisar local" autoComplete="off" className="flex-1" data-busca-locais />
+          <span className="text-sm text-ink-muted tabular-nums shrink-0" data-conta-locais>{buscaLocal.trim() ? `${vistas.length} de ${ordenadas.length}` : `${ordenadas.length} locais`}</span>
+        </div>
+      )}
+      {ordenadas.length > 0 && vistas.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
+      {vistas.length > 0 && (
         <ul className="rounded-lg border border-surface-border divide-y divide-surface-border bg-white" data-lista-enderecos>
-          {ordenadas.slice(0, lotes.mostrados).map((u) => {
+          {vistas.slice(0, lotes.mostrados).map((u) => {
             if (editando === u.id) return <li key={u.id} className="p-2">{renderFormInline()}</li>;
             const linha = enderecoEmUmaLinha(u);
             const dist = calcDistancia(u);
@@ -472,10 +487,11 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                     {dist && <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-muted"><Navigation className="w-3 h-3" aria-hidden /> {dist}</span>}
                   </p>
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
-                  {(local.cnpj || responsavel) && (
+                  {(local.cnpj || responsavel || (local.contatoResponsavelId && contatos.length > 0)) && (
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5 sm:pl-6" data-local-detalhe>
                       {local.cnpj && <span data-local-cnpj-linha>CNPJ {local.cnpj}{local.razaoSocial ? ` · ${local.razaoSocial}` : ""}</span>}
                       {responsavel && <span className="inline-flex items-center gap-1" data-local-responsavel><UserRound className="w-3 h-3" aria-hidden /> {responsavel.nome}</span>}
+                      {!responsavel && local.contatoResponsavelId && contatos.length > 0 && <span className="text-atencao-texto" data-responsavel-inativo>Contato responsável inativo</span>}
                     </p>
                   )}
                   {linha && (

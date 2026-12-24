@@ -139,3 +139,10 @@ export function rotuloEquipamentoCoberto(e: EquipamentoNomeavel & { numeroSerie?
   const serie = limpo(e.numeroSerie);
   return [nomeDoEquipamento(e), serie ? `(série ${serie})` : "", e.unidade?.nome ? `— ${e.unidade.nome}` : ""].filter(Boolean).join(" ");
 }
+
+/**
+ * O rótulo curto das telas do escritório: o nome cadastrado ou a marca com o modelo. Sem nenhum dos três (o cadastro que
+ * começou só pelo tipo), o tipo, para a linha nunca ficar em branco.
+ */
+export const nomeOuFabricante = (e: EquipamentoNomeavel): string =>
+  limpo(e.nome) || [limpo(e.marca), limpo(e.modelo)].filter(Boolean).join(" ") || nomeDoEquipamento(e);

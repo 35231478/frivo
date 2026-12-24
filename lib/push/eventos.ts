@@ -528,7 +528,7 @@ const STATUS_DA_SITUACAO: Record<SituacaoDespesa, string> = { ENVIADA: "PENDENTE
 
 /**
  * Despesa de campo (lib/execucao/despesas: lançar, aprovar, recusar). ENVIADA → o escritório que aprova
- * (Financeiro › Fluxo de caixa), menos o autor; APROVADA/RECUSADA → o autor. Relê a despesa: se a situação
+ * (lib/despesas-campo/acesso), menos o autor; APROVADA/RECUSADA → o autor. Relê a despesa: se a situação
  * não é mais a do aviso (a aprovação foi desfeita, outra decisão veio antes), não avisa.
  */
 export async function notificarDespesa(e: EventoDespesa) {

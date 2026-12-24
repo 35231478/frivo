@@ -50,8 +50,8 @@ describe("dois jeitos de filtrar, um por módulo", () => {
   it("cada jeito tem um componente só: o nome do botão é escrito em um lugar", () => {
     const escreve = (texto: RegExp) => ["app", "components"].flatMap(arquivos).filter((f) => texto.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))).sort();
     expect(escreve(/\/>\s*Filtrar\s*[{<]/)).toEqual(["components/listagem/gaveta-filtros.tsx"]);
-    // A janela "Buscar lançamento" da conciliação e a DRE não são listas: o botão delas só mostra as opções que já estão na tela
-    expect(escreve(/>\s*Mais filtros\s*[{<]/)).toEqual(["components/financeiro/conciliacao/buscar-lancamento.tsx", "components/financeiro/dre-view.tsx", "components/listagem/mais-filtros.tsx"]);
+    // A janela "Buscar lançamento" da conciliação, a DRE e os relatórios no celular não são listas: o botão delas só mostra as opções que já estão na tela
+    expect(escreve(/>\s*Mais filtros\s*[{<]/)).toEqual(["components/financeiro/conciliacao/buscar-lancamento.tsx", "components/financeiro/dre-view.tsx", "components/listagem/mais-filtros.tsx", "components/relatorios/mais-filtros-celular.tsx"]);
   });
 
   it("Mais filtros abre o menu com os nomes: nada de painel, de rascunho nem de Aplicar filtros", () => {

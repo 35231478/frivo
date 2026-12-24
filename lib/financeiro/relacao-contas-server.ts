@@ -39,6 +39,7 @@ import type { NomesDasPilulas } from "@/lib/financeiro/pilulas-parcelas";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { contaDeFatura } from "@/lib/financeiro-status";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
@@ -95,7 +96,7 @@ function classificacao(c: Classificacao & { categoria?: string | null }, cx: Con
 }
 
 /** De quem é e quanto vale a parcela: o que a Relação e a Posição de contas têm em comum */
-type ValorReceber = Pick<ContaReceberRel, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos">;
+type ValorReceber = Pick<ContaReceberRel, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos"> & { medicaoId?: string | null; lancamento?: { medicaoId?: string | null } | null };
 type ValorPagar = Pick<ContaPagarRel, "id" | "status" | "valorPago" | "saldoRestante" | "dataVencimento" | "pagamentos"> & Parameters<typeof fornecedorDaConta>[0];
 function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
@@ -104,7 +105,7 @@ function valorReceber(c: ValorReceber) {
   return {
     lado: "receber" as const, nome: nomeDoCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0,
-    ...(tarifa && { tarifa }), ...(c.status === "PREVISTO" && { previsto: true }),
+    ...(tarifa && { tarifa }), ...(c.status === "PREVISTO" && !contaDeFatura(c) && { previsto: true }),
   };
 }
 
@@ -192,7 +193,7 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
     where: { ...BASE_RECEBER(empresaId), ...condicao },
     select: {
       id: true, status: true, valor: true, valorRecebido: true, valorPerda: true, dataVencimento: true, clienteId: true,
-      cliente: SELECT_RECEBER.cliente, recebimentos: SELECT_RECEBER.recebimentos,
+      cliente: SELECT_RECEBER.cliente, recebimentos: SELECT_RECEBER.recebimentos, medicaoId: true, lancamento: { select: { medicaoId: true } },
     },
   })).map(valorReceber);
   const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.contaPagar.findMany({

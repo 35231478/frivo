@@ -49,5 +49,8 @@ export const CAMPOS_DO_CLIENTE: Record<string, CampoDoCadastro> = {
   emailReceberOs: sim("E-mail de OS"),
 };
 
-export const CAMPOS_DO_FORNECEDOR: Record<string, CampoDoCadastro> = { ...COMUNS, ...FISCAIS, razaoSocial: { rotulo: "Razão social" } };
+export const CAMPOS_DO_FORNECEDOR: Record<string, CampoDoCadastro> = { ...COMUNS, ...FISCAIS, razaoSocial: { rotulo: "Razão social" },
+  // A tela manda as duas listas inteiras: sem conferir, quem salva por último apaga o contato que a outra pessoa incluiu
+  contatos: { rotulo: "Contatos", tipo: "conjunto", texto: (v) => (Array.isArray(v) ? v.map((c) => (c as { nome: string }).nome).join(", ") : null) },
+  marcadorIds: { rotulo: "Marcadores", tipo: "conjunto", texto: (v) => (Array.isArray(v) && v.length ? `${v.length} no cadastro` : null) } };
 delete CAMPOS_DO_FORNECEDOR.nomeFantasia;

@@ -10,9 +10,10 @@ import {
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { useMaisFiltrosCelular } from "@/components/relatorios/mais-filtros-celular";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { Dica } from "@/components/ui/dica";
-import { VerMaisLote, useLotes } from "@/components/ui/em-lotes";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ImpostosNotasViewProps {
@@ -22,6 +23,8 @@ export interface ImpostosNotasViewProps {
   clientes: { id: string; nome: string }[];
   cliente: { id: string; nome: string } | null;
   linhas: LinhaImpostos[];
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
   total: TotaisImpostos;
 }
 
@@ -40,15 +43,16 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
   const canceladas = p.situacao === "canceladas";
   const selectCls = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const t = p.total;
-  // A linha do total soma todas as notas, também as que ainda não aparecem
-  const lotes = useLotes(p.linhas.length, `${p.filtro ?? ""}|${p.situacao}|${p.cliente?.id ?? ""}|${p.periodo.rotulo}`, { tamanho: 100 });
 
+  const mais = useMaisFiltrosCelular(Number(!!p.filtro) + Number(canceladas) + Number(!!p.cliente));
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
       <CabecalhoRelatorio id="impostos-notas" titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
+        {mais.botao}
+        <div {...mais.campos}>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           ISS
           <select value={p.filtro ?? ""} onChange={(e) => navegar({ iss: e.target.value || null })} data-filtro-iss
@@ -72,6 +76,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
             {p.clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </label>
+        </div>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefImpostosNotas(params, f)} /></div>
       </div>
 
@@ -107,7 +112,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {p.linhas.slice(0, lotes.mostrados).map((l) => (
+                {p.linhas.map((l) => (
                   <tr key={l.id} className="hover:bg-surface-alt/40" data-nota-impostos={l.id}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <Link href={`/financeiro/notas-fiscais?q=${encodeURIComponent(l.numero ?? "")}&periodo=todos`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-nota>
@@ -141,7 +146,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
               </tbody>
             </table>
           </div>
-          <VerMaisLote {...lotes} className="px-3 py-2 border-t border-surface-border" />
+          {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="notas" />}
         </div>
       )}
     </div>

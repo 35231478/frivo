@@ -23,3 +23,9 @@ export function recebeAvisoDoLocal(c: ContatoDoAviso, tipo: TipoComunicacao | `$
   if (tipo === "FINANCEIRO" || alvo === "CLIENTE") return false;
   return !!alvo.unidadeId && (c.locais ?? []).includes(alvo.unidadeId);
 }
+
+/**
+ * O filtro do banco para o que é do cliente inteiro (cobrança, obra, medição): fora o Usuário de local, mesmo quando ele é
+ * o contato principal ou está marcado no Financeiro. A mesma regra de `recebeAvisoDoLocal` com o alvo "CLIENTE".
+ */
+export const CONTATO_DO_CLIENTE_INTEIRO = { OR: [{ papelPortal: null }, { papelPortal: { not: "LOCAL" } }] };

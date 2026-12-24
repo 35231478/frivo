@@ -452,3 +452,37 @@ Toques de cada tarefa e comparação com o Conta Azul: `docs/app-gestor/um-dia-d
 | Tabela aberta em janeiro | DRE | abre no mês de hoje | corrigido |
 
 Prints em 390: `docs/prints/app-gestor-celular/60-` a `66-`.
+
+## Corrigido na nona rodada (o encarregado, 390 e 360): acesso do perfil Supervisor
+
+| Problema | Onde aparecia | Correção | Resultado |
+|---|---|---|---|
+| Reabrir OS concluída não existia para o Supervisor | OS, Mais opções | permissão "Reabrir OS" no perfil padrão | corrigido |
+| Despesa de campo sem quem aprovasse na equipe | sino, Despesas de campo, OS | permissão nova "Aprovar despesas de campo", desligada em todo perfil pronto, também no Supervisor (o dono liga em Perfis de acesso); quem aprova só por ela não aprova a própria | corrigido |
+| PIX, banco, PIS, CTPS e filiação na resposta da API | ficha do colaborador | corrigido no #1770, que atende também o Supervisor | corrigido no #1770 |
+| Volta "Relatórios" caía em "sem permissão" | Giro ABC e Movimentações do estoque | leva à lista de relatórios que o perfil abre | corrigido |
+| Exportar para o Excel respondia "sem permissão" | Colaboradores, Mais ações | some para quem não vê CPF, RG e documentos | corrigido |
+| Lista de categorias vazia ao aprovar | Despesas de campo | some para quem não vê o financeiro | corrigido |
+
+Prints em 390: `docs/prints/app-gestor-celular/67-` e `68-`.
+
+Conferido como Supervisor em 390: 124 telas, 1.087 cliques e 490 links, sem nenhuma resposta "sem permissão" depois das duas
+últimas correções. Pela API, 1.972 leituras sem CPF, RG nem documento de colaborador, e com a correção do #1770 também sem PIX e conta bancária.
+
+## Corrigido na nona rodada (o encarregado, 390 e 360): o dia na rua
+
+Toques e segundos de cada tarefa: `docs/app-gestor/um-dia-do-encarregado.md`.
+
+| Problema | Onde aparecia | Correção | Resultado |
+|---|---|---|---|
+| Urgência com 11 toques | ⊕ do topo | OS urgente abre a nova OS já com a prioridade | corrigido, 9 toques |
+| Remarcar sem dizer por quê | Editar a OS | Motivo da mudança, opcional, vai para o histórico | corrigido |
+| Acompanhar parava na lista de atividades | OS em andamento | abre a visita em andamento | corrigido |
+| Solicitar compra só no fim da aba Movimentações | OS | também em Mais opções | corrigido |
+| Cliente ausente sem registro | OS, confirmação do cliente | Cliente ausente, com observação | corrigido |
+| Sem o horário de cada pessoa | Atividades do dia | aba Equipe | corrigido |
+| Linha da atividade sem quem executa | Atividades do dia | nome na linha | corrigido |
+| Campo da pesquisa atrás do relógio | lupa do topo | abaixo da barra | corrigido |
+| Itens de menu e botões da OS com menos de 44 px | OS | 44 px abaixo de 1024 px | corrigido |
+
+Prints em 390: `docs/prints/app-gestor-celular/69-` a `72-`.

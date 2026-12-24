@@ -52,7 +52,7 @@ export function EditorModeloEncargos({ item, copiaDe, aberto, onFechar, onSalvo 
     setSalvando(true);
     const r = await salvarCadastro("modelos-encargos", item?.id ?? null, {
       nome: nome.trim(), regime, padrao, itens: validos.map((i) => ({ nome: i.nome.trim(), percentual: i.percentual })),
-    });
+    }, item);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);

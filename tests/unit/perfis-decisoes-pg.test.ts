@@ -25,6 +25,8 @@ const banco = bancoDeTeste("teste_perfis_decisoes");
 const QUEM = {
   admin: { id: "uAdm", role: "ADMIN", permissoes: permissoesTotais() },
   supervisor: { id: "uSup", role: "OPERADOR", permissoes: PRESETS.SUPERVISOR },
+  /** Um supervisor de empresa antiga: o perfil gravado antes de "Reabrir OS" entrar no Supervisor pronto */
+  supervisorAntigo: { id: "uSan", role: "OPERADOR", permissoes: { ...PRESETS.SUPERVISOR, ordens: { ...PRESETS.SUPERVISOR.ordens, reabrir: false } } },
   financeiro: { id: "uFin", role: "OPERADOR", permissoes: PRESETS.FINANCEIRO },
   tecnico: { id: "uTec", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1" },
   /** Login com o perfil Técnico, sem colaborador ligado */
@@ -44,7 +46,9 @@ describe("as marcas dos perfis prontos", () => {
     expect(Object.entries(PRESETS).filter(([, p]) => ocultaDadosPessoais(p)).map(([k]) => k)).toEqual(["SUPERVISOR"]);
     expect(veDadosPessoais(PRESETS.SUPERVISOR)).toBe(false);
     expect(veDadosPessoais({ equipes: { gerenciar: true, ocultarDadosPessoais: true } } as any, "ADMIN")).toBe(true);
-    expect(PRESETS.SUPERVISOR.ordens.reabrir).not.toBe(true);
+    // Decisão de 24/12: o Supervisor reabre a OS concluída; o Técnico, não
+    expect(PRESETS.SUPERVISOR.ordens.reabrir).toBe(true);
+    expect(PRESETS.TECNICO.ordens.reabrir).not.toBe(true);
   });
   it("não existe rota que apague OS nem contrato: 'excluir' é cancelar", () => {
     const raiz = path.resolve(__dirname, "../..");
@@ -144,18 +148,36 @@ describe.skipIf(!URL_PG)("decisões dos perfis prontos (PostgreSQL real)", () =>
       cancelar: () => chamar("ordens/[id]", "DELETE", { id: os }, { motivo: "Cancelada por engano" }),
       atividade: () => chamar("ordens/[id]/atividades", "POST", { id: os }, { titulo: "Retorno", tipoOsId: "tp1", tecnicoIds: ["t2"] }),
     };
-    como("supervisor");
+    como("supervisorAntigo");
     for (const [nome, ir] of Object.entries(caminhos)) {
       const r = await ir();
       expect([nome, r.status, r.json.erro]).toEqual([nome, 403, MSG_CONCLUIDA_PEDE_REABRIR]);
     }
     const { cancelarOs } = await import("@/lib/acoes-massa/regras");
-    const ctx = (q: "supervisor" | "admin") => ({ empresaId: "e1", usuarioId: QUEM[q].id, usuarioNome: q, permissoes: QUEM[q].permissoes, role: QUEM[q].role, motivo: "Lote" }) as any;
-    expect(await cancelarOs(os, ctx("supervisor"))).toMatchObject({ ok: false, motivo: MSG_CONCLUIDA_PEDE_REABRIR });
+    const ctx = (q: "supervisor" | "supervisorAntigo" | "admin") => ({ empresaId: "e1", usuarioId: QUEM[q].id, usuarioNome: q, permissoes: QUEM[q].permissoes, role: QUEM[q].role, motivo: "Lote" }) as any;
+    expect(await cancelarOs(os, ctx("supervisorAntigo"))).toMatchObject({ ok: false, motivo: MSG_CONCLUIDA_PEDE_REABRIR });
     expect(await situacao(os)).toBe("CONCLUIDA");
     // Os campos da OS concluída continuam editáveis (a trava é da situação)
     expect((await chamar("ordens/[id]", "PUT", { id: os }, { descricao: "Descrição corrigida depois" })).status).toBe(200);
     expect(await situacao(os)).toBe("CONCLUIDA");
-    expect(await cancelarOs(os, ctx("admin"))).toMatchObject({ ok: true });
+    // Decisão de 24/12: o Supervisor pronto tem "Reabrir OS" e passa, como o administrador
+    expect(await cancelarOs(os, ctx("supervisor"))).toMatchObject({ ok: true });
+    const outra = await novaOs({ status: "CONCLUIDA" });
+    expect(await cancelarOs(outra.os, ctx("admin"))).toMatchObject({ ok: true });
+  });
+
+  it("24/12: o SQL opcional liga 'Reabrir OS' só no Supervisor que edita OS e não tem a chave; rodar de novo não muda nada", async () => {
+    const perfis = [
+      { id: "pS1", tipo: "SUPERVISOR", permissoes: { ordens: { visualizar: true, editar: true } }, depois: true },
+      { id: "pS2", tipo: "SUPERVISOR", permissoes: { ordens: { visualizar: true, editar: true, reabrir: false } }, depois: false },
+      { id: "pS3", tipo: "SUPERVISOR", permissoes: { ordens: { visualizar: true } }, depois: undefined },
+      { id: "pS4", tipo: "PERSONALIZADO", permissoes: { ordens: { visualizar: true, editar: true } }, depois: undefined },
+    ];
+    for (const { depois: _, ...p } of perfis) await prisma.perfilAcesso.create({ data: { ...p, empresaId: "e1", nome: p.id } });
+    const sql = readFileSync(path.resolve(__dirname, "../../docs/sql-opcional/perfis-supervisor-reabrir-os.sql"), "utf8").replace(/^--.*$/gm, "");
+    for (let vez = 0; vez < 2; vez++) {
+      await prisma.$transaction(sql.split(";").map((c) => c.trim()).filter((c) => c && !/^(BEGIN|COMMIT)$/.test(c)).map((c) => prisma.$executeRawUnsafe(c)));
+      for (const p of perfis) expect([p.id, (await prisma.perfilAcesso.findUnique({ where: { id: p.id } })).permissoes.ordens.reabrir]).toEqual([p.id, p.depois]);
+    }
   });
 });

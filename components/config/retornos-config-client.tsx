@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
   const diasNum = dias.trim() === "" ? Number.NaN : Number(dias);
   const textoGravar = mensagem.trim() === MENSAGEM_RETORNO_PADRAO ? null : mensagem;
   const lido = configRetornoSchema.safeParse({ avisoDias: diasNum, mensagem: textoGravar });
+  const gravar = useGravarConfig("/api/configuracoes/retornos", lido.data);
   const previa = montarMensagemRetorno(mensagem.trim() || MENSAGEM_RETORNO_PADRAO, EXEMPLO);
 
   const inserir = (marca: string) => { setGaveta(false); cursor.inserir(marca, campo, (_, texto) => { setMensagem(texto); setErro(null); }); };
@@ -56,7 +58,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
     if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo."); return; }
     setSalvando(true); setErro(null);
     try {
-      const r = await fetch("/api/configuracoes/retornos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
+      const r = await gravar(lido.data);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDias(String(j.avisoDias));

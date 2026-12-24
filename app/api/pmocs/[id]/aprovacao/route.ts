@@ -7,7 +7,9 @@ import { mesesDoRelatorio, tituloCompetencia } from "@/lib/pmoc-relatorio-mensal
 import { listaDeMudancas, type ConteudoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
 import { MSG_MES_APROVACAO, MSG_PLANO_PUBLICADO, MSG_SEM_APROVACAO, MSG_SO_RT, mesAprovavel, textoDaAprovacao } from "@/lib/pmoc-aprovacao-mes";
 import { alteracaoDepoisDaAprovacao, conteudoDosMeses } from "@/lib/pmoc-aprovacao-server";
+import { devolucoesDosPlanos } from "@/lib/pmoc-mesa-rt-server";
 import { carregarDocumento, registrarHistorico } from "@/lib/pmoc-documento-server";
+import { rtsDosPlanos, SELECT_RT_DO_PLANO } from "@/lib/pmoc-troca-rt-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,12 +27,12 @@ async function contexto(id: string) {
   const u = guard.session.user!;
   const plano = await prisma.pmoc.findFirst({
     where: { id, empresaId: u.empresaId },
-    select: { id: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, responsavelTecnicoId: true,
-      responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
+    select: { id: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, ...SELECT_RT_DO_PLANO },
   });
   if (!plano) return { resposta: NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 }) } as const;
-  const souRt = !!u.tecnicoId && u.tecnicoId === plano.responsavelTecnicoId;
-  return { resposta: null, u, plano, souRt } as const;
+  // Troca de RT: cada mês é do RT que valia nele
+  const rts = (await rtsDosPlanos([plano])).get(plano.id)!;
+  return { resposta: null, u, plano, rts } as const;
 }
 
 /** O registro dos meses como está agora (uma leitura do plano para todos) */
@@ -47,9 +49,16 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const hoje = hojeISO();
   const aprovacoes = await prisma.pmocAprovacaoMes.findMany({ where: { pmocId: c.plano.id, ativo: true }, orderBy: { mes: "desc" } });
   const agora = await conteudoAtual(c.plano.id, c.u.empresaId, aprovacoes.filter((a) => a.conteudo).map((a) => a.mes));
+  const devolucoes = [...((await devolucoesDosPlanos([c.plano.id])).get(c.plano.id) ?? [])].filter(([mes]) => !aprovacoes.some((a) => a.mes === mes)).map(([mes, d]) => ({ mes, ...d }));
+  const meses = mesesDoRelatorio(vigencia(c.plano), hoje);
+  const meus = meses.filter((m) => c.rts.podeAprovar(c.u.tecnicoId, m));
   return NextResponse.json({
-    souRt: c.souRt,
-    aprovaveis: mesesDoRelatorio(vigencia(c.plano), hoje).filter((m) => mesAprovavel(m, vigencia(c.plano), hoje)),
+    souRt: meus.length > 0,
+    // Só quando o RT não responde por todos os meses (houve troca)
+    ...(meus.length && meus.length < meses.length ? { meus } : {}),
+    // Mesa do RT: o mês devolvido (o motivo) ou reenviado, enquanto não é aprovado
+    ...(devolucoes.length ? { devolucoes } : {}),
+    aprovaveis: meses.filter((m) => mesAprovavel(m, vigencia(c.plano), hoje)),
     aprovacoes: await Promise.all(aprovacoes.map(async (a) => ({
       mes: a.mes, texto: textoDaAprovacao(a), aprovadoEm: a.aprovadoEm.toISOString(), alterado: await alteracaoDepoisDaAprovacao(a, agora.get(a.mes)),
     }))),
@@ -61,20 +70,23 @@ async function mesDoPedido(req: NextRequest): Promise<unknown> {
   return corpo && typeof corpo === "object" ? (corpo as { mes?: unknown }).mes : undefined;
 }
 
+type Contexto = Extract<Awaited<ReturnType<typeof contexto>>, { resposta: null }>;
+/** Sem um mês que se entenda, vale o RT de agora (e a conferência do mês recusa em seguida) */
+const podeNoMes = (c: Contexto, mes: unknown) => c.rts.podeAprovar(c.u.tecnicoId, typeof mes === "string" && /^\d{4}-\d{2}$/.test(mes) ? mes : hojeISO().slice(0, 7));
+
 export async function POST(req: NextRequest, { params }: Params) {
   const c = await contexto((await params).id);
   if (c.resposta) return c.resposta;
-  if (!c.souRt) return NextResponse.json({ erro: MSG_SO_RT }, { status: 403 });
-  if (c.plano.status !== "PUBLICADO" || !c.plano.ativo) return NextResponse.json({ erro: MSG_PLANO_PUBLICADO }, { status: 400 });
   const mes = await mesDoPedido(req);
+  if (!podeNoMes(c, mes)) return NextResponse.json({ erro: MSG_SO_RT }, { status: 403 });
+  if (c.plano.status !== "PUBLICADO" || !c.plano.ativo) return NextResponse.json({ erro: MSG_PLANO_PUBLICADO }, { status: 400 });
   if (!mesAprovavel(mes, vigencia(c.plano), hojeISO())) return NextResponse.json({ erro: MSG_MES_APROVACAO }, { status: 400 });
-  const rt = c.plano.responsavelTecnico;
-  const rtNome = (c.plano.rtNome ?? "").trim() || rt?.nome || "Responsável técnico";
-  const rtRegistro = registroCompletoRt({ crea: c.plano.rtCrea ?? rt?.crea, registroUf: rt?.registroUf, rnp: rt?.rnp }) || null;
+  const rt = c.rts.quemAprova(c.u.tecnicoId!, mes);
+  const rtNome = rt.nome || "Responsável técnico", rtRegistro = registroCompletoRt(rt) || null;
   const conteudo = (await conteudoAtual(c.plano.id, c.u.empresaId, [mes])).get(mes);
   const anterior = await prisma.pmocAprovacaoMes.findUnique({ where: { pmocId_mes: { pmocId: c.plano.id, mes } } });
   const alterado = anterior?.ativo ? await alteracaoDepoisDaAprovacao(anterior, conteudo) : null;
-  const dados = { conteudo: conteudo ? (conteudo as unknown as Prisma.InputJsonValue) : Prisma.DbNull, rtTecnicoId: c.plano.responsavelTecnicoId, rtNome, rtRegistro, aprovadoPorId: c.u.id, aprovadoEm: new Date(), ativo: true, desfeitoEm: null };
+  const dados = { conteudo: conteudo ? (conteudo as unknown as Prisma.InputJsonValue) : Prisma.DbNull, rtTecnicoId: c.u.tecnicoId, rtNome, rtRegistro, aprovadoPorId: c.u.id, aprovadoEm: new Date(), ativo: true, desfeitoEm: null };
   const a = await prisma.$transaction(async (tx) => {
     const r = await tx.pmocAprovacaoMes.upsert({
       where: { pmocId_mes: { pmocId: c.plano.id, mes } },
@@ -91,8 +103,8 @@ export async function POST(req: NextRequest, { params }: Params) {
 export async function DELETE(req: NextRequest, { params }: Params) {
   const c = await contexto((await params).id);
   if (c.resposta) return c.resposta;
-  if (!c.souRt) return NextResponse.json({ erro: MSG_SO_RT }, { status: 403 });
   const mes = await mesDoPedido(req);
+  if (!podeNoMes(c, mes)) return NextResponse.json({ erro: MSG_SO_RT }, { status: 403 });
   if (typeof mes !== "string") return NextResponse.json({ erro: MSG_SEM_APROVACAO }, { status: 400 });
   const ok = await prisma.$transaction(async (tx) => {
     const r = await tx.pmocAprovacaoMes.updateMany({ where: { pmocId: c.plano.id, mes, ativo: true }, data: { ativo: false, desfeitoEm: new Date() } });

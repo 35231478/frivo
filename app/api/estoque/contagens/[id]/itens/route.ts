@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { registrarContagemSchema } from "@/lib/estoque/contagem";
+import { comHoraAcertada, registrarContagemSchema } from "@/lib/estoque/contagem";
 import { buscarParaIncluir, registrarContagem } from "@/lib/estoque/contagem-server";
 import { respostaDeErro, respostaDeValidacao, sessaoDaContagem } from "@/lib/estoque/contagem-api";
 
@@ -20,5 +20,5 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const p = registrarContagemSchema.safeParse(await req.json().catch(() => null));
   if (!p.success) return respostaDeValidacao(p.error);
-  try { return NextResponse.json({ gravados: await registrarContagem(s.ator, id, p.data.itens) }); } catch (e) { return respostaDeErro(e); }
+  try { return NextResponse.json({ gravados: await registrarContagem(s.ator, id, comHoraAcertada(p.data.itens, p.data.agora)) }); } catch (e) { return respostaDeErro(e); }
 }
