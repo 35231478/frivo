@@ -61,7 +61,7 @@ const STATUS_VEICULO = [
 ];
 const TIPOS_DOC_VEICULO = [
   { v: "CRLV", l: "CRLV (licenciamento)" }, { v: "SEGURO", l: "Seguro" }, { v: "IPVA", l: "IPVA" },
-  { v: "CNH_MOTORISTA", l: "CNH do Motorista" }, { v: "OUTRO", l: "Outro" },
+  { v: "CNH_MOTORISTA", l: "CNH do Motorista" }, { v: "OUTRO", l: "Multa ou outro" },
 ];
 const TIPOS_MANUT = [
   { v: "PREVENTIVA", l: "Preventiva" }, { v: "CORRETIVA", l: "Corretiva" }, { v: "REVISAO", l: "Revisão" },
@@ -327,7 +327,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       {TIPOS_DOC_VEICULO.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
                     </Select>
                   </FormField>
-                  <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder="Ex: CRLV 2026" /></FormField>
+                  <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder={doc.tipo === "OUTRO" ? "Ex: Multa, rastreador, tag" : "Ex: CRLV 2026"} /></FormField>
                   {despesa && (
                     <FormField label="Início da validade" dica="A despesa entra na DRE neste mês. Sem a data, entra no mês do vencimento.">
                       <InputData value={doc.dataInicioValidade ?? ""} onChange={(v) => updDoc(i, "dataInicioValidade", v || null)} />
