@@ -23,7 +23,7 @@ import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
   type AvisoCliente, type AvisoClienteRetrato, type AvisosTela, type EventoAviso, type StatusAviso,
 } from "@/lib/tecnico/aviso-cliente";
-import { chegadasAbertas } from "@/lib/os/em-curso-server";
+import { chegadasAbertas, fimDaVisitaNaoConcluida } from "@/lib/os/em-curso-server";
 import { travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
@@ -108,15 +108,18 @@ export async function avisosDeHojePorAtividade(atividadeIds: string[], agora: Da
   const porAtividade = new Map<string, AvisosTela>();
   if (!atividadeIds.length) return porAtividade;
   const dia = diaCivilDeChave(chaveDiaBR(agora))!;
-  const [linhas, abertas] = await Promise.all([
+  const [linhas, abertas, encerradas] = await Promise.all([
     prisma.atividadeAviso.findMany({
       where: { atividadeId: { in: atividadeIds }, dia }, select: { atividadeId: true, evento: true, registradoEm: true, avisoStatus: true },
     }),
     chegadasAbertas({ id: { in: atividadeIds } }, agora),
+    fimDaVisitaNaoConcluida(atividadeIds),
   ]);
   for (const [id, c] of abertas) porAtividade.set(id, { CHEGOU: { em: c.em.toISOString(), status: c.status as StatusAviso } });
   for (const l of linhas) {
     if (!(EVENTOS_AVISO as readonly string[]).includes(l.evento)) continue;
+    // O da visita encerrada sem concluir não vale no retorno
+    if (l.registradoEm <= (encerradas.get(l.atividadeId) ?? 0)) continue;
     const avisos = porAtividade.get(l.atividadeId) ?? {};
     avisos[l.evento as EventoAviso] = { em: l.registradoEm.toISOString(), status: l.avisoStatus as StatusAviso };
     porAtividade.set(l.atividadeId, avisos);
@@ -171,8 +174,16 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   const { count } = await prisma.atividadeAviso.createMany({
     data: [{ empresaId, atividadeId: atividade.id, evento: d.evento, dia, registradoEm, usuarioId: ctx.usuarioId }], skipDuplicates: true,
   });
-  if (!count) {
-    const ja = await prisma.atividadeAviso.findUnique({ where: chave, select: { registradoEm: true, avisoStatus: true } });
+  const ja = count ? null : await prisma.atividadeAviso.findUnique({ where: chave, select: { registradoEm: true, avisoStatus: true } });
+  // 23/12 (retorno no mesmo dia): o registro é da visita encerrada sem concluir. O toque de agora toma o lugar dele e
+  // segue como uma chegada nova (começa a atividade e avisa o cliente); a chegada anterior fica no histórico da OS
+  const encerrada = ja && (await fimDaVisitaNaoConcluida([atividade.id])).get(atividade.id);
+  const tomouOLugar = !!ja && !!encerrada && ja.registradoEm <= encerrada && registradoEm > encerrada
+    && (await prisma.atividadeAviso.updateMany({
+      where: { atividadeId: atividade.id, evento: d.evento, dia, registradoEm: ja.registradoEm },
+      data: { registradoEm, usuarioId: ctx.usuarioId, avisoStatus: "PENDENTE", avisoDetalhe: null, avisoPara: null, avisoEm: null, avisoCienteEm: null, avisoCientePorId: null },
+    })).count > 0;
+  if (!count && !tomouOLugar) {
     return ok({ evento: d.evento, em: (ja?.registradoEm ?? registradoEm).toISOString(), status: (ja?.avisoStatus ?? "PENDENTE") as StatusAviso, jaEstava: true, aviso: null });
   }
 

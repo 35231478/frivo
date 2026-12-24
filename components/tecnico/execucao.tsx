@@ -167,7 +167,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
-  const { retrato, tela, fila, aEnviar, registrar, carregando, semSinal, baixar, atualizar } = useAtividade(atividadeId);
+  const { retrato, tela, passou, fila, aEnviar, registrar, carregando, semSinal, baixar, atualizar } = useAtividade(atividadeId);
   // 23/12: de volta à lista, o que o colega fez nesta OS enquanto o técnico estava no equipamento
   useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
@@ -199,13 +199,13 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
   if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
-    return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
+    return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
     daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={!!fotos} />;
-  return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
+  return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} camera={camera} incluir={incluir} fim={fim} />;
 }
 
 /** T1 (19): a OS ainda carregando (ou fora do aparelho) também tem a barra fina, com o voltar para o Meu dia */
@@ -218,8 +218,9 @@ function Voltar() {
  * rodapé, que muda conforme o momento (lib/tecnico/acao-os). `previa`: aberta antes do "Cheguei" de hoje — dá para
  * ler tudo, mas a execução só libera com o "Cheguei" (o botão principal).
  */
-function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa = false, depoisDeChegar }: {
+function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou, previa = false, depoisDeChegar }: {
   r: RetratoAtividade; x: ExecucaoTela; fila: OperacaoFila[]; aEnviar: number; registrar: (ops: NovaOperacao[]) => Promise<void>; camera?: boolean; incluir?: string | null; fim?: boolean;
+  /** Passada para outro técnico: só consulta (o que já foi gravado sobe do mesmo jeito) */ passou: boolean;
   previa?: boolean; /** Veio do QR/link de equipamento antes de chegar: depois do "Cheguei", abre nele */ depoisDeChegar?: { e?: string | null; inc?: string | null };
 }) {
   // COM-2B: o valor de cada equipamento feito e completo (só o dele; a conta veio do servidor no retrato)
@@ -230,7 +231,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
   // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
-  const so = x.bloqueada || previa || !usuario.podeGravar;
+  const so = x.bloqueada || passou || previa || !usuario.podeGravar;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -307,7 +308,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const proximo = so ? null : proximoEquipamento(x, null);
   const acao = acaoPrincipalDaOs({
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
-    encerrada: x.bloqueada, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
+    encerrada: x.bloqueada || passou, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
@@ -329,7 +330,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // G12 (teste de campo de 19/12): a concluída diz no topo que está concluída, a hora e o resumo (com o "Reabrir");
   // a faixa "só leitura" da concluída sai (o bloco já diz). Fica a da concluída por outra pessoa com gravação recusada
   const concluida = !previa && x.atividade.status === "CONCLUIDA";
-  const faixaCalculada = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  const faixaCalculada = faixaDaOs({ passou, previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
   const faixa = concluida && faixaCalculada === "somente-leitura" && !(concluidaPorOutro && origem.recusadas) ? null : faixaCalculada;
   // P-07 (g2-37): o Concluir (botão principal ou menu ⋯) abre UMA folha, "Antes de concluir", com tudo o que falta
   // (equipamentos, fotos e materiais) e um atalho em cada item; sem nada faltando, o Concluir de sempre (ModalConcluir)
@@ -405,9 +406,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
+                        {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
+                        {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
                         {com && (
                           <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao} className="anim-comissao inline-flex gap-x-1.5">
