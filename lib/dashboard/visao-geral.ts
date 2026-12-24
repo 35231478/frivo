@@ -6,6 +6,7 @@
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { hrefRelacaoVendas } from "@/lib/financeiro/vendas-detalhe";
+import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 
 /** As três partes de A receber e de A pagar, como no Conta Azul */
@@ -75,6 +76,17 @@ export function textoVariacao(atual: number, anterior: number): string | null {
  */
 export const HREF_ATIVIDADES_ATRASADAS = "/atividades?atrasadas=1&sort=agendamento&dir=asc";
 export const HREF_SOLICITACOES = URL_SOLICITACOES;
+/** O que precisa de ação ainda hoje: cada endereço é o da lista que conta pela mesma regra */
+export const HREF_NAO_INICIADAS = "/atividades?passouHorario=1&sort=agendamento&dir=asc";
+export const HREF_PARADAS = urlPendenciaAtividade("impedimento");
+export const HREF_PRAZO_HOJE = "/ordens?prazo=hoje&periodo=todos";
+
+/** Por que pararam: "Falta de peça/material", ou "Falta de peça/material: 2 · Sem acesso: 1" (o mais comum primeiro) */
+export function textoMotivos(motivos: readonly { motivo: string; quantidade: number }[]): string {
+  if (motivos.length === 1) return motivos[0].motivo;
+  const [a, b, ...resto] = [...motivos].sort((x, y) => y.quantidade - x.quantidade).map((m) => `${m.motivo}: ${m.quantidade}`);
+  return [a, b, ...(resto.length ? [`mais ${resto.length}`] : [])].filter(Boolean).join(" · ");
+}
 
 /** "Maior atraso: 12 dias" (o dia de referência mais antigo entre as atrasadas) */
 export const textoMaiorAtraso = (dias: number) => `Maior atraso: ${dias} ${dias === 1 ? "dia" : "dias"}`;

@@ -220,7 +220,7 @@ describe("consultas do dashboard", () => {
     const dados = await carregarBlocos(["atencao", "receber-pagar"], ctx());
     erro.mockRestore();
     expect(dados["receber-pagar"]).toEqual({ erro: true });
-    expect(dados.atencao).toEqual({ atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } });
+    expect(dados.atencao).toMatchObject({ atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 }, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] } });
   });
 
   it("Precisa da sua atenção: as atrasadas pelo where da lista de Atividades, o maior atraso e as solicitações por origem", async () => {
