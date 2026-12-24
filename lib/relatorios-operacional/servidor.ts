@@ -26,6 +26,7 @@ import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio 
 import { listaDeDespesas, type LinhaDespesaRelatorio } from "./despesas-server";
 import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
+import { tiposPorNome } from "./tipos-mesmo-nome-server";
 import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
 import { listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
 import { listaDePrazos } from "./prazos-server";
@@ -95,21 +96,21 @@ export async function painelAtividades(ctx: ContextoRelatorio): Promise<PainelAt
     lerListaInteira((j) => prisma.atividadeOs.findMany({ where: onde("concluidas"), select: { concluidaEm: true }, orderBy: { id: "asc" }, ...j }), 20_000),
     avaliadasDaTela(ctx),
   ]);
+  const nomes = await tiposPorNome(ctx.empresaId);
   const cartoes = {} as Record<CartaoAtividades, number>;
   const tipos = new Map<string | null, number>();
   CARTOES_ATIVIDADES.forEach((c, i) => {
     cartoes[c] = 0;
     for (const { tipoOsId, _count: { _all: n } } of contagens[i]) {
       cartoes[c] += n;
-      if (c !== "pendentes") tipos.set(tipoOsId, (tipos.get(tipoOsId) ?? 0) + n);
+      const tipo = tipoOsId && nomes.chaveDe(tipoOsId);
+      if (c !== "pendentes") tipos.set(tipo, (tipos.get(tipo) ?? 0) + n);
     }
   });
-  const nomes = await prisma.tipoOs.findMany({ where: { empresaId: ctx.empresaId, id: { in: [...tipos.keys()].filter((t): t is string => !!t) } }, select: { id: true, nome: true } });
-  const nomeDe = new Map(nomes.map((t) => [t.id, t.nome]));
   return {
     cartoes,
     concluidas: serie(ctx, concluidas.flatMap((a) => (a.concluidaEm ? [chaveDiaBR(a.concluidaEm)] : [])), (is) => is.length),
-    porTipo: [...tipos].map(([id, quantas]) => ({ id: id ?? SEM_TIPO, nome: id ? nomeDe.get(id) ?? "Tipo excluído" : "Sem tipo", quantas }))
+    porTipo: [...tipos].map(([id, quantas]) => ({ id: id ?? SEM_TIPO, nome: id ? nomes.nomeDe(id) ?? "Tipo excluído" : "Sem tipo", quantas }))
       .sort((a, b) => b.quantas - a.quantas || a.nome.localeCompare(b.nome, "pt-BR")),
     media: serieDaMedia(ctx, avaliadas), mediaGeral: media(avaliadas.map((a) => a.avaliacao)), avaliacoes: avaliadas.length,
   };

@@ -10,6 +10,7 @@ import type { Prisma } from "@prisma/client";
 import type { ParamsUrl } from "@/lib/listagem";
 import { whereColaborador } from "./atividades";
 import { COM_LOCAL, lerFiltros, SEM_LOCAL, SEM_TIPO, type FiltrosRelatorio } from "./abas";
+import { idsDoTipo } from "./tipos-mesmo-nome";
 
 export interface UsuarioRelatorio extends QuemVe { empresaId: string; tecnicoId?: string | null }
 
@@ -53,8 +54,8 @@ export function whereOs(ctx: ContextoRelatorio): Prisma.OrdemServicoWhereInput {
   };
 }
 
-/** `tipo` = o id do tipo de OS, ou SEM_TIPO */
-export const whereTipo = (tipo: string | null): Prisma.AtividadeOsWhereInput => (!tipo ? {} : { tipoOsId: tipo === SEM_TIPO ? null : tipo });
+/** `tipo` = o id do tipo de OS (ou os ids juntos, com o mesmo nome), ou SEM_TIPO */
+export const whereTipo = (tipo: string | null): Prisma.AtividadeOsWhereInput => (!tipo ? {} : { tipoOsId: tipo === SEM_TIPO ? null : { in: idsDoTipo(tipo) } });
 
 /* ───────── a OS ───────── */
 
@@ -66,7 +67,8 @@ const VIVA = { status: { not: "CANCELADA" } } satisfies Prisma.AtividadeOsWhereI
 export function whereTipoDaOs(tipo: string | null): Prisma.OrdemServicoWhereInput {
   if (!tipo) return {};
   if (tipo === SEM_TIPO) return { tipoOsId: null, atividades: { none: { ...VIVA, tipoOsId: { not: null } } } };
-  return { OR: [{ tipoOsId: tipo }, { tipoOsId: null, atividades: { some: { ...VIVA, tipoOsId: tipo } } }] };
+  const ids = { in: idsDoTipo(tipo) };
+  return { OR: [{ tipoOsId: ids }, { tipoOsId: null, atividades: { some: { ...VIVA, tipoOsId: ids } } }] };
 }
 
 /** O período em dias civis, para a coluna que guarda só o dia */

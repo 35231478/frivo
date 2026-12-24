@@ -170,7 +170,7 @@ export function lerLista(sp: ParamsUrl): RecorteLista | null {
   const nota = Number(um(sp.nota));
   return {
     lista, em: RE_EM.test(um(sp.em)) ? um(sp.em) : null, nota: Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null,
-    colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 64) || null,
+    colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 300) || null,
     ...Object.fromEntries((["form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
   };
 }
