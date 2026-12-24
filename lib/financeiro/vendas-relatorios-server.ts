@@ -4,6 +4,8 @@
  * somadas de volta (retencoesDoPeriodo, como a Margem). O vendedor: o da fatura, o do orçamento, o do contrato.
  * Sem período na URL, o ano de hoje. Permissão do Contas a receber.
  */
+import { precosDoOrcamento } from "@/lib/financeiro/desconto-itens";
+import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
@@ -262,10 +264,10 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const medicoes = [...new Set(contas.map((c) => c.medicaoId).filter((x): x is string => !!x))];
   const orcamentos = [...new Set(contas.filter((c) => !c.medicaoId).map((c) => c.orcamentoId).filter((x): x is string => !!x))];
   const contratos = [...new Set(contas.filter((c) => !c.medicaoId && !c.orcamentoId).map((c) => c.contratoId).filter((x): x is string => !!x))];
-  const [itensMed, servOrc, prodOrc, itensCt] = await Promise.all([
+  const [itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
     medicoes.length ? db.medicaoItem.findMany({
       where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+      select: { id: true, medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
@@ -283,6 +285,16 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
       select: { contratoId: true, servicoId: true, descricao: true, quantidade: true, valorUnitario: true, servico: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
+    // As despesas entram no total do orçamento: sem elas, o valor delas ia para os outros itens
+    orcamentos.length ? db.orcamentoDespesa.findMany({
+      where: { orcamentoId: { in: orcamentos }, orcamento: { empresaId } }, select: { orcamentoId: true, descricao: true, quantidade: true, valorTotal: true, frete: true },
+      orderBy: [{ ordem: "asc" }, { id: "asc" }],
+    }) : [],
+    orcamentos.length ? db.orcamento.findMany({
+      where: { empresaId, id: { in: orcamentos } },
+      select: { id: true, descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true },
+    }) : [],
+    precosDasFaturas(db, empresaId, medicoes),
   ]);
   const agrupar = <T,>(lista: T[], chave: (x: T) => string) => {
     const m = new Map<string, T[]>();
@@ -293,6 +305,8 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const porOrcServ = agrupar(servOrc, (i) => i.orcamentoId);
   const porOrcProd = agrupar(prodOrc, (i) => i.orcamentoId);
   const porContrato = agrupar(itensCt, (i) => i.contratoId);
+  const porOrcDesp = agrupar(despOrc, (i) => i.orcamentoId);
+  const descontoDoOrc = new Map(descontosOrc.map((o) => [o.id, o]));
   const saida = new Map<string, ItemBruto[]>();
   for (const c of contas) {
     let itens: ItemBruto[] = [];
@@ -301,13 +315,21 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...(produto && id && { produtoId: id }) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
+      const servicos = porOrcServ.get(c.orcamentoId) ?? [], produtos = porOrcProd.get(c.orcamentoId) ?? [];
+      const precos = precosDoOrcamento({ ...descontoDoOrc.get(c.orcamentoId), servicos: servicos.map((i) => Number(i.valorTotal)), produtos: produtos.map((i) => Number(i.valorTotal)) });
+      const doItem = (i: { quantidade: unknown; valorTotal: unknown }) => ({ quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) });
       itens = [
-        ...(porOrcServ.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) })),
-        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal), ...(i.produtoId && { produtoId: i.produtoId }) })),
+        ...servicos.map((i, k): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, ...doItem(i), ...precos.servicos[k] })),
+        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId }) })),
+        // O mesmo nome da linha na fatura (lib/faturamento/fatura.ts)
+        ...(porOrcDesp.get(c.orcamentoId) ?? []).map((i): ItemBruto => {
+          const nome = i.frete ? i.descricao.trim() : `Despesa — ${i.descricao.trim()}`;
+          return { tipo: "servico", chave: chaveDescricao(nome), nome, ...doItem(i) };
+        }),
       ];
     } else if (c.contratoId) {
       itens = (porContrato.get(c.contratoId) ?? []).map((i): ItemBruto => ({
