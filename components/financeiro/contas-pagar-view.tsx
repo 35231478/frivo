@@ -3,7 +3,7 @@
 import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
 import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
 import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
@@ -27,6 +27,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
+import { ImportarComprovantes } from "@/components/financeiro/importar-comprovantes";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
@@ -204,6 +205,9 @@ function ContasPagarCorpo({
   const podeLote = pode("financeiro", "fluxoCaixa");
   // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova despesa), com o módulo Frivo IA
   const comIa = useModulos().tem("frivoIa");
+  // Importar › Comprovantes de pagamento: o PDF do banco com um comprovante por página
+  const arquivoComprovantes = useRef<HTMLInputElement>(null);
+  const [comprovantes, setComprovantes] = useState<File | null>(null);
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
@@ -399,11 +403,12 @@ function ContasPagarCorpo({
             {(podeLote || podeImportarNf) && (
               <MenuAcoes rotulo="Importar" semIcones largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => (
+                {(f) => (
                   <>
                     {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>{ROTULO_IMPORTAR_IA}</ItemMenu>}
                     {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Por planilha manualmente</ItemMenu>}
                     {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
+                    {podeLote && <ItemMenu id="importar-comprovantes" icone={FileText} onClick={() => { f(); arquivoComprovantes.current?.click(); }}>Comprovantes de pagamento (PDF)</ItemMenu>}
                   </>
                 )}
               </MenuAcoes>
@@ -422,6 +427,7 @@ function ContasPagarCorpo({
                   {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>Importar com ajuda da IA</ItemMenu>}
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
+                  {podeLote && <ItemMenu id="importar-comprovantes" icone={FileText} onClick={() => { f(); arquivoComprovantes.current?.click(); }}>Importar comprovantes (PDF)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
                 </>
@@ -430,6 +436,13 @@ function ContasPagarCorpo({
           </div>
         </div>
       </div>
+      {podeLote && (
+        <>
+          <input ref={arquivoComprovantes} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="PDF dos comprovantes" data-arquivo-comprovantes
+            onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ""; if (a) setComprovantes(a); }} />
+          <ImportarComprovantes arquivo={comprovantes} onFechar={() => setComprovantes(null)} />
+        </>
+      )}
       {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar (acima da barra e da faixa da situação, sem misturar) */}
       <div className="print:hidden"><AbasDaTela abas={abas} /></div>
 
