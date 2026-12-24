@@ -1,7 +1,7 @@
 /** Conciliação como no Conta Azul, lote 1 — as regras puras da barra, do Pesquisar lançamento e do Revisar valores */
 import { describe, expect, it } from "vitest";
 import {
-  aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, textoSelecionados, type ItemSelecao,
+  aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, textoQueSeRepete, textoSelecionados, type ItemSelecao,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { baixaRevisada, contaDaRevisao, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
 import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, foraPelaPesquisa, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
@@ -10,6 +10,21 @@ import type { CandidatoFrivo, LinhaBanco } from "@/lib/financeiro/conciliacao";
 const linha = (valor: number, x: Partial<LinhaBanco> = {}): LinhaBanco => ({ id: "i1", dia: "2026-12-05", valor, descricao: "PIX RECEBIDO JOAO", documento: null, ...x });
 const cand = (x: Partial<CandidatoFrivo>): CandidatoFrivo => ({
   chave: "cr:c1", origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: "2026-12-05", valor: 100, descricao: "Serviço", nome: "João", numero: "R-1", href: "", contaBancariaId: "c1", ...x,
+});
+
+describe("a regra que nasce da linha", () => {
+  it("fica com o trecho seguido que se repete, sem número, data nem mês", () => {
+    expect(textoQueSeRepete("TARIFA PACOTE SERVICOS 02/2027")).toBe("TARIFA PACOTE SERVICOS");
+    expect(textoQueSeRepete("DEB 1234 CESTA RELACIONAMENTO FEV")).toBe("CESTA RELACIONAMENTO");
+    expect(textoQueSeRepete("Tarifa, cesta mensal")).toBe("cesta mensal");
+    expect(textoQueSeRepete("0012 34")).toBe("0012 34");
+  });
+  it("leva o que a pessoa já preencheu; a descrição que veio do banco não vai", () => {
+    const l = linha(-49.9, { descricao: "TARIFA PACOTE 02/2027" });
+    const r = { ...rascunhoInicial(l, null), categoriaId: "catT" };
+    expect(regraDaLinha(l, r)).toMatchObject({ nome: "Tarifa pacote", tipo: "DESPESA", descricao: "", categoriaId: "catT", conciliar: true, condicoes: [{ campo: "DESCRICAO", operador: "CONTEM", valor: "TARIFA PACOTE" }] });
+    expect(regraDaLinha(linha(3), { ...r, descricao: "Rendimento" })).toMatchObject({ tipo: "RECEITA", descricao: "Rendimento" });
+  });
 });
 
 describe("barra de seleção", () => {

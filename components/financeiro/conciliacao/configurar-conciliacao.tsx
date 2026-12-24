@@ -317,6 +317,18 @@ export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: b
   );
 }
 
+/**
+ * Criar regra a partir de uma linha do banco (a tarifa que se repete todo mês), sem sair das pendentes: o mesmo
+ * formulário das Automações, já preenchido com a descrição do banco e com o que está no Novo lançamento.
+ */
+export function RegraDaLinha({ inicial, onFechar, onSalva }: { inicial: FormAutomacao | null; onFechar: () => void; onSalva: () => void }) {
+  return (
+    <Modal aberto={!!inicial} onFechar={onFechar} titulo="Criar regra para este lançamento" telaCheia>
+      {inicial && <div data-regra-da-linha><FormularioAutomacao escopo="extrato" inicial={inicial} onVoltar={onFechar} onSalva={async () => onSalva()} /></div>}
+    </Modal>
+  );
+}
+
 function FormularioAutomacao({ escopo, inicial, onVoltar, onSalva }: { escopo: EscopoRegras; inicial: FormAutomacao; onVoltar: () => void; onSalva: () => Promise<void> }) {
   const t = ESCOPOS[escopo];
   const podeConc = usePermissoes().pode("financeiro", t.acao);
