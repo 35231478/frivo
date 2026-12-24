@@ -174,6 +174,29 @@ describe.skipIf(!URL_PG)("Certificado do banco — rotas e painel (PostgreSQL re
     await prisma.integracaoInter.update({ where: { empresaId: "e1" }, data: { ativo: true } });
   });
 
+  it("painel: o certificado do Itaú também avisa; com os dois bancos, vale o que vence primeiro", async () => {
+    const { criptografar } = await import("@/lib/crypto");
+    const inter = (data: object) => prisma.integracaoInter.update({ where: { empresaId: "e1" }, data });
+    const itau = (data: object) => prisma.integracaoBancaria.update({ where: { empresaId_banco: { empresaId: "e1", banco: "ITAU" } }, data });
+    const { certificado } = await prisma.integracaoInter.findUnique({ where: { empresaId: "e1" } });
+    await prisma.integracaoBancaria.create({ data: { empresaId: "e1", banco: "ITAU", ativo: true, certificado: criptografar(gerar(new Date("2026-12-03T18:00:00Z"), "b").cert) } });
+    // Só o Itaú ligado
+    await inter({ ativo: false });
+    expect(await painelDias()).toBe(18);
+    // Os dois ligados: o Inter vence antes
+    await inter({ ativo: true, certificado: criptografar(gerar(new Date("2026-11-20T18:00:00Z"), "a").cert) });
+    expect(await painelDias()).toBe(5);
+    await itau({ certificado: criptografar(gerar(new Date("2026-11-13T18:00:00Z"), "b").cert) });
+    expect(await painelDias()).toBe(-2);
+    // Itaú desligado ou com o certificado ilegível: não avisa e não derruba o painel
+    await itau({ ativo: false });
+    expect(await painelDias()).toBe(5);
+    await itau({ ativo: true, certificado: "ilegível" });
+    expect(await painelDias()).toBe(5);
+    await prisma.integracaoBancaria.deleteMany({ where: { empresaId: "e1" } });
+    await inter({ certificado });
+  });
+
   it("emissão: certificado vencido recusa com a causa e o caminho, sem chamar o banco", async () => {
     const c = await chamar("contas-receber", "POST", {}, { clienteId: "c1", descricao: "Manutenção", valor: 700, dataVencimento: "2026-11-20" });
     expect(c.status).toBe(201);
