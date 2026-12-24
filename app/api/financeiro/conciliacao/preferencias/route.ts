@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -16,9 +17,13 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
-  const parsed = schema.safeParse(await req.json().catch(() => ({})));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = schema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await preferenciasDaEmpresa(g.session.user!.empresaId),
+    {}, (v) => schema.safeParse(v).data);
+  if (recusa) return recusa;
   const u = g.session.user!;
-  await salvarPreferencias(u.empresaId, u.id ?? null, parsed.data);
-  return NextResponse.json(parsed.data);
+  await salvarPreferencias(u.empresaId, u.id ?? null, dados);
+  return NextResponse.json(dados);
 }

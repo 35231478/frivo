@@ -328,7 +328,7 @@ describe("andamento da proposta", () => {
 describe("sino: respostas do cliente", () => {
   const ALERTAS = {
     prazosVencidos: 0, etapasVencendoHoje: 0, pedidosPendentes: 0, atendimentosAtraso: 0, chamadosPortal: 0, checklistPendente: 0,
-    checklistsComAlertas: 0, documentosVencendo: 0, veiculosManutencao: 0, revisaoChegando: 0, boletosPagos: 0, orcamentosRespondidos: 3, total: 3,
+    checklistsComAlertas: 0, documentosVencendo: 0, veiculosManutencao: 0, revisoesVeiculo: 0, boletosPagos: 0, orcamentosRespondidos: 3, total: 3,
   };
   const abrirSino = async (permissoes: any) => {
     const { Header } = await import("@/components/layout/header");

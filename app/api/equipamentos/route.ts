@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   if (!fotosValidadas.ok) return NextResponse.json({ erro: fotosValidadas.erro }, { status: 400 });
   const equipamento = await criarComArquivo(fotosValidadas.guardados, () => prisma.equipamento.create({
     data: {
-      ...resto,
+      ...resto, marca: resto.marca?.trim() ?? "", modelo: resto.modelo?.trim() ?? "",
       ...externa,
       ...(ligacao.ligadaAId !== undefined && { ligadaAId: ligacao.ligadaAId }),
       fotos: fotosValidadas.fotos,

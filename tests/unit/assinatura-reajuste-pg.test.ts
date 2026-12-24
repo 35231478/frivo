@@ -14,6 +14,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { MSG_CORREIO_SEM_RESPOSTA } from "@/lib/email-provedor";
 
 const nb = (t: string) => t.replace(/R\$ /g, "R$\u00a0");
 const URL_PG = process.env.PG_TESTE_URL;
@@ -149,6 +150,8 @@ describe.skipIf(!URL_PG)("reajuste de preço da assinatura (PostgreSQL real)", (
     let agora = quando("2028-03-01"); // 31 dias antes: ainda não
     expect(await rj.reajustesDoDia(agora, enviar)).toMatchObject({ reajustesAvisados: 0 });
     agora = quando("2028-03-02");
+    // O correio fora do ar não gasta o aviso: sai na rodada seguinte
+    expect(await rj.reajustesDoDia(agora, async () => ({ ok: false, erro: MSG_CORREIO_SEM_RESPOSTA }))).toMatchObject({ reajustesAvisados: 0 });
     expect(await rj.reajustesDoDia(agora, enviar)).toMatchObject({ reajustesAvisados: 1, reajustesAplicados: 0, falhasReajuste: 0 });
     expect(await Promise.all([rj.reajustesDoDia(agora, enviar), rj.reajustesDoDia(agora, enviar)])).toMatchObject([
       { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 }, { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 },

@@ -92,7 +92,7 @@ describe("Novo orçamento salvo abre o orçamento criado", () => {
   });
 });
 
-async function montarEquipamento({ voltar, pelaLista = false }: { voltar?: string; pelaLista?: boolean } = {}) {
+async function montarEquipamento({ voltar, pelaLista = false, soTipo = false }: { voltar?: string; pelaLista?: boolean; soTipo?: boolean } = {}) {
   const [{ EquipamentoForm }, { PermissoesProvider }] = await Promise.all([import("@/components/forms/equipamento-form"), import("@/components/providers/permissoes-provider")]);
   caixa = document.createElement("div");
   // Aberto pela lista, o "Novo equipamento" vem no lugar dela (PaginaFixaNoLugarDaLista)
@@ -105,7 +105,7 @@ async function montarEquipamento({ voltar, pelaLista = false }: { voltar?: strin
   await esperar();
   await act(async () => { $("[data-cadastro-novo] [role=combobox]")!.click(); });
   await act(async () => { $$("[role=option]").find((o) => o.textContent?.includes("Split Hi-Wall"))!.click(); });
-  for (const [rotulo, valor] of [["Marca", "Marca Fictícia"], ["Modelo", "MF-12"]]) {
+  for (const [rotulo, valor] of soTipo ? [] : [["Marca", "Marca Fictícia"], ["Modelo", "MF-12"]]) {
     const campo = $(`input[aria-label="${rotulo}"]`)!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, valor);
@@ -132,6 +132,12 @@ describe("Novo equipamento salvo abre a ficha do equipamento criado", () => {
     expect([nav.push, nav.replace, nav.refresh]).toEqual([[], [], 0]);
     // enquanto a ficha carrega, o botão continua salvando: um 2º clique não duplica
     expect(cadastrar().hasAttribute("disabled")).toBe(true);
+  });
+
+  it("só com o tipo e o local, sem marca nem modelo: cadastra (a etiqueta pode esperar a visita)", async () => {
+    await montarEquipamento({ soTipo: true });
+    expect(equipamentosCriados).toBe(1);
+    expect(foiPara.assign).toEqual(["/equipamentos/eq1"]);
   });
 
   it("aberto pela lista: também abre a ficha do criado (não cai na lista)", async () => {

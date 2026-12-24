@@ -1,3 +1,4 @@
+import { CONTATO_DO_CLIENTE_INTEIRO } from "@/lib/portal/avisos-local";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
@@ -66,19 +67,28 @@ export async function validarDestinatario(
 
 /**
  * Destinatário sugerido para o orçamento novo quando a tela não mandou: a unidade da OS de origem
- * (se as OS vinculadas forem de uma unidade só) e o contato principal ativo do cliente.
+ * (se as OS vinculadas forem de uma unidade só) e o contato A/C: o responsável por essa unidade; sem ele, o contato
+ * principal ativo do cliente. Quem só tem acesso a outros locais não é sugerido.
  */
-export async function destinatarioSugerido(empresaId: string, clienteId: string, ordensIds: readonly string[]) {
-  const [ordens, contato] = await Promise.all([
-    ordensIds.length
+export async function destinatarioSugerido(empresaId: string, clienteId: string, ordensIds: readonly string[], unidadeEscolhida?: string | null) {
+  const ordens = await (ordensIds.length
       ? prisma.ordemServico.findMany({ where: { id: { in: [...ordensIds] }, empresaId, clienteId }, select: { unidadeId: true } })
-      : Promise.resolve([]),
-    prisma.contatoCliente.findFirst({
-      where: { empresaId, clienteId, ativo: true },
-      orderBy: [{ principal: "desc" }, { criadoEm: "asc" }],
-      select: { id: true },
-    }),
-  ]);
+      : Promise.resolve([]));
   const unidades = [...new Set(ordens.map((o) => o.unidadeId).filter((x): x is string => !!x))];
-  return { unidadeId: unidades.length === 1 ? unidades[0] : null, contatoClienteId: contato?.id ?? null };
+  const unidadeId = unidades.length === 1 ? unidades[0] : null;
+  const doLocal = unidadeEscolhida || unidadeId;
+  const responsavel = doLocal
+    ? (await prisma.unidade.findFirst({ where: { id: doLocal, empresaId, clienteId }, select: { contatoResponsavel: { select: { id: true, ativo: true } } } }))?.contatoResponsavel
+    : null;
+  if (responsavel?.ativo) return { unidadeId, contatoClienteId: responsavel.id };
+  const contato = await prisma.contatoCliente.findFirst({
+    where: {
+      empresaId, clienteId, ativo: true,
+      // Sem local definido, todos os contatos seguem valendo
+      ...(doLocal && { OR: [...CONTATO_DO_CLIENTE_INTEIRO.OR, { locaisPortal: { some: { unidadeId: doLocal } } }] }),
+    },
+    orderBy: [{ principal: "desc" }, { criadoEm: "asc" }],
+    select: { id: true },
+  });
+  return { unidadeId, contatoClienteId: contato?.id ?? null };
 }

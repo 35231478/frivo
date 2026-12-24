@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
@@ -29,9 +30,13 @@ export async function PUT(req: NextRequest) {
   // FR 13: com a Frota desligada, nem quem gerencia Configurações cria ou muda modelo/config do checklist
   const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
   if (semFrota) return semFrota;
-  const parsed = corpo.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = corpo.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
-  const c = parsed.data;
+  const { dados, recusa } = conferirConfig(envio, parsed.data, await carregarConfigDiario(guard.session.user!.empresaId),
+    { dias: "Dias da semana", templateId: "Modelo", tecnicos: "Colaboradores" }, (v) => corpo.safeParse(v).data);
+  if (recusa) return recusa;
+  const c = dados;
   try {
     const salva = await salvarConfigDiario(guard.session.user!.empresaId, { ...c, dias: diasValidos(c.dias), tecnicos: [...new Set(c.tecnicos)] });
     return NextResponse.json(salva);

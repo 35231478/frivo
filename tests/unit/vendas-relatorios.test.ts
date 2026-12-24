@@ -92,4 +92,16 @@ describe("Relação de vendas e itens vendidos (regras puras, vendas-detalhe.ts)
     expect([s.outroTipo, s.semItens, s.vendido]).toEqual([33.33, { vendas: 1, valor: 7 }, 117]);
     expect(Math.round((s.total.valor + s.outroTipo + s.semItens.valor) * 100)).toBe(11700);
   });
+
+  it("itens: o serviço de um orçamento cobrado em três contas soma 1, e não 0,99", async () => {
+    const { itensVendidos } = await import("@/lib/financeiro/vendas-detalhe");
+    const contas = ["k1", "k2", "k3"], servico = { tipo: "servico" as const, chave: "s1", nome: "Instalação", valorTotal: 300 };
+    const vs: Venda[] = contas.map((contaId, i) => ({ ...v("a", `2026-0${i + 1}-05`, 100), contaId }));
+    const ano = { de: "2026-01-01", ate: "2026-12-31" };
+    const r = itensVendidos(vs, new Map(contas.map((c) => [c, [{ ...servico, quantidade: 0.333333 }]])), "servico", ano);
+    expect([r.linhas[0].quantidade, r.total.quantidade, r.total.valor]).toEqual([1, 1, 300]);
+    // O material com três casas também não perde o resto
+    const kg = itensVendidos(vs, new Map(contas.map((c) => [c, [{ ...servico, quantidade: 0.125 }]])), "servico", ano);
+    expect(kg.total.quantidade).toBe(0.375);
+  });
 });

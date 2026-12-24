@@ -13,7 +13,7 @@ export const MARGEM_DA_IMPORTACAO_MS = 10 * 60_000;
 export const MSG_IGUAL = "Já está igual no Frivo: nada muda.";
 
 const ROTULOS: Record<string, string> = {
-  nome: "nome", cpfCnpj: "CNPJ/CPF", documento: "CNPJ/CPF", nomeFantasia: "nome fantasia", tipoPessoa: "tipo de pessoa",
+  nome: "nome", cpfCnpj: "CNPJ/CPF", documento: "CNPJ/CPF", nomeFantasia: "nome fantasia", pais: "país", tipoPessoa: "tipo de pessoa",
   inscricaoEstadual: "inscrição estadual", email: "e-mail", telefone: "telefone", celular: "celular", contato: "contato", cep: "CEP",
   endereco: "endereço", numero: "número", complemento: "complemento", bairro: "bairro", cidade: "cidade", estado: "UF",
   segmento: "segmento", origem: "origem", tabelaPrecoId: "tabela de preço", observacoes: "observações", descricao: "descrição",

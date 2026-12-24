@@ -180,6 +180,36 @@ describe("o Emitir NFS-e espera a aprovação (ponto 2)", () => {
   });
 });
 
+// Mês dos enganos (rodada 11): com a nota emitida, "Cancelar fatura" parava e a fatura não tinha como cancelar a nota
+describe("cancelar a nota pela fatura", () => {
+  const nota = (o: Record<string, unknown>) => ({
+    id: "n1", status: "CONCLUIDO", statusLabel: "Emitida", ambiente: "PRODUCAO", codigoLc116: "14.01", codigoTributacao: null, aliquotaIss: 2, issRetido: false,
+    valorServicos: 100, valorDesconto: 0, discriminacao: "x", protocolo: null, numero: "900", codigoVerificacao: null, autorizadaEm: null, motivo: null,
+    criadoEm: "2026-12-08T12:00:00Z", medicao: null, contaReceber: null, emitidaPor: null, itens: [], eventos: [], ...o,
+  });
+  const comNotas = (notas: unknown[]) => vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    chamadas.push(url);
+    const corpo = url.endsWith("/cancelamento") ? { erro: "Resposta de teste" } : { medicaoId: "m1", podeEmitir: true, medicaoCancelada: false, notas, previa: null };
+    return new Response(JSON.stringify(corpo), { status: url.endsWith("/cancelamento") ? 500 : 200, headers: { "Content-Type": "application/json" } });
+  }));
+
+  it("a nota autorizada tem o botão, que abre a mesma janela da central", async () => {
+    comNotas([nota({})]);
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    await montar(createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }));
+    await act(async () => { $("[data-acao=cancelar-nota]")!.click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1);
+    expect(chamadas).toContain("/api/fiscal/notas/n1/cancelamento");
+  });
+
+  it("nota cancelada ou recusada não tem o botão", async () => {
+    comNotas([nota({ status: "CANCELADO" }), nota({ id: "n2", status: "REJEITADO" })]);
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    await montar(createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }));
+    expect($("[data-acao=cancelar-nota]")).toBeNull();
+  });
+});
+
 describe("situação, linha do tempo e o que está dentro", () => {
   it("mostra a situação, os valores, os passos feitos e os links do que a fatura cobra", async () => {
     const { FaturaSituacao, FaturaConteudo } = await import("@/components/faturamento/fatura-situacao");

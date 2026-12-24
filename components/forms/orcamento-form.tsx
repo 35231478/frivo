@@ -1,7 +1,7 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
-import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
+import { comManter } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
@@ -27,6 +27,7 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco } from "@/components/orcamento/totais-bloco";
+import { soDeProdutos } from "@/lib/financeiro/plano-categorias";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
@@ -62,6 +63,8 @@ import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/pre
 import { confirmar, toast } from "@/components/ui/avisos";
 import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
+import type { LocalParaBuscar } from "@/lib/locais/busca";
+import { SeletorLocal } from "@/components/ui/seletor-local";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
@@ -260,7 +263,7 @@ export interface PadroesOrcamentoForm {
 }
 
 interface OpcoesDestinatario {
-  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null; ativo?: boolean }[];
+  unidades: (LocalParaBuscar & { principal: boolean; cidade: string | null; estado: string | null })[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
   /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
   cliente?: { cidade: string | null; estado: string | null; diaFaturamento?: number | null; inadimplente?: boolean; perfilNfe?: PerfilNfe } | null;
@@ -588,7 +591,7 @@ function Formulario({
 
   // "Orçamento E2": a regra de cobrança dos materiais — a do orçamento (edição) ou a da empresa (novo); o servidor
   // decide de novo ao gravar (o navegador não escolhe), aqui é só para a tela mostrar o mesmo que vai ser gravado
-  const regraMateriais = regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais);
+  const regraMateriais = useMemo(() => regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais), [inicial, padroes?.cobrancaMateriais]);
   const pecasDerivadas = useMemo<ItemTabela[]>(() => servicos.flatMap((s) => pecasDosMateriais(s.materiais, regraMateriais).map((p, i) => ({
     id: `peca:${s.id}:${i}`, catalogoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade,
     valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
@@ -651,7 +654,7 @@ function Formulario({
   });
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
-  const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
   // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
   const noContrato = contratoDireto && ehRecorrente && podeCriarContrato && venda.situacao === "APROVADA";
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
@@ -1226,13 +1229,8 @@ function Formulario({
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
                       {/* R5: no orçamento que nasce da OS, a unidade é a da OS e não muda (o servidor também grava a dela) */}
-                      <Select value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} placeholder="Endereço do cliente" data-unidade-orcamento
-                        disabled={!!osOrigem} data-unidade-da-os={osOrigem ? "" : undefined}>
-                        {unidadeId && !destinos.unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade atual</option>}
-                        {destinos.unidades.map((u) => (
-                          <option key={u.id} value={u.id}>{nomeComSituacao(u)}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
-                        ))}
-                      </Select>
+                      <SeletorLocal value={unidadeId} onChange={setUnidadeId} locais={destinos.unidades} vazio="Endereço do cliente" disabled={!!osOrigem}
+                        atributos={{ "data-unidade-orcamento": "", "data-unidade-da-os": osOrigem ? "" : undefined }} />
                     </div>
                     {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>
@@ -1342,6 +1340,7 @@ function Formulario({
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
+          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoProdutos, verCusto, situacao, regraMateriais]}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />

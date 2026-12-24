@@ -136,6 +136,27 @@ export function erroDoFimNovo(fimAtual: string, fimNovo: string): string | null 
   return null;
 }
 
+/** O que a tela manda quando o cliente recusa a renovação: o motivo e o fim da vigência que a pessoa viu */
+export const recusaRenovacaoSchema = z.object({
+  motivo: z.string().trim().min(3, "Informe o motivo da recusa.").max(500, "O motivo vai até 500 caracteres."),
+  fimEsperado: z.string().refine(chaveValida, "Atualize a tela e tente de novo."),
+}).strict();
+export type EntradaRecusaRenovacao = z.infer<typeof recusaRenovacaoSchema>;
+
+/** Como a recusa começa no histórico de situação: diz de qual vigência é, para a renovada depois não herdar */
+export const prefixoDaRecusa = (fim: string) => `Renovação recusada pelo cliente (vigência até ${dataDaChave(fim)}): `;
+export const motivoDaRecusa = (fim: string, motivo: string) => `${prefixoDaRecusa(fim)}${motivo.trim()}`;
+export const ehRecusaDeRenovacao = (motivo: string | null | undefined) => !!motivo?.startsWith("Renovação recusada");
+
+export interface RecusaRegistrada { em: string; motivo: string }
+/** A recusa que vale para a vigência de agora (a mais recente): renovado o contrato, o fim muda e ela fica só no Histórico */
+export function recusaDaVigencia(historico: readonly { motivo: string | null; createdAt: Date | string }[], fim: string): RecusaRegistrada | null {
+  const prefixo = prefixoDaRecusa(fim);
+  const quando = (h: { createdAt: Date | string }) => new Date(h.createdAt).getTime();
+  const h = historico.filter((x) => x.motivo?.startsWith(prefixo)).sort((a, b) => quando(b) - quando(a))[0];
+  return h ? { em: new Date(h.createdAt).toISOString(), motivo: h.motivo!.slice(prefixo.length) } : null;
+}
+
 /** O motivo gravado no histórico de status (a renovação mora lá, como a troca de vendedor) */
 export const motivoDaRenovacao = (fimAnterior: string, fimNovo: string, reajusteTexto?: string | null) =>
   `Renovação: vigência de ${dataDaChave(fimAnterior)} para ${dataDaChave(fimNovo)}${reajusteTexto ? `. ${reajusteTexto}` : ""}`;

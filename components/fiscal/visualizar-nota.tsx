@@ -4,13 +4,15 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
-import { Ban, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, Download, ExternalLink, MoreHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TEXTO_RETIDOS, TEXTO_SEM_RETIDOS, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { StatusPill } from "@/components/ui/status-pill";
 import { RodapeTelaCheia, SairDaTela, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { abreTela } from "@/lib/navegacao/abre-tela";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
@@ -75,15 +77,46 @@ export function TelaNota({ nota }: { nota: DetalheNota }) {
   );
 }
 
+/** Uma ação do rodapé da nota: botão no computador; no celular, a primeira é botão e as outras ficam no Mais ações */
+interface AcaoDoRodape {
+  id: string; rotulo: string; icone: typeof Ban;
+  href?: string; novaAba?: boolean; onClick?: () => void;
+  ocupado?: boolean; gira?: boolean; perigo?: boolean;
+}
+
+function BotaoDaNota({ acao: x, soComputador }: { acao: AcaoDoRodape; soComputador: boolean }) {
+  const classe = cn(x.perigo ? "btn-danger" : "btn-secondary", "items-center gap-1.5 text-sm whitespace-nowrap", soComputador ? "hidden sm:inline-flex" : "inline-flex");
+  const conteudo = <><x.icone className={cn("w-4 h-4", x.gira && "animate-spin")} /> {x.rotulo}</>;
+  if (!x.href) return <button type="button" onClick={x.onClick} disabled={x.ocupado} className={classe} data-gaveta={x.id}>{conteudo}</button>;
+  // O arquivo da nota vem pela API: link comum (o Link do Next tentaria trocar de tela)
+  if (x.href.startsWith("/api/")) return <a href={x.href} target={x.novaAba ? "_blank" : undefined} rel="noreferrer" className={classe} data-gaveta={x.id}>{conteudo}</a>;
+  return <Link prefetch={false} href={x.href} className={classe} data-gaveta={x.id}>{conteudo}</Link>;
+}
+
 function CorpoNota({ n }: { n: DetalheNota }) {
   const tela = useTelaCheia();
   const router = useRouter();
   const voltar = useCallback(() => (tela ? tela.voltar({ salvo: true }) : router.push("/financeiro/notas-fiscais")), [tela, router]);
   const { reconsultar, excluir, ocupado } = useAcoesNota({ aoExcluir: voltar });
-  const { somenteLeitura, pode } = usePermissoes();
+  const { somenteLeitura, pode, permissoes, role } = usePermissoes();
+  // Quem não abre a tela de destino não vê o botão (o mesmo cuidado do LinkSePode)
+  const abre = (href: string) => !permissoes || abreTela(href, { permissoes, role, somenteLeitura });
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
   const t = n.tomador;
   const desc = descricaoLc116(n.codigoLc116);
+  const arquivo = (tipo: "pdf" | "xml") => `/api/fiscal/notas/${n.id}/arquivo?tipo=${tipo}`;
+  const andando = ocupado === n.id;
+  const cancelando = pedidoEmAndamento(n.cancelamentoStatus);
+  const todas: (AcaoDoRodape | false | null | undefined | "")[] = [
+    a.reconsultar && { id: "reconsultar", rotulo: "Reconsultar situação", icone: RefreshCw, onClick: () => reconsultar(n.id), ocupado: andando, gira: andando },
+    a.reemitir && abre(a.reemitir) && { id: "reemitir", rotulo: "Corrigir e reemitir", icone: RotateCcw, href: a.reemitir },
+    a.pdf && { id: "pdf", rotulo: "PDF", icone: Download, href: arquivo("pdf"), novaAba: true },
+    a.xml && { id: "xml", rotulo: "XML", icone: Download, href: arquivo("xml") },
+    a.origem && abre(a.origem) && { id: "origem", rotulo: "Abrir origem", icone: ExternalLink, href: a.origem },
+    a.excluir && { id: "excluir", rotulo: "Excluir", icone: Trash2, onClick: () => excluir(n.id), ocupado: andando, perigo: true },
+    a.cancelar && pode("financeiro", "cancelarNfse") && { id: "cancelar", rotulo: cancelando ? MSG_CANCELAR.ver : MSG_CANCELAR.menu, icone: Ban, onClick: () => abrirCancelamentoNfse(n.id), perigo: !cancelando },
+  ];
+  const acoes = todas.filter((x): x is AcaoDoRodape => !!x);
   return (
     <div className="space-y-4 text-sm" data-gaveta-nota={n.id}>
       <div className="flex flex-wrap items-center gap-2">
@@ -197,15 +230,20 @@ function CorpoNota({ n }: { n: DetalheNota }) {
       <RodapeTelaCheia>
         <div className="flex items-center justify-between gap-2" data-gaveta-acoes>
           <SairDaTela rotulo="Voltar" aoSairFora={voltar} />
-          {/* No celular as ações ficam numa linha só, que rola de lado: o rodapé não toma a tela */}
-          <div className="flex items-center gap-2 min-w-0 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-            {a.reconsultar && <button type="button" onClick={() => reconsultar(n.id)} disabled={ocupado === n.id} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", ocupado === n.id && "animate-spin")} /> Reconsultar situação</button>}
-            {a.reemitir && <LinkSePode semAcesso={null} prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</LinkSePode>}
-            {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
-            {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-            {a.origem && <LinkSePode semAcesso={null} prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</LinkSePode>}
-            {a.excluir && <button type="button" onClick={() => excluir(n.id)} disabled={ocupado === n.id} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
-            {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
+          {/* No celular cabe uma ação ao lado do Voltar: a primeira. As outras vão para o Mais ações */}
+          <div className="flex items-center gap-2 min-w-0">
+            {acoes.map((x, i) => <BotaoDaNota key={x.id} acao={x} soComputador={i > 0} />)}
+            {acoes.length > 1 && (
+              <div className="sm:hidden shrink-0" data-nota-mais-acoes>
+                <MenuAcoes largura="min-w-56" classeGatilho="btn-secondary inline-flex items-center gap-1.5 text-sm whitespace-nowrap"
+                  gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}>
+                  {(fechar) => acoes.slice(1).map((x) => (
+                    <ItemMenu key={x.id} id={x.id} icone={x.icone} href={x.href} novaAba={x.novaAba} perigo={x.perigo} desabilitado={x.ocupado}
+                      onClick={x.onClick ? () => { fechar(); x.onClick?.(); } : fechar}>{x.rotulo}</ItemMenu>
+                  ))}
+                </MenuAcoes>
+              </div>
+            )}
           </div>
         </div>
       </RodapeTelaCheia>

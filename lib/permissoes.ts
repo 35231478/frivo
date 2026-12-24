@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia" | "aprovarDespesas"
   | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
@@ -63,6 +63,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   concluirSemFotos: "Concluir sem as fotos mínimas",
   reabrir: "Reabrir OS",
   garantiaCortesia: "Dar garantia fora do prazo",
+  aprovarDespesas: "Aprovar despesas de campo",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -98,7 +99,8 @@ export const SECOES: SecaoDef[] = [
       // perfil Supervisor novo nasce com ela; o Técnico não.
       // reabrir (REABRIR OS, 19/12): "Reabrir" na OS e na atividade concluídas, com motivo (lib/os/reabrir.ts). O
       // Administrador tem por padrão (o SQL 2027-06-20_ordens_reabrir.sql liga nos perfis Administrador já gravados);
-      // os outros perfis o dono liga na tela.
+      // o Supervisor novo nasce com ela (24/12; nos já gravados, docs/sql-opcional/perfis-supervisor-reabrir-os.sql); os
+      // outros perfis o dono liga na tela.
       // garantiaCortesia (lote 8, decisão do Edione): "Garantia por cortesia" fora do prazo, com motivo
       // (lib/garantia/regras). Administrador e Supervisor por padrão (o SQL 2027-07-04_garantia_cortesia.sql liga nos
       // perfis Administrador e Supervisor já gravados); os outros perfis o dono liga na tela.
@@ -200,7 +202,10 @@ export const SECOES: SecaoDef[] = [
       // ocultarDadosPessoais (restritiva; decisão de 22/12): quem gerencia a equipe sem ver o CPF, o RG e os documentos do
       // colaborador (`veDadosPessoais`). Ligada só no Supervisor pronto; perfil gravado antes não a tem (nenhum UPDATE em
       // perfis) e continua vendo; o administrador vê sempre.
-      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "ocultarDadosPessoais"] },
+      // aprovarDespesas (24/12): ver, aprovar e recusar as despesas de campo sem o resto do financeiro
+      // (lib/despesas-campo/acesso). Do módulo Financeiro. Nenhum perfil pronto nasce com ela, nem o Supervisor: o dono
+      // liga em Perfis de acesso. Quem aprova só por ela não aprova a própria despesa.
+      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "aprovarDespesas", "ocultarDadosPessoais"] },
       { id: "veiculos", label: "Veículos", icone: "Truck", acoes: ["visualizar", "checklist", "gerenciar", "excluir"] },
       // Desempenho (manutenção): ver = painel, ranking e fichas; revisar = decidir "conta / não conta" na
       // lista de penalidades e registrar reclamação; gerenciar = configurar perfis, pesos, faixas, valores,
@@ -496,6 +501,9 @@ export function moduloDaRota(pathname: string): string | null {
   // CHAT-1: Conversas entra com "OS › Visualizar" (a visão por OS) OU "Conversas" (a por pessoa). A página confere
   // sozinha (e manda para /sem-permissao quem não tem nenhuma das duas).
   if (seg === "conversas") return null;
+  // Exceção (24/12): as despesas de campo são de quem vê o financeiro OU de quem as aprova ("Equipes › Aprovar despesas de
+  // campo"). A página confere sozinha (lib/despesas-campo/acesso).
+  if (seg === "financeiro" && segs[1] === "despesas-campo") return null;
   return ROTA_MODULO[seg] ?? null;
 }
 
@@ -580,7 +588,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "garantiaCortesia"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "reabrir", "garantiaCortesia"], // reabrir: decisão de 24/12
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],
@@ -588,7 +596,7 @@ export const PRESETS: Record<string, Permissoes> = {
     retornos: ["visualizar", "gerenciar"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
-    equipes: ["visualizar", "gerenciar", "ocultarDadosPessoais"], // decisão de 22/12: sem CPF, RG nem documentos
+    equipes: ["visualizar", "gerenciar", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],

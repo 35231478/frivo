@@ -257,3 +257,44 @@ describe("o padrão das telas novas: um jeito só de campo, e as buscas acham", 
     }
   });
 });
+
+describe("despesa no cartão (padrão Conta Azul): o vencimento é o da fatura em que a compra cai", () => {
+  const cartao = { id: "vs", nome: "Visa", ativo: true, tipo: "CARTAO_CREDITO", diaFechamento: 20, diaVencimento: 28 };
+  const chave = "GET /api/cadastros/contas-bancarias";
+  const antes = respostas[chave];
+  beforeEach(() => { respostas[chave] = { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true, tipo: "CORRENTE" }, cartao] }; });
+  afterEach(() => { respostas[chave] = antes; });
+  const venc = () => $('[data-campo-nome="dataVencimento"]')!;
+  const enviar = async () => {
+    await digitar($('[data-campo-nome="descricao"] input'), "Bomba");
+    await digitar($('[data-campo-nome="valor"] input'), "1000,00");
+  };
+
+  it("à vista e pago: vence na fatura de dez, a baixa é no dia da compra", async () => {
+    await form("despesa", { contaInicialId: "vs", categoriaInicial: "cat1" });
+    expect(venc().querySelector("input")!.value).toMatch(/28\/12\/2026|2026-12-28/);
+    expect(txt(venc())).toContain("Fatura de dez/2026");
+    await enviar();
+    await clicar($("[data-pago]"));
+    await clicar($("[data-salvar]"));
+    const c = chamadas.find((x) => x.metodo === "POST")!.corpo;
+    expect(JSON.stringify(c)).toContain("2026-12-28");
+    expect(c).toMatchObject({ contaBancariaId: "vs", baixaEm: "2026-12-10" });
+  });
+
+  it("3x: uma parcela em cada fatura; a conta corrente e a receita seguem como antes", async () => {
+    await form("despesa", { contaInicialId: "vs", categoriaInicial: "cat1" });
+    await enviar();
+    await act(async () => { const s = $<HTMLSelectElement>("[data-parcelamento]")!; s.value = "3"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+    await clicar($("[data-salvar]"));
+    const c = JSON.stringify(chamadas.find((x) => x.metodo === "POST")!.corpo);
+    for (const v of ["2026-12-28", "2027-01-28", "2027-02-28"]) expect(c).toContain(v);
+  });
+
+  it("na conta corrente, o vencimento continua o dia da compra", async () => {
+    await form("despesa");
+    expect(venc().querySelector("input")!.value).toMatch(/10\/12\/2026|2026-12-10/);
+    expect(txt(venc())).not.toContain("Fatura");
+  });
+});

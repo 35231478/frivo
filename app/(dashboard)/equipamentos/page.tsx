@@ -1,3 +1,4 @@
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
@@ -156,7 +157,7 @@ export default async function EquipamentosPage({
 
   const itens: EquipLinha[] = linhas.map((e) => ({
     id: e.id,
-    nome: e.nome || `${e.marca} ${e.modelo}`,
+    nome: nomeOuFabricante(e),
     temNome: !!e.nome,
     marca: e.marca,
     modelo: e.modelo,

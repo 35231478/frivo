@@ -19,6 +19,9 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDaAnalise } from "@/lib/relatorios/registros";
+import { SEM_CATEGORIA } from "@/lib/financeiro/fluxo-mensal";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface CategoriasMensalViewProps {
@@ -68,6 +71,11 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
   const series = seriesCategoriasMes({ tipo: p.tipo, meses: p.meses, linhas: p.linhas, total: p.total });
   const nome = ROTULO_TIPO_CATEGORIAS[p.tipo];
   const quadro = useQuadroRelatorio({ titulo: TITULO_CATEGORIAS_MES });
+  /** Os lançamentos de uma categoria (sem ela, de todas) em um mês (sem ele, no período). O nome repetido em duas categorias não abre */
+  const lancamentos = (l: LinhaCategoriaMes | null, mes: string | null, v: number) => (
+    <NumeroRegistros valor={v} texto={valor(v)} href={l && !l.categoriaId && l.nome !== SEM_CATEGORIA ? null
+      : hrefDaAnalise({ periodo: p.periodo, base: p.base, filtros: p.filtros, tipo: p.tipo, mes, ...(l && { categoria: l.categoriaId }) })} />
+  );
   const mesesComValor = p.meses.filter((m) => m.total).length;
 
   return (
@@ -123,16 +131,16 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                   {p.linhas.map((l) => (
                     <tr key={l.nome} className="hover:bg-surface-alt/40" data-categoria-mes={l.nome}>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink sm:whitespace-nowrap max-sm:text-xs">{l.nome}</th>
-                      {l.valores.map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(v)}</td>)}
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold" data-valor="total" data-total-preso="">{valor(l.total)}</td>
+                      {l.valores.map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{lancamentos(l, p.meses[i].mes, v)}</td>)}
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold" data-valor="total" data-total-preso="">{lancamentos(l, null, l.total)}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border text-ink-muted">{pct(l.percentual)}</td>
                     </tr>
                   ))}
                   {p.linhas.length > 1 && (
                     <tr className="bg-surface-alt/60 font-semibold" data-categoria-total>
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2">Total</th>
-                      {p.meses.map((m) => <td key={m.mes} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(m.total)}</td>)}
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border" data-total-preso="">{valor(p.total)}</td>
+                      {p.meses.map((m) => <td key={m.mes} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{lancamentos(null, m.mes, m.total)}</td>)}
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border" data-total-preso="">{lancamentos(null, null, p.total)}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">100,0%</td>
                     </tr>
                   )}

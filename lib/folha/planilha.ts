@@ -1,8 +1,9 @@
 import { inflateRawSync } from "node:zlib";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { ErroXls, lerXlsAbas } from "@/lib/folha/xls";
 
 /**
- * Leitura de planilhas (CSV e Excel .xlsx) e geração do modelo — só no servidor, sem dependência
+ * Leitura de planilhas (CSV, Excel .xlsx e o .xls antigo, em lib/folha/xls) e geração do modelo — só no servidor, sem dependência
  * externa: o .xlsx é um ZIP de XMLs; lemos o ZIP com o zlib do Node e o XML com expressões simples.
  * Só a PRIMEIRA aba é lida. Fórmulas valem pelo último valor salvo pelo Excel.
  */
@@ -123,6 +124,9 @@ function gerarZip(arquivos: [string, string][]): Buffer {
 // ───────────────────────── XLSX ─────────────────────────
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** &aacute; &ccedil; &atilde;: a letra e o acento, como as páginas exportadas escrevem */
+const ACENTO: Record<string, string> = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327" };
+const deHtml = (s: string) => s.replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil);/gi, (_, l: string, a: string) => (l + ACENTO[a.toLowerCase()]).normalize("NFC")).replace(/&ordm;/gi, "º").replace(/&ordf;/gi, "ª");
 function decodificar(s: string) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
     e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e.toLowerCase()]);
@@ -182,9 +186,31 @@ export function lerXlsxAbas(buf: Buffer): { nome: string; tabela: Tabela }[] {
   return abas;
 }
 
-/** Como lerPlanilha, mas com todas as abas do .xlsx (CSV = uma aba sem nome) */
+/** O .xls (Excel 97-2003) e o disco do Excel com senha começam assim */
+const ehXls = (buf: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0].every((b, i) => buf[i] === b);
+function abasDoXls(buf: Buffer) {
+  try { return lerXlsAbas(buf); } catch (e) { throw e instanceof ErroXls ? new ErroPlanilha(e.message) : e; }
+}
+/**
+ * Muito sistema exporta com o nome .xls uma página com a tabela dentro: o Excel abre, então o Frivo também lê. Vale a
+ * tabela com mais linhas (as outras são o título e o rodapé do relatório).
+ */
+function tabelaDeHtml(texto: string): Tabela {
+  const limpo = (h: string) => decodificar(deHtml(h).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ")).replace(/\u00a0/g, " ").trim();
+  const tabelas = texto.split(/<table\b/i).slice(1).map((t) => t.split(/<tr\b/i).slice(1).map((l) =>
+    [...l.matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)(?=<\/t[dh]>|<t[dh]\b|<\/tr>|$)/gi)].flatMap((c): Celula[] => {
+      const largura = Math.min(50, Number(/\bcolspan\s*=\s*["']?(\d+)/i.exec(c[1])?.[1] ?? 1));
+      return [limpo(c[2]) || null, ...Array(Math.max(0, largura - 1)).fill(null)];
+    })));
+  const maior = tabelas.sort((a, b) => b.length - a.length)[0];
+  if (!maior?.length) throw new ErroPlanilha("O arquivo não tem nenhuma tabela. Exporte de novo ou envie em .xlsx.");
+  return maior;
+}
+
+/** Como lerPlanilha, mas com todas as abas do Excel (CSV = uma aba sem nome) */
 export function lerPlanilhaAbas(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): { nome: string; tabela: Tabela }[] {
   if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b && buf.length <= maxBytes) return lerXlsxAbas(buf);
+  if (ehXls(buf) && buf.length <= maxBytes) return abasDoXls(buf);
   return [{ nome: "", tabela: lerPlanilha(buf, nome, maxBytes) }];
 }
 
@@ -221,18 +247,20 @@ function lerFolha(sheet: string, compartilhadas: string[]): Tabela {
   return tabela;
 }
 
-/** Lê CSV ou XLSX pelo conteúdo (o .xlsx começa com "PK"). Rejeita .xls antigo com mensagem clara. */
+/** Lê CSV, .xlsx ou .xls pelo conteúdo, e não pelo nome (o .xlsx começa com "PK"). */
 export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): Tabela {
   if (buf.length === 0) throw new ErroPlanilha("O arquivo está vazio.");
   if (buf.length > maxBytes) throw new ErroPlanilha(`Arquivo maior que ${Math.round(maxBytes / 1024 / 1024)} MB.`);
   if (buf[0] === 0x50 && buf[1] === 0x4b) return lerXlsx(buf);
-  if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new ErroPlanilha("Formato .xls (Excel 97-2003) não suportado. No Excel, use “Salvar como” → .xlsx ou CSV.");
-  if (/\.(xlsx|xls|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
+  if (ehXls(buf)) return abasDoXls(buf)[0].tabela;
+  if (/\.(xlsx|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
   const texto = buf.toString("utf8");
-  if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx).");
+  if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx ou .xls).");
   // O "CSV (separado por ponto e vírgula)" do Excel brasileiro sai em Windows-1252: inválido em UTF-8 → lê assim (o
   // latin1 do Node perderia o travessão, as aspas curvas e o €)
-  return lerCsv(texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto);
+  const lido = texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto;
+  if (/^\s*<[\s\S]*<table\b/i.test(lido)) return tabelaDeHtml(lido);
+  return lerCsv(lido);
 }
 
 // ───────────────────────── Modelo ─────────────────────────
@@ -243,12 +271,25 @@ const letra = (i: number) => { let s = ""; i++; while (i > 0) { const m = (i - 1
 /**
  * O formato do número na planilha: "valor" sai como 1.234,56 e "percentual" como 12,5 (o Excel e o LibreOffice
  * trocam ponto e vírgula pelo idioma de quem abre). Sem formato, o número sai como veio (quantidade, dias).
+ * "data" vale para a coluna de texto: a célula que é um dia inteiro ("21/12/2026", com a hora ou sem) vai como data do
+ * Excel, que ordena, filtra e agrupa por mês; o resto da coluna continua texto.
  */
-export type FormatoNumeroPlanilha = "valor" | "percentual" | { codigo: string };
-/** O estilo da célula em xl/styles.xml (cellXfs): 0 normal, 1 negrito, 2 valor, 3 percentual */
-const ESTILO_FORMATO = { valor: ' s="2"', percentual: ' s="3"' } as const;
+export type FormatoNumeroPlanilha = "valor" | "percentual" | "data" | { codigo: string };
+/** O estilo da célula em xl/styles.xml (cellXfs): 0 normal, 1 negrito, 2 valor, 3 percentual, 4 data, 5 data e hora */
+const ESTILO_FORMATO = { valor: ' s="2"', percentual: ' s="3"', data: "" } as const;
+const ESTILO_DATA = ' s="4"', ESTILO_DATA_HORA = ' s="5"';
 /** O primeiro estilo e o primeiro numFmt dos códigos próprios (o "Formatar" do relatório personalizado) */
-const ESTILO_PROPRIO = 4, NUMFMT_PROPRIO = 165;
+const ESTILO_PROPRIO = 6, NUMFMT_PROPRIO = 167;
+
+/** "21/12/2026" (ou "21/12/2026 14:30", "21/12/2026 às 14:30") como o Excel guarda a data: os dias desde 30/12/1899. Outro texto: null */
+export function dataDoExcel(texto: string): { serie: number; comHora: boolean } | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})(?:(?: às|,)? (\d{2}):(\d{2}))?$/.exec(texto.trim());
+  if (!m) return null;
+  const [dia, mes, ano, h, min] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
+  const d = new Date(Date.UTC(ano, mes - 1, dia));
+  if (ano < 1901 || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia || h > 23 || min > 59) return null;
+  return { serie: (d.getTime() - Date.UTC(1899, 11, 30)) / 86_400_000 + (h * 60 + min) / 1440, comHora: m[4] !== undefined };
+}
 
 /** A célula: o número vai como número (a planilha soma); o texto, como texto */
 const celula = (v: string | number, ref: string, estilo: string) =>
@@ -263,14 +304,18 @@ function aba(linhas: (string | number)[][], negritoPrimeira: boolean, larguras?:
     const f = typeof v === "number" ? formatos?.[c] : undefined;
     return !f ? "" : typeof f === "string" ? ESTILO_FORMATO[f] : ` s="${ESTILO_PROPRIO + proprios.indexOf(f.codigo)}"`;
   };
-  const rows = linhas.map((l, r) => `<row r="${r + 1}">${l.map((v, c) =>
-    celula(v, `${letra(c)}${r + 1}`, estilo(v, r, c))).join("")}</row>`).join("");
+  const daLinha = (v: string | number, r: number, c: number) => {
+    const ref = `${letra(c)}${r + 1}`;
+    const data = r > 0 && typeof v === "string" && formatos?.[c] === "data" ? dataDoExcel(v) : null;
+    return data ? celula(data.serie, ref, data.comHora ? ESTILO_DATA_HORA : ESTILO_DATA) : celula(v, ref, estilo(v, r, c));
+  };
+  const rows = linhas.map((l, r) => `<row r="${r + 1}">${l.map((v, c) => daLinha(v, r, c)).join("")}</row>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${negritoPrimeira ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : ""}${cols}<sheetData>${rows}</sheetData></worksheet>`;
 }
 
 /**
  * Gera um .xlsx com as abas informadas (a 1ª linha da 1ª aba em negrito e congelada). `formatos` diz, coluna a
- * coluna, quais números são valor em reais ou percentual.
+ * coluna, quais números são valor em reais ou percentual e quais textos são data.
  */
 export function gerarXlsx(abas: { nome: string; linhas: (string | number)[][]; larguras?: number[]; formatos?: (FormatoNumeroPlanilha | undefined)[] }[]): Buffer {
   const ns = "http://schemas.openxmlformats.org/";
@@ -280,7 +325,7 @@ export function gerarXlsx(abas: { nome: string; linhas: (string | number)[][]; l
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${abas.map((a, i) => `<sheet name="${esc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
     ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${ns}package/2006/relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${abas.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="${1 + proprios.length}"><numFmt numFmtId="164" formatCode="0.0"/>${proprios.map((c, i) => `<numFmt numFmtId="${NUMFMT_PROPRIO + i}" formatCode="${esc(c)}"/>`).join("")}</numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${ESTILO_PROPRIO + proprios.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${proprios.map((_, i) => `<xf numFmtId="${NUMFMT_PROPRIO + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="${3 + proprios.length}"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy hh:mm"/>${proprios.map((c, i) => `<numFmt numFmtId="${NUMFMT_PROPRIO + i}" formatCode="${esc(c)}"/>`).join("")}</numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${ESTILO_PROPRIO + proprios.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${[165, 166].map((n) => `<xf numFmtId="${n}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}${proprios.map((_, i) => `<xf numFmtId="${NUMFMT_PROPRIO + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
     ...abas.map((a, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, aba(a.linhas, i === 0, a.larguras, a.formatos, proprios)]),
   ]);
 }

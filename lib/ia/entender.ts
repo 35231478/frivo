@@ -2,7 +2,7 @@
  * Frivo IA, Fase 7 — a REGRA que roda antes do modelo, sobre o texto da pergunta (puro, sem banco):
  *  - normalizarFala: tira acento, pontuação e as abreviações do celular e da voz ("hj", "q", "pra", "o s 107");
  *  - periodoDaFala: o período citado ("mês passado", "semana que vem", "dia 10", "novembro") em datas AAAA-MM-DD, com
- *    o aviso quando a fala é ambígua (a IA diz qual período usou);
+ *    a outra leitura quando a fala é ambígua (a conversa pergunta qual, lib/ia/duvida);
  *  - numeroOsDaFala: o número da OS ou do chamado citado;
  *  - pontuarNome: quanto um nome do cadastro bate com a fala (erro de digitação, sem acento, nome parecido).
  * O resultado vira as "pistas" que o servidor junta à pergunta (lib/ia/pistas-server) e a busca tolerante das
@@ -93,9 +93,11 @@ export interface PeriodoFala {
   /** O mês inteiro (AAAA-MM), quando o período é um mês: é o que fluxo_mes recebe */
   mes?: string;
   rotulo: string;
-  /** A fala tem mais de uma leitura: qual foi usada e qual a outra */
-  ambiguo?: string;
+  /** A fala tem mais de uma leitura e o verbo não resolve: a outra ("janeiro" pode ser o que passou ou o que vem) */
+  ambiguo?: OutraLeitura;
 }
+
+export type OutraLeitura = Pick<PeriodoFala, "de" | "ate" | "mes" | "rotulo">;
 
 const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const DIAS_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
@@ -114,12 +116,23 @@ const br = (k: string) => { const [a, m, d] = partes(k); return `${pad(d)}/${pad
 const intervalo = (de: string, ate: string) => (de === ate ? br(de) : `${br(de)} a ${br(ate)}`);
 const distanciaDias = (a: string, b: string) => { const [x, y] = [partes(a), partes(b)]; return Math.abs(Date.UTC(x[0], x[1] - 1, x[2]) - Date.UTC(y[0], y[1] - 1, y[2])) / 86_400_000; };
 
-function doMes(a: number, m: number, expressao: string, ambiguo?: string): PeriodoFala {
+function doMes(a: number, m: number, expressao: string, ambiguo?: OutraLeitura): PeriodoFala {
   const de = chave(a, m, 1), ate = chave(a, m, ultimoDia(a, m));
   return { expressao, de, ate, mes: `${a}-${pad(m)}`, rotulo: `${MESES[m - 1].replace("marco", "março")} de ${a} (${intervalo(de, ate)})`, ...(ambiguo && { ambiguo }) };
 }
-function deAte(de: string, ate: string, expressao: string, ambiguo?: string): PeriodoFala {
+const semExpressao = ({ de, ate, mes, rotulo }: PeriodoFala): OutraLeitura => ({ de, ate, ...(mes && { mes }), rotulo });
+function deAte(de: string, ate: string, expressao: string, ambiguo?: OutraLeitura): PeriodoFala {
   return { expressao, de, ate, rotulo: intervalo(de, ate), ...(ambiguo && { ambiguo }) };
+}
+
+/* O verbo diz se é o que passou ou o que vem: "quanto recebi em janeiro" é o janeiro passado; "o que vence em janeiro", o próximo */
+const PASSOU = /\b(?:foi|foram|fui|fomos|fez|fiz|fizemos|fizeram|teve|tive|tivemos|tiveram|deu|deram|entrou|entraram|saiu|sairam|(?:receb|vend|atend|venc)(?:i|eu|emos|eram)|(?:pag|fech|gast|lucr|ganh|compr|trabalh|visit|instal|aprov|us|consert)(?:uei|ei|ou|amos|aram)|fatur(?:ei|ou|amos|aram)|troquei|trocou|trocaram|abri|abriu|abriram|conclui|concluiu|concluiram|terminou|ficou|ficaram|(?:recebid|pag|faturad|vendid|concluid|realizad|vencid|gast|aprovad|atendid)[oa]s?|passad[oa]s?)\b/;
+const VEM = /\b(?:vai|vao|vou|vamos|tem (?:que|para)|entra|entram|entrar|receber|pagar|vence|vencem|vencer|vencendo|vencimento|agend(?:a|ar|e)|marca|marcar|marque|remarca|remarcar|previst[oa]s?|previsao|falta|faltam|lanca|lancar|cobra|cobrar|voltar|retornar|esta para|estao para|que vem|proxim[oa]s?)\b/;
+/* Resultado, margem, vendas e comissão são do que já aconteceu ("margem de março") */
+const JA_FOI = /\b(?:margem|lucro|resultado|faturamento|vendas|comissao|comissoes|desempenho)\b/;
+function tempoDaFala(norm: string): "passou" | "vem" | null {
+  const passou = PASSOU.test(norm) || JA_FOI.test(norm), vem = VEM.test(norm);
+  return passou === vem ? null : passou ? "passou" : "vem";
 }
 
 /**
@@ -142,6 +155,15 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
   const hoje = chaveDiaBR(agora);
   const [ah, mh, dh] = partes(hoje);
   const segunda = somarDias(hoje, -((diaDaSemana(hoje) + 6) % 7));
+  const tempo = tempoDaFala(norm);
+  /** Entre a leitura que passou e a que vem: o verbo decide; sem verbo, `natural` (se houver); senão, a mais perto com a outra ao lado */
+  const escolher = <K extends string>(passou: K, vem: K, natural: K | null, distancias: [number, number]): { usado: K; outro?: K } => {
+    if (tempo === "passou") return { usado: passou };
+    // "a receber de novembro" em dezembro: o verbo aponta para a frente, mas o mês acabou de passar
+    if (tempo) return natural === passou && passou !== vem ? { usado: vem, outro: passou } : { usado: vem };
+    if (natural) return { usado: natural };
+    return distancias[1] < distancias[0] ? { usado: vem, outro: passou } : { usado: passou, outro: vem };
+  };
   const tem = (re: RegExp) => re.exec(norm)?.[0];
   let x: string | undefined;
 
@@ -150,10 +172,12 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
   const datas = [...norm.matchAll(dataRe)].map((m) => {
     const d = Number(m[1]), mes = Number(m[2]);
     if (m[3]) return { k: chave(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), mes, d), txt: m[0] };
-    // sem o ano: o mais perto de hoje ("15/01" em dezembro é o janeiro que vem), com o aviso se mudou de ano
-    const ks = [ah - 1, ah, ah + 1].map((a) => chave(a, mes, d));
-    const k = ks.sort((p, q) => distanciaDias(p, hoje) - distanciaDias(q, hoje))[0];
-    return { k, txt: m[0], ...(partes(k)[0] !== ah && { ambiguo: `"${m[0]}" sem o ano: usei ${br(k)}; pode ser ${br(chave(ah, mes, d))}` }) };
+    // sem o ano: o verbo decide ("vencimento 15/01" em dezembro é o janeiro que vem); sem verbo, a deste ano quando é a mais perto
+    const neste = chave(ah, mes, d);
+    const passou = neste <= hoje ? neste : chave(ah - 1, mes, d), vem = neste >= hoje ? neste : chave(ah + 1, mes, d);
+    const dist: [number, number] = [distanciaDias(passou, hoje), distanciaDias(vem, hoje)];
+    const { usado, outro } = escolher(passou, vem, neste === (dist[1] < dist[0] ? vem : passou) ? neste : null, dist);
+    return { k: usado, txt: m[0], ...(outro && { ambiguo: { de: outro, ate: outro, rotulo: br(outro) } }) };
   }).filter((d) => { const [a, m, dd] = partes(d.k); return m >= 1 && m <= 12 && dd >= 1 && dd <= ultimoDia(a, m); });
   if (datas.length >= 2) return deAte(datas[0].k, datas[1].k, `${datas[0].txt} a ${datas[1].txt}`);
   if (datas.length === 1) return deAte(datas[0].k, datas[0].k, datas[0].txt, datas[0].ambiguo);
@@ -169,7 +193,21 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
   if ((x = tem(/\b(?:mes que vem|proximo mes|mes seguinte)\b/))) return mh === 12 ? doMes(ah + 1, 1, x) : doMes(ah, mh + 1, x);
   if ((x = tem(/\b(?:ate o |no )?fim do mes\b/))) return deAte(hoje, chave(ah, mh, ultimoDia(ah, mh)), x);
   if ((x = tem(/\b(?:ano passado)\b/))) return deAte(chave(ah - 1, 1, 1), chave(ah - 1, 12, 31), x);
-  if ((x = tem(/\b(?:esse|este|neste|nesse|desse|deste) ano\b|\bano todo\b/))) return deAte(chave(ah, 1, 1), chave(ah, 12, 31), x);
+  // "no ano", "do ano": o ano corrente (o "ano que vem" fica sem período)
+  if ((x = tem(/\b(?:esse|este|neste|nesse|desse|deste|no|do) ano\b(?! que vem)|\bano todo\b/))) return deAte(chave(ah, 1, 1), chave(ah, 12, 31), x);
+
+  // de um mês a outro ("de outubro a dezembro", "outubro e novembro de 2026")
+  const doisRe = new RegExp(`\\b(${MESES.join("|")})(?: de (\\d{4}))? (?:a|ate|e) (${MESES.join("|")})(?: de (\\d{4}))?\\b`);
+  const dois = doisRe.exec(norm);
+  if (dois && dois[1] !== dois[3]) {
+    const m1 = MESES.indexOf(dois[1]) + 1, m2 = MESES.indexOf(dois[3]) + 1;
+    const faixa = (fim: number) => { const a1 = dois[2] ? Number(dois[2]) : m1 > m2 ? fim - 1 : fim; return deAte(chave(a1, m1, 1), chave(fim, m2, ultimoDia(fim, m2)), dois[0]); };
+    if (dois[4]) return faixa(Number(dois[4]));
+    if (dois[2]) return faixa(Number(dois[2]) + (m1 > m2 ? 1 : 0));
+    const passou = m2 <= mh ? ah : ah - 1;
+    const { usado, outro } = escolher(String(passou), String(passou + 1), (mh - m2 + 12) % 12 <= 3 ? String(passou) : null, [(mh - m2 + 12) % 12, (m2 - mh + 12) % 12]);
+    return { ...faixa(Number(usado)), ...(outro && { ambiguo: semExpressao(faixa(Number(outro))) }) };
+  }
 
   // nome do mês, com ou sem ano ("novembro", "em janeiro de 2027")
   const mesRe = new RegExp(`\\b(${MESES.join("|")})(?: de (\\d{4}))?\\b`);
@@ -178,19 +216,18 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
     const m = MESES.indexOf(mm[1]) + 1;
     if (mm[2]) return doMes(Number(mm[2]), m, mm[0]);
     if (m === mh) return doMes(ah, m, mm[0]);
-    // sem ano: o mais perto de hoje (em dezembro, "janeiro" é o que vem); avisa a outra leitura
+    // sem ano: o verbo decide; sem verbo, o que acabou de passar (até 3 meses) é o natural; os outros têm duas leituras
     const antes = m < mh ? ah : ah - 1, depois = m > mh ? ah : ah + 1;
     const distAntes = (mh - m + 12) % 12, distDepois = (m - mh + 12) % 12;
-    const a = distDepois < distAntes ? depois : antes;
-    const outro = a === antes ? depois : antes;
-    return doMes(a, m, mm[0], `"${mm[1]}" sem o ano: usei ${pad(m)}/${a}; pode ser ${pad(m)}/${outro}`);
+    const { usado, outro } = escolher(String(antes), String(depois), distAntes <= 3 ? String(antes) : null, [distAntes, distDepois]);
+    return doMes(Number(usado), m, mm[0], outro ? semExpressao(doMes(Number(outro), m, "")) : undefined);
   }
 
   if ((x = tem(/\b(?:esse|este|neste|nesse|desse|deste|do|no) mes\b|\bmes atual\b|\bmes corrente\b/))) return doMes(ah, mh, x);
   if ((x = tem(/\b(?:essa|esta|nessa|nesta|dessa|desta|da|na|a) semana\b|\bsemana atual\b|\bsemana ate agora\b/))) return deAte(segunda, somarDias(segunda, 6), x);
   if ((x = tem(/\bhoje\b/))) return deAte(hoje, hoje, x);
 
-  // "dia 10": o dia 10 mais perto de hoje (deste mês ou do outro), com o aviso
+  // "dia 10": o deste mês; se já passou faz mais de uma semana e o verbo não diz, pode ser o do mês que vem
   if ((x = tem(/\bdia (\d{1,2})\b/))) {
     const d = Number(/\d+/.exec(x)![0]);
     if (d >= 1 && d <= 31) {
@@ -200,20 +237,22 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
       const proximo = d <= ultimoDia(ap, mp) ? chave(ap, mp, d) : null;
       const anterior = d <= ultimoDia(aa, ma) ? chave(aa, ma, d) : null;
       if (neste && d === dh) return deAte(neste, neste, x);
-      const opcoes = [neste, d > dh ? null : proximo, d < dh ? null : anterior].filter((k): k is string => !!k);
-      const dist = (k: string) => Math.abs(Date.UTC(...(partes(k).map((v, i) => (i === 1 ? v - 1 : v)) as [number, number, number])) - Date.UTC(ah, mh - 1, dh));
-      const [usado, outro] = [...opcoes].sort((p, q) => dist(p) - dist(q));
-      return deAte(usado, usado, x, outro ? `"dia ${d}" sem o mês: usei ${br(usado)}; pode ser ${br(outro)}` : undefined);
+      const passou = d < dh ? neste : anterior, vem = d > dh ? neste : proximo;
+      if (!passou || !vem) { const k = passou ?? vem; return k ? deAte(k, k, x) : null; }
+      const { usado, outro } = escolher(passou, vem, neste && (d > dh || dh - d <= 7) ? neste : null, [distanciaDias(passou, hoje), distanciaDias(vem, hoje)]);
+      return deAte(usado, usado, x, outro ? { de: outro, ate: outro, rotulo: br(outro) } : undefined);
     }
   }
 
-  // dia da semana: "na sexta" = a próxima (ou hoje); "sexta passada" = a anterior
-  const dsRe = new RegExp(`\\b(${DIAS_SEMANA.join("|")})(?:-feira)?(?: feira)?( passada| que vem)?\\b`);
+  // dia da semana: "na sexta" = a próxima (ou hoje); "sexta passada" e "quanto entrou na sexta" = a anterior.
+  // "segunda via", "segunda visita" não são o dia
+  const dsRe = new RegExp(`\\b(${DIAS_SEMANA.join("|")})(?:-feira)?(?: feira)?( passada| que vem)?\\b(?! (?:via|visita|parcela|vez|opcao|etapa)\\b)`);
   const ds = dsRe.exec(norm);
   if (ds) {
     const alvo = DIAS_SEMANA.indexOf(ds[1]);
     const atual = diaDaSemana(hoje);
     if (ds[2]?.includes("passada")) { const k = somarDias(hoje, -(((atual - alvo + 7) % 7) || 7)); return deAte(k, k, ds[0]); }
+    if (!ds[2] && tempo === "passou") { const k = somarDias(hoje, -((atual - alvo + 7) % 7)); return deAte(k, k, ds[0]); }
     const k = somarDias(hoje, ds[2]?.includes("vem") ? (((alvo - atual + 7) % 7) || 7) : (alvo - atual + 7) % 7);
     return deAte(k, k, ds[0]);
   }

@@ -34,6 +34,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
+import { AvisoMudancaLocal } from "@/components/equipamentos/aviso-mudanca-local";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { versaoDe } from "@/lib/equipamento/versao";
@@ -333,8 +334,6 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     // Tudo o que falta de uma vez, cada erro no seu campo; o foco abre a aba do primeiro
     if (!erros.validar({
       ...(!form.tipo && { tipo: "Escolha o tipo de equipamento." }),
-      ...(!form.marca.trim() && { marca: "Informe a marca." }),
-      ...(!form.modelo.trim() && { modelo: "Informe o modelo." }),
       ...(!form.unidadeId && (clienteId ? { unidadeId: "Escolha o local." } : { clienteId: "Escolha o cliente." })),
       ...(form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte && { garantiaAte: "O fim da garantia deve ser depois do início." }),
       ...(comTemperatura && errosDaTemperatura(form)),
@@ -427,7 +426,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   // (a edição continua em abas; os atendimentos ficam na ficha, aba Atendimento)
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
-      ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
+      ["Tipo", !!form.tipo],
       ["Cliente", !!clienteId], ["Local", !!form.unidadeId],
     ];
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
@@ -491,10 +490,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             />
           </FormField>
           <FormGrid>
-            <FormField label="Marca" name="marca" required>
+            <FormField label="Marca" name="marca">
               <Input aria-label="Marca" caixa="nome" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
             </FormField>
-            <FormField label="Modelo" name="modelo" required>
+            <FormField label="Modelo" name="modelo">
               <Input aria-label="Modelo" value={form.modelo} onChange={(e) => set("modelo", e.target.value)} placeholder="Como está na etiqueta" />
             </FormField>
           </FormGrid>
@@ -512,7 +511,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           <FormGrid>
             <FormField label="Cliente" name="clienteId" required>
               <SelectCadastroRapido
-                value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
+                value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); set("ligadaAId", ""); }}
                 opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                 carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                 campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
@@ -688,7 +687,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           {/* ABA 1 — Identificação */}
           {aba === "identificacao" && (
             <div className="space-y-5">
-              <GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} />
+              {/* Como no Field: a foto pequena, e os campos já na primeira tela */}
+              <div className="max-w-60" data-foto-equipamento><GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} /></div>
               <FormGrid>
                 <FormField label="Nome do equipamento" dica="Apelido ou identificação interna. Opcional.">
                   <Input value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: Split Sala de Reuniões" />
@@ -709,10 +709,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               <FormGrid cols={3}>
-                <FormField label="Marca" name="marca" required>
+                <FormField label="Marca" name="marca">
                   <Input value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: Trane, Carrier, LG" />
                 </FormField>
-                <FormField label="Modelo" name="modelo" required>
+                <FormField label="Modelo" name="modelo">
                   <Input value={form.modelo} onChange={(e) => set("modelo", e.target.value)} />
                 </FormField>
                 <FormField label="Número de série">
@@ -739,7 +739,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             <div className="space-y-5">
               <FormField label="Cliente" name="clienteId" required>
                 <SelectCadastroRapido
-                  value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
+                  value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); set("ligadaAId", ""); }}
                   opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                   carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                   campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
@@ -765,6 +765,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                   edicao={edicaoUnidade}
                 />
               </FormField>
+              <AvisoMudancaLocal equipamentoId={initialData.id} de={initialData.unidadeId} para={form.unidadeId} />
               <FormGrid>
                 <FormField label="Setor" dica="Andar, bloco ou área dentro do endereço.">
                   <Input value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar, Bloco B, Administrativo" list="sugestoes-setor" />

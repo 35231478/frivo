@@ -1,3 +1,4 @@
+import { conferirEdicaoDoCadastro } from "@/lib/cadastros/ao-mesmo-tempo";
 import { NextRequest, NextResponse } from "next/server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { auth } from "@/lib/auth";
@@ -146,9 +147,9 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     if (!def || !id) return naoExiste();
     const corpo = await lerCorpo(req);
     if (!corpo) return json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, 400);
-    const { ativo, ...campos } = corpo;
+    const { ativo, ...enviados } = corpo;
     if (ativo !== undefined && typeof ativo !== "boolean") return json({ erro: "ativo deve ser true ou false." }, 400);
-    const temCampos = Object.keys(campos).length > 0;
+    const temCampos = Object.keys(enviados).some((k) => k !== "antes" && k !== "gravarPorCima");
 
     // Todas as permissões ANTES de gravar (ou de responder qualquer coisa): editar campos; inativar/reativar
     let sessao: Sessao | null = null;
@@ -160,6 +161,9 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     }
     const ator = atorDe(sessao!, req);
     if (!temCampos && ativo === undefined) return json({ erro: "Nada para alterar." }, 400);
+    const gravado = "antes" in enviados ? await obterCadastro(def, ator.empresaId, id) : null;
+    const { campos, mudou } = conferirEdicaoDoCadastro(def, enviados, gravado ?? {});
+    if (mudou) return json(mudou, 409);
 
     // Inativar/reativar junto com edição: a trava é conferida ANTES de gravar qualquer campo
     if (typeof ativo === "boolean" && temCampos) {

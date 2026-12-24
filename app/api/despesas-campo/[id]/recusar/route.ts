@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
+import { PERMISSOES_APROVAR_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { recusarDespesa, soEscritorio } from "@/lib/execucao/despesas";
 import { recusaSchema } from "@/lib/tecnico/despesas";
 
@@ -7,7 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** POST { motivo } — recusa (motivo obrigatório; o colaborador vê no app). */
 export async function POST(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("financeiro", "fluxoCaixa");
+  const guard = await exigirDespesasCampo(PERMISSOES_APROVAR_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

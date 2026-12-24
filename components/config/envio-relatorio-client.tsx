@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
   const cursor = useInserirNoCursor();
 
   const lido = configEnvioSchema.safeParse({ modo, mensagem });
+  const gravar = useGravarConfig("/api/configuracoes/envio-relatorio", { modo, mensagem });
   const previa = montarMensagem(mensagem, DADOS_EXEMPLO);
 
   const inserir = (marca: string) => { setGaveta(false); cursor.inserir(marca, campo, (_, texto) => { setMensagem(texto); setErro(null); }); };
@@ -39,7 +41,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
     if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo."); return; }
     setSalvando(true); setErro(null);
     try {
-      const r = await fetch("/api/configuracoes/envio-relatorio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo, mensagem }) });
+      const r = await gravar({ modo, mensagem });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setMensagem(j.mensagem ?? MENSAGEM_PADRAO);

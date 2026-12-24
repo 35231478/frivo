@@ -59,7 +59,7 @@ const nOuNulo = (v: unknown) => (v == null ? null : Number(v));
 const INCLUDE_ORCAMENTO = {
   servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } },
   produtos: { orderBy: { ordem: "asc" } },
-  despesas: { select: { quantidade: true, valorUnitario: true, valorTotal: true } },
+  despesas: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, ordem: true, frete: true } },
 } as const satisfies Prisma.OrcamentoInclude;
 
 type OrcamentoLido = Prisma.OrcamentoGetPayload<{ include: typeof INCLUDE_ORCAMENTO }>;
@@ -95,6 +95,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
     })),
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos,
     descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
+    despesas: o.despesas.map((d) => ({ ...d, quantidade: n(d.quantidade), valorUnitario: n(d.valorUnitario), valorTotal: n(d.valorTotal) })),
   };
 }
 
@@ -103,7 +104,7 @@ function valoresDe(r: RetratoOrcamento, o: OrcamentoLido) {
   return montarValoresOrcamento({
     ...r, desconto: 0, tipoDesconto: "VALOR",
     servicos: r.servicos.map((s) => ({ ...s, valorManual: !!s.valorManual })),
-  } as unknown as OrcamentoInput, n(o.issAliquota), o.cobrancaMateriais, o.despesas);
+  } as unknown as OrcamentoInput, n(o.issAliquota), o.cobrancaMateriais, r.despesas ?? o.despesas);
 }
 export const totalDoRetrato = (r: RetratoOrcamento, o: OrcamentoLido) => valoresDe(r, o).totais.totalGeral;
 
@@ -331,6 +332,10 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
     const retrato = await retratoDoOrcamento(tx, o.id);
     await apagarItensOrcamento(tx, o.id);
     await gravarItensOrcamento(tx, o.id, valores);
+    if (r.despesas) {
+      await tx.orcamentoDespesa.deleteMany({ where: { orcamentoId: o.id } });
+      if (r.despesas.length) await tx.orcamentoDespesa.createMany({ data: r.despesas.map((d) => ({ ...d, orcamentoId: o.id })) });
+    }
     const depois = await tx.orcamento.update({ where: { id: o.id }, data: valores.campos, select: { atualizadoEm: true } });
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
       await registrarEvento({ empresaId, orcamentoId: o.id, tipo: "PRECO_TABELA", usuarioId: quem.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);

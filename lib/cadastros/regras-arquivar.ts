@@ -157,6 +157,15 @@ export interface UsoCliente {
   orcamentosAbertos: number;
   contasAbertas: number;
   pmocsAtivos: number;
+  /** Das contas em aberto, quantas já venceram */
+  contasVencidas?: number;
+  contratosSuspensos?: string[];
+  /** As obras em andamento (número) */
+  obras?: string[];
+  /** Contas a pagar em aberto do fornecedor ligado ao mesmo cadastro */
+  contasAPagar?: number;
+  /** Contatos que entram no Portal do Cliente */
+  acessosPortal?: number;
 }
 
 const pl = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
@@ -174,13 +183,20 @@ export function avisosInativarCliente(u: UsoCliente): string[] {
     const segue = ct.length === 1 ? "continua" : "continuam";
     a.push(`Tem ${qtd} (${ate3(ct)}): ${segue} gerando OS e cobrança até o encerramento.`);
   }
+  const suspensos = u.contratosSuspensos ?? [], obras = u.obras ?? [];
+  if (suspensos.length) a.push(`Tem ${pl(suspensos.length, "contrato suspenso", "contratos suspensos")} (${ate3(suspensos)}).`);
   if (os.length) {
     const segue = os.length === 1 ? "segue" : "seguem";
     a.push(`Tem ${pl(os.length, "OS em aberto", "OS em aberto")} (${ate3(os)}): ${segue} normalmente.`);
   }
+  if (obras.length) a.push(`Tem ${pl(obras.length, "obra em andamento", "obras em andamento")} (${ate3(obras)}).`);
   if (u.orcamentosAbertos) a.push(`Tem ${pl(u.orcamentosAbertos, "orçamento em aberto", "orçamentos em aberto")}.`);
-  if (u.contasAbertas) a.push(`Tem ${pl(u.contasAbertas, "conta a receber em aberto", "contas a receber em aberto")}: a cobrança continua.`);
+  const vencidas = u.contasVencidas ? `, ${pl(u.contasVencidas, "vencida", "vencidas")}` : "";
+  const aReceber = pl(u.contasAbertas, "conta a receber em aberto", "contas a receber em aberto") + vencidas;
+  if (u.contasAbertas) a.push(`Tem ${aReceber}: a cobrança continua.`);
+  if (u.contasAPagar) a.push(`Tem ${pl(u.contasAPagar, "conta a pagar em aberto", "contas a pagar em aberto")} como fornecedor.`);
   if (u.pmocsAtivos) a.push(`Tem ${pl(u.pmocsAtivos, "PMOC ativo", "PMOCs ativos")}.`);
+  if (u.acessosPortal) a.push(`${pl(u.acessosPortal, "contato entra", "contatos entram")} no Portal do Cliente.`);
   return a;
 }
 
@@ -309,6 +325,9 @@ export interface VoltaContrato {
   osVoltam: string[];
   /** canceladas pela saída cuja data já passou: ficam canceladas */
   osPassadas: number;
+  /** cobranças ainda não faturadas, até o mês do cancelamento, que ele tirou */
+  cobrancasVoltam?: number;
+  valorCobrancas?: number;
   /** as cobranças que entram na previsão, do mês atual em diante */
   previstas?: { quantas: number; valor: number; desde: Competencia } | null;
   /** contrato que nunca cobrou: as cobranças de antes do mês atual, que a previsão não cria */
@@ -327,6 +346,11 @@ export function avisosVoltaContrato(v: VoltaContrato): string[] {
     const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
     const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
     a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
+  }
+  if (v.cobrancasVoltam) {
+    const um = v.cobrancasVoltam === 1, qtd = pl(v.cobrancasVoltam, "cobrança", "cobranças"), valor = formatarMoeda(v.valorCobrancas ?? 0);
+    const voltam = um ? "Volta" : "Voltam", saem = um ? "sai" : "saem";
+    a.push(`${voltam} ${qtd} de antes do cancelamento (${valor}): ${saem} no Faturar o mês.`);
   }
   if (v.previstas) {
     const { quantas, valor, desde } = v.previstas;

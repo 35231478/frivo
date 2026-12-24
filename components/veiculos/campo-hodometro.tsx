@@ -3,12 +3,12 @@
 import { useRef } from "react";
 import { Camera, Images, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { avisoKmMenor, lerKm } from "@/lib/veiculos/hodometro";
+import { avisoKm, lerKm } from "@/lib/veiculos/hodometro";
 
 export interface ValorHodometro { texto: string; foto: string | null; semLeitura: boolean }
 export const HODOMETRO_VAZIO: ValorHodometro = { texto: "", foto: null, semLeitura: false };
 
-/** O que falta para enviar; null = pode. A leitura menor que a anterior só avisa. */
+/** O que falta para enviar; null = pode. A leitura fora da sequência só avisa. */
 export function faltaHodometro(v: ValorHodometro): string | null {
   if (v.semLeitura) return null;
   if (!v.texto.trim()) return "Informe a quilometragem do painel.";
@@ -17,15 +17,18 @@ export function faltaHodometro(v: ValorHodometro): string | null {
 
 /**
  * A quilometragem no checklist diário do app: o número do painel, a foto opcional (câmera ou galeria) e o aviso quando é
- * menor que a leitura anterior. O painel sem leitura não prende o colaborador: a caixa libera o envio.
+ * menor que a leitura anterior ou alto demais. O painel sem leitura não prende o colaborador: a caixa libera o envio.
  */
-export function CampoHodometro({ valor, onChange, anterior, fotoEnviada = false, reduzirFoto, onErro }: {
-  valor: ValorHodometro; onChange: (v: ValorHodometro) => void; anterior: number | null;
+export function CampoHodometro({ valor, onChange, anterior, anteriorDia = null, dia, fotoEnviada = false, reduzirFoto, onErro }: {
+  valor: ValorHodometro; onChange: (v: ValorHodometro) => void; anterior: number | null; anteriorDia?: string | null;
+  /** O dia da leitura ("2026-12-24") */
+  dia: string;
   /** Na correção, a foto já enviada continua */
   fotoEnviada?: boolean; reduzirFoto: (arquivo: File) => Promise<string>; onErro: (m: string) => void;
 }) {
   const camera = useRef<HTMLInputElement>(null), galeria = useRef<HTMLInputElement>(null);
-  const aviso = valor.semLeitura ? null : avisoKmMenor(lerKm(valor.texto), anterior);
+  const km = valor.semLeitura ? null : lerKm(valor.texto);
+  const aviso = km === null || anterior === null ? null : avisoKm({ km, dia }, { km: anterior, dia: anteriorDia });
   function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0];
     e.target.value = "";
