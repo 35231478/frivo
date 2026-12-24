@@ -57,7 +57,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-resumo-giro>
         <CartaoResumo rotulo="Valor consumido" valor={valorSemMoeda(p.total.valorConsumo)} sub={`${p.dias} ${p.dias === 1 ? "dia" : "dias"} no período`} forte data-cartao-giro="consumo" />
-        <CartaoResumo rotulo="Giro do estoque" valor={vezes(p.total.giro)} sub={`${valorSemMoeda(p.total.valorEstoque)} em estoque`} data-cartao-giro="giro" />
+        <CartaoResumo rotulo="Giro do estoque" dica={AJUDA_VALOR_ESTOQUE} valor={vezes(p.total.giro)} sub={`${valorSemMoeda(p.total.valorEstoque)} em estoque`} data-cartao-giro="giro" />
         {CLASSES_ABC.map((c) => (
           <CartaoResumo key={c} rotulo={ROTULO_CLASSE[c]} valor={String(p.classes[c].produtos)}
             sub={c === "sem" ? `${valor(p.classes[c].valorEstoque)} parado` : `${valor(p.classes[c].valorConsumo)} consumido`}
@@ -93,7 +93,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                   <th className={th}>Valor consumido</th>
                   {abc && <th className={th}>% do consumo</th>}
                   {abc && <th className={th}>% acumulado</th>}
-                  <th className={th}><span className="inline-flex items-center gap-1">Valor em estoque <Dica rotulo="O valor em estoque" texto={AJUDA_VALOR_ESTOQUE} /></span></th>
+                  <th className={th}>Valor em estoque</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
