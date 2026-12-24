@@ -249,7 +249,7 @@ const clientes: DefImportacao = {
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Razão social ou nome completo", exemplo: "Hospital Santa Clara Ltda", apelidos: ["razao_social", "nome_razao_social", "cliente", "nome_do_cliente", "nome_cliente"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF, com ou sem pontuação. Chave para não duplicar; sem ele, vale o nome.", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
     { chave: "nome_fantasia", titulo: "nome_fantasia", ajuda: "Nome fantasia", exemplo: "Hospital Santa Clara", apelidos: ["fantasia"] },
-    { chave: "tipo_pessoa", titulo: "tipo_pessoa", ajuda: "Vazio = pelo documento (CPF = física, CNPJ = jurídica)", exemplo: "Jurídica", opcoes: ["Física", "Jurídica"], apelidos: ["tipo", "pessoa", "tipo_de_pessoa", "pessoa_fisica_juridica"] },
+    { chave: "tipo_pessoa", titulo: "tipo_pessoa", ajuda: "Vazio = pelo documento (CPF = física, CNPJ = jurídica). Estrangeira: documento, cep e estado livres", exemplo: "Jurídica", opcoes: ["Física", "Jurídica", "Estrangeira"], apelidos: ["tipo", "pessoa", "tipo_de_pessoa", "pessoa_fisica_juridica"] },
     { chave: "inscricao_estadual", titulo: "inscricao_estadual", ajuda: "Inscrição estadual", exemplo: "", apelidos: ["ie"] },
     { chave: "email", titulo: "email", ajuda: "E-mail principal", exemplo: "financeiro@santaclara.com.br", apelidos: ["e_mail"] },
     { chave: "telefone", titulo: "telefone", ajuda: "Telefone fixo", exemplo: "(31) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1"] },
@@ -262,6 +262,7 @@ const clientes: DefImportacao = {
     { chave: "bairro", titulo: "bairro", ajuda: "Bairro", exemplo: "Centro" },
     { chave: "cidade", titulo: "cidade", ajuda: "Cidade", exemplo: "Belo Horizonte", apelidos: ["municipio"] },
     { chave: "estado", titulo: "estado", ajuda: "UF (sigla)", exemplo: "MG", opcoes: UFS, apelidos: ["uf"] },
+    { chave: "pais", titulo: "pais", ajuda: "Só no cadastro estrangeiro", exemplo: "" },
     { chave: "segmento", titulo: "segmento", ajuda: "Segmento do cliente", exemplo: "Saúde", opcoes: Object.values(LABELS_SEGMENTO) },
     { chave: "origem", titulo: "origem", ajuda: "Como o cliente chegou", exemplo: "Indicação", opcoes: Object.values(LABELS_ORIGEM) },
     { chave: "tabela_preco", titulo: "tabela_preco", ajuda: "Nome de uma tabela de preços ATIVA (vazio = Padrão)", exemplo: "", apelidos: ["tabela", "tabela_de_precos"] },
@@ -273,11 +274,11 @@ const clientes: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("cliente")],
   msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
   exportar: (c, refs) => ({
-    nome: txt(c.nome), cnpj_cpf: formatarDocumento(txt(c.cpfCnpj)), nome_fantasia: txt(c.nomeFantasia),
-    tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : "",
+    nome: txt(c.nome), cnpj_cpf: c.tipoPessoa === "ESTRANGEIRA" ? txt(c.cpfCnpj) : formatarDocumento(txt(c.cpfCnpj)), nome_fantasia: txt(c.nomeFantasia),
+    tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : c.tipoPessoa === "ESTRANGEIRA" ? "Estrangeira" : "",
     inscricao_estadual: txt(c.inscricaoEstadual), email: txt(c.email), telefone: txt(c.telefone), celular: txt(c.celular), contato: txt(c.contato),
     cep: txt(c.cep), endereco: txt(c.endereco), numero: txt(c.numero), complemento: txt(c.complemento), bairro: txt(c.bairro),
-    cidade: txt(c.cidade), estado: txt(c.estado),
+    cidade: txt(c.cidade), estado: txt(c.estado), pais: txt(c.pais),
     segmento: c.segmento ? LABELS_SEGMENTO[c.segmento as string] ?? txt(c.segmento) : "", origem: c.origem ? LABELS_ORIGEM[c.origem as string] ?? txt(c.origem) : "",
     tabela_preco: nomeLigado(c.tabelaPreco) || (c.tabelaPrecoId ? rotuloDe(refs.tabela_preco ?? [], c.tabelaPrecoId) : ""),
     observacoes: txt(c.observacoes), id_sistema: txt(c.id),
@@ -290,8 +291,12 @@ const clientes: DefImportacao = {
     const id = lerId(v.id_sistema, erros);
     // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
     const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf) || (!!digitos(texto(v.cnpj_cpf)) && digitos(texto(v.cnpj_cpf)) === digitos(atual?.cnpj_cpf));
-    const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, false);
-    const semDoc = !id && !texto(v.cnpj_cpf);
+    // Estrangeira: passaporte ou identificação fiscal, sem dígito verificador; a linha é achada pelo id_sistema ou pelo nome
+    const deFora = /^estrangeir[oa]$|^pessoa estrangeira$/.test(chaveNome(texto(v.tipo_pessoa) ?? ""));
+    const docDeFora = deFora && !docIgual ? texto(v.cnpj_cpf) : undefined;
+    if (docDeFora && (docDeFora.length < 3 || docDeFora.length > 40)) erros.push("cnpj_cpf: informe de 3 a 40 caracteres no documento do cadastro estrangeiro.");
+    const doc = docIgual || deFora ? undefined : lerDocumento(v.cnpj_cpf, erros, false);
+    const semDoc = !id && (deFora || !texto(v.cnpj_cpf));
     const kNome = `nome:${chaveNome(rotulo)}`;
     if (semDoc && rotulo && ctx.mapas?.ambiguas?.has(kNome))
       erros.push(`nome: há ${ctx.mapas.ambiguas.get(kNome)} clientes com o nome “${rotulo}”. Informe o cnpj_cpf ou o id_sistema.`);
@@ -305,12 +310,14 @@ const clientes: DefImportacao = {
     const fornecedor = doc && !id && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.fornecedoresPorDoc?.get(doc) : undefined;
     if (fornecedor && perfil !== "AMBOS")
       erros.push(`cnpj_cpf: é do fornecedor “${fornecedor}”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”.`);
-    const tipo = tipoEhPerfil ? {} as { valor?: string; erro?: string } : opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }], "tipo_pessoa");
+    const tipo = tipoEhPerfil ? {} as { valor?: string; erro?: string } : opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }, { valor: "ESTRANGEIRA", rotulo: "Estrangeira", aceitos: ["estrangeiro", "pessoa estrangeira"] }], "tipo_pessoa");
     if (tipo.erro) erros.push(tipo.erro);
     if (!tipoEhPerfil && tipo.valor && tipoDoc && tipo.valor !== tipoDoc) erros.push(`tipo_pessoa: “${texto(v.tipo_pessoa)}” não combina com o documento (${tipoDoc === "FISICA" ? "CPF = pessoa física" : "CNPJ = pessoa jurídica"}).`);
     const { email, outros } = lerEmails(v.email, erros);
-    const uf = opcao(v.estado, OPCOES_UF, "estado");
-    const cep = lerCep(v.cep, uf.valor, erros);
+    const uf = deFora ? { valor: texto(v.estado) } as { valor?: string; erro?: string } : opcao(v.estado, OPCOES_UF, "estado");
+    const cep = deFora ? texto(v.cep) : lerCep(v.cep, uf.valor, erros);
+    const pais = texto(v.pais);
+    if (pais && !deFora) erros.push("pais: só com tipo_pessoa Estrangeira.");
     const seg = opcao(v.segmento, opcoesDeLabels(LABELS_SEGMENTO), "segmento");
     const ori = opcao(v.origem, opcoesDeLabels(LABELS_ORIGEM), "origem");
     const tab = opcao(v.tabela_preco, ctx.refs.tabela_preco ?? [], "tabela_preco");
@@ -329,7 +336,7 @@ const clientes: DefImportacao = {
       ok: true, rotulo, chaves,
       ...(avisos.length && { avisos }),
       dados: {
-        nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
+        nome: padronizarNome(rotulo), cpfCnpj: docDeFora ?? (doc ? formatarDocumento(doc) : undefined), tipoPessoa: tipo.valor ?? tipoDoc, pais: deFora ? pais : undefined,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
         email: email ? padronizarEmail(email) : undefined, telefone: texto(v.telefone), celular: texto(v.celular), contato: pNome(texto(v.contato)),
         cep,

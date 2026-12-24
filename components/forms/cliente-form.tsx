@@ -18,6 +18,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { AvisosDaConsulta } from "@/components/clientes/avisos-consulta";
+import { avisoDaSituacao, mudancasDaConsulta, type MudancasDaConsulta } from "@/lib/clientes/consulta-cnpj";
 import { cnpjValido } from "@/lib/documento";
 import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
@@ -226,6 +229,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     document.querySelector(`[data-secao-cadastro="${abaPedida}"]`)?.scrollIntoView({ block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // O que a consulta do CNPJ achou diferente do cadastro, e a situação que não é ativa
+  const [avisosConsulta, setAvisosConsulta] = useState<{ situacao: string | null; mudancas: MudancasDaConsulta | null } | null>(null);
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
   // UX-2/E5: salvar um cliente novo aterrissa NESTA ficha (?criado=1) — confirma e já oferece as ações (o "Novo ▾")
@@ -356,6 +361,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const optanteSimplesVal = watch("optanteSimples") ?? false;
   const orgaoPublicoVal = watch("orgaoPublico") ?? false;
   const empresa = !ehPessoaFisica(tipoPessoa);
+  /** Estrangeira: telefone, código postal, cidade e estado livres (o formato do Brasil não vale) */
+  const deFora = tipoPessoa === "ESTRANGEIRA";
 
   async function buscarCnpj() {
     const cnpj = watch("cpfCnpj")?.replace(/\D/g, "") ?? "";
@@ -364,11 +371,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     const noCnpj = (m: string) => { erros.definirCampo("cpfCnpj", m); erros.focar("cpfCnpj"); };
     if (cnpj.length !== 14) { noCnpj(MSG_FORMATO.cnpjIncompleto); return; }
     if (!cnpjValido(cnpj)) { noCnpj(MSG_FORMATO.cnpjInvalido); return; }
-    setBuscandoCnpj(true); erros.limpar("cpfCnpj");
+    setBuscandoCnpj(true); erros.limpar("cpfCnpj"); setAvisosConsulta(null);
     try {
       const res = await fetch(`/api/cnpj/${cnpj}`);
       if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Erro ao consultar CNPJ."); return; }
       const data = await res.json();
+      setAvisosConsulta({
+        situacao: avisoDaSituacao(data),
+        mudancas: isEditing ? mudancasDaConsulta({ nome: watch("nome"), ...Object.fromEntries(CAMPOS_ENDERECO.map((c) => [c, watch(c) ?? ""])) }, data) : null,
+      });
       if (data.nome) { setValue("nome", data.nome); setRazaoSocialBloqueada(true); }
       setCnpjInfo({ nome: data.nome ?? "", cidade: data.cidade, estado: data.estado });
       // Cliente que já existe: o fantasia e o Simples só se estiverem vazios (o que já está no cadastro fica)
@@ -772,6 +783,14 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               na hora; no cadastro novo e no que é só fornecedor, junto com ele */}
           <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
               iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar") || podeFornecedor} onMudar={setMarcadores} />
+          {avisosConsulta && tipoPessoa === "JURIDICA" && (
+            <AvisosDaConsulta situacao={avisosConsulta.situacao} mudancas={avisosConsulta.mudancas}
+              onManterRazao={(era) => { setValue("nome", era, { shouldDirty: true }); setRazaoSocialBloqueada(false); setAvisosConsulta((a) => a && { ...a, mudancas: a.mudancas && { ...a.mudancas, razaoSocial: null } }); }}
+              onUsarEndereco={(campos) => {
+                for (const c of CAMPOS_ENDERECO) setValue(c, c === "estado" ? campos[c].toUpperCase().slice(0, 2) : campos[c], { shouldDirty: true });
+                setAvisosConsulta((a) => a && { ...a, mudancas: a.mudancas && { ...a.mudancas, endereco: null } });
+              }} />
+          )}
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>
@@ -798,11 +817,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
           <div data-contato-do-cadastro>
             <FormGrid cols={3}>
-              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone") && !soFornecedor}>
-                <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
+              <FormField label="Telefone" name="telefone" formato={deFora ? undefined : "telefone"} required={exigidos.has("telefone") && !soFornecedor}>
+                <PhoneInput {...register("telefone")} placeholder={deFora ? "Com o código do país" : "(00) 0000-0000"} />
               </FormField>
-              <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular") && !soFornecedor}>
-                <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
+              <FormField label="Celular" name="celular" formato={deFora ? undefined : "telefone"} required={exigidos.has("celular") && !soFornecedor}>
+                <PhoneInput {...register("celular")} placeholder={deFora ? "Com o código do país" : "(00) 00000-0000"} />
               </FormField>
               <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email") && !soFornecedor}>
                 <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
@@ -910,31 +929,33 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="space-y-4" data-endereco-principal>
             <FormGrid cols={3}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
-              <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
+              {deFora ? (
+                <FormField label="Código postal" name="cep"><Input {...register("cep")} maxLength={20} data-codigo-postal /></FormField>
+              ) : <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
                   const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
                   for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
-                }} />
+                }} />}
               <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
                 <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
               </FormField>
             </FormGrid>
             <FormGrid cols={3}>
-              <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
+              <CampoNumero nome="numero" valor={watch("numero") ?? ""} onValor={(v) => setValue("numero", v, { shouldDirty: true })} />
               <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
             </FormGrid>
             <FormGrid cols={3}>
               {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
               <FormField label="Cidade" className="sm:col-span-2" name="cidade">
-                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
-                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
+                {deFora ? <Input {...register("cidade")} caixa="endereco" /> : <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
+                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />}
               </FormField>
-              <FormField label="UF">
+              {deFora ? <FormField label="Estado ou província"><Input {...register("estado")} maxLength={60} /></FormField> : <FormField label="UF">
                 <Select {...register("estado")} placeholder="UF">
                   {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
                 </Select>
-              </FormField>
+              </FormField>}
             </FormGrid>
           </div>
         </SecaoCadastro>

@@ -6,6 +6,8 @@ import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useCallback, useRef } from "react";
 
 import { enderecoDoCep } from "@/lib/cep";
+import { avisoDaSituacao } from "@/lib/clientes/consulta-cnpj";
+import { CampoNumero } from "@/components/ui/campo-numero";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
@@ -203,6 +205,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // Locais (07/12): a consulta do CNPJ preenche razão social, fantasia e o endereço vazio; o nome dado fica
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
   const cnpjConsultado = useRef("");
+  /** CNPJ do local baixado, inapto ou suspenso na Receita (com os dígitos a que o aviso se refere) */
+  const [situacaoCnpj, setSituacaoCnpj] = useState<{ digitos: string; aviso: string } | null>(null);
   async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
     if (!cnpjValido(digitos)) { setErro("CNPJ inválido. Confira o campo."); return; }
     cnpjConsultado.current = digitos;
@@ -211,6 +215,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       const res = await fetch(`/api/cnpj/${digitos}`);
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
+      const aviso = avisoDaSituacao(d);
+      setSituacaoCnpj(aviso ? { digitos, aviso } : null);
       setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
     } catch { setErro("Falha na consulta do CNPJ. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
@@ -350,6 +356,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                 <Search className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Consultar</span>
               </Button>
             </div>
+            {situacaoCnpj && situacaoCnpj.digitos === form.cnpj.replace(/\D/g, "") && <p role="status" className="mt-1 text-xs font-medium text-atencao-texto" data-situacao-cnpj>{situacaoCnpj.aviso}</p>}
           </FormField>
           <FormField label="Contato responsável" dica="Um dos contatos do cliente, cadastrados no quadro Contatos da ficha.">
             <Select value={form.contatoResponsavelId} onChange={(e) => updateField("contatoResponsavelId", e.target.value)}
@@ -379,9 +386,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
-          <FormField label="Número">
-            <Input value={form.numero} onChange={(e) => updateField("numero", e.target.value)} />
-          </FormField>
+          <CampoNumero valor={form.numero} onValor={(v) => updateField("numero", v)} />
           <FormField label="Complemento">
             <Input value={form.complemento} onChange={(e) => updateField("complemento", e.target.value)} />
           </FormField>
