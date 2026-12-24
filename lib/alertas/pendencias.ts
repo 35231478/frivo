@@ -7,7 +7,7 @@
  * destino do toque — e o sino lê daqui o rótulo e o destino dos mesmos itens, para não haver dois.
  *
  * O toque leva para onde o item se resolve: com um registro só (e o id dele), abre o registro; com vários,
- * a lista já filtrada. As contas do dia não entram no número do sino (são rotina de todo dia).
+ * a lista já filtrada. O total (o número do sino, a aba e a tela) é o de lib/alertas/resumo.
  */
 import { urlConversaEscritorio } from "@/lib/chat/regras";
 import type { EscopoDoSino } from "@/lib/alertas/sino";
@@ -18,6 +18,7 @@ import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+import { urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
@@ -61,7 +62,7 @@ export interface DadosPendencias {
   /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
   ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
   /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
-  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null;
+  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null; ocorrenciaComigoAba?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
@@ -188,7 +189,7 @@ export const ROTULO_AREA: Record<AreaPendencia, string> = {
 
 /** Atendimento WhatsApp: uma conversa só abre ela; várias, a tela de Atendimento no filtro "Em alarme" */
 export const URL_ALARMES_WHATSAPP = "/atendimento?filtro=alarmes";
-const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
+export const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;
@@ -346,7 +347,8 @@ export const PENDENCIAS = {
     // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
     area: "operacao", rotulo: "Pendências técnicas a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
     valor: (d) => d.ocorrenciasComigo ?? 0,
-    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
+    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`,
+      `/ocorrencias?minhas=1${d.ocorrenciaComigoAba ? `&aba=${d.ocorrenciaComigoAba}` : ""}`),
   },
   obrasAtrasadas: {
     // Projetos (O-1, PR B): a obra andando com o fim previsto antes de hoje — a regra do filtro "Só atrasadas" da lista
@@ -385,12 +387,12 @@ export const PENDENCIAS = {
   orcamentosAFazerVencidos: {
     area: "comercial", rotulo: "Orçamento a fazer com prazo vencido", tom: "atrasado", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazerVencidos ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-vencido")),
   },
   orcamentosAFazer: {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-no-prazo")),
   },
   contratosVencidos: {
     // Passou do fim e continua ativo: não cobra mais. A pessoa renova ou encerra (o mesmo número do filtro Vencido)

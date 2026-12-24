@@ -23,7 +23,7 @@ describe("Novo ▾ do cliente", () => {
   it("a ficha do cliente passa a permissão pelo filtro de módulo (um jeito só)", () => {
     const src = ler("components/forms/cliente-form.tsx");
     expect(src).toContain("permissaoDeModuloDesligado(new Set(desligados), m, a)");
-    expect(src).toContain("itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado)");
+    expect(src).toContain("itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado, ocorrenciasLigadas)");
   });
 });
 

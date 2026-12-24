@@ -9,6 +9,7 @@
 import { SITUACOES, type Situacao } from "@/lib/operacao/situacao";
 import { diaMais } from "@/lib/periodo";
 import { horaBR } from "@/lib/fuso";
+import { textoDuracao } from "@/lib/viagens/duracao";
 
 /** Uma atividade do dia, só com o que o painel mostra */
 export interface AtividadePainel {
@@ -113,6 +114,32 @@ export function faixasDoDia(atividades: readonly AtividadePainel[]): FaixaHora[]
 export function fimPrevisto(a: Pick<AtividadePainel, "inicio" | "semHorario" | "duracaoMin" | "desde">): string | null {
   if (a.desde || !a.inicio || a.semHorario || !a.duracaoMin) return null;
   return horaBR(new Date(new Date(a.inicio).getTime() + a.duracaoMin * 60_000));
+}
+
+/**
+ * A visita com a hora marcada já passada e que ninguém começou: "Não iniciada há 40 min". É a mesma regra do número "Não
+ * iniciadas no horário" (lib/despacho/regras › condPassouDoHorario); quem já está a caminho mostra a situação dele.
+ */
+export function naoIniciadaHa(a: Pick<AtividadePainel, "inicio" | "semHorario" | "desde" | "situacao">, agora: string | Date): string | null {
+  if (a.desde || !a.inicio || a.semHorario || situacaoNoPainel(a.situacao) !== "AGENDADA") return null;
+  const min = Math.floor((new Date(agora).getTime() - new Date(a.inicio).getTime()) / 60_000);
+  return min >= 1 ? `Não iniciada há ${textoDuracao(min)}` : null;
+}
+
+/** A faixa em que o dia está: a última hora que já começou (null = o dia ainda não começou ou não tem hora marcada) */
+export function faixaDeAgora(faixas: readonly FaixaHora[], agora: string | Date): string | null {
+  const hora = Number(horaBR(agora).slice(0, 2));
+  return faixas.filter((f) => /^\d+ h$/.test(f.rotulo) && parseInt(f.rotulo, 10) <= hora).at(-1)?.rotulo ?? null;
+}
+
+/** Com visita na mão e o app sem falar com o servidor há pelo menos isto: a pessoa pode estar sem sinal ou sem bateria */
+export const SEM_CONTATO_MIN = 60;
+/** "Sem sinal há 1 h 20 min": quem tem visita em andamento, ou com a hora já passada, e o app calado. Nunca entrou no app: nada */
+export function semSinalHa(contatoEm: string | Date | null | undefined, agora: string | Date): string | null {
+  if (!contatoEm) return null;
+  const min = Math.floor((new Date(agora).getTime() - new Date(contatoEm).getTime()) / 60_000);
+  if (min < SEM_CONTATO_MIN) return null;
+  return min >= 24 * 60 ? "Sem sinal há mais de um dia" : `Sem sinal há ${textoDuracao(min)}`;
 }
 
 /** Os técnicos de um grupo em paralelo, sem repetir, na ordem em que aparecem */

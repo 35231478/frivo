@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Check, FileText, ScrollText, Wrench } from "lucide-react";
+import { Bloco, Campo } from "@/components/financeiro/detalhe/painel-detalhe";
 import { cn, CLASSE_STATUS_MEDICAO, formatarData, formatarMoeda, LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import type { ItemDentro, PassoDoTempo } from "@/lib/faturamento/fatura-detalhe";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * Faturar o mês (PR2): o topo do detalhe da fatura, no padrão do detalhe do lançamento. Situação, valor e vencimento;
- * a linha do tempo (gerada, enviada, aprovada, nota, boleto, paga); e, embaixo, as ações (o próximo passo em destaque).
+ * a linha do tempo (gerada, enviada, aprovada, nota, boleto, paga); e, embaixo, os avisos; as ações ficam no rodapé da tela cheia.
  */
 export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebido = 0, vencimento, cliente, passos, children }: {
   status: string;
@@ -25,38 +26,22 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebi
   children: React.ReactNode;
 }) {
   return (
-    <div className="card-padded space-y-5" data-fatura-situacao={status}>
-      <dl className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-3">
-        <div>
-          <dt className="text-xs text-ink-muted">Situação</dt>
-          <dd className="mt-1"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{rotuloSituacao ?? LABELS_STATUS_MEDICAO[status] ?? status}</span></dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-muted">Cliente</dt>
-          <dd className="mt-1 text-sm font-medium truncate">
-            <LinkSePode href={`/clientes/${cliente.id}`} className="text-acento hover:underline">{cliente.nome}</LinkSePode>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-muted">Total</dt>
-          <dd className="mt-1 text-sm tabular-nums" data-total-fatura>{formatarMoeda(total)}</dd>
-        </div>
-        <div>
-          {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
-          <dt className="text-xs text-ink-muted">{status === "PAGO" ? "Recebido" : "A receber"}</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</dd>
-          {recebido > 0 && <dd className="text-xs text-ink-muted tabular-nums" data-recebido-fatura>Recebido {formatarMoeda(recebido)}</dd>}
-        </div>
-        <div>
-          <dt className="text-xs text-ink-muted">Vencimento</dt>
-          <dd className="mt-1 text-sm tabular-nums">{vencimento ? formatarData(vencimento) : "—"}</dd>
-        </div>
+    <Bloco titulo="Informações da fatura" dados={{ "data-fatura-situacao": status }}>
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+        <Campo rotulo="Cliente" className="max-lg:col-span-2"><LinkSePode href={`/clientes/${cliente.id}`} className="text-acento hover:underline">{cliente.nome}</LinkSePode></Campo>
+        <Campo rotulo="Situação"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{rotuloSituacao ?? LABELS_STATUS_MEDICAO[status] ?? status}</span></Campo>
+        <Campo rotulo="Vencimento"><span className="tabular-nums">{vencimento ? formatarData(vencimento) : "—"}</span></Campo>
+        {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
+        <Campo rotulo={status === "PAGO" ? "Recebido" : "A receber"} className="max-lg:col-span-2 lg:text-right">
+          <span className="font-display text-2xl font-semibold tabular-nums whitespace-nowrap" data-a-receber-fatura>{formatarMoeda(aReceber)}</span>
+          {recebido > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-recebido-fatura>Recebido {formatarMoeda(recebido)}</span>}
+        </Campo>
+        <Campo rotulo="Total"><span className="tabular-nums" data-total-fatura>{formatarMoeda(total)}</span></Campo>
       </dl>
 
       <LinhaDoTempo passos={passos} />
-
-      <div className="border-t border-surface-border pt-4">{children}</div>
-    </div>
+      {children}
+    </Bloco>
   );
 }
 
@@ -97,8 +82,7 @@ export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
   if (!itens.length) return null;
   const grupos = (["CONTRATO", "OS", "ORCAMENTO"] as const).map((t) => ({ tipo: t, itens: itens.filter((i) => i.tipo === t) })).filter((g) => g.itens.length);
   return (
-    <div className="card-padded" data-fatura-conteudo>
-      <h2 className="card-title mb-3">O que está nesta fatura</h2>
+    <Bloco titulo="O que está nesta fatura" dados={{ "data-fatura-conteudo": "" }}>
       <div className="grid gap-4 md:grid-cols-3">
         {grupos.map((g) => {
           const Icone = ICONE[g.tipo];
@@ -118,6 +102,6 @@ export function FaturaConteudo({ itens }: { itens: ItemDentro[] }) {
           );
         })}
       </div>
-    </div>
+    </Bloco>
   );
 }

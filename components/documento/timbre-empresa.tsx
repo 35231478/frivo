@@ -101,6 +101,29 @@ export function CabecalhoDocumento({ empresa, rotulo, numero, titulo, emitidoEm,
   );
 }
 
+const curto = (texto: string, max: number) => (texto.length > max ? `${texto.slice(0, max - 1).trimEnd()}…` : texto);
+
+/**
+ * O CABEÇALHO DA 2ª FOLHA EM DIANTE (a 1ª tem o timbre): à esquerda a empresa, o CNPJ e o contato; à direita o documento, o
+ * número e o cliente. Fica na margem do `@page`, como o rodapé: não tira lugar do conteúdo nem muda onde a folha vira. O
+ * Chrome e o Edge desenham; no Safari o documento sai como antes.
+ * `folha`: o nome da folha, para a impressão com vários documentos dar a cada um o seu cabeçalho e o seu rodapé.
+ */
+export function CabecalhoDasFolhas({ empresa, documento, cliente, folha }: { empresa: EmpresaTimbre; documento: string; cliente: string; folha: string }) {
+  const e = timbreEmpresa(empresa, { doc: formatarCpfCnpj, tel: formatarTelefone });
+  const linhas = (de: (string | null | undefined)[]) => de.filter((l): l is string => !!l?.trim()).map((l) => textoCss(curto(l.trim(), 74))).join("\\a ");
+  const cnpj = empresa.cnpj?.trim() ? `CNPJ ${formatarCpfCnpj(empresa.cnpj)}` : null;
+  const letra = `font: 8pt/1.35 sans-serif; color: ${neutro.secundario}; vertical-align: middle; white-space: pre-line;`;
+  return (
+    <style data-cabecalho-das-folhas>{`@page ${folha} { @top-left { content: "${linhas([e.titulo, [cnpj, e.contato].filter(Boolean).join(" · ")])}"; text-align: left; width: 58%; ${letra} } @top-right { content: "${linhas([documento, `Cliente: ${cliente}`])}"; text-align: right; width: 42%; ${letra} } }
+@page ${folha}:first { @top-left { content: none; } @top-right { content: none; } }
+@media print { [data-folha="${folha}"] { page: ${folha}; } }`}</style>
+  );
+}
+
+/** O nome da folha no CSS, a partir do código do documento: "ORC-2026-0015" → "folha-ORC-2026-0015" */
+export const nomeDaFolha = (codigo: string) => `folha-${codigo.replace(/[^A-Za-z0-9-]/g, "-")}`;
+
 /** "Empresa · CNPJ …": o começo do rodapé de todos os documentos */
 export function textoRodape(empresa: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj">): string {
   return `${empresa.nomeFantasia?.trim() || empresa.nome}${empresa.cnpj?.trim() ? ` · CNPJ ${formatarCpfCnpj(empresa.cnpj)}` : ""}`;
@@ -117,14 +140,14 @@ export function textoCss(texto: string): string {
  * Empresa · CNPJ" e, à direita, "Página x de y" (caixas de margem do `@page`; o Chrome desenha, o Safari ainda não).
  * `documento` ("Orçamento Nº 2026-0042"): só no pé da folha; no fim do documento ele chegava a abrir uma folha só para si.
  */
-export function RodapeDocumento({ empresa, documento, children }: { empresa: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj">; documento?: string; children?: ReactNode }) {
+export function RodapeDocumento({ empresa, documento, folha, children }: { empresa: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj">; documento?: string; /** Ver CabecalhoDasFolhas */ folha?: string; children?: ReactNode }) {
   const texto = textoRodape(empresa);
   // O documento e o CNPJ não se partem quando o nome da empresa é longo
   const pe = [documento?.replace(/ /g, "\u00a0"), texto.replace(/CNPJ .*$/, (c) => c.replace(/ /g, "\u00a0").replace(/-/g, "\u2011"))].filter(Boolean).join(" · ");
   const letra = `font: 8pt sans-serif; color: ${neutro.secundario}; vertical-align: middle;`;
   return (
     <>
-      <style>{`@page { @bottom-left { content: "${textoCss(pe)}"; text-align: left; width: 82%; ${letra} } @bottom-right { content: "Página " counter(page) " de " counter(pages); text-align: right; white-space: nowrap; ${letra} } }`}</style>
+      <style>{`@page ${folha ? `${folha} ` : ""}{ @bottom-left { content: "${textoCss(pe)}"; text-align: left; width: 82%; ${letra} } @bottom-right { content: "Página " counter(page) " de " counter(pages); text-align: right; white-space: nowrap; ${letra} } }`}</style>
       <footer className={`mt-8 pt-3 border-t border-surface-border text-[11px] text-ink-subtle flex flex-wrap justify-between gap-x-4 gap-y-1 break-inside-avoid print:justify-end ${children ? "" : "print:hidden"}`} data-rodape-documento>
         <span className="print:hidden" data-rodape-empresa>{texto}</span>
         {documento && <span className="print:hidden" data-rodape-numero>{documento}</span>}

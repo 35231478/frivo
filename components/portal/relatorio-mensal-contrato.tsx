@@ -1,13 +1,14 @@
 import { Download } from "lucide-react";
+import { LocalDoRelatorio } from "@/components/contratos/local-do-relatorio";
 import { PortalSecao } from "@/components/portal/portal-ui";
 import { mesPadraoDoRelatorio, tituloDoMes } from "@/lib/contratos/relatorio-mensal";
 import { hojeISO } from "@/lib/pmoc";
 
-export interface ContratoComRelatorio { id: string; numero: string; meses: string[] }
+export interface ContratoComRelatorio { id: string; numero: string; meses: string[]; locais?: { id: string; nome: string }[] }
 
 /**
  * Portal, rodada 3 (PR 3): o relatório mensal do contrato em PDF, para o fiscal. Um formulário simples por contrato
- * (funciona sem JavaScript): o mês e "Baixar PDF". O PDF é gerado na hora pela rota do portal.
+ * (funciona sem JavaScript): o local (contrato de vários), o mês e "Baixar PDF". O PDF é gerado na hora pela rota do portal.
  */
 export function RelatorioMensalContratos({ contratos, hoje = hojeISO() }: { contratos: ContratoComRelatorio[]; hoje?: string }) {
   const comMes = contratos.filter((c) => c.meses.length);
@@ -21,7 +22,8 @@ export function RelatorioMensalContratos({ contratos, hoje = hojeISO() }: { cont
             className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4" data-relatorio-mensal-contrato={c.id}
           >
             <p className="text-sm font-medium text-ink flex-1 min-w-0">Contrato {c.numero}</p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <LocalDoRelatorio id={`local-${c.id}`} locais={c.locais ?? []} className="basis-full sm:basis-auto min-w-0 sm:w-64" />
               <label htmlFor={`mes-${c.id}`} className="sr-only">Mês</label>
               <select
                 id={`mes-${c.id}`} name="mes" defaultValue={mesPadraoDoRelatorio(c.meses, hoje)} data-mes-relatorio

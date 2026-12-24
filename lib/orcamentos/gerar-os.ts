@@ -5,6 +5,8 @@
  */
 import { descricaoNaOs } from "@/lib/orcamentos/descricao-na-os";
 
+import { grupoDaLinha, linhasNaTela } from "@/lib/orcamentos/grupos";
+
 /** Por que o orçamento não pode gerar OS (null = pode). */
 export function motivoNaoGerarOs(o: { status: string; tipo: string }): string | null {
   if (o.tipo === "PROPOSTA_CONTRATO") return "Proposta de contrato não gera OS avulsa: as OS saem do contrato.";
@@ -20,6 +22,8 @@ interface ItemOrcamento {
   valorBase?: unknown; ajusteMateriais?: unknown; valorManual?: boolean | null; materiais?: MaterialOrc[] | null; materialId?: string | null;
   /** Parte 3: os metros da linha */
   metrosLinha?: unknown; metrosPadrao?: unknown; valorMetroAdicional?: unknown;
+  /** Grupo opcional (lib/orcamentos/grupos) */
+  pavimento?: string | null; ambiente?: string | null;
 }
 
 export interface ItemParaOs {
@@ -33,6 +37,7 @@ export interface ItemParaOs {
     escalaComprimento: boolean; arredondaCima: boolean; quantidadePorMetro: number | null; alteradoMao: boolean }[];
   /** Peça derivada: o id do material do ORÇAMENTO de onde veio */
   materialOrigemId: string | null;
+  pavimento: string | null; ambiente: string | null;
 }
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
@@ -60,8 +65,12 @@ export function itensParaOs(servicos: ItemOrcamento[], produtos: ItemOrcamento[]
       escalaComprimento: !!m.escalaComprimento, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro == null ? null : n(m.quantidadePorMetro), alteradoMao: !!m.alteradoMao,
     })),
     materialOrigemId: i.materialId ?? null,
+    ...grupoDaLinha(i),
   });
-  return [...ordenar(servicos).map((i) => linha(i, "SERVICO", i.id ?? null)), ...ordenar(produtos).map((i) => linha(i, "PRODUTO", null))];
+  // Com pavimento, na ordem dos grupos (a peça, gravada por último, fica depois do serviço dela)
+  return linhasNaTela(
+    ordenar(servicos).map((i) => ({ ...linha(i, "SERVICO", i.id ?? null), ordem: i.ordem })), ordenar(produtos).map((i) => ({ ...linha(i, "PRODUTO", null), ordem: i.ordem })),
+  ).map(({ ordem: _o, ...i }) => i);
 }
 
 /** Descrição da OS: nome do orçamento (com o código) e, se houver, o resumo da proposta. */

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { CAMADA } from "@/lib/ui/camadas";
 
 export interface OpcaoSelecao { id: string; rotulo: string; onClick: () => void; desligada?: boolean }
@@ -32,6 +33,7 @@ export function MenuSelecao({ caixa, opcoes }: { caixa: ReactNode; opcoes: Opcao
     window.addEventListener("scroll", posicionar, true);
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", tecla); window.removeEventListener("scroll", posicionar, true); };
   }, [aberto, posicionar]);
+  useMenuTeclado(menu, botao, aberto && !!pos, () => setAberto(false));
   return (
     <span className="inline-flex items-center gap-0.5" data-menu-selecao>
       {caixa}

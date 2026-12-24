@@ -34,7 +34,7 @@ export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [] }: {
 export interface EtiquetaFiltro { id: string; texto: string; remover: () => void }
 
 export function filtroLigado(f: FiltroDef, sp: URLSearchParams | { get: (k: string) => string | null }) {
-  return f.params.some((k) => (sp.get(k) ?? "") !== "");
+  return f.params.some((k) => (sp.get(k) ?? "") !== "") && f.etiqueta?.() !== null;
 }
 
 export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, className, comMenu }: {

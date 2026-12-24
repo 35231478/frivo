@@ -11,6 +11,8 @@ import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
 import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido } from "@/lib/portal/limite-acessos";
 import { gravarLocais, limiteDoCliente, locaisDoCliente, outroAdministrador } from "@/lib/portal/limite-acessos-server";
+import { papelELocais, registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
+import { mudancasDoAcesso, type AcaoDoAcesso } from "@/lib/portal/historico-acesso";
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -33,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const semPortal = await exigirModuloNaApi(empresaId, "portal");
   if (semPortal) return semPortal;
 
-  const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
+  const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, include: { locaisPortal: { select: { unidadeId: true } } } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = acessoPortalSchema.safeParse(await req.json());
@@ -107,6 +109,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
     )
     : null;
 
+  // O histórico do acesso (#607, item e): o que esta gravação fez, neste contato e no Administrador anterior
+  const autor = { usuarioId: session.user!.id, nome: session.user!.name };
+  const alvo = { empresaId, clienteId: id };
+  if (anterior) {
+    const virouLocal = d.administradorAnterior === "LOCAL";
+    await registrarNoAcesso({ ...alvo, contato: anterior }, autor, [{ acao: virouLocal ? "TROCOU_PAPEL" : "INATIVOU", detalhe: virouLocal ? await papelELocais(empresaId, anterior.id) : null }]);
+  }
+  const acoes: AcaoDoAcesso[] = senhaGerada
+    ? [contato.acessoConcedidoEm ? "REATIVOU" : "LIBEROU", ...(convite?.ok ? ["CONVIDOU" as const] : [])]
+    : mudancasDoAcesso(
+      { papel: contato.papelPortal, locais: contato.locaisPortal.map((l) => l.unidadeId), permissoes: contato.permissoes },
+      { papel: atualizado.papelPortal, locais: atualizado.locaisPortal.map((l) => l.unidadeId), permissoes: atualizado.permissoes },
+    );
+  const situacaoAgora = acoes.length ? await papelELocais(empresaId, contatoId) : null;
+  await registrarNoAcesso({ ...alvo, contato }, autor, acoes.map((acao) => ({ acao, detalhe: acao === "CONVIDOU" ? atualizado.email : acao === "TROCOU_PERMISSOES" ? null : situacaoAgora })));
+
   return NextResponse.json({
     conviteEnviado: convite?.ok ?? false,
     conviteErro: convite && !convite.ok ? convite.erro : null,
@@ -166,6 +184,10 @@ export async function POST(_: NextRequest, { params }: Params) {
     select: { id: true, email: true, acessoConcedidoEm: true },
   });
   await prisma.cliente.update({ where: { id }, data: { portalAtivo: true } });
+  await registrarNoAcesso({ empresaId, clienteId: id, contato }, { usuarioId: session.user!.id, nome: session.user!.name }, [
+    ...(contato.senha ? [] : [{ acao: contato.acessoConcedidoEm ? "REATIVOU" as const : "LIBEROU" as const, detalhe: await papelELocais(empresaId, contatoId) }]),
+    { acao: "NOVA_SENHA" },
+  ]);
 
   return NextResponse.json({
     id: atualizado.id,
@@ -192,5 +214,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } });
+  if (contato.senha) await registrarNoAcesso({ empresaId, clienteId: id, contato }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "INATIVOU" }]);
   return NextResponse.json({ ok: true });
 }

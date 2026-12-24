@@ -21,7 +21,8 @@ export interface FiltroDef {
   largo?: boolean;
   /**
    * O texto da etiqueta do filtro aplicado (FiltrosAplicados, components/listagem/filtros-lista), ex.: "Cliente: Hospital
-   * Central". Sem ele, a etiqueta leva só o nome do filtro.
+   * Central". Sem ele, a etiqueta leva só o nome do filtro. null: o valor do endereço não existe, a lista o ignora e o
+   * filtro não conta como aplicado (lib/listagem/etiqueta-filtro).
    */
   etiqueta?: () => string | null;
 }

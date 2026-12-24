@@ -14,7 +14,7 @@
  * livre por onde elas voltem. Nada é gravado aqui; quem grava é o Salvar da Nova despesa.
  */
 import { z } from "zod";
-import { chamarClaudeArquivo, texto, umDe, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
+import { chamarClaudeArquivo, conferirLeitura, texto, umDe, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
 import { chaveValida } from "@/lib/compras/nfe";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { cnpjValido, cpfValido } from "@/lib/documento";
@@ -222,5 +222,5 @@ export async function lerDocumentoComIa(
   const arquivo: ArquivoOcr = tipo === "pdf" ? { tipo: "pdf", base64 } : { tipo: "imagem", mediaType: tipoImagem(bytes), base64 };
   // Até 2 tentativas de 25 s (a rota tem 60 s)
   const r = await chamarClaudeArquivo(PROMPT_DOCUMENTO, SCHEMA_DOCUMENTO, arquivo, { cliente: opts.cliente, timeoutMs: 25_000 });
-  return { leitura: sanearLeituraIa(r.dados, opts.hoje), uso: r.uso, modelo: r.modelo };
+  return { leitura: conferirLeitura(r, () => sanearLeituraIa(r.dados, opts.hoje)), uso: r.uso, modelo: r.modelo };
 }

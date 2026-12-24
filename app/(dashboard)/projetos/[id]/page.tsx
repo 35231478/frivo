@@ -4,6 +4,8 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { osDaObra } from "@/lib/projetos/os-server";
+import { hojeNaObra } from "@/lib/projetos/hoje-na-obra-server";
+import { SITUACOES_COM_ANDAMENTO, type Situacao } from "@/lib/projetos/regras";
 import { podeVerCustoDaObra, podeVerOrigemMaoDeObra, resultadoDaObra } from "@/lib/projetos/custo-server";
 import { contarNotasSemObra, orcadoRealizadoDasObras, materialSemBaixa, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
@@ -25,6 +27,8 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const verCusto = podeVerCustoDaObra(session.user);
   const [projeto, opcoes] = await Promise.all([carregarProjeto(empresaId, id, { verCusto }), opcoesDoProjeto(empresaId, id)]);
   if (!projeto) notFound();
+  // O quadro "Hoje na obra" do Resumo sai junto com as cargas abaixo e só é esperado no fim
+  const quadroHoje = SITUACOES_COM_ANDAMENTO.includes(projeto.situacao as Situacao) ? hojeNaObra(empresaId, projeto.id, filtroOrdens(session.user)) : null;
   // PRJ-02: as cargas da obra são independentes entre si; vão juntas, numa rodada só
   const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, semBaixa, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
     verCusto ? resultadoDaObra(empresaId, projeto.id) : null,
@@ -57,7 +61,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
     <div >
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
         medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} custoReal={custoReal}
-        comparacao={custoObra?.comparacao ?? null} avisosCusto={avisosCusto} sugestao={sugestao} medicoesAntigas={medicoesAntigas} />
+        comparacao={custoObra?.comparacao ?? null} avisosCusto={avisosCusto} sugestao={sugestao} medicoesAntigas={medicoesAntigas} hojeNaObra={await quadroHoje} />
     </div>
   );
 }

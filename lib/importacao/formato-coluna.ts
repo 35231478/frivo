@@ -62,15 +62,23 @@ export function errosDeFormato(tipo: TipoColuna, titulo: string, celulas: Celula
   return erros;
 }
 
-/** Uma coluna em que quase toda linha falha está, quase sempre, ligada à coluna errada da planilha */
+/**
+ * O valor foi lido e entendido, e uma regra o recusou: a data que ainda não chegou, o contrato que já está no Frivo, o
+ * número repetido, o cliente que ainda não foi importado. A coluna é a certa: dizer que está trocada manda a pessoa mexer no que não tem defeito.
+ */
+const VALOR_LIDO = /data futura|antes da data de início|já está no Frivo|já existe|já cadastrad|repetid|duplicad|Importe [^.]+ antes/i;
+
+/** Uma coluna em que quase toda linha não pôde ser LIDA está, quase sempre, ligada à coluna errada da planilha */
 export interface ErrosDaColuna { coluna: string; linhas: number; trocada: boolean }
 /** Os erros agrupados pela coluna ("cnpj_cpf: …"), da que mais falha para a que menos falha */
 export function errosPorColuna(linhas: { status: string; erros: string[] }[], titulos: string[]): ErrosDaColuna[] {
   const uteis = linhas.filter((l) => l.status !== "fora").length;
-  const conta = new Map<string, number>();
+  const conta = new Map<string, number>(), ilegiveis = new Map<string, number>();
   for (const l of linhas) {
     if (l.status !== "erro") continue;
-    for (const t of new Set(l.erros.map((e) => e.slice(0, Math.max(0, e.indexOf(":")))).filter((x) => titulos.includes(x)))) conta.set(t, (conta.get(t) ?? 0) + 1);
+    const colunas = (erros: string[]) => new Set(erros.map((e) => e.slice(0, Math.max(0, e.indexOf(":")))).filter((x) => titulos.includes(x)));
+    for (const t of colunas(l.erros)) conta.set(t, (conta.get(t) ?? 0) + 1);
+    for (const t of colunas(l.erros.filter((e) => !VALOR_LIDO.test(e)))) ilegiveis.set(t, (ilegiveis.get(t) ?? 0) + 1);
   }
-  return [...conta].map(([coluna, n]) => ({ coluna, linhas: n, trocada: uteis >= 3 && n / uteis >= 0.8 })).sort((a, b) => b.linhas - a.linhas);
+  return [...conta].map(([coluna, n]) => ({ coluna, linhas: n, trocada: uteis >= 3 && (ilegiveis.get(coluna) ?? 0) / uteis >= 0.8 })).sort((a, b) => b.linhas - a.linhas);
 }

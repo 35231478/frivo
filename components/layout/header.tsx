@@ -16,12 +16,15 @@ import { pode } from "@/lib/permissoes";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
-import { EVENTO_SINO, rotuloDoSino } from "@/lib/ui/sino";
+import { EVENTO_NAO_LIDAS, EVENTO_SINO, SINO_A_VISTA_MS, horaDeRelerSino, rotuloDoSino } from "@/lib/ui/sino";
+import { useLerAoAbrir } from "@/components/notificacoes/use-ler-ao-abrir";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
-import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
+import { avisoDoItem, escopoDoItem, itemPendencia, type DadosPendencias, type IdPendencia } from "@/lib/alertas/pendencias";
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
+import { NO_FIM_DA_ABA, contaNoTotal, textoDoTotal } from "@/lib/alertas/resumo";
+import { soInforma, type IdDispensavel } from "@/lib/alertas/dispensados";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
-import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { AVISO_PEDIDO_PARADO, urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
 import type { GrupoSituacao } from "@/lib/nfse/central";
@@ -36,9 +39,9 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
- * `total` é o número do sino (só o não lido); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
+ * `total` é o número do sino, o mesmo da aba e da tela Pendências (lib/alertas/resumo); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
  */
-type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
+type Alertas = Omit<ContagemSino, "foraDoNumero"> & { foraDoNumero?: DadosPendencias["foraDoNumero"]; dispensados?: IdDispensavel[]; totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
 
 interface HeaderProps {
   session: Session;
@@ -263,12 +266,12 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
   // O servidor já zera o que a pessoa não pode ver; a tela confere de novo pela mesma regra (escopoDoSino).
   // Item com 0 não aparece (o AlertaItem também não desenha o zero).
-  const escopo = useMemo(() => escopoDoSino({ permissoes: usuario.permissoes, role: usuario.role, restrito: false }), [usuario.permissoes, usuario.role]);
+  const escopo = useMemo(() => escopoDoSino({ permissoes: usuario.permissoes, role: usuario.role, restrito: false, somenteLeitura: usuario.somenteLeitura === true }), [usuario.permissoes, usuario.role, usuario.somenteLeitura]);
   const doPainel = (id: IdPendencia) => {
-    if (!alertas || !escopo[escopoDoItem(id)]) return null;
+    if (!alertas || !escopo[escopoDoItem(id)] || alertas.dispensados?.includes(id)) return null;
     const i = itemPendencia(id, alertas);
     if (i.valor <= 0) return null;
-    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
+    return <AlertaItem key={id} href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
   };
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
   // A marca é gravada no servidor (/api/alertas/lidos, com keepalive: a navegação não a corta).
@@ -278,35 +281,45 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   const marcando = useRef<Promise<unknown>>(Promise.resolve());
   const toque = (campo: AvisoDoNumero | null) => ({
     lido: !!campo && lidos.has(campo),
+    // O que só informa (nota emitida, boleto pago) vai para o fim da aba, fora do total
+    informa: !!campo && soInforma(campo),
     onClick: () => {
       setSinoAberto(false);
       if (!campo || !alertas || lidos.has(campo)) return;
       const valor = Number(alertas[campo]) || 0;
       if (valor <= 0) return;
       const assinatura = assinaturaDoAviso(alertas, campo);
-      setAlertas((a) => (a ? { ...a, total: Math.max(0, a.total - valor), lidos: [...(a.lidos ?? []), campo] } : a));
+      setAlertas((a) => (a ? { ...a, total: contaNoTotal(campo) ? Math.max(0, a.total - valor) : a.total, lidos: [...(a.lidos ?? []), campo] } : a));
       const anterior = marcando.current;
       marcando.current = anterior.then(() => fetch("/api/alertas/lidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campo, assinatura }), keepalive: true })).catch(() => {});
     },
   });
 
-  // Carrega os alertas uma vez ao montar e revalida por polling (2 min).
+  // Carrega os alertas uma vez ao montar e relê de minuto em minuto (escondida, a cada 5) e ao voltar para a aba.
   // Antes isso rodava a cada troca de rota ([pathname]), o que disparava ~16
   // queries + 2 updateMany no /api/alertas em toda navegação de menu.
   useEffect(() => {
-    let ativo = true;
-    const carregar = () =>
-      marcando.current.then(() => fetch("/api/alertas"))
+    let ativo = true, lidoEm = Date.now();
+    const carregar = () => {
+      lidoEm = Date.now();
+      return marcando.current.then(() => fetch("/api/alertas"))
         .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); } })
+        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); window.dispatchEvent(new CustomEvent(EVENTO_NAO_LIDAS, { detail: Number(d?.notificacoes) || 0 })); } })
         .catch(() => { if (ativo) setSinoFalhou(true); });
-    carregar();
-    const intervalo = setInterval(carregar, 120000);
+    };
+    const conferir = (voltou = false) => { if (horaDeRelerSino(Date.now() - lidoEm, document.visibilityState === "visible", voltou)) void carregar(); };
+    const aoVoltar = () => { if (document.visibilityState === "visible") conferir(true); };
+    void carregar();
+    const intervalo = setInterval(() => conferir(), SINO_A_VISTA_MS);
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("online", aoVoltar);
     // Uma tela acabou de dar um aviso por visto (ex.: abriu a OS que o cliente confirmou): o sino relê já
     window.addEventListener(EVENTO_SINO, carregar);
     return () => {
       ativo = false;
       clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("online", aoVoltar);
       window.removeEventListener(EVENTO_SINO, carregar);
     };
   }, []);
@@ -320,8 +333,9 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   }, []);
 
   const total = alertas?.total ?? 0;
-  // O número do sino é o das notificações por ler; pendência sem notificação nova acende só o ponto
+  // O número do sino é o total das pendências (lib/alertas/resumo); a notificação por ler acende o ponto
   const naoLidas = alertas?.notificacoes ?? 0;
+  useLerAoAbrir(pathname, naoLidas);
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
   const itensDoSino = Children.toArray((
@@ -334,9 +348,9 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("licitacaoDatasAtrasadas")}
       {doPainel("licitacaoDatasProximas")}
       {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
-      {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
-      {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
-      {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
+      {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.avaliacoesBaixas, alertas?.avaliacaoBaixaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("nota-baixa"))} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
+      {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesRessalva, alertas?.aceiteRessalvaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("ressalva"))} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
+      {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesConfirmados, alertas?.aceiteConfirmadoOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("confirmado"))} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
@@ -368,7 +382,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("despesasCampo")}
       {/* Pedido do cliente: OS esperando o pedido há mais que o prazo da empresa (Configurações › Orçamentos e propostas) */}
       {podeVer("ordens") && (alertas?.pedidosAtrasados ?? 0) > 0 && <AlertaItem
-        href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc`)}
+        href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `${urlDoAvisoOs(AVISO_PEDIDO_PARADO)}&sort=criadoEm&dir=asc`)}
         icone={FileSignature} cor="text-atencao" label={`Pedido do cliente há mais de ${alertas?.diasAlertaPedido ?? 7} dias`} valor={alertas?.pedidosAtrasados ?? 0} {...toque("pedidosAtrasados")} />}
       {/* PC-2: o comprador anexou o pedido de compra no portal; o escritório confere (confirmar libera o faturamento) */}
       {doPainel("pedidosConferir")}
@@ -398,8 +412,10 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
       {podeVer("financeiro", "contasReceber") && <AlertaItem href={hrefBoletosPagosHoje()} icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
       {podeVer("financeiro", "contasReceber") && (alertas?.boletosAConferir ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.boletosAConferir, alertas?.boletoAConferirId, (id) => `/financeiro/contas-receber?conta=${id}`, "/financeiro/contas-receber?boleto=problema&periodo=todos")} icone={Barcode} cor="text-atrasado" label="Boletos a conferir no banco" valor={alertas?.boletosAConferir ?? 0} {...toque("boletosAConferir")} />}
+      {NO_FIM_DA_ABA.map((id) => doPainel(id))}
     </>
-  ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
+  ).props.children).filter((el): el is React.ReactElement<{ valor: number; informa?: boolean }> => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
+  const queSoInformam = itensDoSino.filter((el) => el.props.informa);
 
   return (
     <header data-cabecalho className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -474,10 +490,10 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
             title="Notificações" aria-label={rotuloDoSino(naoLidas, total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
-            {naoLidas === 0 && total > 0 && <span aria-hidden data-sino-ponto className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-atencao ring-2 ring-white" />}
-            {naoLidas > 0 && (
-              <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
-                {naoLidas > 99 ? "99+" : naoLidas}
+            {naoLidas > 0 && <span aria-hidden data-sino-ponto className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-acento ring-2 ring-white" />}
+            {total > 0 && (
+              <span aria-hidden data-sino-numero className={cn("absolute min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center", total > 999 ? "-top-1 -right-2" : "-top-0.5 -right-0.5")}>
+                {textoDoTotal(total)}
               </span>
             )}
           </button>
@@ -491,7 +507,15 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
                 ) : itensDoSino.length === 0 ? (
                   <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
                 ) : (
-                  <div className="divide-y divide-surface-linha">{itensDoSino}</div>
+                  <>
+                    <div className="divide-y divide-surface-linha">{itensDoSino.filter((el) => !el.props.informa)}</div>
+                    {queSoInformam.length > 0 && (
+                      <div data-sino-outros className="border-t border-surface-border">
+                        <p className="px-4 pt-3 pb-1 text-xs font-medium text-ink-muted">Outros alertas</p>
+                        <div className="divide-y divide-surface-linha">{queSoInformam}</div>
+                      </div>
+                    )}
+                  </>
                 )} />
             </div>
           )}
@@ -524,9 +548,6 @@ const SetaDaTrilha = () => <ChevronRight className="w-3.5 h-3.5 text-ink-subtle 
 const hrefMedicao = (id: string | null | undefined) => (id ? `/financeiro/medicoes/${id}` : "/financeiro/medicoes");
 /** A central de notas fiscais no grupo de situação do aviso, em todo o período (lib/nfse/central › lerFiltros) */
 const hrefNotasFiscais = (situacao: GrupoSituacao) => `/financeiro/notas-fiscais?situacao=${situacao}&periodo=todos`;
-/** A OS do aviso mais recente: abrir a OS é o que dá o aviso por visto */
-const hrefOs = (id: string | null | undefined) => (id ? `/ordens/${id}` : "/ordens");
-
 
 function AlertaItem({
   href, icone: Icone, cor, label, valor, onClick, lido = false, detalhe = null,
@@ -539,6 +560,8 @@ function AlertaItem({
   onClick: () => void;
   /** Já tocado hoje: fica na lista, apagado, e fora do número do sino (lib/alertas/lidos) */
   lido?: boolean;
+  /** Só informa: fica em Outros alertas, fora do total (lib/alertas/dispensados › soInforma) */
+  informa?: boolean;
   /** Uma linha a mais sob o rótulo (parte 5b: o valor da fila A faturar) */
   detalhe?: string | null;
 }) {

@@ -18,7 +18,7 @@ import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos
 import { formatarData } from "@/lib/utils";
 import {
   dataDaNota, NEGOCIACOES, negociacaoDaNota, notaComFalha, GRUPOS_SITUACAO, lerFiltros, STATUS_EM_ABERTO, whereAbertas, whereFaturaEmAberto,
-  whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
+  ORIGEM_IMPORTADA, whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
 } from "@/lib/nfse/central";
 import { temNotaNoLote } from "@/lib/nfse/lote-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -89,7 +89,7 @@ function paraTela(n: Linha) {
     contratoId: n.medicao?.contratoId ?? null,
     ordemServicoId: n.ordemServicoId, osNumero: n.ordemServico?.numero ?? null,
     valorServicos: Number(n.valorServicos), ambiente: n.ambiente, motivo: n.motivo,
-    temPdf: !!n.plugnotasId && !!n.pdfUrl, temXml: !!n.plugnotasId && !!n.xmlUrl,
+    temPdf: !!n.plugnotasId && !!n.pdfUrl, temXml: (!!n.plugnotasId || n.origem === ORIGEM_IMPORTADA) && !!n.xmlUrl,
     /** Só na linha em aberto: a descrição da nota já foi guardada como rascunho */
     temRascunho: false,
     /** O pedido de cancelamento (lib/nfse/cancelamento): "Cancelamento em análise" etc. abaixo da situação */
