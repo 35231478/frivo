@@ -356,6 +356,13 @@ const normalizado = (fn: (v: unknown) => { valor: string | null; erro?: string }
     if (r.erro) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: r.erro }); return z.NEVER; }
     return r.valor;
   });
+/** CBO com 6 números, gravado como sai no documento ("9112-05"); vazio = null */
+const cbo = normalizado((v) => {
+  const t = String(v).trim(), d = t.replace(/\D/g, "");
+  if (!t) return { valor: null };
+  if (d.length !== 6 || /[^\d\s.-]/.test(t)) return { valor: null, erro: "Use os 6 números (ex.: 9112-05)." };
+  return { valor: `${d.slice(0, 4)}-${d.slice(4)}` };
+});
 const lc116 = normalizado((v) => { const r = normalizarLc116(v); return { valor: r.codigo, erro: r.erro }; });
 const cnae = normalizado((v) => { const r = normalizarCnae(v); return { valor: r.cnae, erro: r.erro }; });
 /** Reforma tributária: só códigos da tabela oficial vigente para a NFS-e (lib/nfse/tabelas-ibscbs); vazio = o padrão da empresa */
@@ -846,10 +853,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     busca: ["nome", "descricao"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Técnico de Refrigeração" },
+      { key: "cbo", label: "CBO", placeholder: "Ex.: 9112-05", ajuda: "Código da ocupação. Sai na Ficha de Admissão e nos documentos com o campo CBO do cargo." },
       { key: "descricao", label: "Descrição", tipo: "textarea", placeholder: "Atribuições do cargo" },
     ],
     colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao" }],
-    ...schemas({ nome, descricao: textoOpcional() }, { descricao: null }),
+    ...schemas({ nome, cbo, descricao: textoOpcional() }, { cbo: null, descricao: null }),
   },
   "categorias-financeiras": {
     entidade: "categorias-financeiras", modelo: "categoriaFinanceira", massa: true, singular: "categoria", plural: "categorias", feminino: true,
