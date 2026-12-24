@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { cn, LABELS_STATUS_OS } from "@/lib/utils";
 import { ClipboardList } from "lucide-react";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface OsItem {
   id: string;
@@ -25,14 +26,16 @@ export function OsVinculadas({ clienteId, semCadastroCliente, selecionadas, onCh
   const [ordens, setOrdens] = useState<OsItem[]>(osPreCarregadas ?? []);
   const [loading, setLoading] = useState(false);
 
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!clienteId) {
       setOrdens(osPreCarregadas ?? []);
       return;
     }
-    setLoading(true);
+    setLoading(true); setFalhou(false);
     fetch(`/api/ordens?clienteId=${clienteId}`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data: any[]) => {
         const lista = data.map((o) => ({
           id: o.id,
@@ -45,9 +48,9 @@ export function OsVinculadas({ clienteId, semCadastroCliente, selecionadas, onCh
         const extras = (osPreCarregadas ?? []).filter((o) => !idsConhecidos.has(o.id));
         setOrdens([...lista, ...extras]);
       })
-      .catch(() => {})
+      .catch(() => setFalhou(true))
       .finally(() => setLoading(false));
-  }, [clienteId, osPreCarregadas]);
+  }, [clienteId, osPreCarregadas, tentativa]);
 
   function toggle(id: string) {
     if (selecionadas.includes(id)) {
@@ -66,7 +69,9 @@ export function OsVinculadas({ clienteId, semCadastroCliente, selecionadas, onCh
         <p className="text-sm text-ink-subtle">Carregando ordens de serviço...</p>
       )}
       {clienteId && !loading && ordens.length === 0 && (
-        <p className="text-sm text-ink-subtle italic">Este cliente ainda não tem ordens de serviço.</p>
+        (falhou
+        ? <ErroAoCarregar compacto oque="as OS" onTentar={() => setTentativa((n) => n + 1)} />
+        : <PrimeiraVez compacto frase="Nenhuma OS deste cliente." />)
       )}
       {ordens.length > 0 && (
         <div className="max-h-64 overflow-y-auto border border-surface-border rounded-lg divide-y divide-surface-border">

@@ -31,6 +31,7 @@ import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -214,13 +215,11 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           )}
         </header>}
         {emResolvidas ? (
-          <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} />
+          <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} onLimpar={limpar} />
         ) : clientes.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-ink-muted" data-sem-inadimplentes>
-            {analise.parcelas === 0 ? "Nenhuma conta a receber vencida em aberto."
-              : filtrando ? "Nenhuma conta vencida com esse filtro."
-                : aba === "andamento" ? MSG_INADIMPLENTES.vazioAndamento : "Nenhuma conta atrasada sem cobrança: as vencidas estão em andamento."}
-          </p>
+          filtrando && analise.parcelas > 0
+            ? <SemResultado frase="Nenhuma conta vencida com estes filtros." onLimpar={limpar} data-sem-inadimplentes />
+            : <PrimeiraVez frase={analise.parcelas === 0 ? "Nenhuma conta a receber vencida." : aba === "andamento" ? MSG_INADIMPLENTES.vazioAndamento : "Nenhuma conta atrasada sem cobrança: as vencidas estão em andamento."} data-sem-inadimplentes />
         ) : (
           <>
           <div className="hidden sm:block overflow-x-auto">
@@ -448,7 +447,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
       body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal, ...(canal === "email" && pelaEmpresa && { enviar: true }) }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
+      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete. Tente de novo."); return; }
       toast(d.para ? MSG_INADIMPLENTES.lembreteEnviado(d.para) : MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
     }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });
@@ -491,6 +490,7 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZo
 function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId?: string }) {
   const [lista, setLista] = useState<EventoCobranca[] | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     fetch(`${API_INADIMPLENTES}/historico?clienteId=${encodeURIComponent(clienteId)}`)
@@ -498,8 +498,8 @@ function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId
       .then((d: EventoCobranca[]) => { if (vivo) setLista(contaId ? d.filter((e) => e.contaId === contaId) : d); })
       .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [clienteId, contaId]);
-  if (falhou) return <p className="text-sm text-atrasado-texto" role="alert" data-historico-falhou>{MSG_INADIMPLENTES.falhaHistorico}</p>;
+  }, [clienteId, contaId, tentativa]);
+  if (falhou) return <ErroAoCarregar compacto oque="o histórico" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} data-historico-falhou />;
   if (!lista) return <p className="text-sm text-ink-muted" data-historico-carregando>Carregando…</p>;
   if (!lista.length) return <p className="text-sm text-ink-muted" data-historico-vazio>{MSG_INADIMPLENTES.semHistorico}</p>;
   return (
@@ -521,9 +521,11 @@ function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId
 }
 
 /** A aba Resolvidas: uma linha por conta, a resolvida mais recente primeiro */
-function TabelaResolvidas({ lista, filtrando }: { lista: ContaResolvida[]; filtrando: boolean }) {
+function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvida[]; filtrando: boolean; onLimpar: () => void }) {
   if (!lista.length) {
-    return <p className="px-4 py-10 text-center text-sm text-ink-muted" data-sem-resolvidas>{filtrando ? "Nenhuma conta resolvida com esse filtro." : MSG_INADIMPLENTES.vazioResolvidas}</p>;
+    return filtrando
+      ? <SemResultado frase="Nenhuma conta resolvida com estes filtros." onLimpar={onLimpar} data-sem-resolvidas />
+      : <PrimeiraVez frase={MSG_INADIMPLENTES.vazioResolvidas} data-sem-resolvidas />;
   }
   const total = lista.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100;
   return (

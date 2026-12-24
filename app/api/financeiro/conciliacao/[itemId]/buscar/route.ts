@@ -17,9 +17,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ item
   const sp = req.nextUrl.searchParams;
   const de = sp.get("de") ?? "", ate = sp.get("ate") ?? "";
   const situacao = (sp.get("situacao") ?? "") as SituacaoBusca;
-  if ((de || ate) && (!DIA.test(de) || !DIA.test(ate) || de > ate)) return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
+  if ((de || ate) && (!DIA.test(de) || !DIA.test(ate) || de > ate)) return NextResponse.json({ erro: "Período inválido. Confira o campo." }, { status: 400 });
   const { itemId } = await params;
   const r = await buscarLancamentos(g.session.user!.empresaId, itemId, { de, ate, q: (sp.get("q") ?? "").slice(0, 100), conta: (sp.get("conta") ?? "").slice(0, 40), situacao }, undefined, semFolhaPara(g.session.user!));
-  if (!r) return NextResponse.json({ erro: "Lançamento do banco não encontrado." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Lançamento do banco não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);
 }

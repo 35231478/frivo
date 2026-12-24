@@ -49,6 +49,7 @@ import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
 import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -295,7 +296,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/aviso`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência. Tente de novo."); return; }
       setCiente(d.tipo); setHistoricoVersao((v) => v + 1);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setDandoCiencia(false); }
@@ -699,14 +700,16 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   // O cadastro de equipamento aberto daqui volta para este plano (?de=)
   const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [outrasUnidades, setOutrasUnidades] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     if (somenteLeitura) return;
-    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setDisponiveis([]));
-  }, [pmoc.clienteId, somenteLeitura]);
+    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
+  }, [pmoc.clienteId, somenteLeitura, tentativa]);
 
   const noPmoc = useMemo(() => new Set(pmoc.equipamentos.map((v) => v.equipamento.id)), [pmoc.equipamentos]);
   const candidatos = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
@@ -718,7 +721,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: ids }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); return; }
       onAtualizar(d); setSelecionados(new Set());
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -734,7 +737,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
       onAtualizar(d);
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -768,7 +771,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           </h2>
         </div>
         {pmoc.equipamentos.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4">Nenhum equipamento neste PMOC ainda.{!somenteLeitura && " Adicione abaixo os equipamentos do local."}</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento neste PMOC." texto={somenteLeitura ? undefined : "Adicione abaixo os equipamentos do local."} />
         ) : (
           <TabelaPro
             tela="pmoc-cobertos" atributos={{ "data-tabela-cobertos": true }}
@@ -828,7 +831,9 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
               Mostrar outros locais do cliente
             </label>
           </div>
-          {disponiveis === null ? (
+          {falhou && disponiveis === null ? (
+            <ErroAoCarregar oque="os equipamentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
+          ) : disponiveis === null ? (
             <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipamentos…</p>
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">

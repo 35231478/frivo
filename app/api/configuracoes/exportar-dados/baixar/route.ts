@@ -32,10 +32,10 @@ export async function POST(req: NextRequest) {
   const g = await exigirAdminExportacao();
   if (!g.ok) return g.resposta;
   const parte = req.nextUrl.searchParams.get("parte") ?? "tudo";
-  if (!ehParte(parte)) return NextResponse.json({ erro: "Parte inválida." }, { status: 400 });
+  if (!ehParte(parte)) return NextResponse.json({ erro: "Parte inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const empresa = await prisma.empresa.findUnique({ where: { id: g.empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } });
-  if (!empresa) return NextResponse.json({ erro: "Empresa não encontrada." }, { status: 404 });
+  if (!empresa) return NextResponse.json({ erro: "Empresa não encontrada. Atualize a página." }, { status: 404 });
 
   const agora = new Date();
   const registro = await prisma.exportacaoDados.create({

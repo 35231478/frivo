@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   try {
     if (a.acao === "dispensar") return NextResponse.json({ dispensadas: await dispensar(g.ator, a.ids, a.motivo) });
     const user = (await auth())?.user;
-    if (!pode(user?.permissoes as Permissoes, "ordens", "criar", user?.role)) return NextResponse.json({ erro: "Sem permissão para criar OS." }, { status: 403 });
+    if (!pode(user?.permissoes as Permissoes, "ordens", "criar", user?.role)) return NextResponse.json({ erro: "Sem permissão para criar OS. Fale com o administrador." }, { status: 403 });
     return NextResponse.json({ ordens: await agendarCorretivas(g.ator, a.ids, a.execucao) }, { status: 201 });
   } catch (e) {
     return respostaDoErro(e);

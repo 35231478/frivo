@@ -17,6 +17,7 @@ import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corDado } from "@/lib/ui/tokens";
 import { PERFIL_CONTADOR_PADRAO } from "@/lib/contador/acessos";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
 const ICONES: Record<IconeModulo, LucideIcon> = {
@@ -228,7 +229,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
               </thead>
               <tbody>
                 {grupos.length === 0 && (
-                  <tr><td colSpan={COLUNAS_MATRIZ.length + 2} className="px-3 py-6 text-center text-sm text-ink-muted" data-busca-vazia>Nada encontrado para “{busca.trim()}”.</td></tr>
+                  <tr><td colSpan={COLUNAS_MATRIZ.length + 2}><SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-busca-vazia /></td></tr>
                 )}
                 {grupos.map((g) => (
                   <Fragment key={g.secao.id}>

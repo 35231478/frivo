@@ -11,6 +11,7 @@ import {
   agruparPorMes, contarPorTipo, filtrarEventos, juntarPaginas, ROTULO_TIPO_HISTORICO, TIPOS_HISTORICO,
   type EventoCliente, type TipoHistorico,
 } from "@/lib/clientes/historico";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Pagina = { eventos: (Omit<EventoCliente, "quando"> & { quando: string })[]; maisAntigos?: boolean; proximo?: string | null };
 const lerPagina = (d: Pagina) => ({ eventos: d.eventos.map((e) => ({ ...e, quando: new Date(e.quando) })), maisAntigos: !!d.maisAntigos, proximo: d.proximo ?? null });
@@ -39,6 +40,7 @@ const ICONE: Record<TipoHistorico, React.ComponentType<{ className?: string }>> 
 export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
   const [eventos, setEventos] = useState<EventoCliente[] | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [tipo, setTipo] = useState<TipoHistorico | "todos">("todos");
   // De onde a próxima página continua (null = não há mais antigos)
   const [proximo, setProximo] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
       })
       .catch(() => vivo && setErro(true));
     return () => { vivo = false; };
-  }, [ativo, consulta, eventos]);
+  }, [ativo, consulta, eventos, tentativa]);
 
   async function carregarMais() {
     if (!proximo || !eventos) return;
@@ -111,20 +113,20 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
     </div>
   );
 
-  if (erro) return <p className="text-sm text-atrasado-texto" data-historico-erro>Não foi possível carregar o histórico. Recarregue a página.</p>;
+  if (erro) return <ErroAoCarregar compacto oque="o histórico" onTentar={() => { setErro(false); setTentativa((n) => n + 1); }} data-historico-erro />;
   if (!eventos) return (
     <div className="space-y-4">
       {comPeriodo && barraPeriodo}
       <p className="text-sm text-ink-muted flex items-center gap-2" data-historico-carregando><Loader2 className="w-4 h-4 animate-spin" /> Carregando o histórico…</p>
     </div>
   );
-  if (eventos.length === 0 && !comPeriodo) return <p className="text-sm text-ink-muted" data-historico-vazio>Nada registrado ainda para este cliente.</p>;
+  if (eventos.length === 0 && !comPeriodo) return <PrimeiraVez compacto frase="Nada registrado para este cliente." data-historico-vazio />;
 
   const tipos = TIPOS_HISTORICO.filter((t) => (contagem[t] ?? 0) > 0);
   return (
     <div className="space-y-5" data-historico-cliente>
       {barraPeriodo}
-      {eventos.length === 0 && <p className="text-sm text-ink-muted" data-historico-vazio-periodo>Nada registrado neste período.</p>}
+      {eventos.length === 0 && <SemResultado compacto periodo frase="Nada registrado neste período." data-historico-vazio-periodo />}
       {tipos.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Filtrar por tipo" data-filtro-historico>
           {(["todos", ...tipos] as const).map((t) => {

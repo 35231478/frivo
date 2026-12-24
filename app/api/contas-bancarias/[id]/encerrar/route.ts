@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const g = await exigirCadastro(CADASTROS["contas-bancarias"], "inativar");
   if ("resposta" in g) return g.resposta;
   const s = await situacaoParaExcluir(g.sessao.user.empresaId, (await ctx.params).id);
-  return s ? NextResponse.json(s) : NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+  return s ? NextResponse.json(s) : NextResponse.json({ erro: "Conta não encontrada. Atualize a página." }, { status: 404 });
 }
 
 /** Passa o saldo e o que está em aberto para `destinoId` e marca a conta como encerrada */
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const g = await exigirCadastro(CADASTROS["contas-bancarias"], "inativar");
   if ("resposta" in g) return g.resposta;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = g.sessao.user;
   const r = await encerrarConta(u.empresaId, (await ctx.params).id, corpo.data.destinoId ?? null,
     { id: u.id ?? null, podeTransferir: pode(u.permissoes as Permissoes | null, "financeiro", "fluxoCaixa", u.role) });

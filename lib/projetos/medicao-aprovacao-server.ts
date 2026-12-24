@@ -88,7 +88,7 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
         variaveis: { cliente_nome: nomeExibido(m.projeto.cliente), medicao: tituloMedicao(m.numero), obra, periodo, valor: reais(Number(m.valorLiquido)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;
     } else detalhe = email ? `pelo e-mail de quem enviou, para ${email}` : "pelo e-mail de quem enviou";
   }
@@ -107,7 +107,7 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
   return {
     canal, publicUrl, emailEnviado, erroEmail, para: canal === "EMAIL" ? email : canal === "WHATSAPP" ? telefone : null,
     whatsappUrl: telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`,
-    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloMedicao(m.numero)} — obra ${obra}`)}&body=${encodeURIComponent(mensagem)}`,
+    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloMedicao(m.numero)} da obra ${obra}`)}&body=${encodeURIComponent(mensagem)}`,
   };
 }
 

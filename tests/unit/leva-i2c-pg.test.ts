@@ -279,7 +279,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo C (PostgreSQL real)", () => {
     const s = fila.emails.find((x) => x.para === "compras@s.test");
     expect(s.tipo).toBe(TIPO_EMAIL_LEMBRETE_SEM_PORTAL);
     expect(s.variaveis.link_portal).toBeUndefined();
-    expect(s.variaveis.lista_pendencias).toBe('<ul><li>OS-0301 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias — <a href="https://app.exemplo.test/relatorio/os/tk-rel-s1">Relatório da OS</a></li></ul>');
+    expect(s.variaveis.lista_pendencias).toBe('<ul><li>OS-0301 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias: <a href="https://app.exemplo.test/relatorio/os/tk-rel-s1">Relatório da OS</a></li></ul>');
     expect(s.responderPara).toBe("contato@clima.test");
     expect((await hist("oS1")).at(-1)).toBe("Lembrete do pedido do cliente | Enviado a compras@s.test (lembrete de 7 dias)");
     const p = fila.emails.find((x) => x.para === "compras@p.test");

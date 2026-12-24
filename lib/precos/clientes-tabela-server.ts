@@ -62,10 +62,10 @@ export type ResultadoVinculo =
  * novo (a mesma regra do cadastro do cliente), mas pode perder os que tem.
  */
 export async function gravarClientesDaTabela(empresaId: string, tabelaId: string, clienteIds: unknown): Promise<ResultadoVinculo> {
-  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos." };
+  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(clienteIds as string[])];
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
-  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada." };
+  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };
 
   return prisma.$transaction(async (tx) => {
     const atuais = await tx.cliente.findMany({ where: { empresaId, tabelaPrecoId: tabelaId }, select: { id: true } });
@@ -76,7 +76,7 @@ export async function gravarClientesDaTabela(empresaId: string, tabelaId: string
     if (novos.length) {
       if (!tabela.ativo) return { ok: false as const, status: 400, erro: "Tabela inativa: reative a tabela antes de ligar clientes novos." };
       const daEmpresa = await tx.cliente.count({ where: { empresaId, id: { in: novos } } });
-      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Cliente não encontrado." };
+      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Cliente não encontrado. Atualize a página." };
       await tx.cliente.updateMany({ where: { empresaId, id: { in: novos } }, data: { tabelaPrecoId: tabelaId } });
     }
     if (sair.length) await tx.cliente.updateMany({ where: { empresaId, tabelaPrecoId: tabelaId, id: { in: sair } }, data: { tabelaPrecoId: null } });

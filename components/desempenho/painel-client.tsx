@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ClipboardCheck, Gift, Loader2, Lock, Settings, Trophy, UsersRound } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { cn, formatarData } from "@/lib/utils";
 import { ROTULO_TIPO_PERFIL, formatarEscore } from "@/lib/desempenho/regras";
 import type { GrupoRanking, PremiacaoNaTela } from "@/lib/desempenho/painel";
 import type { PainelDoMes } from "@/lib/desempenho/servidor";
 import { BarraEscore, CabecalhoDesempenho, Erro, SeletorDeMes, SeloFaixa, posicaoTexto, type PodeDesempenho } from "./comum";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Dados = PainelDoMes | { ativo: false };
 
@@ -21,6 +21,7 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
   const [mes, setMes] = useState(mesAtual);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -28,18 +29,18 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
     fetch(`/api/desempenho?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o painel."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o painel. Tente de novo."); return; }
       setDados(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [mes]);
+  }, [mes, tentativa]);
 
   const ativo = dados?.ativo ? dados : null;
   return (
     <div className="space-y-4" data-painel-desempenho data-mes={mes}>
       <CabecalhoDesempenho ativa="painel" pode={pode} aRevisar={ativo?.aRevisar} acoes={<SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />} />
-      <Erro texto={erro} data-erro-painel="" />
-      {!dados ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
+      {dados && <Erro texto={erro} data-erro-painel="" />}
+      {!dados ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="o desempenho" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-painel="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
         : !ativo ? <SemConfiguracao gerenciar={pode.gerenciar} />
         : (
           <>
@@ -61,13 +62,10 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
 
 function SemConfiguracao({ gerenciar }: { gerenciar: boolean }) {
   return (
-    <div className="bg-white border border-surface-border rounded-xl text-center px-4 py-12 space-y-3" data-desempenho-inativo>
-      <Trophy className="w-7 h-7 text-ink-subtle mx-auto" aria-hidden />
-      <p className="text-sm text-ink font-medium">O Desempenho ainda não foi configurado.</p>
-      <p className="text-sm text-ink-muted max-w-md mx-auto">Defina grupos do ranking, pesos, faixas e participantes. A medição começa no mês da configuração.</p>
-      {gerenciar
-        ? <Link href="/desempenho/configuracao" className="inline-flex items-center gap-2 rounded-lg bg-acento text-white text-sm font-medium px-4 py-2.5 hover:bg-acento-hover" data-ir-configurar><Settings className="w-4 h-4" /> Configurar</Link>
-        : <p className="text-xs text-ink-muted">A configuração é de quem tem a permissão Desempenho › Gerenciar.</p>}
+    <div className="bg-white border border-surface-border rounded-xl">
+      <PrimeiraVez icone={Trophy} frase="Desempenho não configurado."
+        texto={gerenciar ? "Defina grupos do ranking, pesos, faixas e participantes. A medição começa no mês da configuração." : "A configuração é de quem tem a permissão Desempenho › Gerenciar."}
+        acao={gerenciar && <Link href="/desempenho/configuracao" className="btn-primary" data-ir-configurar><Settings className="w-4 h-4" /> Configurar</Link>} data-desempenho-inativo />
     </div>
   );
 }
@@ -140,7 +138,7 @@ function Ranking({ grupo, mes, gerenciar }: { grupo: GrupoRanking; mes: string; 
             </p>
           )}
       </div>
-      {linhas.length === 0 ? <ListaVazia mensagem="Nenhum colaborador neste grupo." /> : (
+      {linhas.length === 0 ? <PrimeiraVez compacto frase="Nenhum colaborador neste grupo." texto={gerenciar ? "Os participantes ficam em Configuração do desempenho." : undefined} /> : (
         <ol className="divide-y divide-surface-border">
           {linhas.map((l) => (
             <li key={l.tecnicoId} data-linha-ranking={l.nome} data-posicao={l.posicao ?? ""}>

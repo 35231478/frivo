@@ -14,7 +14,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { produtoId } = await params;
   const r = await recalcularSaldo(guard.session.user!.empresaId, produtoId);
-  if (!r) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
   console.info(JSON.stringify({ evento: "estoque_recalculo", quando: new Date().toISOString(), usuarioId: guard.session.user!.id, empresaId: guard.session.user!.empresaId, ...r }));
   return NextResponse.json(r);
 }

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semFinanceiro = await exigirModuloNaApi(guard.session.user!.empresaId, "financeiro");
   if (semFinanceiro) return semFinanceiro;
   const parsed = liberarRetencaoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratarMedicao(async () => NextResponse.json(await liberarRetencao(guard.session.user!.empresaId, id, parsed.data.vencimento, quemDa(guard.session))));
 }

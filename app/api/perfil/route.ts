@@ -20,19 +20,19 @@ const schema = z.object({
 
 export async function PATCH(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const userId = session.user.id;
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    return erroDeValidacao(parsed.error, parsed.error.errors[0]?.message ?? "Dados inválidos");
+    return erroDeValidacao(parsed.error, parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
   const { nome, confirmacaoEmail, senhaAtual } = parsed.data;
   // Login compara o texto exato: grava sempre em minúsculas para a pessoa não ficar sem entrar (S9)
   const email = parsed.data.email?.toLowerCase();
 
   const atual = await prisma.usuario.findUnique({ where: { id: userId }, select: { email: true, senha: true } });
-  if (!atual) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 });
 
   const data: { nome?: string; email?: string; telefone?: string | null } = {};
   if (nome) data.nome = nome;
