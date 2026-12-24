@@ -119,12 +119,6 @@ async function diaDaMudanca(osIds: string[], ocorrenciaIds: string[], depoisDe: 
   return em ? chaveDiaBR(em) : null;
 }
 
-/** O registro do mês mudou depois da aprovação? (a de antes desta regra não compara: não) */
-export function mudouDepoisDaAprovacao(conteudo: unknown, agora: ConteudoDoMes | undefined): boolean {
-  const antes = conteudoDoBanco(conteudo);
-  return !!antes && !!agora && compararConteudo(antes, agora).mudancas.length > 0;
-}
-
 /** Os dois lados da comparação só com o que é dos locais dados: quem recebe o relatório de um local não vê os equipamentos dos outros */
 async function soDosLocais(lados: ConteudoDoMes[], empresaId: string, unidadeIds: string[]): Promise<ConteudoDoMes[]> {
   const ocorrencias = await prisma.pmocOcorrencia.findMany({
@@ -136,8 +130,20 @@ async function soDosLocais(lados: ConteudoDoMes[], empresaId: string, unidadeIds
   return lados.map((c) => soDosEquipamentos(c, ids, daOcorrencia));
 }
 
+/** Os locais de um documento ou relatório de parte do plano (null = o plano inteiro) */
+export interface LocaisDaComparacao { empresaId: string; unidadeIds: string[] }
+
+/** O registro do mês mudou depois da aprovação, no plano inteiro ou só nos `locais`? (a de antes desta regra não compara: não) */
+export async function mudouDepoisDaAprovacao(conteudo: unknown, doMes: ConteudoDoMes | undefined, locais?: LocaisDaComparacao | null): Promise<boolean> {
+  const guardado = conteudoDoBanco(conteudo);
+  if (!guardado || !doMes || !compararConteudo(guardado, doMes).mudancas.length) return false;
+  if (!locais) return true;
+  const [antes, agora] = await soDosLocais([guardado, doMes], locais.empresaId, locais.unidadeIds);
+  return compararConteudo(antes, agora).mudancas.length > 0;
+}
+
 /** O que mudou no mês depois da aprovação, no plano inteiro ou só nos `locais` (null = nada, ou a aprovação é de antes desta regra) */
-export async function alteracaoDepoisDaAprovacao(a: { conteudo: unknown; aprovadoEm: Date }, doMes: ConteudoDoMes | undefined, locais?: { empresaId: string; unidadeIds: string[] } | null): Promise<AlteracaoDoMes | null> {
+export async function alteracaoDepoisDaAprovacao(a: { conteudo: unknown; aprovadoEm: Date }, doMes: ConteudoDoMes | undefined, locais?: LocaisDaComparacao | null): Promise<AlteracaoDoMes | null> {
   const guardado = conteudoDoBanco(a.conteudo);
   if (!guardado || !doMes) return null;
   const [antes, agora] = locais ? await soDosLocais([guardado, doMes], locais.empresaId, locais.unidadeIds) : [guardado, doMes];
