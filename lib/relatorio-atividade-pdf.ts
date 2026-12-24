@@ -311,6 +311,7 @@ function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotu
     ...(c.documento.valor ? [{ rotulo: c.documento.rotulo, valor: c.documento.valor }] : []),
     { rotulo: "OS", valor: x.os.numero },
     ...(c.localizacao.nome || c.localizacao.endereco ? [{ rotulo: "Local", valor: [c.localizacao.nome, c.localizacao.endereco].filter(Boolean).join("\n") }] : []),
+    ...(c.localizacao.responsavel ? [{ rotulo: "Contato responsável", valor: c.localizacao.responsavel }] : []),
     ...(h.dia ? [{ rotulo: "Data", valor: formatarData(h.dia) }] : []),
     ...(h.chegada ? [{ rotulo: "Chegada", valor: textoHora(h.chegada, h.dia) }] : []),
     ...(h.inicio ? [{ rotulo: "Início", valor: textoHora(h.inicio, h.dia) }] : []),
