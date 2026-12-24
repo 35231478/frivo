@@ -2,7 +2,7 @@
  * Varredura operacional, grupo 5 (Projetos / obras):
  *  - V-01: os alertas leem a falta de material de todas as obras de uma vez (a regra fica em projetos-alertas-pg);
  *  - PRJ-01: a lista lê as pendências de medição uma vez e lê contagem, página e alertas juntos;
- *  - PRJ-02: o detalhe da obra lê as nove cargas numa rodada só; as notas sem obra só contadas;
+ *  - PRJ-02: o detalhe da obra lê as dez cargas numa rodada só; as notas sem obra só contadas;
  *  - PRJ-03: a aba OS da obra com teto (as mais recentes) e o aviso;
  *  - PRJ-04: com filtro sem resultado, a mensagem fala do filtro (medição e alerta contam); sem filtro, o botão de criar;
  *  - PRJ-05: um total só, busca e dois rápidos na barra, o resto em "Mais filtros"; "Em andamento" diz o que junta;
@@ -119,9 +119,9 @@ describe("V-01: os alertas", () => {
 });
 
 describe("PRJ-02: o detalhe da obra", () => {
-  it("as nove cargas saem antes de qualquer uma responder", async () => {
+  it("as dez cargas saem antes de qualquer uma responder", async () => {
     vi.resetModules();
-    const cargas = ["resultado", "os", "financeiro", "temMaterial", "custos", "osSemMaterial", "notas", "sugestao", "antigas"] as const;
+    const cargas = ["resultado", "os", "financeiro", "temMaterial", "custos", "osSemMaterial", "semBaixa", "notas", "sugestao", "antigas"] as const;
     const adiadas = Object.fromEntries(cargas.map((c) => [c, adiada<unknown>()])) as Record<(typeof cargas)[number], ReturnType<typeof adiada<unknown>>>;
     const pede = (c: (typeof cargas)[number]) => vi.fn(() => { h.chamadas.push(c); return adiadas[c].promessa; });
     vi.doMock("@/lib/projetos/servidor", () => ({
@@ -129,7 +129,7 @@ describe("PRJ-02: o detalhe da obra", () => {
     }));
     vi.doMock("@/lib/projetos/os-server", () => ({ osDaObra: pede("os") }));
     vi.doMock("@/lib/projetos/custo-server", () => ({ podeVerCustoDaObra: () => true, podeVerOrigemMaoDeObra: () => false, resultadoDaObra: pede("resultado") }));
-    vi.doMock("@/lib/projetos/orcado-realizado-server", () => ({ contarNotasSemObra: pede("notas"), orcadoRealizadoDasObras: pede("custos"), osConcluidasSemMaterial: pede("osSemMaterial") }));
+    vi.doMock("@/lib/projetos/orcado-realizado-server", () => ({ contarNotasSemObra: pede("notas"), orcadoRealizadoDasObras: pede("custos"), osConcluidasSemMaterial: pede("osSemMaterial"), materialSemBaixa: pede("semBaixa") }));
     vi.doMock("@/lib/projetos/medicao-financeiro-server", () => ({ financeiroDasObras: pede("financeiro") }));
     vi.doMock("@/lib/projetos/materiais-server", () => ({ obraTemMaterial: pede("temMaterial") }));
     vi.doMock("@/lib/projetos/sugestao-server", () => ({ sugestaoDaObra: pede("sugestao") }));
@@ -141,7 +141,7 @@ describe("PRJ-02: o detalhe da obra", () => {
     expect([...h.chamadas].sort()).toEqual([...cargas].sort());
     adiadas.resultado.resolver(null); adiadas.os.resolver([]); adiadas.financeiro.resolver(new Map([["p1", { medido: 10 }]]));
     adiadas.temMaterial.resolver(false); adiadas.custos.resolver(new Map([["p1", { custo: null, comparacao: { acima: [] } }]]));
-    adiadas.osSemMaterial.resolver([]); adiadas.notas.resolver(3); adiadas.sugestao.resolver(null); adiadas.antigas.resolver([]);
+    adiadas.osSemMaterial.resolver([]); adiadas.semBaixa.resolver({ produtos: 0, os: [] }); adiadas.notas.resolver(3); adiadas.sugestao.resolver(null); adiadas.antigas.resolver([]);
     const el = await pronto as { props: { children: { props: Record<string, unknown> } } };
     expect(el.props.children.props).toMatchObject({ medicoes: { medido: 10 }, avisosCusto: { osSemMaterial: [], notasSemObra: 3, acima: [] } });
     vi.doUnmock("@/lib/projetos/servidor"); vi.doUnmock("@/lib/projetos/os-server"); vi.doUnmock("@/lib/projetos/custo-server");

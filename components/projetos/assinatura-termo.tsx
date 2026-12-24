@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { CheckCircle2, Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { exportarAssinatura, useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { MSG_ASSINATURA_TERMO, MSG_NOME_TERMO } from "@/lib/projetos/entrega";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 /**
@@ -17,12 +18,13 @@ import { neutro } from "@/lib/ui/tokens";
  * quadro (o mesmo da aprovação da medição). Assinado, a obra é entregue.
  */
 export function AssinaturaTermo({ token }: { token: string }) {
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
   const [nome, setNome] = useState("");
   const [documento, setDocumento] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
   const erros = useErrosDoFormulario();
 
   async function assinar() {
@@ -37,9 +39,9 @@ export function AssinaturaTermo({ token }: { token: string }) {
         body: JSON.stringify({ nome: nome.trim(), documento: documento.trim() || null, assinaturaUrl: exportarAssinatura(quadro.current!) }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível registrar a assinatura. Tente de novo."); return; }
-      router.refresh();
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
+      if (!res.ok) { if (res.status === 409) mostrarResultado(); erros.erroDaApi(d ?? {}, "Não foi possível registrar a assinatura. Tente de novo."); return; }
+      mostrarResultado();
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
 
   return (

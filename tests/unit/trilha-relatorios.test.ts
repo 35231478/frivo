@@ -4,9 +4,12 @@
  * app/(dashboard)/financeiro/relatorios, então um relatório novo sem rótulo quebra aqui.
  */
 import { describe, expect, it } from "vitest";
-import { readdirSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { gerarBreadcrumb } from "@/components/layout/header";
+import { TITULO_BAIXAS, TITULO_LADO_BAIXAS } from "@/lib/financeiro/baixas";
+import { TITULO_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
+import { TITULO_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
 
 const PASTA = join(process.cwd(), "app/(dashboard)/financeiro/relatorios");
 const relatorios = readdirSync(PASTA, { withFileTypes: true })
@@ -14,8 +17,20 @@ const relatorios = readdirSync(PASTA, { withFileTypes: true })
   .map((d) => d.name);
 
 describe("trilha dos Relatórios do Financeiro", () => {
-  it("Retenções sai com acento", () => {
-    expect(gerarBreadcrumb("/financeiro/relatorios/retencoes").map((i) => i.label)).toEqual(["Financeiro", "Relatórios", "Retenções"]);
+  const ultimo = (seg: string, nomes?: Map<string, string>) => gerarBreadcrumb(`/financeiro/relatorios/${seg}`, nomes).at(-1)!.label;
+
+  it("o caminho usa o nome da tela: DRE, retenções e o gráfico por categoria (auditoria Conta Azul, linha 727)", () => {
+    expect(ultimo("dre")).toBe("DRE Gerencial");
+    expect(ultimo("retencoes")).toBe(TITULO_RETENCOES);
+    expect(ultimo("categorias-mensal")).toBe(TITULO_CATEGORIAS_MES);
+  });
+
+  it("recebimentos e pagamentos são a mesma página: vale o nome do que está aberto", () => {
+    for (const nome of Object.values(TITULO_LADO_BAIXAS)) expect(ultimo("baixas", new Map([["baixas", nome]]))).toBe(nome);
+    expect(ultimo("baixas")).toBe(TITULO_BAIXAS);
+    // Os outros rótulos fixos não mudam por um nome registrado
+    expect(ultimo("dre", new Map([["dre", "Outro"]]))).toBe("DRE Gerencial");
+    expect(readFileSync(join(PASTA, "baixas/page.tsx"), "utf8")).toContain('<NomeNaTrilha id="baixas" nome={TITULO_LADO_BAIXAS[b.lado]} />');
   });
 
   it("todo relatório tem rótulo próprio, não o segmento cru da URL", () => {

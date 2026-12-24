@@ -14,6 +14,9 @@ import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { gerarOsDoOrcamento } from "@/lib/orcamentos/gerar-os-server";
 import { faturarOrcamento } from "@/lib/faturamento/faturar-server";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { vendaAVista } from "@/lib/orcamentos/condicao-pagamento";
+import { vencimentoSugerido } from "@/lib/orcamentos/venda";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { resolverTecnicos } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
@@ -35,7 +38,7 @@ async function execucaoSemTecnico(empresaId: string): Promise<ExecucaoPreparada>
 export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string, quemId: string | null): Promise<ResultadoAprovado> {
   const orc = await prisma.orcamento.findFirst({
     where: { id: orcamentoId, empresaId },
-    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true },
+    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true, formaPagamento: true, dataVenda: true, cliente: { select: { diaFaturamento: true } } },
   });
   if (!orc || orc.status !== "APROVADO") return { os: { feito: "nao", motivo: "O orçamento não está aprovado." }, cobranca: { feito: "nao", motivo: "O orçamento não está aprovado." } };
   if (orc.tipo !== "COMUM") {
@@ -71,7 +74,12 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     else if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
     else {
       // Venda avulsa parcelada (22/12): a conta sai já dividida nas parcelas do orçamento (a 1ª no vencimento de sempre)
-      const parcelamento = orc.parcelas && orc.parcelas > 1 ? { quantidade: orc.parcelas } : null;
+      // À vista, como no Conta Azul: vence no dia da venda (o da aprovação, no orçamento), ou no dia de faturamento do
+      // cliente que tem um. Vale na aprovação: o que já foi aprovado e cobrado não muda. O vencimento escolhido na venda manda
+      const parcelamento = orc.parcelas && orc.parcelas > 1 ? { quantidade: orc.parcelas }
+        : vendaAVista(orc.formaPagamento, orc.parcelas)
+          ? { quantidade: 1, primeiroVencimento: vencimentoSugerido(orc.dataVenda ? chaveDiaCivil(orc.dataVenda)! : chaveHojeBR(), 1, orc.cliente.diaFaturamento) }
+          : null;
       const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento, usarPlano: true });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
       else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };

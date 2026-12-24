@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
   it("o ZIP do mês (Baixar): as pastas certas, o fuso de Brasília, nada de outro mês nem da outra empresa", async () => {
     const res = await baixar("2026-11");
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-disposition")).toContain("pacote-contador-2026-11.zip");
+    expect(res.headers.get("content-disposition")).toContain("pacote-contador-clima-total-2026-11.zip");
     const z = lerZip(new Uint8Array(await res.arrayBuffer()));
     expect(Object.keys(z).sort()).toEqual([
       "LEIA-ME.txt",
@@ -184,6 +184,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     }
     const leia = z["LEIA-ME.txt"].toString();
     expect(leia).toContain("Mês: Novembro de 2026");
+    expect(leia).toContain("Situação: mês aberto, os números ainda podem mudar.");
     expect(leia).toContain("NFS-e emitidas no mês (3)");
     expect(leia).toContain("NF-e recebidas no mês (2)");
     expect(leia).not.toContain("Ficou de fora");
@@ -256,8 +257,8 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       expect(m.variaveis.link_pacote).toBeUndefined();
       expect(m.variaveis.mensagem_pacote).toContain("segue em anexo");
       expect(m.anexos).toHaveLength(1);
-      expect(m.anexos[0].nome).toBe("pacote-contador-2026-11.zip");
-      expect(Object.keys(lerZip(m.anexos[0].conteudo))).toContain("LEIA-ME.txt");
+      expect(m.anexos[0].nome).toBe("pacote-contador-clima-total-2026-11.zip");
+      expect(lerZip(m.anexos[0].conteudo)["LEIA-ME.txt"].toString()).toContain("Situação: mês fechado por este envio.");
     }
     expect(correio.enviados.find((m) => m.para === "renata@contabil.exemplo").variaveis.usuario_nome).toBe("Renata Lima");
     const g = await (await rota.GET()).json();

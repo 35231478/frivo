@@ -182,6 +182,23 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect((await elementoDaPagina()).props.podeEditar).toBe(true);
   });
 
+  it("os itens logo depois da recorrência, com reajuste e multa embaixo; o detalhe igual ao serviço não se repete e a coluna (R$) não traz R$", async () => {
+    const [{ ItensDaVisualizacao }, h] = await Promise.all([import("@/components/contratos/contrato-visualizacao"), abrir()]);
+    const lugar = (s: string) => { const i = h.indexOf(s); expect(i, s).toBeGreaterThan(0); return i; };
+    const ordem = [">Informações da venda<", ">Configurações de recorrência<", ">Itens da venda<", ">Reajuste anual<", ">Multa de rescisão<"].map((s) => lugar(s.slice(1, -1)));
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    const itens = [
+      { id: "i1", servicoId: "s1", descricao: "Higienização de split", quantidade: 3, valorUnitario: 189.9, servico: { id: "s1", nome: "Higienização de split", codigo: null } },
+      { id: "i2", servicoId: "s2", descricao: "Visita com relatório", quantidade: 1, valorUnitario: 1000, servico: { id: "s2", nome: "Visita técnica", codigo: null } },
+    ];
+    const caixa = renderToStaticMarkup(createElement(ItensDaVisualizacao as any, { c: { id: "x", valorMensal: 1569.7, itens, descontoTipo: null, desconto: null } }));
+    const linhas = caixa.match(/<tr[^>]*data-item-contrato[\s\S]*?<\/tr>/g)!.map((l) => l.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"));
+    expect(linhas[0]).toContain("—");
+    expect(linhas[1]).toContain("Visita técnica|Visita com relatório|1");
+    expect(linhas[1]).not.toContain("—");
+    expect(linhas[1]).toContain("|1.000,00|R$ |1.000,00|");
+  });
+
   it("Contratos PR3 (como no CA): \"Parcela X de N\" nas cobranças, o histórico por ano e o último reajuste", async () => {
     logar(permissoesTotais());
     const h = await abrir();

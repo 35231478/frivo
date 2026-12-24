@@ -56,6 +56,8 @@ describe("estorno de recebimento", () => {
     expect(motivoNaoEstornar(aberta, { origem: "LEGADO" })).toBe("Este recebimento já foi estornado.");
     expect(motivoNaoEstornar(aberta, { origem: "BOLETO" })).toBe("Pago pelo boleto no banco: o estorno é com o banco, não aqui.");
     expect(motivoNaoEstornar({ ...aberta, status: "PERDA" }, { origem: "MANUAL" })).toBe("Conta em perda: reverta a perda antes de estornar.");
+    expect(motivoNaoEstornar({ ...aberta, status: "PERDA" }, { origem: "RECUPERACAO_POSTERIOR" })).toBeNull();
+    expect(ORIGEM_RECEBIMENTO.RECUPERACAO_POSTERIOR).toBe("Recuperação de perda");
     expect(motivoNaoEstornar({ ...aberta, excluidaEm: "2026-11-01" }, { origem: "MANUAL" })).toBe("Esta conta foi excluída.");
   });
   it("a baixa antiga (RECEBIDO sem valor recebido gravado): estornável sem escolher; paga no boleto, não", () => {
@@ -72,7 +74,7 @@ describe("estorno de recebimento", () => {
   it("rótulos da origem do recebimento", () => {
     expect(ORIGEM_RECEBIMENTO).toEqual({
       MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura/medição",
-      RECUPERACAO: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
+      RECUPERACAO: "Recuperação de perda", RECUPERACAO_POSTERIOR: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
     });
   });
 });

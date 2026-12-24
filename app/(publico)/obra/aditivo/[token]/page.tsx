@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { carregarDocumentoAditivo } from "@/lib/projetos/aditivo-server";
 import { textoTipos, tokenAditivoValido } from "@/lib/projetos/aditivo";
@@ -7,6 +8,7 @@ import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
@@ -31,7 +33,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
   const { token } = await params;
   const a = await carregarDocumentoAditivo({ token });
   if (!a) notFound();
-  if (await aditivoVencidoNoLink(token)) return <LinkVencido />;
+  if (await aditivoVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aditivo", token)} />;
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">
       <header className="bg-white border-b border-surface-border py-4 px-4">
@@ -56,14 +58,14 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
           {a.aprovacao && (
-            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovado>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovado>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Aprovado por {a.aprovacao.nome} em {formatarData(a.aprovacao.em, "dd/MM/yyyy 'às' HH:mm")}.
-            </p>
+            </ResultadoDaResposta>
           )}
           {a.recusaMotivo && (
-            <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-recusado>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-recusado>
               <AlertTriangle className="w-5 h-5 shrink-0 text-atencao" aria-hidden /> Recusado: {a.recusaMotivo}
-            </p>
+            </ResultadoDaResposta>
           )}
           {a.situacao === "RASCUNHO" && (
             <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>

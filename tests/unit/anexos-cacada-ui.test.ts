@@ -81,6 +81,23 @@ describe("antes de enviar", () => {
     expect(await erroDe(arq("g.jpg", JPG, "image/jpeg", 9 * MB))).toContain("9,0 MB");
     expect(reduzir.chamadas).toEqual([2560, 2048, 1600]);
   });
+  it("foto só para ver (proposta): a do celular vai leve mesmo cabendo no envio; pequena, PNG e a que não encolhe vão como vieram", async () => {
+    const foto = () => arq("IMG_0042.JPG", JPG, "image/jpeg", 2 * MB);
+    const leve = await prepararArquivo(foto(), { fotoLeve: true });
+    expect(leve.ok && [leve.arquivo.name, leve.arquivo.type]).toEqual(["IMG_0042.jpg", "image/jpeg"]);
+    expect(reduzir.chamadas).toEqual([1600]);
+    const igual = async (f: File, op = {}) => { const p = await prepararArquivo(f, op); return p.ok && p.arquivo === f; };
+    reduzir.chamadas = [];
+    expect(await igual(foto()), "sem pedir, o arquivo é guardado como veio").toBe(true);
+    expect(await igual(arq("a.jpg", JPG, "image/jpeg", MB / 2), { fotoLeve: true })).toBe(true);
+    expect(await igual(arq("planta.png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "image/png", 2 * MB), { fotoLeve: true })).toBe(true);
+    expect(reduzir.chamadas).toEqual([]);
+    reduzir.bytes = 3 * MB;
+    expect(await igual(foto(), { fotoLeve: true })).toBe(true);
+    reduzir.falha = true;
+    expect(await igual(foto(), { fotoLeve: true })).toBe(true);
+  });
+
   it("HEIC: abre → JPG; não abre → guarda como veio no cadastro, recusa com a saída onde a foto precisa aparecer", async () => {
     const heic = arq("IMG_1.HEIC", HEIC); // no Windows, sem tipo
     expect(await ehFoto(heic)).toBe(true);

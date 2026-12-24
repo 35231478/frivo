@@ -418,7 +418,7 @@ describe("Topo", () => {
   it("o bloco A receber cria a venda, como no Conta Azul; sem Orçamentos no perfil ou no plano, cria a receita", () => {
     const pagina = ler("app/(dashboard)/financeiro/page.tsx");
     expect(pagina).toContain('novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")}');
-    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
+    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && podeVer("orcamentos", "aprovar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
     // a mesma permissão da tela de destino
     expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
   });
