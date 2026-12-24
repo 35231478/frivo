@@ -1351,6 +1351,8 @@ export const OPCOES_TIPO_CONTRATO: OpcaoRef[] = Object.entries(LABELS_TIPO_CONTR
     ASSISTENCIA_TECNICA: ["assistencia", "assistencia tecnica"],
   } as Record<string, string[]>)[valor] ?? [],
 }));
+/** As colunas do contrato que diferencasDoContrato compara: a grafia diferente do mesmo valor não é mudança */
+const COMPARADAS_PELO_SENTIDO = ["numero", "cnpj_cpf", "tipo", "situacao", "data_inicio", "data_fim", "valor_mensal", "periodicidade", "dia_vencimento"];
 /** Situação na planilha: ativo (entra Suspenso até a revisão), encerrado ou cancelado (histórico) */
 export const OPCOES_SITUACAO_CONTRATO: OpcaoRef[] = [
   { valor: "ATIVO", rotulo: "Ativo", aceitos: ["vigente", "em vigor", "ativo"] },
@@ -1471,8 +1473,10 @@ const contratos: DefImportacao = {
         tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: rotuloPeriodicidade,
         situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
       });
-      // Texto, locais, serviço e dias também contam: a mudança não some calada
-      if (!ds.length && mudou?.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, mudou, "do contrato")], rotulo };
+      // Texto, locais, serviço e dias também contam: a mudança não some calada. As de cima já foram comparadas pelo
+      // sentido: "Manutenção preventiva" ou "preventiva" é o mesmo tipo, com outra grafia
+      const resto = mudou?.filter((c) => !COMPARADAS_PELO_SENTIDO.includes(c));
+      if (!ds.length && resto?.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, resto, "do contrato")], rotulo };
       return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
     }
     if (erros.length) return { ok: false, erros, rotulo };
