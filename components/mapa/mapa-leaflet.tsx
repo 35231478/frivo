@@ -7,13 +7,15 @@ import { MapContainer, Marker, Popup, TileLayer, ZoomControl, useMap, useMapEven
 import { CartaoAtividade, CartaoPosicao } from "@/components/mapa/cartao-posicao";
 import { iniciais } from "@/lib/utils";
 import { frescor, type Frescor, type PosicaoNoMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
+import { status } from "@/lib/ui/tokens";
+import { ROTULO_ATRASO, type Atraso } from "@/lib/operacao/atraso-do-dia";
 import { COR_SITUACAO } from "@/lib/operacao/situacao";
 import { MESMO_LUGAR_PX, RAIO_GRUPO_PX, ZOOM_SEM_GRUPOS, agrupar } from "@/lib/mapa/agrupar";
 import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 
 export type TecnicoComPosicao = TecnicoNoMapa & { posicao: PosicaoNoMapa };
 /** A atividade do dia com o endereço no mapa (a unidade da OS com coordenadas) */
-export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number };
+export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number; atraso?: Atraso | null };
 
 /** O endereço da empresa: um pino fixo, fora dos grupos e do enquadramento */
 export interface EmpresaNoMapa { nome: string; lat: number; lng: number }
@@ -49,20 +51,22 @@ function iconeTecnico(nome: string, foto: string | null | undefined, idade: Fres
 /** O pino da atividade, na cor da situação (as mesmas da Linha do tempo) */
 function iconeAtividade(a: AtividadeNoMapa): L.DivIcon {
   const c = COR_SITUACAO[a.situacao];
+  // Atrasada (a mesma regra da lista de Atividades): o contorno vermelho por fora, sem trocar a cor da situação
+  const anel = a.atraso ? `box-shadow:0 0 0 3px ${status.atrasado.DEFAULT},0 1px 6px rgba(26,34,48,.45)` : "box-shadow:0 1px 4px rgba(26,34,48,.35)";
   const borda = a.situacao === "PENDENTE" ? `2px dashed ${c.borda}` : "2px solid #fff";
   return L.divIcon({
     className: "",
-    html: `<span data-pino-atividade="${a.situacao}" style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c.fundo};border:${borda};box-shadow:0 1px 4px rgba(26,34,48,.35)"></span>`,
+    html: `<span data-pino-atividade="${a.situacao}" data-atraso="${a.atraso ?? ""}" style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c.fundo};border:${borda};${anel}"></span>`,
     iconSize: [22, 22], iconAnchor: [11, 27], popupAnchor: [0, -26],
   });
 }
 
 /** O grupo: o número de itens; com técnico dentro, a foto do primeiro com o número ao lado (como no Field) */
-function iconeGrupo(total: number, tecnico: TecnicoComPosicao | null, foto: string | null | undefined): L.DivIcon {
-  const numero = `<span class="absolute -bottom-1 -right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-ok text-white text-[11px] font-bold flex items-center justify-center border-2 border-white">${total}</span>`;
+function iconeGrupo(atrasadas: number, total: number, tecnico: TecnicoComPosicao | null, foto: string | null | undefined): L.DivIcon {
+  const numero = `<span class="absolute -bottom-1 -right-1 min-w-[1.25rem] h-5 px-1 rounded-full ${atrasadas ? "bg-atrasado" : "bg-ok"} text-white text-[11px] font-bold flex items-center justify-center border-2 border-white">${total}</span>`;
   const html = tecnico
     ? `<span data-grupo="${total}" class="relative flex items-center justify-center w-11 h-11 rounded-full border-2 border-white bg-acento text-white text-xs font-bold shadow-elevated"><span class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">${conteudoTecnico(tecnico.nome, foto)}</span>${numero}</span>`
-    : `<span data-grupo="${total}" class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white/70 bg-ok text-white text-sm font-bold shadow-elevated">${total}</span>`;
+    : `<span data-grupo="${total}" data-grupo-atrasadas="${atrasadas}" class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white/70 ${atrasadas ? "bg-atrasado" : "bg-ok"} text-white text-sm font-bold shadow-elevated">${total}</span>`;
   return L.divIcon({ className: "", html, iconSize: [44, 44], iconAnchor: [22, 22] });
 }
 
@@ -135,14 +139,15 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
       {grupos.map((g) => {
         if (g.itens.length > 1) {
           const tecnico = (g.itens.find((i) => i.tipo === "tecnico") as Extract<Item, { tipo: "tecnico" }> | undefined)?.t ?? null;
+          const atrasadas = g.itens.filter((i) => i.tipo === "atividade" && i.a.atraso).length;
           const limites = L.latLngBounds(g.itens.map((i) => [i.lat, i.lng] as L.LatLngTuple));
           const chave = `g:${g.itens.map((i) => i.id).sort().join(",")}`;
           // No mesmo lugar (ou já de perto), aproximar não separa: o clique abre a lista do que está ali
           const noMesmoLugar = zoom >= ZOOM_SEM_GRUPOS || limites.getNorthEast().distanceTo(limites.getSouthWest()) < 1;
           if (noMesmoLugar) {
             return (
-              <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
-                title={`${g.itens.length} no mesmo lugar: clique para ver`} alt={`${g.itens.length} itens`} zIndexOffset={300}>
+              <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(atrasadas, g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
+                title={`${g.itens.length} no mesmo lugar${atrasadas ? `, ${atrasadas} em atraso` : ""}: clique para ver`} alt={`${g.itens.length} itens`} zIndexOffset={300}>
                 <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}>
                   <div data-lista-do-lugar className="max-h-72 overflow-y-auto space-y-3 pr-1">
                     {g.itens.map((i) => (
@@ -158,8 +163,8 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
             );
           }
           return (
-            <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
-              title={`${g.itens.length} no mapa: clique para aproximar`} alt={`${g.itens.length} itens`} zIndexOffset={300}
+            <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(atrasadas, g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
+              title={`${g.itens.length} no mapa${atrasadas ? `, ${atrasadas} em atraso` : ""}: clique para aproximar`} alt={`${g.itens.length} itens`} zIndexOffset={300}
               eventHandlers={{ click: () => mapa.fitBounds(limites, { padding: [64, 64], maxZoom: ZOOM_SEM_GRUPOS }) }} />
           );
         }
@@ -178,7 +183,7 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
         }
         const a = i.a;
         return (
-          <Marker key={`a:${a.id}`} position={[i.lat, i.lng]} icon={iconeAtividade(a)} title={`${a.numero} · ${a.cliente}`} alt={`${a.numero} · ${a.cliente}`}>
+          <Marker key={`a:${a.id}`} position={[i.lat, i.lng]} icon={iconeAtividade(a)} title={`${a.numero} · ${a.cliente}${a.atraso ? ` · ${ROTULO_ATRASO[a.atraso]}` : ""}`} alt={`${a.numero} · ${a.cliente}`}>
             <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoAtividade atividade={a} nomes={nomes} /></Popup>
           </Marker>
         );
