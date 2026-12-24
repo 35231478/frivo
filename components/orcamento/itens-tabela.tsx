@@ -1,6 +1,7 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
@@ -660,7 +661,7 @@ function BuscaCatalogo({
   const usarLivre = () => { onLivre(digitado); setQuery(""); setAberto(false); };
 
   return (
-    <div className="flex-1 min-w-[240px]" ref={ref}>
+    <div className="flex-1 min-w-[240px]" ref={ref} onFocus={(e) => { if (e.target instanceof HTMLInputElement) subirAcimaDoTeclado(ref.current); }}>
       {/* Ícone, campo e lista na mesma caixa */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
