@@ -127,7 +127,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const andamento = emAndamento(abertas.map((o) => osDoPortal(o, tiposDeVisita, agora)), hojeChave, !!permissoes.verOS);
 
   // ── 3. PMOC numa linha (os planos e os equipamentos do local escolhido) e os equipamentos que pedem atenção ──
-  const planos = local ? todosOsPlanos.filter((p) => p.unidadeId === local) : todosOsPlanos;
+  const planos = local ? todosOsPlanos.filter((p) => p.locais.some((l) => l.unidadeId === local)) : todosOsPlanos;
   const equipamentos = todosOsEquipamentos && local ? todosOsEquipamentos.filter((e) => e.localId === local) : todosOsEquipamentos;
   const pmoc = modulos.pmoc ? pmocNumaLinha({ planos, equipamentos }) : null;
   const destinoPmoc = pmoc?.destino === "equipamentos" && permissoes.verEquipamentos ? "/portal/equipamentos" : permissoes.verDocumentos ? "/portal/documentos" : "/portal/equipamentos";
