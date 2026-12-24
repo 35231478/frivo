@@ -25,7 +25,7 @@ const clicar = async (s: string) => { expect($(s), s).toBeTruthy(); await act(as
 const url = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
 const S: SolicitacaoDaLista = {
-  id: "s1", numero: "OS-1", canal: "Portal do cliente", conversaId: null, prioridade: "NORMAL", urgenciaCliente: "Urgente — Equipamento parado", descricao: "Não gela", criadoEm: "2026-12-22T13:00:00.000Z",
+  id: "s1", numero: "OS-1", canal: "Portal do cliente", conversaId: null, prioridade: "NORMAL", urgenciaCliente: "Urgente: Equipamento parado", descricao: "Não gela", criadoEm: "2026-12-22T13:00:00.000Z",
   cliente: "Hotel Modelo", endereco: "Matriz — Rua A, 10", equipamento: null, contato: "Rita · 11", fotos: 2, clienteId: "c1", situacao: "PENDENTE", tipoOs: null, responsavel: null, agendadaPara: null, recusa: null,
 };
 const RECUSADA: SolicitacaoDaLista = { ...S, id: "s2", numero: "OS-2", situacao: "RECUSADA", recusa: { por: "Ana", em: "2026-12-23T13:00:00.000Z", motivo: "Fora da área" } };

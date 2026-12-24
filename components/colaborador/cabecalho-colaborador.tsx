@@ -91,7 +91,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
     setFalhaVinculos("");
     const res = await fetch(`/api/tecnicos/${id}/impacto`, { cache: "no-store" }).catch(() => null);
     const d = await res?.json().catch(() => null);
-    if (res?.ok && d) setImpacto(d); else setFalhaVinculos(d?.erro ?? (res ? "Não foi possível carregar." : "Sem conexão."));
+    if (res?.ok && d) setImpacto(d); else setFalhaVinculos(d?.erro ?? (res ? "Não foi possível carregar. Tente de novo." : "Sem conexão."));
   }, [id]);
   useEffect(() => {
     if (!aberto) return;

@@ -225,7 +225,7 @@ describe("clique duplo com a rede lenta: uma gravação só", () => {
   it.each(TELAS)("$nome: a gravação recusada deixa salvar de novo", async ({ grava, preparar }) => {
     const salvar = await preparar();
     const certa = respostas[grava];
-    respostas[grava] = { status: 500, corpo: { erro: "Não foi possível salvar." } };
+    respostas[grava] = { status: 500, corpo: { erro: "Não foi possível salvar. Tente de novo." } };
     await act(async () => { acionar(salvar()); });
     await esperar(LENTA * 3);
     expect(gravacoes.filter((g) => g === grava)).toHaveLength(1);
