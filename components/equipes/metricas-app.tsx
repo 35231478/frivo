@@ -8,6 +8,7 @@ import {
   type MetricasApp as Metricas,
 } from "@/lib/metricas-app/painel";
 import type { PainelMetricasApp } from "@/lib/metricas-app/painel-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Chave = keyof Metricas;
 const ORDEM: Chave[] = ["toquesPorEquipamento", "minutosPorOs", "osComMateriais", "acompanhanteEAceite", "fotosSemCorrecao", "fimAteConclusaoMin"];
@@ -73,7 +74,7 @@ export function MetricasApp({ painel }: { painel: PainelMetricasApp }) {
       <section className="bg-white rounded-card border border-surface-border" data-por-tecnico>
         <h2 className="text-base font-semibold text-ink px-4 sm:px-6 pt-4 pb-3">Por colaborador</h2>
         {tecnicos.length === 0 ? (
-          <p className="text-sm text-ink-muted px-4 sm:px-6 pb-5" data-sem-atividades>Nenhuma atividade concluída nos últimos {dias} dias.</p>
+          <PrimeiraVez frase={`Nenhuma atividade concluída nos últimos ${dias} dias.`} data-sem-atividades />
         ) : (
           <>
             <div className="hidden md:block overflow-x-auto">

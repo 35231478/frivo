@@ -49,7 +49,7 @@ async function calcularImpacto(db: Db, empresaId: string, d: { id: string; pagam
 /** O que acontece ao desaprovar (a tela mostra antes de confirmar) */
 export async function impactoDeDesaprovar(empresaId: string, id: string): Promise<Resultado<ImpactoDesfazer>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: SELECT_DESPESA });
-  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada." };
+  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
   if (d.status !== "APROVADA") return { ok: false, status: 409, erro: MSG_SO_APROVADA };
   return { ok: true, status: 200, dados: await calcularImpacto(prisma, empresaId, d) };
 }
@@ -59,7 +59,7 @@ const semConta = (pagamento: string): ImpactoDesfazer => ({ pagamento: pagamento
 /** O que acontece ao excluir pelo escritório: só a aprovada tem conta a desfazer */
 export async function impactoDeExcluir(empresaId: string, id: string): Promise<Resultado<ImpactoDesfazer>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: SELECT_DESPESA });
-  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada." };
+  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
   return { ok: true, status: 200, dados: d.status === "APROVADA" ? await calcularImpacto(prisma, empresaId, d) : semConta(d.pagamento) };
 }
 
@@ -78,7 +78,7 @@ export async function excluirDespesaEscritorio(
     where: { id, empresaId },
     select: { ...SELECT_DESPESA, categoria: true, valor: true, data: true, pagamentoMeio: true, descricao: true },
   });
-  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada." };
+  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
   const era = resumoDaDespesa({
     categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
     meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao,
@@ -141,7 +141,7 @@ export async function desaprovarDespesa(
   if (!motivoDesaprovarValido(op.motivo)) return { ok: false, status: 400, erro: MSG_MOTIVO_DESAPROVAR };
   const motivo = op.motivo.trim().slice(0, 300);
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: SELECT_DESPESA });
-  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada." };
+  if (!d) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
   if (d.status !== "APROVADA") return { ok: false, status: 409, erro: MSG_SO_APROVADA };
   try {
     return await prisma.$transaction(async (tx) => {
@@ -171,7 +171,7 @@ export async function desaprovarDespesa(
 export async function reabrirDespesaRecusada(empresaId: string, id: string, usuarioId: string): Promise<Resultado<{ reaberta: true }>> {
   return prisma.$transaction(async (tx) => {
     const d = await tx.despesaCampo.findFirst({ where: { id, empresaId }, select: { clientId: true, tecnicoId: true, motivoRecusa: true } });
-    if (!d) return { ok: false as const, status: 404, erro: "Despesa não encontrada." };
+    if (!d) return { ok: false as const, status: 404, erro: "Despesa não encontrada. Atualize a página." };
     const { count } = await tx.despesaCampo.updateMany({
       where: { id, empresaId, status: "RECUSADA" }, data: { status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null },
     });

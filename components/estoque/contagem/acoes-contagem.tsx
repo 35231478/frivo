@@ -43,7 +43,7 @@ export function JanelaCancelar({ id, numero, depois, onFechar }: { id: string; n
     try {
       const res = await fetch(`/api/estoque/contagens/${id}/cancelar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo }) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(j.erro ?? "Não foi possível cancelar."); return; }
+      if (!res.ok) { setErro(j.erro ?? "Não foi possível cancelar. Tente de novo."); return; }
       toast("Inventário cancelado.");
       onFechar();
       if (depois) router.push(depois); else router.refresh();
@@ -118,7 +118,7 @@ export function JanelaTrocarQuemConta({ id, numero, responsavelId, pessoas, onFe
     try {
       const res = await fetch(`/api/estoque/contagens/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ responsavelId: escolhido }) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(j.campos?.responsavelId ?? j.erro ?? "Não foi possível trocar."); return; }
+      if (!res.ok) { setErro(j.campos?.responsavelId ?? j.erro ?? "Não foi possível trocar. Tente de novo."); return; }
       toast(`Agora quem conta é ${j.responsavel}.`);
       onFechar();
       router.refresh();

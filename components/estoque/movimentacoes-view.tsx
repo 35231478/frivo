@@ -14,6 +14,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MovimentacoesViewProps {
   periodo: PeriodoTela;
@@ -71,7 +72,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhuma movimentação no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma movimentação no período." data-vazio /></div>
       ) : (
         <section className="card overflow-hidden" data-tabela-movimentacoes>
           <div className="overflow-x-auto">

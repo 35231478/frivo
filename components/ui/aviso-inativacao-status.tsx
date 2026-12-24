@@ -20,7 +20,7 @@ export function AvisoInativacaoStatus({ url, mostrar, motivo, onMotivo }: {
     let cancelado = false;
     setCarregando(true); setErro("");
     fetch(`${url}/impacto`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) setImpacto(d); else setErro(d?.erro ?? "Não foi possível verificar os vínculos."); })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) setImpacto(d); else setErro(d?.erro ?? "Não foi possível verificar os vínculos. Tente de novo."); })
       .catch(() => { if (!cancelado) setErro("Sem conexão. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };

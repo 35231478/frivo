@@ -3,7 +3,6 @@
 import { Dica } from "@/components/ui/dica";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import { FiltroBusca } from "@/components/listagem/barra-filtros";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useState } from "react";
@@ -14,6 +13,7 @@ import {
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, ExternalLink,
   CheckCircle2, Clock, AlertTriangle,
 } from "lucide-react";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
 
@@ -145,16 +145,16 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           {Object.entries(LABEL_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {/* Colaboradores e clientes crescem: filtro com busca (digitar filtra) */}
-        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos técnicos" />
-        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos clientes" />
+        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos os colaboradores" />
+        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos os clientes" />
         <span className="ml-auto self-center text-sm text-ink-muted">{filtrados.length} de {total === 1 ? "1 contrato" : `${total} contratos`}</span>
       </div>
 
       {/* Lista de contratos do mês */}
       {filtrados.length === 0 ? (
         <div className="card-padded">{fStatus || fTecnico || fCliente
-          ? <ListaVazia mensagem="Nenhum contrato a atender neste mês com os filtros aplicados." />
-          : <ListaVazia mensagem="Nenhum contrato a atender neste mês." />}</div>
+          ? <SemResultado frase="Nenhum contrato neste mês com estes filtros." onLimpar={() => { setFStatus(""); setFTecnico(""); setFCliente(""); }} />
+          : <SemResultado periodo frase="Nenhum contrato a atender neste mês." />}</div>
       ) : (
         <div className="space-y-3">
           {filtrados.map((i) => {

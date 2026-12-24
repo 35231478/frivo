@@ -11,6 +11,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const impacto = await impactoEndereco(id, guard.session.user!.empresaId);
-  if (!impacto) return NextResponse.json({ erro: "Endereço não encontrado" }, { status: 404 });
+  if (!impacto) return NextResponse.json({ erro: "Endereço não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(impacto);
 }

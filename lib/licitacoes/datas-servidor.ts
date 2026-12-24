@@ -63,13 +63,13 @@ const quandoDoDocumento = (validoAte: Date) => quandoDe(chaveDiaCivil(validoAte)
 
 async function cartaoDaEmpresa(empresaId: string, licitacaoId: string) {
   const l = await prisma.licitacao.findFirst({ where: { id: licitacaoId, empresaId }, select: { id: true, numero: true, orgao: true, etapa: true, sessaoEm: true } });
-  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   return l;
 }
 
 async function conferirResponsavel(empresaId: string, responsavelId: string | null) {
   if (responsavelId && !(await prisma.usuario.findFirst({ where: { id: responsavelId, empresaId, ativo: true }, select: { id: true } }))) {
-    throw new ErroLicitacao("Responsável não encontrado.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
+    throw new ErroLicitacao("Responsável não encontrado. Atualize a página.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
   }
 }
 
@@ -176,7 +176,7 @@ export async function criarData(empresaId: string, usuarioId: string | null, lic
 
 async function dataDoCartao(empresaId: string, licitacaoId: string, id: string) {
   const d = await prisma.licitacaoData.findFirst({ where: { id, licitacaoId, empresaId }, select: { id: true } });
-  if (!d) throw new ErroLicitacao("Data não encontrada.", 404);
+  if (!d) throw new ErroLicitacao("Data não encontrada. Atualize a página.", 404);
 }
 
 export async function editarData(empresaId: string, licitacaoId: string, id: string, d: DataInput): Promise<void> {

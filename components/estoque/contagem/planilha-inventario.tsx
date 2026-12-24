@@ -12,7 +12,7 @@ export interface PreviaPlanilha {
   contadas: { linha: number; nome: string; quantidade?: number; unidade?: string }[];
   erros: { linha: number; nome: string; erro?: string }[];
 }
-const AJUDA_PLANILHA = "Baixar a planilha, preencher a coluna quantidade_contada e enviar. O saldo só muda ao concluir.";
+const AJUDA_PLANILHA = "Baixe a planilha, preencha a coluna quantidade_contada e envie. O saldo só muda ao concluir.";
 const SEM_QUANTIDADE = "sem quantidade (ficam como não contados)";
 
 /** As quantidades do inventário por planilha: a categoria (opcional), baixar o modelo com os produtos, enviar e conferir a prévia */
@@ -35,7 +35,7 @@ export function PlanilhaInventario({ local, categorias, categoriaId, onCategoria
       for (const [k, v] of Object.entries(escopo(categoria))) corpo.set(k, v);
       const r = await fetch("/api/estoque/contagens/planilha", { method: "POST", body: corpo });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível ler a planilha."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível ler a planilha. Tente de novo."); return; }
       onPrevia(j);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
   }

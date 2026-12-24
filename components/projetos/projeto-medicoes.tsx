@@ -44,6 +44,7 @@ import type { MedicaoTela, MedicoesTela } from "@/lib/projetos/medicao-server";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
 import { chaveHojeBR } from "@/lib/fuso";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Linha = MedicaoTela["linhas"][number];
 type Modo = "QTD" | "PCT";
@@ -80,11 +81,12 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
 
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições.");
+    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições. Tente de novo.");
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
-  if (!dados) return <p className="text-sm text-ink-muted" data-medicoes-carregando>{erroCarga || "Carregando…"}</p>;
+  if (!dados && erroCarga) return <ErroAoCarregar oque="as medições" onTentar={() => { setErroCarga(""); void carregar(); }} />;
+  if (!dados) return <p className="text-sm text-ink-muted" data-medicoes-carregando>Carregando…</p>;
   if (aberta) return <MedicaoDetalhe base={base} medicaoId={aberta} podeMedir={podeMedir} onVoltar={() => { setAberta(null); void carregar(); }} onMudou={carregar} />;
 
   const r = dados.resumo;
@@ -132,7 +134,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
           {dados.config.assinatura && " · aprovação com assinatura"}
           {` · aviso de aprovação pendente após ${dados.config.diasAlerta} dias`}
         </p>
-        {!dados.medicoes.length ? <p className="text-sm text-ink-muted border-t border-surface-border/60 pt-3" data-sem-medicoes>Nenhuma medição</p> : (
+        {!dados.medicoes.length ? <PrimeiraVez frase="Nenhuma medição cadastrada." data-sem-medicoes /> : (
           <div className="text-sm" data-lista-medicoes>
             <div className="hidden sm:grid grid-cols-[7rem_1fr_10rem_8rem_8rem] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Medição</span><span>Período</span><span>Situação</span><span className="text-right">Medido</span><span className="text-right">A faturar</span>
@@ -176,7 +178,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
     try {
       const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodoInicio: inicio, periodoFim: fim }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição. Tente de novo."); return; }
       toast(`Medição ${d.numero} criada.`);
       onCriada(d.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -291,7 +293,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   }, []);
   const carregar = useCallback(async (modoAtual?: Modo) => {
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição.");
+    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição. Tente de novo.");
   }, [url, aplicar]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -318,7 +320,8 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     return { linhas, valores, capitulos, nErros: linhas.filter((x) => x.erro).length };
   }, [m, quantidade]);
 
-  if (!m || !calc) return <p className="text-sm text-ink-muted">{erroCarga || "Carregando…"}</p>;
+  if (erroCarga && !m) return <ErroAoCarregar oque="a medição" onTentar={() => { setErroCarga(""); void carregar(); }} />;
+  if (!m || !calc) return <p className="text-sm text-ink-muted">Carregando…</p>;
 
   function trocarModo(novo: Modo) {
     if (!m || novo === modo) return;
@@ -621,7 +624,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
     try {
       const res = await fetch(`${url}/aprovar`, { method: "POST", body: f });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar. Tente de novo."); return; }
       toast(sucesso ?? `${titulo} aprovada.`);
       onAprovada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -697,7 +700,7 @@ function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: 
     try {
       const res = await fetch(`${base}/retencao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar. Tente de novo."); return; }
       toast(`Retenção liberada: ${(d.contas as string[]).join(", ")}.`);
       onLiberada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("Leva 8A — Financeiro (PostgreSQL real)", () => {
     const antes = await retrato();
     como(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
     const r = await pagar("cp1", { valor: 400, dataPagamento: "2026-11-15" });
-    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação"]);
+    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação. Fale com o administrador."]);
     expect(await retrato()).toEqual(antes);
   });
 

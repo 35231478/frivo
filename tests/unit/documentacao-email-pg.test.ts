@@ -65,7 +65,7 @@ describe.skipIf(!URL_PG)("E-mail da documentação da equipe (envio real, Resend
     expect(r.ok, r.erro).toBe(true);
 
     const [m] = resend.enviados;
-    expect(m.subject).toBe("Documentação da equipe — Clima Total");
+    expect(m.subject).toBe("Documentação da equipe · Clima Total");
     expect(m.html).toContain("https://app.exemplo.com/documentacao/tok-123");
     expect(m.html).toContain("Abrir a documentação");
     expect(m.html).toContain("Shopping Ibirapuera");

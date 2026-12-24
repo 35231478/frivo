@@ -109,7 +109,7 @@ describe("diálogo Renovar", () => {
     await montar(createElement(RenovarContrato, { dados: dados() as any }));
     await clicar($("[data-renovar-contrato]"));
     expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("31/12/2027");
-    expect(txt($("[data-dialogo-renovacao]"))).toContain("Fim atual da vigência: 31/12/2026");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Data de término atual: 31/12/2026");
     // Sem o valor do contrato (nada a reajustar), só a chave Renovar
     expect(document.querySelectorAll("[data-dialogo-renovacao] [role='switch']")).toHaveLength(1);
     await clicar($("[data-confirmar-renovacao]"));

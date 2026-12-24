@@ -155,11 +155,11 @@ describe("UX-1: orçamento da OS avisa quando a gravação falha", () => {
     const { OsOrcamento } = await import("@/components/os/os-orcamento");
     let status = 403;
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
-      JSON.stringify(status === 200 ? { ...ITEM, executado: true } : { erro: "Sem permissão para esta ação" }),
+      JSON.stringify(status === 200 ? { ...ITEM, executado: true } : { erro: "Sem permissão para esta ação. Fale com o administrador." }),
       { status, headers: { "content-type": "application/json" } })));
     await montar(createElement(OsOrcamento, { osId: "os1", itens: [ITEM] }));
     await clicar($$("button").find((b) => b.textContent!.includes("Marcar executado")));
-    expect($("[data-erro-orcamento]")!.textContent).toBe("Sem permissão para esta ação");
+    expect($("[data-erro-orcamento]")!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     status = 200;
     await clicar($$("button").find((b) => b.textContent!.includes("Marcar executado")));
     expect($("[data-erro-orcamento]")).toBeNull();

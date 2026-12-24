@@ -28,7 +28,7 @@ describe("preço pelo custo: negativa sem custo de compra", () => {
     const respostas = [await GET(), await GET(), await PUT(put()), await PUT(put()), await GET()];
     for (const r of respostas) {
       expect(r.status).toBe(403);
-      expect(await r.json()).toEqual({ erro: "Sem permissão para ver custo." });
+      expect(await r.json()).toEqual({ erro: "Sem permissão para ver custo. Fale com o administrador." });
     }
     expect(new Set(respostas).size).toBe(respostas.length);
   });

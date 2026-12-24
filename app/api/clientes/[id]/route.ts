@@ -36,9 +36,9 @@ async function recusaCamposExigidos(empresaId: string, dados: Record<string, unk
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
@@ -53,20 +53,20 @@ export async function GET(_: NextRequest, { params }: Params) {
       fornecedor: { select: { id: true, nome: true, perfilFornecedor: true } },
     },
   });
-  if (!cliente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ...cliente, contatosCliente: cliente.contatosCliente.map(contatoSeguro) });
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await getClienteTenant(id, empresaId);
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const bruto = await req.json();
   // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
@@ -102,7 +102,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Inativar pela edição completa exige "excluir", como no DELETE e no PATCH.
   if (existente.ativo && parsed.data.ativo === false
     && !pode(session.user!.permissoes, "clientes", "excluir", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   // Documento trocado (os dígitos mudaram): válido de verdade e sem outro cliente com os mesmos dígitos
   // CPF/CNPJ não é obrigatório: apagar é aceito; novo ou trocado é conferido
@@ -169,21 +169,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // Reativar exige "editar"; inativar exige também "excluir" (mesma regra do DELETE).
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await getClienteTenant(id, empresaId);
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
   // Edição no contexto (de dentro da OS e do orçamento): só telefone, celular e e-mail, e só o que mudou.
   // Mesma permissão da edição completa (conferida acima); o resto do cadastro não é tocado.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
     const parsed = clienteContextoSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
     // CF-01: apagar um campo que a empresa exige é recusado (o que não veio no corpo não é cobrado)
@@ -206,7 +206,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Informe se o cadastro fica ativo." }, { status: 400 });
   }
   if (body.ativo === false && !pode(session.user!.permissoes, "clientes", "excluir", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   await definirAtivoCliente(id, body.ativo, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário" });
   return NextResponse.json({ ok: true, ativo: body.ativo });
@@ -214,14 +214,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "excluir", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await getClienteTenant(id, empresaId);
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   await definirAtivoCliente(id, false, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário" });
   return NextResponse.json({ ok: true });

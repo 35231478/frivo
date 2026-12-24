@@ -8,6 +8,7 @@ import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { NotasDaOsParaOrcamento } from "@/components/os/os-notas-para-orcamento";
 import type { DadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * "Criar orçamento" SEM sair da OS: abre o construtor de verdade do módulo comercial
@@ -27,6 +28,7 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false, rotu
   const [aberto, setAberto] = useState(false);
   const [dados, setDados] = useState<DadosNovoOrcamento | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!aberto) return;
@@ -36,11 +38,11 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false, rotu
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) setDados(d); else setErro(d.erro ?? "Não foi possível abrir o orçamento.");
+        if (r.ok) setDados(d); else setErro(d.erro ?? "Não foi possível abrir o orçamento. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [aberto, osId, origem]);
+  }, [aberto, osId, origem, tentativa]);
 
   async function fechar() {
     // Gaveta com o construtor aberto: fechar sem querer perderia o que foi montado
@@ -72,7 +74,7 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false, rotu
       <Drawer aberto={aberto} onFechar={fechar} titulo={origem ? `Novo orçamento da ${rotuloDaOs(numeroOs)}` : `Novo orçamento — ${numeroOs}`}
         largura={origem ? "w-full sm:w-[94vw] sm:max-w-[1480px]" : "w-full sm:w-[88vw] sm:max-w-[1180px]"}>
         <div data-gaveta-orcamento={origem ? "origem" : ""}>
-          {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
+          {erro && <ErroAoCarregar oque="os dados do orçamento" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />}
           {!erro && !dados && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Abrindo o construtor de orçamento…</p>}
           {dados && (origem ? (
             // Ao lado no computador; no celular, as notas vêm primeiro (o que ler antes de montar os itens)

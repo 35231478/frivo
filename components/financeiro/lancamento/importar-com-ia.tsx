@@ -105,7 +105,7 @@ export function ImportarComIa({ tipo }: { tipo: TipoImportacaoIa }) {
         const { corpo, arquivo } = await corpoDaLeitura(arquivos[k]);
         const r = await fetch(ROTA_LEITURA[tipo], { method: "POST", body: corpo });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) atualizarNaFila(id, { estado: "erro", erro: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento." });
+        if (!r.ok) atualizarNaFila(id, { estado: "erro", erro: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo." });
         else atualizarNaFila(id, { estado: "lido", leitura: d, arquivo });
       } catch {
         atualizarNaFila(id, { estado: "erro", erro: "Sem conexão. Tente de novo." });

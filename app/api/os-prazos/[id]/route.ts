@@ -17,7 +17,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
 
   // COM-1: "Ver só os próprios" — prazo de OS fora do escopo é "não encontrado"
   const prazo = await prisma.osPrazo.findFirst({ where: { id, ordemServico: comEscopo({ empresaId }, filtroOrdens(session.user)) } });
-  if (!prazo) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!prazo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.osPrazo.update({ where: { id }, data: { status: "CANCELADO" } });
   return NextResponse.json({ ok: true });

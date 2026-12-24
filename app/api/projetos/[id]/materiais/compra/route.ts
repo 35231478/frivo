@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirAlgumaPermissao([["compras", "gerenciar"], ["projetos", "editar"]]);
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!pode(u.permissoes as Permissoes, "projetos", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(u.permissoes as Permissoes, "projetos", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = (await exigirModuloNaApi(u.empresaId, "compras")) ?? (await exigirModuloNaApi(u.empresaId, "projetos"));
   if (semModulo) return semModulo;
   const parsed = compraDaObraSchema.safeParse(await req.json().catch(() => ({})));

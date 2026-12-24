@@ -72,7 +72,7 @@ const travarPedido = (tx: Prisma.TransactionClient, pedidoId: string) => tx.$que
 
 async function pedidoDaEmpresa(empresaId: string, pedidoId: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
   const p = await db.pedidoCompraInterno.findFirst({ where: { id: pedidoId, empresaId }, select: { id: true, numero: true, status: true, empresaId: true } });
-  if (!p) throw new ErroCotacao(404, "Pedido não encontrado.");
+  if (!p) throw new ErroCotacao(404, "Pedido não encontrado. Atualize a página.");
   return p;
 }
 
@@ -158,7 +158,7 @@ const resumo = (c: Prisma.CotacaoCompraGetPayload<{ select: typeof SELECT_PARA_R
 export async function responderPeloLink(token: string, r: RespostaCotacao) {
   return prisma.$transaction(async (tx) => {
     const alvo = await tx.cotacaoCompra.findUnique({ where: { tokenPublico: token }, select: { pedidoId: true } });
-    if (!alvo) throw new ErroCotacao(404, "Cotação não encontrada.");
+    if (!alvo) throw new ErroCotacao(404, "Cotação não encontrada. Atualize a página.");
     await travarPedido(tx, alvo.pedidoId);
     const c = await tx.cotacaoCompra.findUniqueOrThrow({ where: { tokenPublico: token }, select: SELECT_PARA_RESPONDER });
     await gravarResposta(tx, resumo(c), r, null);
@@ -171,7 +171,7 @@ export async function digitarResposta(empresaId: string, usuarioId: string, pedi
   return prisma.$transaction(async (tx) => {
     await travarPedido(tx, pedidoId);
     const c = await tx.cotacaoCompra.findFirst({ where: { id: cotacaoId, pedidoId, empresaId }, select: SELECT_PARA_RESPONDER });
-    if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
+    if (!c) throw new ErroCotacao(404, "Cotação não encontrada. Atualize a página.");
     await gravarResposta(tx, resumo(c), r, usuarioId);
     return { ok: true };
   });
@@ -185,7 +185,7 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
       where: { id: cotacaoId, pedidoId, empresaId },
       select: { id: true, situacao: true, respondidaEm: true, frete: true, fornecedorId: true, fornecedor: { select: { nome: true, ativo: true } }, pedido: { select: { status: true, frete: true } }, precos: { select: { pedidoItemId: true, valorUnitario: true, disponivel: true } } },
     });
-    if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
+    if (!c) throw new ErroCotacao(404, "Cotação não encontrada. Atualize a página.");
     if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: a cotação não pode mais ser escolhida.");
     if (!podeEscolherCotacao(c)) throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só uma cotação respondida pode ser escolhida.");
     if (!c.fornecedor.ativo) throw new ErroCotacao(409, "Este fornecedor está inativo.");
@@ -220,7 +220,7 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
 export async function descartarCotacao(empresaId: string, usuarioId: string, pedidoId: string, cotacaoId: string) {
   return prisma.$transaction(async (tx) => {
     const c = await tx.cotacaoCompra.findFirst({ where: { id: cotacaoId, pedidoId, empresaId }, select: { id: true, situacao: true, fornecedor: { select: { nome: true } }, pedido: { select: { status: true } } } });
-    if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
+    if (!c) throw new ErroCotacao(404, "Cotação não encontrada. Atualize a página.");
     if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado.");
     if (c.situacao === "DESCARTADA") return { ok: true };
     if (c.situacao === "ESCOLHIDA") throw new ErroCotacao(409, "A cotação escolhida não pode ser descartada: escolha outra antes.");

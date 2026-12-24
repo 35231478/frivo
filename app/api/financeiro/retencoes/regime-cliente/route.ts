@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
   const clienteId = req.nextUrl.searchParams.get("clienteId")?.trim();
   if (!clienteId) return NextResponse.json({ erro: "Escolha o cliente." }, { status: 400 });
   const cliente = await clienteDoRegime(guard.session.user!.empresaId, clienteId);
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ regime: regimeDoCliente(cliente) });
 }

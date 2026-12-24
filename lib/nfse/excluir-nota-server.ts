@@ -22,7 +22,7 @@ export async function excluirNotaComFalha(empresaId: string, notaId: string, usu
       itens: { select: { medicaoItem: { select: { ordemServicoId: true } } } },
     },
   });
-  if (!nota) return { ok: false, status: 404, erro: "Nota não encontrada." };
+  if (!nota) return { ok: false, status: 404, erro: "Nota não encontrada. Atualize a página." };
   const excluiveis: readonly string[] = STATUS_NOTA_EXCLUIVEL;
   if (!excluiveis.includes(nota.status)) return { ok: false, status: 409, erro: MSG_EXCLUIR_NOTA.soComFalha };
 
