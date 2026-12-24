@@ -18,6 +18,7 @@ import { osCancelada } from "@/lib/publico/cancelado";
 import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDaOs } from "@/lib/publico/previa-server";
 
@@ -38,12 +39,12 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await aceiteVencidoNoLink(token)) return <LinkVencido />;
+  if (await aceiteVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aceite", token)} />;
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
   // SEG-12: OS cancelada, o link do aceite mostra só "cancelado" (antes: o resumo e o relatório inteiro, sem o botão)
-  if (osCancelada(os.status)) return <DocumentoCancelado />;
+  if (osCancelada(os.status)) return <DocumentoCancelado empresa={await empresaDoToken("aceite", token)} />;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();

@@ -22,6 +22,7 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +54,9 @@ export default async function OrcamentoPublicoPage({
 
   if (!orcamento) notFound();
   // SEG-12: cancelado, o link mostra só "cancelado" (nada do cliente nem dos valores)
-  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
+  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
+  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length

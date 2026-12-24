@@ -181,6 +181,12 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     const [t1, t2] = await Promise.all([linkDe(k), linkDe(k)]);
     expect(t1).toBe(t2);
     expect((await pedido(t1))!.planos.map((p) => [p.local, p.equipamentos, !!p.token])).toEqual([["Anexo Norte", 1, true], ["Sede Centro", 2, true]]);
+    // A prévia do link no WhatsApp: a empresa e o contrato, sem o nome do cliente
+    const { generateMetadata } = await import("@/app/(publico)/relatorio/pmoc-assinatura/[token]/page");
+    const previa = async (t: string) => (await generateMetadata({ params: Promise.resolve({ token: t }) })) as any;
+    expect(JSON.stringify(await previa(t1))).toContain("Contrato");
+    expect((await previa(t1)).openGraph.siteName).toBeTruthy();
+    expect(JSON.stringify(await previa("x".repeat(32)))).not.toContain("Contrato");
     expect((await chamar("assinar", { id: t1, corpo: { nome: "Ana Souza", cpf: "111.111.111-11", assinaturaUrl: PNG, versao: "" } })).status).toBe(400);
 
     const versao = (await pedido(t1))!.versao;

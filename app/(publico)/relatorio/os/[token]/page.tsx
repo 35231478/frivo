@@ -23,6 +23,7 @@ import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimen
 import { ManterAncora } from "@/components/relatorio/manter-ancora";
 import { entradaDoPortalNoLink } from "@/lib/relatorio-os/destino-unico-server";
 import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
@@ -44,12 +45,12 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   const idioma = idiomaDoEndereco(sp?.idioma);
   const base = `/relatorio/os/${token}`;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/os/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioPorToken(token, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
-  if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
+  if (osCancelada(r.dados.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor, marca, confirmacao, portal, comEnvio] = await Promise.all([
     getConfigRelatorio(r.empresaId), executadoPorDoToken(token), getPortalBranding(r.empresaId),

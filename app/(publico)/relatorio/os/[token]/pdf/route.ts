@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { MSG_DOCUMENTO_CANCELADO } from "@/lib/publico/cancelado";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { pdfDoAlvoJaGuardado, pdfGuardado, prepararPdfDoAlvo, type AlvoPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { pedidoDoPdfDaOs } from "@/lib/relatorio-os/pdf-os-server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
-import { respostaLinkVencido } from "@/lib/publico/validade-server";
 
 export const dynamic = "force-dynamic";
 /** A primeira geração lê e reduz as fotos de todas as atividades; depois o PDF é o guardado */
@@ -28,8 +28,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const q = req.nextUrl.searchParams;
   const p = await pedidoDoPdfDaOs(token, urlBasePublica(req.nextUrl.origin));
   if (p.tipo === "nao-encontrado" || p.tipo === "vazio") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (p.tipo === "cancelado") return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 }); // SEG-12
-  if (p.tipo === "vencido") return respostaLinkVencido(); // SEG-12: 180 dias desde o último envio
+  if (p.tipo === "cancelado") return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("relatorio", token)); // SEG-12
+  if (p.tipo === "vencido") return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("relatorio", token)); // SEG-12: 180 dias desde o último envio
 
   const alvo: AlvoPdf = { tipo: "os", id: p.relatorioId };
   const etapa = q.get("etapa");
