@@ -7,6 +7,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const g = await exigirLotes();
   if (g.erro) return g.resposta;
   const p = await previaDesfazer((await params).id, g.ctx);
-  if (!p) return NextResponse.json({ erro: "Importação não encontrada." }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "Importação não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(p);
 }

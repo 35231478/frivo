@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const user = guard.session.user!;
   // Somente leitura (o Contador) abre a nota sem tirar o aviso do sino de quem cuida do fiscal
   const nota = await detalheNota(user.empresaId, id, new Date(), { marcarVistos: !emSomenteLeitura(user) });
-  if (!nota) return NextResponse.json({ erro: "Nota não encontrada." }, { status: 404 });
+  if (!nota) return NextResponse.json({ erro: "Nota não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(nota);
 }
 

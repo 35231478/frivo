@@ -9,7 +9,7 @@ import { dispensarPendencia, ErroPendencia, notasDaOsParaOrcamento, pendenciaDaO
 
 type Params = { params: Promise<{ id: string }> };
 
-const NAO_ENCONTRADA = () => NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+const NAO_ENCONTRADA = () => NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
 /**
  * R5: o "Orçamento a fazer" da OS (o cartão na OS). Quem vê a OS lê a pendência e os orçamentos que nasceram dela;
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const fazOrcamento = pode(user.permissoes as Permissoes, "orcamentos", "criar", user.role) && (await temModulo(empresaId, "orcamentos"));
   if (new URL(req.url).searchParams.get("painel") === "1") {
-    if (!fazOrcamento) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    if (!fazOrcamento) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
     return NextResponse.json(await notasDaOsParaOrcamento(empresaId, id));
   }
   // O orçamento que nasceu da OS (com o valor) só para quem vê Orçamentos, no escopo dele; os demais veem só a pendência

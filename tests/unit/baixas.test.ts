@@ -124,6 +124,6 @@ describe("a tela", () => {
     act(() => root.unmount()); caixa.remove();
     await montar("receber", [], ["receber"]);
     expect($("[data-lado-baixas]")).toBeNull();
-    expect(txt($("[data-vazio]"))).toBe("Nenhum recebimento neste período.");
+    expect(txt($("[data-vazio]"))).toBe("Nenhum recebimento neste período.Escolha outro período.");
   });
 });

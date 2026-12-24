@@ -9,10 +9,12 @@ import { CalendarioGrid, type CelulaDia, type CardOs } from "@/components/calend
 import { CalendarioDia, type EquipeDaAgenda } from "@/components/calendario/calendario-dia";
 import type { VisaoAgenda } from "@/lib/calendario/grid";
 import {
-  CHAVES_FILTRO, FILTROS_VAZIOS, cardCasa, contarAtivos, gravarFiltrosNaUrl, lerFiltrosDaUrl,
+  FILTROS_VAZIOS, cardCasa, contarAtivos, gravarFiltrosNaUrl, lerFiltrosDaUrl,
   type FiltrosCalendario,
 } from "@/lib/calendario/filtros";
-import { SlidersHorizontal, Filter, X, ChevronDown, Check } from "lucide-react";
+import { Filter, X, ChevronDown, Check } from "lucide-react";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
 /** A unidade sabe de que cliente é: o seletor só oferece as do cliente escolhido. */
@@ -37,10 +39,6 @@ export function CalendarioPainel({
   const sp = useSearchParams();
 
   const [filtros, setFiltros] = useState<FiltrosCalendario>(() => lerFiltrosDaUrl(sp, opcoes.unidades));
-  const [mostrarMais, setMostrarMais] = useState(filtros.status.length > 0 || filtros.prioridade.length > 0 || !!filtros.projetoId);
-  // No celular os filtros ficam recolhidos para a grade subir (no computador a faixa está sempre à vista).
-  // Quem chega com filtro na URL já vê os campos abertos.
-  const [aberto, setAberto] = useState(() => [...CHAVES_FILTRO, "unidade"].some((k) => (sp.get(k) ?? "") !== ""));
   const montou = useRef(false);
 
   function set<K extends keyof FiltrosCalendario>(chave: K, valor: FiltrosCalendario[K]) {
@@ -105,6 +103,26 @@ export function CalendarioPainel({
   const statusOpts = Object.entries(LABELS_STATUS_OS).filter(([value]) => value !== "CANCELADA").map(([value, label]) => ({ value, label }));
   const prioridadeOpts = Object.entries(LABELS_PRIORIDADE).map(([value, label]) => ({ value, label }));
 
+  // A gaveta fala em texto (é o que os Salvos guardam); a tela guarda listas nos filtros de várias escolhas
+  const valores = Object.fromEntries(Object.entries(filtros).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : v]));
+  const navegar = (m: Record<string, string | null>) => setFiltros((f) => {
+    const novo: Record<string, string | string[]> = { ...f };
+    for (const [k, v] of Object.entries(m)) novo[k] = Array.isArray(novo[k]) ? (v ?? "").split(",").filter(Boolean) : v ?? "";
+    return novo as unknown as FiltrosCalendario;
+  });
+  const camposFiltro: FiltroDef[] = [
+    { id: "numero", label: "Identificador", params: ["numero"], render: () => <input aria-label="Identificador" value={filtros.numero} onChange={(e) => set("numero", e.target.value)} placeholder="Número da OS" className={selectCls} /> },
+    { id: "tipos", label: "Tipo de OS", params: ["tipos"], render: () => <MultiSelect rotulo="Tipo de OS" options={opcoes.tiposOs} selected={filtros.tipos} onChange={(v) => set("tipos", v)} placeholder="Todos" /> },
+    { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], render: () => <SelectTecnico options={opcoes.tecnicos} value={filtros.tecnicoId} onChange={(v) => set("tecnicoId", v)} placeholder="Todos" /> },
+    ...(equipes.length > 0 ? [{ id: "equipeId", label: "Equipe", params: ["equipeId"], render: () => <BuscaSelect rotulo="Equipe" value={filtros.equipeId} onChange={(v) => set("equipeId", v)} options={equipes.map((e) => ({ value: e.id, label: e.nome }))} placeholder="Todas" /> }] : []),
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <BuscaSelect rotulo="Cliente" value={filtros.clienteId} onChange={(v) => set("clienteId", v)} options={opcoes.clientes} placeholder="Todos" /> },
+    { id: "unidadeId", label: "Local", params: ["unidadeId"], render: () => <CampoUnidade unidades={opcoes.unidades} clientes={opcoes.clientes} clienteId={filtros.clienteId} value={filtros.unidadeId} onChange={(v) => set("unidadeId", v)} /> },
+    { id: "status", label: "Situação", params: ["status"], render: () => <MultiSelect rotulo="Situação" options={statusOpts} selected={filtros.status} onChange={(v) => set("status", v)} placeholder="Todas" /> },
+    { id: "prioridade", label: "Prioridade", params: ["prioridade"], render: () => <MultiSelect rotulo="Prioridade" options={prioridadeOpts} selected={filtros.prioridade} onChange={(v) => set("prioridade", v)} placeholder="Todas" /> },
+    // Projetos (O-1, PR B): as OS de uma obra (só aparece quando há OS de obra no período)
+    ...((opcoes.projetos?.length ?? 0) > 0 ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], render: () => <BuscaSelect rotulo="Obra" value={filtros.projetoId} onChange={(v) => set("projetoId", v)} options={opcoes.projetos!} placeholder="Todas" /> }] : []),
+  ];
+
   const resumo = (
     <span className="text-sm text-ink-muted whitespace-nowrap" data-resumo-calendario>
       {filtrando
@@ -115,84 +133,22 @@ export function CalendarioPainel({
 
   return (
     <>
-      {/* Faixa de filtros numa linha só: o campo vazio mostra o próprio nome (vazio = todos); no celular fica recolhida */}
-      <div className="px-3 py-2 sm:px-4 border-b border-surface-border bg-surface-alt/30" data-filtros-calendario data-filtros-ativos={ativos}>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Resumo + abrir/fechar (o botão só existe no celular) */}
-          {/* Sem filtro, o total cabe na ponta da linha dos campos; filtrando, o resumo (com "Limpar") desce inteiro */}
-          <div className={cn("order-1 w-full flex items-center justify-between gap-2", ativos > 0 ? "md:order-3 md:justify-start" : "md:order-2 md:w-auto md:justify-end md:ml-auto")}>
-            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-              {resumo}
-              {ativos > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full whitespace-nowrap">
-                  <Filter className="w-3 h-3" aria-hidden /> {ativos} {ativos === 1 ? "filtro ativo" : "filtros ativos"}
-                </span>
-              )}
-              {ativos > 0 && (
-                <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto whitespace-nowrap">
-                  <X className="w-3.5 h-3.5" aria-hidden /> Limpar filtros
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setAberto((v) => !v)}
-              aria-expanded={aberto} aria-controls="filtros-calendario" data-abrir-filtros
-              className={cn("md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors shrink-0",
-                aberto ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted")}
-            >
-              <Filter className="w-4 h-4" aria-hidden /> Filtros
-              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} aria-hidden />
-            </button>
-          </div>
-
-          {/* Os campos: uma linha no computador; no celular aparecem ao tocar em "Filtros" */}
-          <div
-            id="filtros-calendario"
-            className={cn("order-2 md:order-1 w-full md:w-auto md:flex-1 grid-cols-1 sm:grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center",
-              aberto ? "grid" : "hidden")}
-          >
-            <BuscaSelect className="md:flex-1 md:min-w-[128px]" rotulo="Cliente" value={filtros.clienteId} onChange={(v) => set("clienteId", v)} options={opcoes.clientes} placeholder="Cliente" />
-            <div className="md:flex-1 md:min-w-[128px]">
-              <MultiSelect rotulo="Tipo de OS" options={opcoes.tiposOs} selected={filtros.tipos} onChange={(v) => set("tipos", v)} placeholder="Tipo de OS" />
-            </div>
-            <input aria-label="Número da OS" value={filtros.numero} onChange={(e) => set("numero", e.target.value)} placeholder="Número da OS" className={cn(selectCls, "md:flex-1 md:min-w-[112px] md:w-auto")} />
-            <CampoUnidade
-              unidades={opcoes.unidades}
-              clientes={opcoes.clientes}
-              clienteId={filtros.clienteId}
-              value={filtros.unidadeId}
-              onChange={(v) => set("unidadeId", v)}
-            />
-            <div className="md:flex-1 md:min-w-[128px]">
-              <SelectTecnico options={opcoes.tecnicos} value={filtros.tecnicoId} onChange={(v) => set("tecnicoId", v)} placeholder="Técnico" />
-            </div>
-            {equipes.length > 0 && (
-              <BuscaSelect className="md:flex-1 md:min-w-[128px]" rotulo="Equipe" value={filtros.equipeId} onChange={(v) => set("equipeId", v)} options={equipes.map((e) => ({ value: e.id, label: e.nome }))} placeholder="Equipe" />
-            )}
-            <button
-              type="button"
-              onClick={() => setMostrarMais((v) => !v)}
-              aria-expanded={mostrarMais} data-mais-filtros
-              className={cn("inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap",
-                mostrarMais ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted hover:bg-surface-alt")}
-            >
-              <SlidersHorizontal className="w-4 h-4" aria-hidden /> Mais filtros
-              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", mostrarMais && "rotate-180")} aria-hidden />
-            </button>
-          </div>
+      {/* O total do mês e o Filtrar, numa linha só: os campos ficam na gaveta do operacional */}
+      <div className="px-3 py-2 sm:px-4 border-b border-surface-border bg-surface-alt/30 flex items-center justify-between gap-2" data-filtros-calendario data-filtros-ativos={ativos}>
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          {resumo}
+          {ativos > 0 && (
+            <>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full whitespace-nowrap">
+                <Filter className="w-3 h-3" aria-hidden /> {ativos} {ativos === 1 ? "filtro ativo" : "filtros ativos"}
+              </span>
+              <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto whitespace-nowrap">
+                <X className="w-3.5 h-3.5" aria-hidden /> Limpar filtros
+              </button>
+            </>
+          )}
         </div>
-
-        {mostrarMais && (
-          <div className={cn("grid-cols-1 sm:grid-cols-2 gap-2 mt-2 anim-data md:grid md:max-w-xl", aberto ? "grid" : "hidden")} data-filtros-extras>
-            <MultiSelect rotulo="Status" options={statusOpts} selected={filtros.status} onChange={(v) => set("status", v)} placeholder="Status" />
-            <MultiSelect rotulo="Prioridade" options={prioridadeOpts} selected={filtros.prioridade} onChange={(v) => set("prioridade", v)} placeholder="Prioridade" />
-            {/* Projetos (O-1, PR B): as OS de uma obra (só aparece quando há OS de obra no período) */}
-            {(opcoes.projetos?.length ?? 0) > 0 && (
-              <BuscaSelect rotulo="Obra" value={filtros.projetoId} onChange={(v) => set("projetoId", v)} options={opcoes.projetos!} placeholder="Obra" />
-            )}
-          </div>
-        )}
+        <GavetaFiltros tela="agenda" filtros={camposFiltro} valores={valores} navegar={navegar} />
       </div>
 
       {view === "diaria"
@@ -257,7 +213,7 @@ function SelectTecnico({
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Técnico" aria-haspopup="listbox" aria-expanded={aberto} className={cn(selectCls, "flex items-center justify-between gap-2 text-left")}>
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Colaborador" aria-haspopup="listbox" aria-expanded={aberto} className={cn(selectCls, "flex items-center justify-between gap-2 text-left")}>
         <span className="flex items-center gap-2 min-w-0">
           {sel && <AvatarTecnico nome={sel.label} fotoUrl={sel.avatar} size={20} />}
           <span className={cn("truncate", sel ? "text-ink" : "text-ink-subtle")}>{sel?.label ?? placeholder}</span>
@@ -267,7 +223,7 @@ function SelectTecnico({
       {aberto && (
         <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg max-h-56 overflow-y-auto py-1">
           <button type="button" onClick={() => { onChange(""); setAberto(false); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted hover:bg-surface-alt text-left">
-            Todos os técnicos
+            Todos
           </button>
           {options.map((o) => (
             <button key={o.value} type="button" onClick={() => { onChange(o.value); setAberto(false); }}
@@ -301,7 +257,7 @@ function CampoUnidade({
     const doCliente = clienteId ? unidades.filter((u) => u.clienteId === clienteId) : unidades;
     return doCliente.map((u) => ({
       value: u.value,
-      label: clienteId ? u.label : `${u.label} — ${nomeDoCliente(u.clienteId)}`,
+      label: clienteId ? u.label : `${u.label} · ${nomeDoCliente(u.clienteId)}`,
       atributos: { "data-unidade-opcao": u.value },
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -309,7 +265,7 @@ function CampoUnidade({
 
   if (clienteId && lista.length === 0) {
     return (
-      <p className="md:flex-1 md:min-w-[128px] text-xs text-ink-muted self-center" data-unidade-sem-cadastro>
+      <p className="text-xs text-ink-muted" data-unidade-sem-cadastro>
         {nomeDoCliente(clienteId) || "Este cliente"} não tem local cadastrado.
       </p>
     );
@@ -317,7 +273,6 @@ function CampoUnidade({
 
   return (
     <BuscaSelect
-      className="md:flex-1 md:min-w-[128px]"
       rotulo="Local"
       value={value}
       onChange={onChange}

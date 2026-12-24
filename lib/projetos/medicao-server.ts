@@ -27,7 +27,7 @@ const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const hojeBR = (agora = new Date()) => chaveDiaBR(agora);
 
-export const MSG_MEDICAO_NAO_ENCONTRADA = "Medição não encontrada.";
+export const MSG_MEDICAO_NAO_ENCONTRADA = "Medição não encontrada. Atualize a página.";
 export const MSG_OBRA_NAO_MEDE = "O plano de recebimento desta obra não tem medições.";
 export const MSG_SEM_BASE = "Cadastre a planilha do contrato ou o valor das etapas para medir.";
 export const MSG_RASCUNHO_ABERTO = "Já existe uma medição em rascunho. Conclua ou exclua antes de criar outra.";

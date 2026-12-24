@@ -20,7 +20,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (escopo.restrito && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(escopo) }, select: { id: true } })))
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
   const execucao = await carregarExecucao(guard.session.user!.empresaId, id, atividadeId);
-  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   // GER-05: o selo "Garantia vencendo" da OS nos dias de aviso da empresa
   const { garantiaEquipamento } = await prazosAvisoDaEmpresa(guard.session.user!.empresaId);
   return NextResponse.json({ ...execucao, avisoGarantiaDias: garantiaEquipamento });

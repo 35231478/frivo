@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido. Atualize a página e tente de novo." }, { status: 400 });
   const canal = corpo.data?.canal;
 
   const orcamento = await prisma.orcamento.findFirst({
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       contatoCliente: { select: { nome: true, email: true, whatsapp: true, telefone: true, ativo: true } },
     },
   });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   // Encerrado (aprovado/cancelado/convertido) ou validade vencida: um link que o cliente não consegue
   // mais aprovar não serve — mesma regra dos ícones da lista (lib/orcamentos/ciclo.ts)
   const bloqueio = bloqueioEnvio(orcamento);
@@ -79,11 +79,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (canal === "EMAIL") {
     if (await emailConfigAtiva(empresaId)) {
-      const r = await enviarOrcamento(id).catch(() => ({ ok: false, erro: "Erro no envio." } as { ok: boolean; erro?: string; para?: string; cc?: string[] }));
+      const r = await enviarOrcamento(id).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." } as { ok: boolean; erro?: string; para?: string; cc?: string[] }));
       emailEnviado = r.ok;
       para = r.para ?? null;
       if (r.ok) await evento("ENVIADO_EMAIL", [r.para, r.cc?.length ? `cópia: ${r.cc.join(", ")}` : null].filter(Boolean).join(" · "));
-      else erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      else erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     } else if (mailtoUrl) {
       await evento("ENVIADO", `pelo e-mail do usuário, para ${emailDest}`);
     }

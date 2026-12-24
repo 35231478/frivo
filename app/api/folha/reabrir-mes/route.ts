@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (parsed.data.cancelarAbertas && !pode(user.permissoes as Permissoes, "financeiro", "fluxoCaixa", user.role)) {
     return NextResponse.json({ erro: "Cancelar as contas pede também a permissão Fluxo de caixa." }, { status: 403 });
   }

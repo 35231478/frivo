@@ -79,7 +79,7 @@ export const lancarSchema = z.object({
 /** Mensagem do 1º erro, com o número da parcela quando é nela ("Parcela 2: …"). */
 export function mensagemZod(e: z.ZodError): string {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   const k = i.path.indexOf("parcelas");
   if (k >= 0 && typeof i.path[k + 1] === "number") return `Parcela ${(i.path[k + 1] as number) + 1}: ${i.message}`;
   return i.message;

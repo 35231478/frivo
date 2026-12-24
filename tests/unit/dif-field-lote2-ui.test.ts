@@ -126,7 +126,7 @@ describe("Equipes (107)", () => {
   });
   it("vazia: diz o que aconteceu", async () => {
     await abrir(true, []);
-    expect(txt($("[data-listagem-equipes]"))).toContain("Nenhuma equipe encontrada para “no”");
+    expect(txt($("[data-listagem-equipes]"))).toContain("Nenhum resultado para “no”.");
   });
 });
 

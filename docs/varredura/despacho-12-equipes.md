@@ -24,7 +24,7 @@ Base de QA com 24 técnicos em 12 equipes e 60 visitas por dia útil. Referênci
 | DE-11 | O técnico de férias ou afastado aparecia como os outros, com visitas no dia, sem aviso | Colaborador em Férias com visita no dia; Linha do tempo | Aviso no topo, motivo na linha e na coluna da equipe (Agenda, Dia) |
 | DE-12 | Para cobrir quem falta, era arrastar visita por visita ou sair para a lista de Atividades | Técnico com 5 visitas falta de manhã | "Passar visitas": todas de uma vez, com quem recebe na ordem de quem tem menos choque |
 | DE-13 | O deslocamento que não cabe entre duas visitas não aparecia | Visita às 8h (1 h) e outra às 9h10 a 11 km | Triângulo na barra, com os minutos estimados e o intervalo |
-| DE-14 | A tela só se atualizava com a caixa marcada, e a caixa vinha desmarcada | Duas telas abertas | Atualização automática ligada; busca só quando algo mudou |
+| DE-14 | A tela só se atualizava com a caixa marcada, e a caixa vinha desmarcada | Duas telas abertas | "Atualizar periodicamente" vem ligado; busca só quando algo mudou |
 | DE-15 | Em 390 px o nome do técnico saía cortado ("Adrian o...") por um botão invisível ao lado | Linha do tempo no celular | Nome inteiro |
 | DE-16 | O feriado não aparecia na Linha do tempo | 01/01 | "Feriado: ..." ao lado da data |
 | DE-17 | Arrastar para um técnico ausente não avisava | Soltar a visita na linha de quem está de férias | Aviso na confirmação, sem impedir |

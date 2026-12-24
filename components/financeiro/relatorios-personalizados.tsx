@@ -157,7 +157,7 @@ export function ListaPersonalizados({ linhas, somenteLeitura, favoritos, alterna
           try {
             const r = await fetch(`${API}/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: n }) });
             const d = await r.json().catch(() => ({}));
-            if (!r.ok) return d.erro ?? "Não foi possível salvar.";
+            if (!r.ok) return d.erro ?? "Não foi possível salvar. Tente de novo.";
             setEditando(null);
             toast(MSG_PERSONALIZADO.renomeado);
             router.refresh();

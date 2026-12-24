@@ -15,7 +15,7 @@ import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
  */
 export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (bloqueio.bloqueado) return NextResponse.json({ erro: `Muitos envios em sequência. Tente de novo em ${bloqueio.minutos} min.` }, { status: 429 });
 
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   await registrarTentativa("PORTAL_PEDIDO_COMPRA", alvos);
   const r = await enviarPedidoPeloPortal(
     { id: contatoId, nome: sessao.user.name, empresaId, clienteId },

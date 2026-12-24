@@ -27,8 +27,7 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
-   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) usa **12288 MB** desde 24/12: a master já pedia 10,5 GB, com o
-     teto em 10240 MB.
+   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) usa o mesmo teto, **12288 MB** (desde 23/12, ver abaixo).
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
      ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
@@ -129,6 +128,20 @@ empurrou para cima (3 modelos novos no Prisma, cerca de 0,4 GB de tipos a mais).
 **Medição** (build limpo do #1170, 4 CPUs, amostra a cada 3 s): com 8192, "heap out of memory" na checagem de tipos,
 como no CI; com 12288, build completo, com pico de 8,8 GB num processo e 9,0 GB somando todos. Sobram cerca de
 7 GB nos 16 GB do runner.
+
+## 23/12: OOM no job Typecheck (#1592)
+
+**Problema:** o job Typecheck do #1592 morreu com "JavaScript heap out of memory" no teto de 10240 MB. Testes e build
+passaram no mesmo commit.
+
+**A causa:** o tamanho do projeto. A master já estava no limite e passava por margem.
+- `tsc --noEmit --extendedDiagnostics`, heap de 12 GB: master `b7730117e` com 10.296 MB; o #1592 com 10.388 MB (1% a mais).
+- Em 20/12 a master usava 8,16 GB: cresceu cerca de 2 GB em três dias.
+
+**O que mudou:** o teto do `npm run typecheck` foi de 10240 para **12288 MB**, o mesmo do build no CI. A checagem é a mesma.
+
+**Atenção:** no ritmo atual, 12 GB duram poucos dias, e o runner tem 16 GB. O próximo passo é reduzir os tipos
+(5 milhões) ou dividir a checagem, e não subir o teto de novo.
 
 ## Plano B
 

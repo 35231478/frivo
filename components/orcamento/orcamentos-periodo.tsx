@@ -82,7 +82,7 @@ export function QuadrosOrcamentos({ resumo }: { resumo: ResumoOrcamentos }) {
 export function VerTodoPeriodo() {
   const { navegar } = useListaUrl();
   return (
-    <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>
+    <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>
       Ver todo o período
     </button>
   );

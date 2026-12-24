@@ -414,7 +414,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     try {
       await abrirMeuDia(undefined, 0);
       await esperarAte(() => !!$("[data-dia-vazio]"), "estado vazio");
-      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje");
+      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje.");
       expect($("[data-resumo-dia]")).toBeNull();
       expect($("[data-destaque]")).toBeNull();
       const atalho = $("[data-dia-vazio] button")!;
@@ -474,7 +474,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     agenda = { tecnico: meuDia.tecnico, dias: [], anteriores: [] };
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-agenda-vazia]"), "agenda vazia");
-    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada.");
     expect($("[data-agenda-anteriores]")).toBeNull();
   });
 
@@ -1519,7 +1519,7 @@ describe("escritório: adicional na OS e no relatório", () => {
     let ok = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       chamadas.push({ url, corpo: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação" }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
     }));
     try {
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }));
@@ -1545,7 +1545,7 @@ describe("escritório: adicional na OS e no relatório", () => {
       await clicar($("[data-cobranca=NAO_COBRAR]"));
       await esperar();
       expect($("[data-cobranca=COBRAR]")!.getAttribute("aria-pressed")).toBe("true"); // desfeito
-      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação");
+      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação. Fale com o administrador.");
       act(() => root.unmount()); caixa.remove();
       // técnico (mesmo com "editar OS"): só a situação, sem botões
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }), "TECNICO", PRESETS.TECNICO);
