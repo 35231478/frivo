@@ -962,13 +962,14 @@ export async function telaDeComissoes(empresaId: string) {
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.servico.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, categoria: true } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.tipoOs.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: { id: true, nome: true, ativo: true } }),
     prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } }),
     tetosDaEmpresa(empresaId),
     // CF-10: o prazo do retorno é o do Desempenho (um valor só)
     retornoDiasDaEmpresa(empresaId),
   ]);
   const categorias = [...new Set(servicos.map((s) => s.categoria?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const marcados = new Set(tiposRetorno.map((t) => t.tipoOsId));
   return {
     regras: regras.map((r) => ({
       id: r.id, quemTipo: r.quemTipo, usuarioId: r.usuarioId, cargoId: r.cargoId, papel: r.papel, sobreTipo: r.sobreTipo, categoria: r.categoria, servicoId: r.servicoId,
@@ -985,7 +986,10 @@ export async function telaDeComissoes(empresaId: string) {
       // COM-1.2: a renovação do contrato abre um ciclo novo de comissão
       renovacaoGera: cfg?.comissaoRenovacaoGera ?? false,
     },
-    opcoes: { pessoas, cargos, servicos: servicos.map((s) => ({ id: s.id, nome: s.nome })), categorias, tiposOs },
+    opcoes: { pessoas, cargos, servicos: servicos.map((s) => ({ id: s.id, nome: s.nome })), categorias,
+      // Tipo inativo só aparece se já estava marcado (para poder desmarcar), como no Desempenho
+      tiposOs: tiposOs.filter((t) => t.ativo || marcados.has(t.id)),
+    },
     tetos,
   };
 }

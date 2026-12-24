@@ -37,3 +37,12 @@ export const PADRAO_AVISOS_EMAIL = {
   lembreteOrcNaoRespondido: false, lembreteOrcVencendo: false, lembreteOrcVencido: false, lembreteOrcAprovadoSemOs: false, pararSeVisualizado: true,
   diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3,
 } as const;
+
+/** Comissões › Pagamento. Os tipos de OS de retorno e os tetos são cadastro da empresa: ficam como estão */
+export const PADRAO_COMISSOES = {
+  comissaoQuando: "RECEBIMENTO", comissaoLiquidaImpostos: false, comissaoVencimentoTipo: "DIA_UTIL", comissaoVencimentoDia: 5,
+  comissaoExecutorQuando: "CONCLUSAO_OS", comissaoRetornoDias: 30, comissaoRenovacaoGera: false,
+} as const;
+
+/** Os prazos da admissão digital (AdmissaoConfig). A lista de documentos volta à do sistema; o contrato e as orientações ficam */
+export const PADRAO_ADMISSAO = { validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45 } as const;
