@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Layers, ListPlus, MoreHorizontal, Package, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Layers, ListPlus, MoreHorizontal, Package, Plus, Save, Trash2, FileInput } from "lucide-react";
 import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -24,6 +24,8 @@ import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previst
 import {
   AdicionarDoCatalogo, AplicarModelo, ModelosDeComposicao, SalvarCapituloComoModelo, useApoioCusto, type ApoioCusto,
 } from "@/components/projetos/planilha-custo";
+import { TrazerDoOrcamento } from "@/components/projetos/planilha-orcamento";
+import { capituloDoGrupo, comoCapitulo, type GrupoTrazido } from "@/lib/projetos/planilha-orcamento";
 import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 /* ───────── o estado da grade (texto do jeito que a pessoa digita) ───────── */
@@ -156,7 +158,9 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const [erroGeral, setErroGeral] = useState("");
   const [mudouFora, setMudouFora] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [dialogo, setDialogo] = useState<null | "importar" | "copiar" | "modelos">(null);
+  const [dialogo, setDialogo] = useState<null | "importar" | "copiar" | "modelos" | "orcamento">(null);
+  /** D-52: o orçamento de origem (de onde trazer os itens); null = a obra não tem, ou a pessoa não vê orçamentos */
+  const [orcamento, setOrcamento] = useState<{ id: string; codigo: string } | null>(null);
   const [noCapitulo, setNoCapitulo] = useState<null | { ci: number; o: "catalogo" | "aplicar" | "salvarModelo" }>(null);
   const apoio = useApoioCusto(custo ? base : null);
   const raiz = useRef<HTMLDivElement>(null);
@@ -166,7 +170,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha. Tente de novo."); return; }
-    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setAditivos(d.aditivos ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
+    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setAditivos(d.aditivos ?? null); setOrcamento(d.orcamento ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -251,6 +255,16 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     mudar((c) => c.map((x, k) => (k === ci ? { ...x, itens: [...x.itens.filter((i) => !vazioItem(i)), ...eds] } : x)));
   }
 
+  /** D-52: cada grupo do orçamento entra no capítulo de mesmo nome (sem as linhas vazias dele) ou num capítulo novo */
+  function porDoOrcamento(grupos: GrupoTrazido[]) {
+    mudar((c) => grupos.reduce((lista, g) => {
+      const alvo = capituloDoGrupo(g, lista), cap = doServidor([comoCapitulo(g)])[0];
+      return alvo === null ? [...lista, cap] : lista.map((x, k) => (k === alvo ? { ...x, itens: [...x.itens.filter((i) => !vazioItem(i)), ...cap.itens] } : x));
+    }, c));
+    setDialogo(null);
+    toast("Itens na planilha. Confira e salve.", "info");
+  }
+
   async function salvar() {
     if (!caps) return;
     const e = validar(caps, planilha, diasPrazo);
@@ -318,6 +332,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
           {temItens ? <>Total <strong className="text-ink tabular-nums" data-planilha-total>{reais(total)}</strong>{valorFechado !== null && planilha === "CONTRATO" && <> · {rotuloValor} <span className="tabular-nums">{reais(valorFechado)}</span></>}</> : null}
         </div>
         <div className="hidden md:flex items-center gap-2">
+          {editavel && orcamento && <Button variant="secondary" onClick={() => setDialogo("orcamento")} data-trazer-do-orcamento><FileInput className="w-4 h-4" aria-hidden /> Trazer do orçamento</Button>}
           {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
           <MenuAcoes rotulo="Mais ações da planilha" largura="min-w-72" dadosGatilho={{ "data-menu-planilha": "" }}
             classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
@@ -583,6 +598,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
 
       {dialogo === "importar" && <ImportarPlanilhaObra base={base} temItens={temItens} onFechar={() => setDialogo(null)}
         onAplicar={(novos, substituir) => { mudar((c) => (substituir ? doServidor(novos) : [...c, ...doServidor(novos)])); setDialogo(null); toast("Itens na planilha. Confira e salve.", "info"); }} />}
+      {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
       {dialogo === "copiar" && <CopiarPlanilha base={base} planilha={planilha} temItens={temItens} onFechar={() => setDialogo(null)} onCopiado={() => { setDialogo(null); void carregar(); router.refresh(); }} />}
       {dialogo === "modelos" && <ModelosDeComposicao podeEditar={editavel} catalogo={apoio.dados?.catalogo ?? []} onFechar={() => { setDialogo(null); void apoio.recarregar(); }} />}
       {noCapitulo?.o === "catalogo" && capituloAlvo && (

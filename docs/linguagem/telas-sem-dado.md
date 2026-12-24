@@ -429,6 +429,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Obra · Documentos | `components/projetos/projeto-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | sim |
 | Obra · Entrega | `components/projetos/projeto-entrega.tsx` | sim: “Nenhum equipamento na obra.” | sem pesquisa | sim | sim |
 | Obra · Materiais | `components/projetos/projeto-materiais.tsx` | sim: “Nenhum material previsto nesta etapa.” | sim | sim | sim |
+| Obra · Trazer do orçamento | `components/projetos/planilha-orcamento.tsx` | sim: “Nenhum item no orçamento.” | sem pesquisa | sim | sim |
 | Obra · Medições | `components/projetos/projeto-medicoes.tsx` | sim: “Nenhuma medição cadastrada.” | sem pesquisa | página | sim |
 | Obra · Modelos | `components/projetos/projeto-etapas.tsx` | sim: “Nenhuma etapa cadastrada.” | sem pesquisa | sim | sim |
 | Obra · Modelos de composição | `components/projetos/planilha-custo.tsx` | sim: “Nenhum modelo de composição.” | sem pesquisa | página | sim |
