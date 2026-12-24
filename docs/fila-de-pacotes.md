@@ -10,7 +10,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235, já na master |
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
-| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI rodando |
+| AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI verde, pronto para o merge |
 | AS | 22 | `claude/soma-as` | `dfcbc107c` | #2291, aberto sobre o #2286 na ponta `98b3c0e3f` |
 | AT | 29 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
@@ -35,7 +35,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 - **PRs, na ordem:** #2230, #2231, #2232, #2233, #2254, #2236, #2237, #2239, #2240, #2241, #2243, #2244, #2246, #2247, #2248, #2249, #2250, #2251, #2253, #2255, #2256 e #2252.
 - **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189). O #2238, o #2242 e o #2245 entraram no AT.
-- **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os tipos do código deram dois erros, já corrigidos; a última das seis partes parou por falta de memória e se repete no AT.
+- **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os 273 arquivos ligados aos conflitos também passaram. Tipos sem erro, conferidos no AT, que contém o AS.
 - **Falta:** a suíte inteira, na CI do #2291, e as telas. As correções chegam em `claude/soma-as-correcoes`.
 - **Passou em outra nuvem:** build de produção, um terço da suíte sem banco (6.815 testes) e o PDF do PMOC de um local e do plano inteiro.
 - **Olhar primeiro:**
@@ -56,8 +56,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Envio do PMOC (#2242 com o documento por local):** o plano de um local segue os contatos daquele local, e o documento de um local só vai ao responsável por ele.
 - **Boleto pago em conta já recebida (#2280):** o aviso novo convive com a confirmação de pagamento. A emissão do Inter não mudou.
 - **Demais conflitos:** linhas vizinhas; os dois lados ficaram.
-- **Passou:** os testes sem banco que os PRs mudaram, as travas de linguagem e de empresa em toda consulta e os testes da regra do nome na conciliação. Os 34 arquivos com banco dos PRs e da conciliação também passaram. Tipos do projeto ainda rodando.
-- **Falta:** suíte inteira, build e telas.
+- **Passou:** tipos do projeto inteiro (8.238 arquivos), os testes que os PRs mudaram, os 177 arquivos ligados aos conflitos (89 sem banco e 88 com banco) e as travas de linguagem e de empresa em toda consulta. O teste do envio do PMOC por local espera os destinatários em lista (#2242).
+- **Falta:** abrir o PR, a suíte inteira e o build na CI dele, e as telas.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
   - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
