@@ -11,6 +11,8 @@
 /** Os motivos gravados em `atividade_avisos.aviso_detalhe` (o servidor do aviso escreve estes mesmos textos) */
 export const MOTIVO_CLIENTE_NAO_RECEBE = "o cliente não recebe e-mails de OS (cadastro do cliente)";
 export const MOTIVO_CLIENTE_SEM_EMAIL = "o cliente não tem e-mail para avisos de OS";
+/** A aba Comunicação tem contatos com e-mail para a OS, mas nenhum deles recebe os avisos deste local */
+export const MOTIVO_LOCAL_SEM_CONTATO = "nenhum contato recebe os avisos de OS deste local";
 export const MOTIVO_EMPRESA_SEM_EMAIL = "e-mail da empresa não configurado (Configurações › E-mail)";
 export const PREFIXO_FALHA_ENVIO = "falha no envio do e-mail";
 
@@ -18,12 +20,13 @@ export const PREFIXO_FALHA_ENVIO = "falha no envio do e-mail";
 export const STATUS_AVISO_NAO_SAIU = ["SEM_DESTINO", "INDISPONIVEL"] as const;
 export const EVENTO_CHEGADA = "CHEGOU";
 
-export type CausaAvisoNaoSaiu = "CLIENTE_SEM_EMAIL" | "EMPRESA_SEM_EMAIL" | "FALHA_ENVIO";
+export type CausaAvisoNaoSaiu = "CLIENTE_SEM_EMAIL" | "LOCAL_SEM_CONTATO" | "EMPRESA_SEM_EMAIL" | "FALHA_ENVIO";
 
 export function causaDoAvisoNaoSaiu(a: { evento: string; avisoStatus: string; avisoDetalhe: string | null | undefined }): CausaAvisoNaoSaiu | null {
   if (a.evento !== EVENTO_CHEGADA) return null;
   const detalhe = (a.avisoDetalhe ?? "").trim();
   if (a.avisoStatus === "SEM_DESTINO" && detalhe === MOTIVO_CLIENTE_SEM_EMAIL) return "CLIENTE_SEM_EMAIL";
+  if (a.avisoStatus === "SEM_DESTINO" && detalhe === MOTIVO_LOCAL_SEM_CONTATO) return "LOCAL_SEM_CONTATO";
   if (a.avisoStatus === "INDISPONIVEL" && detalhe === MOTIVO_EMPRESA_SEM_EMAIL) return "EMPRESA_SEM_EMAIL";
   if (a.avisoStatus === "INDISPONIVEL" && detalhe.startsWith(PREFIXO_FALHA_ENVIO)) return "FALHA_ENVIO";
   return null;
@@ -38,6 +41,7 @@ export const URL_AVISOS_CHEGADA = `/ordens?aviso=${FILTRO_AVISO_CHEGADA}&periodo
 /** Por que não saiu e onde se resolve (o link a tela monta: cadastro do cliente ou Configurações › E-mail) */
 export const CAUSA_AVISO: Record<CausaAvisoNaoSaiu, { texto: string; acao: string; onde: "cliente" | "email" }> = {
   CLIENTE_SEM_EMAIL: { texto: "O cliente não tem e-mail para avisos de OS.", acao: "Cadastrar o e-mail do cliente", onde: "cliente" },
+  LOCAL_SEM_CONTATO: { texto: "Nenhum contato recebe os avisos de OS deste local.", acao: "Escolher quem recebe", onde: "cliente" },
   EMPRESA_SEM_EMAIL: { texto: "O e-mail da empresa não está configurado.", acao: "Configurar o e-mail da empresa", onde: "email" },
   FALHA_ENVIO: { texto: "O envio do e-mail falhou.", acao: "Conferir o e-mail da empresa", onde: "email" },
 };

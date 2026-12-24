@@ -41,6 +41,8 @@ export interface CartaoTela {
   cliente: string; telefone: string | null; unidade: string | null; endereco: string; rota: string | null; descricao: string;
   /** A cidade do local de atendimento. Ausente em listas antigas (lib/tecnico/inicio-dia › cidadeDoCartao lê do endereço) */
   cidade?: string | null;
+  /** O contato responsável pelo local: com quem falar ao chegar. Ausente em listas antigas */
+  responsavelLocal?: string | null;
   /** O cliente tem mais de uma unidade ativa. Ausente em listas antigas (= uma só) */
   variasUnidades?: boolean;
   equipamentos: number; atendidos: number; adicionais: number;

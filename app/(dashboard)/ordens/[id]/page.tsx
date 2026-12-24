@@ -62,7 +62,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     where: { id, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true } },
+      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true, contatoResponsavel: { select: { nome: true, cargo: true, telefone: true, whatsapp: true, ativo: true } } } },
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)

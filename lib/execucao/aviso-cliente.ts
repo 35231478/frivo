@@ -30,7 +30,8 @@ import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
 import { gravarPosicaoDoLocal } from "@/lib/execucao/posicao-local";
 import { DO_APP } from "@/lib/colaborador/app";
-import { MOTIVO_CLIENTE_NAO_RECEBE, MOTIVO_CLIENTE_SEM_EMAIL, MOTIVO_EMPRESA_SEM_EMAIL, PREFIXO_FALHA_ENVIO } from "@/lib/os/aviso-chegada";
+import { MOTIVO_CLIENTE_NAO_RECEBE, MOTIVO_CLIENTE_SEM_EMAIL, MOTIVO_LOCAL_SEM_CONTATO, MOTIVO_EMPRESA_SEM_EMAIL, PREFIXO_FALHA_ENVIO } from "@/lib/os/aviso-chegada";
+import { CONTATO_DO_CLIENTE_INTEIRO } from "@/lib/portal/avisos-local";
 import { horaBR } from "@/lib/fuso";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
@@ -41,7 +42,7 @@ export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | 
 
 const SELECT_OS = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
-  unidade: { select: { nome: true } },
+  unidade: { select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, ativo: true } } } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
 } as const;
@@ -60,12 +61,17 @@ export async function destinatariosDaOs(os: {
   if (!os.cliente.emailReceberOs) return { motivo: MOTIVO_CLIENTE_NAO_RECEBE };
   const doChamado = os.contatoOrigem?.ativo && limpo(os.contatoOrigem.email) ? [limpo(os.contatoOrigem.email)] : [];
   const dest = montarDestinatarios([...doChamado, ...await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })], os.cliente);
-  return dest ?? { motivo: MOTIVO_CLIENTE_SEM_EMAIL };
+  if (dest) return dest;
+  // Há quem receba OS por e-mail neste cliente, só que de outros locais: o aviso diz isso, e não "sem e-mail"
+  const deOutroLocal = await prisma.comunicacaoPreferencia.count({
+    where: { clienteId: os.cliente.id, tipo: TipoComunicacao.ORDENS, canal: { in: [CanalComunicacao.EMAIL, CanalComunicacao.AMBOS] }, contato: { ativo: true, papelPortal: "LOCAL", NOT: [{ email: null }, { email: "" }] } },
+  });
+  return { motivo: deOutroLocal ? MOTIVO_LOCAL_SEM_CONTATO : MOTIVO_CLIENTE_SEM_EMAIL };
 }
 
 /**
  * O WhatsApp do cliente para o toque manual do técnico: o contato que abriu o chamado, depois o
- * contato das comunicações de Ordens que aceita WhatsApp, depois o contato principal / celular do cadastro.
+ * contato das comunicações de Ordens que aceita WhatsApp, depois o responsável pelo local, depois o contato principal / celular do cadastro.
  */
 export async function whatsappParaAviso(os: DadosDoDestino): Promise<string | null> {
   return (await destinoDoWhatsapp(os))?.whatsapp ?? null;
@@ -74,6 +80,8 @@ export async function whatsappParaAviso(os: DadosDoDestino): Promise<string | nu
 type DadosDoDestino = {
   clienteId: string; unidadeId: string | null; cliente: { celular: string | null };
   contatoOrigem: { nome?: string | null; whatsapp: string | null; ativo: boolean } | null;
+  /** O contato responsável pelo local da OS (ficha do local): fala por ele antes do contato principal do cliente */
+  unidade?: { contatoResponsavel?: { nome: string | null; whatsapp: string | null; ativo: boolean } | null } | null;
 };
 
 /**
@@ -85,9 +93,12 @@ export async function destinoDoWhatsapp(os: DadosDoDestino): Promise<{ whatsapp:
   const deOrdens = (await getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId }))
     .find((c) => (c.canal === CanalComunicacao.WHATSAPP || c.canal === CanalComunicacao.AMBOS) && limpo(c.whatsapp));
   if (deOrdens) return { whatsapp: limpo(deOrdens.whatsapp), nome: limpo(deOrdens.nome) || null };
+  const responsavel = os.unidade?.contatoResponsavel;
+  if (responsavel?.ativo && limpo(responsavel.whatsapp)) return { whatsapp: limpo(responsavel.whatsapp), nome: limpo(responsavel.nome) || null };
+  // o principal que só atende outros locais não recebe o recado desta OS
   // a ordem de whatsappContatoPrincipal (contato principal com WhatsApp, depois o celular do cadastro), com o nome
   const principal = await prisma.contatoCliente.findFirst({
-    where: { clienteId: os.clienteId, ativo: true, principal: true, NOT: { whatsapp: null } }, orderBy: { criadoEm: "asc" }, select: { nome: true, whatsapp: true },
+    where: { clienteId: os.clienteId, ativo: true, principal: true, NOT: { whatsapp: null }, OR: [...CONTATO_DO_CLIENTE_INTEIRO.OR, ...(os.unidadeId ? [{ locaisPortal: { some: { unidadeId: os.unidadeId } } }] : [])] }, orderBy: { criadoEm: "asc" }, select: { nome: true, whatsapp: true },
   });
   if (limpo(principal?.whatsapp)) return { whatsapp: limpo(principal!.whatsapp), nome: limpo(principal!.nome) || null };
   const celular = limpo(os.cliente.celular);

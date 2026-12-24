@@ -150,7 +150,7 @@ export function aplicarPrivacidade<T extends DadosDoCliente & { local?: LocalOs 
   return {
     ...c,
     descricao: descricaoParaApp(c.descricao, config),
-    ...(!config.exibirDadosCliente && { cliente: "", unidade: null, endereco: "", rota: null, ...("cidade" in c && { cidade: null }) }),
+    ...(!config.exibirDadosCliente && { cliente: "", unidade: null, endereco: "", rota: null, ...("cidade" in c && { cidade: null }), ...("responsavelLocal" in c && { responsavelLocal: null }) }),
     // OS simultâneas: a chave do local fica (é opaca); o nome do local, não
     ...(!config.exibirDadosCliente && c.local && { local: { ...c.local, nome: null } }),
     ...(!config.exibirContatosCliente && { telefone: null }),

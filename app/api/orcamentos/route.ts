@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
   // Campo que não veio = padrão de Configurações (validade, garantias, não incluso, normas, RT padrão)
   const padroes = await padroesOrcamento(empresaId);
   const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
-    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto)
+    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto, data.unidadeId)
     : null;
   // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
   const unidadeId = osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null;

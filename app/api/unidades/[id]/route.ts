@@ -69,7 +69,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
   const dadosAtualizacao = await comCodigoIbge(semCliente, existente);
   // Locais (07/12): o contato responsável é um contato ativo deste cliente
-  if (dadosAtualizacao.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
+  // Só quando muda: o responsável que foi inativado depois não trava a edição do resto do local
+  if (dadosAtualizacao.contatoResponsavelId && dadosAtualizacao.contatoResponsavelId !== existente.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
     return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
   const atualizado = await prisma.$transaction(async (tx) => {
     // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer
