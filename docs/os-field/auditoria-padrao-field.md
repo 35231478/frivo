@@ -1,22 +1,23 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (23/12/2026, conferido no master `bc41cbad1`)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 15 novas da OS do começo ao fim)
 
-- **153 linhas** na lista de diferenças do Field.
-- **119 corrigidas, já no master**.
-- **6 por corrigir**: 7, 108, 110, 111, 112, 113.
-- As outras 28 não serão corrigidas: 27 por decisão do Edione (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
+- **168 linhas** na lista de diferenças do Field.
+- **119 corrigidas, já no master**, e mais 12 em PR.
+- **5 por corrigir**: 158, 159, 161, 164, 167.
+- As outras 32 ficam como estão: 31 por decisão do Edione ou regra já adotada (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
 
 | Situação | Linhas |
 |---|---:|
 | Corrigidas, já no master | 119 |
-| Falta corrigir | 6 |
-| Ficam diferentes por decisão do Edione | 27 |
+| Corrigidas, em PR esperando aprovação | 12 |
+| Falta corrigir | 5 |
+| Ficam diferentes, por decisão ou regra já adotada | 31 |
 | Fora, com o motivo na linha | 1 |
-| **Total** | **153** |
+| **Total** | **168** |
 
-Por peso, corrigidas: muda o trabalho, 22 de 24; incomoda, 69 de 77; detalhe, 28 de 52. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 23 de 25; incomoda, 78 de 85; detalhe, 30 de 58. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
@@ -297,7 +298,7 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 
 ## Lista de diferenças: decisões de 23/12 e quem corrige
 
-A lista completa está em `docs/os-field/diferencas-field.csv` (150 linhas). Regra do Edione: operacional como o Field,
+A lista completa está em `docs/os-field/diferencas-field.csv` (168 linhas). Regra do Edione: operacional como o Field,
 financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
 
 - **20**: a lista de OS abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (decisão corrigida em 23/12). **76**: Orçamentos e vendas abre no mês atual.
@@ -306,7 +307,7 @@ financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil conti
 - **54**: uma lista só de anexos, com filtro e agrupamento por equipamento, sem a mesma foto em dois lugares.
 - **90**: Número de série, Modelo e Situação entram no menu Colunas; a coluna junta continua sendo o padrão.
 - **99**: QR Code no veículo, que leva ao checklist dele. **119**: ligado por padrão só para empresa nova.
-- **93 e 115** (campos personalizados): com o Edione, com a recomendação de deixar para depois da virada.
+- **93 e 115** (campos personalizados): ficam para depois da virada (decisão do Edione de 23/12).
 
 Quem corrige: linhas 20 a 75 e 117 em diante, esta sessão (a 4, a sessão OS screen Field parity); 1 a 19 e 90 a 116, a sessão Fluxos; 76 a 89, a sessão Orçamentos.
 
@@ -376,12 +377,28 @@ Comparação com os prints que chegaram em 23/12: Nova OS, filtros e colunas da 
 - **Imagem de satélite no Mapa** (150): fica fora. As fontes detalhadas pedem licença paga para uso comercial, e as abertas têm
   detalhe de 10 metros, que não mostra um prédio.
 
+### Uma OS do começo ao fim (24/12, linhas 154 a 168)
+
+Uma OS de demonstração foi criada, agendada, atendida pelo app, conferida, faturada e aberta no relatório do cliente. Cada passo
+foi comparado com os prints do Field.
+
+| Passo | Resultado |
+|---|---|
+| Criar | Igual no essencial. Fechar a OS criada caía num formulário em branco (154); Nova atividade embaixo (155); falta o Acordo de atendimento (158) |
+| Agendar e despachar | Data, equipe e veículo na própria Nova OS; a visita chega ao app do colaborador. Textos demais na escolha da equipe (159) |
+| Acompanhar | O cartão da atividade muda sozinho para Em andamento e mostra a duração. Blocos do Frivo empurram as atividades na OS grande (161) |
+| Conferir | O texto do técnico não aparecia em Editar atividade (162), e a etiqueta de formulário aparecia sem formulário (163) |
+| Relatório | Completo e com o texto do técnico. No celular, os botões ocupam três linhas (167) |
+| Faturar | Um clique aprova e fatura. A fatura aparecia duas vezes (166), e a faixa de garantia continuava depois (165) |
+
+Decisão de negócio anotada: no Field, a atividade pode nascer sem responsável; no Frivo, a equipe ou o colaborador é obrigatório (157).
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
 seguinte.
 
-1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar.
+1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar. No celular, falta também o Mapa e o relatório do cliente (164 e 167).
 2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12.
 3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros). Chegou em 23/12.
 4. **Menu Colunas** até o fim: o da OS chegou em 23/12; faltam Atividades, Orçamentos e Clientes.
