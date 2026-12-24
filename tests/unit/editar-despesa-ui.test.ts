@@ -373,3 +373,37 @@ describe("Editar a conta de uma despesa recorrente: o alcance", () => {
     expect($("[data-alcance-edicao]")).toBeFalsy();
   });
 });
+
+// Linha 735: a receita e a despesa abriam o Editar com blocos e botões em ordem diferente
+describe("Editar no painel: a ordem é a da receita e do Conta Azul", () => {
+  async function noPainel(extra: Partial<ContaDoEditar> = {}) {
+    const { PainelDetalhe } = await import("@/components/financeiro/detalhe/painel-detalhe");
+    const { EditarDespesa } = await import("@/components/financeiro/lancamento/editar-despesa");
+    await montar(createElement(PainelDetalhe, { aberto: true, onFechar: () => {}, titulo: "Editar lançamento", children:
+      createElement(EditarDespesa, { conta: { ...CONTA, ...extra }, noPainel: { onVoltar: () => {}, onSalvo: () => {}, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: () => {} } } }) }));
+    return document.querySelector<HTMLElement>("[data-painel-detalhe]")!;
+  }
+
+  it("Voltar, Outras ações e Salvar ficam no rodapé preso do painel, um rodapé só", async () => {
+    const p = await noPainel();
+    expect(p.querySelectorAll("[data-rodape-detalhe]").length).toBe(1);
+    expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Voltar", "Outras ações", "Salvar"]);
+    expect(p.querySelector("[data-rodape-lancamento]")).toBeNull();
+    // e o Salvar do rodapé grava
+    await act(async () => { p.querySelector<HTMLElement>("[data-rodape-detalhe] [data-salvar]")!.click(); });
+    await esperar();
+    expect(chamadas.filter((c) => c.metodo === "PUT").length).toBe(1);
+  });
+
+  it("a Previsão fica ao lado do Vencimento, antes da forma e da conta", async () => {
+    const p = await noPainel();
+    const rotulos = [...p.querySelectorAll("[data-bloco=condicao] label")].map((l) => (l.textContent ?? "").replace("*", "").trim());
+    expect(rotulos.slice(0, 4)).toEqual(["Vencimento", "Previsão de pagamento", "Forma de pagamento", "Conta de pagamento"]);
+  });
+
+  it("com rateio, a categoria e o centro de custo são um bloco próprio, entre as informações e a condição", async () => {
+    const p = await noPainel({ rateio: [1, 2].map((n) => ({ categoriaId: `cat${n}`, valor: CONTA.valorTotal / 2, percentual: 50, centros: [] })) as ContaDoEditar["rateio"] });
+    expect([...p.querySelectorAll("section[data-bloco] > h2")].map((h) => h.textContent)).toEqual(
+      ["Informações do lançamento", "Informações de categoria e centro de custo", "Condição de pagamento"]);
+  });
+});

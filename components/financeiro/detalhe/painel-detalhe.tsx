@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
@@ -9,6 +9,20 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { valorSemMoeda } from "@/lib/planilha";
 import type { LinhasDoQuadro, RotulosLancamento } from "@/lib/financeiro/detalhe-lancamento";
+
+const RodapePainelCtx = createContext<{ alvo: HTMLElement | null; registrar: () => () => void } | null>(null);
+
+/**
+ * O rodapé do painel quando os botões são do formulário de dentro (Editar despesa, Nova por cima da conciliação): vão
+ * por portal para o pé do painel, no mesmo lugar dos outros. Fora de um painel, `fora`.
+ */
+export function RodapeDoPainel({ children, fora }: { children: ReactNode; fora: ReactNode }) {
+  const ctx = useContext(RodapePainelCtx);
+  const registrar = ctx?.registrar;
+  useLayoutEffect(() => registrar?.(), [registrar]);
+  if (!ctx) return <>{fora}</>;
+  return ctx.alvo ? createPortal(children, ctx.alvo) : null;
+}
 
 /**
  * O painel do "Detalhe do lançamento" (docs/financeiro/detalhe-do-lancamento.md, PR A): em TELA CHEIA, como no Conta
@@ -38,6 +52,11 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
   fecharRef.current = onFechar;
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
+  const [rodapesDeDentro, setRodapesDeDentro] = useState(0);
+  const [alvo, setAlvo] = useState<HTMLElement | null>(null);
+  const rodapeCtx = useMemo(() => ({
+    alvo, registrar: () => { setRodapesDeDentro((n) => n + 1); return () => setRodapesDeDentro((n) => n - 1); },
+  }), [alvo]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -97,9 +116,11 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
           </button>
         </header>
         {/* relative: rótulo e campo invisíveis (sr-only) ficam dentro da área que rola; fora dela, o foco empurrava o painel inteiro */}
-        <div className={cn("relative flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
-        {rodape && (
-          <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
+        <div className={cn("relative flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>
+          <RodapePainelCtx.Provider value={rodapeCtx}>{children}</RodapePainelCtx.Provider>
+        </div>
+        {(rodape || rodapesDeDentro > 0) && (
+          <footer ref={rodape ? undefined : setAlvo} className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
             {rodape}
           </footer>
         )}

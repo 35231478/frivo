@@ -603,6 +603,8 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     expect(p.querySelector("[data-editar-nsu]")).toBeNull();
     expect(p.querySelector("[data-habilitar-rateio] input[role=switch]")).not.toBeNull();
     expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => txt(b))).toEqual(["Voltar", "MaisOutras ações", "Salvar"]);
+    // Linha 735: Observações e Anexo no pé do cartão da condição, como na despesa
+    expect(p.querySelector("[data-bloco=editar-condicao] [data-bloco=observacoes]")).not.toBeNull();
   });
 
   // Como no Conta Azul, o destaque do Editar é o Valor total, com ou sem recebimento (o que falta fica no detalhe)
