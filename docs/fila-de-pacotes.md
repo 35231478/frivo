@@ -13,7 +13,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
 | AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `6adc58311` | #2319, aberto sobre a master |
-| AU | 31 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
+| AU | 33 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
 
 - **AU:** o ramo já contém o AT.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -61,6 +61,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Correções já juntas:** no orçamento, as linhas do Medir ambiente e das sugestões entram no pavimento escolhido em Adicionar em. Testes ligados verdes (25 arquivos).
 - **Contrato de 14 meses:** o teste conhece o aviso de cobrança já emitida do #2281; a suspensão não mudou.
 - **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Sem ver: confirmar o encerramento do contrato até o fim, gerar a fatura depois do cancelamento, a notificação do boleto pago em dobro e a NF-e (a base de teste não tem emissor).
+- **Avisos do celular (#2238):** com a Frivo IA desligada, o aviso do limite dela sai das preferências. O teste antigo não conhecia isso e foi acertado.
 - **Falta:** a CI do #2319 e as telas do operacional.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
@@ -70,8 +71,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AU
 
-- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313, #2314, #2270 e #2315.
-- **Fora até novo aviso:** #2296 (assumir visita), que espera dois ajustes de tela. O SQL dele já foi aplicado.
+- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313, #2314, #2270, #2315, #2296 e #2316.
+- **Assumir visita (#2296 com #2258):** a visita não iniciada ontem segue na linha discreta, e a devolvida sai do dia na hora. Vem desligado.
+  - Com os dados do cliente desligados no app, o aviso ao colega sai sem o nome do cliente, como os outros avisos da visita.
 - **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
   - Antes de cada lembrete, nesta ordem: quem parou de receber, a consulta do boleto no banco e a reserva do envio.
   - O lembrete do vencimento que sai com a conta já vencida usa o texto de atraso, e quem parou de receber não o recebe.
@@ -89,6 +91,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Perfis prontos (#2294):** Atendimento e Almoxarife ficam como estão no PR, por decisão de 24/12.
 - **Olhar primeiro:**
   - Início de quem vende: Minhas vendas, e o Início de quem vê o Financeiro sem o bloco;
+  - app do técnico: Visitas da equipe, com Assumir e Desfazer, junto da visita não iniciada ontem;
+  - Veículos: Inativar em massa com conta em aberto, e a ficha com conta sem categoria;
   - app do técnico: Concluir com medição da câmara fria fora da faixa;
   - Contas a pagar com a exigência ligada: aprovar, recusar, pagar em lote e conciliar;
   - régua de cobrança: prévia do dia com boleto, com Pix e com quem parou de receber;
@@ -109,6 +113,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AO | `2027-07-16_orcamento_desconto_pavimento.sql` |
 | AR | `2027-07-15_despesa_litros_veiculo.sql` |
 | AT | `2027-07-15_equipamento_faixa_temperatura.sql` |
+| AU | `2027-07-16_app_assumir_visita.sql` |
 | AU | `2027-07-16_multa_condutor.sql` |
 | AU | `2027-07-17_aprovar_pagamento.sql` |
 
@@ -122,5 +127,6 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 1. **AT:** com a CI do #2319 verde, merge.
 2. **AU:** quando o AT entrar, abrir o PR de `claude/soma-au` sobre a master.
-3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+3. **Conserto de tela do AS ou do AT:** entra no AU, para não reiniciar a CI do AT.
+4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
