@@ -4,7 +4,7 @@
  */
 import type { RelatorioTabela, SecaoTabela } from "@/lib/relatorios/tabela";
 import { formatarData, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
-import { lerPrazo, lerSituacaoPrazo, medidos, percentualCumprimento, PRAZOS, ROTULO_RECORTE_SITUACAO, ROTULO_SITUACAO_PRAZO, SEM_MOTIVO, SITUACOES_PRAZO, type LinhaCumprimento, type PrazoRelatado } from "@/lib/prazos/cumprimento";
+import { lerPrazo, lerSituacaoPrazo, medidos, percentualCumprimento, PRAZOS, SEM_PRAZO_DEFINIDO, ROTULO_RECORTE_SITUACAO, ROTULO_SITUACAO_PRAZO, SEM_MOTIVO, SITUACOES_PRAZO, type LinhaCumprimento, type PrazoRelatado } from "@/lib/prazos/cumprimento";
 import { rotuloMotivoAtraso } from "@/lib/os/prazo-execucao";
 import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type ListaDespesa, type ListaOrcamento, type ListaOs, type ListaVeiculo, type RecorteLista } from "./abas";
 import { ROTULO_SITUACAO_RELATORIO } from "./atividades";
@@ -344,6 +344,7 @@ export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; t
   const em = r.em && textoPonto(r.em);
   if (r.lista === "prazos") {
     const prazo = lerPrazo(r.prazo), sit = lerSituacaoPrazo(r.sit);
+    if (sit === SEM_PRAZO_DEFINIDO) return "OS sem prazo definido";
     return [prazo ? TITULO_PRAZO[prazo] : "OS com prazo", sit && ROTULO_RECORTE_SITUACAO[sit], r.motivo && (r.motivo === SEM_MOTIVO ? "Sem justificativa" : rotuloMotivoAtraso(r.motivo))].filter(Boolean).join(" · ");
   }
   if (ehListaOs(r.lista)) return [ROTULO_LISTA_OS[r.lista], nomes.tipo, em].filter(Boolean).join(" · ");
