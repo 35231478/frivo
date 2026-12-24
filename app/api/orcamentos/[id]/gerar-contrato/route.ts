@@ -50,6 +50,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "A proposta precisa estar aprovada pelo cliente para ser convertida." }, { status: 400 });
   }
 
+  // O contrato nasce Ativo e cobra: proposta antiga sem o valor mensal não vira contrato vazio
+  if (!(Number(orcamento.valorMensal) > 0)) {
+    return NextResponse.json({ erro: "A proposta está sem o valor mensal. Informe em Editar antes de converter." }, { status: 400 });
+  }
+
   // Unidades cobertas: derivadas dos equipamentos selecionados na proposta; sem equipamento escolhido, o local da proposta
   let unidadeIds = orcamento.equipamentosCobertos.length
     ? [...new Set(

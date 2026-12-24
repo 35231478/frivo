@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BookOpen, FileSpreadsheet, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { AndamentoDoManual, useEnvioDeManual } from "@/components/equipamentos/envio-manual";
@@ -26,6 +27,7 @@ const SITUACAO: Record<string, string> = {
 const tamanho = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: ManualNaLista[]; podeEnviar: boolean; podeExcluir: boolean }) {
+  const router = useRouter();
   const [manuais, setManuais] = useState(inicial);
   const [marca, setMarca] = useState("");
   const [modelo, setModelo] = useState("");
@@ -37,6 +39,7 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
       : n?.tipo === "PDF" ? `Manual guardado: ${n.paginas} páginas, ${n.codigos} códigos.`
         : `Tabela guardada: ${novos.reduce((s, x) => s + x.codigos, 0)} códigos.`);
     setArquivo(null); setModelo("");
+    router.refresh();
   });
   const { enviando } = envio;
 
@@ -53,6 +56,7 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
     if (!r.ok) { toast("Manual não excluído. Tente de novo.", "erro"); return; }
     setManuais((l) => l.filter((x) => x.id !== m.id));
     toast("Manual excluído.");
+    router.refresh();
   }
 
   return (

@@ -9,14 +9,14 @@ import {
   type LinhaCumprimento, type PrazoRelatado, type ResumoCumprimento, type SituacaoPrazoRelatado,
 } from "@/lib/prazos/cumprimento";
 import type { RecorteLista } from "./abas";
-import { whereOsDoColaborador, whereTipoDaOs, type ContextoRelatorio } from "./contexto";
+import { whereOsDosColaboradores, whereTiposDaOs, type ContextoRelatorio } from "./contexto";
 
 /** Os filtros da tela no relatório de cumprimento: a aba, a lista, o Exportar e o PDF do cliente leem por aqui */
 export function filtroDosPrazos(ctx: ContextoRelatorio): FiltroCumprimento {
-  const { periodo, clienteId, contratoId, tecnicoId, tipoOsId } = ctx.filtros;
+  const { periodo, clienteId, unidadeId, contratoId, tecnicoIds, tipoOsIds } = ctx.filtros;
   return {
     gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined, clienteId, contratoId,
-    ...((tecnicoId || tipoOsId) && { extra: { AND: [whereOsDoColaborador(tecnicoId), whereTipoDaOs(tipoOsId)] } }),
+    ...((unidadeId || tecnicoIds.length || tipoOsIds.length) && { extra: { AND: [unidadeId ? { unidadeId } : {}, whereOsDosColaboradores(tecnicoIds), whereTiposDaOs(tipoOsIds)] } }),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-server";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
@@ -15,6 +16,7 @@ import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
   // Relatório único (c): o endereço antigo abre o relatório da OS (o da atividade, na seção dela); a medição completa fica
   const destino = await destinoDoRelatorioAntigo(token);
   if (destino) redirect(destino);
@@ -38,7 +40,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();
   // SEG-12: OS cancelada, o link do relatório mostra só "cancelado"
-  if (osCancelada(dados.os.status)) return <DocumentoCancelado />;
+  if (osCancelada(dados.os.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />;
   const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
   // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
   const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
@@ -65,13 +67,13 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
       <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
           {aprovado && (
-            <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
+            <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <p className="font-bold">Relatório aprovado.</p>
                 <p className="text-sm">Aprovado por {relatorio.assinadoPor} em {formatarData(relatorio.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}.</p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
           {reprovado && (
             <div className="bg-atrasado-claro border-2 border-atrasado/40 text-atrasado-texto rounded-card px-5 py-4 flex items-center gap-3">

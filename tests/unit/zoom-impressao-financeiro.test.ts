@@ -29,9 +29,16 @@ describe("relatórios do financeiro no espaço apertado", () => {
   it("a página de relatório marca o conteúdo (data-pagina-relatorio) sem mudar o layout", () => {
     const layout = ler("app/(dashboard)/financeiro/relatorios/layout.tsx");
     expect(layout).toMatch(/className="contents" data-pagina-relatorio/);
+    // 24/12: os do estoque também (o Giro e as Movimentações rolavam para o lado em 1280 e 1366)
+    expect(ler("app/(dashboard)/estoque/relatorios/layout.tsx")).toMatch(/className="contents" data-pagina-relatorio/);
   });
-  it("abaixo de 1920 px: menos respiro e o título da coluna quebra linha", () => {
-    expect(css).toMatch(/@media \(max-width: 1919\.98px\) \{\s*\[data-pagina-relatorio\] table :is\(th, td\):not\(:first-child\) \{ padding-left: 0\.5rem/);
+  it("em 1920 a 1ª coluna mantém a largura dela (a quebra deixava as linhas mais altas); no estoque, o texto não quebra em 1280", () => {
+    expect(css).toMatch(/@media \(max-width: 1919\.98px\) \{\s*\[data-pagina-relatorio\] table tbody tr > th:first-child \{ min-width: 11rem/);
+    expect(css).toMatch(/\[data-pagina-relatorio="estoque"\] table td:not\(\.tabular-nums\) \{ white-space: nowrap; \}/);
+  });
+  it("em qualquer largura: menos respiro, o título da coluna quebra linha e o nome da 1ª coluna vai até 26rem", () => {
+    expect(css).toMatch(/max-width: 26rem/);
+    expect(css).toMatch(/\n\[data-pagina-relatorio\] table :is\(th, td\):not\(:first-child\) \{ padding-left: 0\.5rem/);
     expect(css).toMatch(/\[data-pagina-relatorio\] table thead th:not\(:first-child\) \{ white-space: normal; \}/);
     expect(css).toMatch(/\[data-pagina-relatorio\] table thead tr > th:first-child \{ min-width: 0; white-space: normal; \}/);
   });
@@ -91,5 +98,18 @@ describe("faixa de resumo e listas no zoom", () => {
   });
   it("a coluna de ações dos cadastros cabe os ícones (32 px cada, mais 16 de respiro)", () => {
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \|\| acoesLinha \? 128 : 96\);/);
+  });
+});
+
+describe("sem vão vazio acima da lista (24/12)", () => {
+  it("Contas a receber e a pagar: o título na altura do das outras listas; no papel, o espaço fica", () => {
+    expect(css).toContain("@media screen { [data-topo-lista] { margin-top: 0 !important; } }");
+  });
+  it("a aba que só filtra a lista não deixa o painel vazio embaixo", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server"); const { createElement } = await import("react");
+    const { Tabs } = await import("@/components/ui/tabs");
+    const html = (children: () => React.ReactNode) => renderToStaticMarkup(createElement(Tabs, { tabs: [{ id: "a", label: "A" }], children }));
+    expect(html(() => null)).not.toContain("pt-5");
+    expect(html(() => "conteúdo")).toContain('<div class="pt-5">conteúdo</div>');
   });
 });
