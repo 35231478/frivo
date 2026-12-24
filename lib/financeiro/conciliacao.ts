@@ -85,6 +85,12 @@ export interface CandidatoFrivo {
   desconto?: number;
   /** O id da conta a receber ou a pagar (o Editar do cartão encontrado abre o painel dela); null = sem painel */
   lancamentoId?: string | null;
+  /**
+   * Só no cartão: o dia da compra e o ciclo da fatura dela. O extrato traz a compra no dia em que ela foi feita (e a
+   * parcela, em qualquer dia do ciclo), não no vencimento da fatura nem no dia em que a fatura foi paga.
+   */
+  compra?: string;
+  ciclo?: { de: string; ate: string };
 }
 
 export const ehAberto = (c: Pick<CandidatoFrivo, "origem">) => c.origem === "RECEBER_ABERTA" || c.origem === "PAGAR_ABERTA";
@@ -102,10 +108,19 @@ export function somarDias(dia: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Quantos dias separam a linha do banco do lançamento. No cartão, vale também o dia da compra, e a linha dentro do ciclo
+ * da fatura dela nunca passa do limite da aproximada.
+ */
+export function diasDoPar(linha: Pick<LinhaBanco, "dia">, c: Pick<CandidatoFrivo, "dia" | "compra" | "ciclo">): number {
+  const d = Math.min(distanciaDias(linha.dia, c.dia), c.compra ? distanciaDias(linha.dia, c.compra) : Infinity);
+  return c.ciclo && linha.dia >= c.ciclo.de && linha.dia <= c.ciclo.ate ? Math.min(d, DIAS_APROXIMADA) : d;
+}
+
 /** O candidato serve para a linha? Mesmo sentido, mesmo valor e a data pela preferência */
-export function combina(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<CandidatoFrivo, "tipo" | "valor" | "dia">, prefs: PreferenciasConciliacao): boolean {
+export function combina(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<CandidatoFrivo, "tipo" | "valor" | "dia" | "compra" | "ciclo">, prefs: PreferenciasConciliacao): boolean {
   if (c.tipo !== tipoDaLinha(linha) || cent(c.valor) !== Math.abs(cent(linha.valor))) return false;
-  const dist = distanciaDias(linha.dia, c.dia);
+  const dist = diasDoPar(linha, c);
   return (prefs.exata && dist === 0) || (prefs.aproximada && dist <= DIAS_APROXIMADA);
 }
 
@@ -135,7 +150,7 @@ export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[
     let dMelhor = Infinity, nMelhor = 0;
     for (const c of candidatos) {
       if (usados.has(c.chave) || !combina(l, c, prefs)) continue;
-      const d = distanciaDias(l.dia, c.dia), n = palavrasEmComum(l, c);
+      const d = diasDoPar(l, c), n = palavrasEmComum(l, c);
       const mesmoLado = melhor && ehAberto(melhor) === ehAberto(c);
       const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor : ehAberto(melhor)));
       if (ganha) { melhor = c; dMelhor = d; nMelhor = n; }
