@@ -9,6 +9,7 @@ import { situacaoDoItau } from "@/lib/bancos/situacao-server";
 import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { faltasDoItau, juntar } from "@/lib/bancos/registro";
 import { carregarConfigItau, registrarAvisoItau, testarConexaoItau } from "@/lib/bancos/itau-api";
+import { semRotulo } from "@/lib/bancos/itau-regras";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { randomBytes } from "node:crypto";
 import { itauSimulado, TEXTO_ITAU_SIMULADO } from "@/lib/bancos/itau-simulado";
@@ -26,13 +27,13 @@ type Params = { params: Promise<{ banco: string }> };
 const digitos = (max: number) => z.string().trim().max(max).regex(/^\d*$/, "Use só números.").optional().nullable();
 const schema = z.object({
   ambiente: z.enum(["SANDBOX", "PRODUCAO"]).optional(),
-  clientId: z.string().trim().max(200).optional().nullable(),
+  clientId: z.string().max(300).transform(semRotulo).optional().nullable(),
   agencia: digitos(10),
   conta: digitos(20),
   carteira: digitos(10),
   contaBancariaId: z.string().max(40).nullable().optional(),
   // Segredos: só atualizam quando enviados (não vazios)
-  clientSecret: z.string().max(500).optional().nullable(),
+  clientSecret: z.string().max(500).transform(semRotulo).optional().nullable(),
   certificado: z.string().max(50_000).optional().nullable(),
   chavePrivada: z.string().max(50_000).optional().nullable(),
   ativo: z.boolean().optional(),

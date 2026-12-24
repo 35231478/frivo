@@ -1,5 +1,7 @@
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
 import {
@@ -62,14 +64,17 @@ async function gerarEGuardar(c: { empresaId: string; faturarMesAutoPorId: string
 }
 
 export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
+  // sem-empresa: rotina do Frivo; lê as empresas com o faturamento automático e anda uma por vez
   const cfgs = await prisma.configuracao.findMany({
     where: { faturarMesAuto: true },
-    select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesUltimaEm: true, faturarMesUltimoResumo: true, faturarMesAutoPorId: true, empresa: { select: { ativo: true } } },
+    select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesUltimaEm: true, faturarMesUltimoResumo: true, faturarMesAutoPorId: true },
   });
+  const emUso = new Set(await soEmUso(cfgs.map((c) => c.empresaId), agora));
   const feitas: { empresaId: string; resumo: ResumoAutomatico }[] = [];
   for (const c of cfgs) {
-    if (!c.empresa.ativo) continue;
+    if (!emUso.has(c.empresaId)) continue;
     const comp = competenciaDoAutomatico({ auto: true, dia: c.faturarMesDia, ultima: c.faturarMesUltima }, agora);
+    if (!temTempo()) { ficouParaDepois(); continue; }
     const interrompida = comp ? null : rodadaInterrompida(
       { ultima: c.faturarMesUltima, em: c.faturarMesUltimaEm, resumo: (c.faturarMesUltimoResumo ?? null) as ResumoAutomatico | null }, agora);
     if (interrompida) {

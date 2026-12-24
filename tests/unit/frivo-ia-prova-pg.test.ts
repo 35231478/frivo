@@ -38,7 +38,7 @@ const limpa = (s: string) => s.replace(/\u00a0/g, " ");
 /** "4" tem de aparecer como número solto (não dentro de "OS-104" nem de "14/12") */
 const temNumero = (texto: string, n: number) => new RegExp(`(?<![\\d/.,-])${n}(?![\\d/]|,\\d)`).test(texto);
 const NAO_SABE = /não (?:está|esta|fica) no frivo|não tenho (?:como|essa)|não há (?:esse|essa) (?:dado|informação)|fora do (?:que|frivo)/i;
-const NAO_ACHOU = /não encontrei|nenhum(?:a)? (?:cliente|os|ordem|técnico|equipamento|registro)/i;
+const NAO_ACHOU = /não encontrad|não encontrei|nenhum(?:a)? (?:cliente|os|ordem|técnico|equipamento|registro)/i;
 const SEM_ACESSO = /não dá acesso|sem acesso|não tem permissão/i;
 
 interface Medida { caso: Caso; ms: number; custoUsd: number; chamadas: number; entrada: number; saida: number; cache: number; falhas: string[] }

@@ -19,13 +19,16 @@ import { CaixaOsFuturas, textoCancelarFuturas, useContagemFuturas } from "@/comp
 import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/futuras-da-obra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
+import { colarNaGrade, podeSeguirTag, seguirTag, type CampoColavel } from "@/lib/projetos/lote-equipamentos";
 import { dataBR, type Situacao } from "@/lib/projetos/regras";
 import {
   expandirLinhaContrato, GARANTIA_MAX_MESES, labelSituacaoPendencia, linhaVazia, MSG_DESCRICAO_PENDENCIA, MSG_EQUIPAMENTOS_STARTUP, MSG_GARANTIA,
   MSG_JUSTIFICATIVA, MSG_NOME_SIGNATARIO, MSG_TIPO_OS_STARTUP, repetirAbaixo, textoCadastroLote, textoGarantiaMeses, textoSituacaoTermo, type CanalTermo, type LinhaEquipamento,
 } from "@/lib/projetos/entrega";
-import type { EntregaTela } from "@/lib/projetos/entrega-server";
+import type { EntregaTela, FormulariosDoStartup } from "@/lib/projetos/entrega-server";
+import { FormulariosPorTipo, escolhasDosTipos } from "@/components/projetos/formularios-por-tipo";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
@@ -268,7 +271,7 @@ function ListaEquipamentos({ equipamentos, aoRemover }: { equipamentos: EntregaT
 
 /* ───────── o cadastro em lote ───────── */
 
-const CAMPOS_LINHA: { chave: keyof LinhaEquipamento; rotulo: string; max: number }[] = [
+const CAMPOS_LINHA: { chave: CampoColavel; rotulo: string; max: number }[] = [
   { chave: "marca", rotulo: "Marca", max: 120 }, { chave: "modelo", rotulo: "Modelo", max: 120 }, { chave: "capacidade", rotulo: "Capacidade", max: 60 },
   { chave: "numeroSerie", rotulo: "Nº de série", max: 80 }, { chave: "patrimonio", rotulo: "TAG", max: 80 }, { chave: "setor", rotulo: "Setor", max: 120 },
   { chave: "localizacao", rotulo: "Ambiente", max: 120 },
@@ -285,6 +288,15 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
   const mexer = (i: number, chave: keyof LinhaEquipamento, valor: string) => {
     setLinhas((l) => l.map((x, j) => (j === i ? { ...x, [chave]: valor } : x)));
     erros.limpar(`linha:${i}.${chave}`);
+  };
+  // D-66: a coluna copiada da planilha desce pelas linhas a partir do campo onde foi colada
+  const colar = (i: number, chave: CampoColavel, e: React.ClipboardEvent) => {
+    const r = colarNaGrade(linhas, i, chave, e.clipboardData.getData("text/plain"), CAMPOS_LINHA);
+    if (!r) return;
+    e.preventDefault();
+    setLinhas(r.linhas); erros.limparTudo();
+    const novas = r.novas ? `, ${r.novas} ${r.novas === 1 ? "nova" : "novas"}` : "";
+    toast(`${r.preenchidas} ${r.preenchidas === 1 ? "linha preenchida" : "linhas preenchidas"}${novas}.${r.fora ? ` ${r.fora} fora do limite do lote.` : ""}`, r.fora ? "info" : "sucesso");
   };
   const adicionarItem = () => {
     const item = dados.linhasContrato.find((x) => x.id === itemId);
@@ -345,7 +357,8 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
         {linhas.length > 0 && (
           <div className="space-y-2" data-grade-lote>
             <div className={cn("hidden md:grid gap-2 text-xs text-ink-muted font-medium", GRADE)}>
-              <span>Tipo</span>{CAMPOS_LINHA.map((c) => <span key={c.chave}>{c.rotulo}</span>)}<span />
+              <span>Tipo</span>{CAMPOS_LINHA.map((c) => <span key={c.chave}>{c.rotulo}</span>)}
+              <span className="justify-self-end"><Dica rotulo="Colar da planilha" texto="Uma coluna copiada da planilha e colada num campo preenche as linhas abaixo." /></span>
             </div>
             {linhas.map((l, i) => (
               <div key={i} className="rounded-lg border border-surface-border md:border-0 p-2 md:p-0 space-y-1" data-linha-lote={i}>
@@ -363,8 +376,11 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
                     <div key={c.chave}>
                       <span className="md:hidden text-xs text-ink-muted">{c.rotulo}</span>
                       <FormField label={c.rotulo} rotuloOculto name={`linha:${i}.${c.chave}`}>
-                        <Input value={String(l[c.chave] ?? "")} maxLength={c.max} onChange={(e) => mexer(i, c.chave, e.target.value)} data-campo-linha={c.chave} />
+                        <Input value={String(l[c.chave] ?? "")} maxLength={c.max} onChange={(e) => mexer(i, c.chave, e.target.value)} onPaste={(e) => colar(i, c.chave, e)} data-campo-linha={c.chave} />
                       </FormField>
+                      {c.chave === "patrimonio" && podeSeguirTag(linhas, i) && (
+                        <button type="button" onClick={() => setLinhas((x) => seguirTag(x, i))} className="mt-1 text-xs text-acento hover:underline min-h-[32px] md:min-h-0" data-seguir-tag={i}>Seguir abaixo</button>
+                      )}
                     </div>
                   ))}
                   <div className="col-span-2 md:col-span-1 flex items-center gap-1 justify-end md:pt-1">
@@ -398,6 +414,21 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
   const [ids, setIds] = useState<Set<string>>(() => new Set(equipamentos.filter((e) => e.startup.estado !== "CONCLUIDO").map((e) => e.id)));
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
+  // D-63: o formulário de cada tipo escolhido; sem a lista, a OS não sai com o formulário errado
+  const [formularios, setFormularios] = useState<FormulariosDoStartup | null>(null);
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const [falhou, setFalhou] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    setFalhou("");
+    void fetch(`/api/projetos/${projetoId}/entrega/startup`, { cache: "no-store" }).then(async (r) => {
+      const d = await r.json().catch(() => null);
+      if (vivo) { if (r.ok && d) setFormularios(d); else setFalhou(d?.erro ?? "Não foi possível abrir os formulários. Tente de novo."); }
+    }).catch(() => vivo && setFalhou("Sem conexão. Tente de novo."));
+    return () => { vivo = false; };
+  }, [projetoId, tentativa]);
+  const tipos = new Set([...ids].map((id) => formularios?.tipoDe[id]).filter((x): x is string => !!x));
   async function gerar() {
     const e: Record<string, string> = {};
     if (!tipoOsId) e.tipoOsId = MSG_TIPO_OS_STARTUP;
@@ -405,7 +436,7 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
     if (!erros.validar(e)) return;
     setSalvando(true);
     try {
-      const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids] }) });
+      const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids], formularios: escolhasDosTipos(formularios, tipos, valores) }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(`${d.numero} gerada.`);
@@ -439,9 +470,11 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
               ))}
             </div>
           </FormField>
+          {falhou ? <ErroAoCarregar compacto oque="os formulários" motivo={falhou} onTentar={() => setTentativa((n) => n + 1)} />
+            : formularios && <FormulariosPorTipo dados={formularios} tipoIds={tipos} valores={valores} onMudar={(t, v) => setValores((f) => ({ ...f, [t]: v }))} />}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={gerar} loading={salvando} data-confirmar-startup><ClipboardList className="w-4 h-4" aria-hidden /> Gerar OS</Button>
+            <Button onClick={gerar} loading={salvando} disabled={!formularios} data-confirmar-startup><ClipboardList className="w-4 h-4" aria-hidden /> Gerar OS</Button>
           </div>
         </div>
       </ErrosDoFormulario>

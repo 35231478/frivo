@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { algoDigitado, EVENTO_SESSAO_VENCIDA } from "@/lib/ui/algo-digitado";
 
 /** Na navegação dentro do sistema, confere de novo no máximo a cada 30 s. */
 export const INTERVALO_NAVEGACAO_MS = 30_000;
@@ -9,6 +10,8 @@ export const INTERVALO_NAVEGACAO_MS = 30_000;
 export const INTERVALO_FOCO_MS = 10_000;
 /** Ao abrir o painel, renova a sessão se a última renovação neste aparelho tem mais de 1 hora. */
 export const INTERVALO_RENOVAR_MS = 60 * 60_000;
+/** Tela aberta o dia todo sem ninguém clicar (monitor de parede): confere a sessão a cada meia hora, com a aba à vista. */
+export const INTERVALO_PARADA_MS = 30 * 60_000;
 const CHAVE_RENOVADA = "frivo:sessao-renovada";
 
 const lerRenovada = () => { try { return Number(localStorage.getItem(CHAVE_RENOVADA)) || 0; } catch { return 0; } };
@@ -45,6 +48,8 @@ export function SincronizarAcesso({ mudou }: { mudou: boolean }) {
       if (!r.ok) return;
       gravarRenovada(Date.now());
       const sessao = await r.json().catch(() => undefined);
+      // Sessão encerrada com algo digitado na tela: a entrada abre por cima e nada se perde (components/acesso/entrar-de-novo)
+      if (sessao === null && algoDigitado()) { window.dispatchEvent(new Event(EVENTO_SESSAO_VENCIDA)); return; }
       // Sessão encerrada (usuário inativado, senha trocada): o layout leva para o login
       if (sessao === null || recarregar || sessao?.user?.acessoMudou === true) router.refresh();
     } catch {
@@ -67,8 +72,13 @@ export function SincronizarAcesso({ mudou }: { mudou: boolean }) {
     const aoVoltar = () => {
       if (document.visibilityState === "visible" && Date.now() - ultima.current >= INTERVALO_FOCO_MS) void conferir(false);
     };
+    // As listas se releem sozinhas, mas isso não renova a sessão: sem esta volta, a tela do monitor parava de atualizar
+    // quando a sessão acabava, sem levar para o login
+    const parada = setInterval(() => {
+      if (document.visibilityState === "visible" && Date.now() - ultima.current >= INTERVALO_PARADA_MS - 500) void conferir(false);
+    }, 60_000);
     document.addEventListener("visibilitychange", aoVoltar);
-    return () => document.removeEventListener("visibilitychange", aoVoltar);
+    return () => { clearInterval(parada); document.removeEventListener("visibilitychange", aoVoltar); };
   }, [conferir]);
 
   return null;

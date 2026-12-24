@@ -15,6 +15,7 @@ import { localizacaoDosColaboradores } from "@/lib/colaborador/localizacao-serve
 import { vagasDeTecnico } from "@/lib/assinatura/plano-da-empresa";
 import { emailsConfirmados } from "@/lib/colaborador/email-confirmado";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const metadata: Metadata = { title: "Colaboradores" };
 
@@ -47,8 +48,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   // (aviso obrigatório sem notificação, opções dos filtros e os chips)
   const [semNotif, cargos, equipes, ativos, inativos, demitidos, semEquipe, ausentes, docVencido, docVencendo] = await Promise.all([
     colaboradoresSemNotificacao(empresaId),
-    prisma.cargo.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.cargo.findMany({ where: { empresaId, ...ativoOuEscolhido(f.cargo) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.equipe.findMany({ where: { empresaId, OR: [{ status: "ATIVA" }, { id: f.equipe }] }, select: { id: true, nome: true, status: true }, orderBy: { nome: "asc" } }),
     prisma.tecnico.count({ where: ativosW }),
     prisma.tecnico.count({ where: { AND: [escopo, WHERE_STATUS_COLABORADOR.inativo] } }),
     prisma.tecnico.count({ where: { AND: [escopo, WHERE_STATUS_COLABORADOR.demitido] } }),
@@ -128,8 +129,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       podeVerPlano={session.user.role === "ADMIN"}
       opcoes={{
         funcoes: Object.entries(LABELS_FUNCAO).map(([value, label]) => ({ value, label })),
-        cargos: cargos.map((c) => ({ value: c.id, label: c.nome })),
-        equipes: equipes.map((e) => ({ value: e.id, label: e.nome })),
+        cargos: cargos.map((c) => opcaoDoFiltro(c.id, c.nome, c.ativo)),
+        equipes: equipes.map((e) => opcaoDoFiltro(e.id, e.nome, e.status === "ATIVA")),
       }}
       resumo={{ ativos, inativos, demitidos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes }}
     />

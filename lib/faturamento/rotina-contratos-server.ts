@@ -9,7 +9,9 @@
  * - a NFS-e sai pela emissão de sempre (medição trancada; nota viva não deixa sair outra);
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
@@ -327,9 +329,9 @@ export async function avancarPelaMedicao(medicaoId: string, agora = new Date()) 
   return processarExecucao(ex.id, agora);
 }
 
-/** A rotina de faturamento de contratos só anda com os dois módulos ligados (a mesma regra da rodada do dia) */
+/** A rotina de faturamento de contratos só anda com a empresa em uso e os dois módulos ligados (a mesma regra da rodada do dia) */
 async function rotinaLigada(empresaId: string) {
-  return (await temModulo(empresaId, "financeiro")) && (await temModulo(empresaId, "contratos"));
+  return (await soEmUso([empresaId])).length > 0 && (await temModulo(empresaId, "financeiro")) && (await temModulo(empresaId, "contratos"));
 }
 
 /**
@@ -384,7 +386,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // não gera competência nem cobrança enquanto o módulo estiver off. Religando, ela volta a rodar
   // a partir dali, sem despejar de uma vez o que deixou de acontecer: `competenciaDevida` olha o
   // mês corrente, então não há retroativo acumulado esperando para explodir no primeiro dia.
-  const comFinanceiro = new Set(await empresasComModulo([...new Set(todos.map((c) => c.empresaId))], "financeiro"));
+  const comFinanceiro = new Set(await empresasComModulo(await soEmUso(todos.map((c) => c.empresaId), agora), "financeiro"));
   // Loja de Módulos: o faturamento é DO CONTRATO — com Contratos desligado a empresa também fica de fora (sem retroativo)
   const comContratos = new Set(await empresasComModulo([...comFinanceiro], "contratos"));
   const contratos = todos.filter((c) => comFinanceiro.has(c.empresaId) && comContratos.has(c.empresaId));
@@ -421,10 +423,10 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // A execução que já estava aberta ao desligar (aprovar, emitir nota, boleto, e-mail) também PAUSA:
   // fica onde está e segue do ponto em que parou quando os dois módulos voltarem.
   const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
-  const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(empresasAbertas, "financeiro"), "contratos"));
+  const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(empresasAbertas, agora), "financeiro"), "contratos"));
   const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
-  for (const e of abertas) {
+  for (const e of enquantoDerTempo(abertas)) {
     const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }

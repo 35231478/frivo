@@ -5,6 +5,7 @@ import {
   ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Loader2, Rows3, Search, SearchX, X,
   type LucideIcon,
 } from "lucide-react";
+import { useTeclasDaLista } from "@/components/listagem/teclas-da-lista";
 import { cn } from "@/lib/utils";
 import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
 import { CHAVE_TAMANHO_PAGINA, faixa, MAX_SUGESTOES, paginasVisiveis, TAMANHO_PADRAO, TAMANHOS_PAGINA, type Sugestao } from "@/lib/listagem";
@@ -141,6 +142,7 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   /** Como no Conta Azul: a lupa é um botão e a pesquisa roda no clique dela ou no Enter (não ao digitar) */
   aoConfirmar?: boolean;
 }) {
+  useTeclasDaLista();
   const [valor, onChange] = useTextoNaHora(daTela, avisarTela);
   const ref = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);

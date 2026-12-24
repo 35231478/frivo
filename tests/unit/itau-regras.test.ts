@@ -3,18 +3,34 @@
  * (docs/boletos/itau/README.md): beneficiário, id do boleto, valores, corpo da emissão, linha ↔ código de barras,
  * leitura da situação, aviso de pagamento e o token do nosso OAuth2.
  */
+import { lerRespostaDoCertificado } from "@/lib/bancos/itau-api";
 import { describe, expect, it } from "vitest";
 import {
   assinarTokenAviso, avisosDoCorpoItau, codigoBarrasDaLinha, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, credencialBasic,
   dacNossoNumeroItau, dataPagamentoItau, idBeneficiarioItau, idBoletoItau, integracaoDoTokenAviso, linhaDoCodigoBarras, linhaFormatada,
-  partesDoIdBoletoItau, percentualItau, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
+  partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { faltasDoItau } from "@/lib/bancos/registro";
+import { textoRedeItau } from "@/lib/bancos/itau-regras";
 import { barrasIntercalado25 } from "@/lib/bancos/itau-pdf";
+import { descontoDoCombinado, instrucoesDoCombinado, textoDoCombinado } from "@/lib/bancos/itau-combinado";
 
 // O exemplo do guia do webhook: beneficiário 150000572639 (agência 1500, conta 57263-9), carteira 157
 const BARRAS = "34191942700000300001570000796551500572639000";
 const LINHA = "34191570070079655150505726390007194270000030000";
+
+describe("Itaú: falha de conexão em português", () => {
+  it("certificado recusado, par trocado e rede; o que pode ter chegado nunca fala em certificado", () => {
+    expect(textoRedeItau("error:05800074:x509 certificate routines::key values mismatch")).toMatch(/não são do mesmo par/);
+    expect(textoRedeItau("SSL routines:ssl3_read_bytes:sslv3 alert certificate expired:SSL alert number 45")).toMatch(/ele venceu/);
+    expect(textoRedeItau("write EPROTO SSL routines:ssl3_read_bytes:sslv3 alert handshake failure:SSL alert number 40")).toMatch(/^O Itaú recusou o certificado/);
+    for (const m of ["connect ETIMEDOUT 10.0.0.1:443", "write EPIPE", "write EPROTO SSL routines::wrong version number"]) {
+      expect(textoRedeItau(m), m).toMatch(/^Não foi possível falar com o Itaú agora/);
+      expect(textoRedeItau(m), m).not.toMatch(/certificado/i);
+    }
+    expect([textoRedeItau("O Itaú não respondeu em 20 s."), textoRedeItau("read ECONNRESET"), textoRedeItau(null)]).toEqual([null, null, null]);
+  });
+});
 
 describe("beneficiário e identificador do boleto", () => {
   it("agência 4 + 00 + conta 5 + dígito, como no guia; fora do formato = null", () => {
@@ -100,7 +116,29 @@ describe("leitura da consulta", () => {
   it("situação por palavra, sem acento", () => {
     expect(situacaoDaRespostaItau(consulta("Em Aberto"))).toBe("EM ABERTO");
     expect(["Em Aberto", "Paga", "Liquidada", "Baixada", "Vencida", ""].map((s) => conferenciaItau(situacaoDaRespostaItau(consulta(s)))))
-      .toEqual(["EM_ABERTO", "PAGO", "PAGO", "CANCELADO", "VENCIDO", "DESCONHECIDA"]);
+      .toEqual(["EM_ABERTO", "PAGO", "PAGO", "CANCELADO", "EM_ABERTO", "DESCONHECIDA"]);
+  });
+  it("só dinheiro que entrou é pago: aguardando, em pagamento e não pago seguem em aberto", () => {
+    const lida = (s: string) => conferenciaItau(situacaoDaRespostaItau({ data: [{ dado_boleto: { dados_individuais_boleto: [{ situacao_geral_boleto: s }] } }] }));
+    expect(["aberto", "emPagamento", "pago", "cancelado"].map(lida)).toEqual(["EM_ABERTO", "EM_ABERTO", "PAGO", "CANCELADO"]);
+    expect(["Aguardando Pagamento", "Em pagamento", "EM_PAGAMENTO", "Não pago", "Não liquidado", "A pagar", "Vencido"].map(lida)).toEqual(Array(7).fill("EM_ABERTO"));
+    expect(["Pagamento efetuado", "Baixado por liquidação", "Liquidado"].map(lida)).toEqual(["PAGO", "PAGO", "PAGO"]);
+    // Situação que ninguém documentou: nada muda na conta
+    expect(["Pagamento devolvido", "Em análise"].map(lida)).toEqual(["DESCONHECIDA", "DESCONHECIDA"]);
+  });
+  it("o que vem colado do e-mail: rótulo, Bearer, aspas e quebra de linha saem; a credencial fica igual", () => {
+    expect(["  abc-123 ", "Client ID: abc-123", "client_id=abc-123", "Secret: abc-123", "Client Secret: abc-123", "Bearer abc-123", "Token temporário: Bearer abc-\n123", "\"abc-123\""].map(semRotulo)).toEqual(Array(8).fill("abc-123"));
+    expect(semRotulo("eyJhbGciOi.J9_-x/y+z==")).toBe("eyJhbGciOi.J9_-x/y+z==");
+    expect(semRotulo("secretaria-01")).toBe("secretaria-01");
+  });
+  it("a resposta do certificado em texto (guia) e em JSON; só com o certificado, sem segredo; sem certificado, recusa", () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----";
+    const certo = { clientSecret: "s-9", certificado: `${pem}\n` };
+    for (const r of [`Secret: s-9\n${pem}\n`, `s-9\r\n${pem}`, `${pem}\nSecret: s-9`, { secret: "s-9", certificado: pem }, { data: { client_secret: "s-9", crt: `${pem}\n` } }, { conteudo: `Secret: s-9\n${pem}` }, `Secret: s-9\\n${pem.replace(/\n/g, "\\n")}`]) {
+      expect(lerRespostaDoCertificado(r)).toEqual(certo);
+    }
+    expect(lerRespostaDoCertificado({ certificado: pem })).toEqual({ clientSecret: null, certificado: `${pem}\n` });
+    for (const r of ["", null, { mensagem: "ok" }, "Secret: s-9"]) expect(() => lerRespostaDoCertificado(r)).toThrow("não trouxe o certificado");
   });
   it("valor pago e dia do pagamento do último lançamento; sem pagamento, a data de reserva", () => {
     const c = consulta("Paga", [{ valor_pago_total_cobranca: "707.00", data_inclusao_pagamento: "2026-12-18" }]);
@@ -132,5 +170,20 @@ describe("aviso de pagamento e o nosso OAuth2", () => {
   it("Basic client_id:client_secret", () => {
     expect(credencialBasic(`Basic ${Buffer.from("integ-1:s:e:g").toString("base64")}`)).toEqual({ id: "integ-1", segredo: "s:e:g" });
     expect(credencialBasic("Bearer x")).toBeNull();
+  });
+});
+
+describe("Itaú: o combinado na emissão (evento, PDF e baixa)", () => {
+  it("multa, juros, desconto e mensagem vão e voltam; nada combinado = nada a mais no evento", () => {
+    const t = textoDoCombinado({ multaPercentual: 2, jurosPercentualMes: 1, descontoValor: 1220.5, vencimento: "2027-04-10", mensagem: "Parcela 2/3\nPagar | na loja" });
+    const detalhe = `Itaú · vence 10/04/2027${t}`.replace(/\u00a0/g, " ");
+    expect(instrucoesDoCombinado(detalhe)).toEqual(["Após o vencimento, multa de 2,00% e juros de 1,00% ao mês.", "Desconto de R$ 1.220,50 até 10/04/2027.", "Parcela 2/3", "Pagar", "na loja"]);
+    expect([descontoDoCombinado(detalhe), descontoDoCombinado(`Itaú${t}`)]).toEqual([1220.5, 1220.5]);
+    expect(textoDoCombinado({ multaPercentual: 0, jurosPercentualMes: 0, vencimento: "2027-04-10" })).toBe("");
+    expect([instrucoesDoCombinado("Itaú · vence 10/04/2027"), instrucoesDoCombinado(null), descontoDoCombinado(null)]).toEqual([[], [], 0]);
+    expect(textoDoCombinado({ jurosPercentualMes: 1, vencimento: "2027-04-10" })).toBe(" | Após o vencimento, juros de 1,00% ao mês.");
+  });
+  it("a mensagem da pessoa não vale como desconto", () => {
+    expect(descontoDoCombinado(`Itaú${textoDoCombinado({ vencimento: "2027-04-10", mensagem: "Desconto de R$ 50,00 até 01/04/2027." })}`)).toBe(0);
   });
 });

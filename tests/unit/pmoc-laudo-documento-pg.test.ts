@@ -65,8 +65,8 @@ describe.skipIf(!URL_PG)("PMOC: o laudo da qualidade do ar no documento (Postgre
     const c = (await documento.carregarDocumento({ id: "p1", empresaId: "e1" }, AGORA))!;
     expect(c.dados.diasAvisoLaudo).toBe(15);
     expect(c.dados.laudos).toEqual([
-      { local: "Sede Centro", laudo: { dataColeta: "2026-12-10", laboratorio: "Lab Ar Puro (fictício)", validade: "2027-03-25", resultado: "NAO_CONFORME", observacao: "Fungos na sala 2" } },
-      { local: "Anexo Norte", laudo: null },
+      { local: "Sede Centro", unidadeId: "u1", laudo: { dataColeta: "2026-12-10", laboratorio: "Lab Ar Puro (fictício)", validade: "2027-03-25", resultado: "NAO_CONFORME", observacao: "Fungos na sala 2" } },
+      { local: "Anexo Norte", unidadeId: "u2", laudo: null },
     ]);
     const m = montar.montarDocumento(c.dados);
     expect(m.laudos.map((l) => [l.local, l.coleta, l.resultado, l.situacao])).toEqual([

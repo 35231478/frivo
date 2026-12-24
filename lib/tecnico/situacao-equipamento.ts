@@ -20,7 +20,7 @@
  *    a tela mostra o que o servidor vai guardar.
  */
 import { z } from "zod";
-import { SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { PREFIXO_RESOLVIDO, SITUACOES_EQUIPAMENTO, ehResolvido, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { situacaoDoBloco } from "@/lib/relatorio-os/resumo-equipamentos";
 import { equipamentoDoResumo } from "@/lib/tecnico/conclusao-os";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
@@ -195,9 +195,36 @@ export function lembrarFotoProblema(e: Pick<EquipamentoTela, "situacao" | "fotos
   return pedeDescricao(situacaoValida(e.situacao)) && !e.fotos.some(ehFotoProblema);
 }
 
-/** A gravação de um campo, com o que a tela mostrava (o `antes` da regra de quem prevalece) */
-export function dadosDaSituacao(e: Pick<EquipamentoTela, "situacao" | "necessidade">, muda: { situacao: SituacaoEquipamento | null } | { necessidade: string | null }): DadosSituacao {
-  const antes = valorSituacao(e);
-  if ("necessidade" in muda) return { necessidade: muda.necessidade === null ? null : muda.necessidade.trim().slice(0, MAX_NECESSIDADE), antes };
-  return { situacao: muda.situacao, antes };
+/** O que a tela muda: a situação, o "O que está acontecendo" ou os dois juntos (o defeito resolvido, abaixo) */
+export type MudancaSituacao = { situacao: SituacaoEquipamento | null; necessidade?: string | null } | { necessidade: string | null; situacao?: undefined };
+/** A gravação, com o que a tela mostrava (o `antes` da regra de quem prevalece) */
+export function dadosDaSituacao(e: Pick<EquipamentoTela, "situacao" | "necessidade">, muda: MudancaSituacao): DadosSituacao {
+  return {
+    ...(muda.situacao !== undefined && { situacao: muda.situacao }),
+    ...(muda.necessidade !== undefined && { necessidade: muda.necessidade === null ? null : muda.necessidade.trim().slice(0, MAX_NECESSIDADE) }),
+    antes: valorSituacao(e),
+  };
+}
+
+/* ───────── Cada tipo de serviço (24/12): o defeito resolvido na visita ───────── */
+
+/**
+ * A corretiva: o técnico marca Parado e escreve "compressor em curto"; troca a peça e volta para Normal. O texto ficava
+ * no "O que está acontecendo" (coluna `necessidade`), escondido no app, e o cliente lia "Funcionando normalmente" e, na
+ * linha de baixo, "Recomendação: compressor em curto". Ao voltar para Normal, o texto passa para a observação, à vista
+ * e editável, como "Resolvido: compressor em curto": deixa de ser algo que o equipamento precisa e conta o que foi
+ * feito. Voltar para Atenção ou Parado (toque errado) devolve o texto para a caixa dele. Nada se perde.
+ * null = só a situação muda, como antes.
+ */
+export function trocaComDefeito(e: Pick<EquipamentoTela, "situacao" | "necessidade" | "observacao">, para: SituacaoEquipamento | null): { necessidade: string | null; observacao: string } | null {
+  const obs = (e.observacao ?? "").trim(), nec = necessidadeLimpa(e.necessidade);
+  if (para === "FUNCIONANDO" && pedeDescricao(situacaoValida(e.situacao))) {
+    // P-10: a observação que já existia fica como está — pode não ser o defeito, e o cliente leria um conserto que não houve
+    return nec ? { necessidade: null, observacao: [`${PREFIXO_RESOLVIDO} ${nec}`, obs].filter(Boolean).join("\n") } : null;
+  }
+  if (pedeDescricao(para) && !nec && ehResolvido(obs)) {
+    const [primeira, ...resto] = obs.split("\n");
+    return { necessidade: primeira.slice(PREFIXO_RESOLVIDO.length).trim().slice(0, MAX_NECESSIDADE), observacao: resto.join("\n").trim() };
+  }
+  return null;
 }
