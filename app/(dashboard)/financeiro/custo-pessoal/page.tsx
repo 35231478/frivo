@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -68,15 +70,9 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><BadgeDollarSign className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <h1 className="page-title flex items-center gap-1.5">Custo de pessoal <Dica texto={AJUDA} rotulo="Custo de pessoal" lado="direita" /></h1>
-            <p className="page-subtitle first-letter:uppercase">{rotuloCompetencia(competencia, true)} · folha estimada com encargos e benefícios</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <CabecalhoRelatorio id="custo-pessoal" icone={<BadgeDollarSign className="w-5 h-5 text-ink-muted" />} titulo="Custo de pessoal" ajuda={AJUDA}
+        sub={<span className="inline-block first-letter:uppercase">{rotuloCompetencia(competencia, true)} · folha estimada com encargos e benefícios</span>}
+        acoes={<>
           {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
           <Link href="/financeiro/custo-pessoal/encargos" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
             <Settings2 className="w-4 h-4" /> Encargos
@@ -90,8 +86,8 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
             </Link>
           )}
           <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} semDados={semDadosNoMes} />
-        </div>
-      </div>
+          <AtualizarRelatorio />
+        </>} />
 
       {semDadosNoMes ? (
         // FIN-101: o mês sem dados é um vazio só (antes: 4 indicadores em zero, gráfico tracejado e dois "Sem dados.")

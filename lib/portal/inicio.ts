@@ -114,6 +114,9 @@ export function estadoParaOCliente(status: string, visitaPassou: boolean): { tom
   return { tom: "a-fazer", rotulo };
 }
 
+/** O deslocamento: a OS ainda está "Agendada" no sistema, mas o cliente vê o técnico a caminho */
+export const ESTADO_A_CAMINHO: { tom: TomLinha; rotulo: string } = { tom: "deslocamento", rotulo: "Técnico a caminho" };
+
 /* ───────── a OS como o portal mostra ───────── */
 
 export interface OsDoPortal {
@@ -132,10 +135,23 @@ export interface OsDoPortal {
   /** A hora da visita ("14:00") só quando foi marcada de verdade; a visita "sem horário" (PMOC, obra) fica null */
   visitaHora: string | null;
   visitaPassou: boolean;
+  /** O técnico tocou "A caminho" há pouco e o atendimento não começou (`caminhoValendo`) */
+  aCaminho?: boolean;
   /** O dia da abertura ("AAAA-MM-DD") */
   aberto: string;
   /** A 1ª linha da descrição (pesquisa e apoio) */
   descricao: string;
+}
+
+/** Por quantas horas o toque "A caminho" vale: depois disso, sem início, a visita não aconteceu (e a remarcada não herda o toque) */
+export const HORAS_A_CAMINHO = 12;
+
+/** Varredura 23/12: o toque "A caminho" ainda responde "onde está o técnico"? O Início, os Chamados e a linha do tempo usam esta regra */
+export function caminhoValendo(quando: Date | null | undefined, agora: Date = new Date()): boolean {
+  if (!quando) return false;
+  const horas = (agora.getTime() - quando.getTime()) / 3_600_000;
+  // O relógio do aparelho pode estar um pouco adiantado; um toque de outro dia futuro não vale
+  return horas > -1 && horas < HORAS_A_CAMINHO;
 }
 
 /** O que importa de uma atividade para achar a visita da OS */
@@ -184,28 +200,29 @@ function diasEntre(hoje: string, dia: string): number {
  * quando o técnico vem: no local, a reagendar, as marcadas pela data e hora, por último o que ainda não tem dia.
  * `verVisitas` = a permissão de ver OS (quem só abre chamados não vê a programação).
  */
-export function emAndamento<T extends Pick<OsDoPortal, "natureza" | "status" | "visita" | "visitaHora" | "visitaPassou" | "aberto">>(
+export function emAndamento<T extends Pick<OsDoPortal, "natureza" | "status" | "visita" | "visitaHora" | "visitaPassou" | "aCaminho" | "aberto">>(
   oss: readonly T[], hoje: string, verVisitas: boolean,
 ): T[] {
   const entra = (o: T) => {
     if (STATUS_ENCERRADOS.has(o.status)) return false;
     if (o.natureza === "chamado") return true;
     if (!verVisitas) return false;
-    return EM_EXECUCAO.has(o.status) || o.visitaPassou || (!!o.visita && diasEntre(hoje, o.visita) <= JANELA_VISITAS_DIAS);
+    return EM_EXECUCAO.has(o.status) || o.aCaminho || o.visitaPassou || (!!o.visita && diasEntre(hoje, o.visita) <= JANELA_VISITAS_DIAS);
   };
-  const peso = (o: T) => (EM_EXECUCAO.has(o.status) ? 0 : o.visitaPassou ? 1 : o.visita ? 2 : 3);
+  const peso = (o: T) => (EM_EXECUCAO.has(o.status) || o.aCaminho ? 0 : o.visitaPassou ? 1 : o.visita ? 2 : 3);
   const quando = (o: T) => (o.visita ? `${o.visita} ${o.visitaHora ?? "99:99"}` : o.aberto);
   return oss.filter(entra).sort((a, b) => peso(a) - peso(b) || quando(a).localeCompare(quando(b)));
 }
 
 /**
  * A resposta de "quando o técnico vem", em palavras, no lugar do estado e da data:
- * "Técnico no local", "Técnico vem hoje, 14:00", "Técnico vem amanhã", "Técnico vem 12/12, 09:00", "A reagendar",
+ * "Técnico no local", "Técnico a caminho", "Técnico vem hoje, 14:00", "Técnico vem amanhã", "Técnico vem 12/12, 09:00", "A reagendar",
  * "Aguardando peça", "Aguardando agendamento".
  */
-export function quandoOTecnicoVem(o: Pick<OsDoPortal, "status" | "visita" | "visitaHora" | "visitaPassou">, hoje: string): { tom: TomLinha; rotulo: string } {
+export function quandoOTecnicoVem(o: Pick<OsDoPortal, "status" | "visita" | "visitaHora" | "visitaPassou" | "aCaminho">, hoje: string): { tom: TomLinha; rotulo: string } {
   if (o.status === "EM_ANDAMENTO") return { tom: "andamento", rotulo: "Técnico no local" };
   if (EM_EXECUCAO.has(o.status)) return { tom: "andamento", rotulo: ROTULO_STATUS[o.status] ?? o.status };
+  if (o.aCaminho) return ESTADO_A_CAMINHO;
   if (o.visitaPassou && o.visita) return { tom: "andamento", rotulo: "A reagendar" };
   if (o.visita) {
     const d = diasEntre(hoje, o.visita);

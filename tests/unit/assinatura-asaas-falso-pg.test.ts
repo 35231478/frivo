@@ -695,7 +695,7 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     }
     const rotaNotas = await import("@/app/api/assinatura/notas/route");
     const notas = async (e: string, role = "ADMIN") => { como(`u_${e}`, e, role); return json(await rotaNotas.GET()); };
-    expect(await notas(e1)).toEqual({ status: 200, d: { notas: {} } });
+    expect(await notas(e1)).toEqual({ status: 200, d: { notas: {}, numeros: {}, emEmissao: [] } });
     const cus1 = (await ass(e1))!.asaasClienteId;
     const [p1] = asaas.cobrancasDa(await subDa(e1)); const [p2] = asaas.cobrancasDa(await subDa(e2));
     asaas.notas.push(

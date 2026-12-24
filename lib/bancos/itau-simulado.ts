@@ -28,13 +28,17 @@ interface BoletoSim {
   pagamento: { valor: number; data: string } | null;
 }
 interface AvisoSim { urlAviso: string; urlOauth: string; clientId: string; segredo: string }
-interface Estado { boletos: Map<string, BoletoSim>; avisos: Map<string, AvisoSim>; ca: { cert: forge.pki.Certificate; key: forge.pki.rsa.PrivateKey } | null }
+interface Estado { boletos: Map<string, BoletoSim>; avisos: Map<string, AvisoSim>; ca: { cert: forge.pki.Certificate; key: forge.pki.rsa.PrivateKey } | null; falha: FalhaSim | null }
+/** O próximo pedido de boleto: "registra e cala" (o banco fez e a resposta se perdeu), "cala" ou "erro 500" (não fez) */
+export type FalhaSim = "registra e cala" | "cala" | "erro 500";
 
 const g = globalThis as unknown as { __itauSimulado?: Estado };
-const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos: new Map(), ca: null });
+const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos: new Map(), ca: null, falha: null });
 
 /** Só para os testes: começa do zero */
 export const zerarItauSimulado = () => { g.__itauSimulado = undefined; };
+/** Só para os testes: o próximo pedido de boleto falha deste jeito (uma vez) */
+export const falharProximaEmissaoSimulada = (falha: FalhaSim) => { estado().falha = falha; };
 
 const so = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -202,8 +206,14 @@ export async function respostaItauSimulada(
   }
   if (host === HOSTS_ITAU.token && rota === "/seguranca/v1/certificado/solicitacao" && metodo === "POST") return solicitarCertificado(o.texto ?? "", o.token);
   if (!o.token?.startsWith("sim.")) return { status: 401, json: { mensagem: "Token de acesso inválido." } };
-  if (host === HOSTS_ITAU.emissao && rota === "/cash_management/v2/boletos" && metodo === "POST") return emitir(o.body, false);
-  if (host === HOSTS_ITAU.pix && rota === CAMINHO_BOLECODE && metodo === "POST") return emitir(o.body, true);
+  const comPix = host === HOSTS_ITAU.pix && rota === CAMINHO_BOLECODE;
+  if (metodo === "POST" && (comPix || host === HOSTS_ITAU.emissao && rota === "/cash_management/v2/boletos")) {
+    const falha = estado().falha;
+    estado().falha = null;
+    if (falha === "erro 500") return erro(500, "Erro interno.");
+    if (falha !== "cala") { const r = emitir(o.body, comPix); if (!falha) return r; }
+    throw new Error("O Itaú não respondeu em 20 s.");
+  }
   if (host === HOSTS_ITAU.consulta && rota === "/boletoscash/v2/boletos") return consultar(new URLSearchParams(busca));
   const m = /^\/cash_management\/v2\/boletos\/(\d{23})\/(baixa|data_vencimento)$/.exec(rota);
   if (host === HOSTS_ITAU.emissao && m && metodo === "PATCH") return instrucao(m[1], m[2], o.body);

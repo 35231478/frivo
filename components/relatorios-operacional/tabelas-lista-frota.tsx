@@ -9,6 +9,7 @@ import { textoHorasMin } from "@/lib/relatorios-operacional/abas";
 import type { SituacaoPmoc } from "@/lib/relatorios-operacional/climatizacao";
 import type { LinhaPmocRelatorio, LinhaRetornoRelatorio } from "@/lib/relatorios-operacional/climatizacao-server";
 import type { LinhaDespesaRelatorio } from "@/lib/relatorios-operacional/despesas-server";
+import { textoKm } from "@/lib/veiculos/hodometro";
 import { ROTULO_DESPESA, situacaoVeiculo, textoDias, textoPonto } from "@/lib/relatorios-operacional/tabelas";
 import type { LinhaUsoRelatorio, LinhaVeiculoRelatorio } from "@/lib/relatorios-operacional/veiculos-server";
 import { Cartao } from "./tabelas-lista";
@@ -16,6 +17,7 @@ import { Cartao } from "./tabelas-lista";
 const apagado = (t: string | null | undefined) => <span className={PLANILHA.apagado}>{t || "—"}</span>;
 const codigo = (t: string, link: boolean) => <span className={cn(PLANILHA.codigo, link && "text-acento")}>{t}</span>;
 const CODIGO_CARTAO = "font-display font-semibold tabular-nums";
+const numeroKm = (km: number | null | undefined) => <span className={cn("tabular-nums", km == null && PLANILHA.apagado)}>{km == null ? "—" : textoKm(km)}</span>;
 /** A ficha do veículo: só chega aqui para quem vê os veículos (lib/relatorios-operacional/acesso) */
 const fichaVeiculo = (id: string) => `/veiculos/${id}/editar`;
 
@@ -27,10 +29,11 @@ export function TabelaVeiculos({ linhas }: { linhas: LinhaVeiculoRelatorio[] }) 
       colunas={[
         { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "modelo", titulo: "Modelo", obrigatoria: true, classe: "truncate" },
         { id: "situacao", titulo: "Situação", largura: 160 }, { id: "dias", titulo: "Dias de uso", largura: 130, alinhar: "direita" }, { id: "tempo", titulo: "Tempo percorrido", largura: 170, alinhar: "direita" },
+        ...(linhas.some((l) => l.km !== undefined) ? [{ id: "km", titulo: "Km rodados", largura: 140, alinhar: "direita" as const }] : []),
       ]}
       linhas={linhas.map((l) => ({
         id: l.id, href: fichaVeiculo(l.id), atributos: { "data-veiculo": l.id }, titulos: { modelo: l.modelo },
-        celulas: { placa: codigo(l.placa, true), modelo: <span className={PLANILHA.nome}>{l.modelo}</span>, situacao: situacao(l), dias: <span className="tabular-nums">{l.dias.toLocaleString("pt-BR")}</span>, tempo: <span className="tabular-nums">{textoHorasMin(l.horas)}</span> },
+        celulas: { km: numeroKm(l.km), placa: codigo(l.placa, true), modelo: <span className={PLANILHA.nome}>{l.modelo}</span>, situacao: situacao(l), dias: <span className="tabular-nums">{l.dias.toLocaleString("pt-BR")}</span>, tempo: <span className="tabular-nums">{textoHorasMin(l.horas)}</span> },
       }))}
       cartoes={
         <div className="p-3 grid grid-cols-1 gap-2">
@@ -54,10 +57,12 @@ export function TabelaUsos({ linhas }: { linhas: LinhaUsoRelatorio[] }) {
         { id: "dia", titulo: "Dia", largura: 110, obrigatoria: true }, { id: "placa", titulo: "Placa", largura: 120, obrigatoria: true }, { id: "modelo", titulo: "Modelo", largura: 180, classe: "truncate" },
         { id: "colaboradores", titulo: "Colaboradores", classe: "truncate" }, { id: "ordens", titulo: "OS", largura: 200, classe: "truncate" }, { id: "checklist", titulo: "Checklist", largura: 110 },
         { id: "tempo", titulo: "Tempo percorrido", largura: 170, alinhar: "direita" },
+        ...(linhas.some((l) => l.hodometro !== undefined) ? [{ id: "hodometro", titulo: "Hodômetro", largura: 140, alinhar: "direita" as const }] : []),
       ]}
       linhas={linhas.map((l) => ({
         id: l.id, href: fichaVeiculo(l.veiculoId), atributos: { "data-uso": l.id }, titulos: { modelo: l.modelo, colaboradores: l.colaboradores.join(", ") || undefined, ordens: l.ordens.join(", ") || undefined },
         celulas: {
+          hodometro: numeroKm(l.hodometro),
           dia: <span className={PLANILHA.data}>{textoPonto(l.dia)}</span>, placa: codigo(l.placa, true), modelo: apagado(l.modelo), colaboradores: apagado(l.colaboradores.join(", ")), ordens: apagado(l.ordens.join(", ")),
           checklist: apagado(l.checklist ? "Feito" : null), tempo: <span className={cn("tabular-nums", !l.horas && PLANILHA.apagado)}>{l.horas ? textoHorasMin(l.horas) : "—"}</span>,
         },

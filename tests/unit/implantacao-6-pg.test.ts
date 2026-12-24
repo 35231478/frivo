@@ -97,6 +97,26 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
 
   const CABEC_CT = ["numero", "cnpj_cpf", "tipo", "situacao", "data_inicio", "data_fim", "valor_mensal", "periodicidade", "dia_vencimento", "unidades", "descricao_servicos"];
 
+  it("contrato: serviço da nota, dia da geração e forma de pagamento vêm da planilha, e o vencimento vira dia fixo", async () => {
+    await prisma.servico.create({ data: { id: "sv1", empresaId: "e1", nome: "Manutenção preventiva", codigo: "S01" } });
+    await prisma.servico.create({ data: { id: "sv2", empresaId: "e2", nome: "Serviço da outra empresa" } });
+    const CAB = ["Nº contrato", "cnpj_cpf", "tipo", "data_inicio", "valor_mensal", "Dia de vencimento", "Dia da geração das vendas", "Serviço", "Forma de pagamento"];
+    const pv = await importar("contratos", csv([CAB,
+      ["CT-1", CNPJ_A, "preventiva", "01/02/2026", "480", "5", "25", "S01", "Boleto Bancário"],
+      ["CT-2", CNPJ_A, "preventiva", "01/02/2026", "480", "5", "32", "Serviço da outra empresa", ""],
+    ]), "previa");
+    expect(pv.json.analise.linhas[0].avisos).toEqual(["Gera no dia 25 e vence no dia 5 do mesmo mês: a cobrança já sai vencida. Confira os dias."]);
+    expect(errosDe(pv)[3]).toMatch(/dia_geracao: de 1 a 31\. \| servico “Serviço da outra empresa” não existe/);
+
+    const r = await importar("contratos", csv([CAB, ["CT-1", CNPJ_A, "preventiva", "01/02/2026", "480", "5", "1", "manutencao preventiva", "Boleto"], ["CT-2", CNPJ_A, "corretiva", "01/02/2026", "300", "10", "", "", ""]]));
+    expect(r.json).toMatchObject({ criados: 2 });
+    const [c1, c2] = await prisma.contrato.findMany({ orderBy: { numero: "asc" }, include: { itens: true } });
+    expect(c1).toMatchObject({ status: "SUSPENSO", diaFaturamento: 1, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 5, diaVencimento: 5, formaPagamento: "BOLETO", servicoId: "sv1", faturamentoAutomatico: false, emitirBoletoAuto: false });
+    expect(c1.itens.map((i: any) => [i.servicoId, Number(i.valorUnitario)])).toEqual([["sv1", 480]]);
+    expect(c2).toMatchObject({ diaFaturamento: null, tipoVencimento: null, diaVencimento: 10, formaPagamento: null, servicoId: null });
+    await prisma.contrato.deleteMany({}); await prisma.servico.deleteMany({});
+  });
+
   it("contrato: o ativo entra SUSPENSO com tudo que cobra ou agenda desligado; as rotinas diárias não tocam nele", async () => {
     // A prévia não grava nada
     const pv = await importar("contratos", csv([CABEC_CT, ["", CNPJ_A, "preventiva", "", "01/02/2026", "", "1.250,00", "", "10", "", "Preventiva mensal"]]), "previa");

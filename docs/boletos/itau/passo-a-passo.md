@@ -68,7 +68,16 @@ confirmado em produção.
 | Cancelar | Ações › Cancelar boleto (pede confirmação: "Cancelar este boleto no Itaú?") | Baixa do boleto |
 | Pagamento | Automático (aviso) ou conferência diária | Baixa na conta do Itaú |
 
+**Conciliar:** o boleto pago já entra recebido na conta do Itaú. Depois, em Contas financeiras › Itaú › Importar
+extrato, envie o OFX do banco: o Frivo encontra a baixa pelo valor e pelo dia, e **Conciliar** só liga as duas. Nada é
+recebido outra vez.
+
 ## 7. Se algo der errado (mensagens que o Frivo mostra)
+
+- "Antes de emitir de novo, confira no Itaú se saiu o boleto de nosso número ...": o banco não respondeu e a consulta
+  por esse número não achou o boleto. Confira no Itaú. Não saiu: emita de novo. Saiu: cancele lá antes de emitir.
+  Quando a consulta acha o boleto, ele é gravado e a mensagem não aparece. Na cobrança automática de contratos, a
+  mensagem vira pendência, e só o "Tentar de novo" emite outro.
 
 - "O Itaú recusou o Client ID ou o Client Secret": conferir o Client ID; gerar o certificado de novo.
 - "O Itaú recusou o token temporário": o token vale 7 dias e uma vez só; pedir outro.
