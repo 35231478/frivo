@@ -279,6 +279,19 @@ export function catalogoComLivres(ano: number): ReturnType<typeof catalogoRelato
 }
 
 /**
+ * O link do relatório no catálogo em partes: `fixos` diz qual relatório é (o lado das Baixas, o modelo do montador) e
+ * `padrao` é o filtro que o link já traz (o ano de hoje). Os filtros lembrados separam os dois do que a pessoa escolheu.
+ */
+export function padraoDoRelatorio(id: string, ano: number): { caminho: string; fixos: Record<string, string>; chavesFixas: string[]; padrao: Record<string, string> } | null {
+  const r = catalogoComLivres(ano).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  if (!r) return null;
+  const [caminho, q = ""] = r.href.split("?");
+  const fixos: Record<string, string> = {}, padrao: Record<string, string> = {};
+  for (const [k, v] of new URLSearchParams(q)) { if (k === "voltar") continue; if (k === "ano") padrao[k] = v; else fixos[k] = v; }
+  return { caminho, fixos, chavesFixas: Object.keys(fixos), padrao };
+}
+
+/**
  * Ordens › Cumprimento de prazos aberto pela página Relatórios: a seta da tela volta para ela. O parâmetro é `voltar`
  * (navegação, não filtro: o "Limpar filtros" das listas o mantém); não `de`, que nessa tela é o começo do período.
  */
