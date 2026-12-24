@@ -42,7 +42,7 @@ Seis colaboradores (CLT, PJ e diarista; uma admissão e uma demissão no meio), 
 |---|---|---|
 | Visita em aberto dividia o tempo das visitas seguintes da mesma pessoa | Mão de obra menor na margem e na obra; horas menores nos relatórios, no Desempenho e na comissão por horas | Corrigido |
 | Nota do cliente ia para quem não estava na OS | Satisfação errada no Desempenho e em Avaliações | Corrigido |
-| Conta rateada paga em parte perdia ou repetia um centavo | Análises por categoria e por centro | Corrigido |
+| Conta rateada paga em parte perdia ou repetia um centavo (achado antes desta prova) | Análises por categoria e por centro | Corrigido, com teste próprio |
 
 ## Mesmo assunto, contas diferentes
 
