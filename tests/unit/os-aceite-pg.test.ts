@@ -597,7 +597,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoTecnico();
     await sync([opAceite(x.a)]);
     const interno = (await relatorioInterno(x.id, "e1"))!.dados.aceite!;
-    expect(interno).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL", ip: "189.10.20.30", assinatura: ASSINATURA, colhidoPor: "João Silva", ressalva: null });
+    expect(interno).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL", assinatura: ASSINATURA, colhidoPor: "João Silva", ressalva: null });
+    expect(interno).not.toHaveProperty("ip"); // 24/12: o IP fica só no histórico e no comprovante do aceite, dentro da OS
     expect(interno.confirmadoEm).toBeInstanceOf(Date);
     const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: x.id, escopo: "GERAL" } });
     expect((await relatorioPorToken(rel.tokenPublico))!.dados.aceite).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL" });
