@@ -255,7 +255,8 @@ export async function carregarContexto(
         // A planilha só cadastra: o número que já existe vira erro na linha
         const cs = await prisma.contrato.findMany({
           where: { empresaId },
-          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
+          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true,
+            formaPagamento: true, servicoId: true, unidades: { select: { unidadeId: true } } },
         });
         // O contrato como está no Frivo: a linha igual fica de fora, a diferente diz o que mudou (lib/importacao/comparar)
         mapas.contratosNoFrivo = new Map();
@@ -267,6 +268,7 @@ export async function carregarContexto(
             clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
             valorMensal: c.valorMensal === null ? null : Number(c.valorMensal), dataInicio: c.dataInicio.toISOString().slice(0, 10),
             dataFim: c.dataFim ? c.dataFim.toISOString().slice(0, 10) : null, diaVencimento: c.diaVencimento,
+            formaPagamento: c.formaPagamento, servicoId: c.servicoId, unidadeIds: c.unidades.map((u) => u.unidadeId),
           }));
         }
       } else {

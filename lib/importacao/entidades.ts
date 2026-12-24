@@ -1543,14 +1543,20 @@ const contratos: DefImportacao = {
     const descricao = livre(v.descricao_servicos);
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
     if (noFrivo && !erros.length) {
-      const ds = diferencasDoContrato(JSON.parse(noFrivo) as ContratoNoFrivo, {
+      const f = JSON.parse(noFrivo) as ContratoNoFrivo;
+      const ds = diferencasDoContrato(f, {
         clienteId, tipo: tipo.valor, situacao: situacao.valor, repeticao: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
       }, {
         tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: rotuloPeriodicidade,
         situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
       });
       // Texto, locais, serviço e dias também contam: a mudança não some calada
-      if (!ds.length && mudou?.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, mudou, "do contrato")], rotulo };
+      // As colunas já comparadas pelo valor não contam pela escrita ("Manutenção preventiva" é a mesma opção)
+      const mesmoValor = new Set(["numero", "cnpj_cpf", "tipo", "situacao", "data_inicio", "data_fim", "valor_mensal", "periodicidade", "dia_vencimento",
+        ...(forma.valor === f.formaPagamento ? ["forma_pagamento"] : []), ...(servico.valor === f.servicoId ? ["servico"] : []),
+        ...(unidadeIds.length === nomes.length && unidadeIds.length === f.unidadeIds?.length && unidadeIds.every((u) => f.unidadeIds!.includes(u)) ? ["unidades"] : [])]);
+      const outras = mudou?.filter((c) => !mesmoValor.has(c)) ?? [];
+      if (!ds.length && outras.length) return { ok: false, erros: [msgMudouNaPlanilha(`O contrato ${numeroTxt}`, outras, "do contrato")], rotulo };
       return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
     }
     if (erros.length) return { ok: false, erros, rotulo };
