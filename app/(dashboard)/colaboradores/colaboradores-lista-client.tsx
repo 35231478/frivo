@@ -180,7 +180,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
             <BarraDaLista esquerda={contadoresUi} />
             <div className="text-center py-16">
             <HardHat className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : filtrosAtivos > 0 ? "Nenhum colaborador encontrado" : "Nenhum colaborador cadastrado"}</p>
+            <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : "Nenhum colaborador encontrado"}</p>
             {filtrosAtivos > 0 && <p className="text-sm text-ink-muted mt-1">Ajuste a busca ou os filtros.</p>}
             {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
             {filtrosAtivos === 0 && podeGerenciar && (
