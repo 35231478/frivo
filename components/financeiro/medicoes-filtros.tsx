@@ -9,8 +9,8 @@ import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
 import type { Opcao } from "@/components/listagem/listagem-ui";
 import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
 
-/** "Sem nota fiscal": a mesma condição do card "Em aberto" da central de notas (auditoria 05/12, F10) */
-const OPCOES_NOTA: Opcao[] = [{ value: FILTRO_SEM_NOTA, label: "Sem nota fiscal" }];
+/** "Sem nota de serviço": a mesma condição do card "Em aberto" da central de notas (auditoria 05/12, F10) */
+const OPCOES_NOTA: Opcao[] = [{ value: FILTRO_SEM_NOTA, label: "Sem nota de serviço" }];
 
 /**
  * Medições (Faturas) na barra enxuta do padrão da casa: período pela DATA DE CRIAÇÃO (por padrão

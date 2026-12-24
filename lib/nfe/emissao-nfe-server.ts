@@ -15,6 +15,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { atualizarEventosPendentes } from "@/lib/nfe/eventos-nfe-server";
+import { concluirFaturaDaNfe } from "@/lib/nfe/fatura-da-nfe-server";
 import { hrefAbaNfeProduto, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
@@ -491,6 +492,8 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
       ...(mudou ? { eventos: { create: { usuarioId, tipo: "STATUS", status: novo, mensagem: mensagem || null } } } : {}),
     },
   });
+  // A venda só de produtos: a fatura fica com a nota emitida. Falha aqui não derruba a consulta
+  if (mudou && novo === "CONCLUIDO") await concluirFaturaDaNfe(nota.id).catch((e) => console.error("[nfe] concluir a fatura da nota", nota.id, e));
   return prisma.notaFiscalProduto.findUniqueOrThrow({ where: { id: nota.id }, select: SELECT_NOTA });
 }
 
