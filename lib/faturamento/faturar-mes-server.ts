@@ -61,6 +61,22 @@ async function emParalelo<T, R>(lista: readonly T[], ler: (item: T) => Promise<R
   return saida;
 }
 
+/**
+ * Contratos em que a rotina do faturamento automático já encerrou a competência (a fatura dela foi cancelada ou apagada,
+ * ou o mês saiu da fila): ela não refaz o mês, então a mensalidade que ficou sem cobrança é faturada à mão.
+ */
+async function encerradosPelaRotina(contratoIds: string[], ano: number, mes: number): Promise<Set<string>> {
+  if (!contratoIds.length) return new Set();
+  const feitas = await prisma.faturamentoContratoExecucao.findMany({
+    where: {
+      contratoId: { in: contratoIds }, refAno: ano, refMes: mes,
+      OR: [{ situacao: { in: ["CONCLUIDA", "CANCELADA"] } }, { medicao: { is: { status: "CANCELADA" } } }],
+    },
+    select: { contratoId: true },
+  });
+  return new Set(feitas.map((f) => f.contratoId));
+}
+
 /** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
 interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFaturar[] }
 
@@ -107,9 +123,10 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const consolidadoAuto = new Set<string>();
   // Tudo dos contratos de uma vez: a empresa com centenas deles não espera uma ida ao banco por contrato
   const idsDevidos = devidos.map((c) => c.id);
-  const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, osCobradas] = await Promise.all([
+  const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, rotinaEncerrou, osCobradas] = await Promise.all([
     valoresPrevistos(idsDevidos, ano, mes), valoresVigentes(prisma, devidos), contratosJaCobrados(prisma, idsDevidos, ano, mes), itensDosContratos(idsDevidos),
     orcamentosComFatura(orcamentos.map((o) => o.id)),
+    encerradosPelaRotina(devidos.filter((c) => c.faturamentoAutomatico).map((c) => c.id), ano, mes),
     ids.length ? Promise.all([
       prisma.medicaoItem.findMany({ where: { ordemServicoId: { in: ids }, medicao: VIVA }, select: { ordemServicoId: true } }),
       prisma.relatorioOs.findMany({ where: { ordemServicoId: { in: ids }, escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } }, select: { ordemServicoId: true } }),
@@ -121,7 +138,8 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // previsão de cada contrato que cobra (a cobrança dele é achada); a desmarcada e a "Nova fatura" sem contrato não cobram
   // contrato nenhum. Antes, o contrato desmarcado ("fica para o próximo faturamento") sumia da competência.
   for (const ct of devidos) {
-    if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
+    const cobraSozinho = ct.faturamentoAutomatico && !(rotinaEncerrou.has(ct.id) && !jaCobrados.has(ct.id));
+    if (cobraSozinho && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (jaCobrados.has(ct.id)) continue;
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
@@ -131,7 +149,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     clientesIds.add(ct.clienteId);
     const atual = doCliente(ct.clienteId);
     porCliente.set(ct.clienteId, { ...atual, cliente: ct.cliente });
-    if (ct.faturamentoAutomatico) {
+    if (cobraSozinho) {
       const travada = { ...linha, bloqueio: "Faturamento automático ligado no contrato: a rotina diária cobra este contrato." };
       bloqueadas.set(ct.clienteId, [...(bloqueadas.get(ct.clienteId) ?? []), travada]);
       continue;
