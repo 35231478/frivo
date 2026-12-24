@@ -14,6 +14,8 @@ import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { idsAFaturar } from "@/lib/os/a-faturar-server";
+import { AVISO_PEDIDO_PARADO } from "@/lib/listas/avisos-os";
+import { idsPedidoAtrasado } from "@/lib/pedido-cliente/server";
 import { FILTRO_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { osComAvisoChegada } from "@/lib/os/aviso-chegada-server";
 import { whereOrdens } from "./filtros";
@@ -40,7 +42,8 @@ export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date 
     ? { AND: [comConferencia, { id: { in: await idsAFaturar(empresaId, quem ?? {}) } }] }
     : comConferencia;
   // Pendências: "Cliente não avisado da chegada", a mesma regra do número (lib/os/aviso-chegada-server)
-  const comAviso = sp.aviso === FILTRO_AVISO_CHEGADA ? { AND: [comFaturar, { id: { in: await osComAvisoChegada(empresaId) } }] } : comFaturar;
+  const comAviso = sp.aviso === FILTRO_AVISO_CHEGADA ? { AND: [comFaturar, { id: { in: await osComAvisoChegada(empresaId) } }] }
+    : sp.aviso === AVISO_PEDIDO_PARADO ? { AND: [comFaturar, { id: { in: (await idsPedidoAtrasado(empresaId, agora)).ids } }] } : comFaturar;
   // COM-1: "Ver só os próprios" (sem a marca, o where fica igual)
   return comEscopo(comAviso, filtroOrdens(quem));
 }

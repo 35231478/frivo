@@ -18,6 +18,7 @@ import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+import { urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
@@ -59,7 +60,7 @@ export interface DadosPendencias {
   /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
   ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
   /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
-  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null;
+  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null; ocorrenciaComigoAba?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
@@ -326,7 +327,8 @@ export const PENDENCIAS = {
     // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
     area: "operacao", rotulo: "Pendências técnicas a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
     valor: (d) => d.ocorrenciasComigo ?? 0,
-    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
+    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`,
+      `/ocorrencias?minhas=1${d.ocorrenciaComigoAba ? `&aba=${d.ocorrenciaComigoAba}` : ""}`),
   },
   obrasAtrasadas: {
     // Projetos (O-1, PR B): a obra andando com o fim previsto antes de hoje — a regra do filtro "Só atrasadas" da lista
@@ -365,12 +367,12 @@ export const PENDENCIAS = {
   orcamentosAFazerVencidos: {
     area: "comercial", rotulo: "Orçamento a fazer com prazo vencido", tom: "atrasado", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazerVencidos ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-vencido")),
   },
   orcamentosAFazer: {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-no-prazo")),
   },
   contratosVencendo: {
     // Proposta 5.4: o fim da vigência chegando (os dias de aviso da empresa). Quem decide o contrato (Contratos › Editar)

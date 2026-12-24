@@ -19,7 +19,7 @@ import type { ContagemSino } from "@/lib/alertas/sino-server";
 import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
-import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { AVISO_PEDIDO_PARADO, urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
 import type { GrupoSituacao } from "@/lib/nfse/central";
@@ -330,9 +330,9 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("licitacaoDatasAtrasadas")}
       {doPainel("licitacaoDatasProximas")}
       {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
-      {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
-      {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
-      {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
+      {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.avaliacoesBaixas, alertas?.avaliacaoBaixaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("nota-baixa"))} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
+      {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesRessalva, alertas?.aceiteRessalvaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("ressalva"))} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
+      {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesConfirmados, alertas?.aceiteConfirmadoOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("confirmado"))} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
@@ -364,7 +364,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("despesasCampo")}
       {/* Pedido do cliente: OS esperando o pedido há mais que o prazo da empresa (Configurações › Orçamentos e propostas) */}
       {podeVer("ordens") && (alertas?.pedidosAtrasados ?? 0) > 0 && <AlertaItem
-        href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc`)}
+        href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `${urlDoAvisoOs(AVISO_PEDIDO_PARADO)}&sort=criadoEm&dir=asc`)}
         icone={FileSignature} cor="text-atencao" label={`Pedido do cliente há mais de ${alertas?.diasAlertaPedido ?? 7} dias`} valor={alertas?.pedidosAtrasados ?? 0} {...toque("pedidosAtrasados")} />}
       {/* PC-2: o comprador anexou o pedido de compra no portal; o escritório confere (confirmar libera o faturamento) */}
       {doPainel("pedidosConferir")}
@@ -506,9 +506,6 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
 const hrefMedicao = (id: string | null | undefined) => (id ? `/financeiro/medicoes/${id}` : "/financeiro/medicoes");
 /** A central de notas fiscais no grupo de situação do aviso, em todo o período (lib/nfse/central › lerFiltros) */
 const hrefNotasFiscais = (situacao: GrupoSituacao) => `/financeiro/notas-fiscais?situacao=${situacao}&periodo=todos`;
-/** A OS do aviso mais recente: abrir a OS é o que dá o aviso por visto */
-const hrefOs = (id: string | null | undefined) => (id ? `/ordens/${id}` : "/ordens");
-
 
 function AlertaItem({
   href, icone: Icone, cor, label, valor, onClick, lido = false, detalhe = null,

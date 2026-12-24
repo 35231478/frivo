@@ -17,6 +17,7 @@ import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } f
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
@@ -195,6 +196,9 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.material === FILTRO_MATERIAL_CONFERIR) e.push(WHERE_MATERIAL_A_CONFERIR);
   // R5: orçamento a fazer (filtro rápido, sino e painel de pendências): a regra única de lib/orcamentos/pendencia
   if (sp.orcamento === FILTRO_ORCAMENTO_A_FAZER) e.push(WHERE_OS_ORCAMENTO_A_FAZER);
+  // As OS que um aviso do sino contou (ressalva, nota baixa, orçamento vencido…)
+  const doAviso = whereDoAvisoOs(sp.aviso, agora);
+  if (doAviso) e.push(doAviso);
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
