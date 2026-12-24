@@ -335,7 +335,7 @@ export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
         // A linha muda de lugar no DOM e perde o foco: volta para a alça dela
         requestAnimationFrame(() => alca.current?.focus());
       }}
-      className={cn("inline-flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
+      className={cn("inline-flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
         "sm:absolute sm:left-0 sm:top-1/2 sm:h-7 sm:w-3 sm:-translate-y-1/2 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/linha:opacity-100", arrastando && "text-primary-600 sm:opacity-100")}>
       <GripVertical className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden />
     </button>
