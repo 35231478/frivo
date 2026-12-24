@@ -105,6 +105,9 @@ describe("duvidaDoPeriodo: a pergunta de volta, com a pergunta refeita em cada o
     expect(anos[0].ate < anos[1].ate).toBe(true);
   });
 
+  it("lançamento novo não pergunta o ano, nem escrito errado", () => {
+    for (const q of ["lansa 900 da refrigeração em 3x primeira dia 10/01", "põe o aluguel de 4500 todo dia 20, começa em janeiro", "bota 300 de gasolina pra 10/01"]) expect(duvidaDoPeriodo(q, periodoDaFala(normalizarFala(q), AGORA)!), q).toBeNull();
+  });
   it("sem dúvida, nada", () => expect(duvida("fluxo de caixa de novembro")).toBeNull());
 });
 
