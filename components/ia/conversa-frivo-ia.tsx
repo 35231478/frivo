@@ -170,7 +170,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
   // O clipe: a mesma regra de criar conta a pagar (o servidor confere de novo, com o módulo Frivo IA)
-  const { pode } = usePermissoes();
+  const { pode, somenteLeitura } = usePermissoes();
   const modulos = useModulos();
   const podeAnexar = modulos.tem("financeiro") && pode("financeiro", "fluxoCaixa");
 
@@ -272,11 +272,21 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   // A pergunta (ou o arquivo) que veio do campo do Início: perguntada uma vez, com a conversa guardada já na tela
   const disponivel = estado?.disponivel === true;
   useEffect(() => {
-    if (!pagina || !disponivel) return;
+    if (!pagina || !disponivel || somenteLeitura) return;
     const e = pegarEntradaIA();
     if (e?.arquivo) void lerDocumento(e.arquivo);
     else if (e?.pergunta) void perguntar(e.pergunta);
   }, [pagina, disponivel]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Somente leitura (o contador): o servidor recusa a pergunta e o documento, então o campo não aparece
+  if (somenteLeitura) {
+    return (
+      <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="max-w-3xl mx-auto w-full space-y-3 p-4" data-ia-somente-leitura>
+        <p className="text-sm text-ink-muted">Acesso somente leitura: perguntas indisponíveis.</p>
+        {introducao}
+      </div>
+    );
+  }
 
   return (
     <>

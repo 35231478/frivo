@@ -59,7 +59,8 @@ export function FrivoIA() {
   const [alertas, setAlertas] = useState<AlertaIA[] | null>(null);
   const [erroAlertas, setErroAlertas] = useState(false);
   const vez = useRef(0);
-  const { pode } = usePermissoes();
+  // Somente leitura (o contador): o servidor recusa a pergunta, então o painel fica só com os Alertas
+  const { pode, somenteLeitura } = usePermissoes();
   const modulos = useModulos();
   const verImportacoes = modulos.tem("financeiro") && pode("financeiro", "visualizar");
   const configurar = pode("configuracoes", "gerenciar");
@@ -87,7 +88,7 @@ export function FrivoIA() {
 
   function abrir() {
     // Com alerta aberto, o painel abre neles; sem nenhum, na conversa
-    setAba(abertos > 0 ? "alertas" : "perguntar");
+    setAba(abertos > 0 || somenteLeitura ? "alertas" : "perguntar");
     setAberto(true);
     void lerAlertas();
   }
@@ -154,7 +155,7 @@ export function FrivoIA() {
 
             <div className="flex items-center gap-1 border-b border-surface-border px-4 py-2" data-abas-ia>
               <AbasSituacao rotulo="Frivo IA" valor={aba} onChange={setAba}
-                abas={[{ id: "alertas", label: abertos ? `Alertas (${textoContagem(abertos)})` : "Alertas" }, { id: "perguntar", label: "Perguntar" }]} />
+                abas={[{ id: "alertas", label: abertos ? `Alertas (${textoContagem(abertos)})` : "Alertas" }, ...(somenteLeitura ? [] : [{ id: "perguntar" as const, label: "Perguntar" }])]} />
               <span className="flex-1 max-sm:hidden" />
               {verImportacoes && (
                 <Link href="/financeiro/importacoes" onClick={() => setAberto(false)} data-atalho-importacoes title="Importações" aria-label="Importações"
@@ -172,7 +173,7 @@ export function FrivoIA() {
               </div>
             )}
             {/* A conversa fica montada nas duas abas: ver um alerta não apaga o que já foi perguntado */}
-            <div className={cn("flex min-h-0 flex-1 flex-col", aba !== "perguntar" && "hidden")}>
+            {!somenteLeitura && <div className={cn("flex min-h-0 flex-1 flex-col", aba !== "perguntar" && "hidden")}>
             <ConversaFrivoIA estado={estado} sugestoes={sugestoes} focar={aba === "perguntar"} aoNavegar={() => setAberto(false)}
               introducao={(
                 <p className="text-sm text-ink-muted">
@@ -180,7 +181,7 @@ export function FrivoIA() {
                   <span className="block mt-1 font-medium text-ink">“Gere o laudo da OS 0107”</span>
                 </p>
               )} />
-            </div>
+            </div>}
           </section>
         </div>,
         document.body,
