@@ -358,9 +358,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <FormField label="Regime de tributação">
               <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-regime-tributario>
                 <span className={regimeTributario ? "text-ink" : "text-ink-subtle"}>{regimeTributario ? LABEL_REGIME[regimeTributario as Regime] ?? regimeTributario : "Não informado"}</span>
-                <label className="inline-flex items-center gap-2 text-ink-muted">
-                  <input type="checkbox" className="w-4 h-4 accent-acento" checked={regimeTributario === "MEI"} disabled data-optante-mei /> Optante MEI
-                </label>
                 {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700">Editar em Dados fiscais</Link>}
               </p>
             </FormField>
