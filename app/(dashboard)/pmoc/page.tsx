@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { contarCobertos, dataBR, dataISO, hojeISO, lerFiltrosPmoc, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { podeVerClientes, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
 import { configPmoc, destinosDosClientes } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
@@ -46,6 +47,9 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const { empresaId, permissoes, role } = session.user;
   const podeCriar = pode(permissoes, "pmoc", "criar", role);
   const podeEditar = pode(permissoes, "pmoc", "editar", role);
+  // Quem não abre a logo do cliente (a regra da rota dela) vê as iniciais
+  const p = (m: Parameters<typeof pode>[1], a: Parameters<typeof pode>[2]) => pode(permissoes, m, a, role);
+  const veLogo = podeVerClientes(p) || podeVerFornecedores(p);
 
   const { diasAviso } = await configPmoc(empresaId);
   const where = await ignorarAcento("Pmoc", empresaId, wherePmoc(empresaId, f, diasAviso));
@@ -64,7 +68,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
       rtNome: true, rtCrea: true, artNumero: true, contratoId: true,
       art: { select: { tipo: true, termino: true, encerradaEm: true, itens: { select: { unidadeId: true, contratoId: true, termino: true, encerradoEm: true } } } },
       contrato: { select: { status: true } }, // D4: pausado ou encerrado pelo contrato
-      cliente: { select: { nome: true, nomeFantasia: true, logo: true } },
+      cliente: { select: { nome: true, nomeFantasia: true, atualizadoEm: true } }, // sem a logo: é a imagem inteira
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
     },
@@ -72,10 +76,13 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   });
   const agora = new Date();
   // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
-  const [numeros, laudos, destinos, cfgArt, avisoLaudo] = await Promise.all([
+  const [numeros, laudos, destinos, cfgArt, avisoLaudo, comLogo] = await Promise.all([
     numerosDosPlanos(pmocs), laudosAtuaisDosLocais(empresaId, pmocs.map((p) => p.unidadeId)),
     podeEditar ? destinosDosClientes(pmocs.map((p) => p.clienteId), empresaId) : null, configArt(empresaId), diasAvisoLaudo(empresaId),
+    // Como na lista de clientes: aqui só quem tem logo; a imagem vem por /api/clientes/[id]/logo
+    veLogo ? prisma.cliente.findMany({ where: { empresaId, id: { in: [...new Set(pmocs.map((p) => p.clienteId))] }, logo: { startsWith: "data:image/" }, NOT: { logo: { startsWith: "data:image/heic" } } }, select: { id: true } }) : [],
   ]);
+  const temLogo = new Set(comLogo.map((c) => c.id));
   const mes = hojeISO(agora).slice(0, 7);
   const linhas = pmocs.map((p) => {
     const n = numeros.get(p.id);
@@ -85,6 +92,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
       cobertos: contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId),
       local: localizacaoDoPlano(p.unidade), doMes: situacaoDoMesDoPlano(mes, n?.mes), rt: p.rtNome?.trim() || null,
       art: artDoPlano(p, cfgArt.avisoDias, agora), laudo: laudoDoPlano(laudos.get(p.unidadeId), avisoLaudo, agora),
+      logo: temLogo.has(p.clienteId) ? `/api/clientes/${p.clienteId}/logo?v=${p.cliente.atualizadoEm.getTime()}` : null,
       acoes: (
         <AcoesLinhaPmoc destino={destinos?.get(p.clienteId) ?? null}
           plano={{ id: p.id, nome: p.nome, status: p.status, ativo: p.ativo, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }} />
@@ -182,7 +190,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
               ),
               cliente: (
                 <span className="flex items-center gap-2 min-w-0">
-                  <AvatarCliente nome={nomeExibido(p.cliente)} logoUrl={p.cliente.logo} size={22} title={nomeInteiro(p.cliente)} />
+                  <AvatarCliente nome={nomeExibido(p.cliente)} logoUrl={l.logo} size={22} title={nomeInteiro(p.cliente)} />
                   <span className={cn(PLANILHA.apagado, "truncate")}>{nomeExibido(p.cliente)}</span>
                 </span>
               ),
