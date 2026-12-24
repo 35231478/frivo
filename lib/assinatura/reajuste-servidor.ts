@@ -15,6 +15,7 @@ import { ErroAsaas, gatewayAsaas } from "@/lib/assinatura/asaas";
 import { BILLING_TYPE, centavosDoTexto, dataBR, reais, type FormaPagamento } from "@/lib/assinatura/regras";
 import { VALOR_MINIMO_FATURA_CENTAVOS, temDescontoNaFatura, valorComDesconto } from "@/lib/assinatura/cupons";
 import { registrarEvento, termosDaAssinatura } from "@/lib/assinatura/cupons-servidor";
+import { soCorreioForaDoAr } from "@/lib/email-provedor";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { escaparHtml } from "@/lib/email-templates";
 import { acertarFaturasAPartirDe, acertarFaturasFuturas } from "@/lib/assinatura/faturas-futuras";
@@ -45,7 +46,9 @@ export function emailDoReajusteCancelado(empresa: string, valorAtual: number, da
 
 async function paraOsAdministradores(empresaId: string, enviar: EnviarEmail, assunto: string, html: string) {
   const admins = await prisma.usuario.findMany({ where: { empresaId, ativo: true, role: "ADMIN" }, select: { email: true } });
-  for (const { email } of admins) await enviar(empresaId, email, assunto, html);
+  const envios = [];
+  for (const { email } of admins) envios.push(await enviar(empresaId, email, assunto, html));
+  return envios;
 }
 
 type Assinatura = NonNullable<Awaited<ReturnType<typeof prisma.assinaturaFrivo.findUnique>>>;
@@ -67,7 +70,11 @@ async function avisar(a: Assinatura & { empresa: { nome: string; nomeFantasia: s
   if (!marcou.count) return false;
   const data = chaveDiaCivil(a.reajusteEm!);
   const { assunto, html } = emailDoReajuste(a.empresa.nomeFantasia || a.empresa.nome, a.valorCentavos ?? 0, await valorCobrado(a, a.reajusteCentavos!, data), data, link());
-  await paraOsAdministradores(a.empresaId, enviar, assunto, html);
+  // O correio fora do ar: a marca volta, e a rotina do dia seguinte avisa
+  if (soCorreioForaDoAr(await paraOsAdministradores(a.empresaId, enviar, assunto, html))) {
+    await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, reajusteAvisadoEm: agora, reajusteAplicadoEm: null }, data: { reajusteAvisadoEm: null } });
+    return false;
+  }
   return true;
 }
 

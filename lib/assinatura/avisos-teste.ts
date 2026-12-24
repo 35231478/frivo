@@ -9,7 +9,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { baseUrl, enviarEmailInterno } from "@/lib/email";
-import { mandarPeloProvedor } from "@/lib/email-provedor";
+import { mandarPeloProvedor, soCorreioForaDoAr } from "@/lib/email-provedor";
 import { escaparHtml } from "@/lib/email-templates";
 import { registrarUsoServico } from "@/lib/custos/registrar";
 import { DIAS_AVISO_FIM_DO_TESTE, dataBR } from "@/lib/assinatura/regras";
@@ -86,12 +86,10 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
     if (!marcou.count) continue;
     const admins = await prisma.usuario.findMany({ where: { empresaId: a.empresaId, ativo: true, role: "ADMIN" }, select: { email: true } });
     const { assunto, html } = emailDoFimDoTeste(a.empresa.nomeFantasia || a.empresa.nome, chaveDiaCivil(a.testeAte!), faltam, link);
-    let algum = false;
-    for (const { email } of admins) {
-      const r = await enviar(a.empresaId, email, assunto, html);
-      if (r.ok) algum = true;
-    }
-    if (algum) enviados++; else semEmail++;
+    const envios = [];
+    for (const { email } of admins) envios.push(await enviar(a.empresaId, email, assunto, html));
+    if (envios.some((r) => r.ok)) enviados++; else semEmail++;
+    if (soCorreioForaDoAr(envios)) await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, avisosTeste: { equals: [...a.avisosTeste, ...devidos] } }, data: { avisosTeste: a.avisosTeste } });
   }
   return { avisosEnviados: enviados, avisosSoNoSistema: semEmail };
 }

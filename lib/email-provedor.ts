@@ -18,6 +18,8 @@ export const ESPERA_LIMITE_MS = 1_200;
 const VEZES_NO_LIMITE = 3;
 
 export const MSG_CORREIO_SEM_RESPOSTA = "O serviço de e-mail está fora do ar ou lento. Tente de novo em alguns minutos.";
+/** Todos os envios caíram por falta de resposta: quem marcou "avisado" devolve a marca, e a rotina manda na rodada seguinte */
+export const soCorreioForaDoAr = (envios: { ok: boolean; erro?: string }[]) => envios.length > 0 && envios.every((r) => !r.ok) && envios.some((r) => r.erro === MSG_CORREIO_SEM_RESPOSTA);
 const MSG_NAO_ENVIADO = "E-mail não enviado. Tente de novo.";
 
 /** As recusas que o provedor nomeia. O que não está aqui segue com o texto do provedor (o suporte precisa dele) */
