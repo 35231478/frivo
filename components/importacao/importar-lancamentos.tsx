@@ -13,7 +13,7 @@ import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { LigarColunas, textoErros } from "@/components/importacao/importar-planilha";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
 import {
-  COLUNAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
+  COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
 import type { ResultadoLancamentos } from "@/lib/importacao/lancamentos-server";
 
@@ -190,7 +190,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
             {ocupado === "lendo" && <p className="flex items-center gap-1.5 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Lendo a planilha…</p>}
           </section>
           {ligar && (
-            <LigarColunas key={JSON.stringify(ligar.ligadas)} colunas={COLUNAS_LANCAMENTOS} ligar={ligar} ocupado={ocupado === "lendo"}
+            <LigarColunas key={JSON.stringify(ligar.ligadas)} colunas={COLUNAS_LIDAS_LANCAMENTOS} ligar={ligar} ocupado={ocupado === "lendo"}
               onAplicar={(l) => { setLigacoes(l); void conferir({ ligacoes: l, inicio: true }); }} onCancelar={previa ? () => setLigar(null) : undefined} />
           )}
           {previa && !ligar && (
@@ -250,7 +250,8 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
 
 const motivoSemCriar = (p: PreviaLancamentos, x: NovaPessoa) => (x.tipo === "RECEITA" ? p.semCriar.clientes : p.semCriar.fornecedores);
 function contagem(linhas: LinhaPreviaLancamento[]) {
-  const r = linhas.filter((l) => l.tipo === "RECEITA").length, d = linhas.length - r;
+  const lidas = linhas.filter((l) => l.status !== "fora");
+  const r = lidas.filter((l) => l.tipo === "RECEITA").length, d = lidas.length - r;
   return [r && plural(r, "receita", "receitas"), d && plural(d, "despesa", "despesas")].filter(Boolean).join(" e ") || "Nenhuma linha preenchida.";
 }
 
@@ -310,9 +311,9 @@ function Lista({ titulo, id, motivo, itens, marcados, alternar, digitados, digit
 }
 
 function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: PreviaLancamentos; conta: string; ocupado: boolean; onConta: (v: string) => void; onErros: () => void; baixando: boolean }) {
-  const [filtro, setFiltro] = useState<TipoLancamento | "todos" | "erro">("todos");
-  const linhas = p.linhas.filter((l) => filtro === "todos" || (filtro === "erro" ? l.status === "erro" : l.status !== "erro" && l.tipo === filtro));
-  const abas = [["todos", `Todas (${p.resumo.total})`, p.resumo.total], ["RECEITA", `Receitas (${p.totais.RECEITA.quantidade})`, p.totais.RECEITA.quantidade], ["DESPESA", `Despesas (${p.totais.DESPESA.quantidade})`, p.totais.DESPESA.quantidade], ["erro", `Com erro (${p.resumo.erros})`, p.resumo.erros]] as const;
+  const [filtro, setFiltro] = useState<TipoLancamento | "todos" | "erro" | "fora" | "aviso">("todos");
+  const linhas = p.linhas.filter((l) => filtro === "todos" || (filtro === "erro" || filtro === "fora" ? l.status === filtro : filtro === "aviso" ? !!l.avisos?.length : l.status === "criar" && l.tipo === filtro));
+  const abas = [["todos", `Todas (${p.resumo.total})`, p.resumo.total], ["RECEITA", `Receitas (${p.totais.RECEITA.quantidade})`, p.totais.RECEITA.quantidade], ["DESPESA", `Despesas (${p.totais.DESPESA.quantidade})`, p.totais.DESPESA.quantidade], ["erro", `Com erro (${p.resumo.erros})`, p.resumo.erros], ["aviso", `Com aviso (${p.resumo.avisos})`, p.resumo.avisos], ["fora", `De fora (${p.resumo.fora ?? 0})`, p.resumo.fora ?? 0]] as const;
   return (
     <div className="space-y-4">
       {p.precisaDeConta && (
@@ -347,9 +348,10 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
               <span className="text-xs text-ink-subtle tabular-nums w-14 shrink-0 pt-0.5">linha {l.linha}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-ink break-words">{l.rotulo || "(sem descrição)"}</p>
-                {l.erros.map((e) => <p key={e} className="text-xs text-atrasado break-words">{e}</p>)}
+                {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>{e}</p>)}
+                {l.avisos?.map((a) => <p key={a} className="text-xs text-atencao-texto break-words" data-linha-aviso>{a}</p>)}
               </div>
-              <span className={cn("text-xs font-medium whitespace-nowrap", l.status === "erro" ? "text-atrasado" : l.tipo === "RECEITA" ? "text-success-700" : "text-ink-muted")}>{l.status === "erro" ? "Erro" : l.tipo === "RECEITA" ? "Receita" : "Despesa"}</span>
+              <span className={cn("text-xs font-medium whitespace-nowrap", l.status === "erro" ? "text-atrasado" : l.status === "criar" && l.tipo === "RECEITA" ? "text-success-700" : "text-ink-muted")}>{l.status === "erro" ? "Erro" : l.status === "fora" ? "De fora" : l.tipo === "RECEITA" ? "Receita" : "Despesa"}</span>
             </li>
           ))}
         </ul>
