@@ -138,10 +138,36 @@ describe("versaoCliente: ISS embutido nos serviços, sem linha própria", () => 
     return v;
   };
 
-  it("3 × 612,50 é 1.837,50, e não 1.837,49: com desconto, o centavo fica no desconto e o total não muda", () => {
-    const v = confere({ servicos: [{ quantidade: 3, valorUnitario: 583.33 }], produtos: [], descontoServicos: 27.82, issAliquota: 5 });
+  it("3 × 612,50 é 1.837,50, e não 1.837,49: com desconto em %, o centavo fica no desconto e o total não muda", () => {
+    const v = confere({ servicos: [{ quantidade: 3, valorUnitario: 583.33 }], produtos: [], descontoServicos: 2, tipoDescontoServicos: "PERCENTUAL", issAliquota: 5 });
     expect(v.servicos).toEqual([{ quantidade: 3, valorUnitario: 612.5, valorTotal: 1837.5 }]);
-    expect([v.descontoServicos, v.arredondamentoServicos, v.totalGeral]).toEqual([29.22, 0, 1808.28]);
+    expect([v.descontoServicos, v.arredondamentoServicos, v.totalGeral]).toEqual([36.76, 0, 1800.74]);
+  });
+
+  it("desconto em R$: o cliente lê o valor digitado, e o imposto fica no preço dos itens, com o total igual", () => {
+    const e: EntradaCalculo = { servicos: [{ quantidade: 1, valorUnitario: 20000 }, { quantidade: 4, valorUnitario: 2500 }], produtos: [{ quantidade: 1, valorUnitario: 900 }], descontoServicos: 1500, issAliquota: 5 };
+    const v = confere(e);
+    // 28.500 com 5% = 29.925; mais os 1.500 do desconto, os itens somam 31.425
+    expect([v.subtotalServicos, v.descontoServicos, v.arredondamentoServicos, v.totalServicos]).toEqual([31425, 1500, 0, 29925]);
+    expect(v.servicos.map((s) => s.valorTotal)).toEqual([20950, 10475]);
+    expect(v.totalGeral).toBe(30825);
+  });
+
+  it("o mesmo serviço em várias linhas tem o mesmo preço em todas", () => {
+    const linha = (quantidade: number) => ({ quantidade, valorUnitario: 689.33 });
+    const v = confere({ servicos: [linha(1), linha(2), linha(3), linha(1), linha(2), { quantidade: 1, valorUnitario: 80 }], produtos: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", issAliquota: 5 });
+    expect(new Set(v.servicos.slice(0, 5).map((l) => l.valorUnitario)).size).toBe(1);
+    // 10% do que está à vista
+    expect(v.descontoServicos).toBe(round2(v.subtotalServicos * 0.1));
+  });
+
+  it("desconto em R$ com muitas linhas de quantidade alta: a diferença do unitário some nos itens, sem sair do digitado", () => {
+    const servicos = Array.from({ length: 60 }, (_, i) => ({ quantidade: 1 + ((i * 7) % 23), valorUnitario: round2(11.37 + i * 3.19) }));
+    const v = confere({ servicos, produtos: [], descontoServicos: 1500, issAliquota: 5 });
+    expect([v.descontoServicos, v.arredondamentoServicos]).toEqual([1500, 0]);
+    // O unitário anda no máximo um centavo além do arredondamento; a linha de quantidade 1 leva até cinco
+    const fator = v.subtotalServicos / servicos.reduce((s, l) => s + l.quantidade * l.valorUnitario, 0);
+    v.servicos.forEach((l, i) => expect(Math.abs(l.valorUnitario - servicos[i].valorUnitario * fator)).toBeLessThan(l.quantidade === 1 ? 0.06 : 0.016));
   });
 
   it("sem desconto: o centavo vai para a linha de quantidade 1", () => {
@@ -163,7 +189,9 @@ describe("versaoCliente: ISS embutido nos serviços, sem linha própria", () => 
 
   it("varredura: quantidade × unitário = linha em toda combinação de quantidade, preço, desconto e imposto", () => {
     for (const q of [1, 2, 3, 7, 12, 0.5, 2.5]) for (const u of [0.01, 19.99, 189.9, 583.33, 1234.56]) for (const d of [0, 1.37, 10]) for (const iss of [2, 3.5, 5]) {
-      confere({ servicos: [{ quantidade: q, valorUnitario: u }, { quantidade: 3, valorUnitario: 41.41 }], produtos: [], descontoServicos: d, tipoDescontoServicos: "PERCENTUAL", issAliquota: iss });
+      const e: EntradaCalculo = { servicos: [{ quantidade: q, valorUnitario: u }, { quantidade: 3, valorUnitario: 41.41 }], produtos: [], descontoServicos: d, issAliquota: iss };
+      confere({ ...e, tipoDescontoServicos: "PERCENTUAL" });
+      expect(confere(e).descontoServicos).toBe(d);
     }
   });
 
