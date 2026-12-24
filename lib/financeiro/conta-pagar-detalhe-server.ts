@@ -18,6 +18,7 @@ import { origemPagarDaConta, type OrigemPagar } from "@/lib/financeiro/lista-pag
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 import { rateioNoValor, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { Permissoes } from "@/lib/permissoes";
+import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -103,7 +104,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
   });
   if (!c) return null;
 
-  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, docVeiculo] = await Promise.all([
+  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo] = await Promise.all([
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
     c.lancamentoId
       ? prisma.contaPagar.findMany({
@@ -114,12 +115,12 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     c.parcelaNumero ? Promise.resolve(new Map<string, { numero: number; total: number | null }>()) : numerosDaRepeticao(empresaId, [c]),
     contaPadraoDaEmpresa(empresaId),
     prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: c.id, comprovante: { not: null } }, select: { id: true } }),
-    // O documento do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
-    prisma.veiculoDocumento.findFirst({ where: { veiculo: { empresaId }, contaPagarId: c.id }, select: { id: true } }),
+    // O documento ou a manutenção do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
+    idsDasContasDeVeiculo(empresaId, { in: [c.id] }),
   ]);
   // "Tipo de despesa": a origem da conta, pelas mesmas regras da coluna Origem e do filtro (lib/financeiro/lista-pagar)
   const origem = origemPagarDaConta({
-    ...c, deVeiculo: !!docVeiculo, deComissao: c._count.fechamentoLinhas > 0,
+    ...c, deVeiculo: contasVeiculo.length > 0, deComissao: c._count.fechamentoLinhas > 0,
     deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
   });
   const rep = repeticao.get(c.id);

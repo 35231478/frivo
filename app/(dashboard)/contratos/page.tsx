@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Contratos" };
 
 type SP = {
   busca?: string; status?: string; frequencia?: string;
-  vigenciaInicio?: string; vigenciaFim?: string; valorMin?: string; valorMax?: string;
+  vigenciaInicio?: string; vigenciaFim?: string; terminoDe?: string; terminoAte?: string; valorMin?: string; valorMax?: string;
   clienteId?: string; servicoId?: string; formaPagamento?: string; contaBancariaId?: string; ultimoReajuste?: string; aniversario?: string;
   sort?: string; dir?: string; pagina?: string; por?: string;
 };
@@ -124,6 +124,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     return {
       id: c.id,
       numero: c.numero,
+      nome: c.nome,
       cliente: nomeExibido(c.cliente),
       clienteLogo: c.cliente.logo ?? null,
       periodicidade: c.periodicidade,

@@ -36,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface ContratoView {
-  id: string; numero: string; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
+  id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
   dataInicio: string; dataFim: string | null; status: string; vencido: boolean; vencendo: boolean;
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
   /** A cobrança em aberto mais antiga do contrato (previsão ou conta liberada) */
@@ -208,6 +208,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               {massa && <span className="pt-0.5"><CheckboxLinha id={ct.id} rotulo={ct.numero} /></span>}
               <Link prefetch={false} href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
+                {ct.nome && <p className="text-sm text-ink break-words" data-nome-contrato>{ct.nome}</p>}
                 <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ct.vencido ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atrasado-claro text-atrasado-texto">Vencido</span>
@@ -239,6 +240,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "inicio", titulo: "Data de início", ordenar: "dataInicio", largura: 124 },
             { id: "numero", titulo: "Número", ordenar: "numero", obrigatoria: true, largura: 120 },
+            // Só ocupa lugar quando algum contrato da página tem nome
+            ...(contratos.some((ct) => ct.nome) ? [{ id: "nome", titulo: "Nome", largura: 180, classe: "truncate" }] : []),
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
@@ -258,6 +261,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
               numero: <Link prefetch={false} href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,
+              nome: ct.nome ? <span title={ct.nome} data-nome-contrato>{ct.nome}</span> : <span className="text-ink-subtle">—</span>,
               cliente: (
                 <span className="flex items-center gap-2 min-w-0">
                   <AvatarCliente nome={ct.cliente} logoUrl={ct.clienteLogo} size={24} />
@@ -454,6 +458,16 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
         <div className="grid grid-cols-2 gap-2" data-filtro-vigencia>
           <InputData value={get("vigenciaInicio")} onChange={(v) => navegar({ vigenciaInicio: v || null })} aria-label="Data de início: de" title="De" />
           <InputData value={get("vigenciaFim")} onChange={(v) => navegar({ vigenciaFim: v || null })} aria-label="Data de início: até" title="Até" />
+        </div>
+      ),
+    },
+    {
+      id: "termino", label: "Data de término", params: ["terminoDe", "terminoAte"],
+      etiqueta: () => `Data de término: ${faixa(get("terminoDe"), get("terminoAte"), (v) => formatarData(v))}`,
+      render: () => (
+        <div className="grid grid-cols-2 gap-2" data-filtro-termino>
+          <InputData value={get("terminoDe")} onChange={(v) => navegar({ terminoDe: v || null })} aria-label="Data de término: de" title="De" />
+          <InputData value={get("terminoAte")} onChange={(v) => navegar({ terminoAte: v || null })} aria-label="Data de término: até" title="Até" />
         </div>
       ),
     },
