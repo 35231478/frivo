@@ -125,13 +125,13 @@ describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
 
   it("403: a tela NÃO muda — sem refresh, com o motivo do servidor no modal", async () => {
     await montar(permissoesTotais());
-    respostas["/api/contas-pagar/cp1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["/api/contas-pagar/cp1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEDigitar("Lançada em duplicidade");
     await clicar(doc("[data-confirmar-cancelar]"));
     expect(chamadas.at(-1)!.metodo).toBe("DELETE");
     expect(chamadas.at(-1)!.corpo).toEqual({ motivo: "Lançada em duplicidade" });
     expect(nav.refresh).not.toHaveBeenCalled();
-    expect(txt(doc("[data-erro-cancelar]"))).toBe("Sem permissão para esta ação");
+    expect(txt(doc("[data-erro-cancelar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
   });
 
@@ -202,10 +202,10 @@ describe("registrar pagamento", () => {
 
   it("403 do servidor: o erro fica na tela, sem toast e sem refresh", async () => {
     await abrir();
-    respostas["/api/contas-pagar/cp1/pagamentos"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["/api/contas-pagar/cp1/pagamentos"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     nav.refresh.mockClear();
     await confirmarPainel();
-    expect(txt(doc("[data-erro-informar]"))).toBe("Sem permissão para esta ação");
+    expect(txt(doc("[data-erro-informar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });

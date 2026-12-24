@@ -14,6 +14,7 @@ import {
   linhasDosAmbientes, numeroBR, sugestoesDeAmbientes, textoArea, textoBtuh, totaisDosAmbientes,
   type AmbienteDados, type EquipamentoDoAmbiente, type LinhaAmbiente,
 } from "@/lib/pmoc-ambientes";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const rotuloAmbiente = (a: { setor: string; nome: string }) => (a.setor ? `${a.setor} · ${a.nome}` : a.nome);
@@ -34,17 +35,18 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
   const [erro, setErro] = useState("");
   const [formulario, setFormulario] = useState<AmbienteDados | { setor: string; nome: string } | "novo" | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
     fetch(`/api/pmocs/${pmocId}/ambientes`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os ambientes."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os ambientes. Tente de novo."); return; }
       setLista(Array.isArray(d.ambientes) ? d.ambientes : []);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [pmocId]);
+  }, [pmocId, tentativa]);
 
   const linhas = useMemo(() => linhasDosAmbientes(lista ?? [], equipamentos), [lista, equipamentos]);
   const sugestoes = useMemo(() => (lista ? sugestoesDeAmbientes(lista, equipamentos) : []), [lista, equipamentos]);
@@ -56,7 +58,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ambientes`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ sugeridos: true }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível incluir os ambientes."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível incluir os ambientes. Tente de novo."); return; }
       setLista(d.ambientes);
       toast(d.incluidos === 1 ? "1 ambiente incluído." : `${d.incluidos} ambientes incluídos.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
@@ -71,7 +73,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ambientes/${a.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir o ambiente."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir o ambiente. Tente de novo."); return; }
       setLista((l) => (l ?? []).filter((x) => x.id !== a.id));
       toast("Ambiente excluído.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
@@ -122,11 +124,11 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
           )}
         </div>
 
-        {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-ambientes>{erro}</p>}
+        {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto" data-erro-ambientes>{erro}</p> : <ErroAoCarregar compacto oque="os ambientes" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-erro-ambientes />)}
 
         {!lista ? (!erro && <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
           : linhas.length === 0 ? (
-            <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-ambientes>Nenhum ambiente cadastrado neste plano.</p>
+            <PrimeiraVez compacto frase="Nenhum ambiente cadastrado neste plano." data-sem-ambientes />
           ) : (
             <>
               <TabelaPro
@@ -250,7 +252,7 @@ function FormularioAmbiente({ pmocId, inicial, aoFechar, aoSalvar }: {
         method: editando ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o ambiente."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o ambiente. Tente de novo."); return; }
       toast(editando ? "Ambiente salvo." : "Ambiente incluído.");
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

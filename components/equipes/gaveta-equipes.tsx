@@ -7,6 +7,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { MontadorEquipes, type ColabMontador, type EquipeMontador } from "@/components/equipes/montador-equipes";
 import type { EquipeInativa } from "@/lib/equipes/montador-dados";
 import { cn } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que a gaveta abre já preenchido (decisão D19: vem do endereço antigo `/equipes`, ver lib/equipes/endereco). */
 export interface InicioGaveta { buscaEquipe: string; buscaPessoa: string; inativas: boolean }
@@ -20,6 +21,7 @@ export interface InicioGaveta { buscaEquipe: string; buscaPessoa: string; inativ
 export function GavetaEquipes({ aberto, onFechar, podeGerenciar, inicio }: { aberto: boolean; onFechar: () => void; podeGerenciar: boolean; inicio?: InicioGaveta }) {
   const [dados, setDados] = useState<{ equipes: EquipeMontador[]; colaboradores: ColabMontador[]; inativas?: EquipeInativa[] } | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [alterado, setAlterado] = useState(false);
   const [verInativas, setVerInativas] = useState(!!inicio?.inativas);
 
@@ -31,12 +33,12 @@ export function GavetaEquipes({ aberto, onFechar, podeGerenciar, inicio }: { abe
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar as equipes."); return; }
+        if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar as equipes. Tente de novo."); return; }
         setDados(d);
       })
       .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [aberto]);
+  }, [aberto, tentativa]);
   const aoAlterar = useCallback((a: boolean) => setAlterado(a), []);
   const inativas = dados?.inativas ?? [];
 
@@ -51,7 +53,7 @@ export function GavetaEquipes({ aberto, onFechar, podeGerenciar, inicio }: { abe
       )}
     >
       <div data-gaveta-equipes>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-equipes>{erro}</p>}
+        {erro && <ErroAoCarregar oque="as equipes" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-equipes />}
         {!erro && !dados && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipes…</p>}
         {dados && (
           <MontadorEquipes

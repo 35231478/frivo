@@ -84,14 +84,14 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
               ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível concluir."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível concluir. Tente de novo."); return; }
       const novos = (j.itens ?? []) as Item[];
       // Confirmar os conflitos repete só as que tinham conflito: o resultado das outras fica
       setItens((antes) => (antes ? antes.map((i) => novos.find((x) => x.id === i.id) ?? i) : novos));
       const feitas = novos.filter((i) => i.ok).length;
       if (feitas) toast(`${resumoLote(acao, feitas, novos.filter((i) => !i.ok && i.motivo !== MSG_NAO_E_DO_TECNICO).length)}.`);
     } catch {
-      setErro("Erro de conexão. Tente de novo.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setEnviando(false);
     }

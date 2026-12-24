@@ -6,7 +6,7 @@ import { LimparCachesDaSessao } from "@/components/pwa/limpar-caches-da-sessao";
 import { getPortalSession } from "@/lib/auth-portal";
 import { destinoDoPortal, destinoSeguroDoPortal } from "@/lib/portal/senha-provisoria";
 
-export const metadata: Metadata = { title: "Portal do cliente — Entrar" };
+export const metadata: Metadata = { title: "Portal do cliente · Entrar" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalLoginPage({ searchParams }: { searchParams: Promise<{ destino?: string }> }) {

@@ -10,7 +10,7 @@ import { ehPlanilha, type Planilha } from "@/lib/projetos/planilha";
 import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
 
 export const PLANILHAS_ABERTAS: readonly Planilha[] = ["CONTRATO", "CUSTO"];
-export const MSG_SEM_CUSTO = "Sem permissão para ver o custo da obra.";
+export const MSG_SEM_CUSTO = "Sem permissão para ver o custo da obra. Fale com o administrador.";
 
 /** Projetos › `acao` e Ver custo e margem (para as rotas só de custo: modelos de composição, capítulos padrão) */
 export async function exigirCusto(acao: Acao) {
@@ -23,7 +23,7 @@ export async function exigirCusto(acao: Acao) {
 export async function exigirPlanilha(bruto: string, acao: Acao) {
   const planilha = bruto.toUpperCase();
   if (!ehPlanilha(planilha) || !PLANILHAS_ABERTAS.includes(planilha)) {
-    return { erro: true as const, resposta: Response.json({ erro: "Planilha não encontrada." }, { status: 404 }) };
+    return { erro: true as const, resposta: Response.json({ erro: "Planilha não encontrada. Atualize a página." }, { status: 404 }) };
   }
   const guard = planilha === "CUSTO" ? await exigirCusto(acao) : await exigirPermissao("projetos", acao);
   if (guard.erro) return guard;

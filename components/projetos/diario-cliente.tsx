@@ -1,5 +1,6 @@
 import { textoNumero } from "@/lib/projetos/planilha";
 import { miniaturaFotoDiario, type DiaCliente } from "@/lib/projetos/diario";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * O DIÁRIO DE OBRA na versão do cliente (O-5, o diário no envio), na página do relatório da obra e na do boletim de medição: por
@@ -58,7 +59,7 @@ export function DiarioCliente({ dias }: { dias: DiaCliente[] }) {
             </article>
           ))}
         </div>
-      ) : <p className="text-sm text-ink-muted" data-diario-cliente-vazio>Nenhum registro no período.</p>}
+      ) : <PrimeiraVez compacto frase="Nenhum registro no período." data-diario-cliente-vazio />}
     </section>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Button } from "@/components/ui/button";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/avisos";
@@ -23,6 +25,7 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
   const [falha, setFalha] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [todos, setTodos] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const vez = useRef(0);
 
   useEffect(() => { const t = setTimeout(() => setFiltro((f) => (f.q === busca.trim() ? f : { ...f, q: busca.trim(), pagina: 1 })), 300); return () => clearTimeout(t); }, [busca]);
@@ -30,7 +33,7 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
   async function ler(endereco: string): Promise<Resposta | null> {
     const r = await fetch(endereco, { cache: "no-store" }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { setFalha(j.erro ?? "Não foi possível carregar os produtos. Tentar de novo."); return null; }
+    if (!r?.ok) { setFalha(j.erro ?? "Não foi possível carregar os produtos. Tente de novo."); return null; }
     setFalha("");
     return j;
   }
@@ -39,7 +42,7 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
     setCarregando(true);
     void ler(url({ pagina: String(filtro.pagina) })).then((r) => { if (minha !== vez.current) return; if (r) setLista(r); setCarregando(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtro.q, filtro.categoria, filtro.pagina]);
+  }, [filtro.q, filtro.categoria, filtro.pagina, tentativa]);
 
   const marcar = (p: ProdutoEscolhido) => { const m = new Map(escolhidos); if (m.has(p.id)) m.delete(p.id); else m.set(p.id, p); onEscolher(m); };
   async function adicionarTodos() {
@@ -50,7 +53,7 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
     const m = new Map(escolhidos);
     for (const p of r.itens) m.set(p.id, p);
     onEscolher(m);
-    if (r.itens.length < r.total) toast(`Entraram os primeiros ${n(r.itens.length)} de ${n(r.total)}. Criar outro inventário para os demais.`, "erro");
+    if (r.itens.length < r.total) toast(`Entraram os primeiros ${n(r.itens.length)} de ${n(r.total)}. Crie outro inventário para os demais.`, "erro");
   }
   const POR = lista?.porPagina ?? 50;
   const daBusca = [...escolhidos.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -88,11 +91,12 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
           </>
         )}
       </div>
-      {falha && <p role="alert" className="text-sm text-atrasado">{falha}</p>}
+      {falha && lista && <p role="alert" className="text-sm text-atrasado">{falha}</p>}
       <div className="border border-surface-border rounded-card overflow-hidden">
         <div className="hidden sm:grid grid-cols-[2.5rem_7rem_minmax(0,1fr)_12rem_4rem] gap-3 px-3 py-2 bg-surface-alt text-xs font-semibold text-ink-muted" aria-hidden>
           <span /><span>SKU</span><span>Produto</span><span>Categoria</span><span>U.M</span>
         </div>
+        {falha && !lista && !carregando && <ErroAoCarregar compacto oque="os produtos" motivo={falha} onTentar={() => { setFalha(""); setTentativa((v) => v + 1); }} />}
         <ul className="divide-y divide-surface-border" data-lista-produtos>
           {visiveis.map((p) => (
             <li key={p.id}>
@@ -105,7 +109,9 @@ export function EscolherProdutos({ categorias, escolhidos, onEscolher }: {
               </label>
             </li>
           ))}
-          {lista && visiveis.length === 0 && <li className="px-4 py-8 text-center text-sm text-ink-muted" data-sem-produtos>Nenhum produto que controla estoque com esses filtros.</li>}
+          {lista && visiveis.length === 0 && <li data-sem-produtos>{busca || filtro.categoria || filtro.soEscolhidos
+            ? <SemResultado busca={busca} onLimpar={() => { setBusca(""); setFiltro((f) => ({ ...f, categoria: "", soEscolhidos: false, pagina: 1 })); }} />
+            : <PrimeiraVez frase="Nenhum produto controla estoque." acao={<AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" />} />}</li>}
         </ul>
         {total > POR && (
           <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 flex items-center justify-between gap-3 text-sm text-ink-muted" data-paginas-produtos>

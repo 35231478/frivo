@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 
 async function pmocEditavel(id: string, empresaId: string) {
   const p = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, dataInicio: true, dataExpiracao: true } });
-  if (!p) return { erro: NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 }) };
+  if (!p) return { erro: NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 }) };
   if (!p.ativo) return { erro: NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 }) };
   return { p };
 }

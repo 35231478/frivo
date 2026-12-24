@@ -7,15 +7,15 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
 import { ListaUrl, FiltroCheckUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
-import { SITUACOES, ROTULO_SITUACAO, filtroDaFila, type SituacaoAdmissao } from "@/lib/admissao/admissao";
+import { SITUACOES, ROTULO_SITUACAO, filtroDaFila } from "@/lib/admissao/admissao";
 import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
 import { TopoListaAdmissoes } from "@/components/admissao/topo-lista-admissoes";
 import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Admissões" };
 
@@ -170,13 +170,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
         <ConteudoUrl>
           {itens.length === 0 ? (
             <div className="bg-white rounded-card shadow-card border border-surface-border">
-              <ListaVazia
-                mensagem={
-                  busca || situacao || concluidas ? "Nenhuma admissão com esse filtro."
-                    : "Nenhuma admissão em andamento."
-                }
-                busca={busca}
-              />
+              {busca || situacao || concluidas ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhuma admissão em andamento." acao={<NovaAdmissao cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />} />}
             </div>
           ) : (
             <TabelaProUrl

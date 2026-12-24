@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const form = await prisma.formularioTemplate.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!form) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
+  if (!form) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
 
   const vinculos = await prisma.formTypeMapping.findMany({
     where: { empresaId, formularioTemplateId: id },

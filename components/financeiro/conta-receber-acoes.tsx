@@ -80,6 +80,7 @@ import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
   type LinhaRateioView,
 } from "@/lib/financeiro/rateio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
@@ -537,7 +538,7 @@ export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
   try {
     const res = await fetch(`/api/contas-receber/${id}/boleto/situacao`, { method: "POST" });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
+    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco. Tente de novo.", "erro"); return false; }
     toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
     return !!d.mudou;
   } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; }
@@ -1099,10 +1100,12 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const antiga = temBaixaAntiga(conta);
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/contas-receber/${conta.id}/recebimentos`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+    fetch(`/api/contas-receber/${conta.id}/recebimentos`).then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: RecebimentoLista[]) => {
         if (!vivo) return;
         const ativos = d.filter((r) => !r.estornadoEm);
@@ -1112,9 +1115,11 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
         if (inicial && podem.some((r) => r.id === inicial)) setEscolhido(inicial);
         else if (podem.length === 1 && !antiga) setEscolhido(podem[0].id);
         else if (antiga && ativos.length === 0) setEscolhido("ANTIGA");
-      });
+      })
+      // Falha não é "sem recebimento": sem a lista, nada para estornar aparece
+      .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [conta.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conta.id, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorEscolhido = escolhido === "ANTIGA" ? conta.valor : lista?.find((r) => r.id === escolhido)?.valor ?? 0;
   // Conciliado com o extrato do banco: o servidor recusa e a tela oferece "Desfazer conciliação e estornar"
@@ -1155,11 +1160,12 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
         Para desfazer um recebimento informado errado. O valor volta a faltar e o estorno fica no histórico.
         {" "}<Dica rotulo="Estorno" texto="Pago pelo boleto no banco não se estorna aqui: o banco confirmou o pagamento. Se a fatura estava paga, ela volta ao passo anterior." />
       </p>
-      {lista === null ? <p className="text-sm text-ink-muted" data-carregando-recebimentos>Carregando recebimentos…</p> : (
+      {falhou && lista === null ? <ErroAoCarregar compacto oque="os recebimentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
+        : lista === null ? <p className="text-sm text-ink-muted" data-carregando-recebimentos>Carregando recebimentos…</p> : (
         <ul className="border border-surface-border rounded-lg divide-y divide-surface-border overflow-hidden" data-lista-estorno>
           {lista.map((r) => linha(r.id, formatarData(r.data), [ORIGEM_RECEBIMENTO[r.origem] ?? r.origem, r.formaPagamento ? LABELS_FORMA_PAGAMENTO[r.formaPagamento] ?? r.formaPagamento : null, r.usuario].filter(Boolean).join(" · "), r.valor, motivoNaoEstornar(conta, r)))}
           {antiga && lista.length === 0 && linha("ANTIGA", "Baixa antiga", "Recebida antes do histórico de recebimentos.", conta.valor, motivoNaoEstornar(conta))}
-          {lista.length === 0 && !antiga && <li className="px-3 py-2 text-sm text-ink-muted">Nenhum recebimento para estornar.</li>}
+          {lista.length === 0 && !antiga && <li><PrimeiraVez compacto frase="Nenhum recebimento para estornar." /></li>}
         </ul>
       )}
       <FormField label="Motivo" required>
@@ -1185,7 +1191,7 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/renegociacao/desfazer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer. Tente de novo."); return; }
       toast(`Renegociação ${d.numero} desfeita: ${(d.originais as string[]).join(", ")} voltaram a receber.`, "sucesso");
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -1400,7 +1406,7 @@ export function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes
       const d = await res.json().catch(() => ({}));
       if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
       else if (d.semConfiguracao) abrirMailto();
-      else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
+      else toast(d.erro ?? "Não foi possível enviar o boleto. Tente de novo.", "erro");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
   function abrirMailto() {

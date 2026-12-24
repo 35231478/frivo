@@ -11,7 +11,7 @@ import { normalizarEmails } from "@/lib/nfse/emails";
 
 async function medicaoDaEmpresa(empresaId: string, medicaoId: string) {
   const m = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId }, select: { id: true, status: true } });
-  if (!m) throw new ErroEmissao("Medição não encontrada", 404);
+  if (!m) throw new ErroEmissao("Medição não encontrada. Atualize a página.", 404);
   return m;
 }
 
@@ -32,7 +32,7 @@ export async function salvarRascunho(ator: { id: string; empresaId: string }, me
   const m = await medicaoDaEmpresa(ator.empresaId, medicaoId);
   if (m.status === "CANCELADA") throw new ErroEmissao("A medição está cancelada.", 409);
   const entradas = Object.entries(discriminacoes);
-  if (entradas.length > MAX_GRUPOS_RASCUNHO) throw new ErroEmissao("Requisição inválida", 400);
+  if (entradas.length > MAX_GRUPOS_RASCUNHO) throw new ErroEmissao("Pedido inválido. Atualize a página e tente de novo.", 400);
   const dados = Object.fromEntries(entradas.map(([k, v]) => [k, v.slice(0, MAX_TEXTO_RASCUNHO)]));
   const emails = normalizarEmails(emailsTela);
   await prisma.nfseRascunho.upsert({

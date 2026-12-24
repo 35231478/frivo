@@ -57,10 +57,10 @@ export type ResultadoVinculoContratos =
  * quem estava e saiu volta à tabela do cliente. Tabela inativa não recebe contrato novo, mas pode perder os que tem.
  */
 export async function gravarContratosDaTabela(empresaId: string, tabelaId: string, contratoIds: unknown): Promise<ResultadoVinculoContratos> {
-  if (!Array.isArray(contratoIds) || contratoIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos." };
+  if (!Array.isArray(contratoIds) || contratoIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(contratoIds as string[])];
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
-  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada." };
+  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };
 
   return prisma.$transaction(async (tx) => {
     const atuais = await tx.contrato.findMany({ where: { empresaId, tabelaPrecoId: tabelaId }, select: { id: true } });
@@ -71,7 +71,7 @@ export async function gravarContratosDaTabela(empresaId: string, tabelaId: strin
     if (novos.length) {
       if (!tabela.ativo) return { ok: false as const, status: 400, erro: "Tabela inativa: reative a tabela antes de ligar contratos novos." };
       const daEmpresa = await tx.contrato.count({ where: { empresaId, id: { in: novos } } });
-      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Contrato não encontrado." };
+      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Contrato não encontrado. Atualize a página." };
       await tx.contrato.updateMany({ where: { empresaId, id: { in: novos } }, data: { tabelaPrecoId: tabelaId } });
     }
     if (sair.length) await tx.contrato.updateMany({ where: { empresaId, tabelaPrecoId: tabelaId, id: { in: sair } }, data: { tabelaPrecoId: null } });

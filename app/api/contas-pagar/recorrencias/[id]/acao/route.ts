@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { empresaId, id: usuarioId } = guard.session.user;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const { contaId } = parsed.data;
   const lido = contaId ? lerMotivoCancelamento({ motivo: parsed.data.motivoCancelamento }) : null;

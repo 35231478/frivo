@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(outroCliente).toMatchObject({ status: 400, json: { erro: "O orçamento é de outro cliente." } });
     expect(await criarContrato(corpo({ origemOrcamentoId: "oEnviado" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera contrato." } });
     expect(await criarContrato(corpo({ origemOrcamentoId: "oProposta" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera contrato." } });
-    expect(await criarContrato(corpo({ origemOrcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado." } });
+    expect(await criarContrato(corpo({ origemOrcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado. Atualize a página." } });
     so({ contratos: ["visualizar", "criar"], orcamentos: ["visualizar", "verSoProprios"] });
     expect((await criarContrato(corpo({ origemOrcamentoId: "oDeOutro" }))).status).toBe(404);
     expect(await prisma.contrato.count({ where: { origemOrcamentoId: { in: ["oDeOutro", "oEnviado", "oProposta", "oOutra"] } } })).toBe(0);
