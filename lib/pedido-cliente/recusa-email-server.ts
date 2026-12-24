@@ -25,7 +25,7 @@ export async function avisarRecusaPorEmail(empresaId: string, pedidoId: string, 
       cliente: { select: { nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true } },
     },
   });
-  if (!p) return { ok: false, erro: "Pedido não encontrado." };
+  if (!p) return { ok: false, erro: "Pedido não encontrado. Atualize a página." };
   const [contato, oss, orcs] = await Promise.all([
     p.enviadoPorContatoId ? prisma.contatoCliente.findFirst({ where: { id: p.enviadoPorContatoId, clienteId: p.clienteId, empresaId, ativo: true }, select: { nome: true, email: true } }) : null,
     p.osPropostas.length ? prisma.ordemServico.findMany({ where: { id: { in: p.osPropostas }, empresaId, clienteId: p.clienteId }, select: { id: true, numero: true } }) : [],

@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
   const placa = parsed.data.placa.toUpperCase().trim();
   const existente = await veiculoComPlaca(empresaId, placa);
-  if (existente) return NextResponse.json({ erro: "Placa já cadastrada" }, { status: 409 });
+  if (existente) return NextResponse.json({ erro: "Placa já cadastrada. Confira a placa." }, { status: 409 });
 
   const { documentos, responsavelId, equipeId, proximaRevisaoData, seguroVencimento, fotos: fotosBrutas, fotosRotulos: rotulosBrutos, ...rest } = parsed.data;
   // Responsável e equipe precisam ser da empresa (antes, um id de outra empresa era gravado)

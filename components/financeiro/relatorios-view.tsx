@@ -14,6 +14,7 @@ import { TITULO_NOVO_PERSONALIZADO, URL_NOVO_PERSONALIZADO } from "@/lib/relator
 import { EstrelaDaLista } from "@/components/financeiro/estrela-da-lista";
 import { ListaPersonalizados } from "@/components/financeiro/relatorios-personalizados";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
 const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
@@ -120,9 +121,8 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
             <ListaPersonalizados linhas={personalizados} somenteLeitura={somenteLeitura} favoritos={favoritos} alternar={alternar} />
           ) : ativa === "favoritos" ? (
             lista.length === 0 ? (
-              <p className="px-2 py-10 text-center text-sm text-ink-muted" data-favoritos-vazio>
-                Nenhum favorito ainda. Em Padrão, marque a estrela <Star className="inline w-4 h-4 -mt-0.5" aria-hidden /> de um relatório para ele aparecer aqui.
-              </p>
+              <PrimeiraVez icone={Star} frase="Nenhum relatório favorito." texto="A estrela ao lado do relatório, na aba Padrão, traz ele para cá."
+                acao={<button type="button" onClick={() => setAba("padrao")} className="btn-secondary">Ver relatórios</button>} data-favoritos-vazio />
             ) : (
               <div className="mt-4 space-y-3" data-lista-favoritos>
                 {lista.map((g) => <Grupo key={g.id} g={g} favoritos={favoritos} alternar={alternar} abre />)}

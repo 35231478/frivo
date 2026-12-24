@@ -13,6 +13,7 @@ import { MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, ROTULO_ATO, type SituacaoDoMe
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { nomeDoZip } from "@/lib/contador/pacote";
 import type { AvisoFechamento } from "@/lib/contador/fechamento";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { formatarDataHora } from "@/lib/utils";
 
 /** O que vai no arquivo do mês (curto: a lista completa está no LEIA-ME de dentro do ZIP) */
@@ -32,6 +33,7 @@ export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
 }) {
   const [dados, setDados] = useState(inicial ?? null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (dados?.mes === mes) return;
     let vivo = true;
@@ -41,9 +43,9 @@ export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
       .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); } })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [mes, dados?.mes, onSituacao]);
+  }, [mes, dados?.mes, tentativa, onSituacao]);
 
-  if (erro) return <p className="text-sm text-ink-muted" data-conferencia-erro>Não foi possível conferir o mês agora.</p>;
+  if (erro) return <ErroAoCarregar compacto oque="a conferência do mês" onTentar={() => setTentativa((n) => n + 1)} data-conferencia-erro />;
   if (!dados || dados.mes !== mes) return <p className="text-sm text-ink-muted" role="status">Conferindo o mês…</p>;
   if (!dados.avisos.length) {
     return (
@@ -74,7 +76,7 @@ export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", var
     setBaixando(true); setErro(null);
     try {
       const r = await fetch(`/api/contador/pacote/baixar?mes=${mes}`);
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível montar o arquivo."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível montar o arquivo. Tente de novo."); return; }
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
       a.href = url; a.download = nomeDoZip(mes);

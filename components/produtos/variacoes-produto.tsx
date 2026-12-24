@@ -19,6 +19,7 @@ import {
   type AtributoVariacao,
 } from "@/lib/produtos/variacao";
 import type { VariacaoTela, VariacoesDoProduto } from "@/lib/produtos/variacao-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "Cada combinação vira um produto, com código, preço, código de barras e saldo próprios. Ela entra no orçamento, na OS, na compra e no estoque. Preço vazio = o do produto principal.";
 const AJUDA_SALVAR = "As variações são salvas pelo botão Salvar variações; o restante do produto, pelo Salvar do formulário.";
@@ -46,6 +47,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
   const [linhas, setLinhas] = useState<Record<string, Linha>>({});
   const [novoValor, setNovoValor] = useState<Record<number, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const id = item?.id;
   const ehVariacao = !!item?.produtoPaiId;
@@ -60,11 +62,11 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
     if (!id || ehVariacao) return;
     let vivo = true;
     fetch(`/api/produtos/${id}/variacoes`)
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro ?? "Não foi possível carregar as variações."); return j; })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro ?? "Não foi possível carregar as variações. Tente de novo."); return j; })
       .then((d) => { if (vivo) aplicar(d); })
       .catch((e) => { if (vivo) setErroCarga(e.message); });
     return () => { vivo = false; };
-  }, [id, ehVariacao, aplicar]);
+  }, [id, ehVariacao, aplicar, tentativa]);
 
   const conferido = useMemo(() => conferirAtributos(atributos), [atributos]);
   const combos = useMemo(() => (conferido.erro ? [] : combinacoes(conferido.atributos)), [conferido]);
@@ -113,7 +115,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
       </div>
     );
   }
-  if (erroCarga) return <p className="text-sm text-atrasado-texto" role="alert">{erroCarga}</p>;
+  if (erroCarga) return <ErroAoCarregar compacto oque="as variações" motivo={erroCarga} onTentar={() => { setErroCarga(null); setTentativa((n) => n + 1); }} />;
   if (item && !dados) return <p className="text-sm text-ink-muted">Carregando as variações…</p>;
 
   const mudarAtributo = (i: number, a: Partial<AtributoVariacao>) => setAtributos((l) => l.map((x, j) => (j === i ? { ...x, ...a } : x)));
@@ -140,7 +142,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
     try {
       const r = await fetch(`/api/produtos/${id}/variacoes`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo()) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar as variações."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar as variações. Tente de novo."); return; }
       aplicar(j);
       const partes = [j.criadas ? `${j.criadas} ${j.criadas === 1 ? "criada" : "criadas"}` : null, j.inativadas ? `${j.inativadas} ${j.inativadas === 1 ? "inativada" : "inativadas"}` : null].filter(Boolean);
       toast(partes.length ? `Variações salvas: ${partes.join(", ")}.` : "Variações salvas.");
@@ -203,7 +205,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
               <div key={chave} className="px-3 py-2 grid grid-cols-2 md:flex gap-2 md:items-center" data-combinacao={chave}>
                 <div className="col-span-2 min-w-0 md:flex-1">
                   <p className="text-sm text-ink break-words">{nome}</p>
-                  <p className="text-xs text-ink-muted">{v ? `Cód. ${v.codigo ?? "—"} · saldo ${v.saldo.toLocaleString("pt-BR")}${v.ativo ? "" : " · volta a ficar ativa"}` : "Nova"}</p>
+                  <p className="text-xs text-ink-muted">{v ? `SKU ${v.codigo ?? "—"} · saldo ${v.saldo.toLocaleString("pt-BR")}${v.ativo ? "" : " · volta a ficar ativa"}` : "Nova"}</p>
                 </div>
                 {campo("Código (SKU)", "md:w-32", <Input value={l.sku} maxLength={SKU_MAX} placeholder="Gerado" disabled={somenteLeitura}
                   aria-label={`Código de ${nome}`} onChange={(e) => mudarLinha(chave, { sku: e.target.value })} data-sku-variacao={chave} />)}

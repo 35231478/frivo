@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (semApp) return semApp;
   const { id } = await params;
   const foto = await fotoDaDespesa(guard.session.user.empresaId, id, { ator: atorDaSessao(guard.session) });
-  if (!foto) return NextResponse.json({ erro: "Foto não encontrada." }, { status: 404 });
+  if (!foto) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   // Fotos fora do banco (b): do banco ou do armazenamento (só chave da empresa). Sem cache fixo: a correção troca a foto
   return respostaDoArquivo(guard.session.user.empresaId, { nome: "cupom.jpg", ...foto }, true);
 }

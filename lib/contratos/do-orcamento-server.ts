@@ -10,7 +10,7 @@ import type { QuemVe } from "@/lib/escopo/proprios";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 
-export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado.";
+export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado. Atualize a página.";
 export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera contrato.";
 export const MSG_ORCAMENTO_OUTRO_CLIENTE = "O orçamento é de outro cliente.";
 export const msgOrcamentoJaTemContrato = (numero: string) => `Este orçamento já gerou o contrato ${numero}.`;

@@ -14,7 +14,7 @@ export function BotaoCopiar({ texto, rotulo, aviso }: { texto: string; rotulo: s
     <button type="button" onClick={copiar} aria-live="polite"
       className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary-500 hover:bg-primary-600 px-4 py-3 text-sm font-semibold text-white" data-copiar>
       {estado === "ok" ? <Check className="w-4 h-4" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}
-      {estado === "ok" ? aviso : estado === "erro" ? "Não deu para copiar: toque e segure o código" : rotulo}
+      {estado === "ok" ? aviso : estado === "erro" ? "Código não copiado: toque nele e segure para copiar" : rotulo}
     </button>
   );
 }
