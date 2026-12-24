@@ -20,7 +20,7 @@ export interface QuemTrabalha {
 }
 export interface SituacaoExpediente {
   estado: "DENTRO" | "INTERVALO" | "FORA";
-  /** Fora: por quê ("férias", "feriado", "não trabalha no dia", "expediente das 08:00 às 18:00"); dentro, vazio */
+  /** Fora: por quê ("férias", "feriado", "não trabalha no dia", "expediente das 07:30 às 17:30"); dentro, vazio */
   motivo: string | null;
 }
 
