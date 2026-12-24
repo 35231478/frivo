@@ -280,6 +280,8 @@ export interface DefCadastro {
   situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
+  /** A coluna que vai embaixo do nome, na mesma célula, em vez de coluna própria (a descrição, nas listas de Configurações) */
+  detalhe?: string;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
   faixas?: readonly FaixaCadastro[];
   /** Edição em lote na própria lista (coluna → campo gravado): o lápis acima da tabela abre as células, com Salvar e Cancelar */
@@ -1082,7 +1084,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto",
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1101,7 +1103,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "unidades-medida": {
     entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades",
     busca: ["nome", "sigla"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
@@ -1120,7 +1122,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
@@ -1137,7 +1139,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas",
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],
@@ -1625,6 +1627,15 @@ const EXCLUIVEIS: EntidadeCadastro[] = [
   "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
+
+/** Listas de Configurações: nome com o detalhe embaixo, Editar e Excluir na linha; o resto (Clonar, Inativar) no menu */
+export const LISTAS_DE_CONFIGURACAO: EntidadeCadastro[] = [
+  "cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "modelos-prazo", "feriados", "categorias-produto", "marcas", "unidades-medida",
+  "locais-estoque", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "os-marcadores", "classificacoes-atividade",
+  "naturezas-operacao", "regras-fiscais", "series-nfe",
+];
+for (const e of LISTAS_DE_CONFIGURACAO) CADASTROS[e].acoesComNome = true;
+for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "locais-estoque", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);

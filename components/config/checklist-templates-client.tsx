@@ -18,6 +18,7 @@ import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
+import { BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { Plus, Pencil, Trash2, Check, ArrowUp, Copy, ListChecks } from "lucide-react";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { opcoesDoItem } from "@/lib/veiculos/checklist";
@@ -40,7 +41,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "frequencia", titulo: "Frequência", largura: 120 },
   { id: "itens", titulo: "Itens", largura: 80, alinhar: "direita" },
   { id: "preenchidos", titulo: "Preenchimentos", largura: 130, alinhar: "direita" },
-  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 84, alinhar: "direita" },
+  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 220, alinhar: "direita" },
 ];
 
 interface ItemForm { id?: string; categoria: string; descricao: string; tipo: string; opcoesStr: string; obrigatorio: boolean }
@@ -166,12 +167,15 @@ export function ChecklistTemplatesClient() {
   const filtrados = useMemo(() => (q ? daAba.filter((t) => semAcento(t.nome).includes(q)) : daAba), [daAba, q]);
   const somenteLeitura = !podeGerenciar;
 
-  const acoes = (t: Modelo) => (
-    <span className="inline-flex items-center justify-end gap-0.5">
+  /** Na tabela, Editar e Excluir com o nome à vista; no cartão do celular, os ícones */
+  const acoes = (t: Modelo, cartao = false) => (
+    <span className={`inline-flex items-center justify-end ${cartao ? "gap-0.5" : "gap-1.5"}`}>
       <button type="button" onClick={() => abrir(t)} aria-label={`${podeGerenciar ? "Editar" : "Ver"} ${t.nome}`} title={podeGerenciar ? "Editar" : "Ver"} data-abrir-modelo={t.id}
-        className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
-        {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
+        className={cartao ? "p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors" : `${BOTAO_NOME} text-primary-700 hover:border-primary-300 hover:bg-primary-50`}>
+        {!cartao ? (podeGerenciar ? "Editar" : "Ver") : podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
+      <ExcluirRegistro tipo="checklist-veiculo" id={t.id} nome={t.nome} permitido={podeGerenciar} variante={cartao ? "icone" : "nome"}
+        aoExcluir={() => { setModelos((p) => (p ?? []).filter((x) => x.id !== t.id)); setEditando((e) => (e === t.id ? null : e)); }} />
       {podeGerenciar && (
         <button type="button" onClick={() => duplicar(t)} aria-label={`Clonar ${t.nome}`} title="Clonar" data-duplicar-modelo={t.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"><Copy className="w-4 h-4" aria-hidden /></button>
@@ -184,8 +188,6 @@ export function ChecklistTemplatesClient() {
         reativarCom={{ metodo: "PUT", corpo: { ativo: true } }}
         avisoConcluido={t.ativo !== false ? "Modelo de checklist inativado. Está na aba Inativos." : "Modelo de checklist reativado."}
         aoConcluir={(ativo) => { setModelos((p) => (p ?? []).map((x) => (x.id === t.id ? { ...x, ativo } : x))); router.refresh(); }} />
-      <ExcluirRegistro tipo="checklist-veiculo" id={t.id} nome={t.nome} permitido={podeGerenciar}
-        aoExcluir={() => { setModelos((p) => (p ?? []).filter((x) => x.id !== t.id)); setEditando((e) => (e === t.id ? null : e)); }} />
     </span>
   );
 
@@ -229,7 +231,7 @@ export function ChecklistTemplatesClient() {
                       <dt className="text-ink-subtle">Preenchimentos</dt><dd className="text-ink tabular-nums">{nPreenchidos(t)}</dd>
                     </dl>
                   </div>
-                  <div className="shrink-0">{acoes(t)}</div>
+                  <div className="shrink-0">{acoes(t, true)}</div>
                 </li>
               ))}
             </ul>
