@@ -17,6 +17,9 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 
 const URL_PG = process.env.PG_TESTE_URL;
+// A Receita não é consultada no teste: fora do ar por padrão; o caso do endereço responde por ela
+const receitaNaConfirmacao = vi.hoisted(() => vi.fn(async (_c: string): Promise<any> => ({ ok: false, status: 502, erro: "Fora do ar." })));
+vi.mock("@/lib/cnpj/consulta", async (o) => ({ ...(await o() as object), consultarCnpj: receitaNaConfirmacao }));
 const SCHEMA = `teste_cadastro_publico_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 
@@ -178,10 +181,13 @@ describe.skipIf(!URL_PG)("cadastro público da empresa (PostgreSQL real)", () =>
     expect(await srv.confirmarCadastro({ token, senha: "curta", confirmar: "curta" }, ip(), depois(60_000))).toMatchObject({ ok: false, erros: { senha: expect.any(String) } });
     expect(await srv.confirmarCadastro({ token, senha: "SenhaBoa123", confirmar: "Outra123" }, ip(), depois(60_000))).toMatchObject({ ok: false, erros: { confirmar: expect.any(String) } });
 
+    receitaNaConfirmacao.mockResolvedValueOnce({ ok: true, dados: { nome: "Outro nome", nomeFantasia: "", email: "", telefone: "", endereco: "Rua das Acácias", numero: "120", complemento: "", bairro: "Centro", cidade: "Goiânia", estado: "GO", cep: "74000-000", optanteSimples: true, situacao: "ATIVA", cnae: "4322302", dataAbertura: "" } });
     const c = await srv.confirmarCadastro({ token, senha: "SenhaBoa123", confirmar: "SenhaBoa123" }, ip(), depois(60_000));
     expect(c).toEqual({ ok: true, email: "renata@climabom.exemplo", destino: srv.DESTINO_DEPOIS_DO_CADASTRO });
     const empresa = await prisma.empresa.findFirst({ where: { cnpj: "11.222.333/0001-81" } });
     expect(empresa).toMatchObject({ nome: "Clima Bom Refrigeração Ltda (fictícia)", nomeFantasia: "Clima Bom", email: "contato@climabom.exemplo" });
+    // O endereço da Receita já entra (com o código IBGE); o nome fica o que a pessoa conferiu
+    expect(empresa).toMatchObject({ endereco: "Rua das Acácias", numero: "120", bairro: "Centro", cidade: "Goiânia", estado: "GO", cep: "74000-000", codigoIbge: "5208707", cnaePrincipal: "4322302" });
     const admin = await prisma.usuario.findFirst({ where: { empresaId: empresa.id } });
     expect(admin).toMatchObject({ email: "renata@climabom.exemplo", role: "ADMIN", ativo: true, trocarSenha: false });
     expect(await bcrypt.compare("SenhaBoa123", admin.senha)).toBe(true);

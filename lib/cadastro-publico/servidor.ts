@@ -26,6 +26,7 @@ import { comecarTeste } from "@/lib/assinatura/servidor";
 import { registrarEvento } from "@/lib/assinatura/cupons-servidor";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { emailDeLoginEmUso } from "@/lib/acesso/email-unico";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { criarEmpresa, formatarCnpj, MSG_CNPJ_EM_USO } from "@/lib/empresa/criar-empresa";
@@ -260,8 +261,31 @@ export async function confirmarCadastro(corpo: { token?: unknown; senha?: unknow
     return { ok: false, status: criada.status, erro };
   }
   await prisma.cadastroPublico.update({ where: { id: p.id }, data: { empresaId: criada.empresaId } });
-  await iniciarTesteDoCadastro(criada.empresaId, p.planoId, p.cupom, p.nome, agora);
+  await Promise.all([
+    iniciarTesteDoCadastro(criada.empresaId, p.planoId, p.cupom, p.nome, agora),
+    enderecoPelaReceita(criada.empresaId, p.cnpj),
+  ]);
   return { ok: true, email: p.email, destino: DESTINO_DEPOIS_DO_CADASTRO };
+}
+
+/** Quanto a confirmação espera a Receita: passou disso, a empresa entra e completa o endereço em Dados da empresa */
+const ESPERA_RECEITA_MS = 4000;
+
+/**
+ * O endereço que a consulta do CNPJ já trouxe no cadastro entra na empresa: a primeira tela não pede de novo o que a
+ * Receita sabe. Só preenche o que está vazio; sem resposta, a empresa entra igual (nunca impede a confirmação).
+ */
+async function enderecoPelaReceita(empresaId: string, cnpj: string) {
+  try {
+    let relogio: NodeJS.Timeout | undefined;
+    const r = await Promise.race([consultarCnpj(cnpj), new Promise<null>((ok) => { relogio = setTimeout(() => ok(null), ESPERA_RECEITA_MS); })]);
+    clearTimeout(relogio);
+    if (!r?.ok) return;
+    const { endereco, numero, complemento, bairro, cidade, estado, cep, cnae } = r.dados;
+    if (!endereco || !cidade || !estado) return;
+    const dados = await comCodigoIbge({ endereco, numero: numero || null, complemento: complemento || null, bairro: bairro || null, cidade, estado, cep: cep || null });
+    await prisma.empresa.updateMany({ where: { id: empresaId, endereco: null, cidade: null }, data: { ...dados, ...(cnae && { cnaePrincipal: cnae }) } });
+  } catch { /* a Receita fora do ar não segura quem confirmou o e-mail */ }
 }
 
 async function iniciarTesteDoCadastro(empresaId: string, planoId: string, cupom: string | null, autor: string, agora: Date) {

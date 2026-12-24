@@ -120,6 +120,8 @@ describe("/teste-gratis: o formulário do cadastro", () => {
     expect(post.corpo).toMatchObject({ cnpj: "11.222.333/0001-81", planoId: "pC", aceite: true, carimbo: "123.abc", site: null, cupom: "FUNDADOR", nome: "Renata Souza", email: "renata@cb.exemplo" });
     const ok = div.querySelector("[data-cadastro-enviado]")!;
     expect(ok.textContent).toContain("Confira o e-mail");
+    // No celular o aviso entra no lugar de um formulário comprido: vem para a tela
+    expect(document.activeElement).toBe(ok);
     expect(ok.textContent).toContain("re••••@cb.exemplo");
     expect(ok.textContent).not.toContain("renata@cb.exemplo");
     expect(div.querySelector("[data-link-de-teste]")).toBeNull();

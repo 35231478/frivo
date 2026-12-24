@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Check, Loader2, Mail, Search } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
@@ -94,9 +94,15 @@ export function CadastroEmpresa({ planos, carimbo, cupomInicial }: { planos: Pla
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
+  // O botão fica no fim do formulário: no celular, o aviso que entra no lugar dele nascia fora da tela
+  const mostrarAviso = useCallback((el: HTMLDivElement | null) => {
+    el?.scrollIntoView?.({ block: "center" });
+    el?.focus({ preventScroll: true });
+  }, []);
+
   if (enviado) {
     return (
-      <div className="mx-auto max-w-lg rounded-card border border-surface-border bg-white p-6 shadow-card sm:p-8" data-cadastro-enviado>
+      <div ref={mostrarAviso} tabIndex={-1} role="status" className="outline-none mx-auto max-w-lg rounded-card border border-surface-border bg-white p-6 shadow-card sm:p-8" data-cadastro-enviado>
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-acento/10 text-acento"><Mail className="h-5 w-5" aria-hidden /></span>
         <h2 className="mt-4 font-display text-xl font-bold text-ink">Confira o e-mail</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
