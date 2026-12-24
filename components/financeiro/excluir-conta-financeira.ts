@@ -2,6 +2,7 @@
 
 import { confirmar, toast } from "@/components/ui/avisos";
 import { msgInativarSemSaldo, msgSaldoAoInativar, pedirTransferenciaDoSaldo, temSaldo } from "@/lib/financeiro/inativar-conta";
+import { formatarMoeda } from "@/lib/utils";
 import { nomeSemMarca, type SituacaoExclusao } from "@/lib/financeiro/encerrar-conta";
 import { EVENTO_ENCERRAR_CONTA, type PedidoEncerrar } from "@/components/financeiro/encerrar-conta";
 
@@ -30,7 +31,9 @@ export async function excluirContaFinanceira(c: ContaFinanceiraAcao): Promise<"e
     });
     return ok ? "encerrada" : null;
   }
-  const mensagem = `A conta “${c.nome}” sai da lista. Esta ação não pode ser desfeita.`;
+  // Só com o saldo inicial, sem lançamento: ele some dos totais junto com a conta
+  const comSaldo = temSaldo(situacao.saldo) ? ` O saldo de ${formatarMoeda(situacao.saldo)} deixa de contar nos totais.` : "";
+  const mensagem = `A conta “${c.nome}” sai da lista.${comSaldo} Esta ação não pode ser desfeita.`;
   if (!(await confirmar({ titulo: "Excluir conta financeira?", mensagem, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return null;
   const res = await fetch(base, { method: "DELETE" }).catch(() => null);
   if (res?.ok) { toast("Conta excluída."); return "excluida"; }
