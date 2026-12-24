@@ -184,6 +184,10 @@ export async function dadosFaturamento(empresaId: string, agora = new Date()) {
 
 /* ───────── Equipe hoje ───────── */
 
+/** Quando a visita começou: a hora, se foi hoje; o dia (31/12), se vem de antes. A mesma regra do "desde" da Operação do dia e da Agenda. */
+const inicioCurto = (inicio: Date, agora: Date) =>
+  chaveDiaBR(inicio) === chaveDiaBR(agora) ? horaBR(inicio) : chaveDiaBR(inicio).split("-").slice(1).reverse().join("/");
+
 /**
  * Os técnicos com atividade hoje (a regra do dia da Agenda, lib/dashboard/dados › dadosOsDoDia) e, de cada um, a
  * atividade ATUAL: a que está em andamento; sem ela, a próxima ainda não concluída (null = o dia dele acabou).
@@ -217,8 +221,8 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
         atual: a ? {
           osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
           emAndamento: a.status === "EM_ANDAMENTO",
-          // a hora marcada (ou a do início, quando já começou); a visita "sem horário" fica sem hora
-          hora: a.status === "EM_ANDAMENTO" && a.iniciadaEm ? horaBR(a.iniciadaEm) : a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada),
+          // a hora marcada (ou a do início, quando já começou; de outro dia, o dia: "desde 31/12"); a visita "sem horário" fica sem hora
+          hora: a.status === "EM_ANDAMENTO" && a.iniciadaEm ? inicioCurto(a.iniciadaEm, agora) : a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada),
         } : null,
       };
     }),

@@ -115,7 +115,7 @@ describe.skipIf(!URL_PG)("Visita em curso na virada (PostgreSQL real)", () => {
     expect(await noApp()).toEqual([id]);
     expect(await noPainel(hoje)).toEqual([id]);
     const { dadosEquipe } = await import("@/lib/dashboard/visao-geral-server");
-    expect((await dadosEquipe("e1")).linhas).toMatchObject([{ nome: "João", total: 1, atual: { emAndamento: true, hora: "23:58" } }]);
+    expect((await dadosEquipe("e1")).linhas).toMatchObject([{ nome: "João", total: 1, atual: { emAndamento: true, hora: vespera.split("-").reverse().slice(0, 2).join("/") } }]);
     for (const view of ["semanal", "mensal"] as const) {
       const { cartoes, total } = await naAgenda(hoje, view);
       expect(cartoes.map((c) => c.atividadeId)).toEqual([id]);
