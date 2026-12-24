@@ -21,14 +21,18 @@ function mascararCpf(v: string): string {
  * `documento`: como a tela chama o que se aprova. A página pública da medição diz "medição"; o portal do cliente
  * chama de Fatura (PC-20, docs/vocabulario.md).
  */
-export function AprovacaoMedicao({ token, documento = "medicao" }: { token: string; documento?: "medicao" | "fatura" }) {
+export function AprovacaoMedicao({ token, documento = "medicao", nomeSugerido }: {
+  token: string; documento?: "medicao" | "fatura";
+  /** Contrato público: o fiscal do contrato já vem no nome (quem assina pode trocar) */
+  nomeSugerido?: string | null;
+}) {
   const nomeDoc = documento === "fatura" ? "fatura" : "medição";
   const { atualizando, mostrarResultado } = useAtualizarPagina();
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
   const [aberto, setAberto] = useState(false);
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeSugerido ?? "");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   const [gravando, setEnviando] = useState(false);

@@ -64,7 +64,7 @@ export const MSG_REGUA = {
   titulo: "Régua de cobrança",
   descricao: "Lembretes automáticos antes e depois do vencimento de cada parcela",
   emailDesligado: "O e-mail da régua está desligado",
-  dica: "Os lembretes das parcelas em aberto saem por e-mail nos dias escolhidos, nos dias úteis, pela manhã. O WhatsApp é ligado à parte. Param quando a parcela é paga.",
+  dica: "Os lembretes das parcelas em aberto saem por e-mail nos dias escolhidos, nos dias úteis, de manhã. O WhatsApp é ligado à parte. Param quando a parcela é paga.",
   diasInvalidos: `Escolha de 1 a ${MAX_ETAPAS} dias, entre ${-DIA_MIN} dias antes e ${DIA_MAX} dias depois do vencimento, sem repetir.`,
   maxInvalido: `O limite de lembretes por parcela vai de 1 a ${MAX_ENVIOS_LIMITE}.`,
   limiteMenorQueEtapas: "O limite é menor que o número de dias da régua: as últimas etapas não vão sair.",

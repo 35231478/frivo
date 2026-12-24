@@ -187,13 +187,14 @@ export const CONTATO = {
     { nome: "email", label: "E-mail", inputMode: "email" },
   ] as CampoRapido[],
   /** Editar no contexto o contato escolhido: é o cadastro do cliente (referência). */
-  edicao<T extends { id: string; nome: string }>(clienteId: string, contatos: readonly T[], aoSalvar: (c: T) => void): EdicaoDoSelecionado {
+  edicao<T extends { id: string; nome: string }>(clienteId: string, contatos: readonly T[], aoSalvar: (c: T) => void, outrosCampos?: CampoRapido[]): EdicaoDoSelecionado {
+    const campos = outrosCampos ?? CONTATO.campos;
     return {
-      escopo: "referencia", alvo: "do contato", campos: CONTATO.campos, permissao: CONTATO.permissao,
+      escopo: "referencia", alvo: "do contato", campos, permissao: CONTATO.permissao,
       linkCadastroCompleto: `/clientes/${clienteId}/editar`, mensagemSucesso: "Contato atualizado.",
       valores: async (id) => {
         const lista = await ler<Record<string, unknown>[]>(`/api/clientes/${clienteId}/contatos`, "Não foi possível carregar o contato. Tente de novo.");
-        return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, CONTATO.campos);
+        return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, campos);
       },
       async salvar(id, v, alterados) {
         const c = await alterar<T>(`/api/clientes/${clienteId}/contatos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o contato. Tente de novo.");

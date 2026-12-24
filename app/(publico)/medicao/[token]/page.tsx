@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
+import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
@@ -64,11 +65,12 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
 
   // Documento integrado: o relatório consolidado e, na medição mensal de contrato (D1), o resumo do período e os
   // relatórios do mês. DOC-44: tudo em paralelo, com as fotos por referência (lib/medicao-relatorios-server)
-  const [relatorios, contatos, comEnvio, marca] = await Promise.all([
+  const [relatorios, contatos, comEnvio, marca, orgao] = await Promise.all([
     relatoriosDaMedicao(medicao),
     Promise.all([emailCobranca(medicao.cliente), whatsappCobranca(medicao.cliente)]),
     escritorioLogado(medicao.empresaId),
     getPortalBranding(medicao.empresaId),
+    orgaoDaFatura(medicao.empresaId, medicao.contratoId),
   ]);
 
   return (
@@ -96,12 +98,12 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />
+            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} />
           </div>
 
           <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" />
 
-          {aguardando && !jaAprovada && <div className="print:hidden"><AprovacaoMedicao token={token} documento={peloPortal ? "fatura" : "medicao"} /></div>}
+          {aguardando && !jaAprovada && <div className="print:hidden"><AprovacaoMedicao token={token} documento={peloPortal ? "fatura" : "medicao"} nomeSugerido={orgao?.fiscalNome} /></div>}
           {medicao.status === "RASCUNHO" && (
             <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">
               <span className={cn("inline-flex mb-2", CLASSE_STATUS_MEDICAO[medicao.status])}>

@@ -22,22 +22,25 @@ export function MultaDoDocumento({ veiculoId, infracaoEm, condutorId, colaborado
   const [achado, setAchado] = useState<QuemEstava | null | undefined>(undefined);
   // O condutor que a tela preencheu: se a data ou a hora muda e a resposta não é mais certa, ele sai (o escolhido à mão fica)
   const preenchido = useRef("");
+  // Só a última consulta vale: a resposta que chega depois de outra mudança desfaria a data e a hora digitadas
+  const pedido = useRef(0);
 
   async function mudarQuando(d: string, h: string) {
-    const quando = h ? `${d}T${h}` : d;
+    const quando = h ? `${d}T${h}` : d, n = ++pedido.current;
     onMudar({ infracaoEm: quando });
     setAchado(undefined);
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quando)) return;
     try {
       const r = await fetch(`/api/veiculos/${veiculoId}/historico?em=${encodeURIComponent(quando)}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
+      if (n !== pedido.current) return;
       if (!r.ok) { toast(j?.erro ?? "Não foi possível consultar o uso do veículo. Tente de novo.", "erro"); return; }
       const quem: QuemEstava | null = j.quem;
       setAchado(quem);
       const certo = quem?.certeza === "uso" ? quem.tecnicoId ?? "" : "";
       if (certo || (condutorId && condutorId === preenchido.current)) onMudar({ infracaoEm: quando, condutorId: certo });
       preenchido.current = certo;
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+    } catch { if (n === pedido.current) toast("Sem conexão. Tente de novo.", "erro"); }
   }
   const sugere = achado && achado.certeza !== "uso" && achado.tecnicoId && achado.tecnicoId !== condutorId;
 

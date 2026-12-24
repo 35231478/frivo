@@ -1,6 +1,8 @@
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
+import { contratoPublicoSchema } from "@/lib/contratos/publico";
+import { ErroContratoPublico, publicoParaGravar, type ContratoPublicoGravar } from "@/lib/contratos/publico-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -54,6 +56,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+  const publico = body?.publico ? contratoPublicoSchema.safeParse(body.publico) : null;
+  if (publico && !publico.success) return erroDeValidacao(publico.error);
   // Orçamento de ponta a ponta (22/12): o campo nasce com o prefixo ("CT-"); salvo só com ele, o contrato ficava com o
   // número "CT-". Só o prefixo = o próximo número da empresa (o mesmo do "Gerar automático")
   const prefixo = NUMERACOES.contrato.prefixo;
@@ -144,8 +148,14 @@ export async function POST(req: NextRequest) {
     resto.clienteId = g.id ?? "";
   }
 
+  // Contrato público: conferido depois do cliente gravado (o fiscal e o gestor são contatos dele)
+  let publicoGravar: Partial<ContratoPublicoGravar> = {};
+  try { if (publico?.data) publicoGravar = await publicoParaGravar(empresaId, resto.clienteId, publico.data); }
+  catch (e) { if (e instanceof ErroContratoPublico) return erroNoCampo(e.campo, e.message, 400); throw e; }
+
   const contrato = await prisma.contrato.create({
     data: {
+      ...publicoGravar,
       // CT-08: renovação automática e alertas por contrato não existem (as colunas ficam com o padrão do banco)
       ...semCamposSemRotina(resto),
       ...repeticao,

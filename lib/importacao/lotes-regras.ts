@@ -120,6 +120,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   marcadores: "marcadores",
   // Os contatos de quem é só fornecedor (Fornecedor.contatos)
   contatos: "contatos",
+  // Contrato público: o contato que é fiscal ou gestor de um contrato está em uso
+  contratosFiscal: "contratos em que é o fiscal", contratosGestor: "contratos em que é o gestor",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -158,7 +160,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   atividadesEquipe: "atividades de OS", atividadesPresente: "atividades de OS (presente)", atividadesEquipes: "atividades de OS",
   contratosRecorrencia: "contratos (técnico da recorrência)", orcamentosResponsavel: "orçamentos",
   empresasResponsavel: "responsável técnico da empresa", competencias: "competências", equipesLideradas: "equipes que lidera",
-  equipesMembro: "equipes", veiculosResponsavel: "veículos sob responsabilidade", checklistsPreenchidos: "checklists",
+  equipesMembro: "equipes", veiculosResponsavel: "veículos sob responsabilidade", multas: "multas de veículo", checklistsPreenchidos: "checklists",
   equipamentosMarcados: "equipamentos atendidos", respostasEquipamento: "formulários respondidos", folha: "custo de pessoal", folhaLancamentos: "lançamentos do mês (custo de pessoal)",
   posicao: "localização no mapa", pmocsResponsavel: "PMOC", desempenhoParticipante: "desempenho",
   // PMOC B-1: o técnico padrão de um plano e o técnico de um item do cronograma

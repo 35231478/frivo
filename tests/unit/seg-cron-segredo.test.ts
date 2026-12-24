@@ -22,6 +22,7 @@ const ROTAS = [
   "app/api/cron/lembretes-pedido/route.ts",
   "app/api/cron/relatorios-em-espera/route.ts",
   "app/api/cron/regua-cobranca/route.ts",
+  "app/api/cron/emails-devolvidos/route.ts",
   "app/api/cron/ocorrencias/route.ts",
   "app/api/cron/notas-recebidas/route.ts",
   "app/api/cron/push/route.ts",

@@ -123,7 +123,7 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
  * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela (ou antes de salvar), o caminho fica em texto, sem link.
  */
 export function ProximoReajuste({ c, decididos, podeDecidir }: {
-  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null; itens?: readonly ItemContrato[]; desconto?: DescontoContrato };
+  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteDataBase?: Date | string | null; reajusteAdiadoAte?: Date | string | null; itens?: readonly ItemContrato[]; desconto?: DescontoContrato };
   decididos: number[];
   podeDecidir: boolean;
 }) {
@@ -135,7 +135,7 @@ export function ProximoReajuste({ c, decididos, podeDecidir }: {
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
   const base = {
     status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: c.reajusteIndice,
-    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null, itens: c.itens, desconto: c.desconto,
+    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteDataBase: c.reajusteDataBase ?? null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null, itens: c.itens, desconto: c.desconto,
   };
   const s = sugestaoReajuste(base, decididos, hoje);
   if (s && s.situacao !== "EM_BREVE") {

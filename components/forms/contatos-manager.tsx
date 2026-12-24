@@ -25,6 +25,7 @@ type Contato = ContatoSeguro<ContatoCliente>;
 interface ContatoFormData {
   nome: string;
   cargo: string;
+  matricula: string;
   tipo: string; // preservado internamente (não editável aqui); uso definido na aba Comunicação
   telefone: string;
   whatsapp: string;
@@ -33,7 +34,7 @@ interface ContatoFormData {
 }
 
 const emptyForm: ContatoFormData = {
-  nome: "", cargo: "", tipo: "OUTRO", telefone: "", whatsapp: "", email: "", principal: false,
+  nome: "", cargo: "", matricula: "", tipo: "OUTRO", telefone: "", whatsapp: "", email: "", principal: false,
 };
 
 interface ContatosManagerProps {
@@ -48,9 +49,11 @@ interface ContatosManagerProps {
   onContatos?: (ativos: Contato[]) => void;
   /** Ficha do cliente (como no Field): o título vem na mesma linha do "Novo contato"; sem contatos, só o aviso curto */
   titulo?: ReactNode;
+  /** Cliente órgão público: o contato pode ter a matrícula (o fiscal e o gestor do contrato) */
+  comMatricula?: boolean;
 }
 
-export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos, titulo }: ContatosManagerProps) {
+export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos, titulo, comMatricula = false }: ContatosManagerProps) {
   // Incluir, editar, tornar principal e inativar pedem Clientes › Editar, como a rota; quem só visualiza abre cada contato e vê os dados
   const podeEditar = usePermissoes().pode("clientes", "editar");
   const [contatos, setContatos] = useState<Contato[]>(contatosIniciais);
@@ -104,7 +107,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
   }
 
   const doContato = (c: Contato): ContatoFormData => ({
-    nome: c.nome, cargo: c.cargo ?? "", tipo: c.tipo,
+    nome: c.nome, cargo: c.cargo ?? "", matricula: c.matricula ?? "", tipo: c.tipo,
     telefone: c.telefone ?? "", whatsapp: c.whatsapp ?? "",
     email: c.email ?? "", principal: c.principal,
   });
@@ -180,6 +183,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         </FormGrid>
         <FormGrid>
           <FormField label="WhatsApp"><WhatsAppInput value={form.whatsapp} onChange={(e: any) => updateField("whatsapp", e.target.value)} placeholder="(00) 00000-0000" /></FormField>
+          {(comMatricula || form.matricula) && <FormField label="Matrícula" dica="O número de matrícula no órgão. Sai na fatura quando o contato é o fiscal do contrato."><Input value={form.matricula} onChange={(e) => updateField("matricula", e.target.value)} maxLength={40} /></FormField>}
         </FormGrid>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={cancelar}>Cancelar</Button>
@@ -231,7 +235,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
                       </span>
                     )}
                   </div>
-                  {c.cargo && <p className="text-xs text-ink-muted">{c.cargo}</p>}
+                  {(c.cargo || c.matricula) && <p className="text-xs text-ink-muted">{[c.cargo, c.matricula && `matrícula ${c.matricula}`].filter(Boolean).join(" · ")}</p>}
                 </div>
               </div>
               {aberto ? <ChevronDown className="w-4 h-4 text-ink-muted" /> : <ChevronRight className="w-4 h-4 text-ink-muted" />}

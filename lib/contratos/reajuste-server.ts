@@ -42,7 +42,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 const CAMPOS = {
   id: true, numero: true, status: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true,
-  reajustePercentual: true, reajusteMesAniversario: true, reajusteNotificar: true, reajusteNotificarDias: true, reajusteAdiadoAte: true, reajusteExigeAceite: true,
+  reajustePercentual: true, reajusteMesAniversario: true, reajusteDataBase: true, reajusteNotificar: true, reajusteNotificarDias: true, reajusteAdiadoAte: true, reajusteExigeAceite: true,
   descontoTipo: true, desconto: true, servicoId: true,
   itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
   reajustesPreparo: true,
@@ -131,7 +131,7 @@ export async function listarReajustes(empresaId: string, agora = new Date(), ids
 export async function resumoDosReajustesLigados(empresaId: string, agora = new Date()): Promise<ResumoReajustesLigados> {
   const contratos = await prisma.contrato.findMany({
     where: { empresaId, status: "ATIVO", reajusteAtivo: true },
-    select: { numero: true, status: true, dataInicio: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true, reajustePercentual: true, reajusteMesAniversario: true },
+    select: { numero: true, status: true, dataInicio: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true, reajustePercentual: true, reajusteMesAniversario: true, reajusteDataBase: true },
   });
   return resumoReajustesLigados(contratos, hojeReajuste(agora));
 }
@@ -140,7 +140,7 @@ export async function resumoDosReajustesLigados(empresaId: string, agora = new D
 export async function contarReajustesPendentes(empresaId: string, agora = new Date()) {
   const contratos = await prisma.contrato.findMany({
     where: { empresaId, status: "ATIVO", reajusteAtivo: true },
-    select: { id: true, status: true, dataInicio: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true, reajustePercentual: true, reajusteMesAniversario: true, reajusteAdiadoAte: true },
+    select: { id: true, status: true, dataInicio: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true, reajustePercentual: true, reajusteMesAniversario: true, reajusteDataBase: true, reajusteAdiadoAte: true },
   });
   const decididos = await decididosPorContrato(prisma, contratos.map((c) => c.id));
   const hoje = hojeReajuste(agora);
