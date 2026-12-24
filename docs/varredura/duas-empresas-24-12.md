@@ -1,0 +1,28 @@
+# Duas empresas ao mesmo tempo (24/12/2026)
+
+Base local, duas empresas fictícias. Rodadas em dois bancos: um com nomes diferentes e outro com as empresas gêmeas (mesmos nomes de cliente, mesmos números de OS). Nada em produção.
+
+## O que foi conferido
+
+| Parte | O que o robô faz | Tamanho | Achados |
+|---|---|---|---|
+| Leitura | cada rota com o código de um registro da outra empresa | 301 rotas | 0 |
+| Listas e telas | todas as listas e telas procurando dado da outra | todas | 0 |
+| Pesquisa e filtros | os termos da outra empresa em cada rota e tela | 481 rotas e telas × 7 termos | 0 |
+| Links públicos, QR, foto e anexo | o token de uma com o item da outra | 74 endereços, 7.497 trocas | 0 |
+| Tarefas automáticas e avisos | cada rotina com as duas empresas no banco | 21 de 21 rotinas | 0 |
+| Frivo IA | cada ferramenta com códigos e nomes da outra | 55 ferramentas, 8.831 perguntas | 0 |
+| Gravação | GRAVACAO | | |
+
+- 50 rotas de leitura (quase todas de arquivo) não têm registro de teste que abra nem para a própria empresa. Foram conferidas pelo código: todas usam a empresa ou o usuário de quem chama. A consulta de CNPJ é pública e não lê dado de empresa.
+- Falha entre empresas: nenhuma encontrada.
+
+## O que passa a impedir uma falha nova
+
+- `tests/unit/empresa-em-toda-consulta.test.ts` lê o código de `app` e `lib`: consulta por código sem a empresa reprova sozinha, sem banco e sem robô. As 944 que já existiam estão contadas por arquivo, e a conta só desce.
+- `npm run robo:isolamento` ganhou as partes `publico`, `busca` e `rotinas`; `npm run robo:isolamento:ia` confere a Frivo IA; `--gemeas` cria as empresas iguais.
+
+## Fora do alcance
+
+- "Parceiro" não existe como tipo de acesso. O colaborador parceiro entra como Técnico.
+- Um e-mail é login de uma só pessoa no Frivo inteiro, e no portal também. O mesmo contador em duas empresas usa dois e-mails.

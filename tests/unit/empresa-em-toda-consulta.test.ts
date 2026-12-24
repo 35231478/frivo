@@ -3,8 +3,8 @@
  * reprova aqui, sem ninguém lembrar de escrever um teste para ela.
  *
  * As consultas de antes desta regra que não mostram a empresa (link público por token, cadastro do próprio Frivo, função
- * de dentro que recebe o registro já conferido) foram lidas em 24/12 e estão contadas por arquivo em
- * empresa-em-toda-consulta.json. A conta só desce. Reprovou?
+ * de dentro que recebe o registro já conferido) estão contadas por arquivo em empresa-em-toda-consulta.json: a contagem
+ * não diz que cada uma está certa (quem prova isso é o robô), só que nenhuma nova entra. A conta só desce. Reprovou?
  *  1. Ponha a empresa na consulta (`where: { id, empresaId }`) ou confira o registro antes, na mesma função.
  *  2. A consulta não pode ter empresa (tabela pública, busca por token): ponha o arquivo em SEM_EMPRESA, com o motivo.
  *  3. Limpou uma consulta: `EMPRESA_BASELINE=atualizar npx vitest run tests/unit/empresa-em-toda-consulta.test.ts` (só desce).
