@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -43,7 +42,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
-      <CabecalhoRelatorio id="impostos-notas" icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
+      <CabecalhoRelatorio id="impostos-notas" titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />

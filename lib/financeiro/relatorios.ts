@@ -146,7 +146,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "analise-financeira", nome: "Análise financeira", relatorios: [
-        { id: "inadimplentes", nome: "Análise de inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
+        { id: "inadimplentes", nome: "Inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
           descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
         // 21/12, Relatórios item 4: as baixas pela data, com a conta, os juros, a multa, o desconto e a tarifa
         { id: "baixas", nome: TITULO_LADO_BAIXAS.receber, href: `${URL_BAIXAS}?lado=receber`, modo: "pagina", exige: CONTAS, lista: RECEBER,
@@ -215,7 +215,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
         // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
         { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
-          descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
+          descricao: "A receita menos o material, a mão de obra e a despesa de campo por OS, obra, contrato, cliente ou técnico: o lucro bruto e a margem, no total e mês a mês." },
       ],
     },
     {

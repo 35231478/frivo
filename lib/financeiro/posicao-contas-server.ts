@@ -39,8 +39,8 @@ export async function posicaoDaEmpresa(
     ? await parcelasDaRelacao(empresaId, { mes: hoje.slice(0, 7), dias: diasDaBusca(periodo.dias, agora), filtro: "baixa", lados: [lado] }, agora, semFolha)
     : await parcelasPorData(empresaId, { dias: periodo.dias, filtro: base, lados: [lado], semFolha });
   const { registros, filtros } = filtrarPelasPilulas(parcelas, marcados, nomes, (p: ParcelaRelacao, parte) => {
-    const c = (v: number) => Math.round(parte(v / 100) * 100);
-    const nova = { ...p, aberto: c(p.aberto), baixado: c(p.baixado), perda: c(p.perda), ...(p.tarifa && { tarifa: c(p.tarifa) }) };
+    const c = (v: number, antes = 0) => Math.round(parte(v / 100, antes / 100) * 100);
+    const nova = { ...p, aberto: c(p.aberto, p.antes?.aberto), baixado: c(p.baixado, p.antes?.baixado), perda: c(p.perda, p.antes?.perda), ...(p.tarifa && { tarifa: c(p.tarifa) }) };
     return nova.aberto || nova.baixado || nova.perda || !(p.aberto || p.baixado || p.perda) ? nova : null;
   }, { quais: PILULAS });
   return { ...montarPosicao({ ...comum, parcelas: registros }), periodo: periodoTela(periodo), busca, base, valor, filtros };

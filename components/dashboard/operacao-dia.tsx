@@ -46,11 +46,7 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
   );
 }
 
-export function SecaoOperacao({ d, verCalendario, base }: {
-  d: DadosBloco["operacao"]; verCalendario: boolean;
-  /** A tela em que as setas andam (padrão: o Início) */
-  base?: string;
-}) {
+export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"]; verCalendario: boolean }) {
   const r = rotuloDoDia(d.dia, d.hoje);
   const total = concluidasDoDia(d.atividades);
   const contagem = contagemPorSituacao(d.atividades);
@@ -61,7 +57,7 @@ export function SecaoOperacao({ d, verCalendario, base }: {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-6 lg:gap-8">
         <div className="min-w-0" data-resumo-dia>
           <div className="flex items-center gap-3">
-            <Link href={hrefPainelDia(diaAnterior(d.dia), d.hoje, base)} className={seta} aria-label="Dia anterior" data-dia-anterior scroll={false}>
+            <Link href={hrefPainelDia(diaAnterior(d.dia), d.hoje)} className={seta} aria-label="Dia anterior" data-dia-anterior scroll={false}>
               <ChevronLeft className="w-4 h-4" aria-hidden />
             </Link>
             <div className="flex-1 min-w-0 flex items-center gap-3" data-dia={d.dia}>
@@ -71,7 +67,7 @@ export function SecaoOperacao({ d, verCalendario, base }: {
                 <span className="block text-xs text-ink-muted truncate">{r.semana}</span>
               </span>
             </div>
-            <Link href={hrefPainelDia(diaSeguinte(d.dia), d.hoje, base)} className={seta} aria-label="Dia seguinte" data-dia-seguinte scroll={false}>
+            <Link href={hrefPainelDia(diaSeguinte(d.dia), d.hoje)} className={seta} aria-label="Dia seguinte" data-dia-seguinte scroll={false}>
               <ChevronRight className="w-4 h-4" aria-hidden />
             </Link>
           </div>

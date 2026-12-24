@@ -139,7 +139,7 @@ describe("Contas a Receber", () => {
     expect($("[data-tabela-receber]")).not.toBeNull();
     semSelecao();
     await clicar(menuReceber());
-    expect(itensDoMenu()).toEqual(["Ver detalhes", "Emitir recibo (PDF)"]);
+    expect(itensDoMenu()).toEqual(["Ver detalhes do lançamento", "Emitir recibo (PDF)"]);
   });
 });
 

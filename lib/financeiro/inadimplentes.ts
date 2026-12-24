@@ -51,7 +51,7 @@ export interface ContaInadimplencia {
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
-  parte?: (v: number) => number;
+  parte?: (v: number, antes?: number) => number;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
@@ -113,7 +113,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const ate = diasAteVencimento(c.dataVencimento, agora);
     if (ate === null || ate >= 0) continue;
     const saldoConta = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
-    const saldo = c.parte ? c.parte(saldoConta) : saldoConta;
+    const saldo = c.parte ? c.parte(saldoConta, Number(c.valorRecebido ?? 0)) : saldoConta;
     if (saldo <= 0) continue;
     const dias = -ate;
     const venc = typeof c.dataVencimento === "string" ? c.dataVencimento : c.dataVencimento!.toISOString();
@@ -205,7 +205,7 @@ export function tabelaInadimplentes(clientes: ClienteInadimplente[], filtros: st
     }
   }
   return {
-    titulo: "Análise de inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
+    titulo: "Inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
     secoes: [{
       titulo: "Contas vencidas", linhas, vazio: "Nenhuma conta a receber vencida em aberto.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
@@ -270,7 +270,7 @@ export interface ContaResolvidaBruta {
   dataVencimento: Date | string | null; dataRecebimento?: Date | string | null; perdaEm?: Date | string | null;
   /** A data da renegociação (a conta nova foi criada) */
   renegociadaEm?: Date | string | null;
-  parte?: (v: number) => number;
+  parte?: (v: number, antes?: number) => number;
 }
 
 export interface ContaResolvida {
@@ -314,7 +314,7 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
 export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoje: string): RelatorioTabela {
   const total = lista.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100;
   return {
-    titulo: "Análise de inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
+    titulo: "Inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
     secoes: [{
       titulo: "Contas resolvidas", vazio: "Nenhuma conta resolvida.",
       colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },

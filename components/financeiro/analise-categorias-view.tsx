@@ -3,7 +3,6 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
@@ -46,7 +45,7 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="analise-categorias" icone={<PieChart className="w-5 h-5 text-ink-muted" />} titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
+      <CabecalhoRelatorio id="analise-categorias" titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-analise>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />

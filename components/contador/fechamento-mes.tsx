@@ -26,10 +26,12 @@ const CONTEUDO = [
 ];
 
 /** O que falta conferir no mês (busca a cada troca de mês) */
-export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
+export function ConferenciaFechamento({ mes, inicial, onSituacao, onConferido }: {
   mes: string; inicial?: { mes: string; avisos: AvisoFechamento[] };
   /** A situação do mês que chega junto (fechado ou aberto) */
   onSituacao?: (s: SituacaoDoMes) => void;
+  /** O que falta no mês, para quem envia repetir na confirmação */
+  onConferido?: (d: { mes: string; avisos: AvisoFechamento[] }) => void;
 }) {
   const [dados, setDados] = useState(inicial ?? null);
   const [erro, setErro] = useState(false);
@@ -40,10 +42,10 @@ export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
     setErro(false);
     fetch(`/api/contador/fechamento?mes=${mes}`)
       .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
-      .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); } })
+      .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); onConferido?.(d); } })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [mes, dados?.mes, tentativa, onSituacao]);
+  }, [mes, dados?.mes, tentativa, onSituacao, onConferido]);
 
   if (erro) return <ErroAoCarregar compacto oque="a conferência do mês" onTentar={() => setTentativa((n) => n + 1)} data-conferencia-erro />;
   if (!dados || dados.mes !== mes) return <p className="text-sm text-ink-muted" role="status">Conferindo o mês…</p>;

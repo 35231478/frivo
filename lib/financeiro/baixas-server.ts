@@ -16,9 +16,11 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import {
-  ROTULO_SEM_CONTA, SEM_CONTA, baixaDePagamento, baixaDeRecebimento, ladoBaixasDaUrl, montarBaixas,
+  ROTULO_SEM_CONTA, SEM_CONTA, baixaDePagamento, baixaDeRecebimento, principalDaBaixa, ladoBaixasDaUrl, montarBaixas,
   type AnaliseBaixas, type BaixaAnalise, type LadoBaixas,
 } from "@/lib/financeiro/baixas";
+import { temRateio } from "@/lib/financeiro/rateio";
+import { posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
 import { filtrarPelasPilulas } from "@/lib/financeiro/pilulas-parcelas";
 import { classificacaoDasContas, nomesDasPilulas } from "@/lib/financeiro/relacao-contas-server";
 import type { Base } from "@/lib/relatorios/fontes";
@@ -95,9 +97,10 @@ export async function baixasDoPeriodo(
   }
   const noDia = base === "baixa" ? out.filter((b) => noPeriodo(b.dia, periodo.dias)) : out;
   const origens = await classificacaoDasContas(empresaId, lado, [...new Set(noDia.map((b) => b.contaId!))]);
+  const posicoes = await posicoesNoRateio(empresaId, [...origens].flatMap(([id, o]) => (temRateio(o.rateio) ? [{ lista: lado, id }] : [])), db);
   return juntarFolhaDasBaixas(noDia.map((b) => {
     const o = origens.get(b.contaId!);
-    return { ...b, origem: o?.origem ?? null, categorias: o?.categorias, centros: o?.centros, rateio: o?.rateio, pessoa: o?.pessoa ?? null };
+    return { ...b, origem: o?.origem ?? null, categorias: o?.categorias, centros: o?.centros, rateio: o?.rateio, antes: posicoes.daBaixa(`${lado === "receber" ? "r" : "p"}-${b.id}`), pessoa: o?.pessoa ?? null };
   }), pagosDaFolha).map((b) => ({ ...b, conta: b.contaBancariaId, nomePessoa: b.nome }));
 }
 
@@ -128,7 +131,10 @@ export async function baixasDaEmpresa(
   const soTextos = Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, um(v)]));
   const { registros, filtros } = filtrarPelasPilulas(baixasTodas, marcadosDaUrl(soTextos), nomes, (b, parte) => {
     const nova = { ...b };
-    for (const k of ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const) nova[k] = parte(b[k]);
+    for (const k of ["juros", "multa", "desconto", "tarifa"] as const) nova[k] = parte(b[k]);
+    // O dinheiro da baixa é o do Extrato; o principal é o que sobra dele, para a linha fechar no centavo
+    nova.liquido = parte(b.liquido, b.antes);
+    nova.principal = principalDaBaixa(nova);
     return nova.principal || nova.liquido ? nova : null;
   }, { quais: ["origem", "categoria", "centro", "pessoa"], titulos: { pessoa: lado === "receber" ? "Cliente" : "Fornecedor" } });
   const nome = (m: ReadonlyMap<string, string>, ids: string[] | undefined) => (ids ?? []).map((id) => m.get(id)).filter(Boolean).join(", ");
