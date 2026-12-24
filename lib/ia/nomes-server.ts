@@ -4,6 +4,7 @@
  * (sem acento, com um erro de digitação, nome parecido) sobre os nomes da empresa. Sempre na empresa da sessão.
  * A busca tolerante nunca escolhe sozinha entre parecidos: devolve todos os empatados e a ferramenta pede para escolher.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { falaNoNome, melhores, nomesCitados, normalizarFala, semAcento } from "@/lib/ia/entender";
 
@@ -29,7 +30,7 @@ export function rotulosDosClientes(l: ClienteAchado[]): string[] {
   });
 }
 
-export async function acharClientesIA(dito: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean; /** Traz também os parecidos quando um é igual (aviso de cadastro repetido) */ todos?: boolean } = {}): Promise<ClienteAchado[]> {
+export async function acharClientesIA(dito: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean; /** Os que a pessoa pode ver (clientesVisiveis) */ visiveis?: Prisma.ClienteWhereInput; /** Traz também os parecidos quando um é igual (aviso de cadastro repetido) */ todos?: boolean } = {}): Promise<ClienteAchado[]> {
   // o tipo entre parênteses é do rótulo da opção ("Bom Preço (Cliente)"), não do nome
   const termo = dito.replace(/ \((?:Cliente|Fornecedor)[^)]*\)$/, "");
   // A opção escolhida ("Padaria São João · Campinas"): o cadastro daquele rótulo
@@ -39,7 +40,7 @@ export async function acharClientesIA(dito: string, empresaId: string, o: { take
     if (i >= 0) return [mesmos[i]];
   }
   const take = o.take ?? 6;
-  const base = { empresaId, ...(o.ativos && { ativo: true }), ...(o.soClientes && { perfilCliente: true }) };
+  const base = { ...o.visiveis, empresaId, ...(o.ativos && { ativo: true }), ...(o.soClientes && { perfilCliente: true }) };
   const digitos = termo.replace(/\D/g, "");
   const select = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, cidade: true } as const;
   const diretos = await prisma.cliente.findMany({
@@ -87,9 +88,9 @@ export interface NomeRepetido { encontrado: false; escolher: "cliente" | "técni
  * Antes de qualquer consulta que recebe um nome: mais de um cadastro vira pergunta com as opções, nunca a soma dos
  * dois. Um só (ou nenhum): null, e a ferramenta segue.
  */
-export async function nomeRepetido(entrada: Record<string, unknown>, empresaId: string): Promise<NomeRepetido | null> {
+export async function nomeRepetido(entrada: Record<string, unknown>, empresaId: string, visiveis: Prisma.ClienteWhereInput = {}): Promise<NomeRepetido | null> {
   if (typeof entrada.cliente === "string" && entrada.cliente.trim()) {
-    const l = await acharClientesIA(entrada.cliente, empresaId);
+    const l = await acharClientesIA(entrada.cliente, empresaId, { visiveis });
     if (l.length > 1) {
       return { encontrado: false, escolher: "cliente", opcoes: rotulosDosClientes(l), mensagem: "Há mais de um cliente com esse nome. Pergunte qual." };
     }

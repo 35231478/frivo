@@ -45,6 +45,7 @@ describe.skipIf(!URL_PG)("Frivo IA não inventa (PostgreSQL real)", () => {
       { id: "r4", empresaId: "e1", nome: "Oficina Central", cpfCnpj: "13000000000404" },
       { id: "r5", empresaId: "e1", nome: "Hotel Mar", cidade: "Santos" },
       { id: "r6", empresaId: "e1", nome: "Hotel Mar Azul", cidade: "Santos" },
+      { id: "r7", empresaId: "e1", nome: "Farmácia Vida Sul", cidade: "Itu" },
     ] });
     await prisma.unidade.createMany({ data: ["r1", "r2", "r5", "r6"].map((c) => ({ id: `u${c}`, empresaId: "e1", clienteId: c, nome: "Sede" })) });
     await prisma.ordemServico.createMany({ data: ["r1", "r2", "r5", "r6"].map((c, i) => ({ id: `o${c}`, empresaId: "e1", numero: `OS-30${i + 1}`, clienteId: c, unidadeId: `u${c}`, criadoPorId: "u-dono", descricao: "Limpeza do split", status: "ABERTA" })) });
@@ -145,6 +146,15 @@ describe.skipIf(!URL_PG)("Frivo IA não inventa (PostgreSQL real)", () => {
       const { r } = await perguntar("cobra 500 da farmácia vida pela limpeza", [{ ferramenta: "preparar_cobranca", entrada: { cliente: "farmácia vida", descricao: "Limpeza", valor: 500, vencimento: "2026-12-28" } }]);
       expect(r.propostas).toEqual([]);
       expect(r.opcoes?.map((o) => o.rotulo)).toEqual(["Farmácia Vida · Campinas (Cliente)", "Farmácia Vida · Santos (Cliente)"]);
+    });
+
+    it("para o técnico, só os clientes que têm OS: o resto do cadastro não aparece nem como opção", async () => {
+      const nomesDe = async (quem: Persona) => JSON.stringify(await fer.executarFerramenta("listar_os", { cliente: "farmácia" }, ctxDe(quem)));
+      expect(await nomesDe("dono")).toContain("Farmácia Vida Sul");
+      expect(await nomesDe("tecnico")).toContain("Farmácia Vida · Santos");
+      expect(await nomesDe("tecnico")).not.toContain("Farmácia Vida Sul");
+      const { pedidos } = await perguntar("as OS da farmácia vida sul", [], { quem: "tecnico" });
+      expect(JSON.stringify(pedidos[0].messages)).not.toContain("Farmácia Vida Sul");
     });
 
     it("nunca oferece o cliente de outra empresa", async () => {

@@ -11,7 +11,7 @@
 import { prisma } from "@/lib/prisma";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { melhores, nomesCitados, normalizarFala, numeroOsDaFala, periodoDaFala, type PeriodoFala } from "@/lib/ia/entender";
-import { ehTecnico, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
+import { clientesVisiveis, ehTecnico, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
 
 const MAX_NOMES = 5000;
 
@@ -50,7 +50,7 @@ export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promi
   const verClientes = podeCtx(ctx, "clientes", "visualizar") || podeCtx(ctx, "ordens", "visualizar");
   const [clientes, tecnicos, eu] = await Promise.all([
     verClientes
-      ? prisma.cliente.findMany({ where: { empresaId: ctx.empresaId }, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select: { nome: true, nomeFantasia: true } })
+      ? prisma.cliente.findMany({ where: { ...clientesVisiveis(ctx), empresaId: ctx.empresaId }, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select: { nome: true, nomeFantasia: true } })
       : [],
     prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, take: MAX_NOMES, select: { nome: true } }),
     ehTecnico(ctx)
