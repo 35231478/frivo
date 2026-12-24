@@ -20,7 +20,7 @@ import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
-import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia, type ParcelaDaLinha } from "@/lib/financeiro/competencia";
 import { noPeriodo } from "@/lib/financeiro/movimentos";
 import { mudancasDaEmpresa } from "@/lib/financeiro/renegociacao-competencia-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
@@ -142,6 +142,16 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     folhaOculta(empresaId, opts.semFolha, db),
   ]);
 
+  // As parcelas que valem de cada lançamento parcelado: o Excluir da linha "3x" cancela todas, não só a primeira
+  const lancamentos = pagar.filter((d) => d.lancamentoId === d.id && (d.parcelaTotal ?? 0) > 1).map((d) => d.id);
+  const parcelasDe = new Map<string, ParcelaDaLinha[]>();
+  if (lancamentos.length) {
+    const vivas = await db.contaPagar.findMany({
+      where: { empresaId, lancamentoId: { in: lancamentos }, status: { not: "CANCELADO" } }, orderBy: { parcelaNumero: "asc" }, select: { id: true, numero: true, lancamentoId: true },
+    });
+    for (const { lancamentoId, ...x } of vivas) parcelasDe.set(lancamentoId!, [...(parcelasDe.get(lancamentoId!) ?? []), x]);
+  }
+
   const filtros = filtrosCompetenciaDaUrl(sp);
   const ordem = lerOrdem(um(sp.ordenar));
   const dir = um(sp.dir) === "desc" ? "desc" : "asc";
@@ -157,7 +167,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     mudancas,
     // O pagamento com juros ou desconto muda o total da conta: a competência fica com o valor do lançamento
     despesas: pagar.map(({ pagamentos, ...d }) => ({
-      ...d, rateio: classificacaoDoRateio(rateiosPagar.get(d.id) ?? []), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
+      ...d, parcelas: parcelasDe.get(d.id), rateio: classificacaoDoRateio(rateiosPagar.get(d.id) ?? []), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
       valorLancamento: parcelasPagar.has(d.id) ? somaCentavos(parcelasPagar.get(d.id)!.map(valorDoLancamentoPagar)) : null,
     })),
     encargos: encargos.itens,

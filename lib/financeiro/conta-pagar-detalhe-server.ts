@@ -104,11 +104,16 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
   });
   if (!c) return null;
 
+  // As irmãs da parcela: as do lançamento ou as da mesma compra (nota ou recebimento), que não têm lançamento próprio
+  const ondeIrmas = c.lancamentoId ? { lancamentoId: c.lancamentoId }
+    : (c.parcelaTotal ?? 0) > 1 && c.notaCompraId ? { notaCompraId: c.notaCompraId }
+    : (c.parcelaTotal ?? 0) > 1 && c.recebimentoCompraId ? { recebimentoCompraId: c.recebimentoCompraId } : null;
+
   const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo] = await Promise.all([
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
-    c.lancamentoId
+    ondeIrmas
       ? prisma.contaPagar.findMany({
-          where: { empresaId, lancamentoId: c.lancamentoId }, orderBy: [{ parcelaNumero: "asc" }, { dataVencimento: "asc" }],
+          where: { empresaId, ...ondeIrmas }, orderBy: [{ parcelaNumero: "asc" }, { dataVencimento: "asc" }],
           select: { id: true, numero: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true, parcelaNumero: true, parcelaTotal: true, agendadoEm: true },
         })
       : Promise.resolve([]),

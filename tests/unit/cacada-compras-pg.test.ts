@@ -215,4 +215,20 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     s = (await sugestoesDoEstoque("e1")).find((x) => x.produtoId === "pGas")!;
     expect(s.vezes).toBe(2);
   });
+
+  it("a compra em três parcelas é uma linha só na Competência, com 3x e a soma no centavo, e o detalhe da parcela mostra as irmãs", async () => {
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { detalheContaPagar } = await import("@/lib/financeiro/conta-pagar-detalhe-server");
+    const antes = await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) });
+    const r = await chamar("pedidos-compra", "POST", compra({ frete: 0, codigoReferencia: "3X", parcelas: [[30, 33.33], [60, 33.33], [90, 33.34]].map(([d, valor]) => ({ vencimento: diaMais(d), valor })),
+      itens: [{ produtoId: "pGas", descricao: "Gás R410A", quantidade: 1, unidade: "kg", valorEstimado: 100 }] }));
+    expect(r.status).toBe(201);
+    const contas = await prisma.contaPagar.findMany({ where: { recebimentoCompra: { pedidoId: r.json.id } }, orderBy: { parcelaNumero: "asc" }, select: { id: true, numero: true } });
+    expect(contas).toHaveLength(3);
+    const c = await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) });
+    expect(c.todas).toHaveLength(antes.todas.length + 1);
+    expect(c.todas.find((l) => l.contaId === contas[0].id)).toMatchObject({ valor: 100, condicao: "3x", origem: "COMPRA", numero: contas[0].numero, parcelas: contas });
+    const d = await detalheContaPagar("e1", contas[1].id, { permissoes: null, role: "ADMIN" } as never);
+    expect(d!.parcelas.map((x) => [x.id, x.valorTotal])).toEqual([[contas[0].id, 33.33], [contas[1].id, 33.33], [contas[2].id, 33.34]]);
+  });
 });
