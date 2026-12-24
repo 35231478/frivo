@@ -112,7 +112,7 @@ function EscolherPlanilha({ familia, atual, onEscolher }: { familia: EntidadeImp
           </button>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. Cada planilha se liga ao cliente pelo CNPJ/CPF.</p>
+      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. Cada planilha se liga ao cliente pelo CNPJ/CPF ou pelo nome.</p>
     </section>
   );
 }

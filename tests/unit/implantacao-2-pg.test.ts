@@ -126,16 +126,15 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
       [CNPJ_A, "Filial Norte", "split", "LG", "S4", "12000", "", "", "", "LGX-0003", "", ""], // 7: unidade que não existe
       [CNPJ_A, "", "split", "LG", "S4", "60", "", "", "", "LGX-0004", "", ""], // 8: capacidade sem unidade
       [CNPJ_A, "", "Tipo antigo", "LG", "S4", "", "", "", "", "LGX-0005", "", ""], // 9: tipo inativo
-      [CNPJ_A, "", "split", "", "", "", "", "", "", "LGX-0006", "", ""], // 10: sem marca/modelo
+      [CNPJ_A, "", "split", "", "", "", "", "", "", "LGX-0006", "", ""], // 10: sem marca/modelo, entra e avisa
       ["52998224725", "", "split", "LG", "S4", "", "", "", "", "LGX-0007", "", ""], // 11: cliente que não existe
     ]));
     expect(r.status).toBe(200);
-    expect(r.json).toMatchObject({ criados: 5, atualizados: 0, comErro: 5 });
+    expect(r.json).toMatchObject({ criados: 6, atualizados: 0, comErro: 4 });
     const erro = (n: number) => r.json.erros.find((e: any) => e.linha === n).erros.join(" ");
     expect(erro(7)).toMatch(/unidade: “Filial Norte” não existe neste cliente\. Importe a planilha de unidades antes/);
     expect(erro(8)).toMatch(/capacidade: “60” sem unidade — escreva BTU ou TR/);
     expect(erro(9)).toMatch(/tipo “Tipo antigo” não existe/);
-    expect(erro(10)).toMatch(/marca: obrigatória\..*modelo: obrigatório\./);
     expect(erro(11)).toMatch(/nenhum cliente com o CPF/);
 
     const por = async (serie: string | null, pat?: string) => prisma.equipamento.findFirst({ where: { empresaId: "e1", ...(serie ? { numeroSerie: serie } : { patrimonio: pat }) } });

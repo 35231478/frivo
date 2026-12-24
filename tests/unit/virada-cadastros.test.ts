@@ -103,7 +103,7 @@ describe("produtos, serviços, estoque e equipamentos", () => {
     const a = analisar([cab, [CNPJ, "Unidade Norte", "Alfa", "X1", "Recepção", "S1"], [CNPJ, "Unidade Sul", "Alfa", "X1", "Copa", "S2"], [CNPJ, null, null, "X1", "Copa", "S3"]], IMPORTACOES.equipamentos, c);
     expect(a.linhas[0].dados).toMatchObject({ unidadeId: "u1", localizacao: "Recepção" });
     expect(a.linhas[1].erros[0]).toContain("“Unidade Sul” não existe neste cliente");
-    expect(a.linhas[2].erros).toEqual(["marca: obrigatória. Sem a informação, escreva “Não informada”."]);
+    expect([a.linhas[2].erros, a.linhas[2].avisos]).toEqual([[], expect.arrayContaining(["Sem marca: completar na visita."])]);
   });
 });
 
