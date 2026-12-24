@@ -21,7 +21,7 @@ import { identificarTipo } from "@/lib/anexos";
 import { montarZip, type ArquivoZip } from "@/lib/zip";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 import {
-  ESCOLARIDADES, ESTADOS_CIVIS, PARENTESCOS, TIPOS_CONTA, documentosDaEmpresa, formatarPis,
+  DOCUMENTOS_PADRAO, ESCOLARIDADES, ESTADOS_CIVIS, PARENTESCOS, TIPOS_CONTA, documentosDaEmpresa, formatarPis,
   normalizarForm, type FormAdmissao,
 } from "@/lib/admissao/admissao";
 import { SELECT_EMPRESA_TIMBRE, nomeECnpj } from "@/lib/pdf/timbre";
@@ -29,7 +29,7 @@ import {
   VAZIO, gerarContratoPdf, gerarFichaPdf, ou, type DadosFicha, type DependenteFicha, type LinhaFicha,
 } from "@/lib/admissao/admissao-pdf";
 // A regra de quando a entrega existe mora no módulo puro: a tela lê a MESMA coisa.
-import { TIPO_CONTRATO_ASSINADO, temEntrega } from "@/lib/admissao/admissao-entrega-regras";
+import { ENVIADO_PELO_LINK, TIPO_CONTRATO_ASSINADO, temEntrega } from "@/lib/admissao/admissao-entrega-regras";
 
 export { SITUACOES_COM_ENTREGA, TIPO_CONTRATO_ASSINADO, temEntrega } from "@/lib/admissao/admissao-entrega-regras";
 
@@ -289,10 +289,11 @@ export async function pacoteDaAdmissao(
   const a = await exigirPronta(admissaoId, empresaId);
   const cfg = await prisma.admissaoConfig.findUnique({ where: { empresaId }, select: { documentos: true } });
   const pedidos = documentosDaEmpresa(cfg?.documentos);
-  const porId = new Map(pedidos.map((d) => [d.id, d.rotulo]));
+  // O documento que o colaborador já mandou entra no pacote mesmo que a empresa tenha deixado de pedi-lo depois
+  const porId = new Map([...DOCUMENTOS_PADRAO, ...pedidos].map((d) => [d.id, d.rotulo]));
 
   const linhas = await prisma.colaboradorDocumento.findMany({
-    where: { colaboradorId: a.colaborador.id, excluidoEm: null, tipo: { in: pedidos.map((d) => d.id) } },
+    where: { colaboradorId: a.colaborador.id, excluidoEm: null, OR: [{ tipo: { in: pedidos.map((d) => d.id) } }, ENVIADO_PELO_LINK] },
     orderBy: { criadoEm: "asc" },
     select: { tipo: true, nome: true, arquivoUrl: true, criadoEm: true },
   });

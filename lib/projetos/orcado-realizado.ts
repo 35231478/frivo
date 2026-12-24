@@ -42,6 +42,8 @@ export interface LinhaOrcadoRealizado {
   /** realizado ÷ orçado, em %, 1 casa (null sem orçado) */
   consumido: number | null;
 }
+/** O material usado em campo que não saiu do estoque: quantos produtos e em quais OS */
+export interface MaterialSemBaixa { produtos: number; os: { osId: string; numero: string }[] }
 export interface OrcadoRealizado {
   capitulos: LinhaOrcadoRealizado[];
   grupos: { grupo: GrupoCusto; rotulo: string; orcado: number; realizado: number; comprometido: number; projetado: number; acima: boolean }[];
@@ -139,7 +141,8 @@ export function orcadoRealizado(
   return {
     capitulos: lista, grupos, total, receita: rec, receitaAteAgora: ate,
     margemPrevista: rec === null ? null : pct(rec - total.orcado, rec),
-    margemReal: ate === null || ate <= 0 ? null : pct(ate - total.realizado, ate),
+    // Sem nenhum custo lançado não há margem a mostrar (seria sempre 100%)
+    margemReal: ate === null || ate <= 0 || total.realizado === 0 ? null : pct(ate - total.realizado, ate),
     margemProjetada: rec === null ? null : pct(rec - total.projetado, rec),
     acima: lista.filter((l) => l.acima).map((l) => ({ chave: l.chave, nome: l.nome, orcado: l.orcado, realizado: l.realizado, excesso: r2(l.realizado - l.orcado) })),
   };

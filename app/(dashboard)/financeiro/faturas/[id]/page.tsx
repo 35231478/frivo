@@ -6,6 +6,7 @@ import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
+import { situacaoEmissaoDaEmpresa } from "@/lib/nfse/situacao-emissao-server";
 import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } from "@/components/medicao/medicao-documento";
 import { desfazerDaFatura } from "@/lib/faturamento/desfazer-passo-server";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
@@ -83,6 +84,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const emiteNota = pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal"));
 
   if (!medicao || !empresa) notFound();
+  // Empresa que ainda não configurou a NFS-e: a emissão não abre sozinha depois do Faturar (só mostraria o que falta)
+  const pendenciaEmissao = emiteNota ? (await situacaoEmissaoDaEmpresa(empresaId)).pendencias.find((p) => p.id === "emissao-nfse" && p.estado === "DESCONFIGURADO") : null;
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
 
@@ -130,7 +133,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const emiteBoleto = bancoBoletoLigado && pode(u.permissoes, "financeiro", "contasReceber", u.role);
   const comBoleto = cobrancasComBoleto(cobrancas);
   const proximo = proximoPasso({
-    status: medicao.status, emiteNota, emiteBoleto, comBoleto,
+    status: medicao.status, emiteNota, emiteBoleto, comBoleto, semEmissao: !!pendenciaEmissao,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
   });
   // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
@@ -182,7 +185,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
-      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
+      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : medicao.status === "CANCELADA" ? 0 : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
@@ -209,11 +212,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
       <div className="card-padded" id="nfse">
-        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario motivoTravado={motivoNaoEmitirNota(medicao)} />
+        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />
       </div>
 
-      {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}
-      <div className="card-padded py-3">
+      {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção. Na cancelada não há líquido a receber */}
+      {medicao.status !== "CANCELADA" && <div className="card-padded py-3">
         <ResumoRetencoes
           medicaoId={medicao.id}
           base={baseRetencoes(medicao)}
@@ -230,7 +233,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           podeEditar={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)}
           bloqueio={bloqueioRetencoes}
         />
-      </div>
+      </div>}
 
       <div className="card-padded">
         <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />

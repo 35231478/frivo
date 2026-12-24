@@ -129,12 +129,16 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
     const pedidos = corpo.itens.filter((i) => i.quantidade > 0);
     if (!pedidos.length) throw new ErroRecebimento(400, "Informe a quantidade recebida de ao menos um item.");
     if (new Set(pedidos.map((i) => i.pedidoItemId)).size !== pedidos.length) throw new ErroRecebimento(400, "Item repetido no recebimento.");
+    const veioAMais = new Map<string, { recebido: number; pedida: number }>();
     for (const i of pedidos) {
       const it = doPedido.get(i.pedidoItemId);
       if (!it) throw new ErroRecebimento(400, "Item não pertence a este pedido.");
       if (!it.produtoId && !servico) throw new ErroRecebimento(400, `${it.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`);
       const falta = quatro(Number(it.quantidade) - recebidoDoItem(it));
-      if (i.quantidade > falta + 1e-6) throw new ErroRecebimento(400, `${it.descricao}: falta receber ${qtd(Math.max(0, falta))} ${it.unidade}; informado ${qtd(i.quantidade)}.`);
+      // Veio a mais: entra o que chegou e o pedido sobe junto, desde que a tela tenha mostrado essa sobra a quem recebeu.
+      // Sem isso (outra pessoa recebeu no meio tempo) continua recusado
+      if (i.quantidade > falta + 1e-6 && falta > 0 && quatro(i.quantidade - falta) <= (i.aMais ?? 0) + 1e-6) veioAMais.set(it.id, { recebido: quatro(recebidoDoItem(it) + i.quantidade), pedida: Number(it.quantidade) });
+      else if (i.quantidade > falta + 1e-6) throw new ErroRecebimento(400, `${it.descricao}: falta receber ${qtd(Math.max(0, falta))} ${it.unidade}; informado ${qtd(i.quantidade)}.`);
     }
 
     // O mesmo recebimento chegando de novo (clique duplo, duas pessoas): diz quem registrou, e a tela pergunta
@@ -175,6 +179,8 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       },
       select: { id: true },
     });
+
+    for (const [id, q] of veioAMais) await tx.pedidoCompraItem.update({ where: { id }, data: { quantidade: q.recebido } });
 
     // 1) Entrada no estoque (a unidade do item do pedido é a do produto), pelo custo com o rateio
     const avisos: string[] = [];
@@ -225,7 +231,8 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
 
     // 3) Situação do pedido e histórico
     const status = await recalcularStatus(tx, pedido.id);
-    const itensTexto = pedidos.map((i) => `${doPedido.get(i.pedidoItemId)!.descricao}: ${qtd(i.quantidade)} ${doPedido.get(i.pedidoItemId)!.unidade}`).join("; ");
+    const itensTexto = pedidos.map((i) => `${doPedido.get(i.pedidoItemId)!.descricao}: ${qtd(i.quantidade)} ${doPedido.get(i.pedidoItemId)!.unidade}`
+      + (veioAMais.has(i.pedidoItemId) ? ` (veio a mais: o pedido passou de ${qtd(veioAMais.get(i.pedidoItemId)!.pedida)} para ${qtd(veioAMais.get(i.pedidoItemId)!.recebido)})` : "")).join("; ");
     await registrarEventoPedido({
       empresaId, pedidoId, tipo: "RECEBIDO_SEM_NF", usuarioId,
       detalhe: `${itensTexto} · total ${formatarMoeda(rateio.valorTotal)}${contas.length ? ` em ${contas.length} ${contas.length === 1 ? "parcela" : "parcelas"}` : ""}`.slice(0, 1000),

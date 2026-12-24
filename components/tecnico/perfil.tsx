@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { sair } from "@/lib/sair";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Building2, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -302,6 +302,11 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
           </dl>
         )}
       </section>
+
+      {/* Quem também trabalha no escritório volta por aqui, sem sair da conta */}
+      {usuario.escritorio && (
+        <div className={CARTAO}><LinhaApp Icone={Building2} rotulo="Ir para o escritório" href="/dashboard" data-linha-perfil="escritorio" /></div>
+      )}
 
       {/* O resto, recolhido: as mesmas linhas, com as mesmas regras de quando cada uma aparece. Abre sozinho quando uma
           delas pede atenção (primeiro acesso por terminar, localização bloqueada) */}

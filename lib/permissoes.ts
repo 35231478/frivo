@@ -523,13 +523,33 @@ function configuracoesSeGuarda(pathname: string): boolean {
 }
 
 /**
+ * Quem VÊ fornecedores: as mesmas permissões de "listar" do cadastro de fornecedores (lib/cadastros/registro.ts;
+ * teste em cadastro-unico.test.ts). A tela única não abre fornecedor para quem não o via antes.
+ */
+export const VER_FORNECEDORES: readonly [string, Acao][] = [
+  ["financeiro", "visualizar"], ["configuracoes", "visualizar"], ["compras", "visualizar"], ["ordens", "editar"], ["orcamentos", "editar"],
+];
+
+/**
+ * A tela única Clientes e fornecedores (22/12) se guarda sozinha: quem vê só fornecedores (o contador, o financeiro sem
+ * Clientes) entra pelo mesmo endereço e a página mostra só esse lado. Sem isto, o menu Fornecedores e o endereço antigo
+ * terminavam em "sem permissão". Vale para a lista, o Novo cadastro e o cadastro só de fornecedor; a ficha do cliente
+ * (/clientes/<id>) continua pedindo Clientes.
+ */
+function fornecedoresSeGuarda(pathname: string, permissoes: Permissoes | null | undefined, role?: string): boolean {
+  const segs = pathname.split("/").filter(Boolean);
+  if (segs[0] !== "clientes" || !(segs.length === 1 || (segs.length === 2 && segs[1] === "novo") || (segs.length === 3 && segs[1] === "fornecedor"))) return false;
+  return VER_FORNECEDORES.some(([m, a]) => pode(permissoes, m, a, role));
+}
+
+/**
  * O PORTÃO do middleware: a rota pede para entrar num módulo e o perfil não pode (`podeEntrarNoModulo`)? Então barra
  * (o middleware manda para /sem-permissao). Função pura para a regra ser a mesma no middleware e
  * nos testes — e para ficar claro o que o portão NÃO decide: as rotas em que `moduloDaRota` devolve
  * null passam por aqui e são conferidas pela própria página.
  */
 export function portaoBarra(pathname: string, permissoes: Permissoes | null | undefined, role?: string): boolean {
-  if (configuracoesSeGuarda(pathname)) return false;
+  if (configuracoesSeGuarda(pathname) || fornecedoresSeGuarda(pathname, permissoes, role)) return false;
   const modulo = moduloDaRota(pathname);
   return !!modulo && pathname !== "/sem-permissao" && !podeEntrarNoModulo(permissoes, modulo, role);
 }

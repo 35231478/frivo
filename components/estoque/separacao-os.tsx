@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Check, PackageOpen, Undo2 } from "lucide-react";
@@ -43,6 +44,7 @@ const COLUNAS_SEPARACAO: ColunaPro[] = [
 ];
 
 export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
+  const router = useRouter();
   const [dados, setDados] = useState<SeparacaoDaOs>(inicial);
   const { os, materiais, resumo } = dados;
   const podeVerOs = usePermissoes().pode("ordens", "visualizar");
@@ -65,6 +67,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação. Tente de novo."); return false; }
       setDados(d.separacao);
+      router.refresh();
       setAgora(Object.fromEntries((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.falta > 0).map((m) => [m.id, texto(m.falta)])));
       if (d.avisos?.length) toast(`${rotulo}. ${d.avisos.join(" ")}`, "info");
       else toast(rotulo);

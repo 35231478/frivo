@@ -224,7 +224,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
   const vc = versao === "cliente" ? versaoCliente(entrada) : null;
   const grupoServicos: GrupoDoc = vc
-    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, total: vc.totalServicos }
+    ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos }
     : { itens: orcamento.servicos.map((s) => ({ quantidade: n(s.quantidade), valorUnitario: n(s.valorUnitario), valorTotal: n(s.valorTotal) })), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
@@ -593,6 +593,8 @@ export interface GrupoDoc {
   itens: { quantidade: number; valorUnitario: number; valorTotal: number }[];
   subtotal: number;
   desconto: number;
+  /** O centavo que nenhuma linha pôde levar (lib/orcamentos/calculo › versaoCliente) */
+  arredondamento?: number;
   total: number;
   /** Só na versão interna: o ISS em linha própria */
   issAliquota?: number;
@@ -620,7 +622,8 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
   regraMateriais?: string | null;
 }) {
   const comIss = (grupo.valorIss ?? 0) > 0;
-  const mostrarTotal = grupo.desconto > 0 || comIss;
+  const arredondamento = grupo.arredondamento ?? 0;
+  const mostrarTotal = grupo.desconto > 0 || comIss || arredondamento !== 0;
   const qtds = quantidadesAlinhadas(itens.map((it) => n(it.quantidade)));
   // O estilo de planilha da casa (lib/planilha.ts), com o ajuste de impressão
   const th = DOC.th;
@@ -635,6 +638,12 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
         <div className="flex justify-between gap-3 px-2 py-0.5">
           <dt className="text-ink-muted">Desconto {rotulo}</dt>
           <dd className="text-atrasado tabular-nums">− {formatarMoeda(grupo.desconto)}</dd>
+        </div>
+      )}
+      {arredondamento !== 0 && (
+        <div className="flex justify-between gap-3 px-2 py-0.5" data-arredondamento>
+          <dt className="text-ink-muted">Arredondamento</dt>
+          <dd className="text-ink-muted tabular-nums">{arredondamento < 0 ? "−" : "+"} {formatarMoeda(Math.abs(arredondamento))}</dd>
         </div>
       )}
       {comIss && (
