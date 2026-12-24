@@ -54,6 +54,14 @@ describe("as opções e os lugares existem de verdade", () => {
     expect(semLugar).toEqual(["encerrar-conta", "exportar-dados", "frivo-ia", "implantacao", "importar-dados"]);
     for (const l of Object.values(ONDE_VALE).flat()) if (l.href) expect(existsSync(path.join(raiz, "app/(dashboard)", l.href, "page.tsx")), l.href).toBe(true);
   });
+  it("a lista inclui as telas que mudam de fato", () => {
+    const tem = (id: string, ...rotulos: string[]) => expect(ONDE_VALE[id].map((l) => l.rotulo), id).toEqual(expect.arrayContaining(rotulos));
+    tem("horario-comercial", "Agenda", "Contratos");
+    tem("numeracao", "Contas a receber", "Contas a pagar", "Obras", "Compras");
+    tem("marcadores", "Ordens de serviço", "Orçamentos", "Clientes");
+    tem("tabelas-preco", "Contratos");
+    tem("regua-cobranca", "WhatsApp ao cliente");
+  });
   it("todo interruptor explica o efeito antes de ligar (na ⓘ ou na linha de baixo)", () => {
     const sem: string[] = [];
     for (const arq of ["forms/configuracoes-client", "config/qr-config-client", "config/portal-config-client", "config/ocorrencias-client", "config/orcamento-padroes-client", "config/regua-cobranca-config",
