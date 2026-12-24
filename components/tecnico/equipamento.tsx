@@ -26,7 +26,7 @@ import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/
 import {
   MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, caixasDeTexto, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
-import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, ServicoNoEquipamento, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
@@ -567,6 +567,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <Dica rotulo="Progresso" texto={`${progresso.prontos} de ${progresso.total}. ${regraAgora ? DICA_PROGRESSO_COM_FOTOS : DICA_PROGRESSO_EQUIPAMENTO}`} lado="direita" className="[&_button]:text-white/70" />
           </div>
         </section>
+        {/* A OS de um equipamento abre direto aqui: o serviço e o problema relatado à vista */}
+        {r && <ServicoNoEquipamento r={r} x={x} />}
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
