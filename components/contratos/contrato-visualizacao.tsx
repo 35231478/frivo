@@ -100,6 +100,8 @@ export interface ContratoVisualizacaoProps {
   contrato: ContratoParaVer;
   /** D1: a categoria padrão de mensalidade de contrato da empresa (null = não definida): a linha diz qual vale */
   categoriaPadrao?: { nome: string } | null;
+  /** A licitação de onde o contrato nasceu. null = nenhuma, ou a pessoa não vê licitações */
+  licitacao?: { id: string; numero: string; ataNumero: string | null } | null;
   /** Contratos › editar: o botão "Editar" e o menu de status */
   podeEditar: boolean;
   /** Contratos › excluir: a opção "Cancelado" no menu de status */
@@ -269,7 +271,7 @@ function Parte({ id, children }: { id: string; children: ReactNode }) {
   return <div className="space-y-8" data-secao={id}>{children}</div>;
 }
 
-function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, vencimentos }: ContratoVisualizacaoProps) {
+function InformacoesDaVenda({ contrato: c, licitacao, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, vencimentos }: ContratoVisualizacaoProps) {
   const vig = vigencia(c, diasAviso);
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const cliente = veClientes ? <Link href={`/clientes/${c.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{nomeCliente}</Link> : nomeCliente;
@@ -288,7 +290,9 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Vendedor responsável", vendedor],
       ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode> : null],
+      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode>
+        : licitacao ? <LinkSePode key="lic" href={`/licitacoes/${licitacao.id}?aba=execucao`} className="text-acento hover:underline" data-origem-licitacao>Licitação {licitacao.numero}</LinkSePode> : null],
+      ["Ata de registro de preços", licitacao?.ataNumero ?? null],
       ["Cadastrado em", formatarData(c.criadoEm)],
       ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />

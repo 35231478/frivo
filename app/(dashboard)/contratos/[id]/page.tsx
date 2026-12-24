@@ -9,6 +9,7 @@ import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
 import { textoEndereco } from "@/lib/contratos/local-padrao";
+import { licitacaoDoContrato } from "@/lib/licitacoes/contrato-server";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
@@ -76,7 +77,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const unidadeIds = contrato.unidades.map((x) => x.unidadeId);
   // Item 5: as OS do contrato (Acompanhamento e OS do contrato) só para quem vê OS, com o "Ver só os próprios" dele
   const veOs = p("ordens", "visualizar");
-  const [jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os] = await Promise.all([
+  const [licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os] = await Promise.all([
+    licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
     veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
@@ -151,7 +153,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         materiaisCampo: contrato.materiaisCampo ?? null,
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
-      categoriaPadrao={categoriaPadrao}
+      categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
