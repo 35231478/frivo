@@ -14,7 +14,7 @@ import { digitos, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import { formatarMoeda, LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { formatarNcm, ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
-import { formatarCest } from "@/lib/nfe/fiscal-produto";
+import { formatarCest, normalizarGtin } from "@/lib/nfe/fiscal-produto";
 import {
   chaveNome, mesmoValor, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
@@ -74,7 +74,39 @@ export const REQUISITO_FAMILIA: Partial<Record<EntidadeImportacao, Requisito>> =
 
 /* ───────── Peças ───────── */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NOMES_UF: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
+  MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+const OPCOES_UF: OpcaoRef[] = UFS.map((u) => ({ valor: u, rotulo: u, aceitos: [NOMES_UF[u]] }));
+/** O CEP no formato do cadastro. A célula numérica do Excel perde o zero da frente, que só existe em São Paulo (01000 a 09999) */
+function lerCep(v: Celula, uf: string | undefined, erros: string[]): string | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  const d = /^\d{7}$/.test(t) && (!uf || uf === "SP") ? `0${t}` : digitos(t);
+  if (d.length !== 8) { erros.push(`cep: “${t}” precisa ter 8 dígitos.`); return undefined; }
+  return d.replace(/(\d{5})(\d{3})/, "$1-$2");
+}
+/** Um e-mail por cadastro: a célula com dois ou mais ("a@x.com; b@x.com") fica com o primeiro, e os outros voltam à parte */
+function lerEmails(v: Celula, erros: string[]): { email?: string; outros: string[] } {
+  const t = texto(v);
+  if (!t) return { outros: [] };
+  const [email, ...outros] = t.split(/[;,\s]+|\/(?=\S+@)/).filter(Boolean);
+  if (!email || ![email, ...outros].every((e) => EMAIL.test(e))) { erros.push(`email: “${t}” não é um e-mail válido.`); return { outros: [] }; }
+  return { email, outros };
+}
+/** Os outros e-mails da célula: nas observações do cadastro novo (o que já existe não muda) e no aviso da linha */
+function guardarOutrosEmails(outros: string[], existe: boolean, observacoes: string | undefined, avisos: string[]): string | undefined {
+  if (!outros.length) return observacoes;
+  avisos.push(`email: fica o primeiro. ${existe ? "Fora do cadastro" : "Nas observações"}: ${outros.join(", ")}.`);
+  return existe ? observacoes : [observacoes, `Outros e-mails: ${outros.join(", ")}`].filter(Boolean).join("\n");
+}
+/** A coluna "Situação" do sistema anterior: o inativo entra ativo, e a linha avisa */
+const COLUNA_SITUACAO: ColunaImportacao = { chave: "situacao", titulo: "situacao", exemplo: "", apelidos: ["status"], ajuda: "Situação no sistema anterior" };
+const AVISO_INATIVO = "Inativo no sistema anterior: entra ativo. Inative no cadastro ou retire a linha.";
+const inativoNaOrigem = (v: Record<string, Celula>) => /^(inativ[oa]|desativad[oa]|bloquead[oa])$/.test(chaveNome(texto(v.situacao) ?? ""));
 const opcoesDeLabels = (m: Record<string, string>): OpcaoRef[] => Object.entries(m).map(([valor, rotulo]) => ({ valor, rotulo }));
 /** Apelidos de unidade que as pessoas digitam */
 const APELIDOS_UNIDADE: Record<string, string[]> = {
@@ -218,8 +250,8 @@ const clientes: DefImportacao = {
     { chave: "tipo_pessoa", titulo: "tipo_pessoa", ajuda: "Vazio = pelo documento (CPF = física, CNPJ = jurídica)", exemplo: "Jurídica", opcoes: ["Física", "Jurídica"], apelidos: ["tipo", "pessoa", "tipo_de_pessoa", "pessoa_fisica_juridica"] },
     { chave: "inscricao_estadual", titulo: "inscricao_estadual", ajuda: "Inscrição estadual", exemplo: "", apelidos: ["ie"] },
     { chave: "email", titulo: "email", ajuda: "E-mail principal", exemplo: "financeiro@santaclara.com.br", apelidos: ["e_mail"] },
-    { chave: "telefone", titulo: "telefone", ajuda: "Telefone fixo", exemplo: "(31) 3333-4444", apelidos: ["fone"] },
-    { chave: "celular", titulo: "celular", ajuda: "Celular / WhatsApp", exemplo: "(31) 99999-0000", apelidos: ["whatsapp"] },
+    { chave: "telefone", titulo: "telefone", ajuda: "Telefone fixo", exemplo: "(31) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1"] },
+    { chave: "celular", titulo: "celular", ajuda: "Celular / WhatsApp", exemplo: "(31) 99999-0000", apelidos: ["whatsapp", "telefone_celular", "celular_1", "telefone_2"] },
     { chave: "contato", titulo: "contato", ajuda: "Pessoa de contato", exemplo: "Maria (compras)", apelidos: ["responsavel"] },
     { chave: "cep", titulo: "cep", ajuda: "CEP (8 dígitos)", exemplo: "30140-000" },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "Av. Afonso Pena", apelidos: ["logradouro", "rua"] },
@@ -234,7 +266,8 @@ const clientes: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
-  colunasLidas: [COLUNA_PERFIL("cliente")],
+  colunasLidas: [COLUNA_PERFIL("cliente"), COLUNA_SITUACAO],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("cliente")],
   msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
   exportar: (c, refs) => ({
@@ -273,11 +306,9 @@ const clientes: DefImportacao = {
     const tipo = tipoEhPerfil ? {} as { valor?: string; erro?: string } : opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }], "tipo_pessoa");
     if (tipo.erro) erros.push(tipo.erro);
     if (!tipoEhPerfil && tipo.valor && tipoDoc && tipo.valor !== tipoDoc) erros.push(`tipo_pessoa: “${texto(v.tipo_pessoa)}” não combina com o documento (${tipoDoc === "FISICA" ? "CPF = pessoa física" : "CNPJ = pessoa jurídica"}).`);
-    const email = texto(v.email);
-    if (email && !EMAIL.test(email)) erros.push(`email: “${email}” não é um e-mail válido.`);
-    const cep = texto(v.cep);
-    if (cep && digitos(cep).length !== 8) erros.push(`cep: “${cep}” precisa ter 8 dígitos.`);
-    const uf = opcao(v.estado, UFS.map((u) => ({ valor: u, rotulo: u })), "estado");
+    const { email, outros } = lerEmails(v.email, erros);
+    const uf = opcao(v.estado, OPCOES_UF, "estado");
+    const cep = lerCep(v.cep, uf.valor, erros);
     const seg = opcao(v.segmento, opcoesDeLabels(LABELS_SEGMENTO), "segmento");
     const ori = opcao(v.origem, opcoesDeLabels(LABELS_ORIGEM), "origem");
     const tab = opcao(v.tabela_preco, ctx.refs.tabela_preco ?? [], "tabela_preco");
@@ -285,20 +316,24 @@ const clientes: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
     // Cliente novo com o nome de um que já está no Frivo com outro documento: o CPF/CNPJ foi corrigido no sistema anterior?
     const homonimo = !id && doc && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.clientesPorNome?.get(chaveNome(rotulo)) : undefined;
+    const chaves = [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(semDoc ? [kNome] : [])];
+    const existe = chaves.some((k) => ctx.existentes.has(k));
     const avisos = homonimo
       ? [`Já existe o cliente “${homonimo.split("|")[0]}” com outro CNPJ/CPF (${homonimo.split("|")[1]}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`]
       : [];
+    const observacoes = guardarOutrosEmails(outros, existe, pLivre(texto(v.observacoes)), avisos);
+    if (!existe && inativoNaOrigem(v)) avisos.push(AVISO_INATIVO);
     return {
-      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(semDoc ? [kNome] : [])],
+      ok: true, rotulo, chaves,
       ...(avisos.length && { avisos }),
       dados: {
         nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
         email: email ? padronizarEmail(email) : undefined, telefone: texto(v.telefone), celular: texto(v.celular), contato: pNome(texto(v.contato)),
-        cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
+        cep,
         endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf.valor, segmento: seg.valor, origem: ori.valor, tabelaPrecoId: tab.valor,
-        observacoes: pLivre(texto(v.observacoes)),
+        observacoes,
       },
     };
   },
@@ -372,6 +407,7 @@ const unidades: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações (acesso, portaria, horário…)", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("unidade", true)],
   conferirPlanilha: umPrincipalPorCliente("a unidade"),
   exportar: (u) => ({
@@ -390,9 +426,8 @@ const unidades: DefImportacao = {
     if (id && clienteId && ctx.mapas?.unidadeDoCliente?.has(id) && ctx.mapas.unidadeDoCliente.get(id) !== clienteId)
       erros.push(`id_sistema “${id}” é de uma unidade de outro cliente. Uma unidade não muda de cliente pela planilha.`);
     const principal = lerPrincipal(v.principal, erros);
-    const cep = texto(v.cep);
-    if (cep && digitos(cep).length !== 8) erros.push(`cep: “${cep}” precisa ter 8 dígitos.`);
-    const uf = opcao(v.estado, UFS.map((u) => ({ valor: u, rotulo: u })), "estado");
+    const uf = opcao(v.estado, OPCOES_UF, "estado");
+    const cep = lerCep(v.cep, uf.valor, erros);
     if (uf.erro) erros.push(uf.erro);
     if (erros.length) return { ok: false, erros, rotulo };
     return {
@@ -400,7 +435,7 @@ const unidades: DefImportacao = {
       chaves: [...(id ? [`id:${id}`] : []), ...(mesmoValor(v.nome, atual?.nome) ? [] : [`un:${clienteId}|${chaveNome(rotulo)}`])],
       dados: {
         clienteId, nome: padronizarEndereco(rotulo), principal,
-        cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
+        cep,
         logradouro: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf.valor, telefone: texto(v.telefone), observacoes: pLivre(texto(v.observacoes)),
       },
@@ -425,6 +460,7 @@ const contatos: DefImportacao = {
     { chave: "principal", titulo: "principal", ajuda: "Sim = contato principal do cliente (só um por cliente). Vazio = não muda.", exemplo: "Sim", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["contato_principal"] },
     COLUNA_ID,
   ],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("contato")],
   conferirPlanilha: juntarConferencias(umPrincipalPorCliente("o contato"), emailRepetidoNaPlanilha),
   exportar: (c) => ({
@@ -463,12 +499,12 @@ const contatos: DefImportacao = {
 /* ───────── Equipamentos: cliente pelo CNPJ/CPF, unidade pelo nome (vazia = a principal) ───────── */
 /** Apelidos que as pessoas (e outros sistemas) usam para os tipos do Frivo */
 export const APELIDOS_TIPO_EQUIPAMENTO: Record<string, string[]> = {
-  AR_CONDICIONADO_SPLIT: ["split", "hi wall", "hi-wall", "hiwall", "split hi wall", "split hi-wall", "parede", "split parede"],
+  AR_CONDICIONADO_SPLIT: ["split", "hi wall", "hi-wall", "hiwall", "split hi wall", "split hi-wall", "parede", "split parede", "split inverter", "hi wall inverter", "split hi wall inverter"],
   AR_CONDICIONADO_JANELA: ["janela", "acj", "ar de janela"],
   AR_CONDICIONADO_CENTRAL: ["central", "ar central"],
   AR_CONDICIONADO_PORTATIL: ["portatil", "portátil"],
-  CASSETE: ["cassete", "cassette", "k7"],
-  PISO_TETO: ["piso teto", "piso-teto", "pisoteto", "piso/teto"],
+  CASSETE: ["cassete", "cassette", "k7", "split cassete", "split cassette", "split k7", "cassete inverter"],
+  PISO_TETO: ["piso teto", "piso-teto", "pisoteto", "piso/teto", "split piso teto", "split piso-teto", "split piso/teto"],
   VRF: ["vrf", "vrv", "vrf/vrv"],
   FANCOIL: ["fancoil", "fan coil", "fan-coil"],
   SELF_CONTAINED: ["self", "self contained", "self-contained"],
@@ -525,7 +561,7 @@ const equipamentos: DefImportacao = {
   avisoPrevia: "Sem nº de série nem patrimônio/TAG, a linha entra com aviso: reimportar a mesma planilha criaria de novo. Os possíveis duplicados (mesmo cliente, unidade, marca, modelo e capacidade) aparecem para revisão.",
   colunas: [
     COLUNA_CLIENTE,
-    { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial"] },
+    { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial", "nome_do_local", "local"] },
     { chave: "tipo", titulo: "tipo", ajuda: "Tipo do equipamento (split, cassete, piso-teto, VRF…). Vazio = Outro, ao criar.", exemplo: "Split Hi-Wall (parede)", apelidos: ["tipo_equipamento", "categoria", "tipo_de_equipamento", "tipo_do_equipamento"] },
     { chave: "marca", titulo: "marca", obrig: true, ajuda: "Marca / fabricante", exemplo: "LG", apelidos: ["fabricante"] },
     { chave: "modelo", titulo: "modelo", obrig: true, ajuda: "Modelo", exemplo: "S4-Q12JA3WF" },
@@ -540,6 +576,7 @@ const equipamentos: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("equipamento")],
   avisarPlanilha(linhas) {
     // Duas linhas SEM chave e iguais: pode ser o mesmo equipamento duas vezes (ou dois iguais na sala)
@@ -571,7 +608,7 @@ const equipamentos: DefImportacao = {
     const modelo = livre(v.modelo);
     const ambiente = livre(v.ambiente);
     const rotulo = [marca, modelo].filter(Boolean).join(" ") + (ambiente ? ` — ${ambiente}` : "");
-    if (!marca) erros.push("marca: obrigatória.");
+    if (!marca) erros.push("marca: obrigatória. Sem a informação, escreva “Não informada”.");
     if (!modelo) erros.push("modelo: obrigatório.");
     const id = lerId(v.id_sistema, erros);
     const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
@@ -590,7 +627,7 @@ const equipamentos: DefImportacao = {
           : "unidade: este cliente não tem unidade principal. Informe o nome da unidade.");
     }
     const tipo = opcao(v.tipo, ctx.refs.tipo ?? [], "tipo");
-    if (tipo.erro) erros.push(tipo.erro);
+    if (tipo.erro) erros.push(`${tipo.erro} Outro tipo se cadastra em Configurações › Tipos de equipamento.`);
     const cap = lerCapacidade(v.capacidade);
     if (cap.erro) erros.push(cap.erro);
     // Cada chave com o que a pessoa DIGITOU (as mensagens mostram o valor dela, não o normalizado)
@@ -639,12 +676,13 @@ const fornecedores: DefImportacao = {
   colunas: [
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome / razão social", exemplo: "Frigelar Distribuidora", apelidos: ["razao_social", "fornecedor", "nome_do_fornecedor", "nome_fornecedor"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF (chave para não duplicar; sem ele, vale o nome)", exemplo: "11.444.777/0001-61", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
-    { chave: "telefone", titulo: "telefone", ajuda: "Telefone", exemplo: "(11) 3333-4444", apelidos: ["fone", "celular"] },
+    { chave: "telefone", titulo: "telefone", ajuda: "Telefone", exemplo: "(11) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1", "celular", "telefone_celular"] },
     { chave: "email", titulo: "email", ajuda: "E-mail", exemplo: "vendas@frigelar.com.br", apelidos: ["e_mail"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "Fluido refrigerante e peças", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
-  colunasLidas: [COLUNA_PERFIL("fornecedor")],
+  colunasLidas: [COLUNA_PERFIL("fornecedor"), COLUNA_SITUACAO],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("fornecedor")],
   exportar: (f) => ({
     nome: txt(f.nome), cnpj_cpf: f.documento ? formatarDocumento(String(f.documento)) : "", telefone: txt(f.telefone), email: txt(f.email),
@@ -660,13 +698,17 @@ const fornecedores: DefImportacao = {
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     const doc = lerDocumento(v.cnpj_cpf, erros, false);
-    const email = texto(v.email);
-    if (email && !EMAIL.test(email)) erros.push(`email: “${email}” não é um e-mail válido.`);
+    const { email, outros } = lerEmails(v.email, erros);
     // Sem id nem documento, o nome é a chave (como sempre foi)
     const chaves = [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(!id && !doc ? [`nome:${chaveNome(rotulo)}`] : [])];
-    return validarPeloCadastro(CADASTROS.fornecedores, {
-      nome: rotulo || undefined, documento: doc, telefone: texto(v.telefone), email: email?.toLowerCase(), observacoes: texto(v.observacoes),
+    const existe = chaves.some((k) => ctx.existentes.has(k));
+    const avisos: string[] = [];
+    const observacoes = guardarOutrosEmails(outros, existe, texto(v.observacoes), avisos);
+    if (!existe && inativoNaOrigem(v)) avisos.push(AVISO_INATIVO);
+    const r = validarPeloCadastro(CADASTROS.fornecedores, {
+      nome: rotulo || undefined, documento: doc, telefone: texto(v.telefone), email: email?.toLowerCase(), observacoes,
     }, erros, rotulo, chaves, ctx);
+    return r.ok && avisos.length ? { ...r, avisos } : r;
   },
 };
 
@@ -698,12 +740,14 @@ const servicos: DefImportacao = {
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade de cobrança (vazio = un)", exemplo: "un", opcoes: UNIDADES_SERVICO.map((u) => u.rotulo), apelidos: ["un", "und"] },
     { chave: "valor_padrao", tipo: "valor", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 250,00)", exemplo: "250,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
     { chave: "tipo", titulo: "tipo", ajuda: "Prestado (vendido pela empresa), Tomado (contratado de terceiros) ou Prestado e tomado. Vazio = Prestado no serviço novo.", exemplo: "Prestado", opcoes: OPCOES_TIPO_SERVICO.map((o) => o.rotulo), apelidos: ["tipo_do_servico", "tipo_servico"] },
-    { chave: "valor_custo", tipo: "valor", titulo: "valor_custo", ajuda: "Opcional: valor de custo em R$ (ex.: 120,00)", exemplo: "120,00", apelidos: ["custo", "preco_custo", "preco_de_custo", "valor_de_custo"], restrita: veCusto },
-    { chave: "codigo_municipal", titulo: "codigo_municipal", ajuda: "Código de tributação na prefeitura (NFS-e). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "", apelidos: ["codigo_servico"] },
+    { chave: "valor_custo", tipo: "valor", titulo: "valor_custo", ajuda: "Opcional: valor de custo em R$ (ex.: 120,00)", exemplo: "120,00", apelidos: ["custo", "custo_r", "preco_custo", "preco_de_custo", "valor_de_custo", "valor_de_custo_r"], restrita: veCusto },
+    { chave: "codigo_municipal", titulo: "codigo_municipal", ajuda: "Código de tributação na prefeitura (NFS-e). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "", apelidos: ["codigo_servico", "codigo_do_servico_municipal", "codigo_de_servico_municipal"] },
     { chave: "codigo_lc116", titulo: "codigo_lc116", ajuda: "Item da LC 116 (ex.: 14.01). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "14.01", apelidos: ["lc116", "item_lc116"] },
     { chave: "aliquota_iss", titulo: "aliquota_iss", ajuda: "Alíquota de ISS em % (0 a 100). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "5", apelidos: ["iss"] },
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_SITUACAO],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("serviço")],
   exportar: (s) => ({
     codigo: txt(s.codigo), nome: txt(s.nome), descricao: txt(s.descricao), unidade: rotuloDe(UNIDADES_SERVICO, s.unidade),
@@ -725,10 +769,12 @@ const servicos: DefImportacao = {
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
     const custo = lerNumero(v.valor_custo, "valor_custo", erros);
     const iss = lerNumero(v.aliquota_iss, "aliquota_iss", erros);
-    return validarPeloCadastro(CADASTROS.servicos, {
+    const chaves = chavesItem(id, cod.codigo, rotulo);
+    const r = validarPeloCadastro(CADASTROS.servicos, {
       codigo: cod.codigo ?? undefined, nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, tipo: tipo.valor, valorCusto: custo,
       codigoMunicipal: texto(v.codigo_municipal), codigoLc116: texto(v.codigo_lc116), aliquotaISS: iss,
-    }, erros, rotulo, chavesItem(id, cod.codigo, rotulo), ctx);
+    }, erros, rotulo, chaves, ctx);
+    return r.ok && inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k)) ? { ...r, avisos: [AVISO_INATIVO] } : r;
   },
 };
 
@@ -745,7 +791,7 @@ export const COLUNAS_FISCAIS_PRODUTO: ColunaImportacao[] = [
   { chave: "cest", titulo: "cest", ajuda: `CEST com 7 dígitos, só para mercadoria com substituição tributária. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["codigo_cest"] },
   { chave: "origem", titulo: "origem", ajuda: `Origem da mercadoria, de 0 a 8 (0 = Nacional; aceita também "0 - Nacional"). Vazio na NF-e = 0. ${FISCAL_PLANILHA}`, exemplo: "0", apelidos: ["origem_mercadoria", "origem_da_mercadoria", "procedencia"] },
   { chave: "unidade_tributavel", titulo: "unidade_tributavel", ajuda: `Unidade tributável (ex.: UN, KG). Vazio na NF-e = a unidade do produto. ${FISCAL_PLANILHA}`, exemplo: "UN", apelidos: ["unidade_tributaria", "un_tributavel", "utrib"] },
-  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
+  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13", "codigo_ean", "ean_gtin"] },
 ];
 
 /** "0", "0 - Nacional", "0 – Nacional" ou "Nacional" → "0"; vazio = não muda */
@@ -778,6 +824,8 @@ const produtos: DefImportacao = {
     ...COLUNAS_FISCAIS_PRODUTO,
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_SITUACAO],
+  linhaIgualFora: true,
   // O código do produto é sempre do sistema: informado e inexistente = erro (não inventa número)
   chavesQueExistem: [chaveIdQueExiste("produto"), {
     prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Para um produto novo, deixe o código vazio (o sistema gera).`,
@@ -824,11 +872,15 @@ const produtos: DefImportacao = {
       if (!id && cod.codigo == null && ctx.existentes.has(`sku:${sku}`)) chaves.unshift(`sku:${sku}`);
       else if (dono && dono !== alvo) erros.push(`sku: o código “${texto(v.sku)}” já é de outro produto.`);
     }
+    // O código de barras é opcional: o que não confere fica de fora com aviso, e não barra o produto
+    const ean = normalizarGtin(texto(v.ean));
+    if (ean.erro) avisos.push(`ean: “${texto(v.ean)}” não é um código de barras válido e fica de fora.`);
     const r = validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
       sku: texto(v.sku), localEstoque: texto(v.local_estoque), codigoOrigem: origem,
-      ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
+      ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: ean.valor ?? undefined,
     }, erros, rotulo, chaves, ctx);
+    if (inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k))) avisos.push(AVISO_INATIVO);
     return r.ok && avisos.length ? { ...r, avisos } : r;
   },
 };
@@ -845,10 +897,12 @@ const estoque: DefImportacao = {
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto no Frivo (o mais seguro para casar) ou o do sistema anterior, que a planilha de produtos guardou como código de origem. Vazio = pelo nome.", exemplo: "12", apelidos: ["cod", "codigo_produto"] },
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
     { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item"] },
-    { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual"] },
-    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio"], restrita: veCusto },
+    { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual", "estoque_disponivel", "estoque_atual", "saldo_em_estoque"] },
+    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
     COLUNA_ID,
   ],
+  // A planilha de produtos do sistema anterior traz o saldo e o "Código (SKU)", que não é o código do Frivo
+  colunasLidas: [{ chave: "sku", titulo: "sku", exemplo: "", apelidos: ["codigo_sku"], ajuda: "Código (SKU) da empresa para o produto" }],
   chavesQueExistem: [
     { prefixo: "id:", erro: (id) => `id_sistema “${id}” não é de nenhum produto desta empresa. Não altere essa coluna.` },
     { prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Confira o código ou deixe vazio para casar pelo nome.` },
@@ -866,9 +920,12 @@ const estoque: DefImportacao = {
     const cod = normalizarCodigoProduto(codTxt);
     // Virada: a planilha do sistema anterior traz o código de lá ("P0001"), que a de produtos guardou como código de origem
     const chaveOrigem = cod.erro && codTxt ? `orig:${chaveNome(codTxt)}` : undefined;
-    const porOrigem = !!chaveOrigem && ctx.existentes.has(chaveOrigem);
+    const sku = !codTxt && !id ? limparSku(v.sku)?.toLowerCase() : undefined;
+    const chaveSku = sku && ctx.existentes.has(`sku:${sku}`) ? `sku:${sku}` : undefined;
+    const chaveAchada = chaveOrigem && ctx.existentes.has(chaveOrigem) ? chaveOrigem : chaveSku;
+    const porOrigem = !!chaveAchada;
     if (cod.erro && !porOrigem) erros.push(`codigo: ${cod.erro} Também não é o código de origem (do sistema anterior) de nenhum produto.`);
-    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : porOrigem ? `código ${codTxt}` : "");
+    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : porOrigem ? `código ${codTxt ?? texto(v.sku)}` : "");
     if (!nome && cod.codigo == null && !id && !porOrigem) erros.push("produto: informe o nome ou o código do produto.");
     const qtd = lerNumero(v.quantidade, "quantidade", erros);
     if (qtd === undefined && !erros.some((e) => e.startsWith("quantidade"))) erros.push("quantidade: obrigatória (o saldo contado; 0 se não há nenhum).");
@@ -880,7 +937,7 @@ const estoque: DefImportacao = {
     const kNome = nome ? `nome:${chaveNome(nome)}` : undefined;
     if (!id && cod.codigo == null && !porOrigem && kNome && ctx.mapas?.ambiguas?.has(kNome))
       erros.push(`produto: há ${ctx.mapas.ambiguas.get(kNome)} produtos com o nome “${nome}”. Use o código do produto.`);
-    const chaves = porOrigem && !id ? [chaveOrigem!] : chavesItem(id, cod.codigo, nome ?? "");
+    const chaves = porOrigem && !id ? [chaveAchada!] : chavesItem(id, cod.codigo, nome ?? "");
     const produtoId = chaves.map((k) => ctx.existentes.get(k)).find(Boolean);
     // Pelo nome e não achou: a mensagem mostra o nome como a pessoa digitou (o motor só teria o normalizado)
     if (!produtoId && !id && cod.codigo == null && !porOrigem && nome && !ctx.mapas?.ambiguas?.has(kNome!))
@@ -939,6 +996,23 @@ export function lerEspecialidades(v: Celula, erros: string[]): string[] | undefi
   return r.data.length ? r.data : undefined;
 }
 
+/** Os tipos de OS que o colaborador executa (as Habilidades da ficha): nomes separados por ponto e vírgula, ou "Todos" */
+export function lerTiposOs(v: Celula, tipos: OpcaoRef[], erros: string[]): string[] | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  if (["todos", "todas"].includes(chaveNome(t))) {
+    if (!tipos.length) erros.push("tipos_os: nenhum tipo de OS ativo. Cadastre em Configurações › Tipos de OS.");
+    return tipos.length ? tipos.map((o) => o.valor) : undefined;
+  }
+  const ids = new Set<string>();
+  for (const nome of t.split(";").map((n) => n.trim()).filter(Boolean)) {
+    const o = opcao(nome, tipos, "tipos_os");
+    if (o.erro) erros.push(o.erro);
+    else if (o.valor) ids.add(o.valor);
+  }
+  return ids.size ? [...ids] : undefined;
+}
+
 /**
  * PJ4.2 (item 15) — o mesmo e-mail em duas linhas da planilha: a 2ª (e as seguintes) viram erro. O e-mail é login
  * (colaborador com acesso ao app; contato com acesso ao portal), e o login procura um só.
@@ -983,6 +1057,7 @@ const colaboradores: DefImportacao = {
     { chave: "equipe", titulo: "equipe", ajuda: "Campo ou Administrativo (vazio = pela função)", exemplo: "Campo", opcoes: OPCOES_TIPO_EQUIPE.map((o) => o.rotulo), apelidos: ["tipo_equipe", "lotacao"] },
     { chave: "cargo", titulo: "cargo", ajuda: "Cargo (Configurações › Cargos). Se não existir, é criado e aparece no resultado para revisar.", exemplo: "Técnico de refrigeração", apelidos: ["funcao_cargo", "cargo_funcao"] },
     { chave: "crea", titulo: "crea", ajuda: "CREA/CFT (obrigatório para o responsável técnico)", exemplo: "", apelidos: ["cft", "registro_profissional"] },
+    { chave: "tipos_os", titulo: "tipos_os", ajuda: "Tipos de OS que executa, separados por ponto e vírgula, ou Todos. Sem eles, o colaborador não entra em OS. Vazio = não muda.", exemplo: "Todos", apelidos: ["tipo_os", "tipos_de_os", "habilidades", "habilidade"] },
     { chave: "especialidades", titulo: "especialidades", ajuda: "Separadas por ponto e vírgula (até 20). Vazio = não muda.", exemplo: "VRF; Chiller", apelidos: ["especialidade", "competencias_tecnicas"] },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "", apelidos: ["logradouro", "rua"] },
     { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "" },
@@ -999,6 +1074,7 @@ const colaboradores: DefImportacao = {
   exportar: (t, refs) => ({
     nome: txt(t.nome), cpf: formatarDocumento(txt(t.cpf)), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
     equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: nomeLigado(t.cargo) || (t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : ""), crea: txt(t.crea),
+    tipos_os: ((t.competencias ?? []) as { nome: string }[]).map((c) => c.nome).join("; "),
     especialidades: Array.isArray(t.especialidades) ? (t.especialidades as string[]).join("; ") : "",
     endereco: txt(t.endereco), numero: txt(t.numero), complemento: txt(t.complemento), bairro: txt(t.bairro), cidade: txt(t.cidade),
     estado: txt(t.estado), cep: txt(t.cep), observacoes: txt(t.observacoes), id_sistema: txt(t.id),
@@ -1048,6 +1124,10 @@ const colaboradores: DefImportacao = {
     if (tipoFinal === "RESPONSAVEL_TECNICO" && !crea && !(idAtual && ctx.mapas?.creaColaborador?.has(idAtual)))
       erros.push(`crea: ${MSG_RT_SEM_CREA}`);
     const especialidades = lerEspecialidades(v.especialidades, erros);
+    const tipoOsIds = lerTiposOs(v.tipos_os, ctx.refs.tipoOs ?? [], erros);
+    // Quem é de campo e entra sem tipo de OS não aparece para escalar (a trava da execução): avisa já na prévia
+    if (novo && !tipoOsIds && ("tipoEquipe" in fn ? fn.tipoEquipe ?? "CAMPO" : "CAMPO") === "CAMPO" && !texto(v.tipos_os))
+      avisos.push("Sem tipos_os: o colaborador não pode ser escalado em OS. Preencha a coluna (ou Todos) ou marque as Habilidades na ficha.");
     // Cargo: um ativo da empresa; o que não existe é CRIADO na gravação (como na planilha da folha) e listado no
     // resultado para o gestor revisar; o inativo não é recriado nem reativado
     const nomeCargo = livre(v.cargo);
@@ -1067,7 +1147,7 @@ const colaboradores: DefImportacao = {
       dados: {
         nome: pNome(nome), cpf: formatarCpf(cpf!), telefone, email: email ? padronizarEmail(email) : undefined,
         ...("tipo" in fn ? { tipo: fn.tipo, tipoEquipe: fn.tipoEquipe as TipoEquipe | undefined } : {}),
-        cargoId: cargo.valor, cargoNovo, crea, especialidades,
+        cargoId: cargo.valor, cargoNovo, crea, tipoOsIds, especialidades,
         endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: livre(v.complemento), bairro: pEnd(texto(v.bairro)),
         cidade: pEnd(texto(v.cidade)), estado: uf, cep: texto(v.cep), observacoes: pLivre(texto(v.observacoes)),
       },
@@ -1670,7 +1750,7 @@ const categoriasFinanceiras: DefImportacao = {
   colunas: [
     { chave: "tipo", titulo: "tipo", obrig: true, ajuda: "Receita ou Despesa", exemplo: "Receita", opcoes: ["Receita", "Despesa"], apelidos: ["tipo_da_categoria", "tipo_de_categoria", "natureza", "receita_despesa"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: `Nome da categoria (até ${MAX_NOME_CATEGORIA} caracteres)`, exemplo: "Contratos de manutenção", apelidos: ["categoria", "nome_da_categoria", "nome_categoria", "descricao", "subcategoria"] },
-    { chave: "grupo", titulo: "grupo", ajuda: "Nome de um grupo do plano, do mesmo tipo (Financeiro › Categorias). Vazio = fora de grupo", exemplo: "Receitas de Vendas e de Serviços", apelidos: ["categoria_pai", "grupo_da_categoria", "categoria_mae", "pai", "grupo_de_categorias", "categoria_superior"] },
+    { chave: "grupo", titulo: "grupo", ajuda: "Nome de um grupo do plano, do mesmo tipo (Financeiro › Categorias). Vazio = fora de grupo; na DRE, fica em Outras não operacionais", exemplo: "Receitas de Vendas e de Serviços", apelidos: ["categoria_pai", "grupo_da_categoria", "categoria_mae", "pai", "grupo_de_categorias", "categoria_superior"] },
   ],
   exportar: (c) => ({ tipo: c.tipo === "RECEITA" ? "Receita" : c.tipo === "DESPESA" ? "Despesa" : "", nome: txt(c.nome), grupo: txt((c.grupoPai as { nome?: string } | null)?.nome) }),
   validar(v, ctx) {
@@ -1698,8 +1778,11 @@ const categoriasFinanceiras: DefImportacao = {
     let grupoId: string | undefined;
     if (grupoTxt && tipo.valor) {
       grupoId = ctx.mapas?.gruposCategoria?.get(`${tipo.valor}|${chaveNome(grupoTxt)}`);
-      if (!grupoId) avisos.push(`grupo “${grupoTxt}” não existe no plano de ${tipo.valor === "RECEITA" ? "receitas" : "despesas"}: a categoria entra fora de grupo (organize em Financeiro › Categorias).`);
+      if (!grupoId) avisos.push(`grupo “${grupoTxt}” não existe no plano de ${tipo.valor === "RECEITA" ? "receitas" : "despesas"}: a categoria entra fora de grupo e, na DRE, em Outras não operacionais. Organize em Financeiro › Categorias.`);
     }
+    // Sem grupo, a DRE não sabe de que linha é: avisa antes de gravar (a que já existe fica como está)
+    if (!grupoTxt && tipo.valor && k && !ctx.existentes.has(`cat:${tipo.valor}|${k}`))
+      avisos.push("Sem grupo: na DRE, a categoria aparece em Outras não operacionais. Preencha a coluna grupo ou organize em Financeiro › Categorias.");
     if (erros.length) return { ok: false, erros, rotulo };
     return { ok: true, rotulo, chaves: [`cat:${tipo.valor}|${k}`], dados: { nome, tipo: tipo.valor, grupoId }, ...(avisos.length && { avisos }) };
   },
