@@ -78,7 +78,7 @@ async function montar(el: ReactElement, permissoes: Permissoes) {
   await esperar();
 }
 
-/** Equipes fica no menu Mais ações do alto da lista (o cabeçalho padrão das listas) */
+/** Equipes fica no menu Mais opções do alto da lista (o cabeçalho padrão das listas) */
 async function abrirEquipes() {
   await clicar($("[data-mais-acoes]"));
   await clicar($("[data-menu-acoes] [data-abrir-equipes]"));

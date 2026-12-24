@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Documentos da empresa no cabeçalho padrão das listas: título, total e busca numa linha; Mostrar anteriores no painel
- * de Filtros (na URL, com etiqueta); Sites de emissão no Mais ações (quem edita) e o primário Novo documento (quem cria).
+ * de Filtros (na URL, com etiqueta); Sites de emissão no Mais opções (quem edita) e o primário Novo documento (quem cria).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -71,7 +71,7 @@ describe("Documentos da empresa: o alto da lista", () => {
     expect(ultimaUrl()).toBe("/documentos-empresa");
   });
 
-  it("Sites de emissão no Mais ações abre a configuração; Novo documento abre o formulário", async () => {
+  it("Sites de emissão no Mais opções abre a configuração; Novo documento abre o formulário", async () => {
     await montar();
     await clicar($("[data-mais-acoes]"));
     await clicar($("[data-sites-emissao]"));
@@ -80,7 +80,7 @@ describe("Documentos da empresa: o alto da lista", () => {
     expect(txt(document.body)).toContain("Novo documento");
   });
 
-  it("sem editar e sem criar: nem Mais ações nem Novo documento", async () => {
+  it("sem editar e sem criar: nem Mais opções nem Novo documento", async () => {
     await montar({ podeCriar: false, podeEditar: false });
     expect($("[data-mais-acoes]")).toBeNull();
     expect($("[data-novo-documento]")).toBeNull();

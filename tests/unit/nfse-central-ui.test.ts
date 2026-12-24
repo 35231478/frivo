@@ -506,7 +506,7 @@ describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
     expect([txt($('[data-item="detalhes"]', m)), txt($('[data-item="excluir"]', m))]).toEqual(["Visualizar NFS-e", "Excluir nota"]);
   });
 
-  it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais ações", async () => {
+  it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais opções", async () => {
     await tela(undefined, true);
     const th = (t: string) => $$("[data-tabela] th").find((h) => txt(h).startsWith(t))!;
     await clicar($("button", th("Valor (R$)")));
@@ -587,7 +587,7 @@ describe("a nota em tela própria", () => {
     expect($("[data-gaveta-sem-resposta]", document.body)).toBeNull();
   });
 
-  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para o Mais ações", async () => {
+  it("no celular, só a primeira ação fica no rodapé; Abrir origem e as outras vão para Outras ações", async () => {
     await telaNota({ ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null });
     const classe = (k: string) => $(`[data-gaveta-acoes] [data-gaveta="${k}"]`, document.body)!.className.split(" ");
     expect(classe("pdf")).not.toContain("hidden");

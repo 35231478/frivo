@@ -59,9 +59,9 @@ export interface DadosTopo {
 }
 
 /**
- * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
+ * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais opções,
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
- * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais ações) e o Compartilhar só compartilha.
+ * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais opções) e o Compartilhar só compartilha.
  */
 export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: {
   topo: DadosTopo;
@@ -168,7 +168,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   );
 }
 
-/** No celular, a resposta mais comum fica à vista; no computador continua em Mais ações */
+/** No celular, a resposta mais comum fica à vista; no computador continua em Mais opções */
 function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
@@ -274,15 +274,15 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         )}
         <CancelarOrcamento id={topo.id} codigo={topo.codigo} venda={venda} aprovado={topo.etapa === "APROVADO"} aberto={cancelando} onFechar={() => setCancelando(false)} onCancelado={() => router.refresh()} />
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
-        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
+        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais opções */}
         {resposta.aprovou && (
           <button type="button" onClick={() => setAprovando(true)} disabled={ocupado} data-registrar-aprovacao="topo"
             className={cn(BOTAO, "hidden lg:inline-flex text-primary-700 border-primary-200 hover:bg-primary-50")}>
             <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
           </button>
         )}
-        <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
-          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
+        <MenuAcoes rotulo="Mais opções" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
+          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais opções</span></>}>
           {(f) => (
             <>
               <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>

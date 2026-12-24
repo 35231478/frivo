@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * O cabeçalho padrão das listas do Operacional (components/listagem/cabecalho-lista e filtros-lista): uma linha só,
- * Novo dividido, Mais ações, filtros aplicados como etiquetas removíveis, contadores só com contagem e a lista que se
+ * Novo dividido, Mais opções, filtros aplicados como etiquetas removíveis, contadores só com contagem e a lista que se
  * atualiza sozinha (sem botão Atualizar).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -83,7 +83,7 @@ describe("ContadoresLista", () => {
 });
 
 describe("CabecalhoLista", () => {
-  it("título, total, busca, Filtros, Mais ações e Novo numa linha; sem botão Atualizar", async () => {
+  it("título, total, busca, Filtros, Mais opções e Novo numa linha; sem botão Atualizar", async () => {
     const { CabecalhoLista, MaisAcoes, BotaoNovo } = await import("@/components/listagem/cabecalho-lista");
     const importar = vi.fn();
     const { FileUp, Sheet, Camera } = await import("lucide-react");
@@ -103,7 +103,7 @@ describe("CabecalhoLista", () => {
     expect(cab.querySelector("[data-busca-lista] [data-busca]")).toBeTruthy();
     expect(cab.querySelector("[data-atualizar-lista]")).toBeNull();
     expect($("[data-novo]")!.getAttribute("href")).toBe("/novo");
-    // Mais ações: abre o menu; cada item faz a sua parte e fecha o menu
+    // Mais opções: abre o menu; cada item faz a sua parte e fecha o menu
     await clicar($("[data-mais-acoes]"));
     expect($('[data-item="exportar"]')!.getAttribute("download")).not.toBeNull();
     await clicar($('[data-item="importar"]'));
@@ -114,7 +114,7 @@ describe("CabecalhoLista", () => {
     expect($('[data-item="foto"]')!.getAttribute("href")).toBe("/novo/foto");
   });
 
-  it("Mais ações sem ação não aparece", async () => {
+  it("Mais opções sem ação não aparece", async () => {
     const { MaisAcoes } = await import("@/components/listagem/cabecalho-lista");
     const c = await montar(createElement(MaisAcoes, { acoes: [] }));
     expect(c.querySelector("[data-mais-acoes]")).toBeNull();

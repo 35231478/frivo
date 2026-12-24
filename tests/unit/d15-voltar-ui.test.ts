@@ -122,13 +122,13 @@ function Tela() {
   );
 }
 
-/** "Mais ações › Concluir atividade": o mesmo toque fecha a folha e abre o modal */
+/** "Mais opções › Concluir atividade": o mesmo toque fecha a folha e abre o modal */
 function TrocaDeCamada() {
   const [folha, setFolha] = useState(false);
   const [concluir, setConcluir] = useState(false);
   return createElement("div", null,
     createElement("button", { "data-abrir-folha": "", onClick: () => setFolha(true) }, "mais ações"),
-    createElement(Modal, { aberto: folha, folha: true, onFechar: () => setFolha(false), titulo: "Mais ações" },
+    createElement(Modal, { aberto: folha, folha: true, onFechar: () => setFolha(false), titulo: "Mais opções" },
       createElement("button", { "data-ir-concluir": "", onClick: () => { setFolha(false); setConcluir(true); } }, "Concluir atividade")),
     createElement(Modal, { aberto: concluir, onFechar: () => setConcluir(false), titulo: "Concluir atividade" }, createElement("p", { "data-concluir": "" }, "resumo")),
   );
@@ -537,7 +537,7 @@ describe("D15 — a raiz do app nunca sai sem querer", () => {
   });
 });
 
-/** Primeira vez (23/12): "Mais ações › Lançar despesa": a folha do menu e a janela aberta por ela fecham no MESMO toque */
+/** Primeira vez (23/12): "Mais opções › Lançar despesa": a folha do menu e a janela aberta por ela fecham no MESMO toque */
 describe("D15 — duas camadas que fecham juntas não deixam entrada sobrando no histórico", () => {
   const vista = () => { h.pushState({ frivoDe: "/tecnico", frivoPilha: ["/tecnico"] }, "", "/tecnico?ver=os&a=x"); };
   const abrir = async (n: number) => {

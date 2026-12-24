@@ -143,7 +143,7 @@ describe("F19: cancelar a medição diz o que acontece com as contas", () => {
     for (const avulsa of [false, true]) {
       avisos.confirmar.mockClear();
       await montar(createElement(MedicaoAcoes, { medicaoId: "m1", numero: "MED-2026-0007", tokenPublico: "tok", status: "PC_RECEBIDO", avulsa }));
-      // Ajustes do Faturar o mês (ponto 4): o cancelar fica no "Mais ações" (em portal)
+      // Ajustes do Faturar o mês (ponto 4): o cancelar fica no "Mais opções" (em portal)
       await clicar($("[data-mais-acoes]"));
       await clicar(document.querySelector("[data-menu-acoes] [data-cancelar-medicao]"));
       const o = avisos.confirmar.mock.calls[0][0] as { titulo: string; mensagem: string };

@@ -138,7 +138,7 @@ describe("o alto da lista", () => {
   });
   it("Ver no mapa é de quem vê clientes: quem vê só fornecedores não tem o botão", async () => {
     await abrir();
-    await clicar(botao("Mais ações"));
+    await clicar(botao("Mais opções"));
     expect(document.querySelector("[data-mapa-clientes]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
     await abrir("perfil=fornecedores", "fornecedores", false);

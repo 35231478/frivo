@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** A ficha do cliente no papel (/clientes/[id]/ficha): o "Imprimir" de Mais ações. Só o cadastro, nas seções da tela. */
+/** A ficha do cliente no papel (/clientes/[id]/ficha): o "Imprimir" de Mais opções. Só o cadastro, nas seções da tela. */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

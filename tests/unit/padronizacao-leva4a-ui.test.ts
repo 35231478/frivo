@@ -374,8 +374,8 @@ describe("QR Codes (impressão)", () => {
 // IN-20 (decisão do Edione, 17/12): na linha, como na ficha, nos locais e nos contatos: Inativar e Reativar,
 // com o texto do filtro Inativos.
 // 23/12 (pedido do Edione, como no Conta Azul): a linha da lista tem o menu Ações (Editar, Inativar, Vender, Orçar e
-// Excluir); o cadastro aberto continua com Mais ações. A confirmação é a mesma nos dois (InativarRegistro).
-describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
+// Excluir); o cadastro aberto continua com Mais opções. A confirmação é a mesma nos dois (InativarRegistro).
+describe("Clientes: ações da linha e Mais opções do cadastro aberto", () => {
   let daLinha: [string, string | null][] = [];
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");

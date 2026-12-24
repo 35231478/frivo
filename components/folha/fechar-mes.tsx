@@ -83,7 +83,7 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
         {jaFechado ? "Refazer fechamento" : "Fechar mês"}
       </button>
       {semDados && <Dica rotulo="Fechar mês" texto={MOTIVO_SEM_DADOS} lado="esquerda" />}
-      <MenuAcoes rotulo="Mais ações do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
+      <MenuAcoes rotulo="Mais opções do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
         {(fecharMenu) => (
           <>
           {jaFechado && <ItemMenu id="reabrir-mes" icone={LockOpen} onClick={() => { fecharMenu(); setReabrindo(true); }}>Reabrir mês</ItemMenu>}

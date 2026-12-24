@@ -370,7 +370,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               <Button variant="outline" className="flex-1" onClick={reabrir} disabled={!!ocupado} loading={ocupado === "REABRIR"}><RotateCcw className="w-4 h-4" aria-hidden /> Reabrir</Button>
             ) : null}
             {(pedido.podeEnviar || podeEditarAgora || pedido.podeDuplicar || pedido.podeExcluir) && (
-              <MenuAcoes rotulo="Mais ações" ocupado={!!enviando} dadosGatilho={{ "data-mais-acoes": "" }}
+              <MenuAcoes rotulo="Mais opções" ocupado={!!enviando} dadosGatilho={{ "data-mais-acoes": "" }}
                 classeGatilho="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-surface-border bg-white text-ink" gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
                 {(fechar) => (
                   <>

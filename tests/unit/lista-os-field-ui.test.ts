@@ -88,7 +88,7 @@ describe("lista de OS igual ao Field", () => {
     expect((semFoto.querySelector("span[aria-hidden]") as HTMLElement).style.backgroundColor).toBeTruthy();
   });
 
-  it("o alto da lista (cabeçalho padrão): busca, Filtrar, Mais ações › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
+  it("o alto da lista (cabeçalho padrão): busca, Filtrar, Mais opções › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
     await montar("status=ABERTA");
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Ordens de serviço");

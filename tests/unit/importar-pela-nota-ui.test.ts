@@ -4,7 +4,7 @@
  *  - pela nota: sem o modelo da planilha, só XML, vários de uma vez; cada arquivo vai como `arquivo` e as notas que
  *    ficaram de fora aparecem com o motivo;
  *  - pela planilha (o de sempre): modelo e só planilha, um arquivo;
- *  - a lista de clientes tem as duas entradas no Mais ações.
+ *  - a lista de clientes tem as duas entradas no Mais opções.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";

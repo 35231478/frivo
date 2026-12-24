@@ -105,7 +105,7 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect(txt(linha)).toContain("Corrigido em campo");
     expect(txt(linha)).not.toContain("No cadastro agora");
     expect($("[data-modo-correcao]")!.getAttribute("data-modo-correcao")).toBe("CONFERENCIA");
-    // o modo da empresa fica no ⓘ do título; o atalho para a configuração, no Mais ações
+    // o modo da empresa fica no ⓘ do título; o atalho para a configuração, no Mais opções
     expect(await textoDaDica()).toContain("a correção vale na hora");
     await clicar($("[data-mais-acoes]"));
     expect($("a[href='/equipes/app-colaborador']")).not.toBeNull();

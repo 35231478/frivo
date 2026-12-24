@@ -213,7 +213,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
         actions={verFinanceiro && (
-          <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
+          <MenuAcoes rotulo="Mais opções" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
                 {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`} download>Exportar planilha</ItemMenu>}
