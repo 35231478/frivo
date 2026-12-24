@@ -102,7 +102,7 @@ export interface DetalheConta {
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
   /** PR A: o que as ações precisam quando a conta não está na página da lista */
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
-  centroCustoId?: string | null; contaBancariaId?: string | null;
+  centroCustoId?: string | null; contaBancariaId?: string | null; contaBancariaInativa?: boolean;
   boletoEmitidoEm?: string | null; boletoVencimento?: string | null; boletoLinhaDigitavel?: string | null; boletoCodigoBarras?: string | null; boletoPixCopiaECola?: string | null;
   boletoBanco?: string | null; descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
@@ -119,7 +119,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     dataVencimento: d.dataVencimento, status: d.status, banco: d.banco,
     clienteId: d.clienteId ?? d.cliente.id, clienteNome: d.cliente.nome, whatsapp: d.whatsapp ?? null, email: d.email ?? null,
     notificacaoEnviadaEm: d.notificacaoEnviadaEm ?? null, formaPagamento: d.formaPagamento, observacao: d.observacao,
-    centroCustoId: d.centroCustoId ?? null, centroCustoNome: d.centroCusto?.nome ?? null, contaBancariaId: d.contaBancariaId ?? null,
+    centroCustoId: d.centroCustoId ?? null, centroCustoNome: d.centroCusto?.nome ?? null, contaBancariaId: d.contaBancariaId ?? null, contaBancariaInativa: d.contaBancariaInativa,
     dataCompetencia: d.dataCompetencia ?? null, codigoReferencia: d.codigoReferencia ?? null, nsu: d.nsu ?? null, previsaoRecebimento: d.previsaoRecebimento ?? null,
     medicaoId: d.medicaoId ?? d.medicao?.id ?? null, orcamentoId: d.orcamentoId ?? d.orcamento?.id ?? null, contratoId: d.contratoId ?? d.contrato?.id ?? null,
     medicaoNumero: d.medicao?.numero ?? null, orcamentoCodigo: d.orcamento?.codigo ?? null, contratoNumero: d.contrato?.numero ?? null, medicaoAvulsa: d.medicao?.avulsa ?? null,

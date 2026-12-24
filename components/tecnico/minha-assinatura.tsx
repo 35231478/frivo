@@ -131,7 +131,7 @@ export function MinhaAssinatura({ onSalva }: {
     return (
       <div className="space-y-3">
         {semSinalVer}
-        <QuadroMinhaAssinatura motor={motor} recusada={null} onSalva={salvaNaTela} />
+        <QuadroMinhaAssinatura motor={motor} recusada={null} onSalva={salvaNaTela} noGuia={!!onSalva} />
       </div>
     );
   }
@@ -157,16 +157,18 @@ export function MinhaAssinatura({ onSalva }: {
   }
   return (
     <QuadroMinhaAssinatura motor={motor} recusada={naFila?.estado === "erro" ? naFila.seq : null} onCancelar={tela.assinatura ? () => setRefazendo(false) : undefined}
-      onSalva={salvaNaTela} />
+      onSalva={salvaNaTela} noGuia={!!onSalva} />
   );
 }
 
-function QuadroMinhaAssinatura({ motor, recusada, onSalva, onCancelar }: {
+function QuadroMinhaAssinatura({ motor, recusada, onSalva, onCancelar, noGuia }: {
   motor: MotorSync | null;
   /** A recusada que esta assinatura substitui (sai da fila ao salvar a nova) */
   recusada: number | null;
   /** `seqNaFila`: a op que ficou na fila do aparelho (null = gravada pelo PUT, fora do app) */
   onSalva: (assinatura: string, seqNaFila: number | null) => void; onCancelar?: () => void;
+  /** No primeiro acesso, a tela seguinte já responde: "Assinatura salva." cobria o título dela */
+  noGuia: boolean;
 }) {
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
@@ -187,7 +189,7 @@ function QuadroMinhaAssinatura({ motor, recusada, onSalva, onCancelar }: {
   function salva(assinatura: string, seqNaFila: number | null, aviso: string) {
     salvou.current = true;
     rascunhoAssinatura = null;
-    toast(aviso);
+    if (!noGuia || aviso !== MSG_SALVA) toast(aviso);
     onSalva(assinatura, seqNaFila);
   }
   async function salvar() {

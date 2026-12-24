@@ -4,6 +4,7 @@ import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
+import { empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { TelaCheia } from "@/components/ui/tela-cheia";
 import { ColaboradorForm } from "@/components/forms/colaborador-form";
@@ -25,10 +26,12 @@ export default async function NovoColaboradorPage({ searchParams }: { searchPara
     if (minha) redirect(`/colaboradores/${minha.id}/editar`);
   }
   const preencher = eu === "1" ? { nome: session.user.name ?? "", email: session.user.email ?? "" } : undefined;
+  // Empresa nova: o primeiro técnico já nasce com todos os tipos de OS marcados e o cadastro termina no convite
+  const comecando = await empresaComecouAgora(session.user.empresaId);
   return (
     // Em tela cheia, como no Conta Azul: o título na barra; o X, o Cancelar e o Esc voltam para onde a pessoa estava
     <TelaCheia titulo="Novo colaborador" lista="/colaboradores">
-      <ProtegerSaida><ColaboradorForm podeFolha={podeFolha} podeAcesso={podeAcesso} preencher={preencher} /></ProtegerSaida>
+      <ProtegerSaida><ColaboradorForm podeFolha={podeFolha} podeAcesso={podeAcesso} preencher={preencher} comecando={comecando} /></ProtegerSaida>
     </TelaCheia>
   );
 }

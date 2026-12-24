@@ -167,15 +167,15 @@
 166,"OS aberta, Cobrança",Fatura,Não tem a aba,"A mesma fatura aparecia duas vezes, com duas situações: Pedido recebido e A emitir",incomoda,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
 167,"Relatório do cliente, 390",Botões do alto,Falta print do celular,"Idioma, Imprimir, E-mail e WhatsApp ocupam três linhas antes do relatório",detalhe,"no master desde 24/12: #1703, pelo Pacote Y (#1821)"
 168,Nova OS,Identificador,Campo travado com a palavra Automático,Não mostra; o número aparece ao criar,detalhe,"fica: o campo não aceita nada, só ocuparia espaço"
-169,Veículo aberto,Salvar,"Fica à vista, no pé da janela",Ficava no fim da página,incomoda,em PR: #1772
-170,"Veículo aberto, 390",X de fechar,No alto,Caía na linha de Inativar e Excluir,incomoda,em PR: #1772
-171,"Veículo, Documentos e Manutenções",Valores e quilometragem,Valor em reais e número com ponto,"Valor sem formato, espaço vazio no alto e rótulo em duas linhas",detalhe,em PR: #1772
-172,"Veículos, lista",Responsável e equipe,Nome inteiro,Cortados com espaço sobrando ao lado,incomoda,em PR: #1772
-173,Colaborador aberto,Salvar e X de fechar,Salvar à vista e X no alto,"Salvar no fim da página; no celular, o X na linha das ações",incomoda,em PR: #1772
-174,"Colaboradores, lista",Altura da linha,Uma linha por pessoa,O selo Líder dobrava a altura e o nome da equipe saía cortado,detalhe,em PR: #1772
-175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,em PR: #1772
-176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,em PR: #1772
-177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,em PR: #1772
+169,Veículo aberto,Salvar,"Fica à vista, no pé da janela",Ficava no fim da página,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+170,"Veículo aberto, 390",X de fechar,No alto,Caía na linha de Inativar e Excluir,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+171,"Veículo, Documentos e Manutenções",Valores e quilometragem,Valor em reais e número com ponto,"Valor sem formato, espaço vazio no alto e rótulo em duas linhas",detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+172,"Veículos, lista",Responsável e equipe,Nome inteiro,Cortados com espaço sobrando ao lado,incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+173,Colaborador aberto,Salvar e X de fechar,Salvar à vista e X no alto,"Salvar no fim da página; no celular, o X na linha das ações",incomoda,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+174,"Colaboradores, lista",Altura da linha,Uma linha por pessoa,O selo Líder dobrava a altura e o nome da equipe saía cortado,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
+177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
 178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,em PR: #1827
 179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,em PR: #1827
 180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,em PR: #1827
@@ -222,6 +222,23 @@
 221,Histórico de viagens,Atualizar,Botão no alto,A lista se atualiza sozinha a cada minuto,detalhe,fica: regra de todas as listas do Frivo
 222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,em PR: #1868
 223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,em PR: #1868
-224,"Relatórios, Avaliações, Orçamentos, Pontuação e Mapa de calor",Números e gráficos,Falta print,Todo número abre a lista dele,detalhe,fica: nenhuma diferença até chegar o print
+224,"Relatórios, Avaliações, Orçamentos, Pontuação e Mapa de calor",Números e gráficos,Falta print,Todo número abre a lista dele,detalhe,fica: conferida com os prints de 24/12; o que faltava virou as linhas 227 a 233
 225,Relatórios,Climatização,Não tem,"Aba a mais, com PMOC, retornos e garantias",detalhe,fica: o Frivo tem a mais
-226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,"corrigir: peça comum dos filtros, com outra sessão. Nos Relatórios já sai certo no #1863"
+226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,em PR: #1919
+227,"Relatórios, Despesas",Ordem e cor dos cartões,"Total, em orçamentos, pendente e reembolsado, cada um com a sua cor",Outra ordem e todos da mesma cor,detalhe,em PR: #1937
+228,"Relatórios, Orçamentos",Cor dos cartões,"Aprovado, recusado, produtos e serviços com cores diferentes",Todos da mesma cor,detalhe,em PR: #1937
+229,"Relatórios, Orçamentos",Filtros,"Situação, localização, tipo de equipamento e equipamento",Só cliente e vendedor,incomoda,corrigir: Situação e Localização entram depois do Pacote AD (mesmas linhas do #1863); equipamento pede coluna nova no item do orçamento
+230,"Relatórios, Avaliações",Média,Nota grande em um terço da largura; gráfico nos outros dois,"Metade e metade, nota menor",detalhe,em PR: #1937
+231,"Relatórios, Pontuação",Pódio,O primeiro no centro e maior,"Os três iguais, em fila",detalhe,em PR: #1937
+232,"Relatórios, Mapa de calor",Fundo do mapa,"Claro, para a mancha aparecer","Cores fortes, que disputam com a mancha",detalhe,em PR: #1937
+233,"Relatórios, Veículos","Disponíveis, variação e viagens",Disponíveis; variação ante o período anterior; caminho para as viagens,Sem uso; sem variação; sem caminho,incomoda,em PR: #1937
+234,"Relatórios, Ordens de serviço e Formulários",Conferência com os prints,Mesmos números e blocos,Equivalente,detalhe,fica: nenhuma diferença a corrigir
+235,Nova OS,Trocar o cliente no meio,Falta print,"A garantia, o retorno, o local, o contrato e o acordo do primeiro cliente seguiam para o segundo",muda o trabalho,em PR: #1938
+236,Nova OS,Nova atividade,Pede quem executa em cada uma,Também pedia de novo; agora vem com a equipe e o veículo da anterior,incomoda,em PR: #1938
+237,Nova OS,Formulário obrigatório,Falta print,Só aparecia ao concluir a OS; agora é avisado ao abrir,incomoda,em PR: #1938
+238,Nova OS,Lugar da descrição,"Junto dos dados da OS, logo depois do tipo","No fim da coluna, depois dos equipamentos",incomoda,em PR: #1938
+239,Editar atividade,Sair com alterações,Falta print,Descartava tudo sem perguntar,muda o trabalho,em PR: #1939
+240,Editar atividade,Hora ou data inválida,Falta print,Mensagem sem dizer o campo; a data obrigatória podia ser apagada,incomoda,em PR: #1939
+241,Localizações,Filtros,"Falta print; nas outras listas, vários filtros",Só Inativos,incomoda,em PR: #1940: Cliente e Cidade
+242,Localizações,Local aberto,Falta print,Sem caminho para abrir uma OS no local,incomoda,em PR: #1940
+243,Localizações,Cartão no celular,Falta print,Não mostrava quantos equipamentos há no local,detalhe,em PR: #1940

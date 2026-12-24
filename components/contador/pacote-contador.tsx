@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Download, FileArchive, Send } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
@@ -38,6 +39,7 @@ function detalhe(e: EnvioPacoteTela): string {
  * cada contador com acesso), "Baixar" o mesmo ZIP, e o histórico dos envios.
  */
 export function PacoteContador({ inicial, meses, padrao, contadores, emailConfigurado }: Props) {
+  const router = useRouter();
   const [envios, setEnvios] = useState(inicial);
   const [mes, setMes] = useState(padrao);
   const [enviando, setEnviando] = useState(false);
@@ -62,6 +64,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
       if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o pacote. Tente de novo."); return; }
       const e = d.envio as EnvioPacoteTela;
       setEnvios((lista) => [e, ...lista.filter((x) => x.id !== e.id)]);
+      router.refresh();
       if (e.situacao === "ENVIADO") toast(`Pacote de ${rotuloMes(e.mes)} enviado.`);
       else setErro(e.erro ?? "O pacote não foi enviado.");
     } catch {

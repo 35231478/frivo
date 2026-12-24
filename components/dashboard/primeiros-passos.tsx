@@ -38,7 +38,10 @@ export function PrimeirosPassos({ dados }: { dados: Dados }) {
                 p.feito ? "bg-ok-claro text-ok-texto" : proximo ? "bg-acento text-white" : "bg-surface-page text-ink-muted")}>
                 {p.feito ? <Check className="h-3.5 w-3.5" /> : i + 1}
               </span>
-              <span className={cn("min-w-0 flex-1 text-sm", p.feito ? "text-ink-muted" : "text-ink")}>{p.titulo}{p.feito && <span className="sr-only"> (feito)</span>}</span>
+              <span className={cn("min-w-0 flex-1 text-sm", p.feito ? "text-ink-muted" : "text-ink")}>{p.titulo}{p.feito && <span className="sr-only"> (feito)</span>}
+                {p.falta && <span className="block text-[13px] text-atencao-texto" data-passo-falta>{p.falta}</span>}
+              </span>
+              {p.feito && p.complemento && <Link href={p.href} className="btn-secondary" data-passo-complemento>{p.complemento}</Link>}
               {!p.feito && (
                 <span className="flex basis-full flex-wrap items-center gap-2 pl-9 sm:basis-auto sm:pl-0">
                   {p.outro && <Link href={p.outro.href} className={proximo ? "btn-primary" : "btn-secondary"} data-passo-outro>{p.outro.rotulo}</Link>}
