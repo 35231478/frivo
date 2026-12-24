@@ -196,8 +196,8 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       const src = ler(arq);
       // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
       expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
-      // Na central, o único DELETE é o do rascunho da fatura em aberto (texto e e-mails guardados, sem nota emitida)
-      const semDescartar = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" })', "") : src;
+      // Na central, só dois DELETE, os da fatura ainda sem nota emitida: o rascunho (texto e e-mails) e a nota pronta para envio
+      const semDescartar = arq === CENTRAL ? ["rascunho", "pronta"].reduce((t, r) => t.replace(`fetch(\`/api/fiscal/notas/${r}?medicaoId=\${encodeURIComponent(n.medicaoId!)}\`, { method: "DELETE" })`, ""), src) : src;
       expect(semDescartar, arq).not.toMatch(/method: "DELETE"/);
     }
   });
