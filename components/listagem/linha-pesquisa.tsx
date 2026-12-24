@@ -21,7 +21,7 @@ export function CaixaPesquisa({ rotulo = "Pesquisar", children, className }: { r
 /**
  * A linha dos filtros das listas que não usam a BarraFiltros (Orçamentos, Contratos, Clientes, Estoque):
  *   Período                Pesquisar            Tipo de negociação
- *   [‹ Dezembro ⌄ ›]   [Pesquisar     |🔍]   [Todos|Vendas|…]   [Mais filtros ⌄]
+ *   [‹ Dezembro ⌄ ›]   [Pesquisar | lupa]   [Todos|Vendas|…]   [Mais filtros ⌄]
  * No celular o período ocupa a linha de cima, Mais filtros fica ao lado da pesquisa e os outros campos descem. O campo
  * escolhido em "Mais filtros" abre embaixo da linha.
  */
