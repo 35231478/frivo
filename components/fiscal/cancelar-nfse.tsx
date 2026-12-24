@@ -186,6 +186,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                   </div>
                 )}
                 {modo === "substituir" && <p className="text-ink-muted" data-texto-substituir>{MSG_CANCELAR.textoSubstituir}</p>}
+                {modo === "substituir" && venda && <p className="text-xs text-ink-muted" data-mudar-valor>{MSG_CANCELAR.mudarValor}</p>}
 
                 <FormField label={MSG_CANCELAR.motivo} required>
                   <Select value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Selecione" data-campo="codigo-cancelamento">
@@ -218,6 +219,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                           </label>
                         ))}
                         {!efeitos.length && <p className="text-xs text-ink-muted" data-sem-efeitos>{MSG_CANCELAR.semEfeitos}</p>}
+                        {venda && <p className="text-xs text-ink-muted" data-mudar-valor>{MSG_CANCELAR.mudarValor}</p>}
                       </div>
                     )}
                     {venda && (

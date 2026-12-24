@@ -37,7 +37,10 @@ export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string |
     return { competencia, faturas: 0, total: 0, fora: 0, erro: "Quem ligou a geração automática não está mais ativo ou perdeu a permissão de faturar. Ligue de novo em Configurações." };
   }
   const dados = await aFaturarDoMes(empresaId, comp);
-  const marcadas = marcacaoInicial(dados);
+  // O contrato com faturamento automático que aparece aqui teve a fatura cancelada por alguém: só uma pessoa refaz
+  const automaticos = await prisma.contrato.findMany({ where: { empresaId, faturamentoAutomatico: true }, select: { id: true } });
+  const deles = new Set(automaticos.map((c) => `contrato:${c.id}`));
+  const marcadas = new Set([...marcacaoInicial(dados)].filter((chave) => !deles.has(chave)));
   const selecao = dados.clientes.map((c) => ({ clienteId: c.id, chaves: chavesValidas(c, marcadas) })).filter((s) => s.chaves.length);
   if (!selecao.length) return { competencia, faturas: 0, total: 0, fora: 0 };
   const r = await gerarFaturasDoMes({
