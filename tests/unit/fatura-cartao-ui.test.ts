@@ -45,6 +45,13 @@ async function montar(props: Partial<Parameters<typeof FaturasCartao>[0]> = {}) 
 }
 
 describe("aba Faturas do cartão", () => {
+  it("Adicionar lançamento leva à Nova despesa com o cartão; sem permissão, não aparece", async () => {
+    await montar();
+    expect($("[data-adicionar-lancamento]")).toBeNull();
+    await montar({ hrefAdicionar: "/financeiro/contas-pagar/nova?cartao=c1" });
+    expect($("[data-adicionar-lancamento]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/nova?cartao=c1");
+  });
+
   it("abre na fatura a pagar: o ciclo, os totais, os lançamentos (o estorno com menos) e o pagamento", async () => {
     await montar();
     expect($("[data-fatura]")!.dataset.fatura).toBe("2027-01");

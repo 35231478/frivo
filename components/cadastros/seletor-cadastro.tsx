@@ -96,7 +96,7 @@ function iconeDoItem(entidade: EntidadeCadastro, item: ItemCadastro | null) {
  * formulário simples; os de editor próprio continuam no cadastro completo.
  */
 export function SeletorCadastro({
-  entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar, adicionais,
+  entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar, aoConhecer, adicionais,
   cadastroSugerido,
 }: {
   entidade: EntidadeCadastro;
@@ -122,6 +122,8 @@ export function SeletorCadastro({
   editavel?: boolean;
   /** Avisa a tela que o item foi editado aqui (para atualizar o que ela guardou dele) */
   aoEditar?: (item: ItemCadastro) => void;
+  /** O item do valor atual, assim que se conhece (também o que já veio escolhido); null = nenhum */
+  aoConhecer?: (item: ItemCadastro | null) => void;
   /**
    * Opções de fora do cadastro, no fim da lista e com a seção delas (os colaboradores no seletor de fornecedor da
    * despesa). Escolher uma devolve o valor dela e o item null.
@@ -180,6 +182,9 @@ export function SeletorCadastro({
   // Editar no contexto: só cadastro de formulário simples, com a permissão de editar e um item escolhido
   const podeEditar = usePodeCriar(permissaoEditarCadastro(def));
   const escolhido = valor ? opcoes.find((o) => o.valor === valor)?.item ?? null : null;
+  const avisarConhecido = useRef(aoConhecer);
+  avisarConhecido.current = aoConhecer;
+  useEffect(() => { if (!carregando) avisarConhecido.current?.(escolhido); }, [carregando, escolhido]);
   const comEditar = !!editavel && !def.editorProprio && podeEditar && !!escolhido && !disabled && !carregando;
   const editar = useCallback(async (valores: Record<string, string>, alterados: string[]) => {
     if (!escolhido) return;

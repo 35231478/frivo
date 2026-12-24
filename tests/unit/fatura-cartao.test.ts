@@ -5,10 +5,11 @@
  *  - a montagem: débitos somam, créditos descontam, pagamentos abatem; a situação em cada momento;
  *  - as faturas sem lançamento entre duas com lançamento também aparecem; o limite corta as mais antigas.
  */
+import { dividirEmParcelas } from "@/lib/financeiro/parcelas";
 import { describe, expect, it } from "vitest";
 import {
   cartaoComDias, cicloDaFatura, diaNoMes, faturaDoDia, faturaPagaNoDia, faturasDoCartao, rotuloMesFatura, situacaoDaFatura, somarMeses,
-  type MovimentoCartao,
+  type MovimentoCartao, diasDoCartao, parcelasNasFaturas, vencimentoNoCartao,
 } from "@/lib/financeiro/fatura-cartao";
 
 const D5_V12 = { diaFechamento: 5, diaVencimento: 12 };
@@ -250,5 +251,26 @@ describe("o saldo anterior (padrão Conta Azul): o que falta soma na fatura segu
       // Com dívida na fechada e crédito na aberta (pagamento adiantado a mais), os dois aparecem; a diferença é o saldo
       expect(cent(fs[0].credito) - devendo, `semente ${s}`).toBe(saldo);
     }
+  });
+});
+
+describe("o vencimento da compra no cartão", () => {
+  const d = { diaFechamento: 20, diaVencimento: 28 };
+  it("é o da fatura em que o dia cai: antes do fechamento, a do mês; no dia ou depois, a seguinte", () => {
+    expect(["2026-10-19", "2026-10-20", "2026-10-28", "2026-12-25"].map((x) => vencimentoNoCartao(x, d))).toEqual(["2026-10-28", "2026-11-28", "2026-11-28", "2027-01-28"]);
+    // Vence no começo do mês seguinte ao fechamento
+    expect(vencimentoNoCartao("2026-10-24", { diaFechamento: 25, diaVencimento: 5 })).toBe("2026-11-05");
+    expect(vencimentoNoCartao("2026-10-25", { diaFechamento: 25, diaVencimento: 5 })).toBe("2026-12-05");
+  });
+  it("as parcelas mensais: uma por fatura, também com vencimento 31 depois de fevereiro", () => {
+    const f = { diaFechamento: 20, diaVencimento: 31 };
+    const ps = dividirEmParcelas(300, 3, "2027-02-28", { tipo: "MENSAL" });
+    expect(parcelasNasFaturas(ps, f).map((p) => [p.vencimento, p.valor])).toEqual([["2027-02-28", 100], ["2027-03-31", 100], ["2027-04-30", 100]]);
+    // Outro 1º vencimento, escolhido pela pessoa: fica como ela pôs
+    expect(parcelasNasFaturas(dividirEmParcelas(200, 2, "2027-02-10", { tipo: "MENSAL" }), f).map((p) => p.vencimento)).toEqual(["2027-02-10", "2027-03-10"]);
+  });
+  it("só o cartão com os dois dias", () => {
+    expect(diasDoCartao({ tipo: "CARTAO_CREDITO", diaFechamento: "20", diaVencimento: 28 })).toEqual(d);
+    expect([diasDoCartao(null), diasDoCartao({ tipo: "CORRENTE", ...d }), diasDoCartao({ tipo: "CARTAO_CREDITO", diaFechamento: 20 })]).toEqual([null, null, null]);
   });
 });
