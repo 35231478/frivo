@@ -98,7 +98,8 @@ export const SECOES: SecaoDef[] = [
       // perfil Supervisor novo nasce com ela; o Técnico não.
       // reabrir (REABRIR OS, 19/12): "Reabrir" na OS e na atividade concluídas, com motivo (lib/os/reabrir.ts). O
       // Administrador tem por padrão (o SQL 2027-06-20_ordens_reabrir.sql liga nos perfis Administrador já gravados);
-      // os outros perfis o dono liga na tela.
+      // o Supervisor novo nasce com ela (24/12; nos já gravados, docs/sql-opcional/perfis-supervisor-reabrir-os.sql); os
+      // outros perfis o dono liga na tela.
       // garantiaCortesia (lote 8, decisão do Edione): "Garantia por cortesia" fora do prazo, com motivo
       // (lib/garantia/regras). Administrador e Supervisor por padrão (o SQL 2027-07-04_garantia_cortesia.sql liga nos
       // perfis Administrador e Supervisor já gravados); os outros perfis o dono liga na tela.
@@ -550,7 +551,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "garantiaCortesia"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "reabrir", "garantiaCortesia"], // reabrir: decisão de 24/12
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],

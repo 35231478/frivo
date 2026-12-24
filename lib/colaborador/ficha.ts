@@ -16,7 +16,7 @@ export const SELECT_FICHA_COLABORADOR = {
   competencias: { select: { id: true } },
 } as const;
 
-/** Campos que nunca saem na ficha (o teste confere que o select não os pede). */
+/** Campos que nunca saem na ficha nem em GET /api/tecnicos/[id] (o teste confere que o select não os pede). */
 export const FORA_DA_FICHA = [
   "salario", "banco", "agencia", "conta", "contaTipo", "pixChave", "pixTipo", "titularNome", "titularDocumento",
   "pis", "ctpsNumero", "ctpsSerie", "ctpsUf", "nomeMae", "nomePai", "tituloEleitor", "reservista",

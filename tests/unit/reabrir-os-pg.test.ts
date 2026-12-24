@@ -280,9 +280,9 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     expect(i.mensagem).toContain("nº 123");
   });
 
-  it("sem a permissão \"Reabrir OS\": 403 no servidor (GET e POST); o preset Supervisor também não tem", async () => {
+  it("sem a permissão \"Reabrir OS\": 403 no servidor (GET e POST); o preset Técnico também não tem, o Supervisor tem", async () => {
     const c = await concluida();
-    for (const p of [semReabrir(), PRESETS.SUPERVISOR, PRESETS.TECNICO]) {
+    for (const p of [semReabrir(), PRESETS.TECNICO]) {
       entrar(p);
       expect((await chamar("ordens/[id]/reabrir", "GET", { id: c.os })).status).toBe(403);
       expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(403);
@@ -292,6 +292,10 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     // O administrador master (role ADMIN) passa mesmo sem a chave gravada
     entrar(semReabrir(), { role: "ADMIN" });
     expect((await chamar("ordens/[id]/reabrir", "GET", { id: c.os })).status).toBe(200);
+    // Decisão de 24/12: o Supervisor pronto reabre a OS concluída
+    entrar(PRESETS.SUPERVISOR);
+    expect((await chamar("ordens/[id]/reabrir", "GET", { id: c.os })).status).toBe(200);
+    expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(200);
   });
 
   it("motivo curto: 400; outra empresa: 404; atividade não concluída: 409", async () => {

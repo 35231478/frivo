@@ -8,6 +8,7 @@ import { validarFoto } from "@/lib/anexos-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
+import { FORA_DA_FICHA } from "@/lib/colaborador/ficha";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
@@ -44,10 +45,15 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(semSigilo(tecnico, session));
 }
 
-/** Tira da resposta o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
+/**
+ * O que sai desta rota: a ficha, sem o que tem tela e permissão próprias (banco, PIX, titular, PIS, CTPS, filiação,
+ * assinatura e posição: FORA_DA_FICHA), para qualquer perfil. O salário só com "Custo de pessoal"; o CPF e o RG não vão
+ * para o perfil com "Ocultar CPF, RG e documentos".
+ */
 function semSigilo<T extends { salario?: unknown; cpf?: unknown; rg?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
   const r: Partial<T> = { ...t };
-  if (!pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) delete r.salario;
+  const salario = pode(session.user?.permissoes, "financeiro", "folha", session.user?.role);
+  for (const campo of FORA_DA_FICHA) if (campo !== "salario" || !salario) delete (r as Record<string, unknown>)[campo];
   if (!veDadosPessoais(session.user?.permissoes, session.user?.role)) { delete r.cpf; delete r.rg; }
   return r;
 }
