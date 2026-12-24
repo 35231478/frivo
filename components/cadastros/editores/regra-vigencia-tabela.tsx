@@ -80,7 +80,7 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
   return (
     <div className="space-y-4" data-regra-vigencia>
       <SecaoRecolhivel titulo="Regra de ajuste">
-        <FormGrid cols={valor.sentido ? 2 : 3}>
+        <FormGrid cols={4}>
           <FormField label="Operação">
             <Select value={valor.sentido} onChange={(e) => set({ sentido: e.target.value as SentidoRegra })} data-regra-sentido>
               <option value="">Sem regra</option>
