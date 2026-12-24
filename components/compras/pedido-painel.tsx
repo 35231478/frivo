@@ -344,13 +344,15 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               </tbody>
               {resumo && resumo.total > 0 && resumo.total !== total ? (
                 <tfoot className="text-sm">
+                  {/* No celular a tabela tem 2 colunas: o rótulo e o valor, sem célula a mais */}
                   {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas]] as [string, number][])
                     .filter(([, v]) => v !== 0).map(([r, v]) => (
-                      <tr key={r}><td colSpan={2} className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td colSpan={2} className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
+                      <tr key={r}><td className="hidden sm:table-cell" colSpan={2} /><td className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
                     ))}
                   <tr className="border-t border-surface-border">
-                    <td colSpan={2} className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" colSpan={2} data-total-compra={resumo.total}>{formatarMoeda(resumo.total)}</td>
+                    <td className="hidden sm:table-cell" colSpan={2} />
+                    <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
+                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-compra={resumo.total}>{formatarMoeda(resumo.total)}</td>
                   </tr>
                 </tfoot>
               ) : total > 0 && (
